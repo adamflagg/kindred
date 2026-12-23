@@ -41,6 +41,7 @@ is choosing, which is the board. Not here, and not in the ingest.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections import Counter
 from collections.abc import Awaitable, Callable
@@ -49,6 +50,7 @@ from typing import TYPE_CHECKING, Any
 
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.collections import LODGING_WRITE_IN_PUSHES, LODGING_WRITE_INS
 from api.schemas.lodging import (
     AvailabilityWriteRequest,
     LodgingCopyResponse,
@@ -77,8 +79,9 @@ from api.services.lodging_roster_service import (
     resolved_units,
 )
 from api.services.lodging_rules import PushBuilding, PushRow, classify_push, push_digest, unit_capacity
-from api.utils.pb_error import pb_error_to_http
+from api.utils.pb_error import batch_error_to_http, pb_error_to_http
 from bunking.logging_config import get_logger
+from bunking.pocketbase_batch import BatchError, BatchRequest, BatchResult, send_batch
 
 if TYPE_CHECKING:
     from api.services.lodging_repository import LodgingRepository
@@ -264,8 +267,7 @@ def _json_list(record: Any, field: str) -> list[dict[str, Any]]:
     `SimpleNamespace` straight over, and a live PocketBase JS-side hook or a
     differently-configured client can still hand back the column's raw
     serialised string instead. `lodging_write_in_pushes.changes` is exactly
-    that column -- `create_push_event` writes it as the `changes` list
-    `execute_push` built -- so `unpush` reads through this rather than
+    that column -- `execute_push` writes it as the `changes` list it built -- so `unpush` reads through this rather than
     assuming either shape.
     """
     value = getattr(record, field, None)
@@ -1756,15 +1758,19 @@ class LodgingWriteService:
         `PushDecisionsIncompleteError`. There is no default-keep-live path --
         see that error's docstring for why.
 
-        RESOLVE, THEN LEDGER, THEN APPLY -- in that order, and the order is
-        pinned by `TestExecutePush.test_ledger_write_precedes_the_apply_calls`
-        (fix-round, 2026-08-23). RESOLVE covers THREE independent checks, all
-        BEFORE `create_push_event` runs at all -- the session is turned into a
-        PocketBase id (`_resolve_session_pb_id`), every remove is turned into
-        a live record id, and every add's target unit is confirmed free or
-        about to be vacated by this push's own removes. None can move after
-        the ledger write -- see each's own comment at its call site for the
-        failure it prevents.
+        RESOLVE, THEN SAVE EVERYTHING IN ONE BATCH (kindred#2865). The push
+        record, the removes and the adds are one PocketBase transaction
+        (`_save`): a failure anywhere leaves the live board as it was and no
+        push record, so the same push can simply be sent again. RESOLVE is
+        three checks, all made before the batch is sent -- the session is
+        turned into a PocketBase id (`_resolve_session_pb_id`), every remove
+        is turned into a live record id, and every add's target is confirmed
+        free or about to be vacated by this push's own removes.
+
+        ORDER INSIDE THE BATCH: the record, then every remove, then every add.
+        PocketBase checks `idx_lodging_write_in_unique` after each request,
+        not at the end, so an add that replaces the same occupant on the same
+        unit (an ordinary edit in the scenario) needs that row gone first.
 
         SESSION FIRST, AND AHEAD OF THE NO-OP RETURN TOO (kindred#2555 scan
         fix-round, 2026-08-23; the no-op return used to come first, letting a
@@ -1773,35 +1779,21 @@ class LodgingWriteService:
         `camp_sessions` rows while `session_cm_id` survives on the lodging
         tables (docs/architecture/sync-layer.md), so a weekend that classified
         cleanly above can still have no session record by the time this
-        method reaches it. `SessionNotFoundError` here has to 404 with
-        NOTHING written -- resolving after `create_push_event` would leave a
-        ledger row naming an add/remove that then never applies, and because
-        `unpush`'s drift guard requires every `add` to still be present live,
-        that orphan row could never be reverted or cleared.
+        method reaches it.
 
         THEN THE LIVE-ROW CHECKS, both reading `_live_rows_with_ids` ONCE.
         That call re-fetches the live board independently of the `fresh`
         snapshot taken at the top of this method, so the two reads can
-        disagree about the very rows `fresh` already classified. A miss on
-        the REMOVE side -- a row deleted by someone else in the gap between
-        the two fetches -- must not silently skip: `removed` and the ledger
-        would then both claim a delete that never happened, and Task 5's
-        Unpush would replay a delete against a row already gone. A miss on
-        the ADD side -- a row created by someone else on an add's target unit
-        in that same gap -- must not silently proceed either: the create
-        would collide with it AFTER the ledger row already exists, so the
-        ledger would lie about what actually landed. Either miss refuses the
-        WHOLE push via `PushDigestStaleError`, carrying a FRESHLY RE-RUN
-        preview -- not `fresh` above, which is already stale by definition
-        the moment a miss is found -- and writes NO ledger row. Only once
-        every remove has resolved, every add's target is clear, AND the
-        session has resolved does `create_push_event` run, and only after
-        that do the deletes/creates it just described actually happen: a
-        crash mid-apply then leaves a ledger row naming exactly what was
-        intended, never a row promising a write this method could not
-        actually make (spec §4.2). `changes` carries the payload BOTH
-        directions -- what makes Task 6's Unpush a replay: delete what the
-        push added, recreate what it removed.
+        disagree about the very rows `fresh` already classified: a row to
+        remove may have been deleted by someone else in the gap, or a row
+        created on an add's target. Either miss refuses the WHOLE push via
+        `PushDigestStaleError`, carrying a FRESHLY RE-RUN preview -- not
+        `fresh` above, which is already stale by definition the moment a miss
+        is found. Sent anyway, the batch would refuse too, but with a bare
+        conflict instead of a report staff can act on.
+
+        `changes` carries the payload BOTH directions -- what makes Unpush a
+        replay: delete what the push added, recreate what it removed.
 
         `live_ids` KEYS ON THE SAME FOUR-FIELD TUPLE `PushRow.tuple_key()`
         RETURNS -- the RULED matching tuple `classify_push` already groups on
@@ -1837,12 +1829,8 @@ class LodgingWriteService:
         Step 4 of the task brief deletes this line and confirms the covering
         test goes red.
 
-        THE WRITE PHASES (`create_push_event`, the delete/create apply loops)
-        are wrapped in `pb_error_to_http` (kindred#2555 scan fix-round, M) --
-        this file's own convention for a raw PocketBase write (`_upsert_row`'s
-        docstring) -- as the belt for whatever residual `ClientResponseError`
-        still reaches a write once the pre-checks above have closed the
-        collisions they can see.
+        A row that moves AFTER those checks still fails the batch, and `_save`
+        answers it as a 409 with nothing written.
         """
         fresh = await self.preview_push(request.year, request.session_cm_id, request.scenario)
         if fresh.digest != request.digest:
@@ -1874,17 +1862,13 @@ class LodgingWriteService:
                 else:
                     kept += 1
 
-        # Resolved BEFORE the no-op return and BEFORE the ledger write
-        # (kindred#2555 scan fix-round, 2026-08-23): every execute path
-        # resolves the session first (05f29b89's own intent), and a push
-        # against an orphaned/stale `session_cm_id` -- `SessionsSync`
-        # orphan-deletes `camp_sessions` rows while `session_cm_id` survives
-        # on the lodging tables (docs/architecture/sync-layer.md) -- must 404
-        # even when there is nothing to add or remove, not read back as a 200
-        # no-op. Resolving after `create_push_event` would leave a ledger row
-        # naming an add/remove that then never applies, and because
-        # `unpush`'s drift guard requires every `add` to still be present
-        # live, that orphan row could never be reverted or cleared.
+        # Resolved BEFORE the no-op return (kindred#2555 scan fix-round,
+        # 2026-08-23): every execute path resolves the session first
+        # (05f29b89's own intent), and a push against an orphaned/stale
+        # `session_cm_id` -- `SessionsSync` orphan-deletes `camp_sessions`
+        # rows while `session_cm_id` survives on the lodging tables
+        # (docs/architecture/sync-layer.md) -- must 404 even when there is
+        # nothing to add or remove, not read back as a 200 no-op.
         session_pb_id = await self._resolve_session_pb_id(request.year, request.session_cm_id)
 
         if not adds and not removes:
@@ -1902,9 +1886,8 @@ class LodgingWriteService:
         # `live_by_occupant` (kindred#2555 scan fix-round, M; `live_by_unit`
         # until step 8 re-keyed it) is the add-side
         # symmetric check -- a live row appearing on an add's target unit
-        # between the entry re-classify and the apply would otherwise collide
-        # AFTER the ledger row already exists, making the ledger lie about
-        # what actually landed.
+        # between the entry re-classify and the save would otherwise fail the
+        # batch with a bare conflict instead of the fresh report.
         #
         # KEYED ON `(unit_id, occupant_name)` SINCE kindred#2583 STEP 8 -- the
         # narrowed index's own key, so this keeps asking exactly "would this
@@ -1920,8 +1903,8 @@ class LodgingWriteService:
         # may hold more than one write-in. `live_ids` used to map the tuple to
         # one record id, so two live rows sharing a full four-field tuple --
         # two unsized `TBD` placeholders is the realistic case -- resolved
-        # BOTH removes to the same id, and the second `delete_write_in` 404'd
-        # mid-apply, after the ledger row promising both was already written.
+        # BOTH removes to the same id, and the second delete is a 404 that
+        # fails the whole batch.
         # `live_by_occupant` used to map the unit to one record id, so which of
         # two occupants the add-side check examined was decided by fetch order.
         live_ids: dict[tuple[str, str, str, int | None], list[str]] = {}
@@ -1991,56 +1974,48 @@ class LodgingWriteService:
             }
             for r in adds
         ]
-        # Ledger FIRST, then apply: a crash mid-apply leaves a row naming
-        # exactly what was intended (spec §4.2). Every remove above has
-        # already resolved to a real record id, so nothing this ledger row
-        # claims can turn out to be undeliverable once the apply loop below
-        # actually runs.
-        #
         # `scenario_name` carries the SAME value as `scenario_id` -- there is
         # no cheap scenario-record-name accessor on `LodgingRepository` today,
         # so a display name would cost an extra round trip this ledger write
         # does not otherwise need. Accepted as v1 (the id is at least legible
         # to whoever reads the raw table); a follow-up can resolve the display
         # name once a reader actually needs it rendered.
-        try:
-            event = await self.repository.create_push_event(
-                {
-                    "year": request.year,
-                    "session_cm_id": request.session_cm_id,
-                    "scenario_id": request.scenario,
-                    "scenario_name": request.scenario,
-                    "pushed_by": pushed_by,
-                    "changes": changes,
-                    "unpushed_at": "",
-                }
-            )
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
-        try:
-            for rid in remove_ids:
-                await self.repository.delete_write_in(rid)
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
-        try:
-            for r in adds:
-                await self.repository.create_write_in(
+        saved = await self._save(
+            [
+                BatchRequest.create(
+                    LODGING_WRITE_IN_PUSHES,
                     {
                         "year": request.year,
                         "session_cm_id": request.session_cm_id,
-                        "session": session_pb_id,
-                        "unit": r.unit_id,
-                        "occupant_name": r.occupant_name,
-                        "note": r.note,
-                        "party_size": r.party_size,
-                        # The scenario row's Jotform link lands with it.
-                        "write_in_key": r.write_in_key,
-                    }
-                )
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
+                        "scenario_id": request.scenario,
+                        "scenario_name": request.scenario,
+                        "pushed_by": pushed_by,
+                        "changes": changes,
+                        "unpushed_at": "",
+                    },
+                ),
+                *(BatchRequest.delete(LODGING_WRITE_INS, rid) for rid in remove_ids),
+                *(
+                    BatchRequest.create(
+                        LODGING_WRITE_INS,
+                        {
+                            "year": request.year,
+                            "session_cm_id": request.session_cm_id,
+                            "session": session_pb_id,
+                            "unit": r.unit_id,
+                            "occupant_name": r.occupant_name,
+                            "note": r.note,
+                            "party_size": r.party_size,
+                            # The scenario row's Jotform link lands with it.
+                            "write_in_key": r.write_in_key,
+                        },
+                    )
+                    for r in adds
+                ),
+            ]
+        )
         return PushExecuteResponse(
-            push_id=str(getattr(event, "id", "") or ""),
+            push_id=str(saved[0].body["id"]),
             added=len(adds),
             removed=len(removes),
             replaced=replaced,
@@ -2082,48 +2057,21 @@ class LodgingWriteService:
         call documents, and the same reason a dict-literal omission would
         silently drop a wholesale-occupancy write-in into an unsized one.
 
-        TWO PHASES, DELETES BEFORE CREATES -- NOT `changes` ITERATION ORDER
-        (fix, kindred#2477, found by Task 10's live-PocketBase acceptance
-        pass against real unique indexes). `execute_push` stores `changes`
-        as `[removes..., adds...]`; a single pass over that list in stored
-        order therefore recreates every removed row BEFORE it deletes any
-        added row. For a conflict decided "take scenario" -- the ordinary
-        case for a resolved conflict, not an edge case -- the push's remove
-        and add name the SAME unit, so the stray still-live pushed row is
-        sitting on `idx_lodging_write_in_unique` (unit, session_cm_id, year)
-        at the exact moment the recreate tries to claim it: a
-        `ClientResponseError` the mocked repository in this file's own tests
-        cannot produce, because a `MagicMock` enforces no unique index. Two
-        explicit passes -- every `add` deleted first, only then every
-        `remove` recreated -- guarantee the unit is vacated before anything
-        tries to occupy it again, independent of whatever order `changes`
-        happens to store its two kinds in.
+        ONE BATCH, DELETES BEFORE CREATES -- NOT `changes` ITERATION ORDER.
+        Every delete, every recreate and the `unpushed_at` stamp are one
+        PocketBase transaction (kindred#2865, `_save`). A failure anywhere
+        leaves the live board as the push left it and the push still undoable,
+        so pressing Unpush again is safe.
 
-        ⚠️ THE ORDERING IS NOT RELAXED BY THE NARROWED INDEX, and the
-        temptation to relax it is why this says so. Once kindred#2583 step 8
-        keys the index on `(…, unit, occupant_name)`, a "take scenario"
-        conflict whose remove and add name DIFFERENT occupants no longer
-        collides -- but one whose remove and add name the same occupant with
-        different details still does, and that is an ordinary edit rather
-        than an exotic case. The phases stay. What narrowed is the DRIFT
-        GUARD above, which asks a different question (OQ-3, answered
-        2026-08-29).
-
-        `unpushed_at` is stamped only once BOTH phases have actually run, so
-        a crash before this line leaves the ledger row still claiming "not
-        yet unpushed" rather than a row that says it was reverted when it was
-        not.
-
-        NOT "recoverable by retrying", despite how that reads -- a retry
-        after a crash mid-phase-2 hits the SAME drift guard above and 409s.
-        Phase 2 recreates a `remove` change's row; if the crash lands after
-        some of those recreates land but before `unpushed_at` is stamped, a
-        retry's own drift check sees exactly what a hand-edit would have left
-        -- a row the push's after-state says should be ABSENT, now PRESENT --
-        and refuses wholesale, the same as `test_manual_edit_since_push_refuses_wholesale`
-        covers for an actual manual edit. The guard cannot tell "unpush
-        partially ran" from "someone recreated this by hand", and does not
-        try to: staff resolve a drifted push by hand, not by retrying it.
+        `execute_push` stores `changes` as `[removes..., adds...]`, and
+        PocketBase checks `idx_lodging_write_in_unique`
+        (session_cm_id, year, unit, occupant_name) after each request, not at
+        the end. When the push changed one occupant's details on one unit --
+        an ordinary edit -- its remove and its add share that whole key, so
+        recreating the removed row before deleting the added one is refused
+        (found by kindred#2477 Task 10's live-PocketBase acceptance pass).
+        So every `add` is deleted first and only then is any `remove`
+        recreated, whatever order `changes` holds them in.
         """
         event = await self.repository.find_push_event(push_id)
         if event is None:
@@ -2155,7 +2103,7 @@ class LodgingWriteService:
         # KEYED ON `(unit_id, occupant_name)` SINCE OQ-3 WAS ANSWERED
         # (2026-08-29), and unaccompanied since kindred#2583 step 8 deployed
         # the index that key describes -- so the drift check below asks
-        # exactly "would phase 2's recreate collide". Keyed on the unit alone
+        # exactly "would the recreate collide". Keyed on the unit alone
         # it asked "is anybody else in this cabin", which was the same
         # question only while a cabin could hold one person.
         by_unit_occupant: dict[tuple[str, str], list[tuple[str, str, str, int | None]]] = {}
@@ -2167,17 +2115,17 @@ class LodgingWriteService:
         def change_tuple(c: dict[str, Any]) -> tuple[str, str, str, int | None]:
             return (c["unit"], c["occupant_name"].strip(), c["note"].strip(), c["party_size"])
 
-        # The tuples THIS push's own `add` changes name -- phase 1 below
-        # deletes every one of them, so a `remove` change whose target unit
-        # currently holds only these is not drift: they are the pushed rows,
-        # still waiting for phase 1 to vacate the unit.
+        # The tuples THIS push's own `add` changes name -- the batch below
+        # deletes every one of them first, so a `remove` change whose target
+        # unit currently holds only these is not drift: they are the pushed
+        # rows, about to go.
         #
         # COUNTED, not a set. Two identical `add` changes clear two rows, and
         # one clears one -- so a unit holding two copies of a tuple the push
-        # added ONCE still has an occupant phase 1 will leave standing.
+        # added ONCE still has an occupant the undo will leave standing.
         own_add_counts = Counter(change_tuple(c) for c in changes if c["action"] == "add")
 
-        # Resolved HERE rather than looked up again in phase 1, so each `add`
+        # Resolved HERE rather than looked up again below, so each `add`
         # change claims its OWN record: two identical adds must delete two
         # records, and re-reading `by_tuple` per change would delete one of
         # them twice. Only meaningful once two rows can share a tuple; today
@@ -2199,9 +2147,9 @@ class LodgingWriteService:
                 #
                 # kindred#2555 scan fix-round (M) widened this from "the
                 # ORIGINAL removed tuple is back" to "ANY occupant on this
-                # unit that phase 1 will not itself clear", because under the
+                # unit that this undo will not itself clear", because under the
                 # one-row-per-unit index a recreate into an occupied unit was
-                # rejected mid-apply and left a half-reverted push. That
+                # rejected, and then left a half-reverted push. That
                 # mechanical reason is exactly what the narrowed
                 # `(session_cm_id, year, unit, occupant_name)` index removes:
                 # a recreate BESIDE a different occupant no longer collides,
@@ -2221,8 +2169,8 @@ class LodgingWriteService:
                 # sharing the recreate's `(unit, occupant_name)` but not its
                 # full tuple -- the removed occupant written back by hand with
                 # a different count -- is NOT subtracted, and still drifts,
-                # because phase 1 never deletes it and phase 2 would collide
-                # with it.
+                # because this undo never deletes it and the recreate would
+                # collide with it.
                 #
                 # ⚠️ A UNIT-GRAIN BRIDGE STOOD BESIDE THIS UNTIL kindred#2583
                 # STEP 8, and deleting it is what turns OQ-3's ruling on. It
@@ -2244,49 +2192,44 @@ class LodgingWriteService:
             raise UnpushDriftError(sorted(set(drifted)))
 
         session_pb_id = await self._resolve_session_pb_id(year, session_cm_id)
-        deleted = restored = 0
-        # PHASE 1: every delete, before any create -- see the method
-        # docstring. Vacates every unit the push occupied before phase 2
-        # tries to recreate a row on any of them.
-        try:
-            # `add_ids` is in `changes` order and holds one record per `add`
-            # change, resolved above -- see the comment there for why phase 1
-            # cannot re-read `by_tuple` itself.
-            for record_id in add_ids:
-                await self.repository.delete_write_in(record_id)
-                deleted += 1
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
-        # PHASE 2: every create, only now that phase 1 has freed whichever
-        # units a "take scenario" conflict shares between its remove and its
-        # add.
-        try:
-            for c in changes:
-                if c["action"] != "add":
-                    await self.repository.create_write_in(
-                        {
-                            "year": year,
-                            "session_cm_id": session_cm_id,
-                            "session": session_pb_id,
-                            "unit": c["unit"],
-                            "occupant_name": c["occupant_name"],
-                            "note": c["note"],
-                            "party_size": c["party_size"],
-                            # Absent on a ledger row written before links
-                            # existed: that row had none to restore.
-                            "write_in_key": c.get("write_in_key", "") or "",
-                        }
-                    )
-                    restored += 1
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
-        try:
-            await self.repository.update_push_event(
-                str(getattr(event, "id", "") or ""), {"unpushed_at": datetime.now(UTC).isoformat()}
+        recreates = [
+            BatchRequest.create(
+                LODGING_WRITE_INS,
+                {
+                    "year": year,
+                    "session_cm_id": session_cm_id,
+                    "session": session_pb_id,
+                    "unit": c["unit"],
+                    "occupant_name": c["occupant_name"],
+                    "note": c["note"],
+                    "party_size": c["party_size"],
+                    # Absent on a ledger row written before links
+                    # existed: that row had none to restore.
+                    "write_in_key": c.get("write_in_key", "") or "",
+                },
             )
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
-        return UnpushResponse(push_id=push_id, restored=restored, deleted=deleted)
+            for c in changes
+            if c["action"] != "add"
+        ]
+        await self._save(
+            [
+                *(BatchRequest.delete(LODGING_WRITE_INS, record_id) for record_id in add_ids),
+                *recreates,
+                BatchRequest.update(LODGING_WRITE_IN_PUSHES, push_id, {"unpushed_at": datetime.now(UTC).isoformat()}),
+            ]
+        )
+        return UnpushResponse(push_id=push_id, restored=len(recreates), deleted=len(add_ids))
+
+    async def _save(self, requests: list[BatchRequest]) -> list[BatchResult]:
+        """Save every request in one PocketBase transaction, or raise with nothing saved.
+
+        The one exception is a lost connection, where PocketBase may have
+        saved it: that answers 504 and says so (`batch_error_to_http`).
+        """
+        try:
+            return await asyncio.to_thread(send_batch, self.repository.pb, requests)
+        except BatchError as exc:
+            raise batch_error_to_http(exc) from exc
 
 
 def _row_payload(row: PushRow) -> PushRowPayload:

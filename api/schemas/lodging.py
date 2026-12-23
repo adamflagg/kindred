@@ -2047,10 +2047,10 @@ class AvailabilityWriteRequest(BaseModel):
 
         THE STAFF WRITE PATH ONLY, the same split the blank refusal below
         makes. Every ingest-shaped writer (`_seed_write_ins`, `execute_push`,
-        `unpush`) goes straight to `LodgingRepository` and never builds one of
-        these, so a row that arrived with padding still copies, pushes and
-        reverts -- and those paths already `.strip()` before matching
-        (`PushRow.tuple_key`), so nothing downstream has to learn about this.
+        `unpush`) writes its rows directly and never builds one of these, so a
+        row that arrived with padding still copies, pushes and reverts -- and
+        those paths already `.strip()` before matching (`PushRow.tuple_key`),
+        so nothing downstream has to learn about this.
         """
         return value if value is None else value.strip()
 
@@ -2076,9 +2076,9 @@ class AvailabilityWriteRequest(BaseModel):
         `PUT /api/lodging/availability` is this model's sole caller, and it is
         the only path a human types into. Every ingest-shaped writer --
         `_seed_write_ins`'s two copy paths, `execute_push`'s creates,
-        `unpush`'s recreates -- goes straight to `LodgingRepository` and never
-        builds one of these, so a row written with no author still copies,
-        pushes and reverts. That split is the whole reason the field's own
+        `unpush`'s recreates -- writes its rows directly and never builds one
+        of these, so a row written with no author still copies, pushes and
+        reverts. That split is the whole reason the field's own
         docstring above calls it "REQUIRED through the control and permissive
         here"; this validator is where "through the control" now lives on the
         server as well as in the UI.

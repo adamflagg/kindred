@@ -29,7 +29,8 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any, TypeGuard
 
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
@@ -43,9 +44,11 @@ from api.schemas.lodging_friend_groups import (
     FriendGroupUpdateRequest,
 )
 from api.services.lodging_roster_service import SessionNotFoundError
-from api.utils.pb_error import pb_error_to_http
+from api.utils.pb_error import batch_error_to_http, pb_error_to_http
 from api.utils.pb_filters import pb_escape
+from bunking.financial_aid.change_log import new_record_id
 from bunking.logging_config import get_logger
+from bunking.pocketbase_batch import BatchError, BatchRequest, BatchRequestFailedError, BatchResult, send_batch
 
 if TYPE_CHECKING:
     from api.services.lodging_repository import LodgingRepository
@@ -130,20 +133,24 @@ class LodgingFriendGroupRepository:
                 return None
             raise
 
-    async def create_group(self, data: dict[str, Any]) -> Any:
-        return await asyncio.to_thread(self.pb.collection(LODGING_FRIEND_GROUPS).create, data)
-
-    async def update_group(self, record_id: str, data: dict[str, Any]) -> Any:
-        return await asyncio.to_thread(self.pb.collection(LODGING_FRIEND_GROUPS).update, record_id, data)
-
     async def delete_group(self, record_id: str) -> None:
         await asyncio.to_thread(self.pb.collection(LODGING_FRIEND_GROUPS).delete, record_id)
 
-    async def create_member(self, data: dict[str, Any]) -> Any:
-        return await asyncio.to_thread(self.pb.collection(LODGING_FRIEND_GROUP_MEMBERS).create, data)
 
-    async def delete_member(self, record_id: str) -> None:
-        await asyncio.to_thread(self.pb.collection(LODGING_FRIEND_GROUP_MEMBERS).delete, record_id)
+def _member_already_gone(exc: BatchError) -> TypeGuard[BatchRequestFailedError]:
+    """The batch failed on a delete of a record that is not there. Only members are deleted in a batch here."""
+    return (
+        isinstance(exc, BatchRequestFailedError)
+        and exc.status == 404
+        and exc.request is not None
+        and exc.request.method == "DELETE"
+    )
+
+
+def _new_member(group_id: str, household_cm_id: int, actor: str) -> BatchRequest:
+    return BatchRequest.create(
+        LODGING_FRIEND_GROUP_MEMBERS, {"group": group_id, "household_cm_id": household_cm_id, "added_by": actor}
+    )
 
 
 class LodgingFriendGroupService:
@@ -204,35 +211,16 @@ class LodgingFriendGroupService:
     async def create_group(self, request: FriendGroupCreateRequest, actor: str) -> FriendGroup:
         """Author one group and its membership.
 
-        NOT a transaction, because PocketBase's REST API gives this layer no
-        way to make it one. A failure part-way through the member loop leaves a
-        REAL group holding fewer households than were asked for.
-
-        That partial row is kept rather than unwound, and the two halves of
-        that choice both matter:
-
-        * It must be VISIBLE. `useFriendGroupMutations` therefore invalidates
-          the group query on the ERROR path as well as the success path --
-          without that the partial group exists, staff cannot see it, and a
-          retry makes a second one.
-        * It must be REPAIRABLE with what the UI actually offers. As of
-          kindred#1913 half 2 that is member editing itself: the card's "Add
-          household" picker (`AddHouseholdPicker.tsx`) PATCHes this same
-          group with `household_cm_ids`, and `_replace_members` below only
-          creates the rows that are missing -- a household already written
-          keeps its row untouched. The repair for a partial group is
-          therefore "add the missing household(s)", not "dissolve it and
-          author it again": half 1's docstring said the latter because half 1
-          shipped Rename, Recolour and Dissolve with no way to touch
-          membership at all, and that gap is what this half closed.
-
-        Deleting the group here to unwind would trade a visible, repairable
-        partial result for a silent total loss of the staff member's
-        selection, which the caller cannot reconstruct.
+        ONE TRANSACTION (kindred#2865): the group and every household in it are
+        saved together or not at all, so a failure leaves nothing to find or
+        repair and the staff member can simply try again. The group's id is
+        made here because its members name it in the same batch.
         """
         session_pb_id = await self._resolve_session_pb_id(request.year, request.session_cm_id)
 
+        group_id = new_record_id()
         data: dict[str, Any] = {
+            "id": group_id,
             "session": session_pb_id,
             # kindred#1879: the relation is for joins, this is the durable key.
             "session_cm_id": request.session_cm_id,
@@ -243,21 +231,12 @@ class LodgingFriendGroupService:
             "created_by": actor,
         }
 
-        try:
-            record = await self.groups.create_group(data)
-        except ClientResponseError as exc:
-            raise pb_error_to_http(exc) from exc
-
-        group_id = str(getattr(record, "id", ""))
-        members: list[FriendGroupMember] = []
-        for household_cm_id in request.household_cm_ids:
-            try:
-                await self.groups.create_member(
-                    {"group": group_id, "household_cm_id": household_cm_id, "added_by": actor}
-                )
-            except ClientResponseError as exc:
-                raise pb_error_to_http(exc) from exc
-            members.append(FriendGroupMember(household_cm_id=household_cm_id, added_by=actor))
+        await self._save(
+            [
+                BatchRequest.create(LODGING_FRIEND_GROUPS, data),
+                *(_new_member(group_id, household_cm_id, actor) for household_cm_id in request.household_cm_ids),
+            ]
+        )
 
         return FriendGroup(
             group_id=group_id,
@@ -267,7 +246,7 @@ class LodgingFriendGroupService:
             color=request.color,
             source=request.source,
             created_by=actor,
-            members=members,
+            members=[FriendGroupMember(household_cm_id=cm_id, added_by=actor) for cm_id in request.household_cm_ids],
         )
 
     async def update_group(self, group_id: str, request: FriendGroupUpdateRequest, actor: str) -> FriendGroup:
@@ -291,6 +270,9 @@ class LodgingFriendGroupService:
         household that stays in the group keeps its row, its `added_by` and its
         creation time -- and the unique index cannot reject a re-add that races
         its own delete.
+
+        The rename and the membership change are ONE TRANSACTION (kindred#2865),
+        as in `create_group`.
         """
         row = await self.groups.find_group(group_id)
         if row is None:
@@ -299,44 +281,53 @@ class LodgingFriendGroupService:
         changes = request.model_dump(exclude_unset=True, exclude_none=True)
         household_cm_ids = changes.pop("household_cm_ids", None)
 
+        requests: list[BatchRequest] = []
         if changes:
-            try:
-                row = await self.groups.update_group(group_id, changes)
-            except ClientResponseError as exc:
-                raise pb_error_to_http(exc) from exc
-
+            requests.append(BatchRequest.update(LODGING_FRIEND_GROUPS, group_id, changes))
         if household_cm_ids is not None:
-            await self._replace_members(group_id, list(household_cm_ids), actor)
+            requests += await self._replace_members(group_id, list(household_cm_ids), actor)
+        saved = await self._save(requests)
+        if changes:
+            row = SimpleNamespace(**saved[0].body)
 
         year = _i(row, "year")
         session_cm_id = _i(row, "session_cm_id")
         composed = await self._compose(year, session_cm_id, [row])
         return composed[0]
 
-    async def _replace_members(self, group_id: str, wanted: list[int], actor: str) -> None:
+    async def _replace_members(self, group_id: str, wanted: list[int], actor: str) -> list[BatchRequest]:
+        """The writes that leave exactly `wanted` in the group: the households leaving, then those joining."""
         existing = await self.groups.fetch_members([group_id])
         by_household = {_i(member, "household_cm_id"): _s(member, "id") for member in existing}
+        return [
+            *(
+                BatchRequest.delete(LODGING_FRIEND_GROUP_MEMBERS, record_id)
+                for household_cm_id, record_id in by_household.items()
+                if household_cm_id not in wanted
+            ),
+            *(
+                _new_member(group_id, household_cm_id, actor)
+                for household_cm_id in wanted
+                if household_cm_id not in by_household
+            ),
+        ]
 
-        for household_cm_id, record_id in by_household.items():
-            if household_cm_id not in wanted:
-                try:
-                    await self.groups.delete_member(record_id)
-                except ClientResponseError as exc:
-                    # A member already gone is the state this call wanted, not
-                    # a failure -- two staff dropping the same household, or a
-                    # double-click. Same 404-only swallow the placement delete
-                    # uses; anything else keeps its status.
-                    if exc.status != 404:
-                        raise pb_error_to_http(exc) from exc
+    async def _save(self, requests: list[BatchRequest]) -> list[BatchResult]:
+        """Save every request in one transaction, or raise with nothing saved.
 
-        for household_cm_id in wanted:
-            if household_cm_id not in by_household:
-                try:
-                    await self.groups.create_member(
-                        {"group": group_id, "household_cm_id": household_cm_id, "added_by": actor}
-                    )
-                except ClientResponseError as exc:
-                    raise pb_error_to_http(exc) from exc
+        A member already gone is the state the edit wanted, not a failure --
+        two staff dropping the same household, or a double-click. Its 404 rolls
+        the whole batch back, so the batch is sent again without that delete.
+        The rest is sent as it was: working the membership out afresh would
+        drop a household somebody else added in between.
+        """
+        while True:
+            try:
+                return await asyncio.to_thread(send_batch, self.groups.pb, requests)
+            except BatchError as exc:
+                if not _member_already_gone(exc):
+                    raise batch_error_to_http(exc) from exc
+                requests = [request for request in requests if request is not exc.request]
 
     async def delete_group(self, group_id: str) -> FriendGroupDeleteResponse:
         """Dissolve a group.

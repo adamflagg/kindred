@@ -14,6 +14,7 @@ import pytest
 from api.schemas.lodging import PlacementCopyRequest, PushExecuteRequest
 from api.services.jotform_bunking import JotformBunkingRows
 from api.services.lodging_write_service import LodgingWriteService
+from tests.unit.api.services.lodging_batch_fake import PUSHES, WRITE_INS, FakeBatchPocketBase
 
 ADULT = SimpleNamespace(id="sess_2", cm_id=1309001, session_type="adult")
 FAMILY = SimpleNamespace(id="sess_1", cm_id=1309001, session_type="family")
@@ -37,14 +38,15 @@ def _repo(**overrides: Any) -> MagicMock:
                 id="uc", code="cedar-9", name="Cedar 9", is_container=False, parent_unit="", sleeps=4, is_active=True
             )
         ],
-        "create_push_event": SimpleNamespace(id="push_1"),
         "find_push_event": None,
-        "update_push_event": None,
         "fetch_jotform_bunking_rows": JotformBunkingRows(forms=[], submissions=[], answers=[]),
     }
     defaults.update(overrides)
     for name, value in defaults.items():
         setattr(repo, name, AsyncMock(return_value=value))
+    # A push and its undo save in one PocketBase batch (kindred#2865).
+    pushes = [defaults["find_push_event"]] if defaults["find_push_event"] else []
+    repo.pb = FakeBatchPocketBase({WRITE_INS: defaults["fetch_write_ins"], PUSHES: pushes})
     return repo
 
 
@@ -113,8 +115,8 @@ class TestPushCarriesTheLink:
     async def test_an_added_linked_write_in_keeps_its_link_live_and_in_the_ledger(self) -> None:
         repo = _repo(fetch_draft_write_ins=[_wi("Pat Doe", key="k1", id="d1")])
         await self._push(repo, None)
-        assert repo.create_write_in.call_args.args[0]["write_in_key"] == "k1"
-        [change] = repo.create_push_event.call_args.args[0]["changes"]
+        assert [row["write_in_key"] for row in repo.pb.rows(WRITE_INS)] == ["k1"]
+        [change] = repo.pb.rows(PUSHES)[0]["changes"]
         assert (change["action"], change["write_in_key"]) == ("add", "k1")
 
     @pytest.mark.asyncio
@@ -126,9 +128,9 @@ class TestPushCarriesTheLink:
         preview = await LodgingWriteService(repo).preview_push(2026, 1309001, "scn_1")
         assert [b.cls for b in preview.buildings] == ["conflict"]
         await self._push(repo, "scenario")
-        repo.delete_write_in.assert_awaited_once_with("w1")
-        assert repo.create_write_in.call_args.args[0]["write_in_key"] == "k1"
-        removed = next(c for c in repo.create_push_event.call_args.args[0]["changes"] if c["action"] == "remove")
+        assert "w1" not in repo.pb.tables[WRITE_INS]
+        assert [row["write_in_key"] for row in repo.pb.rows(WRITE_INS)] == ["k1"]
+        removed = next(c for c in repo.pb.rows(PUSHES)[0]["changes"] if c["action"] == "remove")
         assert removed["write_in_key"] == ""
 
     @pytest.mark.asyncio
@@ -138,8 +140,8 @@ class TestPushCarriesTheLink:
             fetch_draft_write_ins=[_wi("Pat Doe", key="k-draft", id="d1")],
         )
         await self._push(repo, "live")
-        repo.delete_write_in.assert_not_awaited()
-        repo.create_write_in.assert_not_awaited()
+        assert repo.pb.batches == []
+        assert [row["write_in_key"] for row in repo.pb.rows(WRITE_INS)] == ["k-live"]
 
     @pytest.mark.asyncio
     async def test_a_family_push_is_unchanged_by_keys_nobody_set(self) -> None:
@@ -176,7 +178,7 @@ class TestPushCarriesTheLink:
         )
         repo = _repo(find_push_event=ledger)
         await LodgingWriteService(repo).unpush("push_1", 2026, 1309001)
-        assert repo.create_write_in.call_args.args[0]["write_in_key"] == "k1"
+        assert [row["write_in_key"] for row in repo.pb.rows(WRITE_INS)] == ["k1"]
 
     @pytest.mark.asyncio
     async def test_unpush_of_a_ledger_written_before_links_existed_restores_no_key(self) -> None:
@@ -199,7 +201,7 @@ class TestPushCarriesTheLink:
         )
         repo = _repo(find_push_event=ledger)
         await LodgingWriteService(repo).unpush("push_1", 2026, 1309001)
-        assert repo.create_write_in.call_args.args[0]["write_in_key"] == ""
+        assert [body["write_in_key"] for _, body in repo.pb.sent("POST", WRITE_INS)] == [""]
 
 
 class TestPreviewShowsTheLinkedRequest:

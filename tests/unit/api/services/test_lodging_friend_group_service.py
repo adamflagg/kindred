@@ -26,11 +26,13 @@ Fictional CampMinder ids throughout (tests/CLAUDE.md): nothing here is a real
 household.
 """
 
+import copy
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from api.schemas.lodging_friend_groups import (
@@ -43,6 +45,8 @@ from api.services.lodging_friend_group_service import (
     LodgingFriendGroupService,
 )
 from api.services.lodging_roster_service import SessionNotFoundError
+from bunking.pb_ids import is_pb_record_id
+from tests.unit.api.services.lodging_batch_fake import GROUPS, MEMBERS, FakeBatchPocketBase
 
 YEAR = 2026
 SESSION_CM_ID = 1000001
@@ -65,16 +69,28 @@ def _groups_repo(**overrides: Any) -> MagicMock:
         "fetch_groups": [],
         "fetch_members": [],
         "find_group": None,
-        "create_group": SimpleNamespace(id="grp_new"),
-        "update_group": SimpleNamespace(id="grp_1"),
         "delete_group": None,
-        "create_member": SimpleNamespace(id="mem_new"),
-        "delete_member": None,
     }
     defaults.update(overrides)
     for method, value in defaults.items():
         setattr(repo, method, AsyncMock(return_value=value))
+    # A group and its members save in one PocketBase batch (kindred#2865), and
+    # members are read back from what it left.
+    pb = FakeBatchPocketBase(
+        {
+            GROUPS: [defaults["find_group"]] if defaults["find_group"] else defaults["fetch_groups"],
+            MEMBERS: defaults["fetch_members"],
+        }
+    )
+    repo.pb = pb
+    repo.fetch_members = AsyncMock(
+        side_effect=lambda ids: [SimpleNamespace(**row) for row in pb.rows(MEMBERS) if row["group"] in ids]
+    )
     return repo
+
+
+def _households(repo: MagicMock) -> list[int]:
+    return sorted(row["household_cm_id"] for row in repo.pb.rows(MEMBERS))
 
 
 def _service(sessions: MagicMock | None = None, groups: MagicMock | None = None) -> LodgingFriendGroupService:
@@ -259,7 +275,7 @@ class TestCreateGroup:
         groups = _groups_repo()
         await _service(groups=groups).create_group(_create_request(), "staff@example.com")
 
-        data = groups.create_group.await_args.args[0]
+        [data] = groups.pb.rows(GROUPS)
         assert data["session"] == "sess_1"
         assert data["session_cm_id"] == SESSION_CM_ID
         assert data["year"] == YEAR
@@ -269,7 +285,7 @@ class TestCreateGroup:
         groups = _groups_repo()
         await _service(groups=groups).create_group(_create_request(), "staff@example.com")
 
-        data = groups.create_group.await_args.args[0]
+        [data] = groups.pb.rows(GROUPS)
         assert data["created_by"] == "staff@example.com"
         assert data["source"] == "staff_manual"
 
@@ -281,7 +297,7 @@ class TestCreateGroup:
         groups = _groups_repo()
         await _service(groups=groups).create_group(_create_request(), "staff@example.com")
 
-        data = groups.create_group.await_args.args[0]
+        [data] = groups.pb.rows(GROUPS)
         assert "intent" not in data
 
     @pytest.mark.asyncio
@@ -289,15 +305,38 @@ class TestCreateGroup:
         groups = _groups_repo()
         await _service(groups=groups).create_group(_create_request(), "staff@example.com")
 
-        stored = [call.args[0]["household_cm_id"] for call in groups.create_member.await_args_list]
-        assert stored == [JOHNSON, GARCIA]
-        assert {call.args[0]["group"] for call in groups.create_member.await_args_list} == {"grp_new"}
+        [group] = groups.pb.rows(GROUPS)
+        stored = [(row["group"], row["household_cm_id"], row["added_by"]) for row in groups.pb.rows(MEMBERS)]
+        assert stored == [(group["id"], JOHNSON, "staff@example.com"), (group["id"], GARCIA, "staff@example.com")]
 
     @pytest.mark.asyncio
     async def test_the_response_echoes_the_members(self) -> None:
-        group = await _service().create_group(_create_request(), "staff@example.com")
+        groups = _groups_repo()
+        group = await _service(groups=groups).create_group(_create_request(), "staff@example.com")
         assert [m.household_cm_id for m in group.members] == [JOHNSON, GARCIA]
-        assert group.group_id == "grp_new"
+        assert [group.group_id] == list(groups.pb.tables[GROUPS])
+        assert is_pb_record_id(group.group_id)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    async def test_a_create_that_fails_anywhere_leaves_no_group_and_can_be_retried(self, position: int) -> None:
+        # kindred#2865: this used to leave a real group holding some of its
+        # households, and a retry made a second one.
+        groups = _groups_repo()
+        service = _service(groups=groups)
+
+        groups.pb.refuse_at = (position, 500)
+        with pytest.raises(HTTPException) as exc:
+            await service.create_group(_create_request(), "staff@example.com")
+        assert exc.value.status_code == 502
+        assert groups.pb.rows(GROUPS) == []
+        assert groups.pb.rows(MEMBERS) == []
+
+        groups.pb.refuse_at = None
+        await service.create_group(_create_request(), "staff@example.com")
+        assert len(groups.pb.rows(GROUPS)) == 1
+        assert _households(groups) == [JOHNSON, GARCIA]
+        assert [len(batch) for batch in groups.pb.batches] == [3, 3]
 
 
 class TestUpdateGroup:
@@ -313,8 +352,7 @@ class TestUpdateGroup:
         groups = _groups_repo(find_group=_group_row(), fetch_members=[_member_row("grp_1", JOHNSON)])
         await _service(groups=groups).update_group("grp_1", FriendGroupUpdateRequest(color="#3b82f6"), "s@example.com")
 
-        data = groups.update_group.await_args.args[1]
-        assert data == {"color": "#3b82f6"}
+        assert groups.pb.sent("PATCH", GROUPS) == [("grp_1", {"color": "#3b82f6"})]
 
     @pytest.mark.asyncio
     async def test_membership_is_replaced_not_appended(self) -> None:
@@ -327,10 +365,9 @@ class TestUpdateGroup:
         )
 
         # Garcia leaves, Chen joins, Johnson is left alone rather than churned.
-        assert groups.delete_member.await_args_list[0].args[0] == f"mem_{GARCIA}"
-        assert len(groups.delete_member.await_args_list) == 1
-        added = [call.args[0]["household_cm_id"] for call in groups.create_member.await_args_list]
-        assert added == [CHEN]
+        assert [record_id for record_id, _ in groups.pb.sent("DELETE", MEMBERS)] == [f"mem_{GARCIA}"]
+        assert [body["household_cm_id"] for _, body in groups.pb.sent("POST", MEMBERS)] == [CHEN]
+        assert _households(groups) == [JOHNSON, CHEN]
 
     @pytest.mark.asyncio
     async def test_an_explicit_null_means_leave_alone_not_write_null(self) -> None:
@@ -344,8 +381,7 @@ class TestUpdateGroup:
         request = FriendGroupUpdateRequest.model_validate({"name": None, "color": "#3b82f6"})
         await _service(groups=groups).update_group("grp_1", request, "s@example.com")
 
-        data = groups.update_group.await_args.args[1]
-        assert data == {"color": "#3b82f6"}
+        assert groups.pb.sent("PATCH", GROUPS) == [("grp_1", {"color": "#3b82f6"})]
 
     @pytest.mark.asyncio
     async def test_a_membership_edit_does_not_touch_the_group_row(self) -> None:
@@ -356,7 +392,7 @@ class TestUpdateGroup:
         await _service(groups=groups).update_group(
             "grp_1", FriendGroupUpdateRequest(household_cm_ids=[JOHNSON, CHEN]), "s@example.com"
         )
-        groups.update_group.assert_not_awaited()
+        assert groups.pb.sent("PATCH", GROUPS) == []
 
     @pytest.mark.asyncio
     async def test_emptying_a_group_actually_deletes_the_last_member(self) -> None:
@@ -375,8 +411,106 @@ class TestUpdateGroup:
             "grp_1", FriendGroupUpdateRequest(household_cm_ids=[]), "s@example.com"
         )
 
-        groups.delete_member.assert_awaited_once_with(f"mem_{JOHNSON}")
-        groups.create_member.assert_not_awaited()
+        assert [record_id for record_id, _ in groups.pb.sent("DELETE", MEMBERS)] == [f"mem_{JOHNSON}"]
+        assert groups.pb.sent("POST", MEMBERS) == []
+        assert groups.pb.rows(MEMBERS) == []
+
+    @staticmethod
+    def _johnson_and_garcia() -> MagicMock:
+        return _groups_repo(
+            find_group=_group_row(),
+            fetch_members=[_member_row("grp_1", JOHNSON), _member_row("grp_1", GARCIA)],
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_rename_and_a_membership_edit_answer_with_what_was_saved(self) -> None:
+        groups = self._johnson_and_garcia()
+        group = await _service(groups=groups).update_group(
+            "grp_1", FriendGroupUpdateRequest(name="Carpool", household_cm_ids=[JOHNSON, CHEN]), "s@example.com"
+        )
+        assert len(groups.pb.batches) == 1
+        assert (group.name, group.color, group.created_by) == ("Carpool", "#22c55e", "staff@example.com")
+        assert (group.year, group.session_cm_id) == (YEAR, SESSION_CM_ID)
+        assert sorted(m.household_cm_id for m in group.members) == [JOHNSON, CHEN]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    async def test_an_edit_that_fails_anywhere_changes_nothing_and_can_be_retried(self, position: int) -> None:
+        # The rename, the household leaving and the household joining.
+        groups = self._johnson_and_garcia()
+        service = _service(groups=groups)
+        edit = FriendGroupUpdateRequest(name="Carpool", household_cm_ids=[JOHNSON, CHEN])
+        before = copy.deepcopy(groups.pb.tables)
+
+        groups.pb.refuse_at = (position, 500)
+        with pytest.raises(HTTPException) as exc:
+            await service.update_group("grp_1", edit, "s@example.com")
+        assert exc.value.status_code == 502
+        assert groups.pb.tables == before
+
+        groups.pb.refuse_at = None
+        await service.update_group("grp_1", edit, "s@example.com")
+        assert _households(groups) == [JOHNSON, CHEN]
+        assert groups.pb.rows(GROUPS)[0]["name"] == "Carpool"
+
+    @pytest.mark.asyncio
+    async def test_a_household_somebody_else_just_dropped_does_not_fail_the_edit(self) -> None:
+        # Two staff dropping the same household, or a double-click: gone is what
+        # this edit wanted. In one batch its 404 would refuse the rename and the
+        # household joining too.
+        groups = self._johnson_and_garcia()
+        groups.pb.before_batch = lambda: groups.pb.tables[MEMBERS].pop(f"mem_{GARCIA}", None)
+
+        group = await _service(groups=groups).update_group(
+            "grp_1", FriendGroupUpdateRequest(name="Carpool", household_cm_ids=[JOHNSON, CHEN]), "s@example.com"
+        )
+
+        assert group.name == "Carpool"
+        assert _households(groups) == [JOHNSON, CHEN]
+
+    @pytest.mark.asyncio
+    async def test_every_household_already_dropped_is_still_a_success(self) -> None:
+        groups = self._johnson_and_garcia()
+        groups.pb.before_batch = lambda: groups.pb.tables[MEMBERS].clear()
+
+        group = await _service(groups=groups).update_group(
+            "grp_1", FriendGroupUpdateRequest(household_cm_ids=[]), "s@example.com"
+        )
+
+        assert group.members == []
+
+    @pytest.mark.asyncio
+    async def test_a_household_somebody_else_added_meanwhile_is_not_dropped(self) -> None:
+        # Sending the batch again must not work out the membership afresh: this
+        # edit never saw the Chens, so it never asked to remove them.
+        groups = self._johnson_and_garcia()
+
+        def another_edit_lands() -> None:
+            groups.pb.tables[MEMBERS].pop(f"mem_{GARCIA}", None)
+            groups.pb.tables[MEMBERS][f"mem_{CHEN}"] = vars(_member_row("grp_1", CHEN))
+
+        groups.pb.before_batch = another_edit_lands
+        await _service(groups=groups).update_group(
+            "grp_1", FriendGroupUpdateRequest(household_cm_ids=[JOHNSON]), "s@example.com"
+        )
+
+        assert _households(groups) == [JOHNSON, CHEN]
+
+    @pytest.mark.asyncio
+    async def test_only_a_missing_member_is_forgiven(self) -> None:
+        # The group itself dissolved in between is a real refusal.
+        groups = self._johnson_and_garcia()
+
+        def dissolved() -> None:
+            groups.pb.tables[GROUPS].clear()
+            groups.pb.tables[MEMBERS].clear()
+
+        groups.pb.before_batch = dissolved
+        with pytest.raises(HTTPException) as exc:
+            await _service(groups=groups).update_group(
+                "grp_1", FriendGroupUpdateRequest(name="Carpool"), "s@example.com"
+            )
+        assert exc.value.status_code == 409
 
 
 class TestDeleteGroup:
