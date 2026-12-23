@@ -17,6 +17,7 @@ half of that change is `copy_from_mirror`: a scenario now starts empty, so
 seeding one from the synced placements is an explicit operation.
 """
 
+import copy
 import logging
 from types import SimpleNamespace
 from typing import Any
@@ -33,6 +34,7 @@ from api.schemas.lodging import (
     PlacementDeleteRequest,
     PlacementWriteRequest,
     PushExecuteRequest,
+    PushExecuteResponse,
     SlotMergeRequest,
     WriteInDeleteRequest,
 )
@@ -49,6 +51,7 @@ from api.services.lodging_write_service import (
     WriteInRenameConflictError,
 )
 from bunking.logging_config import ISO8601Formatter
+from tests.unit.api.services.lodging_batch_fake import PUSHES, WRITE_INS, FakeBatchPocketBase
 
 
 def _repo(**overrides: Any) -> MagicMock:
@@ -98,18 +101,34 @@ def _repo(**overrides: Any) -> MagicMock:
         "update_slot_merge": SimpleNamespace(id="merge_existing"),
         "fetch_slot_merges": [],
         # kindred#2477's push preview. `fetch_units` is the registry
-        # `preview_push` groups write-ins by building against; the ledger
-        # trio (`*_push_event`) has no caller yet in this file, but a mock
-        # missing them raises AttributeError the moment Task 4 adds one.
+        # `preview_push` groups write-ins by building against.
         "fetch_units": [],
-        "create_push_event": SimpleNamespace(id="push_1"),
         "find_push_event": None,
-        "update_push_event": None,
     }
     defaults.update(overrides)
     for method, value in defaults.items():
         setattr(repo, method, AsyncMock(return_value=value))
+    # A push and its undo save in one PocketBase batch (kindred#2865), so
+    # what they wrote is read off this, not off the mocks above.
+    repo.pb = _pocketbase(defaults["fetch_write_ins"], defaults["find_push_event"])
     return repo
+
+
+def _pocketbase(write_ins: list[Any], push_event: Any = None) -> FakeBatchPocketBase:
+    return FakeBatchPocketBase(
+        {
+            WRITE_INS: [row for row in write_ins if hasattr(row, "id")],
+            PUSHES: [push_event] if push_event is not None else [],
+        }
+    )
+
+
+def _assert_nothing_written(repo: Any) -> None:
+    """A refused push or undo sent no batch and made no write outside one."""
+    assert repo.pb.batches == []
+    repo.create_write_in.assert_not_called()
+    repo.update_write_in.assert_not_called()
+    repo.delete_write_in.assert_not_called()
 
 
 def _request(unit_ids: list[str] | None = None, **overrides: Any) -> PlacementWriteRequest:
@@ -2735,7 +2754,7 @@ class TestTheStaffWritePathStoresTheNameItWillLaterBeAddressedBy:
     THE STAFF WRITE PATH ONLY, exactly as the blank refusal below.
     `AvailabilityWriteRequest` and `WriteInDeleteRequest` are what a human
     types into; every ingest-shaped writer (`_seed_write_ins`, `execute_push`,
-    `unpush`) goes straight to the repository and is untouched, so a row that
+    `unpush`) writes its rows directly and is untouched, so a row that
     arrived with padding still copies, pushes and reverts. Those two already
     `.strip()` before matching (`PushRow.tuple_key`), so nothing downstream
     has to learn about this.
@@ -2781,8 +2800,8 @@ class TestABlankOccupantIsRefusedOnTheStaffWritePath:
     RULED HERE: refuse a blank on the OCCUPANCY half alone. That is the staff
     write path -- `PUT /api/lodging/availability` is its only caller -- while
     every ingest-shaped writer (`_seed_write_ins`'s two copy paths,
-    `execute_push`'s creates, `unpush`'s recreates) goes straight to the
-    repository and never builds one of these requests. So the requirement
+    `execute_push`'s creates, `unpush`'s recreates) writes its rows directly
+    and never builds one of these requests. So the requirement
     lands exactly where a human is typing and nowhere else.
     """
 
@@ -2840,7 +2859,6 @@ class TestABlankOccupantIsRefusedOnTheStaffWritePath:
         repo = _repo(
             fetch_units=[_u("uc", "cedar-9")],
             fetch_draft_write_ins=[_wi("uc", "", ppl=None, id="wd_blank")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
         svc = LodgingWriteService(repo)
         preview = await svc.preview_push(2026, 1309001, "scn_1")
@@ -2851,7 +2869,7 @@ class TestABlankOccupantIsRefusedOnTheStaffWritePath:
         )
 
         assert out.added == 1
-        assert repo.create_write_in.call_args[0][0]["occupant_name"] == ""
+        assert [row["occupant_name"] for row in repo.pb.rows(WRITE_INS)] == [""]
 
 
 class TestClearingAUnitClearsEveryOccupantOnIt:
@@ -3572,9 +3590,10 @@ class TestPreviewPush:
 
 
 class TestExecutePush:
-    """kindred#2477 Task 4. `execute_push` writes the ledger BEFORE applying,
-    refuses a stale digest with a fresh report, and refuses to apply until
-    every conflict/remove has a decision -- no default-keep-live path.
+    """kindred#2477 Task 4. `execute_push` saves the ledger and the rows it
+    describes together, refuses a stale digest with a fresh report, and refuses
+    to apply until every conflict/remove has a decision -- no default-keep-live
+    path.
     """
 
     def _repo_one_conflict(self) -> MagicMock:
@@ -3582,7 +3601,6 @@ class TestExecutePush:
             fetch_units=[_u("uc", "cedar-9")],
             fetch_write_ins=[_wi("uc", "G. Whitfield", id="wi_1")],
             fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
 
     @pytest.mark.asyncio
@@ -3623,33 +3641,39 @@ class TestExecutePush:
         )
         out = await svc.execute_push(req, pushed_by="user_1")
         assert (out.added, out.removed, out.replaced) == (1, 1, 1)
-        # ledger written BEFORE apply, with both directions
-        ledger = repo.create_push_event.call_args.args[0]
+        # the push record, with both directions
+        [ledger] = repo.pb.rows(PUSHES)
+        assert out.push_id == ledger["id"]
         actions = sorted(c["action"] for c in ledger["changes"])
         assert actions == ["add", "remove"]
         # party_size EXPLICIT on the created live row -- the #2540 fifth-producer
         # hazard. Mutation check in Step 4.
-        created = repo.create_write_in.call_args.args[0]
+        [(_, created)] = repo.pb.sent("POST", WRITE_INS)
         assert "party_size" in created
         assert created["party_size"] == 2
-        repo.delete_write_in.assert_called_once_with("wi_1")
+        assert [record_id for record_id, _ in repo.pb.sent("DELETE", WRITE_INS)] == ["wi_1"]
 
     @pytest.mark.asyncio
-    async def test_ledger_write_precedes_the_apply_calls(self) -> None:
-        """Fix-round finding (2026-08-23): the ledger comment claims
-        "ledger FIRST, then apply", but the earlier version of this test only
-        checked ledger CONTENTS and that delete/create were called at all --
-        `_repo()`'s independent AsyncMocks never captured cross-method call
-        ORDER, so a reordered implementation could still pass it. Attaching
-        the three calls that matter to one parent mock makes the order
-        observable.
+    async def test_the_push_record_and_every_write_go_in_one_batch_record_first(self) -> None:
+        """kindred#2865. One transaction, so the record can never name a write
+        that did not land. The record goes first. Removes go before adds,
+        because PocketBase checks the unique index after each request.
         """
         repo = self._repo_one_conflict()
-        order = MagicMock()
-        order.attach_mock(repo.create_push_event, "create_push_event")
-        order.attach_mock(repo.delete_write_in, "delete_write_in")
-        order.attach_mock(repo.create_write_in, "create_write_in")
         svc = LodgingWriteService(repo)
+        await self._take_scenario(svc)
+
+        [batch] = repo.pb.batches
+        assert [(method, table) for method, table, _, _ in batch] == [
+            ("POST", PUSHES),
+            ("DELETE", WRITE_INS),
+            ("POST", WRITE_INS),
+        ]
+        repo.create_write_in.assert_not_called()
+        repo.delete_write_in.assert_not_called()
+
+    @staticmethod
+    async def _take_scenario(svc: LodgingWriteService) -> PushExecuteResponse:
         preview = await svc.preview_push(2026, 1309001, "scn_1")
         req = PushExecuteRequest(
             year=2026,
@@ -3658,12 +3682,49 @@ class TestExecutePush:
             digest=preview.digest,
             decisions={"cedar-9": "scenario"},
         )
-        await svc.execute_push(req, pushed_by="user_1")
-        names = [call[0] for call in order.mock_calls]
-        ledger_index = names.index("create_push_event")
-        apply_indices = [i for i, name in enumerate(names) if name in ("delete_write_in", "create_write_in")]
-        assert apply_indices, "expected at least one delete_write_in/create_write_in call"
-        assert ledger_index < min(apply_indices)
+        return await svc.execute_push(req, pushed_by="user_1")
+
+    @pytest.mark.asyncio
+    async def test_a_push_replaces_the_same_occupant_on_the_same_unit(self) -> None:
+        """An ordinary edit in the scenario: same person, same cabin, new party
+        size. The add collides with the live row unless that row goes first."""
+        repo = _repo(
+            fetch_units=[_u("uc", "cedar-9")],
+            fetch_write_ins=[_wi("uc", "H. Osei", ppl=1, id="wi_1")],
+            fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
+        )
+        out = await self._take_scenario(LodgingWriteService(repo))
+
+        assert (out.added, out.removed) == (1, 1)
+        assert [(r["occupant_name"], r["party_size"]) for r in repo.pb.rows(WRITE_INS)] == [("H. Osei", 2)]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    async def test_a_push_that_fails_anywhere_changes_nothing_and_can_be_retried(self, position: int) -> None:
+        repo = self._repo_one_conflict()
+        svc = LodgingWriteService(repo)
+        before = copy.deepcopy(repo.pb.tables)
+
+        repo.pb.refuse_at = (position, 500)
+        with pytest.raises(HTTPException) as exc:
+            await self._take_scenario(svc)
+        assert exc.value.status_code == 502
+        assert repo.pb.tables == before
+
+        repo.pb.refuse_at = None
+        out = await self._take_scenario(svc)
+        assert (out.added, out.removed) == (1, 1)
+        assert [r["occupant_name"] for r in repo.pb.rows(WRITE_INS)] == ["H. Osei"]
+        assert len(repo.pb.rows(PUSHES)) == 1
+
+    @pytest.mark.asyncio
+    async def test_a_push_whose_answer_never_came_says_so(self) -> None:
+        """The one case where it may have landed, so it is not called a failure."""
+        repo = self._repo_one_conflict()
+        repo.pb.unreachable = True
+        with pytest.raises(HTTPException) as exc:
+            await self._take_scenario(LodgingWriteService(repo))
+        assert exc.value.status_code == 504
 
     @pytest.mark.asyncio
     async def test_vanished_session_refuses_before_the_ledger_write(self) -> None:
@@ -3671,12 +3732,8 @@ class TestExecutePush:
         `SessionsSync` orphan-deletes `camp_sessions` rows while lodging rows
         keep `session_cm_id` (docs/architecture/sync-layer.md), so a push can
         be classified against a weekend whose session record is already gone.
-        Resolving the session AFTER `create_push_event` would leave a ledger
-        row describing changes that then 404 and never apply -- and because
-        the drift guard requires every `add` in the ledger to still be
-        present on the live board, that orphan row could never be unpushed.
-        The session lookup must run BEFORE the ledger write, refusing with
-        nothing written.
+        Every row a push creates names the session's record, so the lookup
+        runs before anything is sent, refusing with nothing written.
         """
         repo = self._repo_one_conflict()
         repo.fetch_session = AsyncMock(side_effect=SessionNotFoundError("No weekend session 1309001 in 2026"))
@@ -3691,9 +3748,7 @@ class TestExecutePush:
         )
         with pytest.raises(SessionNotFoundError):
             await svc.execute_push(req, pushed_by="user_1")
-        repo.create_push_event.assert_not_called()
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_vanished_live_row_refuses_the_push_instead_of_lying(self) -> None:
@@ -3716,7 +3771,6 @@ class TestExecutePush:
         repo = _repo(
             fetch_units=[_u("uc", "cedar-9")],
             fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
         # 1st call: this test's own preview_push (for `preview.digest`).
         # 2nd call: execute_push's internal re-preview -- same live state, so
@@ -3736,18 +3790,15 @@ class TestExecutePush:
         )
         with pytest.raises(PushDigestStaleError):
             await svc.execute_push(req, pushed_by="user_1")
-        repo.create_push_event.assert_not_called()
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_a_colliding_arrival_on_an_adds_target_unit_refuses_the_push(self) -> None:
         """kindred#2555 scan fix-round (M). `execute_push` pre-resolves every
         `remove` to a live record id before writing the ledger, but had NO
         symmetric check for `adds`: a live row appearing on an add's target
-        unit between the entry re-classify and the apply collides AFTER the
-        ledger row already exists -- the ledger then lies about what actually
-        landed. `fetch_write_ins` is given a side_effect list so the test's
+        unit between the entry re-classify and the save fails the whole batch
+        with a bare conflict, where staff need the fresh report. `fetch_write_ins` is given a side_effect list so the test's
         own preview (for `preview.digest`) and execute_push's internal
         re-classify both see the unit free (an "add" building), and only the
         add-side pre-check's own live fetch sees the row that appeared in
@@ -3766,7 +3817,6 @@ class TestExecutePush:
         repo = _repo(
             fetch_units=[_u("uc", "cedar-9")],
             fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
         # 1st call: this test's own preview_push (for `preview.digest`) -- no
         #           live row, so "uc" classifies "add".
@@ -3785,39 +3835,24 @@ class TestExecutePush:
         )
         with pytest.raises(PushDigestStaleError):
             await svc.execute_push(req, pushed_by="user_1")
-        repo.create_push_event.assert_not_called()
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
-    async def test_a_pb_error_during_apply_converts_through_pb_error_to_http(self) -> None:
-        """kindred#2555 scan fix-round (M). The six raw PB write calls in the
-        push paths (`create_push_event`, the delete/create apply loops,
-        unpush's two phases, `update_push_event`) let a `ClientResponseError`
-        escape straight to the global 500 handler, against this file's own
-        `pb_error_to_http` convention (see `_upsert_row`'s docstring). The
-        add/remove pre-checks close most collisions before the ledger row
-        exists; this is the belt for whatever residual PocketBase error still
-        reaches a write.
+    async def test_a_name_taken_after_the_checks_refuses_the_whole_push(self) -> None:
+        """kindred#2555 scan fix-round (M): the belt for whatever PocketBase
+        still refuses once the add/remove pre-checks have passed. It must reach
+        the router as an HTTP status, not escape to the global 500 handler.
         """
         repo = self._repo_one_conflict()
-        repo.create_write_in = AsyncMock(
-            side_effect=ClientResponseError(
-                "validation_not_unique", status=400, data={}, url="", is_abort=False, original_error=None
-            )
-        )
-        svc = LodgingWriteService(repo)
-        preview = await svc.preview_push(2026, 1309001, "scn_1")
-        req = PushExecuteRequest(
-            year=2026,
-            session_cm_id=1309001,
-            scenario="scn_1",
-            digest=preview.digest,
-            decisions={"cedar-9": "scenario"},
-        )
+        arrival = {**vars(_wi("uc", "H. Osei", ppl=5)), "id": "wi_arrival"}
+        repo.pb.before_batch = lambda: repo.pb.tables[WRITE_INS].update(wi_arrival=arrival)
+
         with pytest.raises(HTTPException) as exc:
-            await svc.execute_push(req, pushed_by="user_1")
-        assert exc.value.status_code == 400
+            await self._take_scenario(LodgingWriteService(repo))
+
+        assert exc.value.status_code == 409
+        assert sorted(repo.pb.tables[WRITE_INS]) == ["wi_1", "wi_arrival"]
+        assert repo.pb.rows(PUSHES) == []
 
     @pytest.mark.asyncio
     async def test_keep_live_and_all_match_is_a_no_op(self) -> None:
@@ -3834,7 +3869,7 @@ class TestExecutePush:
         )
         assert out.no_op is True
         assert out.push_id == ""
-        repo.create_push_event.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_a_stale_session_refuses_even_when_the_push_would_be_a_no_op(self) -> None:
@@ -3858,7 +3893,7 @@ class TestExecutePush:
         )
         with pytest.raises(SessionNotFoundError):
             await svc.execute_push(req, pushed_by="user_1")
-        repo.create_push_event.assert_not_called()
+        _assert_nothing_written(repo)
 
 
 def _ledger(changes: list[dict[str, Any]], unpushed: str = "") -> SimpleNamespace:
@@ -3905,12 +3940,55 @@ class TestUnpush:
         svc = LodgingWriteService(repo)
         out = await svc.unpush("push_1", 2026, 1309001)
         assert (out.deleted, out.restored) == (1, 1)
-        repo.delete_write_in.assert_called_once_with("wi_new")
-        recreated = repo.create_write_in.call_args.args[0]
+        assert [record_id for record_id, _ in repo.pb.sent("DELETE", WRITE_INS)] == ["wi_new"]
+        [(_, recreated)] = repo.pb.sent("POST", WRITE_INS)
         assert recreated["occupant_name"] == "E. Sandoval"
         assert "party_size" in recreated
         assert recreated["party_size"] is None
-        repo.update_push_event.assert_called_once()  # unpushed_at stamped
+        assert repo.pb.tables[PUSHES]["push_1"]["unpushed_at"] != ""
+
+    @pytest.mark.asyncio
+    async def test_an_undo_is_one_batch_deletes_then_recreates_then_the_stamp(self) -> None:
+        """kindred#2865. Deletes first, because PocketBase checks the unique
+        index after each request."""
+        repo = _repo(
+            find_push_event=_ledger([CH_REM, CH_ADD]),
+            fetch_units=[_u("uc", "cedar-9"), _u("uc2", "fern-1")],
+            fetch_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wi_new")],
+        )
+        await LodgingWriteService(repo).unpush("push_1", 2026, 1309001)
+
+        [batch] = repo.pb.batches
+        assert [(method, table) for method, table, _, _ in batch] == [
+            ("DELETE", WRITE_INS),
+            ("POST", WRITE_INS),
+            ("PATCH", PUSHES),
+        ]
+        repo.delete_write_in.assert_not_called()
+        repo.create_write_in.assert_not_called()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    async def test_an_undo_that_fails_anywhere_changes_nothing_and_can_be_retried(self, position: int) -> None:
+        """A half-done undo used to look like drift, so the retry was refused."""
+        repo = _repo(
+            find_push_event=_ledger([CH_REM, CH_ADD]),
+            fetch_units=[_u("uc", "cedar-9"), _u("uc2", "fern-1")],
+            fetch_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wi_new")],
+        )
+        svc = LodgingWriteService(repo)
+        before = copy.deepcopy(repo.pb.tables)
+
+        repo.pb.refuse_at = (position, 500)
+        with pytest.raises(HTTPException) as exc:
+            await svc.unpush("push_1", 2026, 1309001)
+        assert exc.value.status_code == 502
+        assert repo.pb.tables == before
+
+        repo.pb.refuse_at = None
+        out = await svc.unpush("push_1", 2026, 1309001)
+        assert (out.deleted, out.restored) == (1, 1)
+        assert [r["occupant_name"] for r in repo.pb.rows(WRITE_INS)] == ["E. Sandoval"]
 
     @pytest.mark.asyncio
     async def test_manual_edit_since_push_refuses_wholesale(self) -> None:
@@ -3924,8 +4002,7 @@ class TestUnpush:
         with pytest.raises(UnpushDriftError) as exc:
             await svc.unpush("push_1", 2026, 1309001)
         assert "cedar-9" in exc.value.buildings
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_a_row_that_would_collide_with_the_recreate_refuses_wholesale(self) -> None:
@@ -3954,9 +4031,7 @@ class TestUnpush:
         with pytest.raises(UnpushDriftError) as exc:
             await svc.unpush("push_1", 2026, 1309001)
         assert "fern-1" in exc.value.buildings
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
-        repo.update_push_event.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_double_unpush_refuses(self) -> None:
@@ -3989,9 +4064,7 @@ class TestUnpush:
         svc = LodgingWriteService(repo)
         with pytest.raises(PushNotFoundError):
             await svc.unpush("push_1", 2026, 9999999)  # a different weekend's session_cm_id
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
-        repo.update_push_event.assert_not_called()
+        _assert_nothing_written(repo)
 
 
 class TestPushAndUnpushCarryNRowsPerUnit:
@@ -4051,15 +4124,13 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         is the realistic case -- collapse to a single entry, so a push
         removing both resolves BOTH to the same id. `remove_ids` then holds
         that id twice, the first `delete_write_in` succeeds and the second
-        404s MID-APPLY, after the ledger row claiming both is already
-        written.
+        is a 404 that fails the whole batch.
         """
         live_pair = [_wi("uc", "TBD", id="wi_a"), _wi("uc", "TBD", id="wi_b")]
         repo = _repo(
             fetch_units=[_u("uc", "cedar-9")],
             fetch_write_ins=live_pair,
             fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
         svc = LodgingWriteService(repo)
         preview = await svc.preview_push(2026, 1309001, "scn_1")
@@ -4074,7 +4145,7 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         out = await svc.execute_push(req, pushed_by="user_1")
 
         assert out.removed == 2
-        deleted = [call.args[0] for call in repo.delete_write_in.call_args_list]
+        deleted = [record_id for record_id, _ in repo.pb.sent("DELETE", WRITE_INS)]
         assert sorted(deleted) == ["wi_a", "wi_b"]
 
     @pytest.mark.asyncio
@@ -4083,8 +4154,8 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         collision: a row arriving between the entry re-classify and the apply
         that bears the very name the add is about.
 
-        Left unrefused it would collide AFTER the ledger row already exists,
-        making the ledger lie about what actually landed. Re-keyed onto
+        Left to the save it would fail the whole batch with a bare conflict
+        instead of the fresh report. Re-keyed onto
         `(unit_id, occupant_name)` by step 8, it still fires here -- and no
         longer fires on the sibling test below, where the arrival is somebody
         else. Same fixture, one name apart.
@@ -4094,7 +4165,6 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         repo = _repo(
             fetch_units=[_u("uc", "cedar-9")],
             fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
         # 1st: this test's own preview (for the digest). 2nd: execute_push's
         # internal re-preview -- same state, so the digest agrees. 3rd:
@@ -4113,9 +4183,7 @@ class TestPushAndUnpushCarryNRowsPerUnit:
 
         with pytest.raises(PushDigestStaleError):
             await svc.execute_push(req, pushed_by="user_1")
-        repo.create_push_event.assert_not_called()
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_a_co_occupant_under_another_name_no_longer_refuses_an_add(self) -> None:
@@ -4137,9 +4205,9 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         repo = _repo(
             fetch_units=[_u("uc", "cedar-9")],
             fetch_draft_write_ins=[_wi("uc", "H. Osei", ppl=2, id="wd_1")],
-            create_push_event=SimpleNamespace(id="push_1"),
         )
         repo.fetch_write_ins = AsyncMock(side_effect=[classified, classified, at_apply, at_apply])
+        repo.pb = _pocketbase(at_apply)
         svc = LodgingWriteService(repo)
         preview = await svc.preview_push(2026, 1309001, "scn_1")
         req = PushExecuteRequest(
@@ -4153,8 +4221,8 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         out = await svc.execute_push(req, pushed_by="user_1")
 
         assert (out.added, out.removed, out.replaced) == (1, 1, 1)
-        assert [call.args[0] for call in repo.delete_write_in.call_args_list] == ["wi_1"]
-        assert repo.create_write_in.call_args.args[0]["occupant_name"] == "H. Osei"
+        assert [record_id for record_id, _ in repo.pb.sent("DELETE", WRITE_INS)] == ["wi_1"]
+        assert sorted(r["occupant_name"] for r in repo.pb.rows(WRITE_INS)) == ["Foreign Party", "H. Osei"]
 
     @pytest.mark.asyncio
     async def test_an_unpush_deletes_both_of_two_identical_added_rows(self) -> None:
@@ -4176,7 +4244,7 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         out = await svc.unpush("push_1", 2026, 1309001)
 
         assert out.deleted == 2
-        deleted = [call.args[0] for call in repo.delete_write_in.call_args_list]
+        deleted = [record_id for record_id, _ in repo.pb.sent("DELETE", WRITE_INS)]
         assert sorted(deleted) == ["wi_a", "wi_b"]
 
     @pytest.mark.asyncio
@@ -4214,9 +4282,7 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         with pytest.raises(UnpushDriftError) as exc:
             await svc.unpush("push_1", 2026, 1309001)
         assert "fern-1" in exc.value.buildings
-        repo.delete_write_in.assert_not_called()
-        repo.create_write_in.assert_not_called()
-        repo.update_push_event.assert_not_called()
+        _assert_nothing_written(repo)
 
     @pytest.mark.asyncio
     async def test_an_unrelated_co_occupant_no_longer_refuses_the_revert(self) -> None:
@@ -4251,24 +4317,18 @@ class TestPushAndUnpushCarryNRowsPerUnit:
         out = await svc.unpush("push_1", 2026, 1309001)
 
         assert (out.deleted, out.restored) == (0, 1)
-        repo.delete_write_in.assert_not_called()
-        assert repo.create_write_in.call_args.args[0]["occupant_name"] == "E. Sandoval"
-        assert repo.update_push_event.called
+        assert sorted(r["occupant_name"] for r in repo.pb.rows(WRITE_INS)) == ["E. Sandoval", "Olivia Chen"]
+        assert repo.pb.tables[PUSHES]["push_1"]["unpushed_at"] != ""
 
 
 class _StatefulWriteInRepo:
-    """A minimal STATEFUL fake standing in for PocketBase's own
-    `idx_lodging_write_in_unique` on `lodging_write_ins`
-    (session_cm_id, year, unit, occupant_name) -- kindred#2477 fix round,
-    found by Task 10's live-PocketBase acceptance pass.
+    """The reads an undo makes, answered from the same rows its batch changes.
 
-    The `MagicMock`-based `_repo()` helper this file otherwise uses
-    enforces no such index, so it cannot reproduce a real
-    `ClientResponseError` collision. This fake keeps an actual dict of
-    "live" rows and refuses a `create_write_in` that would collide --
-    exactly what PocketBase itself refuses -- so a stored-order replay that
-    recreates before it deletes hits the same 400 in this test that it hit
-    against the real database.
+    `FakeBatchPocketBase` enforces `idx_lodging_write_in_unique`
+    (session_cm_id, year, unit, occupant_name) after each request, as
+    PocketBase does, so a replay that recreates before it deletes is refused
+    here exactly as it was against the real database (kindred#2477 fix round,
+    found by Task 10's live-PocketBase acceptance pass).
 
     `occupant_name` JOINED THE KEY IN kindred#2583 STEP 8 (`1500000176`).
     Before it, the key was (unit, session_cm_id, year) and ANY sitting
@@ -4279,19 +4339,12 @@ class _StatefulWriteInRepo:
     """
 
     def __init__(self, push_event: SimpleNamespace, units: list[Any], write_ins: dict[str, SimpleNamespace]) -> None:
-        self._push_event = push_event
         self._units = units
-        self._store: dict[str, SimpleNamespace] = dict(write_ins)
-        self._next_id = 0
-        self.delete_write_in_calls: list[str] = []
-        self.create_write_in_calls: list[dict[str, Any]] = []
+        self.pb = _pocketbase(list(write_ins.values()), push_event)
 
     async def find_push_event(self, record_id: str) -> SimpleNamespace | None:
-        return self._push_event if record_id == self._push_event.id else None
-
-    async def update_push_event(self, record_id: str, data: dict[str, Any]) -> SimpleNamespace:
-        self._push_event.unpushed_at = data.get("unpushed_at", self._push_event.unpushed_at)
-        return self._push_event
+        row = self.pb.tables[PUSHES].get(record_id)
+        return SimpleNamespace(**row) if row is not None else None
 
     async def fetch_session(self, year: int, session_cm_id: int) -> SimpleNamespace:
         return SimpleNamespace(id="sess_1")
@@ -4300,46 +4353,13 @@ class _StatefulWriteInRepo:
         return self._units
 
     async def fetch_write_ins(self, year: int, session_cm_id: int) -> list[SimpleNamespace]:
-        return list(self._store.values())
+        return [SimpleNamespace(**row) for row in self.pb.rows(WRITE_INS)]
 
-    async def delete_write_in(self, record_id: str) -> None:
-        self.delete_write_in_calls.append(record_id)
-        for key, row in list(self._store.items()):
-            if row.id == record_id:
-                del self._store[key]
-                return
-        raise ClientResponseError("missing", status=404, data={}, url="", is_abort=False, original_error=None)
+    def occupants(self) -> list[tuple[str, str]]:
+        return sorted((row["unit"], row["occupant_name"]) for row in self.pb.rows(WRITE_INS))
 
-    async def create_write_in(self, data: dict[str, Any]) -> SimpleNamespace:
-        self.create_write_in_calls.append(data)
-        # The real index: (session_cm_id, year, unit, occupant_name). A row
-        # already naming THIS occupant on this unit refuses the create exactly
-        # as PocketBase's own index does -- the collision this test exists to
-        # reproduce. A different occupant creates beside it, which is the
-        # feature step 8 turns on.
-        for row in self._store.values():
-            if (row.unit, row.session_cm_id, row.year, row.occupant_name) == (
-                data["unit"],
-                data["session_cm_id"],
-                data["year"],
-                data["occupant_name"],
-            ):
-                raise ClientResponseError(
-                    "validation_not_unique", status=400, data={}, url="", is_abort=False, original_error=None
-                )
-        self._next_id += 1
-        record_id = f"wi_recreated_{self._next_id}"
-        row = SimpleNamespace(
-            id=record_id,
-            unit=data["unit"],
-            occupant_name=data["occupant_name"],
-            note=data["note"],
-            party_size=data["party_size"],
-            session_cm_id=data["session_cm_id"],
-            year=data["year"],
-        )
-        self._store[record_id] = row
-        return row
+    def unpushed_at(self) -> str:
+        return str(self.pb.tables[PUSHES]["push_1"]["unpushed_at"])
 
 
 class TestUnpushDeletesTheAddsBeforeItRecreatesTheRemoves:
@@ -4402,14 +4422,26 @@ class TestUnpushDeletesTheAddsBeforeItRecreatesTheRemoves:
         out = await svc.unpush("push_1", 2026, 1309001)
 
         assert (out.deleted, out.restored) == (1, 1)
-        assert repo.delete_write_in_calls == ["wi_pushed"]
-        assert len(repo.create_write_in_calls) == 1
-        assert repo.create_write_in_calls[0]["occupant_name"] == "G. Whitfield"
         # The unit ends up occupied by the RESTORED row, not both / neither.
-        assert len(repo._store) == 1
-        restored_row = next(iter(repo._store.values()))
-        assert restored_row.occupant_name == "G. Whitfield"
-        assert restored_row.unit == "uc"
+        assert repo.occupants() == [("uc", "G. Whitfield")]
+
+    @pytest.mark.asyncio
+    async def test_the_same_occupant_on_the_same_unit_round_trips(self) -> None:
+        """The case that still collides under the narrowed index: the push only
+        changed this occupant's party size, so the row it added and the row it
+        removed share the index's whole key."""
+        change = {"unit": "uc", "unit_code": "cedar-9", "occupant_name": "H. Osei", "note": ""}
+        repo = _StatefulWriteInRepo(
+            push_event=_ledger(
+                [{**change, "action": "remove", "party_size": None}, {**change, "action": "add", "party_size": 2}]
+            ),
+            units=[_u("uc", "cedar-9")],
+            write_ins={"wi_pushed": _wi("uc", "H. Osei", ppl=2, id="wi_pushed")},
+        )
+
+        await LodgingWriteService(repo).unpush("push_1", 2026, 1309001)  # type: ignore[arg-type]
+
+        assert [(r["occupant_name"], r["party_size"]) for r in repo.pb.rows(WRITE_INS)] == [("H. Osei", None)]
 
 
 class TestTheDriftGuardRefusesExactlyWhatTheNarrowedIndexCollidesOn:
@@ -4508,11 +4540,9 @@ class TestTheDriftGuardRefusesExactlyWhatTheNarrowedIndexCollidesOn:
         out = await svc.unpush("push_1", 2026, 1309001)
 
         assert (out.deleted, out.restored) == (1, 1)
-        assert repo.delete_write_in_calls == ["wi_pushed"]
-        assert [c["occupant_name"] for c in repo.create_write_in_calls] == ["E. Sandoval"]
         # Both households on fern-1, which is the whole feature.
-        assert sorted(r.occupant_name for r in repo._store.values()) == ["E. Sandoval", "Olivia Chen"]
-        assert repo._push_event.unpushed_at != ""
+        assert repo.occupants() == [("uc2", "E. Sandoval"), ("uc2", "Olivia Chen")]
+        assert repo.unpushed_at() != ""
 
     @pytest.mark.asyncio
     async def test_a_row_sharing_the_recreates_own_key_still_refuses(self) -> None:
@@ -4529,16 +4559,14 @@ class TestTheDriftGuardRefusesExactlyWhatTheNarrowedIndexCollidesOn:
 
     @pytest.mark.asyncio
     async def test_nothing_is_written_when_it_refuses(self) -> None:
-        """The whole point of a PRE-check. A refusal after phase 1 has run is
-        a half-reverted push, and `unpushed_at` is never stamped, so a retry
-        finds the adds already gone and can only throw again."""
+        """The whole point of a PRE-check: the refusal names the cabins, and
+        no batch is sent at all."""
         repo = self._repo_with_the_same_occupant_on_the_recreate_target()
         svc = LodgingWriteService(repo)  # type: ignore[arg-type]
 
         with pytest.raises(UnpushDriftError):
             await svc.unpush("push_1", 2026, 1309001)
 
-        assert repo.delete_write_in_calls == []
-        assert repo.create_write_in_calls == []
-        assert sorted(repo._store) == ["wi_pushed", "wi_same_name"]
-        assert repo._push_event.unpushed_at == ""
+        assert repo.pb.batches == []
+        assert sorted(repo.pb.tables[WRITE_INS]) == ["wi_pushed", "wi_same_name"]
+        assert repo.unpushed_at() == ""

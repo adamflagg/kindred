@@ -2463,13 +2463,13 @@ class LodgingRepository:
     #
     # kindred#2477. `lodging_write_in_pushes` records each push a staff member
     # actually applies -- the audit trail behind "who pushed what, and when"
-    # -- and is written after a push, never read to build the preview above.
+    # -- and is never read to build the preview above. It is written and
+    # stamped in the same batch as the write-ins it describes
+    # (`LodgingWriteService.execute_push` and `unpush`), so the only method
+    # here is the read.
     # `preview_push` (lodging_write_service.py) classifies straight off
     # `fetch_write_ins` / `fetch_draft_write_ins` and never touches this
     # collection at all.
-
-    async def create_push_event(self, data: dict[str, Any]) -> Any:
-        return await asyncio.to_thread(self.pb.collection(LODGING_WRITE_IN_PUSHES).create, data)
 
     async def find_push_event(self, record_id: str) -> Any | None:
         try:
@@ -2478,9 +2478,6 @@ class LodgingRepository:
             if exc.status == 404:
                 return None
             raise
-
-    async def update_push_event(self, record_id: str, data: dict[str, Any]) -> Any:
-        return await asyncio.to_thread(self.pb.collection(LODGING_WRITE_IN_PUSHES).update, record_id, data)
 
     async def find_slot_merge(self, year: int, session_cm_id: int, unit_pb_id: str, scenario: str) -> Any | None:
         """The one merge row for a container at this tier, or None.
