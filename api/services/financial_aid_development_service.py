@@ -9,7 +9,8 @@ Rows are development's lines grouped Money · Counts · Appeals and cancellation
       A 2026 column is what development reported, as typed;
   P   Kindred's figures for a season it priced (from 2027; 2026 once its decisions load, D67): all money, the
       camp's awarded (D80) plus every live outside grant line (D87), on campers who attended (D92).
-Its funder lines are those same outside lines by who pays them, so they add up to that total (owner 2026-12-22).
+Every column the dashboard works out has its funder lines, those same outside lines by who pays them, so they add up to
+that total (owner 2026-12-22); only a typed 2026 column has none.
 An r column's summer age lines are the dashboard's all the same, counted from that season's Campership sheet once it
 is loaded (aid_reported_recipients; owner ruling 2026-10-16), and blank until then.
 
@@ -222,6 +223,18 @@ def _own_groups(season: Season) -> Borrowed | None:
 
 
 type FunderLine = tuple[str, str]  # a money-by-source line: its source key (`_funder_key`) and its group
+type WhoPaid = Literal["the camp", "another funder"]
+
+
+class ColumnLines(NamedTuple):
+    """One column's dollars by funder line. A side with no such lines to read (None) is blank, never $0: a rebuilt past
+    season's camp awards are one stored figure, so no camp match fund's part of it is known."""
+
+    outside: Mapping[FunderLine, Decimal]
+    camp: Mapping[FunderLine, Decimal] | None
+
+    def of(self, who_paid: WhoPaid) -> Mapping[FunderLine, Decimal] | None:
+        return self.outside if who_paid == "another funder" else self.camp
 
 
 class OutsideMoney(NamedTuple):
@@ -1059,6 +1072,9 @@ class FinancialAidDevelopmentService:
         sources, payers = await asyncio.gather(self._development.sources(), self._development.payer_index())
         natives: dict[int, DevelopmentColumn] = {}
         dated: dict[tuple[int, date], DevelopmentColumn] = {}
+        group_labels: dict[
+            str, str
+        ] = {}  # every column's own groups by name: one may have a pool the report year hasn't
         latest: Grouping | None = None
         current: Season | None = None  # the report year's own season
         borrowed: Borrowed | None = None  # #53: the season whose groups the report year follows
@@ -1081,15 +1097,16 @@ class FinancialAidDevelopmentService:
             follows = borrowed if borrowed is not None and season_year == year else None
             native = await self._native(season, payers, budget=budget, borrowed=follows)
             natives[season_year], latest = native.column, native.grouping
+            group_labels |= {g.key: g.label for g in native.grouping.groups}
             if column is not None and column.season == season_year:
                 as_then = await self._decisions.past_season(season_year, column.as_of, "campminder")
                 # Final audit O10: before the board first passed the budget there was no approved budget that day.
                 passed = budget if _budget_passed_by(first, column.as_of) else None
-                dated[(season_year, column.as_of)] = (
-                    await self._native(
-                        as_then, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=follows
-                    )
-                ).column
+                then = await self._native(
+                    as_then, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=follows
+                )
+                dated[(season_year, column.as_of)] = then.column
+                group_labels = {g.key: g.label for g in then.grouping.groups} | group_labels
         reported = [
             s.figure for s in await self._history.reported() if FIRST_DEVELOPMENT_SEASON <= s.figure.year <= year
         ]
@@ -1132,8 +1149,14 @@ class FinancialAidDevelopmentService:
         rows = _rows(latest.groups, columns, ages, past)
         grantors = {g.key: g for g in await self._development.grantors()}
         listed, helped = _sources(natives.get(year), latest, sources, grantors, payers, year)
+        by_funder = [
+            _column_lines(c, data, past, latest, sources, grantors, payers)
+            if (c.season, c.basis, c.as_of) != (year, "P", today)
+            else None  # the live column's figures are `listed` itself
+            for c, data in columns
+        ]
         with_past, past_sources = _past_sources(
-            listed, [c for c, _ in columns], past, latest, sources, grantors, payers, year
+            listed, by_funder, latest, group_labels, sources, grantors, payers, year
         )
         return DevelopmentResponse(
             year=year,
@@ -1741,48 +1764,74 @@ def _group_facts(meaning: LineMeaning, grouping_: Grouping) -> tuple[bool, bool]
     return needs_group, placed[1] == SEVERAL_GROUPS
 
 
-def _past_sources(
-    listed: Sequence[DevelopmentSourceOut],
-    columns: Sequence[DevelopmentColumnOut],
+def _column_lines(
+    column: DevelopmentColumnOut,
+    data: ColumnData,
     past: Mapping[int, PastSeason],
     grouping_: Grouping,
     sources: Sequence[SourceRecord],
     grantors: Mapping[str, GrantorRecord],
     payers: PayerIndex,
+) -> ColumnLines | None:
+    """A column's own funder lines, or None when it has none to show: a typed column, or one with no groups. A dashboard
+    column's are the ones its season's own report lists (`_sources`), so the two can't disagree."""
+    if not isinstance(data, DevelopmentColumn):
+        built = past.get(column.season)
+        return ColumnLines(built.funders, None) if built is not None and built.funders is not None else None
+    if not data.groups:
+        return None  # no approved rules (or an as-of day before them): its outside total is blank, so its lines are
+    lines: dict[WhoPaid, dict[FunderLine, Decimal]] = {
+        "the camp": defaultdict(lambda: ZERO),
+        "another funder": defaultdict(lambda: ZERO),
+    }
+    for line in _sources(data, grouping_, sources, grantors, payers, column.season)[0]:
+        if line.source_key != CAMP_SOURCE:  # the camp's by-request aid is no line
+            lines[line.who_paid][(line.source_key, line.group)] += Decimal(str(line.amount))
+    return ColumnLines(lines["another funder"], lines["the camp"])
+
+
+def _past_sources(
+    listed: Sequence[DevelopmentSourceOut],
+    columns: Sequence[ColumnLines | None],
+    grouping_: Grouping,
+    group_labels: Mapping[str, str],
+    sources: Sequence[SourceRecord],
+    grantors: Mapping[str, GrantorRecord],
+    payers: PayerIndex,
     year: int,
 ) -> tuple[list[DevelopmentSourceOut], list[DevelopmentSourceOut]]:
-    """The past seasons' dollars by funder (owner 2026-12-22): `listed` (the report year's lines, their order and facts
-    kept) with each line's `past`, and the lines only a past season has, largest first over the seasons shown. A line is
-    a funder's money in one group, as in the live column, so a season's lines add up to its outside grants. A line's
-    label, incentive mark and group facts are the report year's, whatever the past season called the funder."""
-    funders = {season: built.funders for season, built in past.items()}
-    totals: dict[FunderLine, Decimal] = defaultdict(lambda: ZERO)
-    paid: set[FunderLine] = set()
-    for lines in funders.values():
-        for line, amount in (lines or {}).items():
-            totals[line] += amount
-            if amount:
-                paid.add(line)
+    """The other columns' dollars by funder (owner 2026-12-22): `listed` (the report year's lines, their order and facts
+    kept) with each line's `past`, and the lines only another column has, largest first over the columns shown. A line is
+    a funder's money in one group, as in the live column, so a column's lines add up to its outside grants. A line's
+    label, incentive mark and group facts are the report year's, whatever the other season called the funder; a pool the
+    report year doesn't have keeps its own column's name (`group_labels`), never its key."""
+    totals: dict[tuple[WhoPaid, FunderLine], Decimal] = defaultdict(lambda: ZERO)
+    paid: set[tuple[WhoPaid, FunderLine]] = set()
+    sides: tuple[WhoPaid, ...] = ("the camp", "another funder")
+    for column in columns:
+        for who in sides:
+            for line, amount in ((column.of(who) if column is not None else None) or {}).items():
+                totals[(who, line)] += amount
+                if amount:
+                    paid.add((who, line))
 
-    def by_column(line: FunderLine | None) -> list[float | None]:
-        out: list[float | None] = []
-        for column in columns:
-            lines = funders.get(column.season) if column.basis == "r" else None
-            out.append(money(lines.get(line, ZERO)) if lines is not None and line is not None else None)
-        return out
+    def by_column(who: WhoPaid, line: FunderLine) -> list[float | None]:
+        shown = [column.of(who) if column is not None else None for column in columns]
+        return [money(lines.get(line, ZERO)) if lines is not None else None for lines in shown]
 
     with_past: list[DevelopmentSourceOut] = []
     for source in listed:
-        # A camp fund's line is the camp's own money, never an outside grant: it holds none of these figures.
-        own = (source.source_key, source.group) if source.who_paid == "another funder" else None
-        if own is not None:
-            paid.discard(own)
-        with_past.append(source.model_copy(update={"past": by_column(own)}))
+        own = (source.source_key, source.group)
+        paid.discard((source.who_paid, own))
+        blank: list[float | None] = [None] * len(columns)  # the camp's by-request aid, which no column lists
+        past = by_column(source.who_paid, own) if source.source_key != CAMP_SOURCE else blank
+        with_past.append(source.model_copy(update={"past": past}))
 
     names = {s.description_key: s.source_name for s in sources}
-    labels = {g.key: g.label for g in grouping_.groups}
+    labels = {**group_labels, **{g.key: g.label for g in grouping_.groups}}
+    funds = {**{key: fund.name for key, fund in payers.funds().items()}, **{k: g.name for k, g in grantors.items()}}
     only: list[DevelopmentSourceOut] = []
-    for line in paid:
+    for who, line in paid:
         key, group = line
         fund = key.removeprefix(FUNDER_PREFIX) if key.startswith(FUNDER_PREFIX) else None
         meaning = payers.meaning(key, year) if fund is None else payers.payer_meaning(fund, year)
@@ -1790,8 +1839,8 @@ def _past_sources(
         only.append(
             DevelopmentSourceOut(
                 source_key=key,
-                name=names.get(key, key) if fund is None else grantors[fund].name if fund in grantors else fund,
-                who_paid="another funder",
+                name=names.get(key, key) if fund is None else funds.get(fund, fund),
+                who_paid=who,
                 incentive=meaning.incentive,
                 group=group,
                 group_label=labels.get(group, group),
@@ -1799,10 +1848,10 @@ def _past_sources(
                 awards=0,
                 needs_group=needs_group,
                 several_groups=several_groups,
-                past=by_column(line),
+                past=by_column(who, line),
             )
         )
-    only.sort(key=lambda s: (-totals[(s.source_key, s.group)], s.name, s.source_key, s.group))
+    only.sort(key=lambda s: (-totals[(s.who_paid, (s.source_key, s.group))], s.name, s.source_key, s.group, s.who_paid))
     return with_past, only
 
 

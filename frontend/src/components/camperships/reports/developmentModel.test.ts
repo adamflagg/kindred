@@ -393,18 +393,37 @@ describe('the funder lines in past seasons (owner 2026-12-22)', () => {
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
   })
 
-  it('leave an as-of column blank', () => {
+  it('fill an as-of column with what each funder had given by that day', () => {
     const withDay = developmentRows({
       ...DEVELOPMENT_PAST_FUNDERS,
       columns: DEVELOPMENT.columns,
       rows: DEVELOPMENT_PAST_FUNDERS.rows.map((r) => ({ ...r, values: [...r.values, 100] })),
+      sources: DEVELOPMENT_PAST_FUNDERS.sources.map((s) => ({
+        ...s,
+        past: [...(s.past ?? []), s.name === 'Grantor A' ? 100 : 0],
+      })),
       past_sources: (DEVELOPMENT_PAST_FUNDERS.past_sources ?? []).map((s) => ({
         ...s,
-        past: [...(s.past ?? []), null],
+        past: [...(s.past ?? []), 0],
       })),
     })
     const i = withDay.findIndex((r) => texts(r)[0] === 'Outside grants')
-    expect(texts(withDay[i + 3])).toEqual(['Grantor E', '$27,000', '—', '$0', '—'])
+    expect(texts(withDay[i + 1])).toEqual(['Grantor A', '$12,000.50', '—', '$500', '$100'])
+    expect(texts(withDay[i + 3])).toEqual(['Grantor E', '$27,000', '—', '$0', '$0'])
+  })
+
+  it('put a camp match fund with money only in another column under the camp’s awards, not Outside grants', () => {
+    const match = {
+      ...DEVELOPMENT_PAST_FUNDERS.past_sources![0]!,
+      source_key: 'funder:match_m',
+      name: 'Match M',
+      who_paid: 'the camp' as const,
+      past: [null, null, null],
+    }
+    const all = developmentRows({ ...DEVELOPMENT_PAST_FUNDERS, past_sources: [match] })
+    const names = all.map((r) => texts(r)[0])
+    expect(names.indexOf('Match M')).toBe(names.indexOf('Camp awards') + 1)
+    expect(names.filter((n) => n === 'Match M')).toHaveLength(1)
   })
 
   it.each([
