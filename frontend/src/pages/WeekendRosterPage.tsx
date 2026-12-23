@@ -528,6 +528,7 @@ export default function WeekendRosterPage() {
             sessionCmId={selectedCmId}
             canManage={canManageLodging}
             scenario={scenario}
+            sessionType={sessionType}
           />
         )}
       </SessionHead>

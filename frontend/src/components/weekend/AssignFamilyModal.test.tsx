@@ -1921,3 +1921,27 @@ describe('the staff-group chips (kindred#2480)', () => {
     expect(screen.queryByText(/Alvarez/)).not.toBeInTheDocument()
   })
 })
+
+/** kindred#2768 (wording only): the session's type picks the noun, never a card's grain. */
+describe('AssignFamilyModal — the noun is the weekend’s', () => {
+  const adultReg = party({ grain: 'person', person_cm_id: 1000011, adult_reg: true })
+
+  it.each([
+    ['adult', 'guest', 'Guests', [party({ grain: 'person', person_cm_id: 1000011 })]],
+    ['family', 'family', 'Families', [party()]],
+    // An Adult Reg card is a person on a FAMILY board.
+    ['family', 'family', 'Families', [adultReg]],
+  ])('on an %s session it says %s', async (sessionType, one, Many, parties) => {
+    renderModal({ sessionType, parties, unit: unit({ name: 'Cedar 1' }) })
+    expect(screen.getByRole('dialog')).toHaveTextContent(`1 of 1 · click a ${one}, or keep typing`)
+    expect(
+      screen.getByRole('searchbox', { name: `Place a ${one} in Cedar 1, or write in a name` })
+    ).toHaveAttribute('placeholder', `Place a ${one}, or write in…`)
+    expect(screen.getByRole('listbox', { name: `${Many} to place in Cedar 1` })).toBeInTheDocument()
+
+    await userEvent.type(searchBox(), 'Zzz')
+    expect(screen.getByTestId('write-in-region')).toHaveTextContent(
+      `No ${one} matches “Zzz” — this will be written in.`
+    )
+  })
+})

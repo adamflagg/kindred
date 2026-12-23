@@ -196,7 +196,7 @@ async function differenceRows(): Promise<string[]> {
   return rows.map((row) => row.textContent)
 }
 
-function renderModal(compare: ScenarioCompare = COMPARE) {
+function renderModal(compare: ScenarioCompare = COMPARE, sessionType?: string) {
   mockFetchWithAuth.mockResolvedValue(ok(compare))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -207,6 +207,7 @@ function renderModal(compare: ScenarioCompare = COMPARE) {
         scenario="scn_1"
         isOpen
         onClose={vi.fn()}
+        sessionType={sessionType}
       />
     </QueryClientProvider>
   )
@@ -1006,5 +1007,42 @@ describe('ScenarioCompareModal — a placement is named the way the board draws 
     expect(adeyemi).toContain('Same cabin')
     expect(adeyemi).not.toContain('→')
     expect(adeyemi).toContain('Delta House')
+  })
+})
+
+/** kindred#2768 (wording only): the session's type picks the noun, never a party's grain. */
+describe('ScenarioCompareModal — the noun is the weekend’s', () => {
+  const agreeing = (parties: number): ScenarioCompare => ({
+    ...COMPARE,
+    counts: { match: parties, both_unassigned: 0, conflict: 0, add: 0, remove: 0 },
+    parties: Array.from({ length: parties }, (_, index) => ({
+      grain: 'person' as const,
+      household_cm_id: 0,
+      person_cm_id: 1000011 + index,
+      display_name: 'Liam Garcia',
+      cls: 'match' as const,
+      both_unassigned: false,
+      scenario_unit_label: 'Alpha 1',
+      scenario_unit_codes: ['alpha-1'],
+      mirror_unit_label: 'Alpha 1',
+      mirror_unit_codes: ['alpha-1'],
+    })),
+    write_ins: [],
+  })
+
+  it.each([
+    ['adult', 1, 'guest', 'guest'],
+    ['adult', 2, 'guest', 'guests'],
+    // Person grain on a family weekend is an Adult Reg card: still "family".
+    ['family', 1, 'family', 'family'],
+    ['family', 2, 'family', 'families'],
+  ])('on an %s session with %i matching', async (sessionType, count, one, noun) => {
+    renderModal(agreeing(count), sessionType)
+    expect(
+      await screen.findByText(`Every ${one} is in the same place in this plan and in CampMinder.`)
+    ).toBeInTheDocument()
+    const label = `${String(count)} matching ${noun}`
+    await userEvent.click(screen.getByRole('button', { name: `Show ${label}` }))
+    expect(screen.getByRole('button', { name: `Hide ${label}` })).toBeInTheDocument()
   })
 })

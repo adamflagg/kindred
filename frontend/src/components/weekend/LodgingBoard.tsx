@@ -72,6 +72,7 @@ import { FloatingUnplacedBadge } from './FloatingUnplacedBadge'
 import { partyIdentityLabel } from './householdIdentity'
 import { LodgingUnitCard } from './LodgingUnitCard'
 import { partyKey } from './partyKey'
+import { partyNoun } from './partyNoun'
 import { resolvePartyUnit } from './rosterAttention'
 import type { UnitAvailabilityWrite, WriteInEntry, WriteInRemoval } from './writeIn'
 import { writeInEntries } from './writeIn'
@@ -839,7 +840,7 @@ export function LodgingBoard({
                               #2008 ruled — a two-half house counts as two,
                               not one. Reads `area.buildingCount`
                               (`buildBoard`), never re-derived here. */}
-                          {`${countNoun(area.slots.length, 'room', 'rooms')} · ${countNoun(area.partyCount, 'family', 'families')} · ${countNoun(area.buildingCount, 'building', 'buildings')}`}
+                          {`${countNoun(area.slots.length, 'room', 'rooms')} · ${String(area.partyCount)} ${partyNoun(sessionType, area.partyCount)} · ${countNoun(area.buildingCount, 'building', 'buildings')}`}
                         </span>
                         <span className="bg-border/70 ml-1 h-px flex-1" aria-hidden="true" />
                       </button>

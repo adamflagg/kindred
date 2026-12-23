@@ -24,6 +24,8 @@ const useWeekendRosterSpy = vi.fn()
 vi.mock('../hooks/useSeasonIndex', () => ({
   useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
 }))
+/** The weekend's type; each test starts on Family Camp. */
+let sessionType = 'family'
 vi.mock('../hooks/useWeekendRoster', () => ({
   useWeekendSessions: () => ({
     data: {
@@ -33,7 +35,7 @@ vi.mock('../hooks/useWeekendRoster', () => ({
           session_id: 'sess_1',
           session_cm_id: 1000001,
           name: 'Family Camp 1: Memorial Day Weekend',
-          session_type: 'family',
+          session_type: sessionType,
           start_date: '2026-05-22 07:00:00.000Z',
           end_date: '2026-05-25 07:00:00.000Z',
         },
@@ -252,6 +254,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  sessionType = 'family'
   permissions = new Set(['bunking.manage'])
   currentScenario = null
   rosterQuery.data = emptyPlan()
@@ -531,6 +534,23 @@ describe('creating a weekend plan', () => {
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/Skipped 2/))
+    )
+  })
+
+  // kindred#2768 (wording only).
+  it.each([
+    ['family', 'the family or cabin no longer resolves.'],
+    ['adult', 'the guest or cabin no longer resolves.'],
+  ])('names who was skipped in the words of an %s weekend', async (type, words) => {
+    sessionType = type
+    createScenario.mockResolvedValue({ ...NEW_PLAN, copy_skipped: 2 })
+    renderPage()
+    await openCreateModal()
+    await userEvent.click(screen.getByLabelText(/Copy from CampMinder/i))
+    await userEvent.type(screen.getByLabelText(/Scenario Name/i), 'Option B')
+    await userEvent.click(screen.getByRole('button', { name: /Create Scenario/i }))
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(`Created scenario: Option B. Skipped 2 — ${words}`)
     )
   })
 })

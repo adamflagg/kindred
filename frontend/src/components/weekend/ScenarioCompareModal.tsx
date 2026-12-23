@@ -126,6 +126,7 @@ import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
 import { childrenRunLabel } from './householdIdentity'
 import { partyKey } from './partyKey'
+import { partyNoun } from './partyNoun'
 import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -563,12 +564,13 @@ function CompareScreen({
   compare,
   nameOnBoard,
   nameUnits,
-  isAdult,
+  sessionType,
 }: {
   compare: ScenarioCompare
   nameOnBoard: (codes: readonly string[]) => string
   nameUnits: (codes: readonly string[]) => string
-  isAdult: boolean
+  /** The weekend's `session_type`: the noun, and the Jotform marks on an adult one. */
+  sessionType: string | undefined
 }) {
   const [showMatches, setShowMatches] = useState(false)
   const parties = compare.parties ?? []
@@ -598,7 +600,7 @@ function CompareScreen({
       >
         {differing.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Every family is in the same place in this plan and in CampMinder.
+            {`Every ${partyNoun(sessionType)} is in the same place in this plan and in CampMinder.`}
           </p>
         ) : (
           <section className="flex flex-col">
@@ -623,7 +625,7 @@ function CompareScreen({
                 setShowMatches((open) => !open)
               }}
             >
-              {`${showMatches ? 'Hide' : 'Show'} ${String(matching.length)} matching famil${matching.length === 1 ? 'y' : 'ies'}`}
+              {`${showMatches ? 'Hide' : 'Show'} ${String(matching.length)} matching ${partyNoun(sessionType, matching.length)}`}
             </button>
             {showMatches && (
               <div className="flex flex-col">
@@ -641,7 +643,10 @@ function CompareScreen({
           </section>
         )}
 
-        <WriteInSection buildings={compare.write_ins ?? []} isAdult={isAdult} />
+        <WriteInSection
+          buildings={compare.write_ins ?? []}
+          isAdult={isAdultSessionType(sessionType)}
+        />
       </div>
 
       <CompareFooter syncedAt={compare.mirror_synced_at} />
@@ -726,7 +731,7 @@ export function ScenarioCompareModal({
             compare={compare}
             nameOnBoard={nameOnBoard}
             nameUnits={nameUnits}
-            isAdult={isAdultSessionType(sessionType)}
+            sessionType={sessionType}
           />
         )}
       </QueryGuard>

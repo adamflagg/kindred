@@ -33,6 +33,7 @@ import ScenarioManagementModal from '../ScenarioManagementModal'
 import { useScenario } from '../../hooks/useScenario'
 import { useRetainedDialog } from '../../hooks/useRetainedDialog'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { partyNoun } from './partyNoun'
 
 /** The one deliberate wording divergence from summer (CLAUDE.md §4). */
 const EMPTY_LABEL = 'Start with an empty plan'
@@ -44,12 +45,15 @@ export interface WeekendScenarioPickerProps {
   canManage: boolean
   /** The selection scoped to THIS weekend; `''` is the mirror. */
   scenario: string
+  /** The weekend's `session_type`: who a skipped copy names, guest or family. */
+  sessionType?: string
 }
 
 export function WeekendScenarioPicker({
   sessionCmId,
   canManage,
   scenario,
+  sessionType = '',
 }: WeekendScenarioPickerProps) {
   const { currentScenario, scenarios, selectScenario, isLoading } = useScenario()
   // kindred#2538: always-mounted so ui/Modal's 150ms leave can play.
@@ -154,7 +158,7 @@ export function WeekendScenarioPicker({
           // count skips), so only a truthy count changes the wording.
           toast.success(
             created.copy_skipped
-              ? `Created scenario: ${created.name}. Skipped ${String(created.copy_skipped)} — the family or cabin no longer resolves.`
+              ? `Created scenario: ${created.name}. Skipped ${String(created.copy_skipped)} — the ${partyNoun(sessionType)} or cabin no longer resolves.`
               : `Created scenario: ${created.name}`
           )
         }}
