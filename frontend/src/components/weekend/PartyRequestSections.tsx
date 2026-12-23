@@ -10,13 +10,17 @@
  * Both panels title the needs section "Housing needs" (owner ruling
  * 2026-10-07): a guest's rows carry their own Registration / Jotform tags now
  * that both sources sit there. `HousingNeedDetails` draws the heading itself,
- * so a section with no rows shows no empty heading.
+ * so a section with no rows shows no empty heading. The guest's two fold, in the
+ * guest panel's look (kindred#2754); the family's are plain headings.
  */
+import { BedDouble, MessageSquareQuote } from 'lucide-react'
+
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
 import { namedAdults } from './householdIdentity'
+import { PanelFold } from './PanelFold'
 import { Section } from './PanelSection'
 import { ShareRequestPanel } from './ShareRequestPanel'
 
@@ -54,9 +58,9 @@ export function PartyRequestSections({
       <>
         {/* Absent when the payload withholds it (no bunking.manage): no empty heading. */}
         {request !== null && (
-          <Section title="Bunking request (Jotform)">
+          <PanelFold title="Bunking request (Jotform)" icon={MessageSquareQuote} tone="amber">
             <BunkingRequestPanel key={party.person_cm_id ?? 0} request={request} />
-          </Section>
+          </PanelFold>
         )}
         <HousingNeedDetails
           party={party}
@@ -66,7 +70,11 @@ export function PartyRequestSections({
           jotformSays={request?.jotform_says ?? []}
           jotformAccommodation={request?.accommodation ?? null}
           sourceTag="Registration"
-          title="Housing needs"
+          frame={(rows) => (
+            <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
+              {rows}
+            </PanelFold>
+          )}
         />
       </>
     )

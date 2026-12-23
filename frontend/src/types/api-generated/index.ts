@@ -858,6 +858,7 @@ export type {
   GridShareOut,
   GroupedRequestsResponse,
   GroupOut,
+  GuestIdentity,
   HeadcountSet,
   HealthCheckHealthGetData,
   HealthCheckHealthGetResponse,

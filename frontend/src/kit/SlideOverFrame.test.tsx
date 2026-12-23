@@ -65,6 +65,23 @@ describe('SlideOverFrame', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('backdropInteractive makes the backdrop catch clicks itself', () => {
+    frame({ backdropInteractive: true })
+    expect(screen.getByTestId('panel-backdrop').className).toBe(
+      'pointer-events-auto fixed inset-0 z-[59]'
+    )
+  })
+
+  it('testId names the panel, and adds no attribute without one', () => {
+    const { container } = frame()
+    expect(container.querySelector('[data-panel]')!.hasAttribute('data-testid')).toBe(false)
+    frame({ testId: 'guest-details-panel' })
+    expect(screen.getByTestId('guest-details-panel')).toHaveAttribute(
+      'data-panel',
+      'camper-details'
+    )
+  })
+
   it('forwards animationend', () => {
     const { container, onAnimationEnd } = frame()
     fireAnimationEnd(container.querySelector('[data-panel]')!)

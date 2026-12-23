@@ -2151,6 +2151,105 @@ class TestAdultWeekendParties:
         assert party.unit_codes == []
 
 
+class TestAdultGuestIdentity:
+    """kindred#2754: what the guest panel's header and strip print about the
+    person. The same fields `/camper/<id>` shows the same staff."""
+
+    @staticmethod
+    def _attendee(**fields: Any) -> Any:
+        person = {
+            "cm_id": 1000004,
+            "first_name": "Priya",
+            "last_name": "Greenhalgh",
+            "preferred_name": "",
+            "age": 41.03,
+            "household": "hh_9",
+            **fields,
+        }
+        return _rec(person_id=1000004, expand={"person": _rec(**person)})
+
+    async def _guest_of(self, **fields: Any) -> Any:
+        repo = _repo(fetch_session=ADULT_SESSION, fetch_attendees_for_session=[self._attendee(**fields)])
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
+        return roster.parties[0].guest
+
+    @pytest.mark.asyncio
+    async def test_a_guest_who_gave_everything(self) -> None:
+        guest = await self._guest_of(
+            preferred_name="Pri",
+            gender="F",
+            gender_pronoun_name="She/they",
+            gender_identity_name="Non-binary",
+            normalized_city="Ambervale, CA",
+            address_city="ambervale",
+            address_state="CA",
+        )
+
+        assert guest is not None
+        assert guest.model_dump() == {
+            "first_name": "Priya",
+            "last_name": "Greenhalgh",
+            "preferred_name": "Pri",
+            "gender": "F",
+            "pronouns": "She/they",
+            "gender_identity": "Non-binary",
+            "home_city": "Ambervale, CA",
+            "retired_at": "",
+        }
+
+    @pytest.mark.asyncio
+    async def test_blank_answers_stay_blank(self) -> None:
+        """Almost every adult's pronouns are blank. Summer's "No Preference"
+        would put an answer in their mouth."""
+        guest = await self._guest_of()
+
+        assert guest is not None
+        assert (guest.gender, guest.pronouns, guest.gender_identity) == ("", "", "")
+        assert (guest.preferred_name, guest.home_city) == ("", "")
+
+    @pytest.mark.asyncio
+    async def test_a_write_in_answer_wins_over_the_listed_one(self) -> None:
+        guest = await self._guest_of(
+            gender_pronoun_name="Not listed above",
+            gender_pronoun_write_in=" Ze/zir ",
+            gender_identity_name="Not listed above",
+            gender_identity_write_in="Genderfluid",
+        )
+
+        assert guest is not None
+        assert (guest.pronouns, guest.gender_identity) == ("Ze/zir", "Genderfluid")
+
+    @pytest.mark.asyncio
+    async def test_the_city_falls_back_to_the_address(self) -> None:
+        guest = await self._guest_of(address_city="Ferncastle", address_state="OR")
+
+        assert guest is not None
+        assert guest.home_city == "Ferncastle, OR"
+
+    @pytest.mark.asyncio
+    async def test_a_retired_person_carries_the_stamp(self) -> None:
+        """The panel prints a label where CampMinder has no page to link to."""
+        guest = await self._guest_of(retired_at="2026-11-03 08:00:00.000Z")
+
+        assert guest is not None
+        assert guest.retired_at == "2026-11-03 08:00:00.000Z"
+
+    @pytest.mark.asyncio
+    async def test_a_family_camp_board_carries_none(self) -> None:
+        """Its panel does not change, a lone Adult Reg adult's card included."""
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household(), "hh_9": _household("hh_9", 2000009, "The Voss Family")},
+            fetch_attendees_for_session=[_child()],
+            fetch_adult_reg_attendees=[_adult_reg(1000060, "Quiana", "Voss", "hh_9", 2000009)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert sorted(p.grain for p in roster.parties) == ["household", "person"]
+        assert [p.guest for p in roster.parties] == [None, None]
+
+
 # A 2025 adult weekend sharing the board's program id: CampMinder reuses a
 # program's session cm_id every season, so Women's Weekend 2025 and 2026 carry
 # the same one. Fictional id and dates, real SHAPE (end_date is midnight

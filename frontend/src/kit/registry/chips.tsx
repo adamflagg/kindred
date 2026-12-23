@@ -425,7 +425,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
       'pink-100.pink-800.d-pink-900_30.pink-300',
       'purple-100.purple-800.d-purple-900_30.purple-300',
     ],
-    origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
+    origin: ['frontend/src/components/camper/PersonPanelParts.tsx'],
     nearest: ['chip.full-2x1-xs-m-f-gap-1'],
     note: '1 call-site file',
   },

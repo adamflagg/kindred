@@ -34,6 +34,7 @@ import type {
   AccessibilityFlags,
   BunkingRequest,
   BunkingRequestChangeRow,
+  GuestIdentityRow,
   HouseholdJourney,
   HouseholdJourneyRow,
   HouseholdJourneyWeekendCabinRow,
@@ -279,8 +280,26 @@ const _exhaustiveRosterParty: Required<RosterPartyRow> = {
   // kindred#2759: null = not visible to this caller (no bunking.manage, or a
   // household party). A visible guest with nothing filed is `no_form`.
   bunking_request: null,
+  // kindred#2754: null = not an adult weekend guest.
+  guest: null,
 }
 void _exhaustiveRosterParty
+
+/**
+ * kindred#2754: the guest panel's header and strip. Every field is "" when CampMinder holds no
+ * answer; a regen that dropped one would leave the panel silently printing less.
+ */
+const _exhaustiveGuestIdentity: Required<GuestIdentityRow> = {
+  first_name: 'Priya',
+  last_name: 'Greenhalgh',
+  preferred_name: 'Pri',
+  gender: 'F',
+  pronouns: 'She/they',
+  gender_identity: '',
+  home_city: 'Ambervale, CA',
+  retired_at: '',
+}
+void _exhaustiveGuestIdentity
 
 /**
  * kindred#2759: an adult guest's Jotform bunking request. `changed` is the

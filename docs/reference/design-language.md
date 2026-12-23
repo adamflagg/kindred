@@ -85,7 +85,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 
 - **Text keeps the app's scale.** Cells are 14/20 (`TABLE` `text-sm`) and card tables 13/19.5 (`KIT_TABLE_CARD`, `KIT_TD_CARD`). Headers are 12px/600 (`KIT_TH`). Card body and section titles are 13.5 (`KIT_BODY`, `KIT_CARD_HEADING`). Meta text is 12/16 (`KIT_SMALL`, `KIT_PMETA`).
 - **Only three roles are smaller:** toolbar controls and their labels are 12.5/18 (`KIT_FLABEL`, `ToolbarLabel`), chips 11.5/16 600, and notes 11.5/16.
-- **Import a role from `kit/tokens.ts`, never a raw `text-*` size.** Every link carries a size: `KIT_LINK` (13.5), `KIT_LINK_SM` (12) or `KIT_LINK_CELL` (14). An unsized link inherits 16px and wraps its row.
+- **Import a role from `kit/tokens.ts`, never a raw `text-*` size.** Every link carries a size: `KIT_LINK` (13.5), `KIT_LINK_SM` (12), `KIT_LINK_CELL` (14) or `KIT_LINK_NAME` (14, a person's name in a list of people: plain ink until pointed at). An unsized link inherits 16px and wraps its row.
 - **One control height.** Every toolbar control is 26px with `box-sizing: border-box` (`KIT_CTL_H`): picker, search, buttons, CSV, the segmented well and date fields. Filter chips are 22px (`KIT_FCHIP`).
 - **Editors** use 30px fields at 13.5px: `KIT_FIELD`, `KIT_PICKER_FIELD` and `KIT_DATE_FIELD`.
 - **One cell padding**, 5px 8px, for both table kits (`TD`, `TH` in `kitStyles.ts`; the `TD_*` / `TH_*` report cells in `reportStyles.ts`).
@@ -383,6 +383,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **A menu whose items need a line of explaining uses `MenuRow`** (`kit/MenuRow.tsx`) in a `PopoverCard`, with a tick (`on`) when it is already so. A menu under a button at the end of its row opens `below-end` (`useAnchoredOverlay`), right edges in line.
 - **Trading one space's people for another's is `SwapDialog`** (`kit/SwapDialog.tsx`): "Swap Cabin 7 with…", one radio row per space with who is in it, and Confirm swap. The board picks, orders and words the rows and does the swap; `long` scrolls the list when it can outgrow the window, and `group` heads each run of rows with its part of camp.
 - **`ConfirmPopover` lists what else changes** with `items`, one line each, in a 300px card; without them it stays 220px. The `message` says the change itself, and `itemsLabel` says what the list is.
+- **`SlideOverFrame`** is the summer camper panel's frame, and the adult weekend guest's (`GuestDetailsPanel`). `backdropInteractive` makes the click-outside layer catch the click, for a panel opened over a dialog; off by default. **`useSlideInClose`** is how a weekend side panel closes (Escape, a click outside, the caller's `requestClose`, the slide out): `SlideInPanel` uses it, and so does a panel that draws its own frame.
 - **`SlideInPanel`** takes a `kicker`, a small line above the title for what kind of thing it is, and `wide` (460px instead of 416px) for a body with a row of buttons or a timeline.
 
 ---

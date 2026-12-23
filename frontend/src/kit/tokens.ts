@@ -128,6 +128,12 @@ const LINK_INK = 'text-primary font-medium hover:underline'
 export const KIT_LINK = `${LINK_INK} text-[13.5px]`
 export const KIT_LINK_SM = `${LINK_INK} text-xs`
 export const KIT_LINK_CELL = `${LINK_INK} text-sm`
+/**
+ * A person's name in a list of people, each opening that person (the guest panel's cabin-mates, owner
+ * 2026-12-23): plain ink until pointed at, so a list of names doesn't read as a column of green links. 14px.
+ */
+export const KIT_LINK_NAME =
+  'text-foreground hover:text-forest-700 dark:hover:text-forest-300 text-sm font-medium hover:underline'
 export const KIT_AMBER_NOTE = HH_AMBER_NOTE
 /**
  * A block that needs staff, drawn as one line on a page (Today's season-close warning, Decide walk #50): the

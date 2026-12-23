@@ -885,6 +885,9 @@ export default function WeekendRosterPage() {
                     <FamilyDetailsPanel
                       party={familyPanelParty}
                       unit={resolvePartyUnit(familyPanelParty, unitsByCode)}
+                      parties={parties}
+                      units={units}
+                      onOpenParty={openFamilyPanel}
                       year={currentYear}
                       requestClose={familyPanelRequestClose}
                       onClose={closeFamilyPanel}

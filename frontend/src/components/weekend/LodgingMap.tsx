@@ -1361,6 +1361,9 @@ export function LodgingMap({
         <FamilyDetailsPanel
           party={panelParty}
           unit={resolvePartyUnit(panelParty, unitsByCode)}
+          parties={parties}
+          units={units}
+          onOpenParty={openParty}
           year={year}
           requestClose={requestClose}
           onClose={closePanel}

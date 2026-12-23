@@ -467,7 +467,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'btn-primary with touch-manipulation, px-3 py-2 text-sm',
   },
   lodgePrimaryCentered: {
-    origin: [c('CamperDetailsPanel.tsx')],
+    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
     note: 'btn-primary link, centred, gap-1.5 py-2 text-sm',
   },
   lodgePrimaryLg: {
@@ -564,7 +564,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'btn-secondary with touch-manipulation that dims when disabled',
   },
   lodgeSecondaryCentered: {
-    origin: [c('CamperDetailsPanel.tsx')],
+    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
     note: 'btn-secondary link, centred, gap-1.5 py-2 text-sm',
   },
   lodgeGhost: { origin: [c('CreateRequestModal.tsx')], note: 'the bare global btn-ghost' },
@@ -572,7 +572,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   lodgeGhostTall: { origin: [c('BunkRequestsUpload.tsx')], note: 'btn-ghost at py-2.5' },
   lodgeGhostPy2: { origin: [c('ScenarioManagementModal.tsx')], note: 'btn-ghost at py-2' },
   lodgeGhostPy2Sm: {
-    origin: [c('CamperDetailsPanel.tsx')],
+    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
     note: 'btn-ghost at py-2 text-sm',
   },
   lodgeGhostPad: {
@@ -1144,7 +1144,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'icon face drawn in Summer (CamperDetailsPanel)',
   },
   onDarkIconMd: {
-    origin: [c('CamperDetailsPanel.tsx')],
+    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
     note: 'icon face drawn in Summer (CamperDetailsPanel)',
   },
   forestOutlineXs: {

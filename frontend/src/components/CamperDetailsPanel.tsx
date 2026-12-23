@@ -11,7 +11,6 @@ import {
   TreePine,
   Home,
   Users,
-  ExternalLink,
   MessageSquareQuote,
 } from 'lucide-react'
 import { ParentStaffDivider, AgePreferenceDivider } from './camper/RequestSectionDividers'
@@ -19,12 +18,7 @@ import FirstPickBadge from './camper/FirstPickBadge'
 import { pb } from '../lib/pocketbase'
 import { Chip } from '../kit/Chip'
 import { StatusBadge } from './StatusBadge'
-import {
-  getGenderIdentityDisplay,
-  getGenderCategory,
-  genderChipTone,
-  formatGenderShort,
-} from '../utils/genderUtils'
+import { getGenderIdentityDisplay, formatGenderShort } from '../utils/genderUtils'
 import { formatGradeName } from '../utils/gradeUtils'
 import { formatAge } from '../utils/age'
 import { getSessionShortName as getSessionShortNameUtil } from '../utils/sessionDisplay'
@@ -64,18 +58,21 @@ import { useSiblings } from '../hooks/camper/useSiblings'
 import { EMPTY_JOURNEY_COUNTS, journeyCountLabel } from '../utils/journeyCountLabel'
 import { collapseAgEnrollments, buildAgParentPairs } from '../hooks/camper/agCollapse'
 import type { SiblingWithEnrollment } from '../hooks/camper/types'
-import { TimelineGrid } from '../kit/Timeline'
 import { InitialTile } from '../kit/Avatar'
 import { PanelHeadFrame } from '../kit/PanelHead'
 import { SlideOverFrame } from '../kit/SlideOverFrame'
 import { DisclosureButton } from '../kit/Disclosure'
-import { journeyDisplayState, journeyRowsFromHistory } from './camper/journeyRowModel'
+import { DISCLOSURE_TONE } from '../kit/kitStyles'
+import { journeyRowsFromHistory } from './camper/journeyRowModel'
+import {
+  CampJourneySection,
+  PersonPanelFooter,
+  PersonPanelHead,
+  PersonPanelName,
+} from './camper/PersonPanelParts'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { useYear } from '../hooks/useCurrentYear'
 import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
-import { CampMinderIcon } from './icons'
-import { NOT_IN_CAMPMINDER } from '../kit/words'
-import { isRetired } from '../utils/retired'
 import { getAvatarColor, getInitial } from '../utils/avatarUtils'
 import { personLocation } from '../utils/addressUtils'
 import { sortEnrolledFirst } from '../utils/enrollmentSort'
@@ -209,16 +206,6 @@ interface CurrentEnrollment {
    */
   questTripName?: string
 }
-
-// Hoisted out of CamperDetailsPanel render to avoid React unmounting/remounting
-// the section header (and losing focus / replaying animations) on every parent
-// re-render.
-const SECTION_HEADER_COLOR_CLASSES = {
-  forest: 'bg-forest-50 dark:bg-forest-900/60 text-forest-700 dark:text-forest-100',
-  amber: 'bg-amber-50 dark:bg-amber-900/60 text-amber-700 dark:text-amber-100',
-  pink: 'bg-pink-50 dark:bg-pink-900/60 text-pink-700 dark:text-pink-100',
-  stone: 'bg-stone-100 dark:bg-stone-700/60 text-stone-700 dark:text-stone-100',
-} as const
 
 /**
  * True for a session type germane to BUNKING on the board's Siblings line 2
@@ -679,11 +666,6 @@ export default function CamperDetailsPanel({
    * status letters, "Unassigned" and "Now" — so the two can no longer differ.
    */
   const journeyRows = journeyRowsFromHistory(journeyHistory, currentYear)
-  // M1 (review, kindred#2753): computed once and switched on directly below,
-  // rather than re-derived inline — the section-visibility check and the
-  // body's rows/loading/error branch must never be able to disagree about
-  // which of the four states this is.
-  const journeyState = journeyDisplayState(journeyRows.length, journeyLoading, journeyError)
 
   // Lock group context — used to compute friend-group alert and layout
   const { getCamperLockState, getCamperLockGroup, getGroupMembers, isActionBarVisible } =
@@ -1034,7 +1016,7 @@ export default function CamperDetailsPanel({
               title="Bunking Preferences"
               icon={Heart}
               note={bunkRequests.length}
-              toneClass={SECTION_HEADER_COLOR_CLASSES.forest}
+              toneClass={DISCLOSURE_TONE.forest}
             />
             {expandedSections.requests &&
               (parentRows.length > 0 || staffRows.length > 0 || ageRows.length > 0) && (
@@ -1100,57 +1082,14 @@ export default function CamperDetailsPanel({
         )}
 
         {/* Camp Journey Timeline - Compact */}
-        {/* Q8 (owner, 2026-09-22 late): the SAME rows-first decision as
-            CampJourneyTimeline (`journeyDisplayState`, camper/journeyRowModel.ts)
-            — the current-year rows can be ready before the prior-year feed,
-            and used to sit behind a spinner until it settled. The
-            section itself must stay visible through loading/error too, or the
-            spinner/error line below would never have anywhere to render.
-            M1 (review): switches on the SAME `journeyState` value the section
-            visibility check above already used — the ordering can no longer
-            drift between the two, the gap a mutation check caught. */}
-        {journeyState !== 'empty' && (
-          <section>
-            <DisclosureButton
-              variant="accent"
-              open={expandedSections.history}
-              onToggle={() => toggleSection('history')}
-              title="Camp Journey"
-              icon={TreePine}
-              note={camper.years_at_camp ?? historicalData.length + 1}
-              toneClass={SECTION_HEADER_COLOR_CLASSES.forest}
-            />
-            {expandedSections.history &&
-              (journeyState === 'rows' ? (
-                // The same rows as the camper record (`kit/Timeline`,
-                // owner ruling 2026-09-22 G2; the same current-year build since
-                // kindred#2812): this year and the prior years in ONE grid —
-                // `compact`, like every sidebar: one type size down, a family
-                // weekend's bare title only.
-                <div className="mt-2">
-                  <TimelineGrid rows={journeyRows} variant="compact" />
-                  {/* A failed prior-year read still says so (CR #1), under the
-                      rows it could not complete — same as CampJourneyTimeline. */}
-                  {journeyError !== null && !journeyLoading && (
-                    <StateLine tone="red500Sm" className="mt-2 text-center">
-                      Couldn't load past years
-                    </StateLine>
-                  )}
-                </div>
-              ) : journeyState === 'loading' ? (
-                // Same loading markup as CampJourneyTimeline (camper/CampJourneyTimeline.tsx).
-                // Only reached with NO rows yet — Q8 shows any rows already here instead.
-                <LoadingBlock variant="panel" className="mt-2">
-                  Loading...
-                </LoadingBlock>
-              ) : (
-                // Same error line and tone as CampJourneyTimeline (CR #1).
-                <div className="mt-2 py-4 text-center">
-                  <StateLine tone="red500Sm">Couldn't load past years</StateLine>
-                </div>
-              ))}
-          </section>
-        )}
+        <CampJourneySection
+          rows={journeyRows}
+          isLoading={journeyLoading}
+          error={journeyError}
+          note={camper.years_at_camp ?? historicalData.length + 1}
+          open={expandedSections.history}
+          onToggle={() => toggleSection('history')}
+        />
 
         {/* Siblings */}
         {siblings.length > 0 && (
@@ -1162,7 +1101,7 @@ export default function CamperDetailsPanel({
               title="Siblings"
               icon={Users}
               note={siblings.length}
-              toneClass={SECTION_HEADER_COLOR_CLASSES.pink}
+              toneClass={DISCLOSURE_TONE.pink}
             />
             {expandedSections.siblings && (
               <div className="mt-2 space-y-2">
@@ -1291,7 +1230,7 @@ export default function CamperDetailsPanel({
               onToggle={() => toggleSection('bunkRequestForm')}
               title="Bunk Request Form"
               icon={MessageSquareQuote}
-              toneClass={SECTION_HEADER_COLOR_CLASSES.amber}
+              toneClass={DISCLOSURE_TONE.amber}
             />
             {expandedSections.bunkRequestForm && (
               <div className="mt-2 pl-1">
@@ -1312,7 +1251,7 @@ export default function CamperDetailsPanel({
               onToggle={() => toggleSection('doNotShareBunkWith')}
               title="Do NOT Share Bunk With"
               icon={MessageSquareQuote}
-              toneClass={SECTION_HEADER_COLOR_CLASSES.amber}
+              toneClass={DISCLOSURE_TONE.amber}
             />
             {expandedSections.doNotShareBunkWith && (
               <div className="mt-2 pl-1">
@@ -1339,7 +1278,7 @@ export default function CamperDetailsPanel({
                 onToggle={() => toggleSection('staffNotes')}
                 title="Staff Notes"
                 icon={MessageSquareQuote}
-                toneClass={SECTION_HEADER_COLOR_CLASSES.amber}
+                toneClass={DISCLOSURE_TONE.amber}
               />
               {expandedSections.staffNotes && (
                 <div className="mt-2 space-y-2 pl-1">
@@ -1364,45 +1303,14 @@ export default function CamperDetailsPanel({
 
   // Render footer
   const renderFooter = () => (
-    <div
-      className={
-        embedded ? 'space-y-2 px-4 pt-3 pb-4' : 'border-border bg-card space-y-2 border-t p-4'
-      }
-    >
-      <div className="flex gap-2">
-        <Link
-          to={keepSeason(`/camper/${camper.person_cm_id}`, search)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${BUTTON_LOOK.lodgeSecondaryCentered} flex-1`}
-        >
-          Full Details
-          <ExternalLink className="h-3 w-3 opacity-60" />
-        </Link>
-        {/* A person CampMinder no longer returns has no CampMinder page: a plain label instead (OD-08 mock). */}
-        {isRetired(retiredAt) ? (
-          <span className="border-border text-muted-foreground flex flex-1 items-center justify-center rounded-xl border border-dashed py-2 text-sm font-medium">
-            {NOT_IN_CAMPMINDER}
-          </span>
-        ) : (
-          <a
-            href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${BUTTON_LOOK.lodgePrimaryCentered} flex-1`}
-          >
-            <CampMinderIcon className="h-4 w-4" />
-            <span>CampMinder</span>
-            <ExternalLink className="h-3 w-3 opacity-60" />
-          </a>
-        )}
-      </div>
-      {!embedded && (
-        <button onClick={handleClose} className={`${BUTTON_LOOK.lodgeGhostPy2Sm} w-full`}>
-          Close
-        </button>
-      )}
-    </div>
+    <PersonPanelFooter
+      recordUrl={keepSeason(`/camper/${camper.person_cm_id}`, search)}
+      personCmId={camper.person_cm_id}
+      year={currentYear}
+      retiredAt={retiredAt}
+      embedded={embedded}
+      onClose={handleClose}
+    />
   )
 
   // Both headers' "5th @ school" line (kindred#2779): the SHORT style — owner
@@ -1426,15 +1334,11 @@ export default function CamperDetailsPanel({
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="truncate text-lg font-bold">
-                    {camper.first_name}
-                    {camper.preferred_name && camper.preferred_name !== camper.first_name && (
-                      <span className="font-normal text-white/90 italic">
-                        {' '}
-                        "{camper.preferred_name.replace(/^["']|["']$/g, '')}"{' '}
-                      </span>
-                    )}
-                    {(!camper.preferred_name || camper.preferred_name === camper.first_name) && ' '}
-                    {camper.last_name}
+                    <PersonPanelName
+                      first={camper.first_name}
+                      preferred={camper.preferred_name}
+                      last={camper.last_name}
+                    />
                   </h2>
                   <StatusBadge status={camper.attendee_status} />
                 </div>
@@ -1492,65 +1396,24 @@ export default function CamperDetailsPanel({
       onAnimationEnd={handleAnimationEnd}
     >
       <div className="flex h-full flex-col">
-        {/* Premium Header */}
-        <PanelHeadFrame variant="slide-in">
-          <div className="flex items-start gap-4">
-            {/* Avatar */}
-            <InitialTile size="panelHero" toneClass={getAvatarColor(camper.gender)}>
-              {getInitial(camper.first_name)}
-            </InitialTile>
-
-            {/* Name and info */}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xl font-bold tracking-tight">
-                    {camper.first_name}
-                    {camper.preferred_name && camper.preferred_name !== camper.first_name && (
-                      <span className="font-normal text-white/90 italic">
-                        {' '}
-                        "{camper.preferred_name.replace(/^["']|["']$/g, '')}"{' '}
-                      </span>
-                    )}
-                    {(!camper.preferred_name || camper.preferred_name === camper.first_name) && ' '}
-                    {camper.last_name}
-                  </h2>
-                  <StatusBadge status={camper.attendee_status} />
-                </div>
-                <button
-                  onClick={handleClose}
-                  aria-label="Close panel"
-                  className={`${BUTTON_LOOK.onDarkIconMd} -mr-1`}
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
-                <span>
-                  {camper.gender === 'M' ? 'Male' : camper.gender === 'F' ? 'Female' : 'Non-Binary'}
-                </span>
-                <span>•</span>
-                <span>{camper.pronouns ?? 'No Preference'}</span>
-                <span>•</span>
-                <span>
-                  {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
-                </span>
-              </div>
-              <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
-                <span>{gradeAndSchool}</span>
-              </div>
-              <div className="mt-2">
-                <Chip
-                  shape="full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20"
-                  tone={genderChipTone(getGenderCategory(getGenderIdentityDisplay(camper)))}
-                >
-                  {getGenderIdentityDisplay(camper)}
-                </Chip>
-              </div>
-            </div>
+        <PersonPanelHead
+          first={camper.first_name}
+          preferred={camper.preferred_name}
+          last={camper.last_name}
+          gender={camper.gender}
+          badge={<StatusBadge status={camper.attendee_status} />}
+          facts={[
+            camper.gender === 'M' ? 'Male' : camper.gender === 'F' ? 'Female' : 'Non-Binary',
+            camper.pronouns ?? 'No Preference',
+            formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0),
+          ]}
+          genderIdentity={getGenderIdentityDisplay(camper)}
+          onClose={handleClose}
+        >
+          <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
+            <span>{gradeAndSchool}</span>
           </div>
-        </PanelHeadFrame>
+        </PersonPanelHead>
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto">{renderContent()}</div>

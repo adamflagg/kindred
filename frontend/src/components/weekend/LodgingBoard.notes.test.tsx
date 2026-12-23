@@ -211,6 +211,7 @@ const NOTE = {
 
 function renderNotesBoard({
   canManage = true,
+  sessionType = 'family',
   parties = [party({ unit_code: 'cedar-1', unit_name: 'Cedar 1', unit_codes: ['cedar-1'] })],
 } = {}) {
   return render(
@@ -227,6 +228,7 @@ function renderNotesBoard({
         year={2026}
         sessionCmId={1000001}
         scenario={SCENARIO}
+        sessionType={sessionType}
         canManage={canManage}
       />
     </SubjectNotesScope>,
@@ -287,5 +289,24 @@ describe('LodgingBoard — board notes', () => {
     expect(
       within(screen.getByTestId('panel-stub')).getByText('Grandma is coming Saturday only.')
     ).toBeInTheDocument()
+  })
+  it('draws an adult weekend guest’s note in the guest panel’s look (kindred#2754)', () => {
+    const guest = party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 1000001,
+      display_name: 'Pilar Birdsong',
+      adults: [{ adult_number: 1, display_name: 'Pilar Birdsong' }],
+      children: [],
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+      unit_codes: ['cedar-1'],
+    })
+    notesData = { notes: [{ ...NOTE, subject_kind: 'person', subject_cm_id: 1000001 }] }
+    renderNotesBoard({ sessionType: 'adult', parties: [guest] })
+    fireEvent.click(screen.getByRole('button', { name: /Pilar Birdsong/ }))
+    const heading = within(screen.getByTestId('panel-stub')).getByRole('heading', { name: 'Note' })
+    // The camper look's band; the family look has none.
+    expect(heading.closest('.rounded-xl')).not.toBeNull()
   })
 })

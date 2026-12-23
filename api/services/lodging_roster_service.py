@@ -30,6 +30,7 @@ from api.schemas.lodging import (
     AccessibilityFlagSummary,
     BunkingRequestSummary,
     EffectiveBathroom,
+    GuestIdentity,
     HouseholdJourneyResponse,
     HouseholdJourneySession,
     HouseholdJourneyWeekendCabin,
@@ -99,6 +100,7 @@ from api.services.person_housing_rules import (
     pick_year_cabin,
 )
 from api.services.session_lineage_loader import load_session_lineages
+from api.utils.location_label import person_location
 from bunking.households.family_name import (
     family_label,
     family_surnames,
@@ -625,6 +627,24 @@ def _person_display_name(person: Any) -> str:
 
 def _person_first_name(person: Any) -> str:
     return _s(person, "preferred_name") or _s(person, "first_name")
+
+
+def _guest_identity(person: Any) -> GuestIdentity:
+    """The guest panel's header and strip (kindred#2754). Blank stays blank."""
+
+    def answer(field: str) -> str:
+        return _s(person, f"{field}_write_in").strip() or _s(person, f"{field}_name").strip()
+
+    return GuestIdentity(
+        first_name=_s(person, "first_name").strip(),
+        last_name=_s(person, "last_name").strip(),
+        preferred_name=_s(person, "preferred_name").strip(),
+        gender=_s(person, "gender").strip(),
+        pronouns=answer("gender_pronoun"),
+        gender_identity=answer("gender_identity"),
+        home_city=person_location(person) or "",
+        retired_at=_s(person, "retired_at"),
+    )
 
 
 def _name_key(name: str) -> str:
@@ -4011,6 +4031,7 @@ class LodgingRosterService:
                         if bunking_requests is None
                         else bunking_requests.get(person_cm_id, BunkingRequestSummary(state="no_form"))
                     ),
+                    guest=_guest_identity(person),
                 )
             )
         parties.sort(key=lambda p: (p.sort_name.casefold(), p.display_name.casefold()))

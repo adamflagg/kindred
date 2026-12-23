@@ -26,7 +26,7 @@
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { buildBoard, partySize } from './boardLayout'
 import { partyKey } from './partyKey'
-import { writeInEntries } from './writeIn'
+import { adultWriteInGuests, writeInEntries } from './writeIn'
 
 /**
  * The guests a shared cabin holds on an adult weekend. THE one definition —
@@ -135,7 +135,7 @@ export function adultLodgingTally(
       // house's row would reach no card at all (kindred#2540 fixed the same
       // gap in `MapUnitPopover`'s cluster summary).
       for (const { key, occupant } of writeInEntries(slot.unit)) {
-        ;(shared ? sharedWriteIn : otherWriteIn).set(key, occupant.partySize ?? 1)
+        ;(shared ? sharedWriteIn : otherWriteIn).set(key, adultWriteInGuests(occupant.partySize))
       }
       for (const party of slot.parties) {
         ;(shared ? sharedParty : otherParty).set(partyKey(party), partySize(party))

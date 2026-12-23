@@ -550,9 +550,9 @@ export function writeInDemand(
   return { consumed: Math.min(consumed, capacity), sized, known, usable: true }
 }
 
-/** One write-in's guests on an adult weekend: its recorded size, or one. */
-function guests(cover: WriteInCoverRow): number {
-  return cover.party_size ?? 1
+/** One write-in's guests on an adult weekend: its recorded size, or one (owner ruling 2026-09-23). */
+export function adultWriteInGuests(recorded: number | null | undefined): number {
+  return recorded ?? 1
 }
 
 /**
@@ -564,7 +564,8 @@ function adultWriteInDemand(
   covers: WriteInCoverRow[]
 ): { consumed: number; sized: number; known: boolean; usable: boolean } {
   const sized = covers.reduce(
-    (total, c) => ((c.relation ?? 'own') === 'ancestor' ? total : total + guests(c)),
+    (total, c) =>
+      (c.relation ?? 'own') === 'ancestor' ? total : total + adultWriteInGuests(c.party_size),
     0
   )
   const known = covers.every((c) => c.party_size != null)
@@ -573,7 +574,7 @@ function adultWriteInDemand(
     return { consumed: 0, sized, known: known && covers.length === 0, usable: false }
   }
   const consumed = Math.min(
-    covers.reduce((total, c) => total + guests(c), 0),
+    covers.reduce((total, c) => total + adultWriteInGuests(c.party_size), 0),
     capacity
   )
   return { consumed, sized, known, usable: true }
