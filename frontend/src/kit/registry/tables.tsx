@@ -245,14 +245,8 @@ export const entries: KitEntry[] = [
     'frontend/src/components/admin/audit/AuditLogTab.tsx',
     'frontend/src/components/admin/audit/auditStyles.ts',
   ]),
-  look(
-    'populate',
-    ['table.session-config', 'table.lodging-status'],
-    'populate previews, first column with a right gap',
-    ['frontend/src/components/admin/PopulateFromPreviousYear.tsx']
-  ),
-  look('sessionConfig', ['table.populate'], 'session config grid with uppercase section rows', [
-    'frontend/src/components/admin/SessionConfigTable.tsx',
+  look('populate', ['table.lodging-status'], 'populate previews, first column with a right gap', [
+    'frontend/src/components/admin/season/CopyPanel.tsx',
   ]),
   look('users', ['table.roles-matrix', 'table.audit'], 'users table: small uppercase header', [
     'frontend/src/components/admin/users/UsersTable.tsx',

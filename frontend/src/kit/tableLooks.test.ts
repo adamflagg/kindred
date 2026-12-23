@@ -235,7 +235,6 @@ const PINNED: Array<[string, string, string, string]> = [
     'px-3 py-2.5 align-top',
   ],
   ['populate', 'w-full text-sm', 'px-2 py-1.5 text-left font-medium', 'px-2 py-1.5'],
-  ['sessionConfig', 'w-full text-sm', 'px-2 py-2 text-center font-medium', 'px-2 py-2'],
   [
     'users',
     'w-full min-w-[760px] text-sm',

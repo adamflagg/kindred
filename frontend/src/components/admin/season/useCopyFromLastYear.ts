@@ -172,9 +172,9 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     const config = pb.collection('config')
     const subcategory = String(year)
     let copied = 0
-    const rows = { touched: false }
+    const written = { any: false }
     const write = async (request: Promise<unknown>) => {
-      rows.touched = true
+      written.any = true
       await request
       copied += 1
     }
@@ -184,7 +184,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
           config.create({
             category: 'registration',
             subcategory,
-            rowskey: item.key,
+            config_key: item.key,
             value: item.newValue,
             metadata: {
               business_category: 'registration',
@@ -207,7 +207,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
               ? config.create({
                   category,
                   subcategory,
-                  rowskey: item.newConfigKey,
+                  config_key: item.newConfigKey,
                   value: item.writeValue,
                 })
               : config.update(item.existingRecordId, { value: item.writeValue })
@@ -217,13 +217,13 @@ export function useCopyFromLastYear(year: number, open: boolean) {
             config.create({
               category,
               subcategory,
-              rowskey: 'limited_threshold',
+              config_key: 'limited_threshold',
               value: from.threshold.newValue,
             })
           )
       }
     } finally {
-      if (rows.touched) await refreshConfigReads(queryClient, year, groups.has('dates'))
+      if (written.any) await refreshConfigReads(queryClient, year, groups.has('dates'))
     }
     // Fees go last, in one PUT that is all or nothing, so a refused one (the season locked since the panel opened)
     // leaves the values above already saved and refreshed.

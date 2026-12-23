@@ -1,8 +1,6 @@
 import type { ComponentPropsWithRef } from 'react'
 import { ChevronDown } from 'lucide-react'
 
-import { KIT_NUM_FIELD } from './tokens'
-
 /**
  * Native selects, one look per dress. PROVISIONAL (kit capture 05): each look is the class
  * string a call site wore before capture, kept as-is (missing dark: partners included).
@@ -23,7 +21,6 @@ export type NativeSelectLook =
   | 'processSession'
   | 'configInput'
   | 'syncControl'
-  | 'gradeCell'
   | 'auditPerson'
   | 'lodgingField'
   | 'lodgingFieldSnug'
@@ -88,9 +85,6 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevro
   syncControl: {
     select:
       'bg-background focus:ring-primary/20 cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none',
-  },
-  gradeCell: {
-    select: KIT_NUM_FIELD,
   },
   auditPerson: {
     select:

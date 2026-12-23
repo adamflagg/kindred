@@ -63,8 +63,7 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/admin/lodging/WeekendStatusPanel.tsx', looks: ['lodgingStatus'] },
   // Admin / Manage (Task 9)
   { file: 'components/admin/SheetsTab.tsx', looks: ['sheets'] },
-  { file: 'components/admin/PopulateFromPreviousYear.tsx', looks: ['populate'] },
-  { file: 'components/admin/SessionConfigTable.tsx', looks: ['sessionConfig'] },
+  { file: 'components/admin/season/CopyPanel.tsx', looks: ['populate'] },
   { file: 'components/admin/audit/AuditLogTab.tsx', looks: ['audit'] },
   { file: 'components/admin/users/UsersTable.tsx', looks: ['users'] },
   { file: 'components/admin/users/RolesMatrix.tsx', looks: ['rolesMatrix'] },

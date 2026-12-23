@@ -314,13 +314,6 @@ export const entries: KitEntry[] = [
     'Captured native select look syncControl.'
   ),
   native(
-    'picker.native-grade-cell',
-    'gradeCell',
-    ['components/admin/SessionConfigTable.tsx'],
-    [],
-    'KIT_NUM_FIELD on a select, beside the number boxes (C2)'
-  ),
-  native(
     'picker.native-audit-person',
     'auditPerson',
     ['components/admin/audit/AuditLogTab.tsx', 'components/admin/audit/auditStyles.ts'],

@@ -5,14 +5,13 @@ import { beforeEach, describe, it, vi } from 'vitest'
 
 import { ConfigTab } from '../../components/admin/ConfigTab'
 import { StatusIcon } from '../../components/admin/ConfigInputs'
-import { RegistrationDatesConfig } from '../../components/admin/RegistrationDatesConfig'
 import ProcessRequestOptions from '../../components/admin/ProcessRequestOptions'
 import { SyncTab } from '../../components/admin/SyncTab'
 import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRollForwardPanel'
 import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
-import { makeClient, renderCapture } from '../../test/captureStateHarness'
+import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
@@ -62,7 +61,7 @@ const SOLVER_DATA = {
   ],
 }
 
-// ---- RegistrationDatesConfig / lodging panels / roll-forward: pocketbase + fetch
+// ---- lodging panels / roll-forward: pocketbase + fetch
 const pbState = vi.hoisted(() => ({ getFullList: vi.fn() }))
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -186,27 +185,6 @@ describe('state capture: ConfigTab', () => {
   it('StatusIcon running', () => {
     const { container } = renderCapture(<StatusIcon status="running" />)
     expectFixture('state', 'config-inputs-status-icon-running', normalisedHtml(container))
-  })
-})
-
-describe('state capture: registration dates', () => {
-  it('RegistrationDatesConfig loading', () => {
-    pbState.getFullList.mockReturnValue(never())
-    renderCapture(<RegistrationDatesConfig />, { client: makeClient() })
-    const el = screen.getByText('Loading registration dates...')
-    expectFixture(
-      'state',
-      'registration-dates-config-loading',
-      normalisedOuterHtml(el.parentElement as Element)
-    )
-  })
-  it('RegistrationDatesConfig saving', async () => {
-    renderCapture(<RegistrationDatesConfig />)
-    const priority = await screen.findByLabelText(/priority/i, undefined, CAPTURE_WAIT)
-    fireEvent.change(priority, { target: { value: '2025-11-10' } })
-    await userEvent.click(screen.getByRole('button', { name: /save dates/i }))
-    const btn = await screen.findByRole('button', { name: /saving/i }, CAPTURE_WAIT)
-    expectFixture('state', 'registration-dates-config-saving', normalisedOuterHtml(btn))
   })
 })
 
