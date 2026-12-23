@@ -116,7 +116,8 @@ export function jotformActionInFlight(queryClient: QueryClient): boolean {
 export function moveFilingToNewWriteIn(
   queryClient: QueryClient,
   made: {
-    submissionId: string
+    /** The filing it was made from, then the same filer's others the server linked with it. */
+    submissionIds: readonly [string, ...string[]]
     sessionCmId: number
     scenario: string
     unitId: string
@@ -124,7 +125,7 @@ export function moveFilingToNewWriteIn(
     occupantName: string
   }
 ): void {
-  const { submissionId, sessionCmId, scenario, unitId, unitName, occupantName } = made
+  const { submissionIds, sessionCmId, scenario, unitId, unitName, occupantName } = made
   const option = {
     option_id: `${unitId}/${occupantName}`,
     session_cm_id: sessionCmId,
@@ -141,8 +142,8 @@ export function moveFilingToNewWriteIn(
       key,
       queueAfterAction(
         onThisBoard && !isThere ? { ...queue, write_in_options: [...options, option] } : queue,
-        { kind: 'write_in', submissionId, unitId, occupantName },
-        [submissionId]
+        { kind: 'write_in', submissionId: submissionIds[0], unitId, occupantName },
+        submissionIds
       )
     )
   }

@@ -22,6 +22,7 @@ import type {
   AttributionCandidate,
   AttributionOccupant,
   BunkingRequestChange,
+  AvailabilityWriteResponse,
   BunkingRequestChangeItem,
   BunkingRequestSummary,
   BunkingRequestVersion,
@@ -176,6 +177,9 @@ export type PartyChildRow = PartyChild
  * 200 and differ only here.
  */
 export type LodgingWriteResult = LodgingWriteResponse
+
+/** An availability write also names the filer's other Jotform filings it linked, if any. */
+export type AvailabilityWriteResult = AvailabilityWriteResponse
 
 // ── Derived unions ────────────────────────────────────────────────────────────
 

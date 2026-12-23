@@ -9,6 +9,7 @@
 
 import type { PartyGrainBody } from '../components/weekend/dragPlacement'
 import type {
+  AvailabilityWriteResult,
   BunkingRequest,
   HouseholdJourney,
   HouseholdMedical,
@@ -356,7 +357,7 @@ export async function setUnitAvailability(
     previousOccupantName,
     jotformSubmissionId,
   }: AvailabilityWrite
-): Promise<LodgingWriteResult> {
+): Promise<AvailabilityWriteResult> {
   const response = await fetchWithAuth(`${API_BASE}/availability`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -374,7 +375,7 @@ export async function setUnitAvailability(
     }),
   })
   if (!response.ok) throw await toError(response, 'Failed to update availability')
-  return response.json() as Promise<LodgingWriteResult>
+  return response.json() as Promise<AvailabilityWriteResult>
 }
 
 /** Taking ONE occupant out of one unit, leaving whoever else is in it. */

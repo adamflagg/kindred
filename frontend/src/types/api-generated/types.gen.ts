@@ -1458,6 +1458,24 @@ export type AvailabilityWriteRequest = {
 }
 
 /**
+ * AvailabilityWriteResponse
+ *
+ * What an availability write did, and what linking the filing it was made
+ * from also did (kindred#2893).
+ */
+export type AvailabilityWriteResponse = {
+  /**
+   * Record Id
+   */
+  record_id?: string
+  /**
+   * Deleted
+   */
+  deleted?: boolean
+  jotform?: JotformActionResult | null
+}
+
+/**
  * AwardTable
  *
  * Round 1 % per tier. Round 2's appeal cap % is a separate table in `round2.tables`,
@@ -27574,7 +27592,7 @@ export type SetAvailabilityApiLodgingAvailabilityPutResponses = {
   /**
    * Successful Response
    */
-  200: LodgingWriteResponse
+  200: AvailabilityWriteResponse
 }
 
 export type SetAvailabilityApiLodgingAvailabilityPutResponse =

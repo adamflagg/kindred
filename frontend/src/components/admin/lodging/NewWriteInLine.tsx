@@ -14,7 +14,11 @@ import { useUnitAvailability } from '../../../hooks/useUnitAvailability'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 import { FilterListPicker } from '../../../kit/ListPicker'
-import type { JotformQueueEntry, JotformWriteInChoice } from '../../../types/jotform'
+import type {
+  JotformActionOutcome,
+  JotformQueueEntry,
+  JotformWriteInChoice,
+} from '../../../types/jotform'
 import type { WriteInRoom } from '../../weekend/writeInRooms'
 
 /** Which board the write lands on: `scenario` `''` is the live one. */
@@ -43,7 +47,8 @@ export function NewWriteInLine({
   busy: boolean
   /** True from the click; false only when the save is refused. */
   onSaving: (saving: boolean) => void
-  onCreated: () => void
+  /** Hears the same filer's other filings it also linked, or null. */
+  onCreated: (outcome: JotformActionOutcome) => void
   onLinkExisting: (writeIn: JotformWriteInChoice) => void
   onCancel: () => void
 }) {

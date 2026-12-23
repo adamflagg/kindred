@@ -517,6 +517,31 @@ describe('useUnitAvailability — a write-in made from a Jotform filing (kindred
     expect(read(live)?.write_ins?.[0]?.write_in_placed).toBe(false)
   })
 
+  it("moves the same filer's other filings the server linked, and answers with them", async () => {
+    const OTHER = '6600000000000000042'
+    const linked = {
+      action: 'linked',
+      also: [
+        {
+          submission_id: OTHER,
+          submitted_name: 'Emma Johnson',
+          submitted_at: '2026-08-30 09:00:00',
+        },
+      ],
+    }
+    setUnitAvailability.mockResolvedValue({ record_id: 'r1', deleted: false, jotform: linked })
+    const result = seed()
+    const [row] = queue().unmatched ?? []
+    client.setQueryData(viewed, { ...queue(), unmatched: [row, { ...row, submission_id: OTHER }] })
+    let answer: unknown
+    await act(async () => {
+      answer = await result.current.setAvailability(FROM_FILING)
+    })
+    expect(answer).toEqual(linked)
+    expect(read(viewed)?.unmatched).toEqual([])
+    expect(read(viewed)?.write_ins?.map((filing) => filing.submission_id)).toEqual([ROW, OTHER])
+  })
+
   it('leaves the queue alone when the write is refused', async () => {
     setUnitAvailability.mockRejectedValue(new Error('refused'))
     const result = seed()

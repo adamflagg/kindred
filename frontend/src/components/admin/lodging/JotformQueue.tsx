@@ -350,10 +350,7 @@ function UnmatchedItem({
             onSaving={(saving) => {
               setNewWriteIn(saving ? 'saving' : 'open')
             }}
-            onCreated={() => {
-              // Takes down an earlier action's "Also…" line, which would read as this save's.
-              onDone(null)
-            }}
+            onCreated={onDone}
             onLinkExisting={linkWriteIn}
             onCancel={() => {
               setNewWriteIn('closed')

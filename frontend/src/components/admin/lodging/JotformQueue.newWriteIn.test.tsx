@@ -22,7 +22,7 @@ vi.mock('../../../hooks/useJotformAdmin', () => ({
   },
 }))
 
-const setAvailability = vi.fn<(intent: unknown) => Promise<void>>()
+const setAvailability = vi.fn<(intent: unknown) => Promise<JotformActionOutcome>>()
 const availabilityScope = vi.fn()
 vi.mock('../../../hooks/useUnitAvailability', () => ({
   useUnitAvailability: (scope: unknown) => {
@@ -124,7 +124,7 @@ beforeEach(() => {
   action.mutate.mockReset()
   action.isPending = false
   setAvailability.mockReset()
-  setAvailability.mockResolvedValue(undefined)
+  setAvailability.mockResolvedValue(null)
   availabilityScope.mockReset()
   setQueue()
 })
@@ -253,6 +253,27 @@ describe('New write-in… on a filing', () => {
     })
     expect(save(row)).toBeDisabled()
     expect(within(row).getByRole('button', { name: 'Ignore' })).toBeDisabled()
+  })
+
+  it("says which of the filer's other filings it also linked, as linking an existing one does", async () => {
+    setAvailability.mockResolvedValue({
+      action: 'linked',
+      also: [
+        {
+          submission_id: '6600000000000000042',
+          submitted_name: 'Emma Johnson',
+          submitted_at: '2026-08-30 09:00:00',
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    const row = show()
+    await openLine(user, row)
+    await pickRoom(user, row, 'cedar')
+    await user.click(save(row))
+    expect(
+      await screen.findByText("Also linked Emma Johnson's other filing (Aug 30)")
+    ).toBeInTheDocument()
   })
 
   it("clears an earlier action's line, which would read as this save's result", async () => {

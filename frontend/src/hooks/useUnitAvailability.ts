@@ -61,6 +61,7 @@ import { useCallback } from 'react'
 import toast from '../kit/toast'
 
 import { deleteWriteIn, setUnitAvailability } from '../services/lodgingApi'
+import type { JotformActionOutcome } from '../types/jotform'
 import { invalidateJotformQueries, invalidateLodgingRegistryQueries } from '../utils/queryKeys'
 import { jotformActionInFlight, moveFilingToNewWriteIn } from './jotformQueueCache'
 import { useApiWithAuth } from './useApiWithAuth'
@@ -151,7 +152,11 @@ export interface WriteInRemovalIntent {
 }
 
 export interface UseUnitAvailabilityReturn {
-  setAvailability: (intent: AvailabilityIntent) => Promise<void>
+  /**
+   * Resolves with what linking `jotformSubmissionId` also did -- the same filer's other filings --
+   * or null when it moved only that filing, or there was none.
+   */
+  setAvailability: (intent: AvailabilityIntent) => Promise<JotformActionOutcome>
   /**
    * Remove ONE occupant, leaving whoever else is in the cabin (kindred#2583
    * step 7's verb, wired up by step 4).
@@ -182,7 +187,7 @@ export function useUnitAvailability({
 
   const mutation = useMutation({
     mutationFn: async (intent: AvailabilityIntent) => {
-      await setUnitAvailability(fetchWithAuth, {
+      const { jotform } = await setUnitAvailability(fetchWithAuth, {
         year,
         sessionCmId,
         scenario,
@@ -199,14 +204,18 @@ export function useUnitAvailability({
         // from, linked by the server in the same request.
         ...(intent.jotformSubmissionId ? { jotformSubmissionId: intent.jotformSubmissionId } : {}),
       })
+      return jotform ?? null
     },
 
     // A write-in made from a filing takes it off the Requests tab here, not on the refetch: a refetch
     // that fails would leave the row up for good (kindred#2893).
-    onSuccess: (_, intent) => {
+    onSuccess: (outcome, intent) => {
       if (!intent.jotformSubmissionId) return
       moveFilingToNewWriteIn(queryClient, {
-        submissionId: intent.jotformSubmissionId,
+        submissionIds: [
+          intent.jotformSubmissionId,
+          ...(outcome?.also ?? []).map((filing) => filing.submission_id),
+        ],
         sessionCmId,
         scenario,
         unitId: intent.unitId,
@@ -285,7 +294,7 @@ export function useUnitAvailability({
       if (sessionCmId <= 0) {
         throw new Error('Select a weekend before changing availability.')
       }
-      await mutateAsync(intent)
+      return mutateAsync(intent)
     },
     [mutateAsync, sessionCmId]
   )
