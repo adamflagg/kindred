@@ -686,6 +686,8 @@ describe('one line per funder (owner 2026-12-22)', () => {
       past_sources: [],
     })
     expect(both.filter((r) => texts(r)[0] === 'Match M')).toHaveLength(2)
+    // each first under its own total, and still two rows to React
+    expect(new Set(both.map((r) => r.key)).size).toBe(both.length)
   })
 
   it('moves no other row: every group, Money in no group and each total read as they did', () => {

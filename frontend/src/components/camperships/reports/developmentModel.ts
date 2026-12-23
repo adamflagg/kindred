@@ -599,14 +599,15 @@ function sourceRows(
   fundersHref: ((params: Readonly<Record<string, string>>) => string) | undefined,
   keep: (source: Source) => boolean
 ): ReportRow[] {
-  return funderLines(dev, keep).map(({ parts, values }, index) => {
+  return funderLines(dev, keep).map(({ parts, values }) => {
     const [source] = parts
     const facts = funderFacts(parts, dev.groups)
     const words = `${source.name} (${factsWords(source.who_paid, facts)})`
     const split = splitWords(parts, dev)
     const href = fundersHref?.(isCampFund(source) ? {} : fundersParams(source.source_key))
     return {
-      key: `grantor-${source.source_key}-${String(index)}`,
+      // What the parts were merged on, so no two lines share it, under either total.
+      key: `grantor-${source.who_paid}-${facts.kind}-${source.source_key}`,
       kind: 'body' as const,
       indent: Math.min(indent + 1, 2) as 1 | 2,
       // The CSV has no facts column: they ride in the name cell there.
