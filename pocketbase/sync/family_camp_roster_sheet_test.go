@@ -413,18 +413,13 @@ func TestCampLocationDefaultsToPacific(t *testing.T) {
 	}
 }
 
-func TestCampLocationHonoursTZ(t *testing.T) {
-	t.Setenv("TZ", "America/New_York")
-	if got := campLocation().String(); got != "America/New_York" {
-		t.Errorf("campLocation = %q, want America/New_York", got)
-	}
-}
-
-// TestCampLocationFallsBackOnAnUnknownZone keeps a typo in TZ from taking the
-// export down.
-func TestCampLocationFallsBackOnAnUnknownZone(t *testing.T) {
-	t.Setenv("TZ", "Mars/Olympus_Mons")
-	if got := campLocation().String(); got != "America/Los_Angeles" {
-		t.Errorf("campLocation = %q, want the Pacific default", got)
+// TestCampLocationIsPacificWhateverTZSays: staff work on the West Coast (owner, 2026-12-22), and
+// the image itself sets TZ=UTC, so a deployment that forgets to override it must not move a date.
+func TestCampLocationIsPacificWhateverTZSays(t *testing.T) {
+	for _, tz := range []string{"UTC", "America/New_York", "Mars/Olympus_Mons"} {
+		t.Setenv("TZ", tz)
+		if got := campLocation().String(); got != "America/Los_Angeles" {
+			t.Errorf("TZ=%s: campLocation = %q, want America/Los_Angeles", tz, got)
+		}
 	}
 }

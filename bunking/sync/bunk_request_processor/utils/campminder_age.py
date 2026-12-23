@@ -9,7 +9,9 @@ Examples:
 - 10.11 = 10 years and 11 months
 - 11.00 = 11 years and 0 months (next value after 10.11)"""
 
-from datetime import UTC, date, datetime
+from datetime import date
+
+from bunking.camp_time import pacific_today
 
 
 class CampMinderAge:
@@ -74,7 +76,7 @@ class CampMinderAge:
             CampMinderAge instance
         """
         if reference_date is None:
-            reference_date = datetime.now(tz=UTC).date()
+            reference_date = pacific_today()
 
         # Calculate years
         years = reference_date.year - birthdate.year

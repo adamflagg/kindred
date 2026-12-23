@@ -622,3 +622,20 @@ func TestGetOrCreateGlobalsWorkbook_NotInDrive_CreatesNew(t *testing.T) {
 		t.Log("Unexpected success - might have Google credentials configured")
 	}
 }
+
+// The index sheet's Last Sync is camp time. PocketBase writes a space where RFC 3339 has a T, and
+// that stamp used to reach staff raw, in UTC.
+func TestBuildIndexSheetDataLastSyncIsCampTime(t *testing.T) {
+	t.Parallel()
+	for stamp, want := range map[string]string{
+		"2026-10-18 01:21:17.518Z": "2026-10-17 18:21", // PDT, the evening before
+		"2026-12-08 11:11:08.012Z": "2026-12-08 03:11", // PST
+		"2025-01-28T10:30:00Z":     "2025-01-28 02:30",
+		"":                         "",
+	} {
+		rows := BuildIndexSheetData([]WorkbookRecord{{WorkbookType: "year", Year: 2026, LastSync: stamp}})
+		if got := rows[1][3]; got != want {
+			t.Errorf("Last Sync for %q = %v, want %q", stamp, got, want)
+		}
+	}
+}

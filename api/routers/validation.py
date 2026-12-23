@@ -7,7 +7,7 @@ against constraints and rules.
 
 import asyncio
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from itertools import batched
 from typing import Any
 
@@ -19,6 +19,7 @@ from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.auth_middleware import AuthUser
 from bunking.bunking_validator import BunkingValidator, HistoricalBunkingRecord
+from bunking.camp_time import pacific_today
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.models import (
@@ -80,7 +81,7 @@ def calculate_age(birthdate_str: str) -> float:
         return 0.0
     try:
         birthdate = datetime.fromisoformat(birthdate_str).date()
-        today = datetime.now(tz=UTC).date()
+        today = pacific_today()
 
         years = today.year - birthdate.year
         months = today.month - birthdate.month

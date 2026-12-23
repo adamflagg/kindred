@@ -9,7 +9,7 @@ import (
 	// on chainguard/static, which carries no guarantee of /usr/share/zoneinfo, and a
 	// LoadLocation that silently failed would read every CampMinder timestamp as UTC again
 	// -- the exact bug this file fixes. Embedding the database costs ~450KB and removes the
-	// dependency on the base image entirely. Also imported in family_camp_roster_sheet.go;
+	// dependency on the base image entirely. Also imported in year.go;
 	// importing it here too makes this file's own dependency explicit.
 	_ "time/tzdata"
 )

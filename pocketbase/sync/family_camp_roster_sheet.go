@@ -2,18 +2,9 @@ package sync
 
 import (
 	"fmt"
-	"log/slog"
-	"os"
 	"slices"
 	"strings"
 	"time"
-
-	// The roster stamps its tab name in camp-local time, so time.LoadLocation
-	// must work. PocketBase ships on chainguard/static, which carries no
-	// guarantee of /usr/share/zoneinfo, and a LoadLocation that silently failed
-	// would date an evening export to the next day. Embedding the database costs
-	// ~450KB and removes the dependency on the base image entirely.
-	_ "time/tzdata"
 
 	"github.com/pocketbase/pocketbase/tools/types"
 )
@@ -74,10 +65,6 @@ var rosterLinkTints = [...]string{
 
 // rosterTabLayout is the tab name's timestamp format, e.g. "Aug 19, 2026 3:04 PM".
 const rosterTabLayout = "Jan 2, 2006 3:04 PM"
-
-// defaultCampTimezone is the fallback when TZ is unset, matching
-// docker-compose.yml's `TZ=${TZ:-America/Los_Angeles}`.
-const defaultCampTimezone = "America/Los_Angeles"
 
 // RosterSheetValues renders the roster's cell values, ready for WriteToSheet.
 //
@@ -293,26 +280,12 @@ func rosterTabName(at time.Time, existing []string) string {
 	}
 }
 
-// campLocation returns the timezone tab names and export-time ages are rendered
-// in: TZ when it names a zone Go can load, otherwise Pacific.
+// campLocation is the one Go helper for West Coast time: every date or time staff see is
+// America/Los_Angeles (owner, 2026-12-22). A stored instant is converted with .In(campLocation());
+// a plain day stored as midnight UTC is not (docs/architecture/campminder-date-fields.md).
 //
-// The fallback is not cosmetic. PocketBase's container leaves time.Local at UTC
-// unless TZ is set, and an export made at 5pm Pacific would then be stamped with
-// the NEXT day's date -- on an artifact whose whole point is a dated audit trail
-// of what staff pulled and when.
+// Never TZ: the image sets TZ=UTC and relies on compose to override it, and an export made at 5pm
+// Pacific would then be stamped with the NEXT day's date.
 func campLocation() *time.Location {
-	if name := strings.TrimSpace(os.Getenv("TZ")); name != "" {
-		if loc, err := time.LoadLocation(name); err == nil {
-			return loc
-		}
-		slog.Warn("TZ does not name a known timezone, falling back",
-			"tz", name, "fallback", defaultCampTimezone)
-	}
-	if loc, err := time.LoadLocation(defaultCampTimezone); err == nil {
-		return loc
-	}
-	// Unreachable with time/tzdata embedded, and deliberately not fatal: a
-	// roster stamped in UTC is worth more than no roster.
-	slog.Error("could not load any camp timezone, stamping in UTC")
-	return time.UTC
+	return seasonLocation
 }

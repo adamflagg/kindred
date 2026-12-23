@@ -1435,6 +1435,36 @@ class TestWaitlistDuration:
         assert result.median_days_to_acceptance == pytest.approx(89.0, abs=1)
 
     @pytest.mark.asyncio
+    async def test_an_evening_acceptance_counts_to_its_west_coast_day(
+        self, waitlist_service, mock_repository, sample_sessions, sample_persons
+    ):
+        """6pm Pacific on Feb 15 is Feb 16 in UTC. effective_date is a plain day at midnight UTC: 89 days, not 90."""
+        session1 = sample_sessions[1001]
+        attendee = create_mock_attendee_with_dates(
+            101,
+            session1,
+            enrollment_date="2026-02-16 02:00:00.000Z",
+            effective_date="2025-11-18 00:00:00.000Z",
+        )
+        history = [
+            create_mock_status_history(
+                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+            ),
+        ]
+        mock_repository.fetch_sessions.return_value = sample_sessions
+        mock_repository.fetch_persons.return_value = sample_persons
+        mock_repository.fetch_attendees = AsyncMock(
+            side_effect=lambda year, status_filter=None: [attendee] if status_filter == "enrolled" else []
+        )
+        mock_repository.fetch_status_history = AsyncMock(
+            side_effect=lambda year, old_status=None, new_statuses=None: history if new_statuses == ["enrolled"] else []
+        )
+
+        result = await waitlist_service.calculate_waitlist(year=2026)
+
+        assert result.avg_days_to_acceptance == 89.0
+
+    @pytest.mark.asyncio
     async def test_declined_waitlist_duration(self, waitlist_service, mock_repository, sample_sessions, sample_persons):
         """UC4: effective_date=Nov 20, enrollment_date=Mar 10 → 110 days.
 

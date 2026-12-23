@@ -10,7 +10,7 @@ Implements four use cases:
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date
 from typing import TYPE_CHECKING, Any, Literal
 
 from api.schemas.metrics import (
@@ -38,6 +38,7 @@ from api.utils.session_metrics import (
     lineage_row_map,
     resolve_scope_ids,
 )
+from bunking.camp_time import pacific_day
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
 
@@ -401,12 +402,12 @@ class WaitlistService:
         return by_grade, by_gender
 
     @staticmethod
-    def _parse_date(value: Any) -> datetime | None:
-        """Parse a date string to datetime, returning None on failure."""
+    def _plain_day(value: Any) -> date | None:
+        """A plain day (effective_date, stored as midnight UTC) by its first ten characters; None on failure."""
         if not value:
             return None
         try:
-            return datetime.strptime(str(value)[:10], "%Y-%m-%d")
+            return date.fromisoformat(str(value)[:10])
         except ValueError, IndexError:
             return None
 
@@ -427,8 +428,8 @@ class WaitlistService:
             if att is None:
                 continue
 
-            eff_date = cls._parse_date(getattr(att, "effective_date", None))
-            enr_date = cls._parse_date(getattr(att, "enrollment_date", None))
+            eff_date = cls._plain_day(getattr(att, "effective_date", None))
+            enr_date = pacific_day(getattr(att, "enrollment_date", None))
             if not eff_date or not enr_date:
                 continue
 

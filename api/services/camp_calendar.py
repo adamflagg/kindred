@@ -3,8 +3,9 @@
 A "camp day" runs from 9am Pacific to 9am Pacific the next morning.
 All reporting date math uses this boundary as the atomic unit.
 
+The zone itself, and the plain calendar day (midnight to midnight), are in bunking/camp_time.py.
+
 This module is the single source of truth for:
-- What timezone the camp operates in
 - What hour the camp day starts
 - Converting UTC timestamps to camp dates
 - Computing day/week offsets from registration anchors
@@ -12,9 +13,9 @@ This module is the single source of truth for:
 
 import os
 from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
 
-CAMP_TZ = ZoneInfo("America/Los_Angeles")
+from bunking.camp_time import CAMP_TZ as CAMP_TZ
+
 CAMP_DAY_START_HOUR = 9
 
 # Registration tier configuration: (phase_key, config_key, label)

@@ -50,6 +50,21 @@ def test_a_cancelled_attendee_keeps_its_cancellation_day() -> None:
     assert (out.status_id, out.changed_on, out.household_cm_id, out.session_cm_id) == (32, date(2027, 5, 2), 0, 0)
 
 
+def test_an_evening_cancellation_is_dated_its_west_coast_day() -> None:
+    """PostDate is a UTC instant: 6pm Pacific on May 2 is already May 3 in UTC."""
+    record = SimpleNamespace(
+        person_id=1000011,
+        status_id=32,
+        enrollment_date="2027-05-03 01:00:00.000Z",
+        effective_date="2027-01-05 00:00:00.000Z",
+        year=2027,
+        expand={},
+    )
+    out = attendance_record(record)
+    assert out.changed_on == date(2027, 5, 2)
+    assert out.registered_on == date(2027, 1, 5)  # a plain day: never shifted
+
+
 def test_a_person_without_a_birthdate_or_gender_reads_blank() -> None:
     out = person_record(SimpleNamespace(cm_id=1000011, household_id=1000001, birthdate="", gender_identity_name=""))
     assert (out.birthdate, out.gender_identity_name, out.gender_identity_write_in) == (None, "", "")
