@@ -12,6 +12,7 @@ import pytest
 from bunking.financial_aid.reports.development import ADULT, AGE_UNKNOWN, TEEN, YOUTH, Person
 from bunking.financial_aid.reports.recipients import (
     ENTITY_MAX,
+    Match,
     OutsideCredit,
     ReportedRecipient,
     problems,
@@ -206,3 +207,12 @@ def test_a_household_on_the_sheet_is_never_counted_again_from_its_outside_lines(
 
 def test_an_outside_only_camper_with_no_summer_stay_is_not_counted() -> None:
     assert sheet_ages([], [(EMMA, EMMA_HOME, JUNE_20)], PEOPLE, [_credit(SAM_HOME, person=SAMUEL)]) == {}
+
+
+@pytest.mark.parametrize("match", ["name_birthdate", "name_only"])
+def test_a_camper_matched_by_name_counts_once_when_the_certain_camper_rule_names_them_too(match: Match) -> None:
+    """Liam's grant row came from a list without ids; CampMinder's credit for it names Liam under another household
+    of Liam's, which is on no sheet row, so the certain-camper rule would count Liam as well."""
+    stays = [(LIAM, LIAM_HOME, JUNE_20), (LIAM, RILEY_HOME, JUNE_20)]
+    listed = [replace(_grant(LIAM, LIAM_HOME), match=match)]
+    assert sheet_ages(listed, stays, PEOPLE, [_credit(RILEY_HOME, person=LIAM)]) == {TEEN: 1}

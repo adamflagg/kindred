@@ -16274,9 +16274,9 @@ export type ReportedRecipientIn = {
   /**
    * Match
    *
-   * How the row was matched: the sheet's CampMinder id, or its household and birthdate
+   * How the row was matched: the sheet's CampMinder id, its household and birthdate, the name and birthdate, or a name that is one person enrolled in the named session
    */
-  match: 'personal_id' | 'household_birthdate'
+  match: 'personal_id' | 'household_birthdate' | 'name_birthdate' | 'name_only'
 }
 
 /**
@@ -16326,7 +16326,7 @@ export type ReportedRecipientOut = {
   /**
    * Match
    */
-  match: 'personal_id' | 'household_birthdate'
+  match: 'personal_id' | 'household_birthdate' | 'name_birthdate' | 'name_only'
 }
 
 /**

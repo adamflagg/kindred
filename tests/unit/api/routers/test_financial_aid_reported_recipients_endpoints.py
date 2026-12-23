@@ -90,6 +90,16 @@ def test_a_load_reaches_the_service_as_recipients_with_the_caller_and_the_dry_ru
     assert service.load.call_args.kwargs == {"actor": persona_user(PERSONA_FINANCE).email, "dry_run": True}
 
 
+@pytest.mark.parametrize("match", ["name_birthdate", "name_only"])
+def test_a_camper_matched_by_name_can_be_loaded(match: str) -> None:
+    """Owner ruling 2026-12-22: the outside grant lists carry no ids, so their campers are matched by name."""
+    service = _stub()
+    response = _client().post(f"{BASE}/reported-recipients/bulk", json={"recipients": [{**RECIPIENT, "match": match}]})
+    assert response.status_code == 200
+    [recipients] = service.load.call_args.args
+    assert [r.match for r in recipients] == [match]
+
+
 @pytest.mark.parametrize(
     "body",
     [

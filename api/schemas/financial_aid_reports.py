@@ -370,8 +370,9 @@ class ReportedRecipientIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     sheet_tab: str = Field(min_length=1, max_length=100)
     sheet_row: int = Field(ge=1)
-    match: Literal["personal_id", "household_birthdate"] = Field(
-        description="How the row was matched: the sheet's CampMinder id, or its household and birthdate"
+    match: Literal["personal_id", "household_birthdate", "name_birthdate", "name_only"] = Field(
+        description="How the row was matched: the sheet's CampMinder id, its household and birthdate, the name and "
+        "birthdate, or a name that is one person enrolled in the named session"
     )
 
 
@@ -394,7 +395,7 @@ class ReportedRecipientOut(BaseModel):
     amount: float
     sheet_tab: str
     sheet_row: int
-    match: Literal["personal_id", "household_birthdate"]
+    match: Literal["personal_id", "household_birthdate", "name_birthdate", "name_only"]
 
 
 class ReportedRecipientsResponse(BaseModel):

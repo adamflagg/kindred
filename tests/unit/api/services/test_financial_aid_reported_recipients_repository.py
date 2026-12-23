@@ -4,6 +4,7 @@ filtered read. Fictional only."""
 from __future__ import annotations
 
 from decimal import Decimal
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -38,6 +39,13 @@ async def test_a_records_fields_round_trip() -> None:
     assert fields["amount"] == 1200.5
     stored = recipient_from_record(SimpleNamespace(id="rrc000000000001", **fields))
     assert (stored.id, stored.recipient) == ("rrc000000000001", GRANT)
+
+
+@pytest.mark.parametrize("match", ["name_birthdate", "name_only"])
+async def test_a_row_matched_by_name_reads_back(match: Match) -> None:
+    named = replace(GRANT, match=match)
+    stored = recipient_from_record(SimpleNamespace(id="rrc000000000001", **recipient_fields(named)))
+    assert stored.recipient == named
 
 
 class _Rows:
