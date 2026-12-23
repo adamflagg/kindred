@@ -1437,6 +1437,31 @@ class TestFetchJotformBunkingRows:
             assert self._query(table).get("sort"), "paginated read must pin a stable sort key"
 
     @pytest.mark.asyncio
+    async def test_the_answers_read_keeps_the_submissions_reads_conditions(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        # An answer to a deleted or unmatched filing is never shown, so it is
+        # not read either: the same conditions, asked through the relation.
+        tables = self._collections(
+            pb,
+            forms=[_record(id="form_ww", session_cm_id=1000002, field_map={"bunking_request": "21"})],
+            submissions=[_record(id="sub_1")],
+            answers=[],
+        )
+
+        await repo.fetch_jotform_bunking_rows(2026)
+
+        sub_filter = self._query(tables["jotform_submissions"])["filter"]
+        answer_filter = self._query(tables["jotform_answers"])["filter"]
+        assert answer_filter == (
+            "submission.year = 2026 && submission.jotform_status != 'DELETED' "
+            "&& (submission.match_status = 'auto' || submission.match_status = 'staff' "
+            "|| submission.match_status = 'write_in') "
+            "&& ((submission.form = 'form_ww' && (question_id = '21')))"
+        )
+        assert answer_filter.replace("submission.", "").startswith(f"{sub_filter} && ")
+
+    @pytest.mark.asyncio
     async def test_each_question_id_is_scoped_to_its_own_form(self, repo: LodgingRepository, pb: MagicMock) -> None:
         # Jotform question ids are per-form small integers, so one form's
         # bunking question can share an id with another form's identity

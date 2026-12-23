@@ -132,6 +132,63 @@ class TestRanking:
         assert [(s.person_cm_id, s.demoted) for s in suggestions] == [(1000008, False), (1000005, True)]
 
 
+class TestNamedInRequestMatchesWholeNames:
+    """A guest is demoted only when the request names them: whole name words,
+    not a run of letters inside someone else's name (kindred#2828)."""
+
+    @staticmethod
+    def _demoted(request: str, guest: QueueGuest) -> bool:
+        sub = _s("n1", guest.first, guest.last, bunking_request=request)
+        [suggestion] = suggestions_for(sub, [guest], [sub])
+        return suggestion.demoted
+
+    @pytest.mark.parametrize(
+        ("request_text", "first", "last"),
+        [
+            pytest.param("Samuel Johnson", "Samuel", "Sam", id="short-surname-inside-a-first-name"),
+            pytest.param("Emma Johnson", "Emma", "John", id="short-surname-inside-a-longer-one"),
+            pytest.param("Liam Garciaz", "Liam", "Garcia", id="surname-with-a-tail"),
+            pytest.param("Samuel Chen", "Sam", "Chen", id="short-first-name-inside-a-longer-one"),
+            pytest.param("Olivia Chen Riley", "Olivia", "Chen Sam", id="half-a-two-word-surname"),
+            pytest.param("Olivia Sam, Riley Chen", "Olivia", "Chen Sam", id="two-word-surname-out-of-order"),
+            pytest.param("Emma, Mary Garcia", "Mary Emma", "Garcia", id="two-word-first-name-out-of-order"),
+            pytest.param("", "Emma", "Johnson", id="empty-request"),
+            pytest.param("   ,  ", "Emma", "Johnson", id="punctuation-only-request"),
+        ],
+    )
+    def test_a_partial_name_is_not_demoted(self, request_text: str, first: str, last: str) -> None:
+        assert not self._demoted(request_text, _g(1000005, first, last))
+
+    @pytest.mark.parametrize(
+        ("request_text", "first", "last"),
+        [
+            pytest.param("Emma Johnson", "Emma", "Johnson", id="exact"),
+            pytest.param("Johnson,Emma", "Emma", "Johnson", id="comma-no-space"),
+            pytest.param("(Emma Johnson). And others!", "Emma", "Johnson", id="brackets-and-full-stop"),
+            pytest.param("Emma and Liam/Johnson's", "Emma", "Johnson", id="slash-and-possessive"),
+            pytest.param("Olivia Chen Sam", "Olivia", "Chen Sam", id="two-word-surname"),
+            pytest.param("olivia chen-sam", "Olivia", "Chen-Sam", id="hyphenated-surname"),
+            pytest.param("Olivia Chen Sam", "Olivia", "Chen-Sam", id="hyphen-typed-as-a-space"),
+            pytest.param("Olivia Chen-Sam", "Olivia", "Chen Sam", id="space-typed-as-a-hyphen"),
+            pytest.param("Mary Emma Garcia", "Mary Emma", "Garcia", id="two-word-first-name"),
+            pytest.param("Zoë O'Brien", "Zoe", "O\u2019Brien", id="accent-and-apostrophe"),
+        ],
+    )
+    def test_a_whole_name_is_demoted(self, request_text: str, first: str, last: str) -> None:
+        assert self._demoted(request_text, _g(1000005, first, last))
+
+    def test_the_preferred_name_counts_as_a_whole_first_name(self) -> None:
+        assert self._demoted("Riley Johnson", _g(1000005, "Emma", "Johnson", preferred="Riley"))
+
+    def test_matching_changes_only_the_demotion(self) -> None:
+        guest = _g(1000005, "Emma", "Johnson")
+        plain = _s("n2", "Emma", "Johnson")
+        named = _s("n2", "Emma", "Johnson", bunking_request="Emma Johnson")
+        [before] = suggestions_for(plain, [guest], [plain])
+        [after] = suggestions_for(named, [guest], [named])
+        assert after == before.model_copy(update={"demoted": True})
+
+
 class TestSamePerson:
     def test_identical_names_are_one_person(self) -> None:
         assert same_person(_s("a", "Emma", "Johnson"), _s("b", "emma", "JOHNSON")) == "identical name"

@@ -324,6 +324,15 @@ def _request_value(label: str, raw_text: str, person: Any) -> tuple[str, Request
     return household_pb_id, RequestValueRow(source_field=label, text=text, person=person)
 
 
+def _live_jotform_submissions(year: int, relation: str = "") -> str:
+    """The filings the board reads: not deleted on Jotform, and matched to a
+    guest or a write-in. The one condition for both of
+    `fetch_jotform_bunking_rows`' reads; the answers read passes
+    `relation="submission."`."""
+    status = " || ".join(f"{relation}match_status = '{value}'" for value in ("auto", "staff", "write_in"))
+    return f"{relation}year = {year} && {relation}jotform_status != 'DELETED' && ({status})"
+
+
 class LodgingRepository:
     """PocketBase access layer for the weekend lodging surface."""
 
@@ -1607,10 +1616,7 @@ class LodgingRepository:
         submissions = await self._page(
             JOTFORM_SUBMISSIONS,
             query_params={
-                "filter": (
-                    f"year = {year} && jotform_status != 'DELETED' "
-                    "&& (match_status = 'auto' || match_status = 'staff' || match_status = 'write_in')"
-                ),
+                "filter": _live_jotform_submissions(year),
                 "fields": (
                     "id,submission_id,form,session_cm_id,person_cm_id,submitted_at,match_status,jotform_status,"
                     "write_in_key"
@@ -1638,7 +1644,7 @@ class LodgingRepository:
         answers = await self._page(
             JOTFORM_ANSWERS,
             query_params={
-                "filter": f"submission.year = {year} && ({' || '.join(form_clauses)})",
+                "filter": f"{_live_jotform_submissions(year, 'submission.')} && ({' || '.join(form_clauses)})",
                 "fields": "submission,question_id,answer_text,answer_json",
                 "sort": STABLE_SORT,
             },
