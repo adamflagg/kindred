@@ -908,7 +908,7 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
 
     aid_past_seasons_cache, what Reports › Development's past columns came to
     (`PastSeason`), clears with it: a past season is built from the same tables.
-    No warm follows: the report's next open rebuilds the seasons it shows.
+    The warm that follows rebuilds them last, for the primary season's report.
 
     form_intake_cache, Requests › Form intake's explained season and the
     responses built from it (`api/services/financial_aid_form_intake_cache.py`),
@@ -945,7 +945,7 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
         report["development_history"] = development_history_cache.invalidate_all()  # no warm: see the docstring
     if sync_changes_aid_season(sync_type):
         report["aid_season"] = aid_season_cache.invalidate_all()
-        report["aid_past_seasons"] = aid_past_seasons_cache.invalidate_all()  # no warm: see the docstring
+        report["aid_past_seasons"] = aid_past_seasons_cache.invalidate_all()  # the same warm refills it
         schedule_aid_warm(settle=settle)  # layer 2, and layer 1 when this sync cleared it too
     if sync_changes_form_intake(sync_type):
         report["form_intake"] = form_intake_cache.invalidate_all()

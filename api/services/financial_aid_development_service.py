@@ -209,8 +209,15 @@ def _rules_key(follows: Borrowed | None) -> str:
     """The groups a kept past season was built under: the rules and the sessions they name, by content."""
     if follows is None:
         return "no rules"
-    text = f"{follows.year}|{follows.document.model_dump_json()}|{follows.sessions!r}"
+    text = f"{follows.year}|{follows.document.model_dump_json()}|{sorted(follows.sessions, key=lambda s: s.cm_id)!r}"
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _own_groups(season: Season) -> Borrowed | None:
+    """The groups a past column follows when the report year has approved rules of its own; None: `_groups_from`'s."""
+    if season.rules is None:
+        return None
+    return Borrowed(season.year, season.rules.document, tuple(season.sessions.values()))
 
 
 class OutsideMoney(NamedTuple):
@@ -951,6 +958,17 @@ class FinancialAidDevelopmentService:
         # A closed season reads the same on any day, so its entries share one.
         return await self._past_cache.get_or_build_part(year, date.min, _rules_key(follows), build)
 
+    async def warm_past_seasons(self, year: int) -> None:
+        """Build what `year`'s report shows of the past, one season at a time, so nobody waits on it
+        (aid_sync_inputs._warm_past_seasons): under the groups the report asks for, or the build answers nothing."""
+        first = max(FIRST_DEVELOPMENT_SEASON, year - DEVELOPMENT_LOOKBACK_SEASONS)
+        with build_scoped_reads():
+            season = await self._decisions.season(year)
+            follows = _own_groups(season) or await self._groups_from(year)
+            stored = {s.figure.year for s in await self._history.reported() if s.figure.view == "development"}
+            for shown in sorted(y for y in stored if first <= y <= min(year, LAST_REBUILT_SEASON)):
+                await self._past_season(shown, follows)
+
     async def _build_past_season(self, year: int, follows: Borrowed | None, payers: PayerIndex) -> PastSeason:
         """A rebuilt column's outside grants and ages. RULED (owner 2026-10-29, HX-2 C, "broad"): each past season from
         its own sources. Its groups are the report's (`follows`), its own sessions linked to that season's (OD-15).
@@ -1078,11 +1096,7 @@ class FinancialAidDevelopmentService:
             else:
                 latest = grouping(borrowed.document, current.sessions.values(), counterparts=borrowed.sessions)
         # The season whose rules made the report's groups, which every past column follows.
-        follows = (
-            Borrowed(year, current.rules.document, tuple(current.sessions.values()))
-            if current.rules is not None
-            else borrowed
-        )
+        follows = _own_groups(current) or borrowed
         columns = _columns(typed, natives, today, dated, budgets, report_year=year)
         past: dict[int, PastSeason] = {}
         ages: dict[int, Mapping[str, int] | None] = {}

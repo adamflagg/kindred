@@ -72,6 +72,7 @@ from .schemas.version import ApiVersionResponse
 from .services.aid_season_cache import bind_warm_loop, on_aid_commit
 from .services.aid_sync_inputs import (
     cancel_aid_warm,
+    set_past_seasons_warmer,
     set_placement_recorder,
     set_season_warmer,
     start_aid_inputs_refresher,
@@ -125,6 +126,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             # The warm after a Camperships write records its grant placements through the same staff service (owner
             # ruling 2026-10-16: a read never records; the nightly grant_placements sync step records the rest).
             set_placement_recorder(lambda year: financial_aid._decisions().record_placements(year))
+            # And, last, what Reports › Development's past columns come to: development's Today opens the same read.
+            set_past_seasons_warmer(lambda year: financial_aid._development().warm_past_seasons(year))
             bind_warm_loop(asyncio.get_running_loop())
             aid_refresh_task = start_aid_inputs_refresher()
         else:
@@ -147,6 +150,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         remove_aid_listener()
         bind_warm_loop(None)
         set_season_warmer(None)
+        set_past_seasons_warmer(None)
         set_placement_recorder(None)
 
 

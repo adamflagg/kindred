@@ -5,7 +5,7 @@ A typed 2026 column and the priced columns do not move. The clock is April 1 202
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -21,8 +21,10 @@ from api.services.financial_aid_development_repository import AttendanceRecord
 from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_intake_types import SessionRow
+from api.services.financial_aid_rules_service import RulesVersion
 from bunking.financial_aid.change_log import AidWrite
 from bunking.financial_aid.reports.history import ReportedFigure
+from bunking.financial_aid.rules.schema import SectionName
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, FakeRules, approved, grant_row
 from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource, went
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
@@ -345,8 +347,8 @@ class _Report:
         self.kept_out.append(layer1.inputs_are_unstored())
         return self.lines
 
-    async def open(self, year: int = YEAR) -> Any:
-        service = FinancialAidDevelopmentService(
+    def service(self) -> FinancialAidDevelopmentService:
+        return FinancialAidDevelopmentService(
             report_season(),
             self.rules,
             self._rows,
@@ -355,7 +357,9 @@ class _Report:
             clock=lambda: NOW,
             past_cache=aid_past_seasons_cache,
         )
-        return await service.development(year)
+
+    async def open(self, year: int = YEAR) -> Any:
+        return await self.service().development(year)
 
 
 async def test_a_second_open_rebuilds_no_past_season() -> None:
@@ -364,6 +368,31 @@ async def test_a_second_open_rebuilds_no_past_season() -> None:
     assert report.built == [2024, 2025]
     assert second == first
     assert _row(second, "outside_awards", None).values[:2] == [1500.0, 1500.0]
+
+
+@pytest.mark.parametrize("own_rules", [True, False], ids=["its own rules", "an earlier season's"])
+async def test_the_warm_builds_what_the_report_then_opens(own_rules: bool) -> None:
+    """Today opens this read too, so the warm that follows each clear builds the past seasons in the background, under
+    the very groups the report asks for."""
+
+    class _EarlierRules(FakeRules):
+        async def latest_approved(self, year: int, sections: Collection[SectionName]) -> RulesVersion | None:
+            return self.version if year == YEAR - 1 else None
+
+    report = _Report(_seasons(2024, 2025))
+    if not own_rules:
+        report.rules = _EarlierRules(report.rules.version)
+    await report.service().warm_past_seasons(YEAR)
+    assert report.built == [2024, 2025]
+    out = await report.open()
+    assert report.built == [2024, 2025]
+    assert _row(out, "outside_awards", None).values[:2] == [1500.0, 1500.0]
+
+
+async def test_the_warm_builds_only_the_seasons_the_report_shows() -> None:
+    report = _Report(_seasons(2024, 2025))
+    await report.service().warm_past_seasons(2030)
+    assert report.built == [2025]
 
 
 async def test_a_past_build_never_takes_a_live_seasons_place_in_layer_one() -> None:

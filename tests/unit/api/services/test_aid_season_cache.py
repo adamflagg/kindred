@@ -1041,10 +1041,12 @@ async def test_startup_registers_the_listener_and_the_season_warmer_and_shutdown
             assert layer2._warm_loop is asyncio.get_running_loop()
             assert layer1._season_warmer is not None
             assert layer1._placement_recorder is not None
+            assert layer1._past_seasons_warmer is not None
         assert on_aid_commit not in change_log._LISTENERS
         assert layer2._warm_loop is None
         assert layer1._season_warmer is None
         assert layer1._placement_recorder is None
+        assert layer1._past_seasons_warmer is None
 
 
 @pytest.mark.asyncio

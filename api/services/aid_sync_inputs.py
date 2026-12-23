@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -385,6 +385,29 @@ async def _record_placements(years: Iterable[int], every: bool) -> None:
             logger.warning(f"Camperships grant placement record for {year} failed: {exc}")
 
 
+# Builds what Reports › Development's past columns need for one report year (warm_past_seasons). Registered by the
+# lifespan, like the season warmer. None: nothing is built (tests, before startup).
+_past_seasons_warmer: Callable[[int], Awaitable[object]] | None = None
+
+
+def set_past_seasons_warmer(warm: Callable[[int], Awaitable[object]] | None) -> None:
+    global _past_seasons_warmer
+    _past_seasons_warmer = warm
+
+
+async def _warm_past_seasons(years: Sequence[int]) -> None:
+    """Development's past columns for the primary season's report, after every live season is filled: development's Today
+    page opens the same read, and each past season it finds unbuilt adds a whole season's reads to it. Reads almost
+    nothing when they are all kept, which is every warm but the one after a clear that reached them. Never raises."""
+    warm = _past_seasons_warmer
+    if warm is None or not years:
+        return
+    try:
+        await warm(years[0])
+    except Exception as exc:
+        logger.warning(f"Camperships past-seasons warm for {years[0]} failed: {exc}")
+
+
 async def warm_aid_year(year: int) -> None:
     """Fill layer 1 for `year`, then its priced season (layer 2) if a season warmer is registered. Never raises:
     nobody is waiting on it, and a failed fill leaves the next request to read for itself."""
@@ -410,6 +433,7 @@ async def _warm_live_seasons() -> None:
         return
     for year in years:
         await warm_aid_year(year)
+    await _warm_past_seasons(years)
 
 
 async def _warm_until_settled() -> None:
@@ -481,8 +505,10 @@ async def refresh_aid_inputs_forever(
     what this clear drops, and `warm` rebuilds the priced season. `year`, a test seam, warms that one season instead of every synced one."""
     while True:
         try:
-            for season in await _synced_years() if year is None else [await year()]:
+            seasons = await _synced_years() if year is None else [await year()]
+            for season in seasons:
                 await warm(season)
+            await _warm_past_seasons(seasons)
         except Exception as exc:  # the loop must outlive one bad pass
             logger.warning(f"Camperships sync-input refresh failed: {exc}")
         await sleep(interval)

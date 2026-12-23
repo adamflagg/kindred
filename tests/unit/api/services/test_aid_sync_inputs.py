@@ -450,8 +450,16 @@ async def test_the_warm_fills_every_synced_season_and_never_raises(monkeypatch: 
     async def warm_season(year: int) -> None:
         seasons.append(year)
 
+    past: list[tuple[int, list[int]]] = []
+
+    async def warm_past(year: int) -> None:
+        past.append((year, list(seasons)))
+
     monkeypatch.setattr(layer1, "_season_warmer", warm_season)
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", warm_past)
     await layer1._warm_live_seasons()
+    # Development's past seasons last, once both live seasons are filled, and for the primary season's report only.
+    assert past == [(YEAR + 1, [YEAR + 1, YEAR])]
     assert aid_inputs_cache.get("load", YEAR + 1) is not None
     assert aid_inputs_cache.get("load", YEAR) is not None
     assert seasons == [YEAR + 1, YEAR]
@@ -462,6 +470,17 @@ async def test_the_warm_fills_every_synced_season_and_never_raises(monkeypatch: 
 
 
 @pytest.mark.asyncio
+async def test_a_failed_past_seasons_warm_is_logged_never_raised(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(layer1, "_synced_years", AsyncMock(return_value=[YEAR]))
+    monkeypatch.setattr(layer1, "warm_aid_year", AsyncMock())
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", AsyncMock(side_effect=RuntimeError("PocketBase down")))
+    await layer1._warm_live_seasons()
+    assert "past-seasons warm" in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_the_refresher_warms_every_synced_season_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The six-hour backstop re-warms both live seasons, not only the primary."""
     warmed: list[int] = []
@@ -469,6 +488,8 @@ async def test_the_refresher_warms_every_synced_season_by_default(monkeypatch: p
     async def fake_warm(year: int) -> None:
         warmed.append(year)
 
+    past = AsyncMock()
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", past)
     monkeypatch.setattr(layer1, "_synced_years", AsyncMock(return_value=[YEAR + 1, YEAR]))
     task = asyncio.create_task(layer1.refresh_aid_inputs_forever(interval=0.01, warm=fake_warm))
     for _ in range(200):
@@ -479,6 +500,7 @@ async def test_the_refresher_warms_every_synced_season_by_default(monkeypatch: p
     with pytest.raises(asyncio.CancelledError):
         await task
     assert warmed[:4] == [YEAR + 1, YEAR, YEAR + 1, YEAR]
+    assert {call.args for call in past.await_args_list} == {(YEAR + 1,)}  # Development's past seasons, primary only
 
 
 @pytest.mark.asyncio
