@@ -137,8 +137,7 @@ export function SessionFillTable({
   const rows = scopeRows(data.rows, oneSession !== null)
   const total = fillTotal(rows, data.total)
   const groups = fillGroups(rows, data.total?.outside_rows)
-  const withTotal =
-    !data.duration || groups.reduce((n, g) => n + g.rows.length + g.outside.length, 0) > 1
+  const withTotal = !data.duration || groups.some((g) => g.rows.length + g.outside.length > 1)
   const plan = basis === 'plan'
   const showBeds = plan && rows.some((r) => r.beds != null)
   const sessionGoal = oneSession !== null ? (data.rows[0]?.goal ?? null) : null
@@ -329,7 +328,7 @@ export function SessionFillTable({
                   total.prior,
                   false,
                   total.priorParts,
-                  total.compared === total.enrolled
+                  total.prior === null || total.compared === total.enrolled
                     ? null
                     : `${formatCount(total.compared)} compared`
                 )}

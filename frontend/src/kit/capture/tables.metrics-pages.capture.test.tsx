@@ -71,6 +71,7 @@ const FILL: ApiTodaySessions = {
   season_has_goals: true,
   total: {
     prior: 36 + 10 + 36,
+    compared_enrolled: 40 + 52 + 40,
     outside_rows: {
       camp: [
         {

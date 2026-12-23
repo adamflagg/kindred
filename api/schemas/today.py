@@ -42,23 +42,11 @@ class ForecastOutsideRow(BaseModel):
 class TodayTotal(BaseModel):
     """Session fill's total, by Forecast's rule: every session this year against every session last year."""
 
-    prior: int | None = Field(
-        description=(
-            "Last year's enrolled camper-sessions, at the same registration day, in every session of the scope. With a "
-            "length picked: what its rows compare with, plus last year's sessions of it that nothing continues. None "
-            "when last year ran none"
-        )
+    prior: int | None = Field(description="Last year's side at the same registration day; None when it ran none")
+    compared_enrolled: int = Field(
+        description="This year's side: the rows' enrolled, unless a picked length holds only part of a split"
     )
-    compared_enrolled: int | None = Field(
-        None,
-        description=(
-            "This year's side where it is not the rows' enrolled: with a length picked, a split whose parts run two "
-            "lengths compares as a whole, on one part's row"
-        ),
-    )
-    outside_rows: dict[str, list[ForecastOutsideRow]] = Field(
-        description="By section (camp, quest, teen): what the total counts beyond the rows, so that they add up to it"
-    )
+    outside_rows: dict[str, list[ForecastOutsideRow]] = Field(description="Forecast's grey rows, by section")
 
 
 class TodayLengthComparison(BaseModel):
@@ -189,13 +177,7 @@ class TodaySessionsResponse(BaseModel):
     year: int
     prior_year: int
     rows: list[TodaySessionRow] = Field(description="This year's sessions in session order (ruling #14)")
-    total: TodayTotal | None = Field(
-        None,
-        description=(
-            "What the total row compares. None with a session picked, whose rows add up to it, and with no same "
-            "registration day to read"
-        ),
-    )
+    total: TodayTotal | None = Field(None, description="None with a session picked, or no same registration day")
     limited_threshold: int = Field(description="The Availability page's 'limited' threshold, in percent")
     season_has_goals: bool = Field(
         description=(

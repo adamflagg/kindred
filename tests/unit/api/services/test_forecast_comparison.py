@@ -1100,19 +1100,19 @@ class TestTodaysTotalIsForecasts:
             for r in today.rows
             if r.prior is not None or not r.split_with
         )
-        now = today.total.compared_enrolled
-        now = sum(r.enrolled for r in today.rows) if now is None else now
-        assert rows + sum((r.enrolled or 0) - (r.prior_year_count or 0) for r in grey) == now - today.total.prior
+        change = today.total.compared_enrolled - today.total.prior
+        assert rows + sum((r.enrolled or 0) - (r.prior_year_count or 0) for r in grey) == change
 
     @pytest.mark.parametrize("length", [None, *LENGTHS])
     async def test_camp_for_every_length_and_for_none(self, length: str | None) -> None:
         world = every_case(goals=ALL_GOALS)
         today, forecast = await world.today(duration=length), await world.forecast(duration=length)
         total = forecast.section_totals["camp"]
-        assert (today.total.prior, today.total.compared_enrolled) == (total.prior_year_count, total.compared_enrolled)
-        assert sum(r.enrolled for r in today.rows) == total.enrolled
+        assert (sum(r.enrolled for r in today.rows), today.total.prior) == (total.enrolled, total.prior_year_count)
         assert beyond(today.total.outside_rows) == beyond(forecast.outside_rows)
         if today.total.prior is not None:
+            forecast_compares = total.enrolled if total.compared_enrolled is None else total.compared_enrolled
+            assert today.total.compared_enrolled == forecast_compares
             self._adds_up(today)
 
     async def test_with_nothing_picked_pace_and_the_lengths_end_on_it_too(self) -> None:
@@ -1166,4 +1166,4 @@ class TestTodaysTotalIsForecasts:
     async def test_a_season_that_ran_nothing_in_scope_compares_nothing(self) -> None:
         world = replace(LINKS["plain link"], prior={}, held={2027: {9100002: (1, 2)}})
         total = (await world.today()).total
-        assert (total.prior, total.compared_enrolled, total.outside_rows) == (None, None, {})
+        assert (total.prior, total.outside_rows) == (None, {})

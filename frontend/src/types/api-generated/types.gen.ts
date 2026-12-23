@@ -21996,7 +21996,7 @@ export type TodaySessionsResponse = {
    */
   rows: Array<TodaySessionRow>
   /**
-   * What the total row compares. None with a session picked, whose rows add up to it, and with no same registration day to read
+   * None with a session picked, or no same registration day
    */
   total?: TodayTotal | null
   /**
@@ -22127,19 +22127,19 @@ export type TodayTotal = {
   /**
    * Prior
    *
-   * Last year's enrolled camper-sessions, at the same registration day, in every session of the scope. With a length picked: what its rows compare with, plus last year's sessions of it that nothing continues. None when last year ran none
+   * Last year's side at the same registration day; None when it ran none
    */
   prior: number | null
   /**
    * Compared Enrolled
    *
-   * This year's side where it is not the rows' enrolled: with a length picked, a split whose parts run two lengths compares as a whole, on one part's row
+   * This year's side: the rows' enrolled, unless a picked length holds only part of a split
    */
-  compared_enrolled?: number | null
+  compared_enrolled: number
   /**
    * Outside Rows
    *
-   * By section (camp, quest, teen): what the total counts beyond the rows, so that they add up to it
+   * Forecast's grey rows, by section
    */
   outside_rows: {
     [key: string]: Array<ForecastOutsideRow>

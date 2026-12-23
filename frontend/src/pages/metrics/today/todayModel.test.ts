@@ -158,14 +158,12 @@ describe('fillTotal (every session in both years)', () => {
     expect(total.goalEnrolled).toBe(109 + 277)
   })
 
-  it('sets every session this year against every one last year: a new one counts, and one not offered', () => {
-    const total = fillTotal(scopeRows([TOC, S2, NEW_SESSION], false), { prior: 104 + 268 + 30 })
-    expect(total.prior).toBe(104 + 268 + 30)
-    expect([total.enrolled, total.compared]).toEqual([109 + 277 + 20, 109 + 277 + 20])
-  })
-
-  it('a split in two lengths compares as a whole, whichever part the length shows', () => {
-    const total = fillTotal(scopeRows([TOC, S2], false), { prior: 400, compared_enrolled: 390 })
+  it('compares what the API says, over every session', () => {
+    const total = fillTotal(scopeRows([TOC, S2], false), {
+      prior: 400,
+      compared_enrolled: 390,
+      outside_rows: {},
+    })
     expect([total.enrolled, total.compared, total.prior]).toEqual([109 + 277, 390, 400])
   })
 
@@ -329,11 +327,6 @@ describe('todayNotes', () => {
       }).find((n) => n.key === 'same')?.text
     expect(same({ total: true })).toMatch(/today is day 91/)
     expect(same({ total: true })).toContain(' The total counts every session in both years. ')
-    // A linked session's row counts a camper once, and the total does not
-    for (const link of ['split', 'merge'])
-      expect(same({ total: true, [link]: true })).toContain(
-        ' The total counts every session in both years, and a camper in each of theirs. '
-      )
     expect(same({ total: true, byLength: true })).toContain(
       ' The total adds them up, with any 2026 session of that length not offered this year. '
     )
@@ -386,7 +379,11 @@ describe('the embedded add (#15, #50)', () => {
   })
 
   it('a total of every session has no breakdown: nothing is added to it', () => {
-    const total = fillTotal(scopeRows([TOC, S2_FOLDED], false), { prior: 104 + 392 })
+    const total = fillTotal(scopeRows([TOC, S2_FOLDED], false), {
+      prior: 104 + 392,
+      compared_enrolled: 386,
+      outside_rows: {},
+    })
     expect([total.prior, total.priorParts]).toEqual([104 + 392, null])
   })
 
@@ -614,11 +611,6 @@ describe('a split', () => {
   it('one picked compares its parts as one, and the total says how many where Enrolled is not that', () => {
     const total = fillTotal(scopeRows([NORTH, SOUTH], false))
     expect([total.enrolled, total.compared, total.prior]).toEqual([60 + 50, 106, 100])
-  })
-
-  it('with every session in view each part counts whole', () => {
-    const total = fillTotal(scopeRows([S2, NORTH, SOUTH, NEW_SESSION], false), { prior: 268 + 100 })
-    expect([total.enrolled, total.compared]).toEqual([277 + 60 + 50 + 20, 277 + 60 + 50 + 20])
   })
 
   it('one part alone in a one-session scope stays a session, as its cabin groups have no comparison', () => {

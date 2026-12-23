@@ -204,30 +204,22 @@ export interface FillTotal {
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 
-/** The total row. `whole` is what it compares; one session picked has none, and its own rows add up to it. */
-export function fillTotal(
-  rows: readonly FillRow[],
-  whole?: Pick<ApiTodayTotal, 'prior' | 'compared_enrolled'> | null
-): FillTotal {
+/** The total row. `every` is what it compares; with one session picked there is none, and its rows add up to it. */
+export function fillTotal(rows: readonly FillRow[], every?: ApiTodayTotal | null): FillTotal {
   const withBeds = rows.filter((r) => r.beds != null)
   const withGoal = rows.filter((r) => r.goal != null)
-  const enrolled = sum(rows.map((r) => r.enrolled))
   const matched = rows.filter((r) => r.prior != null)
   const own = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
   return {
-    enrolled,
+    enrolled: sum(rows.map((r) => r.enrolled)),
     waitlisted: sum(rows.map((r) => r.waitlisted)),
     beds: withBeds.length ? sum(withBeds.map((r) => r.beds ?? 0)) : null,
     bedsEnrolled: sum(withBeds.map((r) => r.enrolled)),
     goal: withGoal.length ? sum(withGoal.map((r) => r.goal ?? 0)) : null,
     goalEnrolled: sum(withGoal.map((r) => r.enrolled)),
-    ...(whole
-      ? { prior: whole.prior, compared: whole.compared_enrolled ?? enrolled, priorParts: null }
-      : {
-          prior: own,
-          compared: own === null ? enrolled : sum(matched.map((r) => r.compared)),
-          priorParts: totalBreakdown(matched, own),
-        }),
+    prior: every ? every.prior : own,
+    compared: every ? every.compared_enrolled : sum(matched.map((r) => r.compared)),
+    priorParts: every ? null : totalBreakdown(matched, own),
   }
 }
 
@@ -359,7 +351,8 @@ export function lengthFill(data: {
     }
   })
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
-  const total = fillTotal(scopeRows(camp, false), { prior: ran.length ? sum(ran) : null })
+  const fill = fillTotal(scopeRows(camp, false))
+  const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
   const picked = data.duration ?? null
   return {
     rows,
@@ -457,7 +450,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ? ''
     : i.byLength
       ? ` The total adds them up, with any ${py} session of that length not offered this year.`
-      : ` The total counts every session in both years${i.split || i.merge ? ', and a camper in each of theirs' : ''}.`
+      : ` The total counts every session in both years.`
   const lengths =
     i.lengths && !i.byLength
       ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`

@@ -386,29 +386,11 @@ def build_total(
     rows: Sequence[TodaySessionRow], sessions: Mapping[int, Any], prior: PriorSeason, length: SessionLength | None
 ) -> TodayTotal:
     """What Session fill's total compares: Forecast's rule and its grey rows. ``rows`` are the whole scope's."""
-    every = [
-        SessionForecast(
-            session_cm_id=r.session_cm_id,
-            session_name=r.session_name,
-            session_type=r.session_type,
-            enrolled=r.enrolled,
-            waitlisted=r.waitlisted,
-            prior_year_count=r.prior,
-            compared_enrolled=r.compared_enrolled,
-            split_with=r.split_with,
-        )
-        for r in rows
-    ]
+    every = [SessionForecast.model_validate(r.model_dump() | {"prior_year_count": r.prior}) for r in rows]
     priors = total_priors(every, sessions, prior, picked=False, length=length)
-    compared: int | None = None
-    if length is not None and priors:
-        shown = of_length(every, sessions, length)
-        compared = compared_with_partners(shown, prior)
-        if compared == sum(r.enrolled for r in shown):
-            compared = None
     return TodayTotal(
         prior=sum(priors.values()) if priors else None,
-        compared_enrolled=compared,
+        compared_enrolled=compared_with_partners(of_length(every, sessions, length) if length else every, prior),
         outside_rows=outside_rows(
             every,
             sessions,

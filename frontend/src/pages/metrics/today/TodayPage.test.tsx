@@ -125,7 +125,7 @@ const SESSIONS: ApiTodaySessions = {
   prior_basis: 'same_point',
   day_offset: 90,
   as_of_date: '2026-02-09',
-  total: { prior: 104 + 268, outside_rows: {} },
+  total: { prior: 104 + 268, compared_enrolled: 109 + 277, outside_rows: {} },
   rows: [
     {
       session_cm_id: 1000901,
@@ -408,6 +408,7 @@ describe('Today › Session fill', () => {
         ...SESSIONS,
         total: {
           prior: 104 + 268 + 22 + 1,
+          compared_enrolled: 109 + 277,
           outside_rows: {
             camp: [
               {
@@ -470,6 +471,7 @@ describe('Today › Session fill', () => {
           rows: [...SESSIONS.rows, ...SPLIT],
           total: {
             prior: 104 + 268 + 100,
+            compared_enrolled: 109 + 277 + 60 + 50,
             outside_rows: { camp: [{ kind: 'repeats', enrolled: 4 }] },
           },
         }) as unknown as ReturnType<typeof useTodaySessions>
@@ -595,6 +597,7 @@ describe('Today › Session fill', () => {
     vi.mocked(useTodaySessions).mockReturnValue(
       q({
         ...SESSIONS,
+        total: { prior: 104 + 268, compared_enrolled: 109 + 277 + 20, outside_rows: {} },
         rows: [
           ...SESSIONS.rows,
           {
@@ -1088,7 +1091,7 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
   const [STARTER, TWO] = SESSIONS.rows
   const WITH_LENGTHS: ApiTodaySessions = {
     ...SESSIONS,
-    total: { prior: 172 + 200, outside_rows: {} },
+    total: { prior: 172 + 200, compared_enrolled: 109 + 277, outside_rows: {} },
     rows: [STARTER!, { ...TWO!, goal: 300 }],
     lengths: {
       rows: [
@@ -1452,7 +1455,7 @@ const S2_FOLDED = {
 }
 const FOLDED: ApiTodaySessions = {
   ...SESSIONS,
-  total: { prior: 104 + 392, outside_rows: {} },
+  total: { prior: 104 + 392, compared_enrolled: 109 + 277, outside_rows: {} },
   rows: [SESSIONS.rows[0]!, S2_FOLDED],
 }
 const FOOT = 'Sessions with no 2027 match are added to the session that contains them.'

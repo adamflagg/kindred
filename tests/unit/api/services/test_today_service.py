@@ -1405,7 +1405,7 @@ class TestSplitSession:
         result = await _fill()
         assert {r.session_name for r in result.rows if r.prior is None and r.split_with is None} == {"Session 5"}
         assert sum(r.enrolled for r in result.rows) == 1 + 2 + 3 + 1
-        assert (result.total.prior, result.total.compared_enrolled) == (2 + 3, None)
+        assert (result.total.prior, result.total.compared_enrolled) == (2 + 3, 1 + 2 + 3 + 1)
 
     @pytest.mark.asyncio
     async def test_a_part_of_a_split_has_no_comparison_by_cabin_group(self) -> None:
