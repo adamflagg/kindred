@@ -1740,7 +1740,7 @@ class TestGetWeekOptions:
             "open_reg_date": "2025-12-04",
         }
         # 22 days after anchor (NOT on a week boundary, so all weeks 1-3 appear as milestones)
-        result = await service.get_week_options(2026, today=date(2025, 12, 4))
+        result = weekly(await service.get_week_options(2026, today=date(2025, 12, 4)))
 
         # Filter out the "today" entry to check week milestones only
         milestones = [o for o in result if not o.is_today]

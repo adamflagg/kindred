@@ -197,11 +197,27 @@ class TestDayOneOptions:
         found = await Seasons({}, openings=openings).service().get_week_options(year, today=today)
         return [(o.opening, o.label, o.day_offset) for o in found if o.opening]
 
-    async def test_one_for_each_opening_newest_first_after_todays_entry(self) -> None:
-        found = await Seasons({}).service().get_week_options(2027, today=date(2026, 12, 22))
+    async def order(self, year: int, today: date, openings: Any = OPENINGS) -> list[str]:
+        """The list top to bottom, newest first, each entry by its opening or its week."""
+        found = await Seasons({}, openings=openings).service().get_week_options(year, today=today)
+        return ["today" if o.is_today else o.opening or f"week {o.week_number}" for o in found]
 
-        assert [o.opening for o in found[:5]] == [None, "open", "early", "priority", None]
-        assert found[0].is_today
+    async def test_each_sits_between_the_week_before_it_and_its_own_week(self) -> None:
+        """Owner, 2026-12-22: "early day 1 comes after the full week preceding it, then early week as normal"."""
+        assert await self.order(2027, date(2026, 11, 26)) == [
+            "today", "week 3", "open", "week 2", "early", "week 1", "priority",
+        ]  # fmt: skip
+
+    async def test_an_opening_late_in_a_week_still_sits_by_its_date(self) -> None:
+        """Early opened on week 1's last day, so its Day 1 ends the day after that week does."""
+        order = await self.order(2026, date(2025, 12, 12))
+        assert order == ["today", "week 4", "open", "week 3", "week 2", "early", "week 1", "priority"]
+
+    async def test_a_week_that_ends_on_the_same_day_comes_above_it(self) -> None:
+        openings = {2027: {"priority_reg_date": "2026-11-03", "early_reg_date": "2026-11-08"}}
+        assert await self.order(2027, date(2026, 11, 12), openings) == ["today", "week 1", "early", "priority"]
+
+    async def test_one_for_each_opening_newest_first(self) -> None:
         assert await self.options(date(2026, 12, 22)) == [
             ("open", "Open Day 1 · through Nov 18", 15),
             ("early", "Early Day 1 · through Nov 11", 8),

@@ -119,8 +119,9 @@ One rule, one place:
 - **Forecast at Day 1 of an opening** (`opening=priority|early|open`, in place of `day_offset`; owner, 2026-12-22): a
   running total of everyone enrolled by the end of the day after that opening, when the first day's sign-ups are
   approved. Each season is read at the day after its own opening, never at a count of days since the anchor, so the
-  next-day read and the "updates tomorrow" wait don't apply. The dropdown offers it once that day comes. A season with
-  no such opening has no figure to compare.
+  next-day read and the "updates tomorrow" wait don't apply. The dropdown offers it once that day comes, among
+  the weeks by date: just before its own week, after the full week before it. A season with no such opening has no
+  figure to compare.
 - **Forecast's new campers and boys** (`new_and_boys`): At Camp and Quests, counted in places as Enrolled is, on the
   same day as the rest of the page. New = no summer session, Quest or teen program in any earlier season; boys = the
   Gender field. Not shown with a session or a length picked.

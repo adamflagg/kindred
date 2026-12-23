@@ -166,8 +166,9 @@ class ForecastService:
         Returns a descending list (newest first) of week options with 1-based numbering,
         date ranges, and registration tier suffixes:
         - First entry: Today with exact day_offset, tier suffix if applicable
-        - Then Day 1 of each opening, newest first, from the day after it opened (``_day_one_date``)
         - Then each completed week from most recent down to Week 1
+        - Day 1 of each opening sits among the weeks by its date (``_day_one_date``), from the day after it opened: above
+          the full week before it, below its own week (owner, 2026-12-22)
         - Weeks get tier suffixes (Priority Reg, Early Reg, Open Reg) based on reg dates
         - If today falls on an exact week boundary, no duplicate is created
         - Past seasons (today > anchor + SEASON_WEEKS) cap at SEASON_WEEKS with no Today entry
@@ -282,7 +283,8 @@ class ForecastService:
                 )
             )
 
-        return options
+        # Newest first. On a week's last day the week comes first: Day 1 is a day within it
+        return sorted(options, key=lambda o: (not o.is_today, -o.day_offset, o.opening is not None))
 
     async def calculate_forecast(
         self,
