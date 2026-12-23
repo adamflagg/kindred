@@ -240,12 +240,13 @@ seasons, so a picked merge reads both of last year's sessions), and so does Tren
 two count the picked session alone. Overview's Session Details puts a picked split's one comparison on one part's
 row, in Today's words. With no session picked it asks `GET /api/metrics/session-pairs` for the sessions a split or
 a merge links, and shows them as Today does: a split on one row ("84 together with Session 3 South", "counted with
-Session 3 North"), a merge with each of last year's campers once. The server reads Today's own matching
-(`match_prior_sessions`, `pair_split_sessions`, `count_campers_once`), at the registration day Overview's own
+Session 3 North"), a merge with each of last year's campers once and its breakdown on hover. Last year's embedded
+sessions that nothing this year matches are added to the session whose dates contain them, as Today adds them
+(owner, 2026-12-22): the row's figure includes them, with the same dotted breakdown, and they have no "not offered"
+row of their own. A camper in both a session and an embedded one added to it counts in both, on Today and here. The
+server reads Today's own pairing (`season_pairing.pair_season`, `read_season`, `prior_figure_for_session`), at the registration day Overview's own
 comparison uses (the same day while the season is live, last year's final after). Only last season is paired: for any
-other compare season, or a season with no usable registration dates, the page keeps its one-to-one pairing. Overview
-does not fold last year's embedded sessions into a parent, as Today does, so a row whose last year has one can still
-differ from Today's. A split with a part the table does not show is left to the one-to-one pairing. Plain links and
+other compare season, or a season with no usable registration dates, the page keeps its one-to-one pairing. A split with a part the table does not show is left to the one-to-one pairing. Plain links and
 sessions with no link are not listed and do not move. The scope line under the
 title names every part on the pages that count them (`MetricsLayout.tsx`, `usePickedParts`).
 

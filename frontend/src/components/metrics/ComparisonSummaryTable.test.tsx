@@ -447,4 +447,29 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
       expect(lines).toContain('Session 3 South (counted with Session 3 North)\t50\t\t\t')
     })
   })
+
+  it("shows the breakdown of last year's figure when sessions were added to it, as Today does", () => {
+    render(
+      <ComparisonSummaryTable
+        title="Session Enrollment Comparison"
+        primaryYear={2027}
+        compareYear={2026}
+        primaryData={[{ name: 'Session 2', value: 60, pairKey: 'a' }]}
+        compareData={[
+          {
+            name: 'Session 2',
+            value: 85,
+            pairKey: 'a',
+            priorParts: [
+              { name: 'Session 2', prior: 55, folded: false },
+              { name: 'Session 2a', prior: 30, folded: true },
+            ],
+          },
+        ]}
+        matchKey="pairKey"
+      />
+    )
+    fireEvent.focus(screen.getByRole('button', { name: '85' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('2026: Session 2 55 · 2a 30')
+  })
 })

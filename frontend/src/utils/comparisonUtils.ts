@@ -5,6 +5,8 @@
  * comparison logic to merge two years' datasets and calculate deltas.
  */
 
+import type { ApiTodayPriorPart } from '../types/api-types'
+
 export interface ComparisonMergedItem {
   name: string
   /** Set when compare year had a different display name (matched by matchKey) */
@@ -18,6 +20,8 @@ export interface ComparisonMergedItem {
   note?: string | undefined
   /** A part another row carries: no comparison of its own, so no NEW and no change */
   skipChange?: boolean | undefined
+  /** The compare figure added up from several sessions (a merge, an embedded session added in), from the compare item */
+  compareParts?: readonly ApiTodayPriorPart[] | undefined
 }
 
 export interface DeltaResult {
@@ -32,9 +36,12 @@ export interface DeltaResult {
  * Items in primary but not compare get compareValue=0 (NEW items).
  * Items in compare but not primary get primaryValue=0 (GONE items).
  */
-export function mergeDataForComparison<T extends Record<string, unknown>>(
+export function mergeDataForComparison<
+  T extends Record<string, unknown>,
+  C extends Record<string, unknown> = T,
+>(
   primaryData: T[],
-  compareData: T[],
+  compareData: C[],
   nameKey: string = 'name',
   matchKey?: string
 ): ComparisonMergedItem[] {
@@ -45,9 +52,12 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
     string,
     { displayName: string; value: number; compared?: number; note?: string; skipChange?: boolean }
   >()
-  const compareMap = new Map<string, { displayName: string; value: number }>()
+  const compareMap = new Map<
+    string,
+    { displayName: string; value: number; parts?: readonly ApiTodayPriorPart[] }
+  >()
 
-  const groupKey = (item: T): string => String(item[mk] ?? '')
+  const groupKey = (item: T | C): string => String(item[mk] ?? '')
 
   for (const item of primaryData) {
     const key = groupKey(item)
@@ -68,9 +78,11 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
     const key = groupKey(item)
     const displayName = String(item[nameKey] ?? '')
     const rawCompareValue = item['value']
+    const parts = item['priorParts']
     compareMap.set(key, {
       displayName,
       value: typeof rawCompareValue === 'number' ? rawCompareValue : 0,
+      ...(Array.isArray(parts) ? { parts: parts as readonly ApiTodayPriorPart[] } : {}),
     })
   }
 
@@ -112,6 +124,7 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
       changePercent,
       ...(pEntry?.note ? { note: pEntry.note } : {}),
       ...(pEntry?.skipChange ? { skipChange: true } : {}),
+      ...(cEntry?.parts ? { compareParts: cEntry.parts } : {}),
     })
   }
 

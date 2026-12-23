@@ -258,4 +258,41 @@ describe('SessionDetailsTable', () => {
       )
     })
   })
+
+  describe("last year's embedded sessions added in", () => {
+    const parts = [
+      { name: 'Session A', prior: 8, folded: false },
+      { name: 'Session B', prior: 23, folded: true },
+    ]
+    const renderFolded = () =>
+      render(
+        <SessionDetailsTable
+          current={[s('Session A', 10)]}
+          prior={[s('Session A', 8), s('Session B', 23)]}
+          isComparing
+          currentYear={2026}
+          compareYear={2025}
+          lineages={LINEAGES}
+          pairs={[
+            {
+              session_cm_id: 9100001,
+              prior: 31,
+              prior_parts: parts,
+              folded_session_cm_ids: [9100002],
+              compared_enrolled: null,
+              split_with: null,
+            },
+          ]}
+        />
+      )
+
+    it('has no row of its own and shows the breakdown on the figure, as Today does', () => {
+      renderFolded()
+      expect(screen.queryByText('not offered in 2026')).not.toBeInTheDocument()
+      const row = screen.getByText('Session A').closest('tr')!
+      fireEvent.focus(within(row).getByRole('button', { name: '31' }))
+      expect(screen.getByText(/2025:/)).toBeInTheDocument()
+      expect(screen.getByText(/Sessions with no 2026 match are added/)).toBeInTheDocument()
+    })
+  })
 })

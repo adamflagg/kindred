@@ -18,6 +18,7 @@ import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
+import { FoldedFigure } from './FoldedFigure'
 
 const LOOK = TABLE_LOOK.report
 
@@ -186,7 +187,17 @@ export function ComparisonSummaryTable({
                   </td>
                   <td className={LOOK.tdNum}>{formatCount(row.primaryValue)}</td>
                   <td className={LOOK.tdNum}>
-                    {row.skipChange ? '—' : formatCount(row.compareValue)}
+                    {row.skipChange ? (
+                      '—'
+                    ) : (
+                      <FoldedFigure
+                        parts={row.compareParts}
+                        year={primaryYear}
+                        priorYear={compareYear}
+                      >
+                        {formatCount(row.compareValue)}
+                      </FoldedFigure>
+                    )}
                   </td>
                   <td className={`${LOOK.tdDelta} ${changeClass}`}>
                     {row.skipChange ? null : (

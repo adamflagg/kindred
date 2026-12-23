@@ -4,9 +4,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.today import TodayPriorPart
+
 
 class OverviewPair(BaseModel):
-    """One of this year's sessions that is linked to last year's other than one to one (a split or a merge)."""
+    """One of this year's sessions that is linked to last year's other than one to one: a split, a merge, or last
+    year's embedded sessions added to it."""
 
     session_cm_id: int = Field(description="This year's session")
     prior: int | None = Field(
@@ -14,6 +17,17 @@ class OverviewPair(BaseModel):
             "Last year's campers in the sessions this row compares with, each counted once; None on the parts of a "
             "split that do not carry its comparison"
         )
+    )
+    prior_parts: list[TodayPriorPart] | None = Field(
+        None,
+        description=(
+            "The breakdown of `prior` when it adds up several of last year's sessions (a merge's, an embedded session "
+            "added in), in Today's words and order; None when it is one session's alone"
+        ),
+    )
+    folded_session_cm_ids: list[int] = Field(
+        default_factory=list,
+        description="Last year's embedded sessions added into `prior`: they are not a row of their own on the page",
     )
     compared_enrolled: int | None = Field(
         None,
@@ -35,7 +49,7 @@ class OverviewPairsResponse(BaseModel):
     year: int
     prior_year: int
     pairs: list[OverviewPair] = Field(
-        description="Only the sessions a split or a merge links; the rest compare one to one"
+        description="Only the sessions a split, a merge or an added embedded session links; the rest compare one to one"
     )
     prior_basis: Literal["same_point", "final"] | None = Field(
         None,

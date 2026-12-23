@@ -1,10 +1,18 @@
 import type { SessionBreakdown } from '../types/metrics'
-import type { ApiOverviewPair } from '../types/api-types'
+import type { ApiOverviewPair, ApiTodayPriorPart } from '../types/api-types'
 import { buildSessionDetailRows } from '../components/metrics/sessionDetailRows'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
 import { pairSessions, type PairingSeasons } from './sessionPairing'
 import { rollUpTliSessions } from './tliRollup'
 import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
+
+/** A compare item: a chart point, with last year's breakdown when sessions were added to its figure. */
+export interface ComparePoint {
+  name: string
+  value: number
+  priorParts?: readonly ApiTodayPriorPart[]
+  [key: string]: unknown
+}
 
 /**
  * Rows for the Overview's Session Enrollment Comparison, paired by `pairSessions` through the
@@ -20,7 +28,7 @@ export function buildSessionComparisonData(
   sessionDateLookup: SessionDateLookup,
   sessionTypeLookup?: SessionTypeLookup,
   serverPairs?: readonly ApiOverviewPair[]
-): { primaryData: ChartDataPoint[]; compareData: ChartDataPoint[] } {
+): { primaryData: ChartDataPoint[]; compareData: ComparePoint[] } {
   const current = rollUpTliSessions(currentRows ?? [])
   const prior = rollUpTliSessions(priorRows ?? [])
   const { pairs, retired } = pairSessions(current, prior, seasons)
@@ -60,7 +68,7 @@ export function buildSessionComparisonData(
 
   // One compare item per pair, at the place of its first prior row in the prior year's order.
   const priorPoints = transformSessionData(prior, sessionDateLookup, sessionTypeLookup)
-  const compareByKey = new Map<string, ChartDataPoint>()
+  const compareByKey = new Map<string, ComparePoint>()
   const priorRowOf = rowOfPoint(prior, new Set())
   for (const point of priorPoints) {
     const row = priorRowOf(point)
@@ -88,6 +96,11 @@ export function buildSessionComparisonData(
       undefined,
       serverPairs
     )
+    // A session Session Details added to a row has no "not offered" row there, and no "gone" row here
+    const listed = new Set(detail.filter((r) => r.retired).map((r) => r.priorCmId))
+    retired.forEach((p, i) => {
+      if (!listed.has(p.session_cm_id)) compareByKey.delete(`retired-${i}`)
+    })
     current.forEach((_, i) => {
       const row = detail[i]
       const key = `pair-${i}`
@@ -100,7 +113,12 @@ export function buildSessionComparisonData(
         compareByKey.delete(key)
       } else if (row.priorEnrolled != null && (row.together || compareByKey.has(key))) {
         const existing = compareByKey.get(key)
-        compareByKey.set(key, { ...(existing ?? point), pairKey: key, value: row.priorEnrolled })
+        compareByKey.set(key, {
+          ...(existing ?? point),
+          pairKey: key,
+          value: row.priorEnrolled,
+          ...(row.priorParts ? { priorParts: row.priorParts } : {}),
+        })
       }
     })
   }

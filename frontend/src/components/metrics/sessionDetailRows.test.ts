@@ -565,4 +565,97 @@ describe('with no session picked, a split and a merge count as Today counts them
       buildSessionDetailRows(two, [three], true, seasonsOf, picked)
     )
   })
+
+  describe("last year's embedded sessions added in, as Today adds them", () => {
+    const hostId = 1000002
+    const embeddedId = 1000022
+    const host = s('Session 2', 60, { session_cm_id: hostId })
+    const embedded = s('Session 2a', 30, { session_cm_id: embeddedId })
+    const priorHost = s('Session 2', 55, { session_cm_id: hostId })
+    const priorParts = [
+      { name: 'Session 2', prior: 55, folded: false },
+      { name: 'Session 2a', prior: 30, folded: true },
+    ]
+    const folded = [
+      pair({
+        session_cm_id: hostId,
+        prior: 85,
+        prior_parts: priorParts,
+        folded_session_cm_ids: [embeddedId],
+      }),
+    ]
+    const lineagesOf = lineageMap([
+      { year: 2026, cm_id: hostId },
+      { year: 2025, cm_id: hostId },
+      { year: 2025, cm_id: embeddedId },
+    ])
+    const seasonsFor = { lineages: lineagesOf, year: 2026, priorYear: 2025 }
+
+    it('puts the added session in the row and drops its own "not offered" row', () => {
+      const before = buildSessionDetailRows([host], [priorHost, embedded], true, seasonsFor)
+      expect(before.map((r) => [r.sessionName, r.priorEnrolled, r.retired])).toEqual([
+        ['Session 2', 55, false],
+        ['Session 2a', 30, true],
+      ])
+      const rows = buildSessionDetailRows(
+        [host],
+        [priorHost, embedded],
+        true,
+        seasonsFor,
+        undefined,
+        folded
+      )
+      expect(rows.map((r) => [r.sessionName, r.priorEnrolled, r.delta, r.retired])).toEqual([
+        ['Session 2', 85, -25, false],
+      ])
+      expect(rows[0]?.priorParts).toEqual(priorParts)
+    })
+
+    it('leaves the Total alone unless a camper was in both', () => {
+      const before = sessionDetailTotals(
+        buildSessionDetailRows([host], [priorHost, embedded], true, seasonsFor)
+      )
+      const after = sessionDetailTotals(
+        buildSessionDetailRows([host], [priorHost, embedded], true, seasonsFor, undefined, folded)
+      )
+      expect(after).toEqual(before)
+    })
+
+    it('keeps the embedded session as its own row when the split it was added to is not fully in view', () => {
+      const lonely = buildSessionDetailRows(
+        [north],
+        [three, embedded],
+        true,
+        seasonsOf,
+        undefined,
+        [
+          pair({
+            session_cm_id: 1000031,
+            prior: 104,
+            compared_enrolled: 80,
+            split_with: ['Session 3 South'],
+            prior_parts: priorParts,
+            folded_session_cm_ids: [embeddedId],
+          }),
+        ]
+      )
+      expect(lonely.map((r) => [r.sessionName, r.retired])).toEqual([
+        ['Session 3 North', false],
+        ['Session 2a', true],
+      ])
+      expect(lonely[0]?.priorParts).toBeNull()
+    })
+
+    it('keeps the embedded session as its own row when the server did not fold it', () => {
+      const rows = buildSessionDetailRows(
+        [host],
+        [priorHost, embedded],
+        true,
+        seasonsFor,
+        undefined,
+        [pair({ session_cm_id: hostId, prior: 55 })]
+      )
+      expect(rows.map((r) => r.retired)).toEqual([false, true])
+    })
+  })
 })
