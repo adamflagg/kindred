@@ -112,11 +112,12 @@ const DEVELOPMENT_READ = {
     },
   ],
 } as unknown as ApiAidDevelopment
+let pastFunders: Partial<ApiAidDevelopment> = {}
 vi.mock('../../hooks/camperships/useAidDevelopment', () => ({
   useAidDevelopment: () =>
     developmentFails
       ? { data: undefined, isLoading: false, error: new Error('development down') }
-      : { data: DEVELOPMENT_READ, isLoading: false, error: null },
+      : { data: { ...DEVELOPMENT_READ, ...pastFunders }, isLoading: false, error: null },
 }))
 vi.mock('../../components/camperships/shell/AidDefinitionNotes', () => ({
   AidDefinitionNotes: ({ surface }: { surface: string }) => <div>notes:{surface}</div>,
@@ -167,6 +168,7 @@ beforeEach(() => {
   todayState = 'ok'
   budgetFails = false
   developmentFails = false
+  pastFunders = {}
   weekFails = false
   todayData = FINANCE_TODAY
   weekData.feed = FUNDER_FEED
@@ -183,6 +185,31 @@ describe('AidTodayPage', () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: hero })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+  })
+
+  // The same read feeds Reports › Development, whose past seasons name funders this season doesn't have.
+  it('draws the same page whatever funders the past seasons had', async () => {
+    granted = DEVELOPMENT
+    const heading = "Where this season's aid came from"
+    const before = renderPage()
+    await screen.findByRole('heading', { name: heading })
+    const drawn = before.container.innerHTML
+    before.unmount()
+    pastFunders = {
+      sources: SOURCES.map((s) => ({ ...s, past: [90000, null] })),
+      past_sources: SOURCES.slice(-1).map((s) => ({
+        ...s,
+        source_key: 'funder:past_fund',
+        name: 'Past Only Fund',
+        amount: 0,
+        awards: 0,
+        past: [800000, null],
+      })),
+    }
+    const after = renderPage()
+    await screen.findByRole('heading', { name: heading })
+    expect(after.container.innerHTML).toBe(drawn)
+    expect(drawn).not.toContain('Past Only Fund')
   })
 
   it('the band greets and reads the day', async () => {

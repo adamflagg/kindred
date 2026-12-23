@@ -469,6 +469,9 @@ class DevelopmentSourceOut(BaseModel):
     # Of those, the households whose grant names no camper (owner 12-09: Today's key reads "1 camper · 1 family"). Part
     # of funder_campers, never added to it: campers alone is funder_campers - funder_families.
     funder_families: int = 0
+    # This line's dollars in each rebuilt past season (owner 2026-12-22), one per column in `columns` order: 0 where the
+    # season has none from this funder, None on every other column (the live season's figure is `amount`).
+    past: list[float | None] = []
 
 
 class OtherFundersOut(BaseModel):
@@ -489,6 +492,9 @@ class DevelopmentResponse(BaseModel):
     columns: list[DevelopmentColumnOut]
     rows: list[DevelopmentRowOut]
     sources: list[DevelopmentSourceOut]  # this season's P column, by source
+    # The outside funders' lines with money in a rebuilt past season and none this season (`amount` 0), largest first.
+    # Apart from `sources`, which Today draws and counts from: a past funder is never one of this season's.
+    past_sources: list[DevelopmentSourceOut] = []
     not_built: list[NotBuiltOut]
     # Today's development headline (CSTATE-CSS-X2, owner 12-08): campers helped, each once across every group and money
     # in no group (a household whose grant names no camper, or a Family Camp household, as one). 0 with no live column.

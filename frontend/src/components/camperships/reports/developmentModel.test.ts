@@ -1,7 +1,8 @@
 /** Development's table in words (spec §9.4; D65, D66, D87, D99, D158; Part C D44, D45). */
 import { describe, expect, it } from 'vitest'
 
-import { csvLines } from '../../../kit/report'
+import { copyText, csvLines } from '../../../kit/report'
+import type { ApiAidDevelopment } from '../../../types/api-types'
 import { reportText } from '../../../kit/report'
 import {
   BUDGET_ROW,
@@ -10,6 +11,7 @@ import {
   DEVELOPMENT_GRANTORS,
   DEVELOPMENT_LIVE,
   DEVELOPMENT_NO_GROUP_REASONS,
+  DEVELOPMENT_PAST_FUNDERS,
 } from './developmentFixtures'
 import {
   asOfChipWords,
@@ -27,6 +29,20 @@ import {
   SUB_LINES,
   columnParam,
 } from './developmentModel'
+
+/** The two exports as cells: what Download CSV writes, and what Copy puts on the clipboard. */
+const exportOf = (dev: ApiAidDevelopment) =>
+  [
+    developmentHeading(dev, 'Development report'),
+    developmentColumns(dev),
+    developmentRows(dev),
+  ] as const
+const csvOf = (dev: ApiAidDevelopment) =>
+  csvLines(...exportOf(dev), 'https://example.com/aid').map((line) => line.map(String))
+const copyOf = (dev: ApiAidDevelopment) =>
+  copyText(...exportOf(dev))
+    .split('\n')
+    .map((line) => line.split('\t'))
 
 const texts = (row: { cells: ReadonlyArray<Parameters<typeof reportText>[0]> } | undefined) =>
   (row?.cells ?? []).map(reportText)
@@ -345,6 +361,79 @@ describe('the report', () => {
     )
     const priced = { ...DEVELOPMENT, columns: DEVELOPMENT.columns.slice(2) }
     expect(developmentHeading(priced, 'Development report').basis).toBe('The dashboard: Posted')
+  })
+})
+
+describe('the funder lines in past seasons (owner 2026-12-22)', () => {
+  const href = (params: Readonly<Record<string, string>>) =>
+    `/aid/money/funders?${new URLSearchParams(params).toString()}`
+  const rows = developmentRows(DEVELOPMENT_PAST_FUNDERS, href)
+  const at = rows.findIndex((r) => texts(r)[0] === 'Outside grants')
+  const lines = rows.slice(at + 1, at + 5)
+
+  it('fill each rebuilt season, zero where it has none, and stay blank as reported; past-only funders come last', () => {
+    expect(lines.map(texts)).toEqual([
+      ['Grantor A', '$12,000.50', '—', '$500'],
+      ['Grantor B', '$0', '—', '$250'],
+      ['Grantor E', '$27,000', '—', '$0'],
+      ['Grantor F', '$999.50', '—', '$0'],
+    ])
+  })
+
+  it('add up to the season’s outside grants', () => {
+    const past = lines.map((r) => r.cells[1]?.value)
+    expect(past.reduce((sum: number, v) => sum + Number(v), 0)).toBe(rows[at]?.cells[1]?.value)
+  })
+
+  it('give a past-only funder the same facts and link as any other', () => {
+    expect(lines[2]?.cells[0]?.title).toBe(
+      'Grantor E (another funder · need-based · Pool B) · opens Money › Funders'
+    )
+    expect(lines[2]?.links).toEqual({ 0: '/aid/money/funders?funder=grantor_e' })
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
+  })
+
+  it('leave an as-of column blank', () => {
+    const withDay = developmentRows({
+      ...DEVELOPMENT_PAST_FUNDERS,
+      columns: DEVELOPMENT.columns,
+      rows: DEVELOPMENT_PAST_FUNDERS.rows.map((r) => ({ ...r, values: [...r.values, 100] })),
+      past_sources: (DEVELOPMENT_PAST_FUNDERS.past_sources ?? []).map((s) => ({
+        ...s,
+        past: [...(s.past ?? []), null],
+      })),
+    })
+    const i = withDay.findIndex((r) => texts(r)[0] === 'Outside grants')
+    expect(texts(withDay[i + 3])).toEqual(['Grantor E', '$27,000', '—', '$0', '—'])
+  })
+
+  it.each([
+    [
+      'Download CSV',
+      csvOf,
+      [
+        ['27000', '', '0'],
+        ['999.50', '', '0'],
+      ],
+    ],
+    [
+      'Copy',
+      copyOf,
+      [
+        ['$27,000', '—', '$0'],
+        ['$999.50', '—', '$0'],
+      ],
+    ],
+  ])('%s follows the screen, and nothing from 2026 on moves', (_, exported, pastOnly) => {
+    const before = exported(DEVELOPMENT_GRANTORS)
+    const after = exported(DEVELOPMENT_PAST_FUNDERS)
+    const added = after.filter((line) => /^Grantor [EF]/.test(line[0] ?? ''))
+    expect(added.map((line) => line.slice(1))).toEqual(pastOnly)
+    // every line there was, in its order, with only the rebuilt season's cell changed
+    const kept = after.filter((line) => !added.includes(line))
+    const but2025 = (table: string[][]) => table.map((line) => line.filter((_v, i) => i !== 1))
+    expect(but2025(kept)).toEqual(but2025(before))
+    expect(kept).not.toEqual(before)
   })
 })
 

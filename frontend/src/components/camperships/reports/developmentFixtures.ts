@@ -245,6 +245,42 @@ export const DEVELOPMENT_GRANTORS: ApiAidDevelopment = {
 }
 
 /**
+ * The same read with what its rebuilt 2025 column holds by funder: Grantor A's own dollars, none from Grantor B
+ * (zero, not blank), and two funders with money in 2025 only. The four add up to 2025's $40,000 of outside grants.
+ */
+export const DEVELOPMENT_PAST_FUNDERS: ApiAidDevelopment = {
+  ...DEVELOPMENT_GRANTORS,
+  sources: DEVELOPMENT_GRANTORS.sources.map((s) => ({
+    ...s,
+    past: [s.who_paid === 'the camp' ? null : s.name === 'Grantor A' ? 12000.5 : 0, null, null],
+  })),
+  past_sources: [
+    {
+      source_key: 'funder:grantor_e',
+      name: 'Grantor E',
+      who_paid: 'another funder',
+      incentive: false,
+      group: 'pool_b',
+      group_label: 'Pool B',
+      amount: 0,
+      awards: 0,
+      past: [27000, null, null],
+    },
+    {
+      source_key: 'funder:grantor_f',
+      name: 'Grantor F',
+      who_paid: 'another funder',
+      incentive: true,
+      group: 'pool_a',
+      group_label: 'Pool A',
+      amount: 0,
+      awards: 0,
+      past: [999.5, null, null],
+    },
+  ],
+}
+
+/**
  * Lines in no group whose funder HAS a group (owner ruling 2026-12-08): Grantor C pays for one group, but its line
  * is in none (placed on a session in no pool, or its family attended none of that group), so it needs no group;
  * Grantor D pays for two groups, so its unplaced line has none.

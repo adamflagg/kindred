@@ -510,8 +510,10 @@ function factsWords(source: ApiAidDevelopment['sources'][number]): string {
 /**
  * The source lines under Outside grants (D88) and a camp fund's under this camp's awards: one per source, ONE line each: the
  * name (a link to Money › Funders, cut with an ellipsis) and its facts at the right of the cell. Its
- * amount sits only in the read's own season, the dashboard's column as of the figures day; the other
- * columns have nothing there (D74), so they read "—". The camp's own by-request aid is no line.
+ * amount sits in the read's own season, the dashboard's column as of the figures day, and a funder's past
+ * dollars in each rebuilt season (owner 2026-12-22), $0 where it paid nothing; the other columns have
+ * nothing there (D74), so they read "—". Funders with money only in a past season follow this season's.
+ * The camp's own by-request aid is no line.
  */
 function sourceRows(
   dev: ApiAidDevelopment,
@@ -522,7 +524,7 @@ function sourceRows(
   const own = dev.columns.map(
     (c) => c.season === dev.year && c.basis === 'P' && c.as_of === dev.figures_on
   )
-  return dev.sources.filter(keep).map((source, index) => {
+  return [...dev.sources, ...(dev.past_sources ?? [])].filter(keep).map((source, index) => {
     const words = `${source.name} (${factsWords(source)})`
     const href = fundersHref?.(isCampFund(source) ? {} : fundersParams(source.source_key))
     return {
@@ -540,7 +542,7 @@ function sourceRows(
             href,
           }),
         },
-        ...own.map((is) => moneyValue(is ? source.amount : null)),
+        ...own.map((is, at) => moneyValue(is ? source.amount : (source.past?.[at] ?? null))),
       ],
       links: href === undefined ? undefined : { 0: href },
     }
