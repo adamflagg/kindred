@@ -838,6 +838,17 @@ def test_an_adult_reg_with_a_weekend_is_never_listed_as_missing_a_fee(key: str, 
     assert code in validate_rules(rules, alone).codes()
 
 
+@pytest.mark.parametrize(("key", "code"), [("summer", "tuition_missing"), ("family_camp", "family_rate_missing")])
+def test_an_adult_reg_whose_weekend_is_retired_is_still_asked_for_its_fee(key: str, code: str) -> None:
+    """A weekend CampMinder no longer returns pairs with nothing, so its Adult Reg keeps its own fee and its own box."""
+    listed = fictional_rules().programs[key].session_cm_ids
+    rules = with_lever(fictional_rules(), f"programs.{key}.session_cm_ids", [*listed, 1000299])
+    adult_reg = SessionRef(cm_id=1000299, session_type="family_adult", parent_id=1000201)
+    gone = SessionRef(cm_id=1000201, session_type="family", retired_at="2026-11-30 00:00:00.000Z")
+    report = validate_rules(rules, _context(gone, adult_reg))
+    assert any(1000299 in i.session_cm_ids for i in report.warnings if i.code == code)
+
+
 def test_an_issue_without_sessions_has_an_empty_session_list() -> None:
     """Regression guard."""
     rules = with_lever(fictional_rules(), "programs.summer.budget_pool", None)
