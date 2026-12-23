@@ -1199,7 +1199,7 @@ async def test_the_money_lines_follow_the_approved_mock_in_order_and_words() -> 
         ),
         ("not_in_group_awards", "Grants/Awards in no group"),
         ("awards", "Grants/Awards"),
-        ("average_award", "Average award = Total Awards Granted ÷ Grants/Awards"),
+        ("average_award", "Average award"),
     ]
     need_met = [r for r in out.rows if r.key == "need_met"]
     assert [(r.group, r.label) for r in need_met] == [("camp_pool", "% of need met")]

@@ -526,7 +526,7 @@ _ROWS: Final[tuple[_RowSpec, ...]] = (
     _RowSpec(
         "average_award",
         "money",
-        "Average award = Total Awards Granted ÷ Grants/Awards",
+        "Average award",
         "dollars",
         True,
         None,
