@@ -63,6 +63,21 @@ describe('buildLengthComparisonData', () => {
     ])
   })
 
+  it('keeps the full names of two sessions that share a short one, as the charts do', () => {
+    const { primaryData } = buildLengthComparisonData(
+      [
+        len('2-week', [
+          [1, 'Session 3 North', 42],
+          [2, 'Session 3 South', 46],
+        ]),
+      ],
+      [],
+      dates,
+      types
+    )
+    expect(primaryData[0]?.sessions).toBe('Session 3 North · Session 3 South')
+  })
+
   it('is empty when a season has no lengths', () => {
     expect(buildLengthComparisonData(undefined, undefined, dates, types)).toEqual({
       primaryData: [],

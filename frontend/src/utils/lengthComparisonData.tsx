@@ -27,6 +27,17 @@ function lengthPoints(
   dateLookup: SessionDateLookup,
   typeLookup: SessionTypeLookup
 ): LengthPoint[] {
+  // As the session charts name them: two sessions the short form gives one name (the parts of a split)
+  // keep their full names, so each can be told apart.
+  const every = (rows ?? []).flatMap((r) => r.sessions)
+  const short = (name: string) => sessionName(name, undefined, 'chart')
+  const clashing = new Set(
+    every
+      .map((s) => s.session_name)
+      .filter((n, i, all) => all.findIndex((m) => short(m) === short(n)) !== i)
+      .map(short)
+  )
+  const named = (name: string) => (clashing.has(short(name)) ? name : short(name))
   return (rows ?? []).map((row) => ({
     name: row.length_category,
     value: row.total,
@@ -34,7 +45,7 @@ function lengthPoints(
       .sort((a, b) =>
         compareByDateCampThenQuest(a.session_name, b.session_name, dateLookup, typeLookup)
       )
-      .map((s) => sessionName(s.session_name, undefined, 'chart'))
+      .map((s) => named(s.session_name))
       .join(' · '),
   }))
 }
