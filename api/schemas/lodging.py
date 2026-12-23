@@ -1213,10 +1213,6 @@ class BunkingRequestSummary(BaseModel):
     # The LATEST filing's request, or "" when the latest is blank (owner
     # ruling 2026-09-24: a blank re-file withdraws the request).
     current_text: str = ""
-    # What the LATEST filing typed when it was read as no request ("N/A"),
-    # else "": shown beside "No bunking request" so the answer doesn't look
-    # like a failed pull (kindred#3669). Display only; it is still no request.
-    no_request_text: str = ""
     versions: list[BunkingRequestVersion] = Field(default_factory=list)
     change: BunkingRequestChange | None = None
     # P15 (owner, 2026-09-24): true when ANY two consecutive filings differ,

@@ -424,28 +424,14 @@ class TestBuildBunkingRequest:
     def test_a_blank_refile_is_changed(self) -> None:
         assert build_bunking_request([self._f("08-03", "Emma Johnson"), self._f("08-31", "")]).changed is True
 
-    @pytest.mark.parametrize("typed", ["N/A", "none", "No preference.", "Anyone!", "-"])
-    def test_words_read_as_no_request_are_kept_as_typed(self, typed: str) -> None:
-        # kindred#3669: staff saw words in the form and none here, which read
-        # as a failed pull.
-        summary = build_bunking_request([self._f("08-03", f"  {typed} ")])
-        assert (summary.state, summary.current_text) == ("none", "")
-        assert [v.text for v in summary.versions] == [""]
-        assert summary.no_request_text == typed
-
-    @pytest.mark.parametrize("answer", ["", "   ", "Emma Johnson", "Anyone but Liam Garcia"])
-    def test_a_blank_answer_and_a_real_request_carry_no_typed_words(self, answer: str) -> None:
-        assert build_bunking_request([self._f("08-03", answer)]).no_request_text == ""
-
-    def test_typed_words_come_from_the_latest_filing_only(self) -> None:
-        withdrawn = build_bunking_request([self._f("08-03", "Emma Johnson"), self._f("08-31", "N/A")])
-        assert withdrawn.no_request_text == "N/A"
-        # The change history reads exactly as it does for a blank re-file.
-        blank = build_bunking_request([self._f("08-03", "Emma Johnson"), self._f("08-31", "")])
-        assert (withdrawn.changed, withdrawn.change, withdrawn.versions) == (True, blank.change, blank.versions)
-
-        assert build_bunking_request([self._f("08-03", "N/A"), self._f("08-31", "Emma Johnson")]).no_request_text == ""
-        assert build_bunking_request([self._f("08-03", "N/A"), self._f("08-31", "")]).no_request_text == ""
+    @pytest.mark.parametrize("typed", ["N/A", "No preference."])
+    def test_words_read_as_no_request_are_not_sent_to_the_panel(self, typed: str) -> None:
+        # Owner ruling 2026-12-22: a no-request answer reads plain "No bunking
+        # request", so the guest's words never leave the server.
+        for filings in ([self._f("08-03", typed)], [self._f("08-03", "Emma Johnson"), self._f("08-31", typed)]):
+            summary = build_bunking_request(filings)
+            assert (summary.state, summary.current_text) == ("none", "")
+            assert typed not in summary.model_dump_json()
 
 
 class TestJotformAccommodation:

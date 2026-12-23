@@ -141,21 +141,12 @@ function RequestBody({ request }: { request: BunkingRequest }) {
   )
 }
 
-/** "No bunking request", plus the guest's own words when they typed some
- * ("N/A"): bare, it reads as a failed pull to staff who can see the form. */
-function noRequestLabel(request: BunkingRequest): string {
-  const typed = request.no_request_text ?? ''
-  return typed === '' ? 'No bunking request' : `No bunking request · wrote "${typed}"`
-}
-
 export function BunkingRequestPanel({ request }: { request: BunkingRequest }) {
   // Keyed per guest by the caller, so every guest opens expanded.
   const [expanded, setExpanded] = useState(true)
   const submitted = request.submitted ?? []
   const latest = submitted[submitted.length - 1]
-  // No-break spaces keep the date whole: beside a long label, the label wraps.
-  const jotformTag =
-    latest !== undefined ? `Jotform · ${shortDate(latest)}`.replaceAll(' ', '\u00a0') : 'Jotform'
+  const jotformTag = latest !== undefined ? `Jotform · ${shortDate(latest)}` : 'Jotform'
   const chip = (
     <RowChip
       Icon={Handshake}
@@ -183,7 +174,7 @@ export function BunkingRequestPanel({ request }: { request: BunkingRequest }) {
       {hasBody ? (
         <NoteRow
           chip={chip}
-          label={request.state === 'request' ? 'Bunking request' : noRequestLabel(request)}
+          label={request.state === 'request' ? 'Bunking request' : 'No bunking request'}
           tag={jotformTag}
           expanded={expanded}
           onToggle={() => {
@@ -193,7 +184,7 @@ export function BunkingRequestPanel({ request }: { request: BunkingRequest }) {
           <RequestBody request={request} />
         </NoteRow>
       ) : (
-        <ChoiceRow chip={chip} label={noRequestLabel(request)} tag={jotformTag} />
+        <ChoiceRow chip={chip} label="No bunking request" tag={jotformTag} />
       )}
 
       {tokens.length > 0 && (

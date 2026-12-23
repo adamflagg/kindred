@@ -291,7 +291,6 @@ void _exhaustiveRosterParty
 const _exhaustiveBunkingRequest: Required<BunkingRequest> = {
   state: 'request',
   current_text: 'Emma Johnson',
-  no_request_text: '',
   versions: [{ submitted_at: '2026-08-03 09:00:00', text: 'Emma Johnson' }],
   change: null,
   changed: false,

@@ -126,56 +126,6 @@ describe('BunkingRequestPanel', () => {
     expect(screen.queryByTestId('bunking-request-inline')).toBeNull()
   })
 
-  it('shows what the guest typed when it counts as no request', () => {
-    render(
-      <BunkingRequestPanel
-        request={base({
-          state: 'none',
-          current_text: '',
-          coming_with: [],
-          no_request_text: 'N/A',
-        })}
-      />
-    )
-    expect(screen.getByText('No bunking request · wrote "N/A"')).toBeInTheDocument()
-  })
-
-  it('shows the typed words on the row heading of a withdrawn request', () => {
-    render(
-      <BunkingRequestPanel
-        request={base({
-          state: 'none',
-          current_text: '',
-          coming_with: [],
-          no_request_text: 'no preference',
-          changed: true,
-          change: { kind: 'list', items: [{ text: 'Emma Johnson', op: 'remove' }] },
-        })}
-      />
-    )
-    expect(
-      screen.getByRole('button', { name: 'No bunking request · wrote "no preference"' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('Emma Johnson').className).toContain('line-through')
-  })
-
-  it.each([
-    ['a plain row', null],
-    ['a withdrawn row', { kind: 'list', items: [{ text: 'Emma Johnson', op: 'remove' }] }],
-  ] as const)('keeps the date tag on one line beside a long label, on %s', (_, change) => {
-    const request = base({
-      state: 'none',
-      current_text: '',
-      coming_with: [],
-      no_request_text: 'No preference at this time',
-      change: change === null ? null : { kind: change.kind, items: [...change.items] },
-    })
-    const { container } = render(<BunkingRequestPanel request={request} />)
-    const row = container.querySelector('li') as HTMLElement
-    // No-break spaces: a breaking one splits "Jotform · Jul 12" over two lines.
-    expect(within(row).getByText(/^Jotform · /).textContent).not.toContain(' ')
-  })
-
   it('is one dotted row when there is no form yet', () => {
     render(<BunkingRequestPanel request={{ state: 'no_form' }} />)
     expect(screen.getByText('No Jotform submission yet')).toBeInTheDocument()
