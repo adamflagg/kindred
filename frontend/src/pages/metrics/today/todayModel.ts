@@ -355,8 +355,9 @@ export function lengthFill(data: {
   })
   const fill = scopeRows(camp, false)
   const total = fillTotal(fill)
-  const note = lengthNote(rows, fill, total, lengths, data)
-  return { rows, total, note, campOnly: camp.length < data.rows.length }
+  const campOnly = camp.length < data.rows.length
+  const note = lengthNote(rows, fill, total, lengths, data, campOnly)
+  return { rows, total, note, campOnly }
 }
 
 /**
@@ -368,7 +369,9 @@ function lengthNote(
   fill: readonly FillRow[],
   total: FillTotal,
   lengths: ApiTodayLengths,
-  { year, prior_year }: { year: number; prior_year: number }
+  { year, prior_year }: { year: number; prior_year: number },
+  /** Session fill's own total holds quests or teens too, so the words say which part of it this is. */
+  campOnly: boolean
 ): string[] {
   if (total.prior === null) return []
   const made = total.enrolled - sum(rows.map((r) => r.prior ?? 0))
@@ -406,7 +409,7 @@ function lengthNote(
   ]
   return [
     `${first}.`,
-    `The total, ${formatSignedCount(shown)}, is Session fill's: it ${why.join(', and ')}.`,
+    `The total, ${formatSignedCount(shown)}, is Session fill's${campOnly ? ' for its camp sessions' : ''}: it ${why.join(', and ')}.`,
   ]
 }
 

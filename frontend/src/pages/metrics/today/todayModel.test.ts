@@ -821,6 +821,20 @@ describe('Session fill by program length (owner, 2026-12-22)', () => {
     )
   })
 
+  it("with quests or teens in Session fill too, the total is its camp sessions' alone (owner, 2026-12-22)", () => {
+    const { note } = fillOf([
+      STARTER,
+      { ...TWO, prior: 76 },
+      THREE,
+      FOUR,
+      FIVE,
+      { ...QUEST, session_cm_id: 9 },
+    ])
+    expect(note.at(-1)).toBe(
+      "The total, 0, is Session fill's for its camp sessions: it counts a camper in two linked sessions once."
+    )
+  })
+
   it('a length this year does not run keeps its row, with last year in it', () => {
     const { rows, note } = fillOf([STARTER, TWO, THREE, FIVE], {
       rows: [...LENGTHS.rows.slice(0, 3), { ...LENGTHS.rows[3]!, session_cm_ids: [] }],
