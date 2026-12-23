@@ -1,8 +1,8 @@
 """Overview's Session Details, with no session picked, counts a split and a merge the way Today does.
 
 The figures come from Today's own functions (``match_prior_sessions``, ``pair_split_sessions``, ``count_campers_once``),
-so these tests compare them with Today's rows for the same data, and pin that a plain link, a session with no link and a
-comparison with a season that is not last season produce no pair, so the page keeps its own figures for them.
+so these tests compare them with Today's rows for the same data, and pin that a plain link and a session with no link
+produce no pair, so the page keeps its own figures for them. Any season Overview is set against pairs the same way.
 """
 
 from datetime import date
@@ -12,7 +12,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.overview_pairs_service import overview_pairs
-from tests.unit.api.conftest import create_mock_session, wire_session_lineages
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
 from tests.unit.api.services.test_today_service import (
     MERGE_2026,
     MERGE_2027,
@@ -164,9 +165,8 @@ class TestLeftAlone:
         assert 9200005 not in ids  # Session 5 has no link
 
     @pytest.mark.asyncio
-    async def test_only_last_season_is_paired(self) -> None:
-        """Another comparison season (a skipped one) keeps the page's own pairing."""
-        result = await _pairs(compare_year=2025)
+    async def test_a_season_beside_itself_has_no_pairs(self) -> None:
+        result = await _pairs(compare_year=2027)
         assert (result.pairs, result.prior_basis) == ([], None)
 
     @pytest.mark.asyncio
@@ -244,3 +244,83 @@ class TestFold:
         assert pair.prior_parts == today.prior_parts
         assert pair.prior_parts is not None
         assert sum(p.prior for p in pair.prior_parts) == pair.prior  # the repeats line takes the three off
+
+
+# The same 2027 beside 2025, two seasons back: Session 2 held an embedded 2a, and Session 3 later split in two. 2026 ran
+# a 2a of its own, which 2027 does not.
+REG_DATES_3 = {**REG_DATES, 2025: {"priority_reg_date": "2024-11-13"}}
+OLDER_2025 = {
+    **_summer(2025, (9200002, "Session 2", "06-22", "07-12"), (9200003, "Session 3", "07-13", "08-02")),
+    9200022: create_mock_session(
+        9200022, "Session 2a", year=2025, session_type="embedded", start_date="2025-06-29", end_date="2025-07-12"
+    ),
+}
+OLDER_ROWS = (LineageRow(2025, 9200003, "SUM:three"), *SPLIT_ROWS[1:])
+
+
+def _enrolled_2025(pid: int, sid: int, day: str = "2024-11-13") -> Any:
+    record = create_mock_attendee(
+        pid, sid, year=2025, gender="F", effective_date=day, enrollment_date=f"{day} 18:00:00.000Z"
+    )
+    record.expand["session"] = OLDER_2025[sid]
+    return record
+
+
+async def _older_pairs(today: date = LIVE, reg_dates: dict[int, dict[str, str]] = REG_DATES_3) -> Any:
+    held = [
+        *(_enrolled_2025(pid, 9200002) for pid in (1000001, 1000002)),
+        *(_enrolled_2025(pid, 9200022) for pid in (1000002, 1000003, 1000004)),
+        *(_enrolled_2025(pid, 9200003) for pid in (1000011, 1000012, 1000013)),
+        _enrolled_2025(1000014, 9200003, "2025-03-01"),  # after registration day 10
+    ]
+    seasons = {2025: OLDER_2025, 2026: FOLD_2026, 2027: SPLIT_2027}
+    enrolled = {
+        2025: held,
+        2026: _held(2026, FOLD_2026, *FOLD_HELD_2026),
+        2027: _held(2027, SPLIT_2027, *SPLIT_HELD_2027),
+    }
+    repo = _repo_for_fill([], reg_dates)
+
+    async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
+        return {k: v for k, v in seasons[year].items() if session_types is None or v.session_type in session_types}
+
+    repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
+    repo.fetch_attendees_with_persons = AsyncMock(side_effect=lambda year, **_: enrolled[year])
+    repo.fetch_attendees_with_dates = AsyncMock(side_effect=lambda year, *_, **__: enrolled[year])
+    wire_session_lineages(repo, seasons, OLDER_ROWS)
+    return await overview_pairs(repo, 2027, 2025, today=today)
+
+
+class TestAnOlderSeason:
+    """Overview's Compare can pick any season, and each pairs as last year does (owner, 2026-12-22)."""
+
+    @pytest.mark.asyncio
+    async def test_it_is_that_season_and_not_last_years(self) -> None:
+        result = await _older_pairs()
+        assert (result.year, result.prior_year, result.prior_basis) == (2027, 2025, "same_point")
+
+    @pytest.mark.asyncio
+    async def test_a_split_counts_its_parts_together(self) -> None:
+        pairs = _by_id(await _older_pairs())
+        north = pairs[9200031]
+        assert (north.prior, north.compared_enrolled, north.split_with) == (3, 4, ["Session 3 South"])
+        assert pairs[9200032].lead_session_cm_id == 9200031
+
+    @pytest.mark.asyncio
+    async def test_an_embedded_session_this_year_does_not_run_is_added(self) -> None:
+        two = _by_id(await _older_pairs())[9200002]
+        assert (two.prior, two.folded_session_cm_ids) == (5, [9200022])
+        assert [(p.name, p.prior, p.folded) for p in two.prior_parts] == [
+            ("Session 2", 2, False),
+            ("Session 2a", 3, True),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_after_the_season_it_reads_the_final(self) -> None:
+        result = await _older_pairs(today=OVER)
+        assert (result.prior_basis, _by_id(result)[9200031].prior) == ("final", 4)
+
+    @pytest.mark.asyncio
+    async def test_that_seasons_missing_dates_mean_no_pairing(self) -> None:
+        result = await _older_pairs(reg_dates=REG_DATES)
+        assert (result.prior_year, result.pairs, result.prior_basis) == (2025, [], None)

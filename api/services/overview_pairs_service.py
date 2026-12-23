@@ -8,8 +8,9 @@ figure and breakdown functions Today's rows use, so the two pages cannot disagre
 figure. Last year is read the way Overview's own comparison reads it: at the same registration day while the season
 is live, at its final after it.
 
-Only last season is paired: Today's matching reads ``year - 1``. Any other comparison season, and a season with no
-usable registration dates, gets no pairs and the page keeps its own one-to-one pairing.
+Any season Compare picks is paired this way (owner, 2026-12-22), each straight with this year: a season between them
+plays no part. One with no usable registration dates gets no pairs, and the page keeps its own one-to-one pairing.
+"Last year" below is the season compared with.
 """
 
 from __future__ import annotations
@@ -38,9 +39,9 @@ if TYPE_CHECKING:
 async def overview_pairs(
     repo: MetricsRepository, year: int, compare_year: int, today: date | None = None
 ) -> OverviewPairsResponse:
-    prior_year = year - 1
+    prior_year = compare_year
     none = OverviewPairsResponse(year=year, prior_year=prior_year, pairs=[])
-    if compare_year != prior_year:
+    if prior_year == year:
         return none
     live = await read_live_same_point(repo, year, today)
     if live.unavailable is not None:

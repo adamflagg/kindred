@@ -111,7 +111,11 @@ export function buildSessionComparisonData(
       if (row.partOfLead) {
         Object.assign(point, { skipChange: true })
         compareByKey.delete(key)
-      } else if (row.priorEnrolled != null && (row.together || compareByKey.has(key))) {
+      } else if (
+        row.priorEnrolled != null &&
+        // Its own session may have had nobody yet that day, and only the one added to it some
+        (row.together || row.priorEnrolled > 0 || compareByKey.has(key))
+      ) {
         const existing = compareByKey.get(key)
         compareByKey.set(key, {
           ...(existing ?? point),

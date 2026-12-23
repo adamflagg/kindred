@@ -73,7 +73,8 @@ function show(
   primary: object,
   comparison: object | null,
   pairs?: object[],
-  pairsFor = 2025
+  pairsFor = 2025,
+  length?: string
 ) {
   vi.mocked(useOverviewPairs).mockReturnValue({
     data: pairs && { year: 2026, prior_year: pairsFor, pairs },
@@ -84,7 +85,7 @@ function show(
     activeSessionTypes: ['main', 'embedded', 'ag'],
     compareYear: comparison && 2025,
     isComparing: comparison !== null,
-    durationParam: undefined,
+    durationParam: length,
     filterOptions: pick === null ? {} : { sessionCmId: pick },
   } as unknown as ReturnType<typeof useMetricsSession>)
   vi.mocked(useComparisonRegistrationData).mockReturnValue({
@@ -232,6 +233,13 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
   it("does not apply another season's pairs, which a changed comparison keeps until the new ones load", () => {
     show(null, current, prior, pairs, 2024)
     expect(detail('Session 6').slice(-2)).toEqual(['89', '−51'])
+  })
+
+  it('adds nothing in with a length picked: the session beside it is another length', () => {
+    show(null, current, prior, pairs, 2025, '3-week')
+    expect(useOverviewPairs).toHaveBeenLastCalledWith(2026, 2025, false)
+    expect(detail('Session 6').slice(-2)).toEqual(['89', '−51'])
+    expect(screen.queryByText(/together with|counted with/)).toBeNull()
   })
 
   it('does not apply the pairs to a picked session, which the cards decide', () => {
