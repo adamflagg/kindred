@@ -1767,11 +1767,13 @@ def _column_lines(
     grantors: Mapping[str, GrantorRecord],
     payers: PayerIndex,
 ) -> ColumnLines | None:
-    """A column's own funder lines, or None when it has none to show: a typed column, or no groups at all. A dashboard
+    """A column's own funder lines, or None when it has none to show: a typed column, or one with no groups. A dashboard
     column's are the ones its season's own report lists (`_sources`), so the two can't disagree."""
     if not isinstance(data, DevelopmentColumn):
         built = past.get(column.season)
         return ColumnLines(built.funders, None) if built is not None and built.funders is not None else None
+    if not data.groups:
+        return None  # no approved rules (or an as-of day before them): its outside total is blank, so its lines are
     lines: dict[WhoPaid, dict[FunderLine, Decimal]] = {
         "the camp": defaultdict(lambda: ZERO),
         "another funder": defaultdict(lambda: ZERO),

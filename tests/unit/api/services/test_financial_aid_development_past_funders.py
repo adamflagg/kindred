@@ -39,6 +39,7 @@ from tests.unit.api.services.test_financial_aid_development_service import (
     _match_season,
     _no_group_line,
     _row,
+    _RulesFrom,
     _terms,
 )
 
@@ -279,6 +280,16 @@ async def test_the_dashboards_own_last_season_shows_what_its_own_report_does() -
     assert [(s.name, s.amount) for s in out.sources if s.who_paid == "another funder"] == [("Valley Fund", 70.0)]
     assert "Regional Camp Fund" in {s.name for s in out.past_sources}
     assert _adds_up(out) == {2024: Decimal("1925.40"), 2025: Decimal(2340)}
+
+
+async def test_a_dashboard_column_with_no_groups_has_blank_funder_lines_as_its_total_is() -> None:
+    """2027 with no approved rules (or an as-of day before their approval) has no groups, so nobody can say what each
+    funder gave: blank beside a blank total, never $0."""
+    out = await _reports(rules=_RulesFrom({NEXT}), store=_store(2024, 2025, NEXT)).development(NEXT)
+    at = next(i for i, c in enumerate(out.columns) if (c.season, c.basis) == (YEAR, "P"))
+    assert _row(out, "outside_awards", None).values[at] is None
+    assert _past(out)
+    assert all(amounts[at] is None for _, _, amounts in _past(out))
 
 
 async def test_a_camp_match_funds_line_reads_its_own_dollars_in_a_dashboard_column_and_stays_blank_in_a_past_one() -> (
