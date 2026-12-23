@@ -21486,6 +21486,58 @@ export type TodayLengthComparison = {
 }
 
 /**
+ * TodayLengthRow
+ *
+ * One program length: this year's camp sessions of it beside every one last year ran.
+ */
+export type TodayLengthRow = {
+  /**
+   * Length
+   *
+   * The length, as the ``duration`` filter names it
+   */
+  length: string
+  /**
+   * Session Cm Ids
+   *
+   * This year's rows of the length, in session order; empty when this year runs none
+   */
+  session_cm_ids: Array<number>
+  /**
+   * Prior
+   *
+   * Last year's enrolled camper-sessions, at the same registration day, in every session of the length, all-gender cabins included. None when last year ran none, or there is no same day to read
+   */
+  prior: number | null
+  /**
+   * Prior Sessions
+   *
+   * The sessions `prior` adds up, in date order
+   */
+  prior_sessions: Array<TodayPriorPart>
+}
+
+/**
+ * TodayLengths
+ *
+ * Session fill's camp sessions again, by program length: a session counts under its own length in its own season.
+ */
+export type TodayLengths = {
+  /**
+   * Rows
+   *
+   * Shortest first; every length either season ran
+   */
+  rows: Array<TodayLengthRow>
+  /**
+   * Not Offered
+   *
+   * Last year's camp sessions, with campers in them, that no Session fill row compares with. `rows` count them and Session fill's total does not
+   */
+  not_offered: Array<TodayPriorPart>
+}
+
+/**
  * TodayLineOut
  *
  * One queue's dense line: "5 fam · 7 req", its reasons inline, and Open › to the view that lists
@@ -21927,6 +21979,10 @@ export type TodaySessionsResponse = {
    * With a session length picked: the comparison of the table's total, by length. No row carries a last-year figure then. None with no length picked, or no same registration day to read
    */
   length?: TodayLengthComparison | null
+  /**
+   * The camp sessions by program length. None with a session or a length picked, and where the scope has no camp session (Quests and teen programs have no length)
+   */
+  lengths?: TodayLengths | null
 }
 
 /**

@@ -8,6 +8,7 @@
  * - Session fill (SessionFillCard), Pace (PaceCard) and Newly enrolled (RecentSignupsCard).
  * - Every change in the app-wide delta tokens; Cancelled is red when it rises.
  * - Each card loads and fails on its own, with "Try again" (D-UNCOVERED).
+ * - With no session or length picked, By program length (LengthFillTable) groups the same sessions under Session fill.
  * - With a session LENGTH picked, every card compares by length, over camp sessions only (owner, 2026-12-22).
  *
  * The mock's "Today" column (the change since this morning's stored point) waits on PR 5's hourly sync:
@@ -35,6 +36,7 @@ import { formatShortDate } from '../../../kit/dates'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { PaceCard, PaceHead } from './PaceCard'
 import { RecentSignupsCard } from './RecentSignupsCard'
+import { LengthFillTable } from './LengthFillTable'
 import { SessionFillHead, SessionFillTable } from './SessionFillCard'
 import { CardState, Change } from './todayParts'
 import {
@@ -386,6 +388,7 @@ export default function TodayPage() {
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
     merge: sessions.data?.rows.some((r) => r.merged) ?? false,
     byLength,
+    lengths: sessions.data?.lengths != null,
     noProgram,
   })
   const n = {
@@ -489,6 +492,7 @@ export default function TodayPage() {
                   notes={n}
                   noProgram={fillNoProgram}
                 />
+                <LengthFillTable data={data} basis={fill} notes={n} />
               </>
             )}
           </CardState>

@@ -105,3 +105,24 @@ async def test_last_year_on_the_same_day_is_one_count(day: int, session_1: int, 
 @pytest.mark.asyncio
 async def test_this_year_today_is_one_count() -> None:
     assert await _per_session(2027, 21) == {key: {S1: 3, S2: 3} for key in PAGES}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("day", [1, 5, 8, 9, 15, 21])
+async def test_a_length_is_one_count_on_every_by_length_table(day: int) -> None:
+    """Today's By program length, Forecast's and Overview's Length Enrollment Comparison: last year, and this year."""
+    repo, today = _served({2027: _season(2027), 2026: _season(2026)}), STARTS[2027] + timedelta(days=day)
+    fill = await TodayService(repo).session_fill(2027, CAMP, today=today)
+    forecast = await ForecastService(repo).calculate_forecast(year=2027, session_types=CAMP, today=today)
+    overview = await RegistrationService(repo).calculate_registration(2026, CAMP, same_point_of=2027, today=today)
+    assert fill.lengths is not None
+    assert forecast.lengths is not None
+    enrolled = {r.session_cm_id: r.enrolled for r in fill.rows}
+    last_year = {r.length: r.prior for r in fill.lengths.rows}
+    assert any(last_year.values())
+    assert last_year == {r.length: r.prior_year_count for r in forecast.lengths.rows}
+    by_length = {r.length_category: r.total for r in overview.by_session_length_by_session or []}
+    assert {k: v for k, v in last_year.items() if v} == {k: v for k, v in by_length.items() if v}
+    assert {r.length: sum(enrolled[sid] for sid in r.session_cm_ids) for r in fill.lengths.rows} == {
+        r.length: r.enrolled for r in forecast.lengths.rows
+    }

@@ -1984,3 +1984,108 @@ class TestLengthPicked:
         result = await _fill_length(None, pick=9300004)
         assert result.length is None
         assert [(r.session_name, r.prior) for r in result.rows] == [("Session 4", 6)]
+
+
+# ---------------------------------------------------------------------------
+# By program length, under Session fill (owner, 2026-12-22)
+# ---------------------------------------------------------------------------
+
+
+def _lengths(result: Any) -> list[tuple[str, list[int], int | None, list[tuple[str, int]]]]:
+    return [
+        (r.length, r.session_cm_ids, r.prior, [(p.name, p.prior) for p in r.prior_sessions])
+        for r in result.lengths.rows
+    ]
+
+
+class TestByProgramLength:
+    @pytest.mark.asyncio
+    async def test_each_length_compares_with_every_session_of_that_length_last_year(self) -> None:
+        """Shortest first; a session's cabins count in it, an embedded session under its own length."""
+        assert _lengths(await _fill_length(None)) == [
+            ("1-week", [9300001], 2, [("Starter Camp", 2)]),
+            ("2-week", [9300002], 9, [("Session 2a", 2), ("Session 3a", 1), ("Session 4", 6)]),
+            ("2.5-week", [9300004], None, []),
+            ("3-week", [9300003], 10, [("Session 2", 4), ("Session 3", 6)]),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_length_reads_what_the_picked_length_does(self) -> None:
+        """The table's row and the page with that length picked are one figure."""
+        table = (await _fill_length(None)).lengths
+        for row in table.rows:
+            assert (await _fill_length(row.length)).length.prior == row.prior
+
+    @pytest.mark.asyncio
+    async def test_a_length_this_year_does_not_run_is_still_a_row(self) -> None:
+        current = {k: v for k, v in LENGTH_2027.items() if k != 9300003}
+        held = tuple(h for h in LENGTH_HELD_2027 if h[1] != 9300003)
+        result = await _fill_length(None, current=current, held_current=_each(held))
+        assert _lengths(result)[-1] == ("3-week", [], 10, [("Session 2", 4), ("Session 3", 6)])
+        # Session fill's total leaves Session 3 out, and the 3a that ran inside it is its own session there
+        assert [(p.name, p.prior) for p in result.lengths.not_offered] == [("Session 3", 6), ("Session 3a", 1)]
+
+    @pytest.mark.asyncio
+    async def test_every_session_that_ran_and_is_matched_or_added_is_offered(self) -> None:
+        assert (await _fill_length(None)).lengths.not_offered == []
+
+    @pytest.mark.asyncio
+    async def test_it_counts_camp_sessions_only(self) -> None:
+        """Quests and teen programs have no length, whatever else the page shows."""
+        camp = await _fill_length(None)
+        summer = await _fill_length(None, types=("main", "embedded", "ag", "quest", "scit", "tli"))
+        assert summer.lengths == camp.lengths
+        assert any(r.session_type == "scit" for r in summer.rows)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("types", [("quest",), ("scit", "tli")])
+    async def test_quests_and_teens_have_no_table(self, types: tuple[str, ...]) -> None:
+        assert (await _fill_length(None, types=types)).lengths is None
+
+    @pytest.mark.asyncio
+    async def test_a_picked_length_or_session_has_no_table(self) -> None:
+        assert (await _fill_length("2-week")).lengths is None
+        assert (await _fill_length(None, pick=9300004)).lengths is None
+
+    @pytest.mark.asyncio
+    async def test_a_camper_in_both_parts_of_a_split_counts_in_each(self) -> None:
+        """2026's Session 3 ran three weeks; its two 2027 parts run one and two, so neither is set against it."""
+        result = await _fill()
+        assert _lengths(result) == [
+            ("1-week", [9200031], None, []),
+            ("2-week", [9200032, 9200005], None, []),
+            ("3-week", [9200002], 5, [("Session 2", 2), ("Session 3", 3)]),
+        ]
+        assert result.lengths.not_offered == []
+
+    @pytest.mark.asyncio
+    async def test_with_no_registration_dates_the_lengths_have_no_comparison(self) -> None:
+        result = await _fill_length(None, reg_dates={2027: REG_DATES[2027]})
+        assert _lengths(result) == [
+            ("1-week", [9300001], None, []),
+            ("2-week", [9300002], None, []),
+            ("2.5-week", [9300004], None, []),
+            ("3-week", [9300003], None, []),
+        ]
+        assert result.lengths.not_offered == []
+
+    @pytest.mark.asyncio
+    async def test_a_session_campminder_no_longer_returns_did_not_run(self) -> None:
+        gone = _dated(2026, 9300009, "Session 9", "08-08", "08-24")
+        gone.retired_at = "2026-01-05 00:00:00.000Z"
+        result = await _fill_length(None, prior={**LENGTH_2026, 9300009: gone})
+        assert _lengths(result)[2] == ("2.5-week", [9300004], None, [])
+        assert result.lengths.not_offered == []
+
+    @pytest.mark.asyncio
+    async def test_a_session_this_year_campminder_no_longer_returns_did_not_run(self) -> None:
+        """As Forecast's table and the page with that length picked read it: not run, never a fall to nobody."""
+        gone = _dated(2027, 9300003, "Session 3", "07-04", "07-23")
+        gone.retired_at = "2026-11-05 00:00:00.000Z"
+        current = {**LENGTH_2027, 9300003: gone}
+        nobody = _each(tuple(h for h in LENGTH_HELD_2027 if h[1] != 9300003))
+        result = await _fill_length(None, current=current, held_current=nobody)
+        assert _lengths(result)[-1] == ("3-week", [], 10, [("Session 2", 4), ("Session 3", 6)])
+        # With campers in it, it ran
+        held = await _fill_length(None, current=current)
+        assert _lengths(held)[-1][:2] == ("3-week", [9300003])

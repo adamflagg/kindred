@@ -112,6 +112,12 @@ the season, prior seasons are compared at their final. Two questions, one place 
   against last year's (`compare_length` in `season_pairing.py`; no quests or teen programs), no row has a last-year
   figure, and a line under the total names the sessions counted. When a season ran none that long the page says so and
   shows no change. The headline counts campers and the total camper-sessions, as with no length picked.
+- **Today by program length** (`build_lengths` in `today_service.py`, `lengthFill` in `todayModel.ts`, owner, 2026-12-22), the
+  table under Session fill: its camp sessions grouped by their own length, each length beside every session of it last
+  year. The total is Session fill's own (`fillTotal`), and one muted line makes the changes add up to it: a length only
+  one season ran, a session new this year or not offered any more (`not_offered`), a camper in two linked sessions
+  counted once. Follows the Fill switch; a length with a goal or beds missing says which session waits. Not shown with
+  a session or a length picked, nor for Quests or Teens; with All Summer it counts the camp sessions only.
 - **Forecast** live mode takes its prior read day and `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.
 - **The waiting line** (owner, 2026-12-22): after an opening, this year waits for approvals last year already had. While

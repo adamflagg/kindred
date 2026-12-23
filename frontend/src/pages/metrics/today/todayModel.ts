@@ -5,11 +5,15 @@
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type {
   ApiTodayLengthComparison,
+  ApiTodayLengths,
   ApiTodayPriorPart,
   ApiTodaySessionRow,
 } from '../../../types/api-types'
 import { sessionName } from '../../../utils/sessionName'
-import { noProgramIn } from '../../../utils/noProgramIn'
+import { hasLength } from '../../../utils/sessionTypePredicates'
+import { lengthPhrase, noProgramIn } from '../../../utils/noProgramIn'
+import { lengthSum } from '../../../utils/lengthComparisonData'
+import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 
 /**
  * PM-8 A: Today compares with last year at the same registration day all year and never with its
@@ -255,6 +259,160 @@ function addByName(rows: readonly FillRow[], folded: boolean): Map<string, numbe
   return out
 }
 
+/** How full: "83%", or a dash with nothing to measure against. */
+export const fillPct = (enrolled: number, of: number | null) =>
+  of ? `${String(Math.round((enrolled / of) * 100))}%` : '—'
+
+/** One program length under Session fill: this year's sessions of it, and what last year's add up to. */
+export interface LengthFillRow {
+  /** The filter's name for the length: "2.5-week". */
+  readonly length: string
+  readonly name: string
+  /** False when this year runs no session of it, so there is nothing enrolled to show. */
+  readonly ran: boolean
+  /** The sessions counted, in session order: "Session 2 · Session 3". */
+  readonly sessions: string
+  readonly enrolled: number
+  /** Null while any of its sessions waits on one: never a partial figure. */
+  readonly beds: number | null
+  readonly goal: number | null
+  readonly bedsGap: string
+  readonly goalGap: string
+  readonly prior: number | null
+  readonly priorParts: readonly ApiTodayPriorPart[] | null
+  readonly priorSessions: string
+}
+
+export interface LengthFill {
+  readonly rows: readonly LengthFillRow[]
+  /** Session fill's own total, over its camp sessions. */
+  readonly total: FillTotal
+  /** The sentences that make the total's change add up; none when the rows already do. */
+  readonly note: readonly string[]
+  /** Session fill also lists a quest or a teen program, which no length counts. */
+  readonly campOnly: boolean
+}
+
+const short = (name: string) => sessionName(name, undefined, 'short')
+
+/** Session names as staff say them; two that would read the same keep their full names. */
+function sessionNames(names: readonly string[]): string[] {
+  const shorts = names.map(short)
+  return names.map((name, i) => {
+    const said = shorts[i] ?? name
+    return shorts.indexOf(said) !== shorts.lastIndexOf(said) ? name : said
+  })
+}
+
+const joined = (names: readonly string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}` : names.join('')
+
+/** The sum of a length's figures, or null while any session has none. */
+function whole(values: ReadonlyArray<number | null>): number | null {
+  const known = values.filter((v) => v !== null)
+  return known.length && known.length === values.length ? sum(known) : null
+}
+
+/**
+ * Session fill's camp sessions by program length (owner, 2026-12-22). A session counts under its own length in its own
+ * season, so a length compares with every session of it last year. The total is Session fill's.
+ */
+export function lengthFill(data: {
+  rows: readonly ApiTodaySessionRow[]
+  lengths?: ApiTodayLengths | null | undefined
+  year: number
+  prior_year: number
+}): LengthFill | null {
+  const lengths = data.lengths
+  if (!lengths) return null
+  const camp = data.rows.filter((r) => hasLength(r.session_type))
+  const rows = lengths.rows.map((l): LengthFillRow => {
+    const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))
+    const names = sessionNames(here.map((r) => r.session_name))
+    const waiting = (has: (r: ApiTodaySessionRow) => boolean) => here.filter((r) => !has(r))
+    const noBeds = waiting((r) => r.beds != null)
+    const noGoal = waiting((r) => r.goal != null)
+    const goalWaits = noGoal.flatMap((r) => r.goal_missing?.map(short) ?? [short(r.session_name)])
+    const goalNamed =
+      noGoal.length < here.length || noGoal.some((r) => (r.goal_missing?.length ?? 0) > 0)
+    return {
+      length: l.length,
+      name: l.length === 'unknown' ? 'No dates set' : lengthPhrase(l.length),
+      ran: here.length > 0,
+      sessions: names.join(' · '),
+      enrolled: sum(here.map((r) => r.enrolled)),
+      beds: whole(here.map((r) => r.beds)),
+      goal: whole(here.map((r) => r.goal)),
+      bedsGap:
+        noBeds.length < here.length
+          ? `no beds set for ${noBeds.map((r) => short(r.session_name)).join(', ')}`
+          : 'no beds or places set',
+      goalGap: `goal not set yet${goalNamed ? ` for ${goalWaits.join(', ')}` : ''}`,
+      prior: l.prior,
+      priorParts: l.prior_sessions.length > 1 ? l.prior_sessions : null,
+      priorSessions: sessionNames(l.prior_sessions.map((p) => p.name)).join(' · '),
+    }
+  })
+  const fill = scopeRows(camp, false)
+  const total = fillTotal(fill)
+  const campOnly = camp.length < data.rows.length
+  const note = lengthNote(rows, fill, total, lengths, data, campOnly)
+  return { rows, total, note, campOnly }
+}
+
+/**
+ * Every length counts all its sessions, and Session fill's total only the ones both years ran, a camper in two linked
+ * ones once. So the lengths' change is said first, then what the total leaves out of it.
+ */
+function lengthNote(
+  rows: readonly LengthFillRow[],
+  fill: readonly FillRow[],
+  total: FillTotal,
+  lengths: ApiTodayLengths,
+  { year, prior_year }: { year: number; prior_year: number },
+  /** Session fill's own total holds quests or teens too, so the words say which part of it this is. */
+  campOnly: boolean
+): string[] {
+  if (total.prior === null) return []
+  const made = total.enrolled - sum(rows.map((r) => r.prior ?? 0))
+  const shown = total.matchedEnrolled - total.prior
+  const gains = rows.filter((r) => r.prior === null && r.enrolled > 0)
+  const losses = rows.filter((r) => !r.ran && (r.prior ?? 0) > 0)
+  if (!gains.length && !losses.length && made === shown) return []
+  const changes = rows.flatMap((r) => (r.ran && r.prior !== null ? [r.enrolled - r.prior] : []))
+  const first = lengthSum({
+    changes,
+    gains: gains.map((r) => [r.length, r.enrolled]),
+    losses: losses.map((r) => [r.length, r.prior ?? 0]),
+    year,
+    total: made,
+  })
+  if (made === shown) return [`${first}.`]
+  const added = fill.filter((r) => r.prior === null && r.splitWith === null && r.enrolled > 0)
+  const gone = lengths.not_offered
+  const left = [
+    ...(added.length
+      ? [
+          `${joined(added.map((r) => `${short(r.name)} (${formatCount(r.enrolled)})`))}, new this year`,
+        ]
+      : []),
+    ...(gone.length
+      ? [
+          `${String(prior_year)}'s ${joined(gone.map((p) => `${short(p.name)} (${formatCount(p.prior)})`))}, not offered this year`,
+        ]
+      : []),
+  ]
+  const once = shown !== made - sum(added.map((r) => r.enrolled)) + sum(gone.map((p) => p.prior))
+  const why = [
+    ...(left.length ? [`leaves out ${left.join(', and ')}`] : []),
+    ...(once ? ['counts a camper in two linked sessions once'] : []),
+  ]
+  return [
+    `${first}.`,
+    `The total, ${formatSignedCount(shown)}, is Session fill's${campOnly ? ' for its camp sessions' : ''}: it ${why.join(', and ')}.`,
+  ]
+}
+
 export interface OpenPlace {
   readonly words: string
   readonly full: boolean
@@ -300,6 +458,8 @@ interface NoteInputs {
   readonly merge?: boolean
   /** A length is picked: the page compares by length, so none of the per-session rules apply. */
   readonly byLength?: boolean
+  /** The by-length table shows under Session fill. */
+  readonly lengths?: boolean
   /** `noProgramWords`: a season ran nothing that long, so the page makes no comparison at all. */
   readonly noProgram?: string | null
 }
@@ -314,9 +474,12 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const merge = i.merge
     ? ` When one ${String(i.priorYear + 1)} session continues several ${py} sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.`
     : ''
+  const lengths = i.lengths
+    ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`
+    : ''
   const pairs = i.byLength
     ? `With a length picked, every session of that length in ${String(i.priorYear + 1)} compares with every one in ${py}, all-gender cabins with their session. A session can change length, so no row has a ${py} figure of its own; the line under the total names the ${py} sessions counted. Quests and teen programs are left out.`
-    : `Each session compares with its own match in ${py} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}`
+    : `Each session compares with its own match in ${py} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}${lengths}`
   const comparison =
     i.basis === 'same_point'
       ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${

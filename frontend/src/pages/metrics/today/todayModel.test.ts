@@ -5,11 +5,12 @@
  * (2026-10-15). PR 8b: #15's embedded add, #50's tooltip breakdown (wording A) and #51's fold by people.
  */
 import { describe, expect, it } from 'vitest'
-import type { ApiTodaySessionRow } from '../../../types/api-types'
+import type { ApiTodayLengths, ApiTodaySessionRow } from '../../../types/api-types'
 import {
   basisWords,
   fillGroups,
   fillTotal,
+  lengthFill,
   noProgramWords,
   openPlaces,
   registrationDayWords,
@@ -717,5 +718,199 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
     expect(text).toMatch(/every session of that length in 2027 .* every one in 2026/)
     expect(text).toMatch(/all-gender cabins/)
     expect(text).not.toMatch(/its own match|embedded session with no/)
+  })
+})
+
+describe('Session fill by program length (owner, 2026-12-22)', () => {
+  // The approved mock's season: 2026's Session 2a ran inside Session 2 and has no match, so Session 2 counts it
+  const camp = (cm: number, name: string, enrolled: number, goal: number, prior: number) =>
+    row({ session_cm_id: cm, session_name: name, enrolled, goal, beds: goal + 4, prior, parts: [] })
+  const STARTER = camp(1, 'Starter Camp', 50, 60, 46)
+  const TWO = camp(2, 'Session 2', 68, 80, 77)
+  const THREE = camp(3, 'Session 3', 74, 80, 70)
+  const FOUR = camp(4, 'Session 4', 49, 64, 52)
+  const FIVE = camp(5, 'Session 5', 58, 72, 55)
+  const ROWS = [STARTER, TWO, THREE, FOUR, FIVE]
+  const was = (name: string, prior: number) => ({ name, prior, folded: false })
+  const LENGTHS: ApiTodayLengths = {
+    rows: [
+      {
+        length: '1-week',
+        session_cm_ids: [1],
+        prior: 60,
+        prior_sessions: [was('Starter Camp', 46), was('Session 2a', 14)],
+      },
+      {
+        length: '2-week',
+        session_cm_ids: [2, 3],
+        prior: 118,
+        prior_sessions: [was('Session 2', 63), was('Session 5', 55)],
+      },
+      { length: '2.5-week', session_cm_ids: [5], prior: null, prior_sessions: [] },
+      {
+        length: '3-week',
+        session_cm_ids: [4],
+        prior: 122,
+        prior_sessions: [was('Session 3', 70), was('Session 4', 52)],
+      },
+    ],
+    not_offered: [],
+  }
+  const fillOf = (
+    rows: readonly ApiTodaySessionRow[] = ROWS,
+    lengths: ApiTodayLengths = LENGTHS
+  ) => {
+    const fill = lengthFill({ rows, lengths, year: 2027, prior_year: 2026 })
+    if (!fill) throw new Error('no table')
+    return fill
+  }
+
+  it("adds up each length's sessions, and names them", () => {
+    expect(
+      fillOf().rows.map((r) => [r.name, r.sessions, r.enrolled, r.goal, r.beds, r.prior])
+    ).toEqual([
+      ['1 week', 'Starter Camp', 50, 60, 64, 60],
+      ['2 weeks', 'Session 2 · Session 3', 142, 160, 168, 118],
+      ['2.5 weeks', 'Session 5', 58, 72, 76, null],
+      ['3 weeks', 'Session 4', 49, 64, 68, 122],
+    ])
+    expect(fillOf().rows[1]?.priorSessions).toBe('Session 2 · Session 5')
+  })
+
+  it("ends on Session fill's own total, and one line makes the change add up", () => {
+    const { total, note } = fillOf()
+    expect([total.enrolled, total.goal, total.matchedEnrolled, total.prior]).toEqual([
+      299, 356, 299, 300,
+    ])
+    expect(note).toEqual([
+      "\u221210, +24 and \u221273, plus 2.5 weeks' 58 with no match, make \u22121.",
+    ])
+  })
+
+  it('says nothing when every length has a match and the changes already add up', () => {
+    const lengths = {
+      rows: [
+        { ...LENGTHS.rows[0]!, prior: 46 },
+        { ...LENGTHS.rows[3]!, prior: 52 },
+      ],
+      not_offered: [],
+    }
+    expect(fillOf([STARTER, FOUR], lengths).note).toEqual([])
+  })
+
+  it("names what Session fill's total leaves out, so the rows still explain it", () => {
+    // Session 5 is new this year, and 2026's Session 6 (30 campers, 2 weeks) is not offered
+    const rows = [STARTER, TWO, THREE, FOUR, { ...FIVE, prior: null }]
+    const lengths = {
+      rows: LENGTHS.rows.map((r) => (r.length === '2-week' ? { ...r, prior: 93 } : r)),
+      not_offered: [was('Session 6', 30)],
+    }
+    const { total, note } = fillOf(rows, lengths)
+    expect([total.matchedEnrolled, total.prior]).toEqual([241, 245])
+    expect(note).toEqual([
+      "\u221210, +49 and \u221273, plus 2.5 weeks' 58 with no match, make +24.",
+      "The total, \u22124, is Session fill's: it leaves out Session 5 (58), new this year, and 2026's Session 6 (30), not offered this year.",
+    ])
+  })
+
+  it('says when the difference is a camper in two linked sessions', () => {
+    // One of the 77 held both of 2026's halves, so Session fill counts them once
+    const { note } = fillOf([STARTER, { ...TWO, prior: 76 }, THREE, FOUR, FIVE])
+    expect(note.at(-1)).toBe(
+      "The total, 0, is Session fill's: it counts a camper in two linked sessions once."
+    )
+  })
+
+  it("with quests or teens in Session fill too, the total is its camp sessions' alone (owner, 2026-12-22)", () => {
+    const { note } = fillOf([
+      STARTER,
+      { ...TWO, prior: 76 },
+      THREE,
+      FOUR,
+      FIVE,
+      { ...QUEST, session_cm_id: 9 },
+    ])
+    expect(note.at(-1)).toBe(
+      "The total, 0, is Session fill's for its camp sessions: it counts a camper in two linked sessions once."
+    )
+  })
+
+  it('a length this year does not run keeps its row, with last year in it', () => {
+    const { rows, note } = fillOf([STARTER, TWO, THREE, FIVE], {
+      rows: [...LENGTHS.rows.slice(0, 3), { ...LENGTHS.rows[3]!, session_cm_ids: [] }],
+      not_offered: [was('Session 4', 52)],
+    })
+    expect(rows[3]).toMatchObject({ name: '3 weeks', ran: false, sessions: '', prior: 122 })
+    expect(note[0]).toContain("less 3 weeks' 122 that 2027 doesn't run")
+  })
+
+  it('a length waiting on a goal or on beds names the session it waits on', () => {
+    const { rows } = fillOf([STARTER, TWO, { ...THREE, goal: null, beds: null }, FOUR, FIVE])
+    expect(rows[1]).toMatchObject({
+      goal: null,
+      beds: null,
+      goalGap: 'goal not set yet for Session 3',
+      bedsGap: 'no beds set for Session 3',
+    })
+    // A length whose only session waits says it as Session fill does
+    const none = fillOf([{ ...STARTER, goal: null, beds: null }, TWO, THREE, FOUR, FIVE]).rows[0]
+    expect(none).toMatchObject({ goalGap: 'goal not set yet', bedsGap: 'no beds or places set' })
+  })
+
+  it('leaves out a quest and a teen program, from the rows and the total', () => {
+    const { total } = fillOf([...ROWS, { ...QUEST, session_cm_id: 9 }])
+    expect(total.enrolled).toBe(299)
+  })
+
+  it('says it counts camp only when the page lists a quest or a teen program, even with nobody in it', () => {
+    expect(fillOf().campOnly).toBe(false)
+    expect(fillOf([...ROWS, { ...QUEST, session_cm_id: 9, enrolled: 0 }]).campOnly).toBe(true)
+  })
+
+  it("counts a camp session of no length row in the total, as Session fill's does", () => {
+    // CampMinder stopped returning it and nobody is in it, so no length ran it; its goal is still in Session fill's
+    const closed = { ...camp(6, 'Session 6', 0, 40, 0), prior: null }
+    const { total } = fillOf([...ROWS, closed])
+    expect([total.enrolled, total.goal]).toEqual([299, 396])
+  })
+
+  it('keeps full names for two sessions that share a short one', () => {
+    const rows = [
+      { ...TWO, session_name: 'All-Gender Cabin-Session 2 (7th - 8th grades)' },
+      { ...THREE, session_name: 'Session 2 (All-Gender Cabin)-7th & 8th grades' },
+    ]
+    const names = fillOf(rows, { rows: [LENGTHS.rows[1]!], not_offered: [] }).rows[0]?.sessions
+    expect(new Set(names?.split(' · ')).size).toBe(2)
+  })
+
+  it('is nothing with no lengths in the answer', () => {
+    expect(lengthFill({ rows: ROWS, lengths: null, year: 2027, prior_year: 2026 })).toBeNull()
+  })
+
+  it('has no sum to explain with no comparison', () => {
+    const rows = ROWS.map((r) => ({ ...r, prior: null }))
+    const lengths = {
+      rows: LENGTHS.rows.map((r) => ({ ...r, prior: null, prior_sessions: [] })),
+      not_offered: [],
+    }
+    expect(fillOf(rows, lengths).note).toEqual([])
+  })
+
+  it('the same-day note says how a length compares', () => {
+    const inputs = {
+      basis: 'same_point',
+      dayOffset: 40,
+      priorYear: 2026,
+      dash: false,
+      fill: 'plan',
+      recent: false,
+      recentWaitlist: false,
+    } as const
+    const words = (lengths: boolean) =>
+      todayNotes({ ...inputs, lengths }).find((n) => n.key === 'same')?.text ?? ''
+    expect(words(true)).toContain(
+      'By program length sets every session of a length in 2027 beside every one in 2026, all-gender cabins with their session.'
+    )
+    expect(words(false)).not.toContain('By program length')
   })
 })
