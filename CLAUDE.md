@@ -135,6 +135,8 @@ Read the relevant doc before working in these areas:
 
 **Attendee filtering:** the solver treats `status_id = 2` as active enrolled. Easy to miss and silently wrong if you filter differently.
 
+**Dates and times are US West Coast (America/Los_Angeles), app-wide:** everything staff see, and every "which day did this happen" behind a number or list. Use Python `bunking/camp_time.py` (`pacific_day`, `pacific_today`), frontend `kit/dates.ts` (`campToday`, `campDay`, `formatCampDateTime`), Go `campLocation()` in `pocketbase/sync`. Never shift a plain day (`effective_date`, birthdates); the Analytics camp day (rolls at 9am, `api/services/camp_calendar.py`) is a separate thing.
+
 ### Tooling
 
 - **Versions** — Python 3.14+, Go 1.27 (`pocketbase/go.mod` picks the minor; every build uses its latest patch — `scripts/ci/check-go-version-alignment.sh`), Node 22+, TypeScript 7 (native) for type-checking with 6.x kept for lint tooling (`frontend/CLAUDE.md` § "Two TypeScripts")
