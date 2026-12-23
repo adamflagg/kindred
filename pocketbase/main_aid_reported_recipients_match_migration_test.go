@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/jsvm"
+	"github.com/pocketbase/pocketbase/tests"
 )
 
 // A past season's recipient can be matched by name (owner ruling 2026-12-22: the outside grant lists carry no ids).
@@ -56,12 +58,15 @@ func saveRecipientMatch(t *testing.T, app core.App, match string) (*core.Record,
 	record := core.NewRecord(col)
 	record.Set("sheet_tab", "Grants")
 	record.Set("match", match)
-	return record, app.Save(record)
+	if err := app.Save(record); err != nil {
+		return nil, fmt.Errorf("save %s: %w", match, err)
+	}
+	return record, nil
 }
 
 // newRecipientMatchApp holds the collection as 1500000249 left it (the field under test and one beside it), with
 // one stored row per old value.
-func newRecipientMatchApp(t *testing.T) (core.App, map[string]string) {
+func newRecipientMatchApp(t *testing.T) (app *tests.TestApp, stored map[string]string) {
 	t.Helper()
 	app, err := testapp.NewTestApp()
 	if err != nil {
@@ -76,7 +81,7 @@ func newRecipientMatchApp(t *testing.T) (core.App, map[string]string) {
 	if err := app.Save(col); err != nil {
 		t.Fatal(err)
 	}
-	stored := map[string]string{}
+	stored = map[string]string{}
 	for _, match := range recipientMatchesBefore {
 		record, err := saveRecipientMatch(t, app, match)
 		if err != nil {

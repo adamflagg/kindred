@@ -3,8 +3,8 @@ filtered read. Fictional only."""
 
 from __future__ import annotations
 
-from decimal import Decimal
 from dataclasses import replace
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
@@ -16,7 +16,7 @@ from api.services.financial_aid_reported_recipients_repository import (
     recipient_fields,
     recipient_from_record,
 )
-from bunking.financial_aid.reports.recipients import ReportedRecipient
+from bunking.financial_aid.reports.recipients import Match, ReportedRecipient
 
 pytestmark = pytest.mark.asyncio
 
