@@ -12,6 +12,7 @@ import {
   DEVELOPMENT_LIVE,
   DEVELOPMENT_NO_GROUP_REASONS,
   DEVELOPMENT_PAST_FUNDERS,
+  DEVELOPMENT_SPLIT_FUNDERS,
 } from './developmentFixtures'
 import {
   asOfChipWords,
@@ -371,7 +372,7 @@ describe('the funder lines in past seasons (owner 2026-12-22)', () => {
   const at = rows.findIndex((r) => texts(r)[0] === 'Outside grants')
   const lines = rows.slice(at + 1, at + 5)
 
-  it('fill each rebuilt season, zero where it has none, and stay blank as reported; past-only funders come last', () => {
+  it('fill each rebuilt season, zero where it has none, and stay blank as reported', () => {
     expect(lines.map(texts)).toEqual([
       ['Grantor A', '$12,000.50', '—', '$500'],
       ['Grantor B', '$0', '—', '$250'],
@@ -475,13 +476,13 @@ describe('the grantor lines (D3)', () => {
   })
 
   it('states the facts on the line itself: incentive or need-based, the pool by short name, or “needs a group”', () => {
-    expect(funderFacts(first!)).toEqual({
+    expect(funderFacts([first!])).toEqual({
       kind: 'incentive',
       pool: { short: 'Pool A', full: 'Pool A' },
       noGroup: null,
       noFunder: false,
     })
-    expect(funderFacts(second!)).toEqual({
+    expect(funderFacts([second!])).toEqual({
       kind: 'need-based',
       pool: null,
       noGroup: 'needs a group',
@@ -489,10 +490,10 @@ describe('the grantor lines (D3)', () => {
     })
     // the short name is the program's own: Camp & Quest reads C&Q, Weekend Programs reads Weekend
     expect(
-      funderFacts({ ...first!, group: 'camp_quest', group_label: 'Camp & Quest' }).pool
+      funderFacts([{ ...first!, group: 'camp_quest', group_label: 'Camp & Quest' }]).pool
     ).toEqual({ short: 'C&Q', full: 'Camp & Quest' })
     expect(
-      funderFacts({ ...first!, group: 'weekend', group_label: 'Weekend Programs' }).pool?.short
+      funderFacts([{ ...first!, group: 'weekend', group_label: 'Weekend Programs' }]).pool?.short
     ).toBe('Weekend')
   })
 
@@ -501,9 +502,9 @@ describe('the grantor lines (D3)', () => {
       DEVELOPMENT_NO_GROUP_REASONS.sources.find((s) => s.name === name)!
     const [grouped, several] = [named('Grantor C'), named('Grantor D')]
     // a line in no group whose funder pays for one group: no pill, plain “no group”
-    expect(funderFacts(grouped)).toMatchObject({ pool: null, noGroup: 'no group' })
+    expect(funderFacts([grouped])).toMatchObject({ pool: null, noGroup: 'no group' })
     // a funder paying for two groups: its unplaced line has none, and says so
-    expect(funderFacts(several)).toMatchObject({ pool: null, noGroup: 'several groups' })
+    expect(funderFacts([several])).toMatchObject({ pool: null, noGroup: 'several groups' })
     const lines = developmentRows(DEVELOPMENT_NO_GROUP_REASONS)
     const title = (name: string) => lines.find((r) => texts(r)[0] === name)?.cells[0]?.title
     expect(title('Grantor C')).toBe('Grantor C (another funder · need-based · no group)')
@@ -512,8 +513,8 @@ describe('the grantor lines (D3)', () => {
 
   it('says “no funder yet” for a description no funder claims', () => {
     const unmapped = { ...first!, source_key: 'unmapped_award', name: 'Unmapped Award' }
-    expect(funderFacts(unmapped).noFunder).toBe(true)
-    expect(funderFacts(first!).noFunder).toBe(false)
+    expect(funderFacts([unmapped]).noFunder).toBe(true)
+    expect(funderFacts([first!]).noFunder).toBe(false)
   })
 
   it('titles the cell with the name, every fact, and where it opens; “another funder” rides there', () => {
@@ -613,6 +614,252 @@ describe('the grantor lines (D3)', () => {
     expect(
       csv.some((line) => line[0] === 'Grantor B (another funder · need-based · needs a group)')
     ).toBe(true)
+  })
+})
+
+describe('one line per funder (owner 2026-12-22)', () => {
+  const dev = DEVELOPMENT_SPLIT_FUNDERS
+  const rows = developmentRows(dev)
+  const isFunder = (r: { key: string }) => r.key.startsWith('grantor-')
+  const under = (table: typeof rows, label: string) => {
+    const from = table.slice(table.findIndex((r) => texts(r)[0] === label) + 1)
+    return from.slice(
+      0,
+      from.findIndex((r) => !isFunder(r))
+    )
+  }
+  const outside = under(rows, 'Outside grants')
+  const titleOf = (table: typeof rows, name: string) =>
+    table.find((r) => texts(r)[0] === name)?.cells[0]?.title
+
+  const partsOf = (name: string) => {
+    const [first, ...others] = dev.sources.filter((s) => s.name === name)
+    return [first!, ...others] as const
+  }
+
+  it('adds a funder’s groups up in every column: a null only where every part is null, $0 stays $0', () => {
+    expect(outside.map(texts)).toEqual([
+      // two groups and no group
+      ['Grantor A', '$500', '—', '$1,350.30', '$810'],
+      // this season in one group, only past money in the other
+      ['Grantor B', '$500', '—', '$600', '$0'],
+      // the same funder's incentive money stays apart
+      ['Grantor B', '$50', '—', '$300', '$0'],
+      // a group plus no group
+      ['Grantor C', '$100', '—', '$250', '$0'],
+      ['Grantor D', '$0', '—', '$80', '$0'],
+      // past-only, in two groups and in one
+      ['Grantor E', '$900', '—', '$0', '$0'],
+      ['Grantor F', '$700', '—', '$0', '$0'],
+    ])
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
+  })
+
+  it('a null beside a figure counts as nothing, not as a blank', () => {
+    const [none, one] = [{ past: [null, null, null, null] }, { past: [5, null, null, null] }]
+    const parts = dev.sources.filter((s) => s.name === 'Grantor A').slice(0, 2)
+    const mixed = developmentRows({
+      ...dev,
+      sources: [
+        { ...parts[0]!, ...none },
+        { ...parts[1]!, ...one },
+      ],
+      past_sources: [],
+    })
+    expect(under(mixed, 'Outside grants').map(texts)).toEqual([
+      ['Grantor A', '$5', '—', '$1,100.10', '—'],
+    ])
+  })
+
+  // Owner 2026-12-22: amounts change year to year, so no amount may decide where a funder stands.
+  const named = (
+    name: string,
+    over: Partial<(typeof dev.sources)[number]> = {}
+  ): (typeof dev.sources)[number] => ({
+    ...dev.sources[0]!,
+    name,
+    source_key: `funder:${name.toLowerCase()}`,
+    ...over,
+  })
+  const namesUnder = (table: typeof rows, label: string) =>
+    under(table, label).map((r) => texts(r)[0])
+
+  it('lists this season’s and past-only funders in one alphabetical list, ignoring case', () => {
+    const mixed = developmentRows({
+      ...dev,
+      sources: [named('delta'), named('Bravo')],
+      past_sources: [named('charlie', { amount: 0 }), named('Alpha', { amount: 0 })],
+    })
+    expect(namesUnder(mixed, 'Outside grants')).toEqual(['Alpha', 'Bravo', 'charlie', 'delta'])
+  })
+
+  it('orders camp match funds by name too', () => {
+    const fund = (name: string) => named(name, { who_paid: 'the camp', incentive: true })
+    const mixed = developmentRows({
+      ...dev,
+      sources: [fund('Match Z')],
+      past_sources: [fund('match a')],
+    })
+    expect(namesUnder(mixed, 'Camp awards')).toEqual(['match a', 'Match Z'])
+  })
+
+  it('keeps that order whatever the amounts, and whichever funders this season has', () => {
+    const resized = (s: (typeof dev.sources)[number], at: number) => ({
+      ...s,
+      amount: at * 1000,
+      past: s.past?.map((v) => (v === null ? null : at * 1000)) ?? [],
+    })
+    const other = developmentRows({
+      ...dev,
+      sources: [...(dev.past_sources ?? []), ...dev.sources.slice(0, 3)].reverse().map(resized),
+      past_sources: dev.sources.slice(3).reverse().map(resized),
+    })
+    for (const label of ['Camp awards', 'Outside grants']) {
+      expect(under(other, label).map((r) => r.key)).toEqual(under(rows, label).map((r) => r.key))
+    }
+  })
+
+  it('breaks a tie on the name by need-based before incentive, then by the funder’s key', () => {
+    const twins = [
+      named('Twin', { source_key: 'funder:a', incentive: true }),
+      named('Twin', { source_key: 'funder:c' }),
+      named('twin', { source_key: 'funder:b' }),
+    ]
+    const tied = developmentRows({ ...dev, sources: twins, past_sources: [] })
+    expect(under(tied, 'Outside grants').map((r) => r.key)).toEqual([
+      'grantor-another funder-need-based-funder:b',
+      'grantor-another funder-need-based-funder:c',
+      'grantor-another funder-incentive-funder:a',
+    ])
+  })
+
+  it('merges a camp fund the same way, under the camp’s awards', () => {
+    expect(under(rows, 'Camp awards').map(texts)).toEqual([['Match M', '—', '—', '$600', '$200']])
+    expect(titleOf(rows, 'Match M')).toBe(
+      'Match M (the camp · incentive · Camp & Quest, Weekend Programs) · 2027: Camp & Quest $400, Weekend Programs $200'
+    )
+  })
+
+  it('keeps the same funder’s money apart when a different side paid it', () => {
+    const paid = dev.sources.find((s) => s.name === 'Match M')!
+    const both = developmentRows({
+      ...dev,
+      sources: [paid, { ...paid, who_paid: 'another funder' }],
+      past_sources: [],
+    })
+    expect(both.filter((r) => texts(r)[0] === 'Match M')).toHaveLength(2)
+    // each first under its own total, and still two rows to React
+    expect(new Set(both.map((r) => r.key)).size).toBe(both.length)
+  })
+
+  it('moves no other row: every group, Money in no group and each total read as they did', () => {
+    const rest = rows.filter((r) => !isFunder(r))
+    expect(rest).toEqual(developmentRows({ ...dev, sources: [], past_sources: [] }))
+    expect(rest.map(texts)).toContainEqual([
+      'Camp & Quest',
+      '$9,000',
+      '$9,500',
+      '$4,300.10',
+      '$900',
+    ])
+    expect(rest.map(texts)).toContainEqual(['Money in no group', '$100', '—', '$230', '$10'])
+  })
+
+  it('adds up to Outside grants in every worked-out column', () => {
+    const total = rows.find((r) => texts(r)[0] === 'Outside grants')
+    for (const at of [1, 3, 4]) {
+      const sum = outside.reduce(
+        (cents, r) => cents + Math.round(Number(r.cells[at]?.value) * 100),
+        0
+      )
+      expect(sum / 100).toBe(total?.cells[at]?.value)
+    }
+  })
+
+  it('names the groups in the report’s order, short on screen and full in the title', () => {
+    const [summer, weekend] = partsOf('Match M')
+    const facts = funderFacts([weekend!, summer], dev.groups)
+    expect(facts.pool).toEqual({
+      short: 'C&Q, Weekend',
+      full: 'Camp & Quest, Weekend Programs',
+    })
+    expect(facts.noGroup).toBeNull()
+    // a group the report year no longer has comes after its own
+    const old = { ...summer, group: 'old_pool', group_label: 'Old Pool' }
+    expect(funderFacts([old, summer, weekend!], dev.groups).pool?.short).toBe(
+      'C&Q, Weekend, Old Pool'
+    )
+  })
+
+  it('says in the title that part is in no group, and never hides “needs a group”', () => {
+    const facts = (name: string) => funderFacts(partsOf(name), dev.groups)
+    expect(facts('Grantor A')).toMatchObject({
+      pool: { short: 'C&Q, Weekend' },
+      noGroup: 'no group',
+    })
+    expect(facts('Grantor C')).toMatchObject({ pool: { short: 'C&Q' }, noGroup: 'needs a group' })
+    expect(titleOf(rows, 'Grantor A')).toBe(
+      'Grantor A (another funder · need-based · Camp & Quest, Weekend Programs · part in no group) · 2027: Camp & Quest $1,000.10, Weekend Programs $250.20, no group $100'
+    )
+    expect(titleOf(rows, 'Grantor C')).toBe(
+      'Grantor C (another funder · need-based · Camp & Quest · part in no group · needs a group) · 2027: Camp & Quest $200, no group $50'
+    )
+    // all of it in no group: today's words
+    expect(titleOf(rows, 'Grantor D')).toBe(
+      'Grantor D (another funder · need-based · several groups)'
+    )
+  })
+
+  it('splits only this season’s money, and only what there is of it', () => {
+    // B's Weekend money is all in 2025, E has none this season
+    expect(titleOf(rows, 'Grantor B')).toBe(
+      'Grantor B (another funder · need-based · Camp & Quest, Weekend Programs) · 2027: Camp & Quest $600'
+    )
+    expect(titleOf(rows, 'Grantor E')).toBe(
+      'Grantor E (another funder · need-based · Camp & Quest, Weekend Programs)'
+    )
+    const linked = developmentRows(dev, () => '/aid/money/funders')
+    expect(titleOf(linked, 'Grantor B')).toMatch(
+      / · 2027: Camp & Quest \$600 · opens Money › Funders$/
+    )
+  })
+
+  it('writes the CSV as the screen draws it: one line per funder, its groups in the name cell', () => {
+    const funders = csvOf(dev).filter((line) => /^(Grantor|Match) /.test(line[0] ?? ''))
+    expect(funders).toEqual([
+      ['Match M (the camp · incentive · Camp & Quest, Weekend Programs)', '', '', '600', '200'],
+      [
+        'Grantor A (another funder · need-based · Camp & Quest, Weekend Programs · part in no group)',
+        '500',
+        '',
+        '1350.30',
+        '810',
+      ],
+      [
+        'Grantor B (another funder · need-based · Camp & Quest, Weekend Programs)',
+        '500',
+        '',
+        '600',
+        '0',
+      ],
+      ['Grantor B (another funder · incentive · Camp & Quest)', '50', '', '300', '0'],
+      [
+        'Grantor C (another funder · need-based · Camp & Quest · part in no group · needs a group)',
+        '100',
+        '',
+        '250',
+        '0',
+      ],
+      ['Grantor D (another funder · need-based · several groups)', '0', '', '80', '0'],
+      [
+        'Grantor E (another funder · need-based · Camp & Quest, Weekend Programs)',
+        '900',
+        '',
+        '0',
+        '0',
+      ],
+      ['Grantor F (another funder · need-based · Camp & Quest)', '700', '', '0', '0'],
+    ])
   })
 })
 

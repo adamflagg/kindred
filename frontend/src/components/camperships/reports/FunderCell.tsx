@@ -7,8 +7,9 @@ import type { FunderFacts } from './developmentModel'
 /**
  * A funder line on Development, on ONE line (final mock reports-development): the name (a link to Money ›
  * Funders when the user can open it, cut with an ellipsis) and, at the right of the cell, its facts:
- * `need-based` (muted) or an `incentive` pill, then "· C&Q" by the pool's short name (its full name in the
- * title), and a "no funder yet" pill when no funder claims the source. A line in no group says why: a "needs a
+ * `need-based` (muted) or an `incentive` pill, then its groups by short name, "· C&Q, Weekend" (the full names in the
+ * title, and that part of it is in no group), and a "no funder yet" pill when no funder claims the source. "needs a
+ * group" asks staff to act, so it shows beside the groups too. A line all in no group says why: a "needs a
  * group" pill only when its funder has no group, a "several groups" pill when it pays for more than one, else a
  * muted "· no group" (owner ruling 2026-12-08: an unplaced line takes its funder's one group, so what is left there
  * is placed on a session in no pool, or its family attended none of that group).
@@ -39,20 +40,31 @@ export function FunderCell({
         ) : (
           <span>need-based</span>
         )}
-        {facts.pool !== null ? (
-          <span title={facts.pool.full}>· {facts.pool.short}</span>
-        ) : facts.noGroup === 'needs a group' ? (
+        {facts.pool !== null && (
+          <span
+            title={
+              facts.noGroup === null
+                ? facts.pool.full
+                : `${facts.pool.full}; part of it is in no group`
+            }
+          >
+            · {facts.pool.short}
+          </span>
+        )}
+        {facts.noGroup === 'needs a group' && (
           <StatusPill tone="amber" title="No program group yet: set one in Money › Funders">
             needs a group
           </StatusPill>
-        ) : facts.noGroup === 'several groups' ? (
+        )}
+        {facts.pool === null && facts.noGroup === 'several groups' && (
           <StatusPill
             tone="amber"
             title="Its funder pays for more than one program group, so a line on no camper has none"
           >
             several groups
           </StatusPill>
-        ) : (
+        )}
+        {facts.pool === null && facts.noGroup === 'no group' && (
           <span title="In no group: placed on a session in no pool, or its family attended none of its funder's group">
             · no group
           </span>

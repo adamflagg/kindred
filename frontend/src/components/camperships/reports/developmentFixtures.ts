@@ -341,3 +341,77 @@ export const DEVELOPMENT_CAMP_FUND: ApiAidDevelopment = {
     },
   ],
 }
+
+const funderPart = (
+  letter: string,
+  group: '' | 'camp_quest' | 'weekend',
+  amount: number,
+  past: ReadonlyArray<number | null>,
+  over: Partial<ApiAidDevelopment['sources'][number]> = {}
+): ApiAidDevelopment['sources'][number] => ({
+  source_key: `funder:grantor_${letter.toLowerCase()}`,
+  name: `Grantor ${letter}`,
+  who_paid: 'another funder',
+  incentive: false,
+  group,
+  group_label: { '': '', camp_quest: 'Camp & Quest', weekend: 'Weekend Programs' }[group],
+  amount,
+  awards: 1,
+  past: [...past],
+  ...over,
+})
+
+/**
+ * The server's split by group, in the server's order: this season's by group then key, past-only ones largest first.
+ * Columns: 2025 rebuilt, 2026 as reported, 2027 live, 2027 as of Mar 9. Grantor A is in both groups and none; B has
+ * need-based money (its Weekend part past only) and incentive money; C has a group and a part that needs one; D is in
+ * no group; E (two groups) and F are past only; Match M is a camp fund in two groups.
+ */
+export const DEVELOPMENT_SPLIT_FUNDERS: ApiAidDevelopment = {
+  ...DEVELOPMENT,
+  groups: [
+    { key: 'camp_quest', label: 'Camp & Quest', kind: 'summer' },
+    { key: 'weekend', label: 'Weekend Programs', kind: 'families' },
+  ],
+  rows: [
+    row({ group: 'camp_quest', values: [9000, 9500, 4300.1, 900] }),
+    row({ group: 'weekend', values: [2000, 2100, 650.2, 100] }),
+    row({ group: null, values: [12000, 12500, 5180.3, 1010] }),
+    row({ key: 'camp_awards', label: 'Camp awards', values: [9250, null, 2600, 200] }),
+    row({ key: 'outside_awards', label: 'Outside grants', values: [2750, null, 2580.3, 810] }),
+    row({ key: 'incentive_awards', label: 'Incentive awards', values: [50, null, 900, 0] }),
+    row({
+      key: 'not_in_group_amount',
+      label: 'Money in no group',
+      values: [100, null, 230, 10],
+    }),
+  ],
+  sources: [
+    funderPart('A', '', 100, [0, null, null, 10]),
+    funderPart('C', '', 50, [100, null, null, 0], { needs_group: true }),
+    funderPart('D', '', 80, [0, null, null, 0], { several_groups: true }),
+    funderPart('A', 'camp_quest', 1000.1, [500, null, null, 800]),
+    funderPart('B', 'camp_quest', 600, [300, null, null, 0]),
+    funderPart('B', 'camp_quest', 300, [50, null, null, 0], { incentive: true }),
+    funderPart('C', 'camp_quest', 200, [0, null, null, 0]),
+    funderPart('M', 'camp_quest', 400, [null, null, null, 200], {
+      source_key: 'fictional match',
+      name: 'Match M',
+      who_paid: 'the camp',
+      incentive: true,
+    }),
+    funderPart('A', 'weekend', 250.2, [0, null, null, 0]),
+    funderPart('M', 'weekend', 200, [null, null, null, 0], {
+      source_key: 'fictional match',
+      name: 'Match M',
+      who_paid: 'the camp',
+      incentive: true,
+    }),
+  ],
+  past_sources: [
+    funderPart('F', 'camp_quest', 0, [700, null, null, 0]),
+    funderPart('E', 'weekend', 0, [500, null, null, 0]),
+    funderPart('E', 'camp_quest', 0, [400, null, null, 0]),
+    funderPart('B', 'weekend', 0, [200, null, null, 0]),
+  ],
+}
