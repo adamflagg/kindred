@@ -27,9 +27,11 @@ the code around it.
 **The Roster tab wears the family card's marks too** (kindred#2532, owner
 2026-12-23). Both draw them from `PartyMarks.tsx`, so a mark changed there
 changes on both. The table's own differences: no glow or breathe on the share
-marks, a 16px Returning/First-time icon beside the name, and three icons the
-card does not have: Accommodation, the staff's Bunking Notes, and the adult
-form's Infant in party.
+marks, a 16px Returning/First-time icon beside the name, and four icons the
+card does not have: Accommodation, the staff's Bunking Notes, the adult form's
+Infant in party, and a pink `Cake` after the Returning/First-time icon for
+Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
+The family panel shows the same cake and the whole answer under **Party**.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.

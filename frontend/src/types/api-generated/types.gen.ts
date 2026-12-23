@@ -19907,6 +19907,10 @@ export type ShareRequestSummary = {
    */
   additional_adults?: string
   /**
+   * Special Occasions
+   */
+  special_occasions?: string
+  /**
    * Eligibility
    */
   eligibility?: 'open' | 'named' | 'declined' | 'unknown' | 'not_asked'

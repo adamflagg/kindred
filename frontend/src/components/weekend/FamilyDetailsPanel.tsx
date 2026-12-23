@@ -21,7 +21,7 @@
  * **One component, both surfaces.** The board and the map both open this same
  * slide-in overlay — there is no second implementation to keep in sync.
  */
-import { Baby, Clock, FileText, Home, Repeat, Star, Users } from 'lucide-react'
+import { Baby, Cake, Clock, FileText, Home, Repeat, Star, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -39,6 +39,7 @@ import { partyKey } from './partyKey'
 import { PartyRequestSections } from './PartyRequestSections'
 import { PersonJourneyCard } from './PersonJourneyCard'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
+import { OCCASION_TONE, specialOccasion } from './specialOccasion'
 import { SlideInPanel } from '../../kit/SlideInPanel'
 import { ChipTip } from '../../kit/Chip'
 
@@ -209,6 +210,7 @@ export function FamilyDetailsPanel({
   // that name holding the other figure is the exact confusion this issue
   // exists to end.
   const headcount = partyHeadcount(party)
+  const occasion = specialOccasion(party)
 
   const body = (
     <div className="flex flex-col gap-4 p-4">
@@ -365,6 +367,15 @@ export function FamilyDetailsPanel({
               </li>
             ))}
           </ul>
+        )}
+
+        {occasion !== '' && (
+          <div data-testid="family-panel-occasion" className="mt-1 flex items-start gap-2 text-sm">
+            <Cake className={`mt-0.5 h-4 w-4 flex-shrink-0 ${OCCASION_TONE}`} />
+            <span className="text-foreground min-w-0 break-words whitespace-pre-wrap">
+              {occasion}
+            </span>
+          </div>
         )}
       </Section>
 

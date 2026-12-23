@@ -84,6 +84,7 @@ from api.services.lodging_rules import (
     is_family_available,
     request_text_authorship,
     request_text_source_order,
+    special_occasion_text,
     unit_capacity,
     unit_shareability,
 )
@@ -4455,6 +4456,7 @@ class LodgingRosterService:
             request_blocks=blocks,
             anything_else=anything_else_text(_s(registration, "notes")),
             additional_adults=anything_else_text(_s(registration, "additional_adults")),
+            special_occasions=special_occasion_text(_s(registration, "special_occasions")),
             eligibility=eligibility,
             eligibility_source=eligibility_source,
         )

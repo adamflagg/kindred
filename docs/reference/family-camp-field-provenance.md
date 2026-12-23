@@ -507,7 +507,9 @@ The special-occasion pair is the first one collapsed that way (2026-08-13,
 `registrationText.specialOccasions` in `family_camp_registration_text.go`): the two fields
 are accumulated per answering person and deduplicated as one unit, so one parent's answer
 fanned onto three children still collapses to a single value while two members who each
-answered keep both explanations beside the gate that member gave. kindred#2255 (#2450) then did the same for
+answered keep both explanations beside the gate that member gave. The roster API reads that
+column back through `special_occasion_text` (`api/services/lodging_rules.py`), which drops the
+bare "Yes" and every part that says nothing, so staff see only what the family described. kindred#2255 (#2450) then did the same for
 every field `processMedical` reads, and kindred#2542 split the five medical gates into their
 own columns. Special Needs, CPAP, Allergies, Dietary Needs and `Family Camp-Physician ` are
 one class and were fixed as one: none of them collapses independently any more, and none

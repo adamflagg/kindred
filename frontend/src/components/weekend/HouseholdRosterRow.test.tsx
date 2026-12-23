@@ -166,6 +166,28 @@ describe('the Party cell', () => {
     expect(line?.className).not.toMatch(/flex-wrap/)
   })
 
+  const occasion = (special_occasions: string) => party({ share: { special_occasions } })
+
+  it.each([
+    ['Shiloh turns 9 on Saturday!', 'Special occasion: Shiloh turns 9 on Saturday!'],
+    ['Yes', "Special occasion: Yes, but they didn't say what"],
+  ])('draws a cake after the returning icon for %s, its answer on hover', (stored, words) => {
+    const { party: cell } = draw(occasion(stored))
+    const cake = within(cell).getByTestId('roster-occasion')
+    expect(within(cell).getByTestId('family-card-history').nextElementSibling).toBe(cake)
+    expect(cake).toHaveClass('flex-shrink-0', 'text-pink-600', 'dark:text-pink-400')
+    expect(cake.querySelector('svg')).toHaveClass('lucide-cake', 'h-4', 'w-4')
+    expect(hoverWords(cake)).toBe(words)
+  })
+
+  it('draws no cake when there is no occasion', () => {
+    for (const row of [occasion(''), party()]) {
+      const { party: cell, container } = draw(row)
+      expect(within(cell).queryByTestId('roster-occasion')).toBeNull()
+      container.remove()
+    }
+  })
+
   it('puts a guest’s age after the name, and drops "1 adult"', () => {
     const { party: cell } = draw(guest(), { sessionType: 'adult' })
     expect(within(cell).getByTestId('household-row-age')).toHaveTextContent('· 51')

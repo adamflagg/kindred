@@ -1034,6 +1034,11 @@ class ShareRequestSummary(BaseModel):
     # family says are coming who have not registered. Same rules as
     # `anything_else`. Never parsed or matched, and no count reads it.
     additional_adults: str = ""
+    # The registration's special occasion answer (kindred#2532): a cake icon on
+    # the roster and a line in the family panel (`special_occasion_text`). ""
+    # when there is none, "Yes" when the gate was all they answered. Same
+    # rules as `anything_else`: never a need, never a count.
+    special_occasions: str = ""
 
     # What the board actually places on. `preference` above stays the raw
     # registration answer because it is what a staff member sees when asked why
