@@ -2,8 +2,8 @@
  * Analytics › Today › By program length (owner, 2026-12-22): Session fill's camp sessions again, grouped by how long
  * they run. A session counts under its own length in its own season, so a length compares with every session of it
  * last year, whatever each session's own match is. They add up to Session fill's total; when a length only one season
- * ran shows no change of its own, one muted line says how. A picked length is its row alone, with no total. Not shown with a session picked; Quests and teen
- * programs have no length.
+ * ran shows no change of its own, one muted line says how. A picked length is its row alone, with no total. Not shown
+ * with a session picked; Quests and teen programs have no length.
  */
 import { REPORT_NOTE } from '../../../kit/reportStyles'
 import { ReportTable } from '../../../kit/ReportTable'
