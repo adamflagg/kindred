@@ -43,6 +43,7 @@ from api.services.season_pairing import (
     prior_breakdown,
     prior_figure_for_session,
     sessions_that_ran,
+    split_lead_length,
     split_partners,
     with_ag,
 )
@@ -251,6 +252,10 @@ def session_rows(
         pairing = season.pairing if season else None
         return split_partners(pairing.splits, sid, sessions) if pairing else None
 
+    def lead_length(season: PriorSeason | None, sid: int) -> str | None:
+        pairing = season.pairing if season else None
+        return split_lead_length(pairing.splits, sid, sessions) if pairing else None
+
     def not_offered(sid: int, cabins: Sequence[SessionForecast]) -> int | None:
         if prior is None or prior.pairing is None or sid in prior.pairing.lead_of:
             return None
@@ -295,7 +300,9 @@ def session_rows(
                     "prior_cabins_not_offered": not_offered(sid, cabins),
                     "compared_enrolled": split_enrolled.get(sid),
                     "split_with": partners(prior, sid),
+                    "split_length": lead_length(prior, sid),
                     "two_year_split_with": partners(two_year, sid),
+                    "two_year_split_length": lead_length(two_year, sid),
                 },
             )
         )
@@ -519,6 +526,7 @@ def length_table(
             prior_sessions=[_name(prior.sessions[s]) for s in ids] if prior else [],
             prior_beds=beds_then(ids),
             split_with=row.split_with,
+            split_length=row.split_length,
         )
 
     out: list[ForecastLengthRow] = []

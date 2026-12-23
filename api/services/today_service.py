@@ -73,6 +73,7 @@ from api.services.season_pairing import (
     read_season,
     season_ran_teens_of_length,
     sessions_that_ran,
+    split_lead_length,
     split_partners,
     with_ag,
 )
@@ -179,9 +180,11 @@ def build_session_fill_rows(
         lead = lead_of.get(sid)
         if lead is None:
             return {}
+        parts = {k: s.parts for k, s in splits.items()}
         return {
             "compared_enrolled": splits[lead].enrolled if sid == lead else None,
-            "split_with": split_partners({k: s.parts for k, s in splits.items()}, sid, current_sessions),
+            "split_with": split_partners(parts, sid, current_sessions),
+            "split_length": split_lead_length(parts, sid, current_sessions),
         }
 
     def prior_of(prior_ids: Sequence[int], part: Literal["F", "M", "AG"] | None = None) -> dict[str, Any]:

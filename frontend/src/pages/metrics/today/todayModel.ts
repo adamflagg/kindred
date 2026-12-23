@@ -90,6 +90,8 @@ export interface FillRow {
   readonly compared: number
   /** A part of a split: the other parts' names on the row with the comparison, that row's name on the rest. */
   readonly splitWith: readonly string[] | null
+  /** How long the row it is counted with runs, as a length pick can leave that row out of view. */
+  readonly splitLength: string | null
 }
 
 const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: 'AG cabins' }
@@ -121,6 +123,7 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
       parts: [{ ...p, label: '' }],
       compared: p.enrolled,
       splitWith: null,
+      splitLength: null,
     }))
   }
   return rows.map((r) => ({
@@ -139,6 +142,7 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
     parts: r.parts,
     compared: r.compared_enrolled ?? r.enrolled,
     splitWith: r.split_with ?? null,
+    splitLength: r.split_length ?? null,
   }))
 }
 

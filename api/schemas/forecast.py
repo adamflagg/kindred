@@ -102,7 +102,15 @@ class SessionForecast(BaseModel):
             "row's name"
         ),
     )
+    split_length: SessionLength | None = Field(
+        None,
+        description=(
+            "On a part compared on another row (`split_with`): how long that row's session runs, as a length pick can leave it "
+            "out of view"
+        ),
+    )
     two_year_split_with: list[str] | None = Field(None, description="The same for `two_year_prior_count`")
+    two_year_split_length: SessionLength | None = Field(None, description="The same for `two_year_split_with`")
     participants_vs_budget: int | None = Field(None, description="enrolled - participant_goal")
     participants_vs_prior_year: int | None = Field(
         None, description="enrolled (or compared_enrolled) - prior_year_count"
@@ -153,6 +161,7 @@ class LengthOwnComparison(BaseModel):
     prior_sessions: list[str] = Field(description="The last-year sessions that figure counts")
     prior_beds: int | None = Field(None, description="Their beds; None when any of them has none planned")
     split_with: list[str] | None = Field(None, description="As on the session's row")
+    split_length: SessionLength | None = Field(None, description="As on the session's row")
 
 
 class ForecastLengthRow(BaseModel):

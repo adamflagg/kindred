@@ -148,6 +148,7 @@ export default function ForecastPage() {
     priorBasis: data.prior_basis,
     showPrior,
     hasPriorDay: !data.opening || data.prior_as_of_date != null,
+    picked: data.duration ?? null,
   }
 
   const sections: SectionInView[] = buildForecastSections(allSessions, data).map((section) => {

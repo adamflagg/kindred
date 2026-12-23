@@ -1997,6 +1997,7 @@ class TestLengthPicked:
             r for r in (await _fill(held_current=held)).rows if r.session_cm_id in (9200032, 9200005)
         ]
         assert result.rows[0].split_with == ["Session 3 North"]
+        assert result.rows[0].split_length == "1-week"  # North's, which is out of view
         assert result.length.missing_year == 2026  # both of 2026's sessions ran three weeks
 
     @pytest.mark.asyncio

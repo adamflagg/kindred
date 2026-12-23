@@ -242,7 +242,7 @@ class TestTodayAndForecastAgree:
 
         def seen(name: str, r: Any) -> tuple[Any, ...]:
             parts = None if r.prior_parts is None else [(p.name, p.prior, p.folded) for p in r.prior_parts]
-            return name, r.enrolled, parts, r.compared_enrolled, r.split_with
+            return name, r.enrolled, parts, r.compared_enrolled, r.split_with, r.split_length
 
         world = LINKS[link]
         today = (await world.today()).rows
@@ -936,6 +936,8 @@ class TestLengthPicked:
         two = await world.forecast(duration="2-week")
         south, total = row(two, "Session 8 South"), two.section_totals["camp"]
         assert (south.enrolled, south.prior_year_count, south.split_with) == (4, None, ["Session 8 North"])
+        # North is out of view, so the page says how long it runs; North's own row compares, so it names none
+        assert (south.split_length, north.split_length) == ("1-week", None)
         assert (total.enrolled, total.compared_enrolled) == (9 + 4 + 4, 9 + 4)
         assert total.participants_vs_prior_year == 13 - (13 + 5)
 

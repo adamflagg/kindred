@@ -11,6 +11,7 @@ import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
+import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
@@ -101,8 +102,8 @@ function PriorCells({
         {formatCount(value)}
       </FoldedFigure>
     )
-  const elsewhere = (names: string[] | null | undefined) => (
-    <span className={SPLIT_WORDS}>counted with {names?.join(', ')}</span>
+  const elsewhere = (names: string[] | null | undefined, length: string | null | undefined) => (
+    <span className={SPLIT_WORDS}>{countedWith(names ?? [], length, read.picked)}</span>
   )
   const change = row.participants_vs_prior_year
   const at = row.prior_year_count === null ? row.split_with?.join(', ') : undefined
@@ -111,7 +112,7 @@ function PriorCells({
   if (at !== undefined && at === olderAt) {
     return (
       <td colSpan={3} className={LOOK.tdNum}>
-        {elsewhere(row.split_with)}
+        {elsewhere(row.split_with, row.split_length)}
       </td>
     )
   }
@@ -119,7 +120,7 @@ function PriorCells({
     <>
       {at !== undefined ? (
         <td colSpan={2} className={LOOK.tdNum}>
-          {elsewhere(row.split_with)}
+          {elsewhere(row.split_with, row.split_length)}
         </td>
       ) : (
         <>
@@ -131,7 +132,7 @@ function PriorCells({
       )}
       <td className={LOOK.tdNum}>
         {olderAt !== undefined
-          ? elsewhere(row.two_year_split_with)
+          ? elsewhere(row.two_year_split_with, row.two_year_split_length)
           : figure(row.two_year_prior_count, row.two_year_parts, 2)}
       </td>
     </>

@@ -41,7 +41,10 @@ export interface SessionForecast {
    */
   compared_enrolled?: number | null
   split_with?: string[] | null
+  /** On a part compared on another row: how long that row's session runs, as a length pick can leave it out of view. */
+  split_length?: DurationCategory | null
   two_year_split_with?: string[] | null
+  two_year_split_length?: DurationCategory | null
 }
 
 /** What a section's prior totals count beyond its session rows, so the rows shown add up to them. */
@@ -68,6 +71,7 @@ export interface ForecastOwnComparison {
   prior_sessions: string[]
   prior_beds?: number | null
   split_with?: string[] | null
+  split_length?: DurationCategory | null
 }
 
 /** Every camp session of one length, whatever its lineage. */

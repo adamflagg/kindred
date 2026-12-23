@@ -16,6 +16,7 @@ import type {
   ForecastOwnComparison,
   ForecastResponse,
 } from '../../../types/forecast'
+import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
@@ -118,7 +119,7 @@ function OwnComparison({
   if (own.prior_year_count == null) {
     return own.split_with ? (
       <>
-        {name} is counted with {own.split_with.map(short).join(', ')}
+        {name} is {countedWith(own.split_with.map(short), own.split_length, read.picked)}
       </>
     ) : (
       <>

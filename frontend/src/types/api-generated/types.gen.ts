@@ -10851,6 +10851,12 @@ export type LengthOwnComparison = {
    * As on the session's row
    */
   split_with?: Array<string> | null
+  /**
+   * Split Length
+   *
+   * As on the session's row
+   */
+  split_length?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
 }
 
 /**
@@ -19357,11 +19363,23 @@ export type SessionForecast = {
    */
   split_with?: Array<string> | null
   /**
+   * Split Length
+   *
+   * On a part compared on another row (`split_with`): how long that row's session runs, as a length pick can leave it out of view
+   */
+  split_length?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+  /**
    * Two Year Split With
    *
    * The same for `two_year_prior_count`
    */
   two_year_split_with?: Array<string> | null
+  /**
+   * Two Year Split Length
+   *
+   * The same for `two_year_split_with`
+   */
+  two_year_split_length?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   /**
    * Participants Vs Budget
    *
@@ -21949,6 +21967,12 @@ export type TodaySessionRow = {
    * For a part of a split: on the row that carries the comparison, the other parts' names; on the others, the name of that row's session. None for any other session
    */
   split_with?: Array<string> | null
+  /**
+   * Split Length
+   *
+   * On a part compared on another row (`split_with`): how long that row's session runs, as a length pick can leave it out of view
+   */
+  split_length?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   /**
    * Parts
    */

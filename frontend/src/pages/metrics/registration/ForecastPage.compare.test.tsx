@@ -759,7 +759,9 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
       prior_year_count: null,
       participants_vs_prior_year: null,
       split_with: ['Session 3 North'],
+      split_length: '1-week' as const,
       two_year_split_with: ['Session 3 North'],
+      two_year_split_length: '1-week' as const,
     }
     show({
       ...PICKED,
@@ -769,7 +771,8 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
       },
     })
     const rows = await texts(sessionTable())
-    expect(rows[1]).toContain('counted with Session 3 North')
+    // North runs one week, so it is not on screen
+    expect(rows[1]).toContain('counted with Session 3 North (1 week)')
     expect(rows.at(-1)![0]).toBe('Total90 compared')
     expect(rows.at(-1)!.slice(7, 9)).toEqual(['130', '−40'])
   })
@@ -799,6 +802,33 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     expect(await screen.findByText('No 3-week program in 2027')).toBeInTheDocument()
     expect((await texts(sessionTable()))[0]!.slice(2, 5)).toEqual(['---', '92', 'no match'])
     expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
+
+  it('By program length says it too, on the line for a length last year did not run', async () => {
+    pickLength('2.5-week')
+    const own = {
+      ...half!.by_session![0]!,
+      session_name: 'Session 3 South',
+      prior_year_count: null,
+    }
+    show({
+      ...PICKED,
+      duration: '2.5-week',
+      sessions: [FOUR],
+      section_totals: { camp: { ...TOTAL, enrolled: 30 } },
+      lengths: {
+        rows: [
+          {
+            ...half!,
+            by_session: [{ ...own, split_with: ['Session 3 North'], split_length: '1-week' }],
+          },
+        ],
+        total: null,
+      },
+    })
+    expect((await texts(lengthTable()))[0]!.join(' ')).toMatch(
+      /Session 3 South is counted with Session 3 North \(1 week\)/
+    )
   })
 
   it('a length only a teen program runs this year is no camp session, as on Today', async () => {

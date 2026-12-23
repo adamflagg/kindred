@@ -14,6 +14,8 @@ export interface ForecastRead {
   readonly showPrior: boolean
   /** False at Day 1 of an opening last year did not have: there is no day to read last year at. */
   readonly hasPriorDay: boolean
+  /** The session length picked. Rows of any other length are out of view. */
+  readonly picked: string | null
 }
 
 export function ForecastFrame({ children }: { children: ReactNode }) {

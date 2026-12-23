@@ -834,6 +834,20 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
     expect(fill()).not.toHaveTextContent(/2026|beside/)
   })
 
+  it.each([
+    ['1-week', 'counted with Session 3 North (1 week)'], // out of view
+    ['2-week', 'counted with Session 3 North'], // a row of this table
+  ] as const)('a part of a split counted with a %s session reads "%s"', (split_length, words) => {
+    pick(
+      '2-week',
+      byLength({
+        rows: [{ ...LONG, prior: null, split_with: ['Session 3 North'], split_length }],
+      })
+    )
+    renderPage()
+    expect(rowTexts(tables()[0]!)[0]!.at(-1)).toBe(words)
+  })
+
   it('with no registration dates a length this year does not run still says so', () => {
     const none = {
       ...byLength({}),

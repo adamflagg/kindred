@@ -137,6 +137,13 @@ class TodaySessionRow(BaseModel):
             "the name of that row's session. None for any other session"
         ),
     )
+    split_length: SessionLength | None = Field(
+        None,
+        description=(
+            "On a part compared on another row (`split_with`): how long that row's session runs, as a length pick can leave it "
+            "out of view"
+        ),
+    )
     parts: list[TodaySessionPart]
 
 

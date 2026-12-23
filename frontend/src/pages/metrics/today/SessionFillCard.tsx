@@ -25,6 +25,7 @@ import {
   TH_LABEL,
   TH_NUMBER,
 } from '../../../kit/reportStyles'
+import { countedWith } from '../../../utils/countedWith'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
@@ -196,7 +197,9 @@ export function SessionFillTable({
         <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
         <td className={TD_NUMBER}>
           {r.prior == null && r.splitWith ? (
-            <span className={SPLIT_LINE}>counted with {r.splitWith.join(', ')}</span>
+            <span className={SPLIT_LINE}>
+              {countedWith(r.splitWith, r.splitLength, data.duration)}
+            </span>
           ) : (
             sameCell(
               r.compared,
