@@ -734,7 +734,9 @@ def special_occasion_text(stored: str) -> str:
     people with "; " (`specialOccasions`,
     pocketbase/sync/family_camp_registration_text.go). The bare "Yes" gates and
     every part that says nothing are dropped; the rest rejoin in order, so an
-    answer holding its own "; " comes back whole.
+    answer holding its own "; " comes back whole -- unless one of its pieces
+    itself reads as "Yes" or as saying nothing, which the stored text cannot
+    tell apart from another person's answer.
 
     A "Yes" with nothing described comes back as "Yes": some seasons stored the
     gate alone, and that household still said it has one.
