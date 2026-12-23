@@ -6,7 +6,7 @@ import { DefRef } from './DefinitionNotes'
 import { Money } from './MoneyText'
 
 /**
- * Figure tiles (C1 capture, provisional): each look is a named variant of `StatTile`, copied
+ * Figure tiles (C1 capture, provisional but for `LoudCard`): each look is a named variant of `StatTile`, copied
  * class for class from the call site that drew it. Logic (trend maths, number formatting,
  * words, thresholds) stays in the caller and arrives as props.
  */
@@ -531,29 +531,32 @@ export function BandFigure(props: BandFigureProps) {
   )
 }
 
-export type TierHeroTone = 'purple' | 'blue' | 'emerald'
+export type LoudTone = 'purple' | 'blue' | 'emerald'
 
-const TIER_HERO_TONE: Record<TierHeroTone, { gradient: string; accent: string }> = {
+/** Each gradient is deep enough for white and the tone's 100 tint to read on it at 12px. */
+const LOUD_TONE: Record<LoudTone, { gradient: string; accent: string }> = {
   purple: {
     gradient: 'from-purple-600 to-purple-800 dark:from-purple-700 dark:to-purple-900',
-    accent: 'text-purple-200',
+    accent: 'text-purple-100',
   },
   blue: {
-    gradient: 'from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-800',
-    accent: 'text-blue-200',
+    gradient: 'from-blue-600 to-blue-800 dark:from-blue-700 dark:to-blue-900',
+    accent: 'text-blue-100',
   },
   emerald: {
-    gradient: 'from-emerald-500 to-emerald-700 dark:from-emerald-600 dark:to-emerald-800',
-    accent: 'text-emerald-200',
+    gradient: 'from-emerald-700 to-emerald-900',
+    accent: 'text-emerald-100',
   },
 }
 
 /**
- * A registration tier's hero card (Day 1): loud tone gradient, white text, a dated head, one big
- * figure with its breakdown, then a change line and a footnote. The caller computes every word and
- * number; `upcoming` swaps the figure block for two lines and dims the card.
+ * The loud card (rule 31): Registration › Day 1's three phases, and nowhere else. Tone gradient, white
+ * text, a dated head, one big figure with its breakdown, then a change line and a footnote. The change
+ * is white both ways: its arrow and sign carry the direction, because red and green sink into the
+ * gradients. The caller computes every word and number; `upcoming` swaps the figure block for two
+ * lines and dims the card.
  */
-export function TierHeroCard({
+export function LoudCard({
   tone,
   title,
   date,
@@ -564,17 +567,17 @@ export function TierHeroCard({
   change,
   footnote,
 }: {
-  readonly tone: TierHeroTone
+  readonly tone: LoudTone
   readonly title: string
   readonly date: string
   readonly chip: ReactNode
   readonly upcoming?: { readonly title: string; readonly note: string } | undefined
   readonly figure: ReactNode
   readonly breakdown: ReadonlyArray<{ readonly label: string; readonly value: ReactNode }>
-  readonly change?: { readonly text: ReactNode; readonly ink: string } | undefined
+  readonly change?: ReactNode
   readonly footnote?: string | undefined
 }) {
-  const { gradient, accent } = TIER_HERO_TONE[tone]
+  const { gradient, accent } = LOUD_TONE[tone]
   return (
     <div
       className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${gradient} p-5 text-white shadow-lg ${upcoming ? 'opacity-60' : ''}`}
@@ -609,7 +612,7 @@ export function TierHeroCard({
             ))}
           </div>
 
-          {change && <p className={`text-sm font-medium ${change.ink}`}>{change.text}</p>}
+          {change && <p className="text-sm font-medium text-white">{change}</p>}
 
           {footnote !== undefined && <p className={`mt-1 text-xs ${accent}`}>{footnote}</p>}
         </>

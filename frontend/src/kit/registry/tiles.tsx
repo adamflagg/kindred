@@ -15,13 +15,13 @@ import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import {
   BandFigure,
   IconTile,
+  LoudCard,
   ScoreFigure,
   ScorePanel,
   StatDivider,
   StatItem,
   StatStrip,
   StatTile,
-  TierHeroCard,
 } from '../Tiles'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
@@ -281,7 +281,7 @@ const HEAD_ENTRIES: KitEntry[] = [
       'frontend/src/components/camper/CampJourneyTimeline.tsx',
       'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
     ],
-    nearest: ['card.panel-fold', 'hero.tier'],
+    nearest: ['card.panel-fold', 'hero.loud'],
     note: 'camper/household panel gradient head',
     specimen: () => <PanelBand tone="forest" icon={<User />} title="Camp Journey" />,
   },
@@ -610,16 +610,16 @@ export const entries: KitEntry[] = [
     'BandFigure'
   ),
   {
-    id: 'hero.tier',
+    id: 'hero.loud',
     family: 'hero',
-    export: 'TierHeroCard',
+    export: 'LoudCard',
     variant: '',
-    status: 'provisional',
+    status: 'final',
     origin: [DAY1],
     nearest: ['hero.hero-card', 'tile.metric'],
-    note: 'loud gradient; C2 open item: loud variant vs standard tile',
+    note: "the loud card, Day 1's alone (rule 31): C2 kept it loud and deepened the blue and green so small text reads",
     specimen: () => (
-      <TierHeroCard
+      <LoudCard
         tone="purple"
         title="Early"
         date="Dec 1"
@@ -629,7 +629,7 @@ export const entries: KitEntry[] = [
           { label: 'At Camp', value: '90' },
           { label: 'Quest', value: '38' },
         ]}
-        change={{ text: '\u25B2 +8 vs 2025', ink: 'text-forest-300' }}
+        change={'\u25B2 +8 vs 2025'}
         footnote={'2025: 120'}
       />
     ),

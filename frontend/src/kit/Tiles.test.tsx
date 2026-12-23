@@ -12,7 +12,7 @@ import {
   StatItem,
   StatStrip,
   StatTile,
-  TierHeroCard,
+  LoudCard,
 } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
@@ -454,7 +454,7 @@ describe('figure strip and band figure', () => {
   })
 })
 
-describe('TierHeroCard', () => {
+describe('LoudCard', () => {
   const base = {
     tone: 'blue' as const,
     title: 'Early Registration',
@@ -465,12 +465,12 @@ describe('TierHeroCard', () => {
   }
 
   it('draws the tone gradient and white text', () => {
-    const { container } = render(<TierHeroCard {...base} />)
+    const { container } = render(<LoudCard {...base} />)
     expect(root(container).className).toBe(
-      'relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-800 p-5 text-white shadow-lg '
+      'relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 dark:from-blue-700 dark:to-blue-900 p-5 text-white shadow-lg '
     )
     expect(screen.getByText('Early Registration').className).toBe('text-lg font-bold')
-    expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-200')
+    expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-100')
     // A kit Chip joins shape then tone, so its tokens compare as a set.
     expect(tokens(screen.getByText('First 24 hours').className)).toEqual(
       tokens('rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium')
@@ -480,30 +480,54 @@ describe('TierHeroCard', () => {
 
   it('upcoming dims the card and replaces the figure with its two lines', () => {
     const { container } = render(
-      <TierHeroCard {...base} upcoming={{ title: 'Upcoming', note: 'Registration not yet open' }} />
+      <LoudCard {...base} upcoming={{ title: 'Upcoming', note: 'Registration not yet open' }} />
     )
     expect(root(container).className).toContain('opacity-60')
     expect(screen.getByText('Upcoming').className).toBe('text-xl font-semibold text-white/80')
     expect(screen.getByText('Registration not yet open').className).toBe(
-      'mt-1 text-sm text-blue-200'
+      'mt-1 text-sm text-blue-100'
     )
     expect(screen.queryByText('42')).toBeNull()
   })
 
-  it('draws the change in the caller ink', () => {
-    render(<TierHeroCard {...base} change={{ text: '+4 vs 2025', ink: 'text-forest-300' }} />)
-    expect(screen.getByText('+4 vs 2025').className).toBe('text-sm font-medium text-forest-300')
+  it('draws the change in white whichever way it goes', () => {
+    render(<LoudCard {...base} change="+4 vs 2025" />)
+    expect(screen.getByText('+4 vs 2025').className).toBe('text-sm font-medium text-white')
   })
 
   it('renders the breakdown row even when empty', () => {
-    const { container } = render(<TierHeroCard {...base} breakdown={[]} />)
+    const { container } = render(<LoudCard {...base} breakdown={[]} />)
     const row = container.querySelector('div.mb-3.flex.gap-4.text-sm') as HTMLElement
     expect(row).not.toBeNull()
     expect(row.children).toHaveLength(0)
   })
 
   it('footnote uses mt-1 text-xs and the accent', () => {
-    render(<TierHeroCard {...base} footnote="2025: 12" />)
-    expect(screen.getByText('2025: 12').className).toBe('mt-1 text-xs text-blue-200')
+    render(<LoudCard {...base} footnote="2025: 12" />)
+    expect(screen.getByText('2025: 12').className).toBe('mt-1 text-xs text-blue-100')
+  })
+
+  it.each([
+    ['purple', 'from-purple-600 to-purple-800 dark:from-purple-700 dark:to-purple-900'],
+    ['blue', 'from-blue-600 to-blue-800 dark:from-blue-700 dark:to-blue-900'],
+    ['emerald', 'from-emerald-700 to-emerald-900'],
+  ] as const)('%s is deep enough for white and tint-100 text', (tone, gradient) => {
+    const { container } = render(<LoudCard {...base} tone={tone} />)
+    expect(root(container).className).toContain(gradient)
+    expect(screen.getByText('Dec 1').className).toBe(`text-sm text-${tone}-100`)
+  })
+
+  it("is Day 1's alone", () => {
+    const sources = import.meta.glob<string>('../**/*.tsx', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+    const users = Object.entries(sources)
+      .filter(
+        ([path, text]) => !/^\.\/|\/kit\/|\.test\.tsx$/.test(path) && /\bLoudCard\b/.test(text)
+      )
+      .map(([path]) => path)
+    expect(users).toEqual(['../pages/metrics/registration/Day1Page.tsx'])
   })
 })
