@@ -2,11 +2,14 @@ package sync
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pocketbase/pocketbase/core"
 )
 
 // kindred#2624: every Family Camp question this sync admits is either routed to
@@ -216,5 +219,122 @@ func TestFamilyCampSyncReportsAnUnknownQuestionByNameOnly(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), "a private answer") {
 		t.Error("an answer reached the log")
+	}
+}
+
+// kindred#2625: Manage > Sync shows SkippedValues, so for this job it counts the
+// season's non-blank answers to questions in neither list. Normally zero.
+
+const unlistedCountYear = 2026
+
+// seedUnlistedAnswers writes one question in each state and answers it. Four of
+// the answers below are non-blank and to the unknown question: two from people
+// in a household, one from a person with none and one from a household.
+func seedUnlistedAnswers(t *testing.T, app core.App) {
+	t.Helper()
+	const year = unlistedCountYear
+	seedRow(t, app, "camp_sessions", map[string]any{
+		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
+		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
+	})
+	def := func(cmID int, name string) string {
+		return seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": cmID, "name": name}).Id
+	}
+	routed := def(36529, "Family Camp-Trans ETA")
+	notUsed := def(36527, "Family Camp-Goals Other")
+	unknown := def(900002, "Family Camp-Zip Line Waiver")
+
+	person := func(household string) string {
+		return seedRow(t, app, "persons", map[string]any{"year": year, "household": household}).Id
+	}
+	first, second, third := person("hh_001"), person("hh_001"), person("hh_002")
+	homeless := person("")
+
+	answer := func(seasonYear int, personID, field, value string) {
+		seedRow(t, app, "person_custom_values", map[string]any{
+			"year": seasonYear, "person": personID, "field_definition": field, "value": value,
+		})
+	}
+	answer(year, first, routed, "about noon")
+	answer(year, first, notUsed, "a quiet weekend")
+	answer(year, first, unknown, "a private answer")
+	answer(year, second, unknown, "another private answer")
+	answer(year, third, unknown, "")
+	answer(year, third, unknown, "   ")
+	answer(year, homeless, unknown, "a third private answer")
+	answer(year-1, first, unknown, "last season's answer")
+
+	for field, value := range map[string]string{
+		unknown: "a household's private answer",
+		notUsed: "a household's quiet weekend",
+	} {
+		seedRow(t, app, "household_custom_values", map[string]any{
+			"year": year, "household": "hh_001", "field_definition": field, "value": value,
+		})
+	}
+}
+
+func newUnlistedCountSync(app core.App) *FamilyCampDerivedSync {
+	s := NewFamilyCampDerivedSync(app)
+	s.Season = unlistedCountYear + 1 // pins the year as open whatever the date
+	s.Year = unlistedCountYear
+	return s
+}
+
+func TestFamilyCampSyncCountsAnswersToUnknownQuestions(t *testing.T) {
+	t.Parallel()
+
+	for _, dryRun := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dry_run=%v", dryRun), func(t *testing.T) {
+			t.Parallel()
+
+			app := newFamilyCampReplayTestApp(t)
+			seedUnlistedAnswers(t, app)
+			s := newUnlistedCountSync(app)
+			s.DryRun = dryRun
+
+			// Twice: the second run must report its own count, not a running total.
+			for run := 1; run <= 2; run++ {
+				if err := s.Sync(context.Background()); err != nil {
+					t.Fatalf("Sync %d: %v", run, err)
+				}
+				if got := s.GetStats().SkippedValues; got != 4 {
+					t.Errorf("run %d: SkippedValues = %d, want 4", run, got)
+				}
+			}
+		})
+	}
+}
+
+// Manage > Sync reads the published status, not the service.
+func TestFamilyCampUnknownAnswerCountReachesTheSyncStatus(t *testing.T) {
+	t.Parallel()
+
+	app := newFamilyCampReplayTestApp(t)
+	seedUnlistedAnswers(t, app)
+	o := NewOrchestrator(app)
+	err := o.RunSingleSyncWithService(context.Background(), serviceNameFamilyCampDerived,
+		newUnlistedCountSync(app), newBatch(triggerManual).forYear(unlistedCountYear))
+	if err != nil {
+		t.Fatalf("RunSingleSyncWithService: %v", err)
+	}
+
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		status := o.GetStatus(serviceNameFamilyCampDerived)
+		if status != nil && status.EndTime != nil {
+			payload, err := json.Marshal(status)
+			if err != nil {
+				t.Fatalf("marshal status: %v", err)
+			}
+			if !strings.Contains(string(payload), `"skipped_values":4`) {
+				t.Errorf("status payload = %s, want skipped_values 4", payload)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the published status")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
