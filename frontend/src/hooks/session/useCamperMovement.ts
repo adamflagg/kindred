@@ -8,6 +8,7 @@ import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { CampersMoveError, solverService } from '../../services/solver'
 import { graphCacheService } from '../../services/GraphCacheService'
+import type { ScenarioAssignmentMove } from '../../types/api-generated'
 import type { AttendeesResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
@@ -246,18 +247,24 @@ export function useCamperMovement({
       ])
       const cmIdByBunk = new Map(bunkIds.map((id, i) => [id, bunkCmIds[i] as number]))
 
+      // A camper enrolled in a main session and its all-gender one has a card for each, but one row per
+      // scenario, so they are sent once.
+      const byPerson = new Map<number, ScenarioAssignmentMove>()
+      moves.forEach(({ bunkId }, i) => {
+        const { personCmId, sessionCmId } = people[i] as ResolvedCamper
+        if (byPerson.has(personCmId)) return
+        byPerson.set(personCmId, {
+          person_id: personCmId,
+          bunk_id: bunkId ? (cmIdByBunk.get(bunkId) as number) : null,
+          session_cm_id: sessionCmId,
+        })
+      })
+
       await solverService.moveScenarioCampers(
         scenarioId,
         parseInt(selectedSession, 10),
         currentYear,
-        moves.map(({ bunkId }, i) => {
-          const { personCmId, sessionCmId } = people[i] as ResolvedCamper
-          return {
-            person_id: personCmId,
-            bunk_id: bunkId ? (cmIdByBunk.get(bunkId) as number) : null,
-            session_cm_id: sessionCmId,
-          }
-        }),
+        [...byPerson.values()],
         fetchWithAuth
       )
     },

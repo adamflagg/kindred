@@ -90,6 +90,24 @@ describe('useCamperMovement.moveCampers', () => {
     })
   })
 
+  it('sends a camper with two cards once', async () => {
+    // Enrolled in the main session and its all-gender one, so the board shows two cards for one person,
+    // who has one row per scenario. The server refuses a person listed twice.
+    const result = setup()
+    await act(() =>
+      result.current.moveCampers([
+        { camperId: '2001:1000001', bunkId: 'bunk-10' },
+        { camperId: '2002:1000001', bunkId: 'bunk-10' },
+        { camperId: '2001:1000002', bunkId: 'bunk-10' },
+      ])
+    )
+    const [, init] = fetchWithAuth.mock.calls[0] as [string, RequestInit]
+    expect((JSON.parse(init.body as string) as { moves: unknown[] }).moves).toEqual([
+      { person_id: 2001, bunk_id: 10, session_cm_id: 1000001 },
+      { person_id: 2002, bunk_id: 10, session_cm_id: 1000001 },
+    ])
+  })
+
   it('looks each cabin up once, not once per camper', async () => {
     const result = setup()
     await act(() => result.current.moveCampers(MOVES))
@@ -156,6 +174,13 @@ describe('useCamperMovement.moveCampers', () => {
       const result = setup()
       const error = await failure(result.current.moveCampers(MOVES))
       expect(moveFailureMessage('Bunk swap', error)).toBe(message)
+    })
+
+    it.each([502, 503])('a bare %i from the proxy: the API may have saved it', async (status) => {
+      fetchWithAuth.mockResolvedValue(new Response('', { status }))
+      const result = setup()
+      const error = await failure(result.current.moveCampers(MOVES))
+      expect(moveFailureMessage('Bunk swap', error)).toBe(UNKNOWN)
     })
 
     it('no answer at all: the request may have arrived', async () => {
