@@ -18,6 +18,9 @@ comparison from its own match last year (ruling #15), read at the same registrat
   them too (``campers_once_per_row``), so a camper who held both halves is not a drop. Between rows Session fill
   still counts camper-sessions: a camper in two sessions no link joins counts in each, and in the total twice.
 
+By program length (owner, 2026-12-22): the camp sessions again, each under its own length in its own season, so a
+length compares with every session of that length last year. It shows with no session or length picked.
+
 Recent sign-ups (decisions 37, 40): enrollments whose Enrolled on day (``enrollment_date`` as a camp-time
 day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. A last footer line
 counts the campers who joined a waitlist in the same window (OQ-122): the day they joined
@@ -36,6 +39,9 @@ from api.schemas.session_availability import SessionAvailability, SessionAvailab
 from api.schemas.today import (
     RecentSignupLine,
     RecentSignupsResponse,
+    TodayLengthRow,
+    TodayLengths,
+    TodayPriorPart,
     TodaySessionPart,
     TodaySessionRow,
     TodaySessionsResponse,
@@ -46,6 +52,7 @@ from api.services.extractors import is_new_camper
 from api.services.reconstruction import parse_date_only
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.season_pairing import (
+    SeasonPairing,
     Split,
     ag_children,
     as_int,
@@ -61,6 +68,7 @@ from api.services.season_pairing import (
     prior_figure_for_program,
     prior_figure_for_session,
     read_season,
+    sessions_that_ran,
     split_partners,
     with_ag,
 )
@@ -70,10 +78,13 @@ from api.services.session_lineage_loader import load_session_lineages, load_sess
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
+    LENGTH_SESSION_TYPES,
+    SESSION_LENGTH_ORDER,
     SessionPick,
     get_person_from_expand,
     get_session_from_expand,
     resolve_scope_ids,
+    session_length,
     teen_config_key,
 )
 from bunking.logging_config import get_logger
@@ -300,6 +311,63 @@ def build_session_fill_rows(
     return [row for order, row in sorted(rows, key=lambda pair: rank.get(pair[0].cm_id, len(rank)))]
 
 
+def build_lengths(
+    *,
+    rows: Sequence[TodaySessionRow],
+    current_sessions: Mapping[int, Any],
+    prior_sessions: Mapping[int, Any],
+    prior_scope: set[int],
+    prior_enrolled: Iterable[Any],
+    pairing: SeasonPairing | None,
+) -> TodayLengths | None:
+    """Session fill's camp ``rows`` by program length, each beside every session of that length last year.
+
+    ``prior_scope`` are last year's camp sessions and ``prior_enrolled`` its records at the same registration day, each
+    counted in every session held (as ``compare_length``); both empty when there is no day to read.
+    """
+    now: dict[str, list[int]] = {}
+    for row in rows:
+        session = current_sessions.get(row.session_cm_id)  # a teen program's row is not one session
+        if session is not None and (length := session_length(session)):
+            now.setdefault(length, []).append(row.session_cm_id)
+    if not now:
+        return None
+    ran = sessions_that_ran(prior_sessions, prior_scope, count_prior_by_session(prior_enrolled))
+
+    def named(sids: Iterable[int]) -> list[TodayPriorPart]:
+        in_order = sorted(sids, key=lambda sid: (str(getattr(prior_sessions[sid], "start_date", "") or ""), sid))
+        return [
+            TodayPriorPart(name=str(getattr(prior_sessions[sid], "name", "") or ""), prior=ran[sid], folded=False)
+            for sid in in_order
+        ]
+
+    then: dict[str, list[int]] = {}
+    for sid in ran:
+        if length := session_length(prior_sessions[sid], prior_sessions):
+            then.setdefault(length, []).append(sid)
+    compared = (
+        {
+            sid
+            for row in rows
+            for sid in (*pairing.matched.get(row.session_cm_id, ()), *pairing.folded(row.session_cm_id))
+        }
+        if pairing
+        else set()
+    )
+    return TodayLengths(
+        rows=[
+            TodayLengthRow(
+                length=length,
+                session_cm_ids=now.get(length, []),
+                prior=sum(ran[sid] for sid in then[length]) if length in then else None,
+                prior_sessions=named(then.get(length, [])),
+            )
+            for length in sorted({*now, *then}, key=lambda name: SESSION_LENGTH_ORDER[name])
+        ],
+        not_offered=named(sid for sid, held in ran.items() if held and sid not in compared),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Recent sign-ups
 # ---------------------------------------------------------------------------
@@ -521,25 +589,39 @@ class TodayService:
                     year, session_types, duration, picked, current_sessions
                 )
 
+        # A length or a session picked is one row of the by-length table already, or part of one
+        whole_season = session_cm_id is None and duration is None
+
         # PM-8 A: Today reads last year at the same registration day all year, never at its final. With
         # no anchor on either side there is no same day, so there is no comparison (PM-4 A: no substitute).
         anchor = await self._anchor(prior_year)
         cutoff = anchor + timedelta(days=point.day_offset) if point is not None and anchor is not None else None
         if cutoff is None or anchor is None or point is None:
+            rows = build_session_fill_rows(
+                availability=availability,
+                current_sessions=current_sessions,
+                goals=goals,
+                prior_sessions={},
+                prior_counts={},
+                matched={},
+            )
             return TodaySessionsResponse(
                 year=year,
                 prior_year=prior_year,
-                rows=build_session_fill_rows(
-                    availability=availability,
-                    current_sessions=current_sessions,
-                    goals=goals,
-                    prior_sessions={},
-                    prior_counts={},
-                    matched={},
-                ),
+                rows=rows,
                 limited_threshold=availability.limited_threshold,
                 prior_unavailable_reason="no_registration_anchor",
                 picked_parts=picked_parts,
+                lengths=build_lengths(
+                    rows=rows,
+                    current_sessions=current_sessions,
+                    prior_sessions={},
+                    prior_scope=set(),
+                    prior_enrolled=[],
+                    pairing=None,
+                )
+                if whole_season
+                else None,
             )
 
         dated = await fetch_by_day_enrolled(self.repo, prior_year, expand_person=True)
@@ -611,6 +693,7 @@ class TodayService:
             # #51: the campers in the pick's sessions last year and those folded into them, once each
             headline_prior = count_campers_once(campers.enrolled, with_ag(prior_sessions, [*hosts, *folded]))
 
+        camp_types = [t for t in session_types or DEFAULT_SUMMER_SESSION_TYPES if t in LENGTH_SESSION_TYPES]
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
@@ -621,6 +704,16 @@ class TodayService:
             as_of_date=cutoff.isoformat(),
             headline_prior=headline_prior,
             picked_parts=picked_parts,
+            lengths=build_lengths(
+                rows=rows,
+                current_sessions=current_sessions,
+                prior_sessions=prior_sessions,
+                prior_scope=resolve_scope_ids(prior_sessions, camp_types),
+                prior_enrolled=campers.each_session,
+                pairing=pairing,
+            )
+            if whole_season
+            else None,
         )
 
     async def _anchor(self, year: int) -> date | None:

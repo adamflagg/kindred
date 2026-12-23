@@ -84,6 +84,36 @@ function listed(items: readonly string[]): string {
     : items.join('')
 }
 
+/**
+ * How the lengths make their change: "−10, +24 and −73, plus 2.5 weeks' 58 with no match, make −1". `changes` are the
+ * lengths both seasons ran; a length only one of them ran is a gain or a loss, by its filter name.
+ */
+export function lengthSum({
+  changes,
+  gains,
+  losses,
+  year,
+  total,
+}: {
+  changes: readonly number[]
+  gains: ReadonlyArray<readonly [string, number]>
+  losses: ReadonlyArray<readonly [string, number]>
+  year: number
+  total: number
+}): string {
+  const parts = [
+    listed(changes.map(signed)),
+    ...gains.map(
+      ([length, n]) => `plus ${possessive(lengthPhrase(length))} ${formatCount(n)} with no match`
+    ),
+    ...losses.map(
+      ([length, n]) =>
+        `less ${possessive(lengthPhrase(length))} ${formatCount(n)} that ${String(year)} doesn't run`
+    ),
+  ].filter(Boolean)
+  return `${parts.join(', ')}, make ${signed(total)}`
+}
+
 export interface LengthNote {
   key: string
   text: ReactNode
@@ -120,23 +150,18 @@ export function lengthTotalNotes({
     const total =
       merged.reduce((n, r) => n + r.primaryValue, 0) -
       merged.reduce((n, r) => n + r.compareValue, 0)
-    const parts = [
-      listed(matched.map((r) => signed(r.change))),
-      ...gains.map(
-        (r) =>
-          `plus ${possessive(lengthPhrase(r.name))} ${formatCount(r.primaryValue)} with no match`
-      ),
-      ...losses.map(
-        (r) =>
-          `less ${possessive(lengthPhrase(r.name))} ${formatCount(r.compareValue)} that ${String(year)} doesn't run`
-      ),
-    ].filter(Boolean)
+    const sum = lengthSum({
+      changes: matched.map((r) => r.change),
+      gains: gains.map((r) => [r.name, r.primaryValue]),
+      losses: losses.map((r) => [r.name, r.compareValue]),
+      year,
+      total,
+    })
     notes.push({
       key: 'sum',
       text: (
         <>
-          <span className="text-foreground font-medium">{label}</span>: {parts.join(', ')}, make{' '}
-          {signed(total)}.
+          <span className="text-foreground font-medium">{label}</span>: {sum}.
         </>
       ),
     })

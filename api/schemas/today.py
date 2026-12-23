@@ -40,6 +40,34 @@ class TodayLengthComparison(BaseModel):
     )
 
 
+class TodayLengthRow(BaseModel):
+    """One program length: this year's camp sessions of it beside every one last year ran."""
+
+    length: str = Field(description="The length, as the ``duration`` filter names it")
+    session_cm_ids: list[int] = Field(
+        description="This year's rows of the length, in session order; empty when this year runs none"
+    )
+    prior: int | None = Field(
+        description=(
+            "Last year's enrolled camper-sessions, at the same registration day, in every session of the length, "
+            "all-gender cabins included. None when last year ran none, or there is no same day to read"
+        )
+    )
+    prior_sessions: list[TodayPriorPart] = Field(description="The sessions `prior` adds up, in date order")
+
+
+class TodayLengths(BaseModel):
+    """Session fill's camp sessions again, by program length: a session counts under its own length in its own season."""
+
+    rows: list[TodayLengthRow] = Field(description="Shortest first; every length either season ran")
+    not_offered: list[TodayPriorPart] = Field(
+        description=(
+            "Last year's camp sessions, with campers in them, that no Session fill row compares with. `rows` count "
+            "them and Session fill's total does not"
+        )
+    )
+
+
 class TodaySessionPart(BaseModel):
     """One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program ("")."""
 
@@ -147,6 +175,13 @@ class TodaySessionsResponse(BaseModel):
         description=(
             "With a session length picked: the comparison of the table's total, by length. No row carries a "
             "last-year figure then. None with no length picked, or no same registration day to read"
+        ),
+    )
+    lengths: TodayLengths | None = Field(
+        None,
+        description=(
+            "The camp sessions by program length. None with a session or a length picked, and where the scope has no "
+            "camp session (Quests and teen programs have no length)"
         ),
     )
 

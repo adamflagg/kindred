@@ -1799,6 +1799,8 @@ export type {
   TimeBucket,
   TodayFlagsOut,
   TodayLengthComparison,
+  TodayLengthRow,
+  TodayLengths,
   TodayLineOut,
   TodayNextUpOut,
   TodayPriorPart,

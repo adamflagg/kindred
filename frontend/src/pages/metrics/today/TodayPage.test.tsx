@@ -799,6 +799,132 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
   })
 })
 
+describe('Today › by program length (owner, 2026-12-22)', () => {
+  const [STARTER, TWO] = SESSIONS.rows
+  const WITH_LENGTHS: ApiTodaySessions = {
+    ...SESSIONS,
+    rows: [STARTER!, { ...TWO!, goal: 300 }],
+    lengths: {
+      rows: [
+        {
+          length: '1-week',
+          session_cm_ids: [1000901],
+          prior: 172,
+          prior_sessions: [
+            { name: 'Starter Camp', prior: 104, folded: false },
+            { name: 'Session 2a', prior: 68, folded: false },
+          ],
+        },
+        { length: '2.5-week', session_cm_ids: [1000200], prior: null, prior_sessions: [] },
+        {
+          length: '3-week',
+          session_cm_ids: [],
+          prior: 200,
+          prior_sessions: [{ name: 'Session 2', prior: 200, folded: false }],
+        },
+      ],
+      not_offered: [],
+    },
+  }
+  const show = (data: ApiTodaySessions, path?: string) => {
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q(data) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage(path)
+  }
+  const table = () => screen.getByTestId('today-lengths')
+  const cells = (name: string) =>
+    within(within(table()).getAllByText(name)[0]!.closest('tr')!)
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+
+  it('sits under Session fill with the same columns and no waitlist', () => {
+    show(WITH_LENGTHS, '/analytics/today?fill=goal')
+    expect(within(table()).getByRole('heading')).toHaveTextContent('By program length')
+    expect(table()).toHaveTextContent('3 lengths · the same sessions, grouped by how long they run')
+    expect(
+      within(table())
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent.replace(/2026\d$/, '2026'))
+    ).toEqual(['Length', 'Enrolled', 'Goal', 'Fill', '%', 'vs same day 2026'])
+  })
+
+  it('compares each length with every session of it, naming both sides', () => {
+    show(WITH_LENGTHS, '/analytics/today?fill=goal')
+    const week = cells('1 week')
+    expect(week[0]).toBe('1 weekStarter Camp')
+    expect(week[1]).toBe('109')
+    expect(week[2]).toBe('115')
+    expect(week.at(-1)).toBe('▼ 63 · 1722026: Starter Camp · Session 2a')
+  })
+
+  it('a length only one season ran is no gain and no loss', () => {
+    show(WITH_LENGTHS)
+    expect(cells('2.5 weeks').at(-1)).toBe('no match2026: no 2.5-week program')
+    const gone = cells('3 weeks')
+    expect(gone[0]).toBe('3 weeksno 3-week program')
+    expect(gone[1]).toBe('—')
+    expect(gone.at(-1)).toBe('not run · 2002026: Session 2')
+    expect(table()).not.toHaveTextContent(/NEW|GONE/)
+  })
+
+  it("follows the Fill switch, and its total is Session fill's", async () => {
+    show(WITH_LENGTHS)
+    expect(within(table()).getByRole('columnheader', { name: /Beds/ })).toBeInTheDocument()
+    const total = () => cells('At Camp')
+    expect(total().slice(0, 3)).toEqual(['At Camp', '386', '408'])
+    expect(total().at(-1)).toBe('▲ 14 · 372')
+    await userEvent.click(screen.getByRole('button', { name: 'Budget goal' }))
+    expect(within(table()).getByRole('columnheader', { name: /Goal/ })).toBeInTheDocument()
+    expect(total()[2]).toBe('415')
+  })
+
+  it('one muted line makes the change add up', () => {
+    show(WITH_LENGTHS)
+    expect(within(table()).getByTestId('length-sum')).toHaveTextContent(
+      "At Camp: −63, plus 2.5 weeks' 277 with no match, less 3 weeks' 200 that 2027 doesn't run, make +14."
+    )
+  })
+
+  it('says it counts camp only when the page shows more', () => {
+    show({
+      ...WITH_LENGTHS,
+      rows: [
+        ...WITH_LENGTHS.rows,
+        { ...TWO!, session_cm_id: 1000401, session_name: 'Quest 1', session_type: 'quest' },
+      ],
+    })
+    expect(table()).toHaveTextContent(
+      '3 lengths · camp sessions only, grouped by how long they run'
+    )
+    expect(cells('At Camp')[1]).toBe('386')
+  })
+
+  it('with no comparison it still groups the sessions, and claims no match or loss', () => {
+    show({
+      ...WITH_LENGTHS,
+      prior_basis: null,
+      rows: WITH_LENGTHS.rows.map((r) => ({ ...r, prior: null })),
+      lengths: {
+        rows: WITH_LENGTHS.lengths!.rows.slice(0, 2).map((r) => ({
+          ...r,
+          prior: null,
+          prior_sessions: [],
+        })),
+        not_offered: [],
+      },
+    })
+    expect(cells('1 week')[1]).toBe('109')
+    expect(table()).not.toHaveTextContent(/2026|no match|▲|▼/)
+    expect(within(table()).queryByTestId('length-sum')).toBeNull()
+  })
+
+  it('is not there when the answer has no lengths: a session, a length, Quests or Teens picked', () => {
+    renderPage()
+    expect(screen.queryByTestId('today-lengths')).toBeNull()
+  })
+})
+
 describe('Today › Pace', () => {
   it('draws this year to today against last year at the same registration day', () => {
     renderPage()

@@ -12,7 +12,6 @@
  */
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router'
-import { FillMeter } from '../../../kit/charts/Bars'
 import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
@@ -29,9 +28,8 @@ import {
 } from '../../../kit/reportStyles'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
-import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { foldedLine } from '../../../components/metrics/foldedLine'
-import { Change } from './todayParts'
+import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
 import {
   basisWords,
   priorBasisOf,
@@ -47,27 +45,9 @@ import { keepSeason } from '../../../utils/programUrls'
 
 const LOOK = TABLE_LOOK.reportMid
 
-/** The kit meter (Meter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
-function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; basis: FillBasis }) {
-  const filled = of ? (enrolled / of) * 100 : null
-  return (
-    <FillMeter
-      pct={filled}
-      over={filled !== null && basis === 'plan' && filled > 100 ? filled - 100 : 0}
-      testId="fill-meter"
-    />
-  )
-}
-
-/** The words a split adds under or in place of a comparison: the number cell never wraps, these do. */
-const SPLIT_LINE = `${KIT_SMALL} block font-normal whitespace-normal`
-
 /** The picked session when the table is its cabin groups; null when it lists sessions (a picked split's parts). */
 const cabinsOf = (data: ApiTodaySessions, oneSession: string | null) =>
   data.rows.length > 1 ? null : oneSession
-
-const pct = (enrolled: number, of: number | null) =>
-  of ? `${String(Math.round((enrolled / of) * 100))}%` : '—'
 
 interface Props {
   data: ApiTodaySessions
@@ -179,19 +159,9 @@ export function SessionFillTable({
     priorParts: FillRow['priorParts'],
     line: string | null
   ) => (
-    <>
-      <Change now={now} prior={prior} />
-      {prior != null && (
-        <span className="text-muted-foreground font-normal">
-          {' · '}
-          <FoldedFigure parts={priorParts} year={data.year} priorYear={data.prior_year}>
-            {formatCount(prior)}
-          </FoldedFigure>
-        </span>
-      )}
+    <SameDay now={now} prior={prior} parts={priorParts} data={data} line={line}>
       {isNew && <span className="text-muted-foreground text-xs font-normal"> new this year</span>}
-      {line && <span className={SPLIT_LINE}>{line}</span>}
-    </>
+    </SameDay>
   )
 
   const row = (r: FillRow) => {
@@ -205,20 +175,14 @@ export function SessionFillTable({
           </span>
         </td>
         <td className={TD_NUMBER}>{formatCount(r.enrolled)}</td>
-        {basisCols > 0 &&
-          (gap ? (
-            <td colSpan={basisCols} className={LOOK.tdMuted}>
-              {gap}
-            </td>
-          ) : (
-            <>
-              <td className={TD_NUMBER}>{formatCount(showBeds ? r.beds : r.goal)}</td>
-              <td className={LOOK.td}>
-                <Meter enrolled={r.enrolled} of={showBeds ? r.beds : r.goal} basis={basis} />
-              </td>
-              <td className={TD_NUMBER}>{pct(r.enrolled, showBeds ? r.beds : r.goal)}</td>
-            </>
-          ))}
+        {basisCols > 0 && (
+          <BasisCells
+            enrolled={r.enrolled}
+            of={showBeds ? r.beds : r.goal}
+            basis={basis}
+            gap={gap}
+          />
+        )}
         {hasPills && (
           <td className={LOOK.td}>
             <span className="flex flex-wrap gap-1">
@@ -317,20 +281,20 @@ export function SessionFillTable({
               {oneSession ?? `${String(rows.length)} ${rows.length === 1 ? 'session' : 'sessions'}`}
             </td>
             <td className={TD_NUMBER}>{formatCount(total.enrolled)}</td>
-            {basisCols > 0 &&
-              (totalBasis == null ? (
-                <td colSpan={basisCols} className={LOOK.tdMuted}>
-                  {showBeds ? 'no beds or places set' : 'goal not set yet'}
-                </td>
-              ) : (
-                <>
-                  <td className={TD_NUMBER}>{formatCount(totalBasis)}</td>
-                  <td className={LOOK.td}>
-                    <Meter enrolled={totalEnrolled} of={totalBasis} basis={basis} />
-                  </td>
-                  <td className={TD_NUMBER}>{pct(totalEnrolled, totalBasis)}</td>
-                </>
-              ))}
+            {basisCols > 0 && (
+              <BasisCells
+                enrolled={totalEnrolled}
+                of={totalBasis}
+                basis={basis}
+                gap={
+                  totalBasis == null
+                    ? showBeds
+                      ? 'no beds or places set'
+                      : 'goal not set yet'
+                    : null
+                }
+              />
+            )}
             {hasPills && <td className={LOOK.td} />}
             <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
             <td className={TD_NUMBER}>
