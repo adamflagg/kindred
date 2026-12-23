@@ -2,7 +2,7 @@ import type { TourDefinition } from '../types'
 
 const registrationForecastTour: TourDefinition = {
   id: 'registration-forecast',
-  version: 2,
+  version: 3,
   layers: ['metrics-header'],
   steps: [
     {
@@ -11,7 +11,7 @@ const registrationForecastTour: TourDefinition = {
       popover: {
         title: 'Snapshot Date',
         description:
-          'Select a point-in-time snapshot to see what enrollment looked like on that date. Useful for comparing registration pace.',
+          'Pick a week to see who was enrolled at its end, this year and in the years before. Priority, Early and Open Day 1 count everyone enrolled by the day after that opening, each year at its own opening.',
         side: 'bottom',
         align: 'start',
       },
@@ -21,7 +21,7 @@ const registrationForecastTour: TourDefinition = {
       popover: {
         title: 'Forecast by Session and by Length',
         description:
-          "Goal, enrolled, waitlist and revenue per session, against the budget and the prior years. Each session's prior year is the figure Today shows, and dotted figures show what they add up. All-gender cabins count in their session. Below, At Camp by program length compares with every session of the same length, whatever its name.",
+          "Goal, enrolled, waitlist and revenue per session, against the budget and the prior years. Each session is matched with last year's as on Today, and dotted figures show what they add up. All-gender cabins count in their session. Below, At Camp by program length compares with every session of the same length, whatever its name. New campers and boys come last.",
         side: 'top',
         align: 'start',
       },
