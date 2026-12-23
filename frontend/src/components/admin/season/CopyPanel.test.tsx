@@ -664,6 +664,18 @@ describe("last year's fees, once ticked", () => {
     await waitFor(() => expect(pricePuts()[0]?.map((p) => p.cm_id)).toEqual([1001, 1002, 4001]))
   })
 
+  it('names a half-filled fee even when there is no other fee to tick', async () => {
+    backend.sessions = [...SESSIONS, ...bothYears(4002, 'Family Weekend 2', 'family')]
+    facts({ previous: [factsPrice(4002, null, rates(450, null))] })
+    await open()
+    await copyButton()
+    expect(tick(FEES)).toBeDisabled()
+    expect(screen.getByText('none to copy')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Family Weekend 2: last year had a fee but no infant fee/)
+    ).toBeVisible()
+  })
+
   it("a copied weekend's fee also goes to its Adult Reg, which is not counted", async () => {
     const reg = { parent_id: 4001 }
     backend.sessions = [

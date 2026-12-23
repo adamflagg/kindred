@@ -179,6 +179,10 @@ describe('pairAdultRegs', () => {
   })
 })
 
+const EARLY = {
+  records: [{ id: 'e', config_key: 'early_reg_date', value: '2026-10-26' }],
+  deadline: null,
+}
 describe('edits lie over the stored values', () => {
   it('an edit equal to the stored value is no change', () => {
     const rows = rowsOf([price(1002, { price: 4000 })])
@@ -186,6 +190,24 @@ describe('edits lie over the stored values', () => {
     expect(changeCount(rows, edited, STORED)).toBeGreaterThan(0)
     const sameAgain = type(rows, {}, 'session_1002', 'participant_goal', null)
     expect(changeCount(rows, sameAgain, STORED)).toBe(0)
+  })
+
+  it('a box put back to its stored value forgets its edit, so a value that lands later shows', () => {
+    const goal = (participant_goal: number) => [
+      { id: 'g', config_key: 'session_1002', value: { participant_goal } },
+    ]
+    let edits = type(rowsOf(), {}, 'session_1002', 'participant_goal', 90)
+    edits = type(rowsOf(), edits, 'session_1002', 'participant_goal', null)
+    edits = type(rowsOf(), edits, 'session_1002', 'price', 4000)
+    edits = type(rowsOf(), edits, 'session_1002', 'price', null)
+    // A Copy, or another person, then sets both.
+    const after = rowsOf([price(1002, { price: 3800 })], false, goal(80))
+    expect(row(shownRows(after, edits), 'session_1002').values).toMatchObject({
+      participant_goal: 80,
+      price: 3800,
+    })
+    expect(changeCount(after, edits, STORED)).toBe(0)
+    expect(setSeasonValue({}, 'early_reg_date', '2026-10-26', EARLY)).toEqual({})
   })
 
   it('keeps an edit when the stored values are read again', () => {
@@ -354,6 +376,14 @@ describe('priceWrites', () => {
     expect(writes(none, {})).toEqual([[4101, 450, null, null]])
   })
 
+  // The server refuses cents, and one refused fee refuses the whole PUT: a repair nobody asked for must not stop a save.
+  it('leaves a repair out when the stored fee has cents', () => {
+    expect(writes(rowsOf([price(4001, rates(480.5, 75))]), {})).toEqual([])
+    const scit = rowsOf([price(5001, { price: 1500.5 }), price(5002, { price: 1600 })])
+    expect(row(scit, 'type_scit').feesDiffer).toBe(true)
+    expect(writes(scit, {})).toEqual([])
+  })
+
   it('never wipes an Adult Reg fee because its weekend has none, and says it differs', () => {
     const rows = rowsOf([price(4101, { price: 300 })])
     expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toBe('Adult Reg $300')
@@ -408,17 +438,17 @@ describe('the season line (dates, deadline, limited at)', () => {
     expect(seasonValue('priority_reg_date', {}, stored)).toBe('2026-10-19')
     expect(seasonValue('aid_deadline', {}, stored)).toBe('2027-02-01')
     expect(seasonValue('limited_threshold', {}, stored)).toBe(80)
-    const edits = setSeasonValue({}, 'limited_threshold', 85)
+    const edits = setSeasonValue({}, 'limited_threshold', 85, stored)
     expect(seasonValue('limited_threshold', edits, stored)).toBe(85)
     expect(changeCount([], edits, stored)).toBe(1)
-    expect(changeCount([], setSeasonValue({}, 'limited_threshold', 80), stored)).toBe(0)
+    expect(changeCount([], setSeasonValue({}, 'limited_threshold', 80, stored), stored)).toBe(0)
   })
 
   it('an emptied date or threshold is never a change: there is no Clear', () => {
     const stored = { records: [record('priority_reg_date', '2026-10-19')], deadline: '2027-02-01' }
-    let edits = setSeasonValue({}, 'priority_reg_date', '')
-    edits = setSeasonValue(edits, 'aid_deadline', '')
-    edits = setSeasonValue(edits, 'limited_threshold', null)
+    let edits = setSeasonValue({}, 'priority_reg_date', '', stored)
+    edits = setSeasonValue(edits, 'aid_deadline', '', stored)
+    edits = setSeasonValue(edits, 'limited_threshold', null, stored)
     expect(changeCount([], edits, stored)).toBe(0)
   })
 })
@@ -440,7 +470,7 @@ describe('buildWrites', () => {
     let edits = type(rows, {}, 'session_1001', 'max_grade', 5)
     edits = type(rows, edits, 'session_1001', 'participant_goal', 66)
     edits = type(rows, edits, 'type_scit', 'participant_goal', 30)
-    edits = setSeasonValue(edits, 'early_reg_date', '2026-10-26')
+    edits = setSeasonValue(edits, 'early_reg_date', '2026-10-26', STORED)
     const w = buildWrites({
       rows,
       edits,

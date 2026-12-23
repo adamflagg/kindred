@@ -48,7 +48,10 @@ function caption(group: CopyGroup, preview: PopulatePreview, lastYear: number): 
       goals: preview.budgetItems,
       fees: preview.priceItems,
     }[group].length + threshold
-  if (all === 0) return `nothing in ${String(lastYear)}`
+  if (all === 0)
+    return group === 'fees' && preview.priceSkipped.length > 0
+      ? 'none to copy'
+      : `nothing in ${String(lastYear)}`
   if (blank === 0) return 'already set'
   const limited = group === 'grades' && preview.threshold?.existingValue === null
   const words = {
@@ -170,7 +173,8 @@ export function CopyPanel({
           Not matched to a {lastYear} session: {unmatchedSessionNames.join(', ')}
         </p>
       )}
-      {groups.has('fees') && preview.priceSkipped.length > 0 && (
+      {/* Shown with the fees ticked, or when there is none to tick. */}
+      {(groups.has('fees') || counts.fees === 0) && preview.priceSkipped.length > 0 && (
         <div className={`${KIT_AMBER_NOTE} mt-1`}>
           Not copied, set these fees yourself:
           <ul className={`${KIT_SMALL} ml-5 list-disc`}>

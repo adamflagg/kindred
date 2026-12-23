@@ -144,6 +144,8 @@ export interface EditCell {
   value: number | string | null
   /** The row whose typed fee filled this box. */
   filledFrom?: string
+  /** A blank fee staff blanked again: no fill touches it, and a fee stored later (a Copy, another person) shows. */
+  keptBlank?: boolean
 }
 /** Keyed `<row key>.<field>`, or by the season field. */
 export type SeasonEdits = Readonly<Record<string, EditCell>>
@@ -390,8 +392,13 @@ export function applyEdit(
   const fee = isFeeField(field)
   // A fee of 0 is no fee (blank = 0 ruling): it reads as blank, as the server stores it. A goal of 0 is a goal.
   const typed = fee && value === 0 ? null : value
-  const next: Record<string, EditCell> = { ...edits, [cellKey(rowKey, field)]: { value: typed } }
   const source = rows.find((r) => r.key === rowKey)
+  const next: Record<string, EditCell> = { ...edits, [cellKey(rowKey, field)]: { value: typed } }
+  // Back to what is stored is no edit: left in place, it would hide, and undo, a value stored later.
+  if (source?.stored[field] === typed) {
+    if (fee && typed === null) next[cellKey(rowKey, field)] = { value: null, keptBlank: true }
+    else Reflect.deleteProperty(next, cellKey(rowKey, field))
+  }
   if (!fee || source === undefined || source.length === null || !takesAFee(source)) return next
 
   // A weekend takes both rates or neither, so a fee typed beside a rate already there brings that rate with it.
@@ -419,8 +426,12 @@ export function applyEdit(
 export const setSeasonValue = (
   edits: SeasonEdits,
   field: SeasonField,
-  value: number | string | null
-): SeasonEdits => ({ ...edits, [field]: { value } })
+  value: number | string | null,
+  stored: StoredSeason
+): SeasonEdits =>
+  value === storedSeasonValue(field, stored)
+    ? Object.fromEntries(Object.entries(edits).filter(([key]) => key !== field))
+    : { ...edits, [field]: { value } }
 
 /** Forget the cells named, except any changed since `saved` was taken: typing during a save survives it. */
 export function dropCells(
@@ -502,9 +513,10 @@ export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownR
       if (cell === undefined || row.readOnly !== null) continue
       if (isFeeField(field)) {
         if (!takesAFee(row)) continue
+        // A stored fee that arrived under a filled or kept-blank box (a Copy, another person) wins.
+        if (row.stored[field] !== null && (cell.filledFrom !== undefined || cell.keptBlank))
+          continue
         if (cell.filledFrom !== undefined) {
-          // A stored fee that arrived under a filled box (a Copy, another person) wins over the guess.
-          if (row.stored[field] !== null) continue
           filledFrom[field] = byKey.get(cell.filledFrom)?.name ?? ''
         }
       }
@@ -551,7 +563,8 @@ export function foldNames(rows: readonly SetupRow[]): string {
 /**
  * The fees to write, one entry per session, for one PUT. Besides the edited rows it carries two repairs that need no
  * typing, because the card shows them as marks: sessions behind one box that hold different fees, and an Adult Reg
- * that does not hold its weekend's. Neither ever writes a blank over a stored fee.
+ * that does not hold its weekend's. Neither ever writes a blank over a stored fee, nor a stored fee the server would
+ * refuse (one with cents), which would refuse the whole PUT over something nobody typed.
  */
 export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
   return shown.flatMap((row) => {
@@ -564,7 +577,7 @@ export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
       const held = row.memberPrices[i] ?? null
       // A locked season takes a first fee and no change to a set one.
       return (
-        row.feesDiffer && price !== null && held !== price && !(row.feesLocked && held !== null)
+        row.feesDiffer && isWholeFee(price) && held !== price && !(row.feesLocked && held !== null)
       )
     })
     const weekendEdited = family_rate_standard !== row.stored.family_rate_standard
@@ -572,7 +585,7 @@ export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
       (a) =>
         a.writable &&
         a.price !== family_rate_standard &&
-        (weekendEdited || family_rate_standard !== null)
+        (weekendEdited || isWholeFee(family_rate_standard))
     )
     return [
       ...members.map((cm_id) => ({ cm_id, price, family_rate_standard, family_rate_infant })),

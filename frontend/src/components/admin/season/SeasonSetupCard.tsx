@@ -130,7 +130,7 @@ export function SeasonSetupCard() {
         value={String(seasonValue(field, edits, stored) ?? '')}
         onChange={(e) => {
           const { value } = e.target
-          setEdits((held) => setSeasonValue(held, field, value))
+          setEdits((held) => setSeasonValue(held, field, value, stored))
         }}
         // A date box reads '' when emptied or half typed, and there is no Clear: leaving it brings the stored date back.
         onBlur={(e) => {
@@ -160,7 +160,7 @@ export function SeasonSetupCard() {
             label="Limited at"
             value={typeof limitedAt === 'number' ? limitedAt : null}
             onChange={(value) => {
-              setEdits((held) => setSeasonValue(held, 'limited_threshold', value))
+              setEdits((held) => setSeasonValue(held, 'limited_threshold', value, stored))
             }}
             onBlur={() => {
               if (limitedAt === null)
