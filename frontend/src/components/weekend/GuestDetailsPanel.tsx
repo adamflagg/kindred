@@ -17,7 +17,7 @@ import { KIT_LINK_NAME } from '../../kit/tokens'
 import { useSlideInClose } from '../../kit/useSlideInClose'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
-import { formatGenderFull } from '../../utils/genderUtils'
+import { formatGenderFull, normalizeGender } from '../../utils/genderUtils'
 import { EMPTY_JOURNEY_COUNTS, journeyCountLabel } from '../../utils/journeyCountLabel'
 import { journeyRowsFromHistory } from '../camper/journeyRowModel'
 import { CampJourneySection, PersonPanelFooter, PersonPanelHead } from '../camper/PersonPanelParts'
@@ -171,8 +171,9 @@ export function GuestDetailsPanel({
   const gender = person?.gender ?? ''
   const homeCity = person?.home_city ?? ''
   const facts = [
-    // Blank stays blank: `formatGenderFull` would call it Non-Binary.
-    gender === '' ? '' : formatGenderFull(gender),
+    // Only an answer: `formatGenderFull` calls a blank, and the "Other" the sync stores for CampMinder's
+    // "Undefined", Non-Binary.
+    gender === normalizeGender(gender) ? formatGenderFull(gender) : '',
     person?.pronouns ?? '',
     guestAge(party) ?? '',
   ].filter((fact) => fact !== '')
@@ -211,9 +212,10 @@ export function GuestDetailsPanel({
     >
       <div className="flex h-full flex-col">
         <PersonPanelHead
-          first={firstName === '' ? party.display_name : firstName}
-          preferred={person?.preferred_name}
-          last={person?.last_name}
+          {...(firstName === ''
+            ? // `display_name` is the whole name already.
+              { first: party.display_name, preferred: undefined, last: undefined }
+            : { first: firstName, preferred: person?.preferred_name, last: person?.last_name })}
           gender={gender}
           facts={facts}
           genderIdentity={person?.gender_identity ?? ''}

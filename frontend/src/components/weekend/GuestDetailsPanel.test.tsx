@@ -187,6 +187,23 @@ describe('GuestDetailsPanel — header', () => {
     expect(panel()).not.toHaveTextContent('•')
   })
 
+  // The sync stores CampMinder's "Undefined" as Other: no answer, not a gender identity.
+  it('does not call a guest CampMinder has no gender for Non-Binary', () => {
+    show({ party: guest({ guest: identity({ gender: 'Other', pronouns: 'She/Her' }) }) })
+    expect(panel()).not.toHaveTextContent('Non-Binary')
+    expect(screen.getByText('She/Her').parentElement).toHaveTextContent(/^She\/Her•41$/)
+  })
+
+  it('prints the name once for a guest with no legal first name on file', () => {
+    show({
+      party: guest({
+        display_name: 'Pri Greenhalgh',
+        guest: identity({ first_name: '', preferred_name: 'Pri' }),
+      }),
+    })
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^Pri Greenhalgh$/)
+  })
+
   it('has no Party or Placement section', () => {
     show()
     expect(screen.queryByText('Placement')).toBeNull()
