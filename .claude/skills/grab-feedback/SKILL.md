@@ -100,7 +100,7 @@ Strip the following from the body:
 - `**Reported by:**` line (name + email)
 - `**Environment:**` block (browser UA, viewport, app version)
 - Any organization/company-specific names — replace with `{org_name}` or similar placeholder
-- Any real person names — replace with fictional equivalents (Emma Johnson set per CLAUDE.md)
+- Any real person names — replace with fictional people from `tests/fixtures/fictional_people.json` (see `tests/CLAUDE.md`)
 - Any real session IDs, school names, real CampMinder person/household ids, or other PII
 
 ### ★ Quote the ask verbatim, then add your analysis BENEATH it
