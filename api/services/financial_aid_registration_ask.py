@@ -25,11 +25,12 @@ session and the main session it sits under (`parent_cm_id`) count as one registr
     open: the guess always falls toward ambiguous, never toward a request.
   - otherwise each history row H with an ask above $0 and a time that parses is matched by date over ALL their
     enrolled registrations in those buckets, held or not, filed or not (an ask typed the day of an unfiled registration
-    may have been for it, so which one it was for is still a guess): S(H) is those H was typed at. An ask counts from the
-    day its registration was SUBMITTED, in West Coast days (owner 2026-12-22, "keep the [time] it was submitted/applied",
-    "pacific"), so that is a registration whose day (`effective_date`) is within one day of H's Pacific day, or that sat
-    half-finished when H was typed (first seen no later than an hour after H, submitted on H's day or later), or whose
-    status date (`enrollment_date`) is within 24 hours of H. One registration:
+    may have been for it, so which one it was for is still a guess): S(H) is those H was typed at. An ask counts from
+    the day its registration was SUBMITTED, in West Coast days (owner 2026-12-22, "keep the [time] it was
+    submitted/applied", "pacific"), so that is a registration whose day (`effective_date`) is within one day of H's
+    Pacific day, or that sat half-finished when H was typed (first seen no later than an hour after H, submitted on a
+    later day) with H still the amount when it was submitted, or whose status date (`enrollment_date`) is within 24
+    hours of H. One registration:
     H is ATTRIBUTED to it (of several rows, the latest wins). Two or more: H is AMBIGUOUS for every one. None: H belongs
     to no registration of those kinds.
 The rule still never attributes one bucket's money to another (IN-BUCKETS, owner 2026-10-28).
@@ -173,7 +174,8 @@ class RegistrationAskResult:
 
 def parse_instant(text: Any) -> datetime | None:
     """A time as CampMinder or PocketBase writes it ("2027-10-01T17:02:11.000+00:00", "2027-10-01 17:02:11.000Z",
-    "2027-10-01"), in UTC; a naive one is UTC. None when blank or unparseable: such a row is never matched."""
+    "2027-10-01"), in UTC; a naive one is UTC. None when blank, unparseable or CampMinder's empty date (year 1, which
+    has no Pacific day): such a row is never matched."""
     if isinstance(text, datetime):
         at = text
     else:
@@ -184,7 +186,12 @@ def parse_instant(text: Any) -> datetime | None:
             at = datetime.fromisoformat(value)
         except ValueError:
             return None
-    return at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)
+    try:
+        at = at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)
+        at.astimezone(CAMP_TZ)
+    except OverflowError:
+        return None
+    return at
 
 
 def _day(text: str) -> date | None:
@@ -339,11 +346,14 @@ def _submitted_later(ask_at: datetime, row: AttendeeDates) -> date | None:
     return submitted if _pacific_day(ask_at) < submitted else None
 
 
-def _matches(ask_at: datetime, row: AttendeeDates) -> bool:
+def _matches(ask_at: datetime, row: AttendeeDates, entered: Iterable[datetime] = ()) -> bool:
+    """Whether the ask was typed at this registration. `entered`: when each of the camper's amounts, $0 included, was
+    entered. One replaced by the day a half-finished registration was submitted was not submitted with it."""
     registered = _day(row.effective_date)
     if registered is not None and abs(_pacific_day(ask_at) - registered) <= _DAY_WINDOW:
         return True
-    if _submitted_later(ask_at, row) is not None:
+    submitted = _submitted_later(ask_at, row)
+    if submitted is not None and not any(ask_at < at and _pacific_day(at) <= submitted for at in entered):
         return True
     status_at = parse_instant(row.enrollment_date)
     return status_at is not None and abs(ask_at - status_at) <= _STATUS_WINDOW
@@ -420,9 +430,13 @@ def registration_ask_additions(
     taken_family = {(a.household_cm_id, a.session_cm_id) for a in additions if a.person_cm_id == 0}
 
     asks: dict[int, list[_Ask]] = defaultdict(list)
+    entered: dict[int, list[datetime]] = defaultdict(list)
     for row in history:
         at = parse_instant(row.source_changed_at)
-        if row.person_cm_id > 0 and row.amount > 0 and at is not None:
+        if row.person_cm_id <= 0 or at is None:
+            continue
+        entered[row.person_cm_id].append(at)
+        if row.amount > 0:
             asks[row.person_cm_id].append(_Ask(at, (row.created, row.observed_at), float(row.amount)))
     # Ruling 2 (OD-19): only an ENROLLED registration counts. "If they aren't enrolled, they can't fill out the actual
     # aid form, only the indicator they may ask for aid."
@@ -480,7 +494,9 @@ def registration_ask_additions(
             for found in asks[person]:
                 # Matched over EVERY enrolled registration, held or not (conservative: a held one the same day still
                 # leaves which registration the ask was for a guess).
-                matched = _registrations({r.session_cm_id for r in rows if _matches(found.at, r)}, by_id)
+                matched = _registrations(
+                    {r.session_cm_id for r in rows if _matches(found.at, r, entered[person])}, by_id
+                )
                 if len(matched) > 1:
                     unclear.update(sid for unit in matched.values() for sid in unit)
                     continue
@@ -500,12 +516,13 @@ def registration_ask_additions(
                 continue
             predates = False
             if chosen is None and sid not in unclear:
-                registered = min(
-                    (d for d in (_day(r.effective_date) for r in rows if r.session_cm_id == sid) if d is not None),
-                    default=None,
-                )
+                here = [r for r in rows if r.session_cm_id == sid]
+                registered = min((d for r in here if (d := _day(r.effective_date)) is not None), default=None)
+                # One typed on this registration while it sat half-finished, then replaced, was not for another session.
                 predates = registered is not None and all(
-                    _pacific_day(a.at) < registered - _DAY_WINDOW for a in asks[person]
+                    _pacific_day(a.at) < registered - _DAY_WINDOW
+                    and not any(_submitted_later(a.at, r) is not None for r in here)
+                    for a in asks[person]
                 )
             if program == PROGRAM_FAMILY_CAMP:
                 outcome = families[(household, sid)]
@@ -672,7 +689,11 @@ def _camper_change(
         return _matches(found.at, r) if r.status_id == ENROLLED else _matches(found.at, replace(r, enrollment_date=""))
 
     def elsewhere(found: _Ask) -> bool:
-        return any(typed_at(found, r) for r in others) and not any(typed_at(found, r) for r in own)
+        # Another registration's day alone: an amount typed while it sat half-finished may still be a change to this
+        # request. A change is only shown, so a doubt shows it.
+        return any(typed_at(found, replace(r, first_seen="")) for r in others) and not any(
+            typed_at(found, r) for r in own
+        )
 
     mine = sorted((a for a in asks if not elsewhere(a)), key=lambda a: a.rank)
     if not mine or round(mine[-1].amount, 2) == frozen or (not held and mine[-1].amount <= 0):
