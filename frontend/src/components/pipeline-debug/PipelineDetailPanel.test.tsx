@@ -57,11 +57,11 @@ const trace = {
   phase3_disambiguation: [phase3(''), phase3('Liam Garcia'), phase3('')],
 } as unknown as TraceData
 
-const show = (selectedStage: PipelineStage) =>
+const show = (selectedStage: PipelineStage, traceData: TraceData = trace) =>
   render(
     <PipelineDetailPanel
       selectedStage={selectedStage}
-      traceData={trace}
+      traceData={traceData}
       activeIntentIndex={0}
       onTabChange={vi.fn()}
       onRerunPhase={vi.fn()}
@@ -83,4 +83,45 @@ describe('the request tabs of a trace', () => {
       expect(screen.queryByText('unnamed')).toBeNull()
     }
   )
+
+  const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent)
+
+  it('never borrows a name when a filter dropped a request between the phases', () => {
+    show('phase2_resolve', {
+      ...trace,
+      phase2_resolution: [phase2(''), phase2('')],
+    } as unknown as TraceData)
+    expect(tabNames()).toEqual(['unnamed 1', 'unnamed 2'])
+  })
+
+  it('never borrows a name when the recorded names show the order changed', () => {
+    show('phase2_resolve', {
+      ...trace,
+      phase2_resolution: [phase2('Liam Garcia'), phase2(''), phase2('')],
+    } as unknown as TraceData)
+    expect(tabNames()).toEqual(['Liam Garcia', 'unnamed 2', 'unnamed 3'])
+  })
+
+  it('names the kind on the tab only: the panel still says no name was recorded', () => {
+    render(
+      <PipelineDetailPanel
+        selectedStage="phase2_resolve"
+        traceData={trace}
+        activeIntentIndex={2}
+        onTabChange={vi.fn()}
+        onRerunPhase={vi.fn()}
+        onRunFromHere={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('tab', { name: 'Age preference' })).toBeInTheDocument()
+    expect(screen.getByText('unnamed')).toBeInTheDocument()
+  })
+
+  it('reads a trace whose phase 1 was never recorded', () => {
+    show('phase2_resolve', {
+      ...trace,
+      phase1_parse: { parsed_intents: [] },
+    } as unknown as TraceData)
+    expect(tabNames()).toEqual(['unnamed 1', 'Liam Garcia', 'unnamed 3'])
+  })
 })

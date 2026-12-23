@@ -20,17 +20,26 @@ import { DedupDetail } from './panels/DedupDetail'
 import { Card } from '../../kit/CardSurface'
 
 /**
- * Some match methods record no name in phases 2 and 3, so each request takes the name phase 1 read from the text.
- * A request that names nobody (an age preference) is called by its kind.
+ * Traces saved before 2026-12-22 can miss a name in phases 2 and 3; the name is in phase 1, but the filters between
+ * them drop and reorder requests. So a name is borrowed only when both lists hold the same number of requests and
+ * every name that was recorded sits at its phase 1 position. Otherwise the tab says "unnamed", never a wrong name.
+ * A request that names nobody (an age preference) is called by its kind, on its tab alone.
  */
-function withNames<T extends { target_name: string }>(items: T[], traceData: TraceData): T[] {
+function withNames<T extends { target_name: string }>(
+  items: T[],
+  traceData: TraceData
+): Array<T & { tab_label?: string }> {
+  const parsed = traceData.phase1_parse.parsed_intents
+  const linedUp =
+    parsed.length === items.length &&
+    items.every((item, idx) => !item.target_name || item.target_name === parsed[idx]?.target_name)
+  if (!linedUp) return items
   return items.map((item, idx) => {
-    if (item.target_name) return item
-    const parsed = traceData.phase1_parse.parsed_intents[idx]
-    if (!parsed) return item
-    if (parsed.target_name) return { ...item, target_name: parsed.target_name }
-    const kind = parsed.request_type.replace(/_/g, ' ').toLowerCase()
-    return { ...item, target_name: kind.charAt(0).toUpperCase() + kind.slice(1) }
+    const intent = parsed[idx]
+    if (item.target_name || !intent) return item
+    if (intent.target_name) return { ...item, target_name: intent.target_name }
+    const kind = intent.request_type.replace(/_/g, ' ').toLowerCase()
+    return { ...item, tab_label: kind.charAt(0).toUpperCase() + kind.slice(1) }
   })
 }
 

@@ -7,13 +7,13 @@
 
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 
-interface IntentTabsProps<T extends { target_name: string }> {
+interface IntentTabsProps<T extends { target_name: string; tab_label?: string }> {
   items: T[]
   activeTab: number
   onTabChange: (idx: number) => void
 }
 
-export function IntentTabs<T extends { target_name: string }>({
+export function IntentTabs<T extends { target_name: string; tab_label?: string }>({
   items,
   activeTab,
   onTabChange,
@@ -26,7 +26,7 @@ export function IntentTabs<T extends { target_name: string }>({
       <div className={PAGE_TAB_BAR['rule-row']}>
         {items.map((item, idx) => {
           // A trace can record no name; the panels say "unnamed", and the number tells two such tabs apart.
-          const label = item.target_name || `unnamed ${String(idx + 1)}`
+          const label = (item.tab_label ?? item.target_name) || `unnamed ${String(idx + 1)}`
           return (
             <PageTab
               key={idx}

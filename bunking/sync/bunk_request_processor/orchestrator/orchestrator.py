@@ -155,6 +155,19 @@ def generate_unresolved_person_id(name_text: str) -> int:
     return unresolved_id
 
 
+def _traced_target_name(parse_result: ParseResult, intent_idx: int, resolution: ResolutionResult) -> str:
+    """The name a phase 2 or 3 trace records for one request.
+
+    Several match methods return no target_name. The validation filters drop and reorder requests after phase 1 is
+    recorded, so the name is taken here, from the list the phase ran on, and never matched up by position later.
+    """
+    if resolution.target_name:
+        return resolution.target_name
+    if intent_idx < len(parse_result.parsed_requests):
+        return parse_result.parsed_requests[intent_idx].target_name or ""
+    return ""
+
+
 def _phase3_reasoning_text(p3_reasoning: Any) -> str | None:
     """The model's own words for one Phase 3 name: its top pick's reason, or why nothing matched."""
     if not isinstance(p3_reasoning, dict):
@@ -1243,7 +1256,7 @@ class RequestOrchestrator:
                         key=trace_key,
                         intent_idx=intent_idx,
                         intent_trace=Phase2IntentTrace(
-                            target_name=rr.target_name or "",
+                            target_name=_traced_target_name(pr, intent_idx, rr),
                             all_candidates=candidates_trace,
                             pipeline_strategies_tried=list(rr_meta.get("pipeline_strategies_tried", [])),
                             staff_filtered=rr.method == "staff_filtered",
@@ -1409,7 +1422,7 @@ class RequestOrchestrator:
                         key=trace_key,
                         intent_idx=intent_idx,
                         intent_trace=Phase3IntentTrace(
-                            target_name=rr.target_name or "",
+                            target_name=_traced_target_name(pr, intent_idx, rr),
                             ran=ran_phase3,
                             candidates_sent=candidates_sent,
                             ai_reasoning=ai_reasoning,
