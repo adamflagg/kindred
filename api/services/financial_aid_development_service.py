@@ -1308,10 +1308,10 @@ def _stored_in_no_group(figures: Sequence[ReportedFigure], metric: str, groups: 
     program). None when either is not stored, or when the groups add up to more than the season: a mistake in the
     stored figures, never a negative line."""
     season = _typed_value(figures, metric, "")
-    stored = [v for g in groups if (v := _typed_value(figures, metric, g.key)) is not None]
-    if season is None or not stored:
+    # Any group's figure, shown or not, says the season's split is known; only the shown ones come out of the total.
+    if season is None or not any(f.metric == metric and f.pool for f in figures):
         return None
-    rest = season - sum(stored, ZERO)
+    rest = season - sum((v for g in groups if (v := _typed_value(figures, metric, g.key)) is not None), ZERO)
     return rest if rest >= 0 else None
 
 

@@ -285,6 +285,14 @@ async def test_a_stored_total_of_a_group_this_report_does_not_have_is_money_in_n
     assert _first(out, "not_in_group_amount", None) == 350.0
 
 
+async def test_when_every_stored_group_is_one_the_report_dropped_the_whole_season_is_money_in_no_group() -> None:
+    """Pool figures are stored, so the split is known: none of it is in a group shown here."""
+    retired = (STORED[0], ("total_awards", "retired_pool", 9000), STORED[3], ("awards", "retired_pool", 6))
+    out = await _past(stored=retired)
+    assert _first(out, "not_in_group_amount", None) == 9150.0
+    assert _first(out, "not_in_group_awards", None) == 6.0
+
+
 # --- how a past session finds its group, and which seasons there are ---------------------------------------------------
 
 
