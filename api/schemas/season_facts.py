@@ -44,7 +44,7 @@ class SessionPricesIn(BaseModel):
 class SeasonFactsOut(BaseModel):
     year: int
     application_deadline: date | None
-    # True once the season's Round 1 has posted: the deadline is refused from then on.
+    # True once the camp's own Round 1 has posted (never for a grant's match alone): the deadline is refused from then on.
     locked: bool
     # Every camp_sessions row of the year, retired ones included, by cm_id.
     prices: list[SessionPriceOut]
