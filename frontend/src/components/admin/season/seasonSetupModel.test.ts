@@ -236,6 +236,16 @@ describe('fees by length', () => {
     expect(row(shown, 'session_4003').values.family_rate_standard).toBeNull() // two nights
   })
 
+  it('changing one stored rate fills a blank weekend with both, never half a pair', () => {
+    const rows = rowsOf([price(4001, rates(450, 70))])
+    const shown = row(
+      shownRows(rows, type(rows, {}, 'session_4001', 'family_rate_standard', 500)),
+      'session_4002'
+    )
+    expect(shown.values).toMatchObject({ family_rate_standard: 500, family_rate_infant: 70 })
+    expect(shown.problem).toBeNull()
+  })
+
   it('follows the source as it is typed, and clearing the source clears it', () => {
     const rows = rowsOf()
     let edits = type(rows, {}, 'session_1002', 'price', 4)
@@ -320,7 +330,11 @@ describe('priceWrites', () => {
   })
 
   it('a weekend writes its fee to its Adult Reg as a price, the infant fee to nobody else', () => {
-    const rows = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 450 })])
+    const rows = rowsOf([
+      price(4001, rates(450, 70)),
+      price(4101, { price: 450 }),
+      price(4002, rates(450, 70)),
+    ])
     expect(writes(rows, type(rows, {}, 'session_4001', 'family_rate_standard', 500))).toEqual([
       [4001, null, 500, 70],
       [4101, 500, null, null],
