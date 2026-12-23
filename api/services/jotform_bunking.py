@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, NamedTuple
@@ -83,6 +83,12 @@ camp cabin room tent
 too also only again together thanks thank maybe possibly possible etc
 """
 _NOT_A_NAME = _PROSE_WORDS | frozenset(_PLAIN_WORDS.split())
+# Second halves of a double first name: "Emma and Olivia Grace" may name no
+# surname at all. A real surname among these is left alone too.
+_SECOND_FIRST_NAMES = frozenset(
+    {"ann", "anne", "belle", "beth", "claire", "ellen", "faith", "grace", "hope", "jane", "jean", "jo", "kate"}
+    | {"leigh", "lou", "louise", "lynn", "lynne", "mae", "marie", "may", "paul", "rose", "sue"}
+)
 _NOT_SURE = re.compile(r"not sure", re.IGNORECASE)
 
 _COMING_PATTERNS: tuple[tuple[ComingWithToken, re.Pattern[str]], ...] = (
@@ -115,13 +121,16 @@ class _Item(NamedTuple):
 def _shared_surname(chunk: str) -> str:
     """The surname of "Emma and Olivia Johnson", or "" when it is not clearly
     shared. A wrong guess invents a person, so anything else is left alone: an
-    initial, a word that is not a name, or capitals that do not match."""
+    initial, a double first name, a word that is not a name, or capitals that
+    do not match."""
     match = _SHARED_SURNAME.fullmatch(chunk.strip())
     if match is None:
         return ""
     words = match.groups()
     surname = words[2]
-    if len(surname) < 2 or len({word[0].isupper() for word in words}) > 1:
+    if len(surname) < 2 or fold(surname) in _SECOND_FIRST_NAMES:
+        return ""
+    if len({word[0].isupper() for word in words}) > 1:
         return ""
     return "" if any(fold(word) in _NOT_A_NAME for word in words) else surname
 
@@ -172,6 +181,16 @@ def _similarity(a: str, b: str) -> float:
     return float(JaroWinkler.similarity(fold(a), fold(b)))
 
 
+def _respelling_score(old: str, new: str, shared: Collection[str]) -> float:
+    """How alike two items are. Where either took its surname from its
+    neighbour (`shared`), the first names must be alike on their own: a surname
+    the guest typed once must not make Emma and Emily one person."""
+    score = _similarity(old, new)
+    if old in shared or new in shared:
+        score = min(score, _similarity(old.rsplit(maxsplit=1)[0], new.rsplit(maxsplit=1)[0]))
+    return score
+
+
 def _moved_words(old: str, new: str) -> str:
     """Only the words that changed ("Johnston"), when the word counts match and
     some words did not move; the whole old name otherwise."""
@@ -183,9 +202,12 @@ def _moved_words(old: str, new: str) -> str:
     return old
 
 
-def diff_items(before: Sequence[str], after: Sequence[str]) -> list[BunkingRequestChangeItem]:
+def diff_items(
+    before: Sequence[str], after: Sequence[str], shared: Collection[str] = ()
+) -> list[BunkingRequestChangeItem]:
     """`after` in its own order, each item keep/add/respell, with every dropped
-    `before` item re-inserted after its nearest surviving predecessor."""
+    `before` item re-inserted after its nearest surviving predecessor. `shared`
+    names the items given a neighbour's surname (`_respelling_score`)."""
     before_keys = {fold(n) for n in before}
     after_keys = {fold(n) for n in after}
     removed = [n for n in before if fold(n) not in after_keys]
@@ -195,9 +217,9 @@ def diff_items(before: Sequence[str], after: Sequence[str]) -> list[BunkingReque
     for gone in list(removed):
         if not added:
             break
-        best, best_score = added[0], _similarity(gone, added[0])
+        best, best_score = added[0], _respelling_score(gone, added[0], shared)
         for candidate in added[1:]:
-            score = _similarity(gone, candidate)
+            score = _respelling_score(gone, candidate, shared)
             if score > best_score:
                 best, best_score = candidate, score
         if best_score >= RESPELL_THRESHOLD:
@@ -352,7 +374,10 @@ def resolve_change(versions: Sequence[BunkingRequestVersion]) -> BunkingRequestC
         )
     return BunkingRequestChange(
         kind="list",
-        items=diff_items(*_comparable_items(first.text, current.text)),
+        items=diff_items(
+            *_comparable_items(first.text, current.text),
+            shared={i.full for i in (*_split_request(first.text), *_split_request(current.text)) if i.full != i.typed},
+        ),
         from_date=first.submitted_at,
         to_date=current.submitted_at,
     )

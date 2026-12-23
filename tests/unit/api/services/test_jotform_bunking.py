@@ -126,6 +126,8 @@ class TestItems:
             pytest.param("Emma Johnson and Olivia Chen", ["Emma Johnson", "Olivia Chen"], id="both-have-one"),
             pytest.param("Emma and Olivia Grace Johnson", ["Emma", "Olivia Grace Johnson"], id="three-words"),
             pytest.param("Emma and Olivia J.", ["Emma", "Olivia J"], id="an-initial"),
+            pytest.param("Emma and Olivia Grace", ["Emma", "Olivia Grace"], id="a-double-first-name"),
+            pytest.param("emma and olivia beth", ["emma", "olivia beth"], id="a-double-first-name-in-lower-case"),
             pytest.param("Emma / Olivia Johnson", ["Emma", "Olivia Johnson"], id="slash"),
             pytest.param("Emma and her sister", ["Emma", "her sister"], id="a-relation-after"),
             pytest.param("EMMA AND HER SISTER", ["EMMA", "HER SISTER"], id="a-relation-after-in-capitals"),
@@ -367,6 +369,31 @@ class TestSharedSurnameAcrossFilings:
             ("Olivia Johnson", "keep"),
             ("Liam Garcia", "add"),
         ]
+
+    @pytest.mark.parametrize(
+        "later",
+        [
+            pytest.param("Emily and Olivia Johnson", id="both-share"),
+            pytest.param("Emily Johnson, Olivia Johnson", id="spelled-out"),
+        ],
+    )
+    def test_another_first_name_is_another_person_not_a_respelling(self, later: str) -> None:
+        # The surname the split added must not make two people look alike.
+        for before, after, gone, new in (
+            (self.SHARED, later, "Emma Johnson", "Emily Johnson"),
+            (later, self.SHARED, "Emily Johnson", "Emma Johnson"),
+        ):
+            change = resolve_change([_v("08-03", before), _v("08-31", after)])
+            assert change is not None
+            assert sorted((i.text, i.op) for i in change.items) == sorted(
+                [(gone, "remove"), (new, "add"), ("Olivia Johnson", "keep")]
+            )
+
+    def test_a_typo_beside_a_shared_surname_is_still_a_respelling(self) -> None:
+        for later, was in (("Ema and Olivia Johnson", "Emma"), ("Emma and Olivia Johnston", "Johnson")):
+            change = resolve_change([_v("08-03", self.SHARED), _v("08-31", later)])
+            assert change is not None
+            assert (change.items[0].op, change.items[0].was) == ("respell", was)
 
     def test_a_dropped_name_shows_its_surname(self) -> None:
         change = resolve_change([_v("08-03", self.SHARED), _v("08-31", "Olivia Johnson")])
