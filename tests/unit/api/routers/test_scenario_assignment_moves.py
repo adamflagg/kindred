@@ -192,21 +192,20 @@ class Harness:
         self.cache = MagicMock()
         self.user = user or _user(ALL_PERMISSIONS)
 
-    def put(self, path: str, body: Row) -> httpx.Response:
+    def put(self, path: str, body: Row) -> Any:
         from api.routers.scenarios import router
 
         app = FastAPI()
         app.include_router(router)
         app.dependency_overrides[get_current_user] = lambda: self.user
         with patch("api.routers.scenarios.pb", self.pb), patch("api.routers.scenarios.graph_cache", self.cache):
-            response: httpx.Response = TestClient(app, raise_server_exceptions=False).put(path, json=body)
-        return response
+            return TestClient(app, raise_server_exceptions=False).put(path, json=body)
 
-    def move(self, *moves: Row, session: int = MAIN, scenario: str = SCENARIO) -> httpx.Response:
+    def move(self, *moves: Row, session: int = MAIN, scenario: str = SCENARIO) -> Any:
         body = {"session_cm_id": session, "year": YEAR, "moves": list(moves)}
         return self.put(f"/api/scenarios/{scenario}/assignments/batch", body)
 
-    def move_one(self, move: Row) -> httpx.Response:
+    def move_one(self, move: Row) -> Any:
         return self.put(f"/api/scenarios/{SCENARIO}/assignments", {"year": YEAR, **move})
 
 
@@ -425,7 +424,10 @@ def test_losing_a_race_to_place_a_camper_is_a_409_and_moves_nobody(board: Harnes
 
 
 def test_losing_a_race_to_an_unassign_is_a_409_and_moves_nobody(board: Harness) -> None:
-    board.pb.before_batch = lambda: board.pb.drafts.pop(f"draft{RILEY:010d}") and None
+    def someone_else_unassigns_riley() -> None:
+        del board.pb.drafts[f"draft{RILEY:010d}"]
+
+    board.pb.before_batch = someone_else_unassigns_riley
     resp = board.move(*SWAP)
 
     assert resp.status_code == 409, resp.text

@@ -4,7 +4,10 @@ The season cache is invalidated from that listener. A write that bypasses it (a 
 a raw `send`, a direct `send_batch`) would leave a stale season on screen with nothing to clear it. This scan
 fails the build on such a write instead of leaving the cache to be wrong in production.
 
-`record_change` is the one sanctioned exception, and only for its one caller: it writes a log-only
+A file in NON_AID_BATCH_FILES may call `send_batch`, because it batches writes to other collections only; the
+scan holds it to that.
+
+`record_change` is the one sanctioned exception for aid rows, and only for its one caller: it writes a log-only
 aid_change_log row, outside commit_aid_writes. Its caller (FinancialAidRulesRepository.record) writes only
 aid_rules_effect rows, which no season read consumes, and runs right after the approval's own
 commit_aid_writes. Any other use of it would write behind the listener's back, so the scan pins it to those
@@ -20,6 +23,8 @@ import api.constants.collections as collection_constants
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCAN_ROOTS = ("api", "bunking/financial_aid")
 COMMIT_PATH = "bunking/financial_aid/change_log.py"
+# Files that batch writes to other collections. The scan checks every collection they batch is not an aid one.
+NON_AID_BATCH_FILES = {"api/services/summer_assignment_service.py"}
 RECORD_CHANGE_FILES = {COMMIT_PATH, "api/services/financial_aid_rules_service.py"}
 
 _WRITE_ATTRS = {"create", "update", "delete"}
@@ -106,6 +111,20 @@ def _send_is_aid_write(call: ast.Call, names: dict[str, str]) -> bool:
     return True  # a config built elsewhere: assume it can write
 
 
+def _batched_collection(node: ast.AST, names: dict[str, str]) -> str | None:
+    """The collection a `BatchRequest.create/update/delete(X, ...)` call writes: "" when unreadable, None for any
+    other node."""
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in _WRITE_ATTRS
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "BatchRequest"
+    ):
+        return (_resolve(node.args[0], names) if node.args else None) or ""
+    return None
+
+
 def scan_source(source: str, rel_path: str) -> list[str]:
     """Every write in ``source`` that bypasses commit_aid_writes, as ``path:line: what``."""
     tree = ast.parse(source)
@@ -124,7 +143,11 @@ def scan_source(source: str, rel_path: str) -> list[str]:
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "send":
             if not in_commit_module and _send_is_aid_write(node, names):
                 hits.append(f"{where}: raw send to an aid collection")
-        if not in_commit_module:
+        if rel_path in NON_AID_BATCH_FILES:
+            batched = _batched_collection(node, names)
+            if batched is not None and (batched == "" or _is_aid_collection(batched)):
+                hits.append(f"{where}: batches a write to {batched or 'a collection the scan cannot read'}")
+        elif not in_commit_module:
             if isinstance(node, ast.Name | ast.Attribute):
                 used = node.id if isinstance(node, ast.Name) else node.attr
                 if used == "send_batch":
@@ -199,3 +222,15 @@ def test_the_scanner_lets_legitimate_code_through() -> None:
         assert scan_source(source, "api/services/x.py") == [], source
     assert scan_source("record_change(pb)", "api/services/financial_aid_rules_service.py") == []
     assert scan_source("pb.collection(AID_REQUESTS).create({})\nsend_batch(pb, r)", COMMIT_PATH) == []
+
+
+def test_a_sanctioned_batch_file_may_batch_anything_but_aid() -> None:
+    (summer,) = NON_AID_BATCH_FILES
+    batch = "from bunking.pocketbase_batch import BatchRequest, send_batch\nsend_batch(pb, [BatchRequest.%s])"
+    assert scan_source(batch % 'update(BUNK_ASSIGNMENTS_DRAFT, "x", {})', summer) == []
+    assert len(scan_source(batch % 'update(AID_REQUESTS, "x", {})', summer)) == 1
+    # A collection the scan cannot read could be an aid one.
+    assert len(scan_source(batch % "create(collection, {})", summer)) == 1
+    # The other bans still hold in it, and no other file gains anything.
+    assert len(scan_source("pb.collection(AID_REQUESTS).create({})", summer)) == 1
+    assert len(scan_source(batch % "delete(BUNK_ASSIGNMENTS_DRAFT, x)", "api/services/x.py")) == 2
