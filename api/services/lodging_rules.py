@@ -705,7 +705,7 @@ def request_text_authorship(label: str) -> RequestTextAuthorship:
 # One member's free-text answer ("Anything else", "Additional Adults") that says nothing. WHOLE answers only, so
 # "none, the kids love camping" is a real one.
 _SAYS_NOTHING = re.compile(
-    r"^(?:no|none|nope|nah|n[/.]?a|not applicable|nothing(?: else)?|not at this time|-+)?"
+    r"^(?:0|no|none|nope|nah|n[/.]?a|not applicable|nothing(?: else)?|not at this time|-+)?"
     r"(?:,? (?:thanks|thank you|at this time))?[.!\s]*$",
     re.IGNORECASE,
 )
