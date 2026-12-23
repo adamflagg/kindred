@@ -1726,7 +1726,7 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 			textFor(v.householdPBID).goals.add(v.value)
 		case "Family Camp-Anything else":
 			textFor(v.householdPBID).notes.add(v.value)
-		case "Family Camp-Additional Adults":
+		case fieldAdditionalAdults:
 			textFor(v.householdPBID).additionalAdults.add(v.value)
 		// Three generations of the same question. FAM Camp-Accommodation retired
 		// after 2024 (5 values in 2025, 0 in 2026); Housing Accommodation is the

@@ -61,7 +61,7 @@ var routedFamilyCampFields = map[string]bool{
 	fieldFamCampBathroom:                    true,
 	"FAM Camp-Accommodation":                true,
 	fieldNameFamilyCampCabin:                true,
-	"Family Camp-Additional Adults":         true,
+	fieldAdditionalAdults:                   true,
 	"Family Camp-Anything else":             true,
 	fieldFamilyCampCPAP:                     true,
 	"Family Camp-Goals Attending":           true,

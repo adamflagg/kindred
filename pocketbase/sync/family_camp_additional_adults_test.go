@@ -173,6 +173,56 @@ func TestAdditionalAdultsSyncWritesUpdatesAndForecasts(t *testing.T) {
 	}
 }
 
+// TestAdditionalAdultsSurvivesARenameInCampMinder: staff rename questions, and
+// custom_field_defs takes the new name. The id is what still says which question
+// it is; routed by name, the next run would blank every stored answer.
+func TestAdditionalAdultsSurvivesARenameInCampMinder(t *testing.T) {
+	t.Parallel()
+
+	const year = 2026
+	app := newFamilyCampReplayTestApp(t)
+	seedRow(t, app, "camp_sessions", map[string]any{
+		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
+		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
+	})
+	def := seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 36525, "name": additionalAdultsField})
+	person := seedRow(t, app, "persons", map[string]any{"year": year, "household": "hh_001"})
+	seedRow(t, app, "person_custom_values", map[string]any{
+		"year": year, "person": person.Id, "field_definition": def.Id, "value": "Ava Martinez",
+	})
+	// A second answer keeps the household's row, so what is lost is the text.
+	notes := seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 36528, "name": "Family Camp-Anything else"})
+	seedRow(t, app, "person_custom_values", map[string]any{
+		"year": year, "person": person.Id, "field_definition": notes.Id, "value": "Arriving late",
+	})
+
+	run := func() string {
+		t.Helper()
+		s := NewFamilyCampDerivedSync(app)
+		s.Season = 2027 // pins 2026 as an open season whatever the date
+		s.Year = year
+		if err := s.Sync(context.Background()); err != nil {
+			t.Fatalf("Sync: %v", err)
+		}
+		rows, err := app.FindRecordsByFilter("family_camp_registrations", "year = 2026", "", 0, 0)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("family_camp_registrations rows = %d (err %v), want 1", len(rows), err)
+		}
+		return rows[0].GetString("additional_adults")
+	}
+	if got := run(); got != "Ava Martinez" {
+		t.Fatalf("before the rename additional_adults = %q, want %q", got, "Ava Martinez")
+	}
+
+	def.Set("name", "Grown-ups joining later")
+	if err := app.Save(def); err != nil {
+		t.Fatalf("rename the question: %v", err)
+	}
+	if got := run(); got != "Ava Martinez" {
+		t.Errorf("after the rename additional_adults = %q, want %q", got, "Ava Martinez")
+	}
+}
+
 // TestAdditionalAdultsColumnExistsWithTheCapTheJoinUses reads the migration:
 // record.Set on a missing column is a silent no-op, and a join past the real
 // cap fails the whole household's save.
