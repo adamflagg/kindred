@@ -36,6 +36,7 @@ the home for _divergences_; this file is the home for _vocabulary_.
 | Unit name                             | title row                     | the room                                                               | —                                                                                                                                                                                                                                                                                                                                | —                   |
 | Amenity icons — bathroom · power · AC | **title row**, variable block | what the room offers                                                   | read against the family's need glyphs on the same card                                                                                                                                                                                                                                                                           | T2                  |
 | Bathroom mark                         | title row                     | **the room has a bathroom in it**                                      | presence only. Private-vs-shared is deliberately **not** drawn — see §3                                                                                                                                                                                                                                                          | 2026-08-19          |
+| Bed types (adult weekends)            | own line, under the name      | the kinds of bed in the room: `6 bunks · 3 twins`                      | a guest asks for a kind of bed, and no capacity figure answers that (kindred#2858, 2026-12-23). Nothing when no beds are recorded. A combined house adds its rooms' beds, as `effectiveSleeps` adds their sleeps. Words: `bedWords`, `types/beds.ts`                                                                             |                     |
 | Occupancy `N/M`                       | title row, right              | placed vs capacity, red when over                                      | the primary number on the card. **No icon** — the red figure absorbed the cut _Over capacity_ pill                                                                                                                                                                                                                               | unchanged, affirmed |
 | `Reconfirm space`                     | unit meta                     | **`is_confirmed = false`** — nobody has checked this cabin this season | relabelled from _Sharing unset_ and **re-gated**: the old gate was `shareability`, where all 118 rows are classified and none is unset                                                                                                                                                                                           | 2026-08-19          |
 | `Inactive`                            | unit meta                     | deactivated but still occupied                                         | kept for the unlikely case; hiding it would drop whoever is in it                                                                                                                                                                                                                                                                | pending staff       |
@@ -44,6 +45,7 @@ the home for _divergences_; this file is the home for _vocabulary_.
 | `Assign` · `Swap` · `Merge` · `Split` | **footer row**                | the controls                                                           | moved out of the meta row. `Swap` (kindred#3667) only where somebody is in the space                                                                                                                                                                                                                                             | 2026-08-19          |
 | — `Assign` opens a **modal**          | pill on the card              | place a family, or write one in                                        | AS2. Supersedes the 2026-08-09 "not a popover and not a second surface" ruling **for this control only** — the width is what buys it: a candidate row carries party size against the beds left, the need glyphs coloured against this room, last year's cabin and a fit verdict. It also collapses ~82 mounted comboboxes to one | AS2                 |
 | — the modal's header                  | modal                         | beds **free**, not placed-of-capacity                                  | see §5a. The card's `N/M` is unchanged; two framings of one arithmetic, neither redefined                                                                                                                                                                                                                                        | 2026-08-19          |
+| — the same, adult weekends            | modal                         | bed **types** for the bed count: `2 guests · 1 queen, 1 bunk`          | kindred#2858. A shared cabin keeps its guest places, with the beds after them; a room with no beds recorded keeps the count                                                                                                                                                                                                      |                     |
 
 ### What a coverage grain now includes (2026-08-30)
 
@@ -236,11 +238,16 @@ resolved by an implementer without guessing.
   keybinding is the implementation.
 - **The mock's colours are approximations.** The review artifact simulates the
   app's tokens. Use the app's own scale, never hex copied out of the mock.
-- **An adult-weekend guest's line 2 is summer's** (kindred#2767, owner ruling
-  2026-09-23): `Age N` on the left through `displayCampMinderAge` (months drop
-  at 21+), last year's cabin right-anchored opposite it, the same span the
-  household card uses. No headcount badge on a one-person card — a summer
-  camper card has none. A null age draws nothing, never `Age 0`.
+- **An adult-weekend guest's card is two lines** (kindred#2868, owner ruling
+  2026-12-23, from a full-page mock; it supersedes kindred#2767's "line 2 is
+  summer's"). Line 1: the name, `· 34` through `displayCampMinderAge` (months
+  drop at 21+), and last year's cabin right-anchored. Line 2: the marks, then
+  Returning / First-time bottom-right. When line 1 is tight the cabin is cut
+  short first, with its full name in a tooltip. Marks that do not fit wrap; none
+  is hidden. No headcount badge. A null age or an absent cabin draws nothing,
+  dot included. Deliberately neither summer's card nor the family's. The gate is
+  `isAdultSessionType(sessionType)`: a lone Adult Reg adult on a Family Camp
+  board keeps `Age N` and last year's cabin on a line 2 of their own.
 - **An adult-weekend guest's need glyphs come from the guest's own answers**
   (kindred#2766, owner ruling 2026-09-23): Adult-Bathroom, Adult-CPAP, Housing
   Accomodation and Adult-Opt Out, read by an explicit allowlist and parsed by

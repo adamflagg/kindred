@@ -87,6 +87,7 @@
 import { Users } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
+import { bedWords } from '../../types/beds'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayTruncatedAge } from '../../utils/age'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
@@ -110,7 +111,7 @@ import {
 } from './placementCandidates'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { SwitchButton } from '../../kit/SwitchButton'
-import { effectiveSleeps, partySpots } from './rosterAttention'
+import { effectiveBeds, effectiveSleeps, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, coveringWriteIns, writeInDemand } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
@@ -350,6 +351,11 @@ function capacitySentence(
   isAdult: boolean
 ): string {
   const capacity = effectiveSleeps(unit, units)
+  // kindred#2858: on an adult weekend the bed TYPES stand where the bed count
+  // did, and follow a shared cabin's guest places. Commas inside, because the
+  // header's own separator is the dot. No beds recorded: as before.
+  const beds = isAdult ? bedWords(effectiveBeds(unit, units), ', ') : ''
+  const withBeds = (figure: string) => (beds === '' ? figure : `${figure} · ${beds}`)
   // kindred#2765 — an adult weekend states guests, not beds. A shared cabin
   // counts guests against 8 (a write-in is its size, or ONE unsized) and says
   // "over" past it; every other unit makes no claim and states guests and beds
@@ -357,16 +363,18 @@ function capacitySentence(
   const claim = occupancyClaim(unit, capacity, isAdult)
   if (claim.kind === 'none') {
     const { sized } = writeInDemand(null, coveringWriteIns(unit), isAdult)
-    return guestsAndBeds(occupants + sized, capacity)
+    return withBeds(guestsAndBeds(occupants + sized, beds === '' ? capacity : null))
   }
   if (claim.kind === 'guests') {
     const limit = claim.limit
     const { consumed, sized } = writeInDemand(limit, coveringWriteIns(unit), isAdult)
     const guests = occupants + sized
     if (guests > limit && spanWidth === 0) {
-      return `Over capacity — ${String(guests)} guests, up to ${String(limit)}`
+      return withBeds(`Over capacity — ${String(guests)} guests, up to ${String(limit)}`)
     }
-    return `${String(Math.max(0, limit - occupants - consumed))} of ${String(limit)} guest places free`
+    return withBeds(
+      `${String(Math.max(0, limit - occupants - consumed))} of ${String(limit)} guest places free`
+    )
   }
   // ⚠️ `consumed`, NOT `sized` — DELIBERATE, and the same reviewer who
   // flagged it agreed once the reasoning was in front of them (kindred#2540

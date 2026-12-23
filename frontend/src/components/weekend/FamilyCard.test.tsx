@@ -2046,7 +2046,12 @@ describe('FamilyCard — the shell/body split actually bails (perf)', () => {
   })
 })
 
-describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindred#2767)', () => {
+// RECORDED SPEC CHANGE (kindred#2868, owner ruling 2026-12-23): an ADULT
+// WEEKEND's guest card is two lines now, and the block after this one is its
+// spec. What is left here is the one-person card on a Family Camp board (a lone
+// Adult Reg adult, OD-52), which keeps this line 2. Every assertion is as it
+// was; only the board is now named.
+describe('FamilyCard — a one-person card on a Family Camp board keeps line 2 (kindred#2767)', () => {
   // Owner ruling 2026-09-23: the person-grain card's line 2 is summer
   // CamperCard's -- CampMinder age on the left, last year's cabin on the
   // right. A one-person card needs no headcount badge, just as a summer
@@ -2065,13 +2070,19 @@ describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindre
   }
 
   it('renders the age as "Age N" in whole years, through the shared summer helper', () => {
-    render(<FamilyCard party={guest()} onOpen={vi.fn()} />)
+    render(<FamilyCard sessionType="family" party={guest()} onOpen={vi.fn()} />)
     // displayCampMinderAge drops the months at 21+: 37.11 reads 37.
     expect(screen.getByTestId('family-card-age')).toHaveTextContent(/^Age 37$/)
   })
 
   it('puts the age on the left of line 2 and last year’s cabin on the right', () => {
-    render(<FamilyCard party={guest({ last_year_cabin: 'Meadow House 1' })} onOpen={vi.fn()} />)
+    render(
+      <FamilyCard
+        sessionType="family"
+        party={guest({ last_year_cabin: 'Meadow House 1' })}
+        onOpen={vi.fn()}
+      />
+    )
     const age = screen.getByTestId('family-card-age')
     const cabin = screen.getByTestId('family-card-last-year-cabin')
     // One row, age first, cabin last and pushed right.
@@ -2084,6 +2095,7 @@ describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindre
   it('draws no age at all for a null age — never "Age 0"', () => {
     render(
       <FamilyCard
+        sessionType="family"
         party={guest({ adults: [{ adult_number: 1, display_name: 'Olivia Chen', age: null }] })}
         onOpen={vi.fn()}
       />
@@ -2093,7 +2105,9 @@ describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindre
   })
 
   it('draws no cabin for a guest with none last year, and no placeholder', () => {
-    render(<FamilyCard party={guest({ last_year_cabin: '' })} onOpen={vi.fn()} />)
+    render(
+      <FamilyCard sessionType="family" party={guest({ last_year_cabin: '' })} onOpen={vi.fn()} />
+    )
     expect(screen.queryByTestId('family-card-last-year-cabin')).not.toBeInTheDocument()
     expect(screen.getByTestId('family-card-age')).toHaveTextContent('Age 37')
   })
@@ -2101,6 +2115,7 @@ describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindre
   it('still shows last year’s cabin for a guest with no age on file', () => {
     render(
       <FamilyCard
+        sessionType="family"
         party={guest({
           adults: [{ adult_number: 1, display_name: 'Olivia Chen', age: null }],
           last_year_cabin: 'Pine Cabin',
@@ -2112,7 +2127,7 @@ describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindre
   })
 
   it('carries no headcount badge on a person-grain card', () => {
-    render(<FamilyCard party={guest()} onOpen={vi.fn()} />)
+    render(<FamilyCard sessionType="family" party={guest()} onOpen={vi.fn()} />)
     expect(screen.queryByTestId('family-card-headcount')).not.toBeInTheDocument()
   })
 
@@ -2122,9 +2137,88 @@ describe('FamilyCard — an adult weekend guest’s line 2 models summer (kindre
   })
 
   it('carries line 2 into the drag overlay too', () => {
-    render(<FamilyCardPreview party={guest({ last_year_cabin: 'Pine Cabin' })} />)
+    render(
+      <FamilyCardPreview sessionType="family" party={guest({ last_year_cabin: 'Pine Cabin' })} />
+    )
     expect(screen.getByTestId('family-card-age')).toHaveTextContent('Age 37')
     expect(screen.getByTestId('family-card-last-year-cabin')).toHaveTextContent('Pine Cabin')
+  })
+})
+
+describe('FamilyCard — an adult weekend guest is two lines (kindred#2868)', () => {
+  // Owner ruling 2026-12-23, from a full-page mock: name, age and last year's
+  // cabin on line 1; the marks and Returning / First-time on line 2.
+  function guest(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
+    return party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: 5001,
+      display_name: 'Olivia Garcia',
+      adults: [{ adult_number: 1, display_name: 'Olivia Garcia', age: 34.02 }],
+      children: [],
+      party_size: 1,
+      last_year_cabin: 'Lodge Room 3',
+      ...overrides,
+    })
+  }
+  const noAge = [{ adult_number: 1, display_name: 'Olivia Garcia', age: null }]
+  const draw = (row: RosterPartyRow) =>
+    render(<FamilyCard party={row} sessionType="adult" onOpen={vi.fn()} />)
+  const line1 = () => screen.getByTestId('family-card-name').parentElement as HTMLElement
+
+  it('puts name, age and last year’s cabin on line 1, in that order', () => {
+    draw(guest())
+    expect([...line1().children].map((el) => el.textContent)).toEqual([
+      'Olivia Garcia',
+      '· 34',
+      'Lodge Room 3',
+    ])
+    expect(screen.getByTestId('family-card-last-year-cabin').className).toContain('ml-auto')
+  })
+
+  it('draws nothing between line 1 and the marks', () => {
+    const { container } = draw(guest())
+    const frame = container.querySelector('[data-family-card]') as HTMLElement
+    expect(frame.children).toHaveLength(2)
+    expect(frame.firstElementChild?.children).toHaveLength(1)
+    expect(frame.lastElementChild).toContainElement(screen.getByTestId('family-card-history'))
+  })
+
+  it('cuts the cabin short before the name, and keeps its full name as a tooltip', () => {
+    draw(guest({ last_year_cabin: 'Orchard House Upstairs' }))
+    const cabin = screen.getByTestId('family-card-last-year-cabin')
+    expect(cabin).toHaveClass('truncate')
+    expect(cabin).toHaveAttribute('title', 'Orchard House Upstairs')
+    expect(cabin).not.toHaveClass('flex-shrink-0')
+    expect(screen.getByTestId('family-card-name')).toHaveClass('truncate')
+  })
+
+  it.each([
+    ['no age', { adults: noAge }, ['Olivia Garcia', 'Lodge Room 3']],
+    ['no cabin', { last_year_cabin: '' }, ['Olivia Garcia', '· 34']],
+    ['a blank cabin', { last_year_cabin: '  ' }, ['Olivia Garcia', '· 34']],
+    ['neither', { adults: noAge, last_year_cabin: '' }, ['Olivia Garcia']],
+  ])('leaves no stray dot or gap with %s', (_label, overrides, expected) => {
+    draw(guest(overrides))
+    expect([...line1().children].map((el) => el.textContent)).toEqual(expected)
+  })
+
+  it('keeps the children line for the rare guest who carries children', () => {
+    draw(guest({ children: [{ person_cm_id: 9001, display_name: 'Noah Garcia', age: 8.03 }] }))
+    expect(line1().nextElementSibling).toHaveTextContent('Noah Garcia (8.03)')
+  })
+
+  it('draws the same two lines in the unplaced list and under the pointer', () => {
+    const row = guest()
+    const html = () => line1().outerHTML
+    const board = draw(row)
+    const expected = html()
+    board.unmount()
+    const queue = render(<FamilyCard party={row} inQueue sessionType="adult" onOpen={vi.fn()} />)
+    expect(html()).toBe(expected)
+    queue.unmount()
+    render(<FamilyCardPreview party={row} sessionType="adult" />)
+    expect(html()).toBe(expected)
   })
 })
 

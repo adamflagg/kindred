@@ -1945,3 +1945,43 @@ describe('AssignFamilyModal — the noun is the weekend’s', () => {
     )
   })
 })
+
+describe('AssignFamilyModal — an adult weekend’s header says the bed types (kindred#2858)', () => {
+  const beds = [
+    { type: 'queen', count: 1 },
+    { type: 'twin_bunk', count: 1 },
+  ]
+  const header = () => screen.getByTestId('assign-capacity').textContent
+
+  it('puts them where the bed count was', () => {
+    renderModal({ sessionType: 'adult', unit: unit({ sleeps: 4, beds, power_coverage: 'all' }) })
+    expect(header()).toBe('2 guests · 1 queen, 1 bunk · power')
+  })
+
+  it('keeps the bed count for a room with no beds recorded', () => {
+    renderModal({ sessionType: 'adult', unit: unit({ sleeps: 4, power_coverage: 'all' }) })
+    expect(header()).toBe('2 guests · 4 beds · power')
+  })
+
+  it('keeps a shared cabin’s guest places, with the bed types after them', () => {
+    renderModal({
+      sessionType: 'adult',
+      unit: unit({
+        sleeps: 15,
+        shareability: 'shareable',
+        beds: [{ type: 'twin_bunk', count: 6 }],
+      }),
+    })
+    expect(header()).toBe('6 of 8 guest places free · 6 bunks')
+  })
+
+  it('leaves a shared cabin with no beds recorded as it was', () => {
+    renderModal({ sessionType: 'adult', unit: unit({ sleeps: 15, shareability: 'shareable' }) })
+    expect(header()).toBe('6 of 8 guest places free')
+  })
+
+  it('says nothing new on a family weekend', () => {
+    renderModal({ sessionType: 'family', unit: unit({ sleeps: 4, beds }) })
+    expect(header()).toBe('2 of 4 beds free')
+  })
+})

@@ -1844,6 +1844,7 @@ export type {
   UndoPostedApiFinancialAidDecisionsYearUnpostedPostErrors,
   UndoPostedApiFinancialAidDecisionsYearUnpostedPostResponse,
   UndoPostedApiFinancialAidDecisionsYearUnpostedPostResponses,
+  UnitBeds,
   UnlinkSubmissionApiJotformSubmissionsSubmissionIdUnlinkPostData,
   UnlinkSubmissionApiJotformSubmissionsSubmissionIdUnlinkPostError,
   UnlinkSubmissionApiJotformSubmissionsSubmissionIdUnlinkPostErrors,

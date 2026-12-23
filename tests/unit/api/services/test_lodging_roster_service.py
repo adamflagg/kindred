@@ -101,6 +101,9 @@ def _unit(
     # case.
     area_missing: bool = False,
     area_sort_order: int = 1,
+    # A PocketBase JSON column added after rows existed: null, a list, or the
+    # list's raw string (kindred#2858).
+    beds: Any = None,
 ) -> SimpleNamespace:
     return _rec(
         id=pb_id,
@@ -130,6 +133,7 @@ def _unit(
         # Blank by default: the migration leaves an unclassifiable row empty
         # rather than guessing, so "" is a state the service really sees.
         shareability=shareability,
+        beds=beds,
         expand={"area": None if area_missing else _rec(code="RIDGE", name="Ridge Side", sort_order=area_sort_order)},
     )
 
@@ -5993,6 +5997,47 @@ class TestPartySizeIsABedCount:
 
         seen = {call.kwargs["session_start"] for call in build_parties.call_args_list}
         assert seen == {date(2026, 9, 4), date(2026, 10, 10)}
+
+
+class TestUnitBeds:
+    """kindred#2858 -- `LodgingUnitSummary.beds`, the registry's bed list.
+
+    Each unit carries its OWN beds only. Folding a combined house's rooms in
+    is the reader's job, as it is for `sleeps`.
+    """
+
+    @staticmethod
+    async def _beds(raw: Any) -> list[tuple[str, int]]:
+        repo = _repo(fetch_session=FAMILY_SESSION, fetch_units=[_unit("u1", "ridge-a", "Ridge A", beds=raw)])
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+        return [(bed.type, bed.count) for bed in roster.units[0].beds]
+
+    @pytest.mark.asyncio
+    async def test_the_beds_reach_the_roster_in_recorded_order(self) -> None:
+        raw = [{"count": 6, "type": "twin_bunk"}, {"count": 3, "type": "twin"}]
+        assert await self._beds(raw) == [("twin_bunk", 6), ("twin", 3)]
+
+    @pytest.mark.asyncio
+    async def test_a_json_string_reads_the_same_as_a_list(self) -> None:
+        assert await self._beds('[{"count": 1, "type": "queen"}]') == [("queen", 1)]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("raw", [None, "", "null", "{oh no", [], {"type": "twin", "count": 1}, 4])
+    async def test_nothing_usable_is_no_beds_rather_than_a_failed_roster(self, raw: Any) -> None:
+        assert await self._beds(raw) == []
+
+    @pytest.mark.asyncio
+    async def test_a_malformed_entry_is_dropped_and_its_neighbours_kept(self) -> None:
+        raw = [
+            "garbage",
+            {"type": "twin"},
+            {"type": "twin", "count": 0},
+            {"type": "twin", "count": "2"},
+            {"type": "twin", "count": True},
+            {"type": None, "count": 2},
+            {"type": "queen", "count": 1.0},
+        ]
+        assert await self._beds(raw) == [("queen", 1)]
 
 
 class TestUnitAcCoverage:

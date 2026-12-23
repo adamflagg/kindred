@@ -544,6 +544,18 @@ class ScenarioCompareResponse(BaseModel):
     mirror_synced_at: str = ""
 
 
+class UnitBeds(BaseModel):
+    """One kind of bed in a unit and how many: ``{"type": "twin_bunk", "count": 6}``.
+
+    ``type`` is a plain string on purpose. The vocabulary is
+    ``frontend/src/types/beds.ts``, which skips a type it does not know; a
+    Literal here would turn a new bed type into a failed roster.
+    """
+
+    type: str
+    count: int
+
+
 class LodgingUnitSummary(BaseModel):
     """One row of the lodging registry, as the roster sees it."""
 
@@ -560,6 +572,11 @@ class LodgingUnitSummary(BaseModel):
     # None means UNKNOWN. PocketBase stores an unset number as 0, so the
     # service maps 0 -> None here; never render "sleeps 0".
     sleeps: int | None = None
+    # The registry's own bed list for THIS ROW (kindred#2858), in recorded
+    # order. DISPLAY ONLY: `sleeps` stays the one capacity number. A combined
+    # house's rooms are folded in by the reader, as they are for `sleeps`.
+    # Empty means nobody recorded any.
+    beds: list[UnitBeds] = Field(default_factory=list)
     bathroom: EffectiveBathroom = "unknown"
     bathroom_group: str = ""
     near_bathhouse: bool = False

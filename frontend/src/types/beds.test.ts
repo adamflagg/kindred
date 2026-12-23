@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { BED_TYPES, normaliseBeds, suggestedSleeps, totalBedCount } from './beds'
+import { BED_TYPES, bedWords, normaliseBeds, suggestedSleeps, totalBedCount } from './beds'
 
 describe('BED_TYPES', () => {
   it('gives every type a label and a positive sleeps-per-bed', () => {
@@ -95,5 +95,70 @@ describe('normaliseBeds', () => {
 
   it('returns an empty inventory for unparseable text rather than throwing', () => {
     expect(normaliseBeds('{oh no')).toEqual([])
+  })
+})
+
+describe('bedWords (kindred#2858)', () => {
+  it('says each kind of bed with its count, in recorded order', () => {
+    expect(
+      bedWords([
+        { type: 'twin_bunk', count: 6 },
+        { type: 'twin', count: 3 },
+      ])
+    ).toBe('6 bunks · 3 twins')
+  })
+
+  it('says one of anything in the singular', () => {
+    expect(
+      bedWords([
+        { type: 'queen', count: 1 },
+        { type: 'twin_bunk', count: 1 },
+      ])
+    ).toBe('1 queen · 1 bunk')
+  })
+
+  it.each([
+    ['twin', '1 twin', '2 twins'],
+    ['twin_bunk', '1 bunk', '2 bunks'],
+    ['full_twin_bunk', '1 twin-over-full bunk', '2 twin-over-full bunks'],
+    ['full', '1 full', '2 fulls'],
+    ['queen', '1 queen', '2 queens'],
+    ['king', '1 king', '2 kings'],
+    ['futon', '1 futon', '2 futons'],
+    ['cot', '1 cot', '2 cots'],
+    ['trundle', '1 trundle', '2 trundles'],
+  ] as const)('has both forms for %s', (type, one, two) => {
+    expect(bedWords([{ type, count: 1 }])).toBe(one)
+    expect(bedWords([{ type, count: 2 }])).toBe(two)
+  })
+
+  it('covers every bed type', () => {
+    for (const { id } of BED_TYPES) expect(bedWords([{ type: id, count: 2 }])).toMatch(/^2 \S/)
+  })
+
+  it('adds up two entries of the same kind', () => {
+    expect(
+      bedWords([
+        { type: 'queen', count: 1 },
+        { type: 'twin', count: 2 },
+        { type: 'queen', count: 1 },
+      ])
+    ).toBe('2 queens · 2 twins')
+  })
+
+  it('takes a separator, for a line that already uses the dot', () => {
+    expect(
+      bedWords(
+        [
+          { type: 'queen', count: 1 },
+          { type: 'twin_bunk', count: 1 },
+        ],
+        ', '
+      )
+    ).toBe('1 queen, 1 bunk')
+  })
+
+  it('is empty when no beds are recorded', () => {
+    expect(bedWords([])).toBe('')
   })
 })
