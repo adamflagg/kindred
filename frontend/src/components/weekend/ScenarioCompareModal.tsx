@@ -372,7 +372,7 @@ function PartyRow({
  * One write-in building's occupants, as text.
  *
  * WHICH SIDE depends on the verdict, the same way `PushWriteInsModal`'s
- * `tileSummaryLines` picks one: an `add` exists only in the scenario's draft, a
+ * `writtenRows` picks one: an `add` exists only in the scenario's draft, a
  * `remove` only on the live board, and a `match` is the same row either way. A
  * `conflict` is the only one with two answers, so it is the only one that
  * renders an arrow.

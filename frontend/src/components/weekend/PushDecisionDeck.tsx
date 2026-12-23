@@ -55,6 +55,7 @@ import type { BunkingRequest } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
+import { NO_HEADCOUNT_TITLE, NoSizeMark } from './NoSizeMark'
 import type { Decision } from './PushWriteInsModal'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -195,8 +196,6 @@ function ColumnHeader({ label, picked }: { label: string; picked: boolean }) {
     </div>
   )
 }
-
-const NO_HEADCOUNT_TITLE = 'No headcount recorded'
 
 function PairwiseConflictCard({
   building,
@@ -464,11 +463,14 @@ function RemoveCard({
       {building.live.map((live, i) => (
         <div key={`live-${String(i)}`} className="border-border bg-muted/30 rounded-xl border p-3">
           {linkedRequest(live, isAdult) === null ? (
-            <p className="font-semibold">{live.occupant_name}</p>
+            <p className="font-semibold">
+              {live.occupant_name} <NoSizeMark row={live} />
+            </p>
           ) : (
             <p className="flex items-center gap-1 font-semibold">
               {live.occupant_name}
               <BunkingRequestMark request={linkedRequest(live, isAdult) as BunkingRequest} />
+              <NoSizeMark row={live} />
             </p>
           )}
           {live.note !== '' && <p className="text-muted-foreground text-sm">{live.note}</p>}
