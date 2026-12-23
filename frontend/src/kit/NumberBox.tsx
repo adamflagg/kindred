@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { KIT_NUM, KIT_NUM_FILLED } from './tokens'
 
@@ -51,8 +52,13 @@ export function NumberBox({
       title={title}
       disabled={disabled}
       value={draft ?? value?.toLocaleString('en-US') ?? ''}
-      onFocus={() => {
-        setDraft(value === null ? '' : String(value))
+      onFocus={(e) => {
+        // Drop the comma before the browser selects the number for a Tab: a later change would undo the selection, and
+        // typing would add to the old number.
+        flushSync(() => {
+          setDraft(value === null ? '' : String(value))
+        })
+        e.target.select()
       }}
       onChange={(e) => {
         type(e.target.value)

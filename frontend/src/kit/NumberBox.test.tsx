@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -29,6 +29,16 @@ describe('NumberBox', () => {
     expect(screen.getByText('5200')).toBeInTheDocument()
     await user.tab()
     expect(box()).toHaveValue('5,200')
+  })
+
+  // In a browser, dropping the comma undid Tab's own select-all, so a 5 typed over 4,000 read 40005.
+  it('selects its number when it takes focus, so typing replaces it', () => {
+    render(<Held start={4000} kind="dollars" />)
+    act(() => {
+      box().focus()
+    })
+    expect(box()).toHaveValue('4000')
+    expect([box().selectionStart, box().selectionEnd]).toEqual([0, 4])
   })
 
   it('an emptied box is null, not 0', async () => {

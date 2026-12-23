@@ -42,21 +42,19 @@ interface RowProps {
   readonly onChange: Change
 }
 
-/** A row's name, what this year calls it, and its marks. */
+/** A row's name, what this year calls it, and its marks. Each wraps to the next line whole, never mid-phrase. */
 function NameCell({ row }: { readonly row: ShownRow }) {
   const filled = [...new Set(Object.values(row.filledFrom))]
   return (
-    <div className="min-w-0 py-1">
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 py-1">
       <span title={row.fullName}>{row.name}</span>
-      {row.yearName !== '' && <span className={`${KIT_SMALL} ml-1`}>{row.yearName}</span>}
+      {row.yearName !== '' && <span className={KIT_SMALL}>{row.yearName}</span>}
       {row.key === 'type_bmitzvah' && row.sessions > 1 && (
-        <span className={`${KIT_SMALL} ml-1`}>one fee for all {row.sessions} sessions</span>
+        <span className={KIT_SMALL}>one fee for all {row.sessions} sessions</span>
       )}
-      {filled.length > 0 && (
-        <span className={`${KIT_SMALL} ml-1.5`}>filled from {filled.join(' and ')}</span>
-      )}
+      {filled.length > 0 && <span className={KIT_SMALL}>filled from {filled.join(' and ')}</span>}
       {row.readOnly !== null && (
-        <StatusPill tone="muted" title={READ_ONLY_WORDS[row.readOnly][1]} className="ml-1.5">
+        <StatusPill tone="muted" title={READ_ONLY_WORDS[row.readOnly][1]}>
           {READ_ONLY_WORDS[row.readOnly][0]}
         </StatusPill>
       )}
@@ -64,7 +62,6 @@ function NameCell({ row }: { readonly row: ShownRow }) {
         <StatusPill
           tone="amber"
           title="These sessions hold different fees. The row shows one of them; a save writes it to them all."
-          className="ml-1.5"
         >
           fees differ
         </StatusPill>
@@ -73,7 +70,6 @@ function NameCell({ row }: { readonly row: ShownRow }) {
         <StatusPill
           tone="amber"
           title="This Adult Reg has no Family Camp weekend in CampMinder to take its fee from, so it keeps its own box."
-          className="ml-1.5"
         >
           matches no weekend
         </StatusPill>
@@ -82,14 +78,13 @@ function NameCell({ row }: { readonly row: ShownRow }) {
         <StatusPill
           tone="amber"
           title="This weekend's Adult Reg session holds another fee. A save gives it the weekend's."
-          className="ml-1.5"
         >
           {row.adultRegDiffers}
         </StatusPill>
       )}
       {/* A half-filled row's problem is its source's: say it once, where staff are typing. */}
       {row.problem !== null && filled.length === 0 && (
-        <p className="text-xs text-red-600 dark:text-red-400">{row.problem}</p>
+        <p className="basis-full text-xs text-red-600 dark:text-red-400">{row.problem}</p>
       )}
     </div>
   )
