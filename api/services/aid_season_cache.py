@@ -238,7 +238,7 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
     It touches the event loop only through call_soon_threadsafe: the warm is scheduled, never run, from here."""
     # Imported here, not at the top: api.dependencies builds this module's class, and the layer-1 module and the
     # placement module both reach api.dependencies.
-    from api.dependencies import aid_season_cache, form_intake_cache  # noqa: PLC0415 - circular
+    from api.dependencies import aid_past_seasons_cache, aid_season_cache, form_intake_cache  # noqa: PLC0415 - circular
     from api.services.aid_sync_inputs import EVERY_REGISTER_SEASON, schedule_aid_warm  # noqa: PLC0415 - circular
     from api.services.financial_aid_grant_placements import PLACEMENT_ACTOR  # noqa: PLC0415 - circular
     from api.services.financial_aid_raised_holds import RAISED_HOLDS_ACTOR  # noqa: PLC0415 - circular
@@ -246,7 +246,8 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
     if actor in (PLACEMENT_ACTOR, RAISED_HOLDS_ACTOR) or not writes:
         return
     # Form intake's explained season (financial_aid_form_intake_cache.py) reads the same aid tables, so it clears with
-    # the priced season, scoped the same way.
+    # the priced season, scoped the same way; so do Development's past seasons (aid_past_seasons_cache), which read the
+    # same tables for a closed season, and that season's loaded Campership sheet (logged under its own year).
     # A fund's terms row at the base year is the one every later season inherits with nothing pinned (a fund's first
     # row lands there, financial_aid_fund_terms.plan_terms_writes), so a write to it reaches every season too.
     spanning = any(
@@ -260,7 +261,7 @@ def on_aid_commit(writes: Sequence[AidWrite], actor: str) -> None:
         (int(w.year) for w in writes if w.collection == AID_FUND_TERMS and w.log_action != "pin"), default=None
     )
     years = frozenset(int(w.year) for w in writes)
-    for cache in (aid_season_cache, form_intake_cache):
+    for cache in (aid_season_cache, form_intake_cache, aid_past_seasons_cache):
         if spanning:
             cache.invalidate_all()  # logged under one season, read by every season
         else:

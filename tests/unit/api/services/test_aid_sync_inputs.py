@@ -21,6 +21,7 @@ import pytest
 import api.constants.collections as collections
 from api.dependencies import AID_INPUTS_BACKSTOP_SECONDS, aid_inputs_cache
 from api.services import aid_sync_inputs as layer1
+from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_sync_inputs import AID_SYNC_INPUT_TABLES, AidSyncInputs, aid_sync_inputs, schedule_aid_warm
 from api.services.financial_aid_intake_repository import ADULT_POC_FIELD_CM_ID, CAMPER_POC_FIELD_CM_ID
 from tests.unit.api.services.aid_parity_fixture import (
@@ -168,6 +169,33 @@ async def test_a_last_season_read_never_evicts_either_live_season() -> None:
 
 
 # --- the joins --------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_unstored_read_is_shared_within_its_scope_and_never_kept() -> None:
+    """Reports › Development builds up to five past seasons at once (owner ruling HX-2 C): storing them would evict both
+    live seasons from the three slots, and each would re-read whole on its next click."""
+    pb = _recording_pb()
+    assert not layer1.inputs_are_unstored()
+    with build_scoped_reads(), layer1.unstored_inputs():
+        assert layer1.inputs_are_unstored()
+        first, second = await asyncio.gather(aid_sync_inputs(pb, YEAR), aid_sync_inputs(pb, YEAR))
+    assert first is second
+    assert first.year == YEAR
+    assert pb.count("persons") == 1
+    assert aid_inputs_cache.get("load", YEAR) is None
+    await aid_sync_inputs(pb, YEAR)
+    assert pb.count("persons") == 2
+
+
+@pytest.mark.asyncio
+async def test_an_unstored_read_uses_a_season_already_kept() -> None:
+    pb = _recording_pb()
+    kept = await aid_sync_inputs(pb, YEAR)
+    pb.reset()
+    with layer1.unstored_inputs():
+        assert await aid_sync_inputs(pb, YEAR) is kept
+    assert pb.calls == []
 
 
 @pytest.mark.asyncio

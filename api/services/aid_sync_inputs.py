@@ -42,7 +42,9 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Final, Literal
@@ -57,8 +59,15 @@ from api.constants.collections import (
     PERSON_CUSTOM_VALUES,
     PERSONS,
 )
-from api.dependencies import AID_INPUTS_BACKSTOP_SECONDS, aid_inputs_cache, aid_season_cache, form_intake_cache
+from api.dependencies import (
+    AID_INPUTS_BACKSTOP_SECONDS,
+    aid_inputs_cache,
+    aid_past_seasons_cache,
+    aid_season_cache,
+    form_intake_cache,
+)
 from api.dependencies import pb as default_pb
+from api.services.aid_build_reads import shared_read
 from api.services.lodging_cache import cached_by_year
 from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
@@ -220,6 +229,9 @@ class _Loader:
 
     @cached_by_year(aid_inputs_cache, tables=AID_SYNC_INPUT_TABLES)
     async def load(self, year: int) -> AidSyncInputs:
+        return await self.read(year)
+
+    async def read(self, year: int) -> AidSyncInputs:
         # The intake repository reads through this module, so its allowlist is looked up here, at fill time.
         from api.services import financial_aid_intake_repository as intake  # noqa: PLC0415 - circular
 
@@ -257,8 +269,43 @@ class _Loader:
         return build_inputs(y, persons, households, attendees, values, fa_rows, defs)
 
 
+# Whether this context's reads leave the cache as they found it (unstored_inputs).
+_UNSTORED: ContextVar[bool] = ContextVar("aid_inputs_unstored", default=False)
+
+
+@contextmanager
+def unstored_inputs() -> Iterator[None]:
+    """Reads inside use a season the cache already holds and store none. For Reports › Development's past columns: up to
+    five seasons a report, which would otherwise evict both live seasons from the three slots to keep whole years nobody
+    asks for again (its own small store keeps what they came to, aid_past_seasons_cache). Open it inside a build's read
+    scope (aid_build_reads), so the build's many callers still share one read."""
+    token = _UNSTORED.set(True)
+    try:
+        yield
+    finally:
+        _UNSTORED.reset(token)
+
+
+def inputs_are_unstored() -> bool:
+    return _UNSTORED.get()
+
+
+async def _unstored(pb: Any, year: int) -> AidSyncInputs:
+    kept: AidSyncInputs | None = aid_inputs_cache.get("load", year)
+    if kept is not None:
+        return kept
+
+    async def read() -> list[AidSyncInputs]:
+        return [await _Loader(pb).read(year)]
+
+    inputs: AidSyncInputs = (await shared_read(("aid_sync_inputs", year), read))[0]
+    return inputs
+
+
 async def aid_sync_inputs(pb: Any, year: int) -> AidSyncInputs:
     """The season's sync-written inputs: cached per year, and filled once however many callers ask at once."""
+    if _UNSTORED.get():
+        return await _unstored(pb, int(year))
     # The cache keys on the year's text: 2026 and 2026.0 are one season. Shielded because the first caller's task runs
     # the fill: a browser disconnect cancels that request, and must not cancel the fill every other waiter shares.
     return await asyncio.shield(_Loader(pb).load(int(year)))
@@ -442,6 +489,7 @@ async def refresh_aid_inputs_forever(
         aid_inputs_cache.invalidate_all()
         aid_season_cache.invalidate_all()
         form_intake_cache.invalidate_all()  # Form intake's explained season, built from layer 1 too
+        aid_past_seasons_cache.invalidate_all()  # and Development's past seasons
 
 
 def start_aid_inputs_refresher() -> asyncio.Task[None]:

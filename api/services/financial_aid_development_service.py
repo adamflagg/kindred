@@ -1,14 +1,16 @@
 """Reports › Development (Reports back end, Part B; clean spec §5.7, §5.10, §5.11, §9.4; D65, D66, D87–D94, D96,
 D99–D103, D142): development's report, one aggregate read (D21), `financial_aid.view` or `financial_aid.summary`.
 
-Rows are development's lines grouped Money · Counts · Appeals and cancellations; columns are the latest five historical seasons (from 2022) plus the live one:
-  r   what development reported (typed once into aid_reported_history, view "development"); a 2022–2025 column
-      carries `basis_unconfirmed` while D96's premise is contested (O-930-1);
+Rows are development's lines grouped Money · Counts · Appeals and cancellations; columns are the latest five historical seasons (from 2019) plus the live one:
+  r   figures stored once in aid_reported_history (view "development"). A 2025 or earlier column is `rebuilt` from
+      that season's own sources (owner ruling 2026-10-29, HX-2 C): this camp's awards and their count are the stored
+      totals of that season's Campership sheet, and its outside grants are that season's live CampMinder lines, decided
+      and placed as a P column's are. Total Awards Granted is both; the average is the camp's awards ÷ their count.
+      A 2026 column is what development reported, as typed;
   P   Kindred's figures for a season it priced (from 2027; 2026 once its decisions load, D67): all money, the
       camp's awarded (D80) plus every live outside grant line (D87), on campers who attended (D92).
-Kindred's approximate rebuild of 2022–2025 (≈) waits on the 2017–2024 backfill and is named in `not_built`. An r
-column's summer age lines are the dashboard's all the same, counted from that season's Campership sheet once it is
-loaded (aid_reported_recipients; owner ruling 2026-10-16), and blank until then.
+An r column's summer age lines are the dashboard's all the same, counted from that season's Campership sheet once it
+is loaded (aid_reported_recipients; owner ruling 2026-10-16), and blank until then.
 
 Groups are the season's budget pools (D100). Each money line finds its group: the camp's awards by their request's
 home pool; an outside line by its session's program, else by its program family's pool, else (nobody placed it) by
@@ -22,6 +24,7 @@ Nothing here is a family's row (D66, D90): the response carries aggregates only.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -50,6 +53,7 @@ from api.schemas.financial_aid_reports import (
 )
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
+from api.services.aid_sync_inputs import unstored_inputs
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_calc_inputs import ag_parent_of
 from api.services.financial_aid_cancellations import CANCEL_REASON_LABELS, CANCEL_REASONS
@@ -107,10 +111,11 @@ from bunking.financial_aid.rules import AidRules, resolve_program
 from bunking.financial_aid.rules.lookup import PARENT_PROGRAM_TYPES
 from bunking.financial_aid.rules.schema import SectionName
 
-FIRST_DEVELOPMENT_SEASON: Final = 2022  # §9.4: columns are seasons from 2022
+# §9.4 began at 2022; owner 2026-12-22: 2021, and 2019 now its sheet reads. 2020 gave no aid: no figures, so no column.
+FIRST_DEVELOPMENT_SEASON: Final = 2019
 FIRST_REQUEST_SEASON: Final = 2026
-DEVELOPMENT_LOOKBACK_SEASONS: Final = 5  # owner 10-09 Q5: historical seasons shown as reported, counted by season
-LAST_UNCONFIRMED_SEASON: Final = 2025  # O-930-1: D96's premise (2022–2025's basis) is contested
+DEVELOPMENT_LOOKBACK_SEASONS: Final = 5  # owner 10-09 Q5: historical seasons shown, counted by season
+LAST_REBUILT_SEASON: Final = 2025  # HX-2 C (owner 2026-10-29): an r column up to here is rebuilt from its own sources
 SUMMER_TYPES: Final = frozenset({"main", "embedded", "ag", "quest", "scit", "tli", "teen"})
 TEEN_PROGRAM_TYPES: Final = frozenset({"scit", "tli"})  # §5.11: "TLI + SCIT stays a program line"
 # Not camper programs development reports (queue "Known limits": B*Mitzvah is; Family School and "other" aren't).
@@ -158,18 +163,6 @@ def _ages_need_sheet(seasons: Sequence[int]) -> str:
     return f"Teens, youth and the other age lines for {', '.join(map(str, seasons))} are blank until {which} loaded"
 
 
-def _rebuild_note(year: int) -> str | None:
-    """The rebuild's range is the seasons still shown as reported that the backfill will rebuild (owner 10-09 Q5: the
-    window rolls, so 2022 leaves the report in 2028); None once every one of them has rolled off."""
-    first, last = max(FIRST_DEVELOPMENT_SEASON, year - DEVELOPMENT_LOOKBACK_SEASONS), LAST_UNCONFIRMED_SEASON
-    if first > last:
-        return None
-    return (
-        f"The dashboard's approximate rebuild of {first}–{last} (≈) waits on the 2017–2024 ledger backfill; those "
-        "seasons show as reported, except their age lines, which count that season's Campership sheet"
-    )
-
-
 Unit = Literal["dollars", "count", "percent"]
 Section = Literal["money", "counts", "appeals"]
 
@@ -203,12 +196,36 @@ class DevelopmentStore(Protocol):
 
 
 class Borrowed(NamedTuple):
-    """The season whose groups a season with no approved rules of its own follows (#53, #3284), and its sessions:
-    those rules name its sessions, which the following season's link to (OD-15)."""
+    """The season whose groups another season follows, and its sessions: those rules name its sessions, which the
+    following season's link to (OD-15). A season with no approved rules of its own follows one (#53, #3284), and a
+    past column follows the report's own groups."""
 
     year: int
     document: AidRules
     sessions: tuple[SessionRow, ...]
+
+
+def _rules_key(follows: Borrowed | None) -> str:
+    """The groups a kept past season was built under: the rules and the sessions they name, by content."""
+    if follows is None:
+        return "no rules"
+    text = f"{follows.year}|{follows.document.model_dump_json()}|{follows.sessions!r}"
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+class OutsideMoney(NamedTuple):
+    outside: Decimal
+    incentive: Decimal  # of `outside`: the funds labelled incentive that season
+
+
+@dataclass(frozen=True)
+class PastSeason:
+    """What the dashboard computes for one rebuilt past column. `outside`: its outside grants by group, NOT_REPORTED for
+    the money in no group; None when no rules give the report any groups. `ages`: its summer age lines; None until its
+    Campership sheet is loaded."""
+
+    outside: Mapping[str, OutsideMoney] | None
+    ages: Mapping[str, int] | None
 
 
 @dataclass(frozen=True)
@@ -399,6 +416,17 @@ def grant_money(
             )
         )
     return tuple(out)
+
+
+def _outside_grants(
+    rows: Sequence[RegisterRow], grouping_: Grouping, payers: PayerIndex, year: int, *, as_of: date | None = None
+) -> tuple[tuple[GrantMoney, ...], frozenset[str]]:
+    """`year`'s outside grants (`grant_money`) and which descriptions are incentive that season (D88's incentive fact:
+    the label of the fund paying the line, its terms for the season). One rule for a priced column and a past one."""
+    grants = grant_money(
+        rows, grouping_, as_of=as_of, fund_families=lambda key: payers.meaning(key, year).program_families
+    )
+    return grants, frozenset(key for key in {row.source_key for row in rows} if payers.meaning(key, year).incentive)
 
 
 def attended_on(record: AttendanceRecord, as_of: date | None) -> bool:
@@ -660,11 +688,14 @@ class FinancialAidDevelopmentService:
         *,
         clock: Callable[[], datetime] | None = None,
         season_cache: AidSeasonCache | None = None,
+        past_cache: AidSeasonCache | None = None,
     ) -> None:
         self._store = store
         self._rules = rules
+        self._register = register
         self._development = development
         self._history = history
+        self._past_cache = past_cache
         self._clock: Callable[[], datetime] = clock or (lambda: datetime.now(UTC))
         self._decisions = FinancialAidDecisionsService(
             store, rules, register, clock=self._clock, season_cache=season_cache
@@ -833,17 +864,13 @@ class FinancialAidDevelopmentService:
         requests = reported_requests(
             report_requests(season, received={}, corrections=corrections, document=document), grouping_
         )
+        grants, incentive_sources = _outside_grants(lines, grouping_, payers, season.year, as_of=as_of)
         inputs = DevelopmentInputs(
             groups=grouping_.groups,
             # The requests are placed by the same rules as the groups: under borrowed groups (#53) the season has
             # no rules, so an unpriced request would otherwise have no pool and fall outside every group.
             requests=requests,
-            grants=grant_money(
-                lines,
-                grouping_,
-                as_of=as_of,
-                fund_families=lambda key: payers.meaning(key, season.year).program_families,
-            ),
+            grants=grants,
             attendance=attended,
             persons={
                 p.person_cm_id: Person(
@@ -858,10 +885,7 @@ class FinancialAidDevelopmentService:
                 if g.kind == "families"
             },
             family_of=await self._development.family_keys(season.year),
-            # D88's incentive fact: the label of the fund paying the line in this season (its terms for the season).
-            incentive_sources=frozenset(
-                key for key in {row.source_key for row in lines} if payers.meaning(key, season.year).incentive
-            ),
+            incentive_sources=incentive_sources,
             round_funders=_round_funders(requests, payers, season.year),
             match_funds=_match_funds(requests, payers, season.year),
         )
@@ -870,9 +894,11 @@ class FinancialAidDevelopmentService:
             built = replace(built, budget=budget)
         return _Native(built, grouping_, attended)
 
-    async def _sheet_ages(self, year: int, payers: PayerIndex) -> dict[str, int] | None:
-        """An as-reported season's summer recipients by age, from that season's Campership sheet; None until it is
-        loaded."""
+    async def _sheet_ages(
+        self, year: int, payers: PayerIndex, records: Sequence[AttendanceRecord] | None = None
+    ) -> dict[str, int] | None:
+        """A stored season's summer recipients by age, from that season's Campership sheet; None until it is loaded.
+        `records`: the season's registrations, when the caller has read them."""
         # RULED (owner 2026-10-16, CS-AGES25): "don't auto count all summer kids in a family if one kid in the family
         # (or the family got aid) automatically, it overcounts summer, and don't forget to include families who only
         # got external aid, else you undercount families. the real answer is 'we need the google sheet' for each year
@@ -900,9 +926,9 @@ class FinancialAidDevelopmentService:
             )
             for c in await self._development.outside_credits(year, payers)
         ]
-        stays = [
-            r for r in await self._development.attendances(year) if r.status_id == 2 and r.session_type in SUMMER_TYPES
-        ]
+        if records is None:
+            records = await self._development.attendances(year)
+        stays = [r for r in records if r.status_id == 2 and r.session_type in SUMMER_TYPES]
         people = await self._development.persons(year, {r.person_cm_id for r in stays})
         return sheet_ages(
             listed,
@@ -910,6 +936,49 @@ class FinancialAidDevelopmentService:
             {p.person_cm_id: Person(p.person_cm_id, p.birthdate, "") for p in people},
             outside,
         )
+
+    async def _past_season(self, year: int, follows: Borrowed | None) -> PastSeason:
+        """A rebuilt column's figures, kept once built (aid_past_seasons_cache). A build reads its own who-pays index:
+        the page's was read before a clear this build could straddle, and the kept figures must hold nothing older."""
+
+        async def build() -> PastSeason:
+            with unstored_inputs():
+                return await self._build_past_season(year, follows, await self._development.payer_index())
+
+        if self._past_cache is None:
+            with build_scoped_reads():
+                return await build()
+        # A closed season reads the same on any day, so its entries share one.
+        return await self._past_cache.get_or_build_part(year, date.min, _rules_key(follows), build)
+
+    async def _build_past_season(self, year: int, follows: Borrowed | None, payers: PayerIndex) -> PastSeason:
+        """A rebuilt column's outside grants and ages. RULED (owner 2026-10-29, HX-2 C, "broad"): each past season from
+        its own sources. Its groups are the report's (`follows`), its own sessions linked to that season's (OD-15).
+        No request is read: the camp's awards are the stored figures, and past synced aid_requests are never read here
+        (FIRST_REQUEST_SEASON)."""
+        records, register, sessions = await asyncio.gather(
+            self._development.attendances(year), self._register(year), self._store.fetch_sessions(year)
+        )
+        ages = await self._sheet_ages(year, payers, records)
+        if follows is None:
+            return PastSeason(None, ages)
+        found = grouping(follows.document, sessions, counterparts=follows.sessions if follows.year != year else ())
+        grants, incentive_sources = _outside_grants(register, found, payers, year)
+        column = development_column(
+            DevelopmentInputs(
+                groups=found.groups,
+                requests=(),
+                grants=grants,
+                attendance=attendance(records, found),
+                persons={},
+                earlier_summer=frozenset(),
+                earlier_family_households={},
+                incentive_sources=incentive_sources,
+            )
+        )
+        outside = {g.group: OutsideMoney(g.outside_awards, g.incentive_awards) for g in column.groups}
+        outside[NOT_REPORTED] = OutsideMoney(column.not_in_group.outside, column.not_in_group.incentive)
+        return PastSeason(outside, ages)
 
     async def _groups_from(self, year: int) -> Borrowed | None:
         """RULED (owner 2026-10-16, #53, "go with a"): a report year whose rules aren't approved yet has no groups,
@@ -961,10 +1030,13 @@ class FinancialAidDevelopmentService:
         natives: dict[int, DevelopmentColumn] = {}
         dated: dict[tuple[int, date], DevelopmentColumn] = {}
         latest: Grouping | None = None
+        current: Season | None = None  # the report year's own season
         borrowed: Borrowed | None = None  # #53: the season whose groups the report year follows
         # Owner 10-09 Q5: the dashboard group is the live season and the last closed one; older ones show as reported.
         for season_year in range(max(FIRST_REQUEST_SEASON, year - 1), year + 1):
             season = await self._decisions.season(season_year)
+            if season_year == year:
+                current = season
             if season_year < FIRST_TICKED_SEASON and not any(
                 view.status == "posted" for priced in season.priced.values() for view in priced.rounds
             ):
@@ -980,12 +1052,12 @@ class FinancialAidDevelopmentService:
             native = await self._native(season, payers, budget=budget, borrowed=follows)
             natives[season_year], latest = native.column, native.grouping
             if column is not None and column.season == season_year:
-                past = await self._decisions.past_season(season_year, column.as_of, "campminder")
+                as_then = await self._decisions.past_season(season_year, column.as_of, "campminder")
                 # Final audit O10: before the board first passed the budget there was no approved budget that day.
                 passed = budget if _budget_passed_by(first, column.as_of) else None
                 dated[(season_year, column.as_of)] = (
                     await self._native(
-                        past, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=follows
+                        as_then, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=follows
                     )
                 ).column
         reported = [
@@ -995,23 +1067,32 @@ class FinancialAidDevelopmentService:
         # The Budget row's r figures: finance's typed budget (the first typed is the board-passed one, D96). Only a
         # season development typed has an r column to carry it; finance's other figures never reach development.
         budgets = sorted((f for f in reported if f.view == "finance" and f.metric == "budget"), key=lambda f: f.as_of)
+        if current is None:
+            current = await self._decisions.season(year)
         if latest is None:
-            season = await self._decisions.season(year)
-            if season.rules is None:
+            if current.rules is None:
                 borrowed = await self._groups_from(year)
-            own = season.rules.document if season.rules is not None else None
+            own = current.rules.document if current.rules is not None else None
             if own is not None or borrowed is None:
-                latest = grouping(own, season.sessions.values())
+                latest = grouping(own, current.sessions.values())
             else:
-                latest = grouping(borrowed.document, season.sessions.values(), counterparts=borrowed.sessions)
+                latest = grouping(borrowed.document, current.sessions.values(), counterparts=borrowed.sessions)
+        # The season whose rules made the report's groups, which every past column follows.
+        follows = (
+            Borrowed(year, current.rules.document, tuple(current.sessions.values()))
+            if current.rules is not None
+            else borrowed
+        )
         columns = _columns(typed, natives, today, dated, budgets, report_year=year)
-        ages = {
-            season: await self._sheet_ages(season, payers)
-            for season in sorted({c.season for c, _ in columns if c.basis == "r"} - set(natives))
-        }
+        past: dict[int, PastSeason] = {}
+        ages: dict[int, Mapping[str, int] | None] = {}
+        for shown in sorted({c.season for c, _ in columns if c.basis == "r"} - set(natives)):
+            if shown <= LAST_REBUILT_SEASON:
+                past[shown] = await self._past_season(shown, follows)
+                ages[shown] = past[shown].ages
+            else:
+                ages[shown] = await self._sheet_ages(shown, payers)
         not_built = [NotBuiltOut(figure=k, reason=v) for k, v in NOT_BUILT.items()]
-        if (note := _rebuild_note(year)) is not None:
-            not_built.insert(0, NotBuiltOut(figure="rebuild", reason=note))
         if borrowed is not None and latest.groups:
             # A past season will never get rules of its own, so it never says "until ... approved".
             reason = (
@@ -1022,7 +1103,7 @@ class FinancialAidDevelopmentService:
             not_built.append(NotBuiltOut(figure=GROUPS_FROM, reason=reason))
         if waiting := sorted(season for season, found in ages.items() if found is None):
             not_built.append(NotBuiltOut(figure="ages_need_sheet", reason=_ages_need_sheet(waiting)))
-        rows = _rows(latest.groups, columns, ages)
+        rows = _rows(latest.groups, columns, ages, past)
         listed, helped = _sources(
             natives.get(year), latest, sources, {g.key: g for g in await self._development.grantors()}, payers, year
         )
@@ -1103,8 +1184,8 @@ def _columns(
     report_year: int,
 ) -> list[tuple[DevelopmentColumnOut, ColumnData]]:
     """The seasons the report shows (owner 10-09 Q5): the DEVELOPMENT_LOOKBACK_SEASONS calendar seasons before the
-    report year (a gap in the typed years does not reach further back), as reported (counted by season: one typed on two dates keeps both columns), the report year's
-    own typed column, and the dashboard's live season plus the last closed one. Each season: its typed column (one
+    report year (a gap in the typed years does not reach further back), from the stored figures (counted by season: one
+    typed on two dates keeps both columns), the report year's own typed column, and the dashboard's live season plus the last closed one. Each season: its typed column (one
     per as-of date), then its P column."""
     typed = [f for f in typed if report_year - DEVELOPMENT_LOOKBACK_SEASONS <= f.year <= report_year]
     natives = {y: c for y, c in natives.items() if y >= report_year - 1}
@@ -1122,8 +1203,8 @@ def _columns(
                             season=season,
                             basis="r",
                             as_of=as_of,
-                            basis_unconfirmed=season <= LAST_UNCONFIRMED_SEASON,
-                            label=f"{season} (as reported)",
+                            rebuilt=season <= LAST_REBUILT_SEASON,
+                            label=str(season) if season <= LAST_REBUILT_SEASON else f"{season} (as reported)",
                         ),
                         [*figures, *(b for b in budgets if b.year == season)],
                     )
@@ -1135,7 +1216,6 @@ def _columns(
                         season=season,
                         basis="P",
                         as_of=today,
-                        basis_unconfirmed=False,
                         label=str(season),
                         requests_capped=natives[season].requests_capped,
                     ),
@@ -1150,7 +1230,6 @@ def _columns(
                             season=season,
                             basis="P",
                             as_of=as_of,
-                            basis_unconfirmed=False,
                             label=f"{season} as of {as_of:%b} {as_of.day}",
                             not_rebuilt=list(DATED_NOT_REBUILT),
                             requests_capped=column.requests_capped,
@@ -1200,12 +1279,71 @@ def _typed_value(figures: Sequence[ReportedFigure], metric: str | None, pool: st
     return found[0].value if found else None
 
 
+def _outside(past: PastSeason, scope: DevGroup | None) -> OutsideMoney | None:
+    """A past season's outside grants in one group, or (None) in every group and in none; None with no groups at all."""
+    if past.outside is None:
+        return None
+    if scope is not None:
+        return past.outside.get(scope.key, OutsideMoney(ZERO, ZERO))
+    every = past.outside.values()
+    return OutsideMoney(sum((m.outside for m in every), ZERO), sum((m.incentive for m in every), ZERO))
+
+
+def _stored_in_no_group(figures: Sequence[ReportedFigure], metric: str, groups: Sequence[DevGroup]) -> Decimal | None:
+    """What a past season's stored total holds beyond its groups' (a Family School award: in the season, in no
+    program). None when either is not stored, or when the groups add up to more than the season: a mistake in the
+    stored figures, never a negative line."""
+    season = _typed_value(figures, metric, "")
+    stored = [v for g in groups if (v := _typed_value(figures, metric, g.key)) is not None]
+    if season is None or not stored:
+        return None
+    rest = season - sum(stored, ZERO)
+    return rest if rest >= 0 else None
+
+
+def _past_money(
+    key: str, figures: Sequence[ReportedFigure], past: PastSeason, scope: DevGroup | None, groups: Sequence[DevGroup]
+) -> Decimal | None:
+    """A rebuilt column's money lines: the camp's awards are the stored total of that season's Campership sheet, the
+    outside grants that season's CampMinder lines, and Total Awards Granted both. The program lines and the money in no
+    group add up to the total."""
+    camp = _typed_value(figures, "total_awards", scope.key if scope is not None else "")
+    outside = _outside(past, scope)
+    if key == "camp_awards":
+        return camp
+    if key == "not_in_group_awards":
+        return _stored_in_no_group(figures, "awards", groups)
+    if outside is None:
+        return None
+    if key == "outside_awards":
+        return outside.outside
+    if key == "incentive_awards":
+        return outside.incentive
+    if key == "not_in_group_amount":
+        in_none = (past.outside or {})[NOT_REPORTED].outside
+        return in_none + (_stored_in_no_group(figures, "total_awards", groups) or ZERO)
+    return camp + outside.outside if camp is not None else None
+
+
+# The lines `_past_money` answers; every other line of a rebuilt column is a stored figure, or its age lines.
+_PAST_MONEY: Final = frozenset(
+    {
+        "total_awards",
+        "camp_awards",
+        "outside_awards",
+        "incentive_awards",
+        "not_in_group_amount",
+        "not_in_group_awards",
+    }
+)
+
+
 def _rows(
     groups: Sequence[DevGroup],
     columns: Sequence[tuple[DevelopmentColumnOut, ColumnData]],
-    ages: Mapping[int, Mapping[str, int] | None] | None = None,
+    ages: Mapping[int, Mapping[str, int] | None],
+    past: Mapping[int, PastSeason],
 ) -> list[DevelopmentRowOut]:
-    by_season = ages or {}
     out: list[DevelopmentRowOut] = []
     for spec in _ROWS:
         scopes: list[DevGroup | None] = [
@@ -1230,8 +1368,11 @@ def _rows(
                 else:
                     pool = scope.key if scope is not None else ""
                     if spec.key in _AGE_LINES:
-                        value = _rebuilt_age(by_season.get(column.season), spec.key, scope, groups)
+                        value = _rebuilt_age(ages.get(column.season), spec.key, scope, groups)
+                    elif spec.key in _PAST_MONEY and column.season in past:
+                        value = _past_money(spec.key, data, past[column.season], scope, groups)
                     elif spec.key == "average_award":
+                        # A rebuilt column's too: the camp's awards over their count, both of that season's sheet.
                         total = _typed_value(data, "total_awards", pool)
                         count = _typed_value(data, "awards", pool)
                         # facts.average's rule (ROUND_HALF_UP), kept inline: a typed count is a Decimal.

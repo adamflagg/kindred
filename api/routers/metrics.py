@@ -44,6 +44,7 @@ from bunking.rbac.permissions import Permission
 
 from ..dependencies import (
     aid_inputs_cache,
+    aid_past_seasons_cache,
     aid_season_cache,
     development_history_cache,
     form_intake_cache,
@@ -905,6 +906,10 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
     synced seasons follows its clear. Unscoped, the hourly bunk_assignments
     run (and its N-1 pass from Oct 15) rebuilt both live seasons every hour.
 
+    aid_past_seasons_cache, what Reports › Development's past columns came to
+    (`PastSeason`), clears with it: a past season is built from the same tables.
+    No warm follows: the report's next open rebuilds the seasons it shows.
+
     form_intake_cache, Requests › Form intake's explained season and the
     responses built from it (`api/services/financial_aid_form_intake_cache.py`),
     is scoped by `sync_changes_form_intake`: the tables its reads read (layer
@@ -940,6 +945,7 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
         report["development_history"] = development_history_cache.invalidate_all()  # no warm: see the docstring
     if sync_changes_aid_season(sync_type):
         report["aid_season"] = aid_season_cache.invalidate_all()
+        report["aid_past_seasons"] = aid_past_seasons_cache.invalidate_all()  # no warm: see the docstring
         schedule_aid_warm(settle=settle)  # layer 2, and layer 1 when this sync cleared it too
     if sync_changes_form_intake(sync_type):
         report["form_intake"] = form_intake_cache.invalidate_all()
