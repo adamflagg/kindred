@@ -53,6 +53,7 @@ export function MetricsSessionSelector({
   notUsedHere = false,
   length = { shown: true, reason: null },
   comparesWith,
+  lengthOnlyFilters = false,
 }: {
   /** Bunk and Staff Analysis read every cabin: one greyed face reads both pickers. */
   notUsedHere?: boolean
@@ -60,6 +61,8 @@ export function MetricsSessionSelector({
   length?: ControlState
   /** The one season the page sets this one against, for the words under the Length list; null on a page that spans seasons. */
   comparesWith: number | null
+  /** Today and Forecast: a length only filters the session table, whose rows keep their own match. */
+  lengthOnlyFilters?: boolean
 }) {
   const session = useMetricsSession()
   const {
@@ -205,7 +208,11 @@ export function MetricsSessionSelector({
             {...(comparesWith === null
               ? {}
               : {
-                  footnote: `Compares with every ${String(comparesWith)} session of the same length`,
+                  footnote: `${
+                    lengthOnlyFilters
+                      ? 'Each session keeps its own match. The length as a whole compares'
+                      : 'Compares'
+                  } with every ${String(comparesWith)} session of the same length`,
                 })}
             look="analytics"
             align="end"
