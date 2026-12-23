@@ -1190,6 +1190,25 @@ class TestShareWantsWithNamed:
         assert "with" not in share.proximity
 
 
+class TestShareAnythingElse:
+    """kindred#2857: read off the registration row the roster already fetched."""
+
+    def _share_for(self, registration: Any) -> Any:
+        return LodgingRosterService(repository=MagicMock())._build_share(registration)
+
+    def test_the_answer_travels_and_moves_nothing_else(self) -> None:
+        answer = "The kids may roll off a bunk bed; we are bringing a pack-n-play"
+        share = self._share_for(_rec(notes=answer))
+        assert share.anything_else == answer
+        # No need mark, no share mark, no request block: only the panel row.
+        assert share.model_copy(update={"anything_else": ""}) == self._share_for(_rec())
+
+    def test_an_answer_that_says_nothing_and_no_registration_are_blank(self) -> None:
+        assert self._share_for(_rec(notes="None")).anything_else == ""
+        assert self._share_for(_rec()).anything_else == ""
+        assert self._share_for(None).anything_else == ""
+
+
 class TestFreshHouseholdOutrunsTheCache:
     """kindred#2143: households is cached until a sync clear or the six-hour backstop (kindred#1963)
     but attendees is always fetched fresh, in the SAME TaskGroup. A household

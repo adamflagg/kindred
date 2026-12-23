@@ -479,11 +479,16 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
       c('admin/geo/MergeDialog.tsx'),
       c('admin/geo/ResolveDialog.tsx'),
       c('weekend/RefreshHousingButton.tsx'),
+      c('weekend/RefreshJotformButton.tsx'),
     ],
     note: 'btn-primary at px-4 py-2 text-sm',
   },
   lodgePrimaryNav: {
-    origin: [c('weekend/RefreshHousingButton.tsx'), 'frontend/src/layouts/AppLayout.tsx'],
+    origin: [
+      c('weekend/RefreshHousingButton.tsx'),
+      c('weekend/RefreshJotformButton.tsx'),
+      'frontend/src/layouts/AppLayout.tsx',
+    ],
     note: 'btn-primary in the nav bar, icon-only below sm',
   },
   lodgePrimary13: {
@@ -535,7 +540,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'btn-secondary in the nav bar, icon-only below sm',
   },
   lodgeSecondaryMd: {
-    origin: [c('weekend/RefreshHousingButton.tsx')],
+    origin: [c('weekend/RefreshHousingButton.tsx'), c('weekend/RefreshJotformButton.tsx')],
     note: 'btn-secondary at px-4 py-2 text-sm',
   },
   lodgeSecondaryIcon: {

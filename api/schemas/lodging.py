@@ -1006,6 +1006,11 @@ class ShareRequestSummary(BaseModel):
     # source field with no text produces NO block: kindred#2255's ruling for
     # this same modal leaves no "nothing applicable" clutter behind.
     request_blocks: list[RequestTextBlock] = Field(default_factory=list)
+    # The Family Camp registration's "Anything else" answer (kindred#2857), ""
+    # when nobody said anything (`anything_else_text`). A panel row and nothing
+    # more: not a request block, so no card mark or requests column reads it,
+    # and it sets no need. Ungated, as the family's other words are.
+    anything_else: str = ""
 
     # What the board actually places on. `preference` above stays the raw
     # registration answer because it is what a staff member sees when asked why

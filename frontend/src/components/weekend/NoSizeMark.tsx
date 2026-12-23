@@ -15,7 +15,7 @@ export function NoSizeMark({ row }: { row: Pick<PushRowPayload, 'party_size'> })
   return (
     <Chip
       shape="full-1.5x0.5-10-m"
-      tone="amber-100.amber-800.d-amber-900_50.amber-300"
+      tone="amber-100.amber-800.d-amber-950_40.amber-300"
       className="whitespace-nowrap"
       title={NO_HEADCOUNT_TITLE}
     >

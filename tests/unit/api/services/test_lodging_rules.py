@@ -33,6 +33,7 @@ from api.services.lodging_rules import (
     WriteInDemand,
     WriteInLoad,
     amenity_coverage,
+    anything_else_text,
     classify_push,
     compare_party_key,
     compare_placements,
@@ -1400,3 +1401,51 @@ class TestComparePartyKey:
 
     def test_falls_through_to_the_display_name_when_both_ids_are_zero(self):
         assert compare_party_key("household", 0, 0, "Unresolved household A") == ("household-Unresolved household A")
+
+
+class TestAnythingElseText:
+    """kindred#2857: the Family Camp "Anything else" answer, as the panel shows
+    it. Several members' answers are stored joined with "; " by the Go sync
+    (`joinAnswers`, pocketbase/sync/family_camp_registration_text.go)."""
+
+    @pytest.mark.parametrize(
+        "notes",
+        [
+            "",
+            "   ",
+            "no",
+            "No.",
+            "NOPE!",
+            "none",
+            "n/a",
+            "N.A.",
+            "na",
+            "nothing",
+            "Nothing else",
+            "No thanks",
+            "no, thank you!",
+            "Not at this time.",
+            "not applicable",
+            "-",
+            # Two members, both with nothing to say.
+            "N/A; no",
+            "none; Nothing; nope.",
+        ],
+    )
+    def test_an_answer_that_says_nothing_is_hidden(self, notes: str) -> None:
+        assert anything_else_text(notes) == ""
+
+    @pytest.mark.parametrize(
+        "notes",
+        [
+            "none, the kids love camping",
+            "No bunk beds please; the kids roll off",
+            # One member said nothing, the other did: the stored answer in full.
+            "We need floor space for two mattresses; no",
+            "Nothing gluten for Emma",
+            "Not sure when we arrive",
+            "Can't wait!",
+        ],
+    )
+    def test_a_real_answer_shows_in_full(self, notes: str) -> None:
+        assert anything_else_text(f" {notes} ") == notes

@@ -265,8 +265,25 @@ const ROW_ICON: Readonly<Record<string, LucideIcon>> = {
 }
 const DEFAULT_ROW_ICON: LucideIcon = MessageSquare
 
+/** The family's own form notes, which "Anything else" follows. */
+const FORM_NOTES: ReadonlySet<string> = new Set([
+  'Shared-request',
+  'COVID-19 Bunking Requests',
+  'FAM CAMP-Share Comments',
+])
+
+/** The "Anything else" row's fold key: its CampMinder field name, like every block's. */
+const ANYTHING_ELSE = 'Family Camp-Anything else'
+
 export interface ShareRequestPanelProps {
   party: RosterPartyRow
+  /**
+   * The registration's "Anything else" answer (kindred#2857), drawn as one
+   * more note row between the family's form notes and the staff's. Passed by
+   * the details panel only: it is not a bunking request, so the roster table's
+   * Requests column leaves it out. '' when there is nothing to show.
+   */
+  anythingElse?: string | undefined
 }
 
 /**
@@ -374,7 +391,7 @@ function RequestBlock({
   )
 }
 
-export function ShareRequestPanel({ party }: ShareRequestPanelProps) {
+export function ShareRequestPanel({ party, anythingElse = '' }: ShareRequestPanelProps) {
   const share = party.share ?? NO_SHARE_REQUEST
 
   // Which source fields staff have folded away, and WHOSE. Held here rather
@@ -428,6 +445,20 @@ export function ShareRequestPanel({ party }: ShareRequestPanelProps) {
   // silently dropping the text would be the worse failure.
   const showJoinedFallback = blocks.length === 0 && requestText.length > 0
 
+  // The server sends the form notes first (`REQUEST_TEXT_SOURCES`), so the row
+  // goes in at the first block that is not one of them.
+  const firstOther = blocks.findIndex((block) => !FORM_NOTES.has(block.source_field ?? ''))
+  const formNotes = firstOther === -1 ? blocks : blocks.slice(0, firstOther)
+  const otherNotes = firstOther === -1 ? [] : blocks.slice(firstOther)
+  const drawBlock = (block: RequestTextBlockRow) => (
+    <RequestBlock
+      key={block.source_field ?? ''}
+      block={block}
+      expanded={!folded.has(block.source_field ?? '')}
+      onToggle={toggleFold}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-1.5">
       <ul className="flex flex-col gap-2">
@@ -460,20 +491,29 @@ export function ShareRequestPanel({ party }: ShareRequestPanelProps) {
           />
         )}
 
-        {blocks.map((block) => (
-          <RequestBlock
-            key={block.source_field ?? ''}
-            block={block}
-            expanded={!folded.has(block.source_field ?? '')}
-            onToggle={toggleFold}
-          />
-        ))}
+        {formNotes.map(drawBlock)}
 
         {showJoinedFallback && (
           <li>
             <RowText text={requestText} />
           </li>
         )}
+
+        {anythingElse !== '' && (
+          <NoteRow
+            rowProps={{ 'data-testid': 'anything-else-row' }}
+            chip={<RowChip Icon={DEFAULT_ROW_ICON} className={NOTE_CHIP_CLASS} />}
+            label="Anything else"
+            expanded={!folded.has(ANYTHING_ELSE)}
+            onToggle={() => {
+              toggleFold(ANYTHING_ELSE)
+            }}
+          >
+            <RowText text={anythingElse} testId="anything-else" />
+          </NoteRow>
+        )}
+
+        {otherNotes.map(drawBlock)}
       </ul>
     </div>
   )
