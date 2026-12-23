@@ -23,12 +23,32 @@ What actually gates a test out of CI and pre-push is the `SKIP_POCKETBASE_TESTS`
 
 NEVER use real camper/parent/staff/school names in tests, fixtures, comments, or assertions. Per `CLAUDE.md`:
 
-- **Campers**: Emma Johnson, Liam Garcia, Olivia Chen, Riley Sam, Samuel Johnson
-- **Schools**: Riverside Elementary, Oak Valley Middle, Hillcrest High
+- **People, schools, cities**: `tests/fixtures/fictional_people.json`. New tests, mocks, previews, docs, issues and PRs take their names from it.
 - **Phone/email**: 555-0100, <test@example.com>
 - **IDs**: 1000001, 1000002 (generic, not real CampMinder IDs)
 
 If you find real names in existing tests, replace them in the same PR.
+
+**What the list holds.** `people` is 96 `[first, last, fit]` rows, where `fit` is `f`, `m` or `x` (either). No two share a first name, a surname or initials, so a full board is easy to read. `edge_cases` keeps the awkward names apart: hyphens, accents, very long and short names, siblings, nickname pairs, two people with one name. Use those on purpose.
+
+In a test, type a name from the list. A seeder or mock that needs many people loads the file, from the repo root:
+
+```python
+import json
+from pathlib import Path
+
+PEOPLE = json.loads(Path("tests/fixtures/fictional_people.json").read_text(encoding="utf-8"))["people"]
+WOMEN = [p for p in PEOPLE if p[2] != "m"]  # men: p[2] != "f"
+
+def person(i, pool=PEOPLE):
+    """The i-th person: the same one every run, all different for the first len(pool) ** 2."""
+    n = len(pool)
+    return pool[i % n][0], pool[(i + i // n) % n][1]
+```
+
+For a family, give one person's surname to the next few first names. Don't pick at random, and don't copy a short list into the seeder.
+
+**The old five** (Emma Johnson, Liam Garcia, Olivia Chen, Riley Sam, Samuel Johnson) and the old schools (Riverside Elementary, Oak Valley Middle, Hillcrest High) are still valid where tests already use them. Leave those tests alone, but don't use them in new work.
 
 ## TDD discipline
 

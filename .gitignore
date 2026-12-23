@@ -251,6 +251,7 @@ tmp/
 !tests/fixtures/unit_mapping_cases.json
 !tests/fixtures/jotform_filer_match_cases.json
 !tests/fixtures/camperships_frontend_mirrors.json
+!tests/fixtures/fictional_people.json
 !frontend/src/help/helpKeys.json
 !scripts/guide/facts.json
 !tests/fixtures/session_order_cases.json

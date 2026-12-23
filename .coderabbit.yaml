@@ -185,13 +185,13 @@ reviews:
 
     - path: "tests/**/*.py"
       instructions: |
-        Test data MUST use the fictional name set from CLAUDE.md: Emma Johnson, Liam Garcia, Olivia Chen, Riley Sam, Samuel Johnson, etc. Fictional schools: Riverside Elementary, Oak Valley Middle, Hillcrest High. Fictional session IDs: 1000001, 1000002.
+        Test data MUST use fictional names: new tests take people, schools and cities from `tests/fixtures/fictional_people.json` (see `tests/CLAUDE.md`). The older set (Emma Johnson, Liam Garcia, Olivia Chen, Riley Sam, Samuel Johnson; Riverside Elementary, Oak Valley Middle, Hillcrest High) stays valid in existing tests; do not suggest renaming it. Fictional session IDs: 1000001, 1000002.
         Tests are the spec — do NOT suggest modifying tests to match implementation behavior. TDD is required for new behavioral code.
         Integration tests that hit a running server (e.g. `test_metrics_retention.py`) will fail without one — that is expected, not a test bug.
 
     - path: "frontend/src/**/*.test.{ts,tsx}"
       instructions: |
-        Same fictional-name discipline as `tests/**/*.py`: Emma Johnson, Liam Garcia, Olivia Chen, Riley Sam, Samuel Johnson, etc. Fictional schools: Riverside Elementary, Oak Valley Middle, Hillcrest High. Fictional CampMinder IDs: 1000001, 1000002. Never propagate real names from production data into tests, fixtures, or snapshots.
+        Same fictional-name discipline as `tests/**/*.py`: new tests use `tests/fixtures/fictional_people.json`, and the older set (Emma Johnson, Liam Garcia, Olivia Chen, Riley Sam, Samuel Johnson; Riverside Elementary, Oak Valley Middle, Hillcrest High) stays valid in existing tests. Fictional CampMinder IDs: 1000001, 1000002. Never propagate real names from production data into tests, fixtures, or snapshots.
         Tests are the spec — do NOT suggest modifying tests to match implementation behavior. TDD is required for new behavioral code.
 
     - path: "**/*.md"
