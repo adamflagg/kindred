@@ -62,7 +62,7 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
 })
 
 import BunkingBoardByArea from './BunkingBoardByArea'
-import { CampersMoveError } from '../services/solver'
+import { BatchMoveError } from '../services/batchMove'
 
 const bunks = [
   { id: 'g9', cm_id: 9, name: 'G-9', gender: 'F' },
@@ -132,7 +132,7 @@ describe('BunkingBoardByArea — dragging a lock group', () => {
   })
 
   it('shows one error toast, saying nobody was moved, when the group fails', async () => {
-    onCampersMove.mockRejectedValue(new CampersMoveError('conflict', 409))
+    onCampersMove.mockRejectedValue(new BatchMoveError('conflict', 409))
     await drag('1:1000001', 'bunk-g10')
 
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1))

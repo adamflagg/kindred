@@ -34,6 +34,7 @@ import toast from '../kit/toast'
 import {
   applyPlacement,
   partyGrainBody,
+  weekendMoveScope,
   type PlacementIntent,
 } from '../components/weekend/dragPlacement'
 import { partyKey } from '../components/weekend/partyKey'
@@ -83,6 +84,7 @@ export function useLodgingPlacement({
   // trips `no-invalid-void-type`, and React Query already infers TContext from
   // what `onMutate` returns — which is where the rollback value comes from.
   const mutation = useMutation({
+    scope: weekendMoveScope(scenario),
     mutationFn: async (intent: PlacementIntent) => {
       const base = {
         year,

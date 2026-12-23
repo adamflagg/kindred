@@ -20226,6 +20226,48 @@ export type SourcesResponse = {
 }
 
 /**
+ * SpaceSwapRequest
+ *
+ * Everyone in two spaces trades places inside a scenario (kindred#3667). An empty space makes it a move.
+ */
+export type SpaceSwapRequest = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Scenario
+   *
+   * saved_scenarios record id
+   */
+  scenario: string
+  /**
+   * Unit Id
+   */
+  unit_id: string
+  /**
+   * With Unit Id
+   */
+  with_unit_id: string
+}
+
+/**
+ * SpaceSwapResponse
+ *
+ * How many placements and write-ins changed space.
+ */
+export type SpaceSwapResponse = {
+  /**
+   * Moved
+   */
+  moved: number
+}
+
+/**
  * SplitRequestsRequest
  *
  * Request body for split endpoint.
@@ -27364,6 +27406,33 @@ export type UpsertPlacementApiLodgingPlacementsPostResponses = {
 
 export type UpsertPlacementApiLodgingPlacementsPostResponse =
   UpsertPlacementApiLodgingPlacementsPostResponses[keyof UpsertPlacementApiLodgingPlacementsPostResponses]
+
+export type SwapSpacesApiLodgingSwapPostData = {
+  body: SpaceSwapRequest
+  path?: never
+  query?: never
+  url: '/api/lodging/swap'
+}
+
+export type SwapSpacesApiLodgingSwapPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SwapSpacesApiLodgingSwapPostError =
+  SwapSpacesApiLodgingSwapPostErrors[keyof SwapSpacesApiLodgingSwapPostErrors]
+
+export type SwapSpacesApiLodgingSwapPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: SpaceSwapResponse
+}
+
+export type SwapSpacesApiLodgingSwapPostResponse =
+  SwapSpacesApiLodgingSwapPostResponses[keyof SwapSpacesApiLodgingSwapPostResponses]
 
 export type CopyPlacementsFromMirrorApiLodgingPlacementsCopyPostData = {
   body: PlacementCopyRequest

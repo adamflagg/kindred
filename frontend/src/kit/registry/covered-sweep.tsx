@@ -591,7 +591,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     ],
     note: "btn-ghost at p-2, the board's icon button",
   },
-  lodgeGhostIconXs: { origin: [c('BunkSwapModal.tsx')], note: 'btn-ghost at p-1' },
+  lodgeGhostIconXs: { origin: ['frontend/src/kit/SwapDialog.tsx'], note: 'btn-ghost at p-1' },
   lodgeGhostIconMuted: {
     origin: [c('session/SessionHeader.tsx'), c('weekend/WeekendScenarioPicker.tsx')],
     note: 'btn-ghost icon at p-1.5 in muted ink',
@@ -747,7 +747,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'a primary fill at px-4 py-2 in the base size, dims when disabled',
   },
   solidMdShadow: {
-    origin: [c('BunkSwapModal.tsx')],
+    origin: ['frontend/src/kit/SwapDialog.tsx'],
     note: 'a semibold primary fill with a small lodge shadow',
   },
   hubActive: {
@@ -1122,8 +1122,8 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'filled face drawn in Summer (BunkSocialGraphModal)',
   },
   plainOutlineSm: {
-    origin: [c('BunkSwapModal.tsx')],
-    note: 'outline face drawn in Summer (BunkSwapModal)',
+    origin: ['frontend/src/kit/SwapDialog.tsx'],
+    note: 'outline face drawn in Summer (the swap dialog)',
   },
   mutedOutlineSm: {
     origin: [c('BunkingBoardByArea.tsx')],

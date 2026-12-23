@@ -77,7 +77,7 @@ vi.mock('../hooks/usePermissions', () => ({
 }))
 
 import BunkingBoardByArea from './BunkingBoardByArea'
-import { CampersMoveError } from '../services/solver'
+import { BatchMoveError } from '../services/batchMove'
 
 function makeBunk(overrides: Partial<Bunk> = {}): Bunk {
   return {
@@ -221,7 +221,7 @@ describe('BunkingBoardByArea — bunk swap', () => {
   it('does not claim nobody moved when the outcome is unknown', async () => {
     const toastErrorSpy = vi.spyOn(toast, 'error').mockReturnValue('mock-id')
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const onCampersMove = vi.fn().mockRejectedValue(new CampersMoveError('timed out', 504))
+    const onCampersMove = vi.fn().mockRejectedValue(new BatchMoveError('timed out', 504))
     render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
     confirmSwap()
 

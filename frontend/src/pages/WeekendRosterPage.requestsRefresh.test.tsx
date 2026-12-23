@@ -319,7 +319,7 @@ function appDefaultsClient(): QueryClient {
 
 async function writeInOnBoard(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(await screen.findByRole('tab', { name: /housing/i }))
-  await user.click(await screen.findByRole('button', { name: /cedar 1/i }))
+  await user.click(await screen.findByRole('button', { name: /assign to cedar 1/i }))
   await user.type(await screen.findByRole('searchbox'), name)
   await user.click(screen.getByRole('button', { name: /^write in$/i }))
 }

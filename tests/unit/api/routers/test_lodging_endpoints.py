@@ -5,10 +5,12 @@ importing api.main from a test poisons auth for the whole xdist run and
 produces spurious 401s elsewhere in the suite.
 """
 
+import json
 from collections.abc import Generator
 from typing import Any, ClassVar
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -31,6 +33,7 @@ from api.schemas.lodging import (
     SessionAttributionConflictRow,
     SessionAttributionConflictsResponse,
     SlotMergeRequest,
+    SpaceSwapRequest,
     UnpushResponse,
     WeekendRosterResponse,
     WriteInDeleteRequest,
@@ -679,6 +682,12 @@ WRITE_ENDPOINTS: list[tuple[str, str, str, dict[str, Any]]] = [
         {"year": 2026, "session_cm_id": 1000001, "scenario": "scn_1", "household_cm_id": 2000001},
     ),
     (
+        "POST",
+        "/api/lodging/swap",
+        "/api/lodging/swap",
+        {"year": 2026, "session_cm_id": 1000001, "scenario": "scn_1", "unit_id": "u1", "with_unit_id": "u2"},
+    ),
+    (
         "PUT",
         "/api/lodging/availability",
         "/api/lodging/availability",
@@ -750,6 +759,7 @@ WRITE_ENDPOINTS: list[tuple[str, str, str, dict[str, Any]]] = [
 WRITE_MODELS: dict[tuple[str, str], type[BaseModel]] = {
     ("POST", "/api/lodging/placements"): PlacementWriteRequest,
     ("DELETE", "/api/lodging/placements"): PlacementDeleteRequest,
+    ("POST", "/api/lodging/swap"): SpaceSwapRequest,
     ("PUT", "/api/lodging/availability"): AvailabilityWriteRequest,
     ("DELETE", "/api/lodging/write-ins"): WriteInDeleteRequest,
     ("POST", "/api/lodging/placements/copy"): PlacementCopyRequest,
@@ -789,8 +799,19 @@ def _session_lookup(**kwargs: Any) -> list[Any]:
     return []
 
 
+def _board_reads(**kwargs: Any) -> list[Any]:
+    """`_session_lookup`, plus the two cabins and the one placement a swap needs to have anything to do."""
+    query = kwargs.get("query_params", {})
+    if query.get("filter") == "year = 2026" and query.get("expand") == "area":
+        return [_rec(id=uid, name=uid, parent_unit="", is_container=False) for uid in ("u1", "u2")]
+    if 'scenario = "scn_1"' in query.get("filter", "") and query.get("expand") == "units":
+        return [_rec(id="draft000000001", units=["u1"])]
+    return _session_lookup(**kwargs)
+
+
 def _write_client(user: AuthUser, mock_pb: MagicMock) -> TestClient:
-    mock_pb.collection.return_value.get_full_list.side_effect = _session_lookup
+    mock_pb.collection.return_value.get_full_list.side_effect = _board_reads
+    mock_pb.http_client.request.return_value = httpx.Response(200, json=[{"status": 200, "body": {}}])
     mock_pb.collection.return_value.create.return_value = _rec(id="new_1")
     mock_pb.collection.return_value.update.return_value = _rec(id="existing_1")
     # An EMPTY scenario, which is what the copy endpoint requires. Left as a
@@ -886,6 +907,52 @@ class TestWriteEndpointsRequireBunkingManage:
         assert set(body) <= declared, (
             f"{verb} {template} sends fields its model does not declare: {set(body) - declared}"
         )
+
+
+class TestSwapWrites:
+    BODY: ClassVar[dict[str, Any]] = {
+        "year": 2026,
+        "session_cm_id": 1000001,
+        "scenario": "scn_1",
+        "unit_id": "u1",
+        "with_unit_id": "u2",
+    }
+
+    def test_the_two_spaces_are_saved_in_one_batch(self, mock_pb: MagicMock) -> None:
+        with patch("api.routers.lodging.pb", mock_pb):
+            client = _write_client(_manage_user(), mock_pb)
+            response = client.post("/api/lodging/swap", json=self.BODY)
+
+        assert (response.status_code, response.json()) == (200, {"moved": 1})
+        (sent,) = mock_pb.http_client.request.call_args_list
+        assert sent.args[0] == "POST"
+        assert sent.args[1].endswith("/api/batch")
+        assert json.loads(sent.kwargs["content"]) == {
+            "requests": [
+                {
+                    "method": "PATCH",
+                    "url": "/api/collections/lodging_assignments_draft/records/draft000000001",
+                    "body": {"units": ["u2"], "source": "staff_manual", "staff_touched": True},
+                }
+            ]
+        }
+
+    def test_a_refusal_says_why(self, mock_pb: MagicMock) -> None:
+        with patch("api.routers.lodging.pb", mock_pb):
+            client = _write_client(_manage_user(), mock_pb)
+            response = client.post("/api/lodging/swap", json={**self.BODY, "with_unit_id": "gone"})
+
+        assert response.status_code == 409
+        assert "Reload the board" in response.json()["detail"]
+        mock_pb.http_client.request.assert_not_called()
+
+    def test_an_unknown_weekend_is_a_404(self, mock_pb: MagicMock) -> None:
+        with patch("api.routers.lodging.pb", mock_pb):
+            client = _write_client(_manage_user(), mock_pb)
+            response = client.post("/api/lodging/swap", json={**self.BODY, "session_cm_id": 1000009})
+
+        assert response.status_code == 404
+        assert "1000009" in response.json()["detail"]
 
 
 class TestPlacementWrites:

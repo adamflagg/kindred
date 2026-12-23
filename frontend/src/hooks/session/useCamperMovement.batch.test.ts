@@ -10,7 +10,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { graphCacheService } from '../../services/GraphCacheService'
-import { moveFailureMessage, useCamperMovement } from './useCamperMovement'
+import { moveFailureMessage } from '../../services/batchMove'
+import { useCamperMovement } from './useCamperMovement'
 
 const MOVES = [
   { camperId: '2001:1000001', bunkId: 'bunk-10' },

@@ -1,12 +1,8 @@
-import { useMemo, useState } from 'react'
-import { X } from 'lucide-react'
+import { useMemo } from 'react'
 import type { BunkWithCampers } from '../types/app-types'
 import { isEligibleSwapTarget } from '../utils/bunkSwap'
 import { extractSortKey } from '../utils/bunkNaming'
-import { DialogFrame } from '../kit/DialogFrame'
-import { Radio } from '../kit/Checkbox'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { StateLine } from '../kit/States'
+import { SwapDialog } from '../kit/SwapDialog'
 
 interface BunkSwapModalProps {
   source: BunkWithCampers
@@ -15,14 +11,13 @@ interface BunkSwapModalProps {
   onConfirm: (target: BunkWithCampers) => void
 }
 
+/** The kit's swap dialog, filled with the bunks `source` may trade with. */
 export default function BunkSwapModal({
   source,
   allBunks,
   onCancel,
   onConfirm,
 }: BunkSwapModalProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-
   // Filter to eligible candidates and sort the same way the bunks-view
   // sidebar does (Alpha/Beta first, then numeric ascending).
   const candidates = useMemo(() => {
@@ -36,75 +31,20 @@ export default function BunkSwapModal({
       })
   }, [source, allBunks])
 
-  const selected = candidates.find((b) => b.id === selectedId) ?? null
-
   return (
-    // Decorative backdrop: click-to-close is a mouse convenience, not the
-    // only path to close (the header carries a real close button), so
-    // the frame's scrim stays a plain non-interactive div.
-    <DialogFrame
-      variant="swap"
-      onScrimClick={onCancel}
-      role="dialog"
-      aria-modal
-      aria-labelledby="bunk-swap-title"
-    >
-      <div className="mb-3 flex items-center justify-between">
-        <h2 id="bunk-swap-title" className="text-base font-semibold">
-          Swap {source.name} with…
-        </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={BUTTON_LOOK.lodgeGhostIconXs}
-          aria-label="Close"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {candidates.length === 0 ? (
-        <StateLine tone="mutedSm" className="py-6 text-center">
-          No eligible bunks in this session
-        </StateLine>
-      ) : (
-        <div role="radiogroup" className="space-y-1">
-          {candidates.map((b) => {
-            const isSelected = b.id === selectedId
-            return (
-              <label
-                key={b.id}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
-                  isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'
-                }`}
-              >
-                <Radio
-                  name="bunk-swap-target"
-                  value={b.id}
-                  checked={isSelected}
-                  onChange={() => setSelectedId(b.id)}
-                />
-                <span className="font-medium">{b.name}</span>
-                <span className="text-muted-foreground text-sm">· {b.campers.length} campers</span>
-              </label>
-            )
-          })}
-        </div>
-      )}
-
-      <div className="mt-4 flex justify-between">
-        <button type="button" onClick={onCancel} className={BUTTON_LOOK.plainOutlineSm}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={() => selected && onConfirm(selected)}
-          disabled={!selected}
-          className={BUTTON_LOOK.solidMdShadow}
-        >
-          Confirm swap
-        </button>
-      </div>
-    </DialogFrame>
+    <SwapDialog
+      sourceName={source.name}
+      choices={candidates.map((b) => ({
+        id: b.id,
+        name: b.name,
+        headcount: `${b.campers.length} campers`,
+      }))}
+      emptyText="No eligible bunks in this session"
+      onCancel={onCancel}
+      onConfirm={(id) => {
+        const target = candidates.find((b) => b.id === id)
+        if (target) onConfirm(target)
+      }}
+    />
   )
 }

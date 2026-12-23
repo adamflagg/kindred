@@ -47,6 +47,7 @@ import { useJotformQueue } from '../../hooks/useJotformAdmin'
 import { useLodgingPlacement } from '../../hooks/useLodgingPlacement'
 import { usePanelParty } from '../../hooks/usePanelParty'
 import { useShareEmphasisBurst } from '../../hooks/useShareEmphasisBurst'
+import { useSpaceSwap } from '../../hooks/useSpaceSwap'
 import { useUnitAvailability } from '../../hooks/useUnitAvailability'
 import { useUnitMerge } from '../../hooks/useUnitMerge'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
@@ -74,6 +75,8 @@ import { LodgingUnitCard } from './LodgingUnitCard'
 import { partyKey } from './partyKey'
 import { partyNoun } from './partyNoun'
 import { resolvePartyUnit } from './rosterAttention'
+import { hasSomebodyToSwap, swapMovers } from './spaceSwap'
+import { SpaceSwapModal } from './SpaceSwapModal'
 import type { UnitAvailabilityWrite, WriteInEntry, WriteInRemoval } from './writeIn'
 import { writeInEntries } from './writeIn'
 import { WriteInDetailsPanel } from './WriteInDetailsPanel'
@@ -211,6 +214,9 @@ export function LodgingBoard({
   // (cleared in the gesture's catch).
   const [drawOverrides, setDrawOverrides] = useState<DrawOverrideMap>(() => new Map())
 
+  /** The space a swap is being picked for, by unit code; '' when no dialog is open. */
+  const [swapFrom, setSwapFrom] = useState('')
+
   // ⚠️ The overlay must not outlive its weekend or scenario: `unit_id` is
   // context-agnostic (one registry row per unit) while `is_combined` is per
   // weekend+scenario, and the board re-renders rather than remounting on a
@@ -225,6 +231,7 @@ export function LodgingBoard({
   if (overrideContext !== lastOverrideContext) {
     setLastOverrideContext(overrideContext)
     if (drawOverrides.size > 0) setDrawOverrides(new Map())
+    setSwapFrom('')
   }
 
   // Prune confirmed entries DURING render, not in an effect — an effect
@@ -460,6 +467,7 @@ export function LodgingBoard({
   }
 
   const { move } = useLodgingPlacement({ year, sessionCmId, scenario })
+  const { swap } = useSpaceSwap({ year, sessionCmId, scenario })
   // The same `scenario` the placement and merge hooks get, and for the reason
   // `canSetAvailability` above spells out: it TARGETS the write rather than
   // gating it. An occupancy lands on this board (blank being the live one); a
@@ -671,6 +679,29 @@ export function LodgingBoard({
     },
     [canPlace, move, parties, units]
   )
+
+  // Looked up in the board on every render, so a refresh that empties the space closes the dialog for good.
+  const swapSlot = board.areas
+    .flatMap((area) => area.slots)
+    .find((slot) => slot.unit.code === swapFrom && hasSomebodyToSwap(slot))
+  if (swapFrom !== '' && swapSlot === undefined) setSwapFrom('')
+  const startSwap = useCallback((unit: LodgingUnitRow) => {
+    setSwapFrom(unit.code)
+  }, [])
+  const confirmSwap = (source: LodgingUnitRow, target: LodgingUnitRow) => {
+    setSwapFrom('')
+    const { leaving, arriving } = swapMovers(
+      { parties, units, sessionType },
+      source.code,
+      target.code
+    )
+    const moved = leaving + arriving
+    void swap({
+      source,
+      target,
+      movedText: `${String(moved)} ${partyNoun(sessionType, moved)} moved`,
+    })
+  }
 
   const writeAvailability = useCallback(
     (write: UnitAvailabilityWrite) => {
@@ -899,6 +930,7 @@ export function LodgingBoard({
                             draggingParty={dragging}
                             onSplit={splitUnit}
                             onMerge={mergeUnit}
+                            onSwap={canPlace ? startSwap : undefined}
                             // THIS card, or its PARENT. A merge names the
                             // parent container, which has no card while the
                             // tree is split — so keying this on the card's
@@ -993,6 +1025,22 @@ export function LodgingBoard({
           hasAdultReg={hasAdultReg}
           partyNoteSlots={partyNoteSlots}
         />
+
+        {canPlace && swapSlot !== undefined && (
+          <SpaceSwapModal
+            source={swapSlot.unit}
+            board={board}
+            parties={parties}
+            units={units}
+            sessionType={sessionType}
+            onCancel={() => {
+              setSwapFrom('')
+            }}
+            onConfirm={(target) => {
+              confirmSwap(swapSlot.unit, target)
+            }}
+          />
+        )}
 
         {panelWriteIn !== null && (
           <WriteInDetailsPanel

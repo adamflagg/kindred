@@ -177,9 +177,9 @@ argument here ever depended on the figure, and that stands. (This paragraph used
 in colour, on the two cards a weekend that qualify. `LodgingUnitCard.test.tsx`
 pins its absence.)
 
-**Actions are CLOSED, and kindred#2072 is what closed them.** Summer's four do
-not port: there is no roster swap, no social graph and no lock concept for
-lodging, and CSV export belongs on an area header or a board toolbar rather
+**Actions are CLOSED, and kindred#2072 is what closed them.** Of summer's four
+only the roster swap ports (kindred#3667, below): there is no social graph and no
+lock concept for lodging, and CSV export belongs on an area header or a board toolbar rather
 than on a card that holds one party. What the row was really open on was the
 shape of the card's OWN actions, and that is now ruled — the controls sit in
 the card's own row as pills, and `Assign` opens a modal.
@@ -207,6 +207,13 @@ mis-attribution is the defect rather than the number. It is **41** on the
 kindred#2501 moved the need from exclusivity to presence and kindred#2502
 resolved 8 of the 15 containers over their rooms. Summer's gender rule is a hard
 constraint; amenity fit here is explicitly advisory.
+
+**Swap came later (kindred#3667) and is summer's own.** A `Swap` pill in the card's
+footer opens the kit's `SwapDialog`, which `BunkSwapModal` also fills, and
+everyone in the two spaces trades places in one save. Three differences, all
+deliberate: the pill is only on a space somebody is in, because most weekend
+spaces are empty; write-ins move too; and the list leaves out only spaces the
+swap cannot use (`components/weekend/spaceSwap.ts`), never one that is too small.
 
 ⚠️ **`UnitAvailabilityControl` IS GONE, and this paragraph used to say it stays.**
 It read: _"`UnitAvailabilityControl` and the merge/split pills stay INLINE.
@@ -527,7 +534,8 @@ pipeline cannot take that filename.
 | **Social graph** | `api/routers/social_graph.py`, `bunking/graph/social_graph_builder.py`, `BunkSocialGraphModal.tsx` | none — the only `household` tokens in the social-graph layer are `household_id` on the camper type (`bunking/graph/_types.py:53`, `:85`); no household-to-household edge | ❌ ABSENT — downstream of the gate |
 | **Do-not-place-with** | `not_bunk_with`, a TARGETED negative edge (`bunking/satisfaction/predicate.py:88`, `bunking/solver/objective_evaluator.py:210`) | `ShareRequestSummary.eligibility` (`api/schemas/lodging.py`, class + field) — an UNTARGETED 3-state self-gate, not a pair | ❌ **DIFFERENT OBJECT — open ruling.** Not a status a household names about another household, just about itself; whether a targeted version is ever wanted is undecided |
 | Scenario scoring / comparison (solver objective score) | `scenarios.py` `GET /score`, `ScenarioComparisonPage.tsx` | none — nothing to score without a solver | ❌ Absent. Default: **does not apply** until a solver exists. **Not the same thing as** `ScenarioCompareEntry.tsx` / "Compare with CampMinder" below, which diffs a scenario against the live CampMinder mirror, not against an objective score |
-| Swap (picker started from a container) | `BunkSwapModal.tsx`, `utils/bunkSwap.ts`, hides ineligible targets via `isEligibleSwapTarget` | the Assign modal (§3) — same interaction, shows every candidate rather than filtering (36 of 118 units answer the bathroom need against 66 of 479 registrations asking for one, so a filtered list would usually be empty) | ✅ **CONVERGED, deliberately unfiltered** — see §3 |
+| Swap two spaces' people | `BunkSwapModal.tsx`, `utils/bunkSwap.ts`, hides ineligible targets via `isEligibleSwapTarget` | `SpaceSwapModal.tsx`, `spaceSwap.ts`, `POST /api/lodging/swap`; families and write-ins, one save (kindred#3667) | ✅ SHIPPED, shared `kit/SwapDialog` |
+| Picker started from a container | `BunkSwapModal.tsx` | the Assign modal (§3): same interaction, shows every candidate rather than filtering (36 of 118 units answer the bathroom need against 66 of 479 registrations asking for one, so a filtered list would usually be empty) | ✅ **CONVERGED, deliberately unfiltered**, see §3 |
 | PDF export | `PdfExport/BunkPlanReport.tsx` | none | ❌ Absent. Default: **adapt later** |
 | Popouts | `pages/CamperPopout/`, `pages/PostCheckPopout/` | none | ❌ Absent. Default: **adapt later** |
 | Pre/post validation | `PreValidateRequestsButton`, `PostValidationResultsModal`, `ValidateBunkingButton` | none | ❌ Absent. Default: **does not apply** — presupposes a solver |

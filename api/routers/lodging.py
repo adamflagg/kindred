@@ -32,6 +32,8 @@ from api.schemas.lodging import (
     ScenarioCompareResponse,
     SessionAttributionConflictsResponse,
     SlotMergeRequest,
+    SpaceSwapRequest,
+    SpaceSwapResponse,
     UnpushResponse,
     WeekendRosterResponse,
     WeekendSessionListResponse,
@@ -44,6 +46,7 @@ from api.services.lodging_attribution_service import LodgingAttributionService
 from api.services.lodging_compare_service import LodgingCompareService
 from api.services.lodging_repository import LodgingRepository
 from api.services.lodging_roster_service import LodgingRosterService, SessionNotFoundError
+from api.services.lodging_swap_service import LodgingSwapService, SwapRefusedError
 from api.services.lodging_write_service import (
     AlreadyUnpushedError,
     LodgingWriteService,
@@ -343,6 +346,25 @@ async def delete_placement(
         return await _writes().unplace_party(request)
     except SessionNotFoundError as exc:
         raise _weekend_404(request.year, request.session_cm_id) from exc
+
+
+@router.post("/swap", response_model=SpaceSwapResponse)
+async def swap_spaces(
+    request: SpaceSwapRequest,
+    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
+) -> SpaceSwapResponse:
+    """Everyone in two spaces trades places inside a scenario: all of them, or nobody.
+
+    Placements and write-ins move together in one save. An empty space makes it a plain move. 409 with a sentence
+    for staff when the swap cannot be made (`SwapRefusedError`), or when a row it moves was deleted or a name taken
+    meanwhile; 504 when PocketBase never said whether the save landed. See `api/services/lodging_swap_service.py`.
+    """
+    try:
+        return await LodgingSwapService(LodgingRepository(pb)).swap(request)
+    except SessionNotFoundError as exc:
+        raise _weekend_404(request.year, request.session_cm_id) from exc
+    except SwapRefusedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/placements/copy", response_model=LodgingCopyResponse)

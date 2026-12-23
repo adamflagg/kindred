@@ -18,6 +18,7 @@ import { PullTabDrawer } from '../PullTabDrawer'
 import { SideSheet, SideSheetTitle } from '../SideSheet'
 import { SlideInPanel } from '../SlideInPanel'
 import { SlideOverFrame } from '../SlideOverFrame'
+import { SwapDialog } from '../SwapDialog'
 import { toast } from '../toast'
 import { KitToaster } from '../Toaster'
 import type { KitFamily } from './families'
@@ -247,7 +248,7 @@ export const entries: KitEntry[] = [
   ),
   frame(
     'swap',
-    [`${COMPONENTS}/BunkSwapModal.tsx`],
+    ['frontend/src/kit/SwapDialog.tsx'],
     ['dialog.frame-bulk'],
     'layered scrim, rounded-2xl, z-[70]',
     { role: 'dialog', 'aria-modal': true }
@@ -417,6 +418,28 @@ export const entries: KitEntry[] = [
         )}
       />
     ),
+  },
+  {
+    id: 'dialog.swap',
+    family: 'dialog',
+    export: 'SwapDialog',
+    status: 'final',
+    origin: [`${COMPONENTS}/BunkSwapModal.tsx`, `${COMPONENTS}/weekend/SpaceSwapModal.tsx`],
+    nearest: ['dialog.frame-swap'],
+    note: 'pick the one space another trades places with',
+    specimen: () =>
+      box(
+        <SwapDialog
+          sourceName="Cabin 1"
+          choices={[
+            { id: '2', name: 'Cabin 2', headcount: '2 families' },
+            { id: '3', name: 'Cabin 3', headcount: 'empty' },
+          ]}
+          emptyText="Nowhere to swap with"
+          onCancel={() => {}}
+          onConfirm={() => {}}
+        />
+      ),
   },
   {
     id: 'dialog.native-confirm',
