@@ -60,21 +60,23 @@ not true departures. 401 are pure cancellations (no enrolled records for that pe
 | Session swaps | 261 (33%) | Cancel Session A + Enroll Session B same day |
 | Mixed | 129 | Has enrollments on different days |
 
-## Velocity / Reconstruction Reference
+## Velocity Reference
 
-| Status | Count in velocity? | Registration date field | Departure date field |
-|--------|-------------------|------------------------|---------------------|
-| Enrolled (2) | Yes | `effective_date` | N/A |
-| Cancelled (32) | +1 at ED, -1 at PD | `effective_date` | `enrollment_date` |
-| Withdrawn (256) | +1 at ED, -1 at PD | `effective_date` | `enrollment_date` |
-| Waitlisted (8) | No (not enrolled) | `effective_date` | N/A |
-| Incomplete (512) | No | `effective_date` | N/A |
-| None (1) | No | `effective_date` | N/A |
-| Applied (4) | No | `effective_date` | N/A |
+Day 1 and Velocity's Applications view count applicants, each camper once (`api/services/applications.py`). The day
+applied is `effective_date`, repaired by the time on file (the sync's first sight of the record, or the registration
+form's); see "Applicants" in `metrics-module.md`. Velocity's Enrolled view counts camper-sessions by the day enrolled
+(below).
+
+| Status | Applications | Enrolled view | Day applied | Day enrolled | Day left |
+|--------|--------------|---------------|-------------|--------------|----------|
+| Enrolled (2) | Yes | Yes | `effective_date`, repaired | `enrollment_date`, or the first charge if earlier | N/A |
+| Cancelled (32), Withdrawn (256) | Yes | Until the day they left | `effective_date`, repaired | The first charge, else `effective_date` | `enrollment_date` |
+| None (1), Applied (4), Waitlisted (8), Left early (16), Dismissed (64) | Yes | No | `effective_date`, repaired | N/A | N/A |
+| Incomplete (512) | No, never sent in | No | N/A | N/A | N/A |
 
 ## Reconstruction Logic
 
-To reconstruct "how many were enrolled at day X":
+Overview, Forecast, Today and Velocity's Enrolled view reconstruct "how many were enrolled at day X":
 
 1. For each attendee with status in {enrolled, cancelled, withdrawn}:
    - **Enrollment event**: `effective_date` (when they first registered)
@@ -82,7 +84,8 @@ To reconstruct "how many were enrolled at day X":
 2. Count events within [season_start, season_start + day_offset] (for a negative day offset, Week 0, the window starts 7 days before season start)
 3. Net enrolled = gross enrollments - cancellations
 
-This counts from the day the family applied. Forecast counts from the day the camper was enrolled instead:
+This counts from the day the family applied. Forecast and Velocity's Enrolled view (Today's Pace too) count from the day
+the camper was enrolled instead:
 `api/services/day_enrolled.py` changes the enrollment event of step 1, and the rest is the same. PostDate holds that day
 only until a cancellation overwrites it, so the first charge for the camper and session stands in:
 

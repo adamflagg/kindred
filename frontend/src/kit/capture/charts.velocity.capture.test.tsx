@@ -79,8 +79,6 @@ vi.mock('../../hooks/useVelocityControls', () => ({
     implicitDefaultPrior: null,
     droppedDefaultPrior: null,
     dropDefaultPrior: vi.fn(),
-    paceFold: false,
-    setPaceFold: vi.fn(),
     priorYearOptions: [2025, 2024],
     availablePriorYears: [2025, 2024],
     togglePriorYear: vi.fn(),
@@ -90,12 +88,6 @@ vi.mock('../../hooks/useVelocityControls', () => ({
 }))
 vi.mock('../../hooks/useVelocity', () => ({
   useVelocity: () => ({ data: state.data, isLoading: false, error: null }),
-}))
-vi.mock('../../hooks/useLiveSync', () => ({
-  useLiveSync: () => ({
-    sync: { at: '2026-03-15T20:00:00Z', failed: false, nightly: false },
-    now: Date.parse('2026-03-15T20:30:00Z'),
-  }),
 }))
 vi.mock('../../components/velocity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../components/velocity')>()),
@@ -147,13 +139,7 @@ function dateOf(startMs: number, offset: number): string {
   return new Date(startMs + offset * DAY).toISOString().slice(0, 10)
 }
 
-function daily(
-  startMs: number,
-  scale: number,
-  days: number,
-  gender: number | null
-): DailyDataPoint[] {
-  const g = (n: number) => (gender === null ? null : Math.round(n * gender))
+function daily(startMs: number, scale: number, days: number): DailyDataPoint[] {
   return Array.from({ length: days }, (_, i) => {
     const enrolled = Math.round((20 + i * 2) * scale)
     const cancelled = Math.round((1 + i * 0.4) * scale)
@@ -165,26 +151,11 @@ function daily(
       cancelled,
       daily_new: Math.round(2 * scale),
       daily_cancelled: Math.round(0.4 * scale),
-      daily_new_boys: g(2 * scale),
-      daily_new_girls: g(2 * scale),
-      daily_cancelled_boys: g(0.4 * scale),
-      daily_cancelled_girls: g(0.4 * scale),
-      gross_enrolled_boys: g(enrolled + cancelled),
-      gross_enrolled_girls: g(enrolled + cancelled),
-      enrolled_boys: g(enrolled),
-      enrolled_girls: g(enrolled),
-      data_source: 'snapshot',
     }
   })
 }
 
-function weekly(
-  startMs: number,
-  scale: number,
-  weeks: number,
-  gender: number | null
-): WeeklyDataPoint[] {
-  const g = (n: number) => (gender === null ? null : Math.round(n * gender))
+function weekly(startMs: number, scale: number, weeks: number): WeeklyDataPoint[] {
   return Array.from({ length: weeks }, (_, i) => {
     const enrolled = Math.round((30 + i * 14) * scale)
     return {
@@ -194,20 +165,12 @@ function weekly(
       week_number: i + 1,
       enrolled,
       delta: Math.round(14 * scale),
-      data_source: 'snapshot',
       gross_enrolled: enrolled + 5,
       weekly_new: Math.round(16 * scale),
+      weekly_enrolled: Math.round(16 * scale),
       weekly_cancelled: Math.round(2 * scale),
       is_partial: i === weeks - 1,
       days_in_week: i === weeks - 1 ? 3 : 7,
-      enrolled_boys: g(enrolled),
-      enrolled_girls: g(enrolled),
-      gross_enrolled_boys: g(enrolled + 5),
-      gross_enrolled_girls: g(enrolled + 5),
-      weekly_new_boys: g(16 * scale),
-      weekly_new_girls: g(16 * scale),
-      weekly_cancelled_boys: g(2 * scale),
-      weekly_cancelled_girls: g(2 * scale),
     }
   })
 }
@@ -215,38 +178,35 @@ function weekly(
 const curve = (
   over: Partial<VelocityCurve> & Pick<VelocityCurve, 'year'>,
   scale: number,
-  gender: number | null,
   days = 74,
   weeks = 11
 ): VelocityCurve => ({
   session_cm_id: null,
   session_name: null,
   gender: null,
-  daily: daily(Date.parse(`${String(over.year)}-01-01T00:00:00Z`), scale, days, gender),
-  weekly: weekly(Date.parse(`${String(over.year)}-01-01T00:00:00Z`), scale, weeks, gender),
+  daily: daily(Date.parse(`${String(over.year)}-01-01T00:00:00Z`), scale, days),
+  weekly: weekly(Date.parse(`${String(over.year)}-01-01T00:00:00Z`), scale, weeks),
   ...over,
 })
 
 function response(over: { split?: boolean; noDaily?: boolean } = {}): VelocityResponse {
-  const gender = over.split ? 0.5 : null
   const days = over.noDaily ? 0 : 74
-  const combined = curve({ year: 2026 }, 1, gender, days)
+  const combined = curve({ year: 2026 }, 1, days)
   const prior = (year: number, scale: number) => ({
-    ...curve({ year }, scale, gender, over.noDaily ? 0 : 120, 17),
+    ...curve({ year }, scale, over.noDaily ? 0 : 120, 17),
     at_current_point: Math.round(100 * scale),
+    applications_at_current_point: Math.round(105 * scale),
   })
   return {
     year: 2026,
     season_start: '2026-01-01',
     combined,
     by_session: [],
-    by_gender: over.split
-      ? ['M', 'F'].map((g) => curve({ year: 2026, gender: g }, 0.5, 0.5, days))
-      : [],
+    by_gender: over.split ? ['M', 'F'].map((g) => curve({ year: 2026, gender: g }, 0.5, days)) : [],
     prior_years: [prior(2025, 0.9), prior(2024, 0.8)],
     prior_year_by_gender: over.split
       ? [2025, 2024].flatMap((y) =>
-          ['M', 'F'].map((g) => curve({ year: y, gender: g }, 0.45, 0.5, 120, 17))
+          ['M', 'F'].map((g) => curve({ year: y, gender: g }, 0.45, 120, 17))
         )
       : [],
     phase_markers: [
@@ -266,9 +226,7 @@ function response(over: { split?: boolean; noDaily?: boolean } = {}): VelocityRe
     weekly: combined.weekly,
     warnings: [],
     current_day_offset: over.noDaily ? null : 73,
-    prior_day_offset: over.noDaily ? null : 73,
     today_day_offset: over.noDaily ? null : 73,
-    live: over.noDaily ? null : { enrolled: 172, stored_at: '2026-03-15T08:00:00Z' },
     ...(over.split ? { gender_basis: 'field' as const } : {}),
   }
 }
@@ -289,6 +247,7 @@ describe('chart capture: Velocity', () => {
 
   function openDelta() {
     const out = render(<VelocityPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Enrolled' }))
     fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
     act(() => {
       vi.advanceTimersByTime(5000)

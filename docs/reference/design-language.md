@@ -359,7 +359,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## Charts and legends
 
-- Captured, provisional (C1): `VerticalBarChart`, `VerticalGroupedBarChart`, `VerticalStackedBarChart`, `HorizontalBarChart`, `StackedHorizontalBarChart`, the axis, gridline, hover and tooltip parts of `kit/charts/chartUtils.ts`, `LiveDots`, `LiveLabelText`, `ChartTooltipCard`, the bars in `kit/charts/Bars.tsx` (`TrackBar`, `RatioBar`, `FillMeter`, `DivergingBar`, `SpendMeter`), `ChartLegend`, `KeyRow`, `KeySwatch`, `HeroKeyRow`, `HeroKeyButton` (`kit/Legend.tsx`), and `LegendGuideButton`, `LegendGuideEntry` (`kit/LegendGuide.tsx`); new code uses `SwatchLegend` and `HeroBar`, the final pieces, where they fit.
+- Captured, provisional (C1): `VerticalBarChart`, `VerticalGroupedBarChart`, `VerticalStackedBarChart`, `HorizontalBarChart`, `StackedHorizontalBarChart`, the axis, gridline, hover and tooltip parts of `kit/charts/chartUtils.ts`, `ChartTooltipCard`, the bars in `kit/charts/Bars.tsx` (`TrackBar`, `RatioBar`, `FillMeter`, `DivergingBar`, `SpendMeter`), `ChartLegend`, `KeyRow`, `KeySwatch`, `HeroKeyRow`, `HeroKeyButton` (`kit/Legend.tsx`), and `LegendGuideButton`, `LegendGuideEntry` (`kit/LegendGuide.tsx`); new code uses `SwatchLegend` and `HeroBar`, the final pieces, where they fit.
 - Every colour a module hands a chart comes from `kit/charts/chartLook.ts` (`CHART_HUE`, `CHART_INK`, the palettes and tones), held there by the `chartColor` ratchet. Recharts compositions stay module code that reads those values; the kit charts' own default colours are left for C2. Consolidation is C2.
 
 ## States (loading, empty, failed)

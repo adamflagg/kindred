@@ -173,7 +173,7 @@ describe('chart capture: bars', () => {
       change,
       level: Math.abs(change) <= 2,
       embedded: false,
-      folded: [],
+      addedIn: false,
       ...more,
     }
   }
@@ -190,7 +190,8 @@ describe('chart capture: bars', () => {
       counts: { behind: 2, level: 2, ahead: 1, new: 0 },
       scale: 33,
       notOffered: [{ name: 'Session 5', prior: 40 }],
-      canFold: true,
+      addedIn: [],
+      length: null,
     }
     const { container } = render(
       <VelocityPaceCard
@@ -199,9 +200,7 @@ describe('chart capture: bars', () => {
         priorYear={2025}
         basis="same_point"
         firstNoteN={2}
-        fold={false}
-        onFold={() => undefined}
-        pending={false}
+        count="applications"
       />
     )
     expectFixture('chart', 'velocity-pace-card', normalisedHtml(container))

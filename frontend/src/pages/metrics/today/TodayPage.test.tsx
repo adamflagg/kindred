@@ -4,7 +4,7 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import TodayPage from './TodayPage'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
@@ -41,12 +41,6 @@ vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({ setFilter, DrilldownModal: () => null })),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
-// PR 5b: the sync Pace's live point is dated by. None known by default: no live point.
-const liveSync = {
-  sync: { at: null as string | null, failed: false, nightly: false },
-  now: new Date(2027, 1, 9, 14, 40).getTime(),
-}
-vi.mock('../../../hooks/useLiveSync', () => ({ useLiveSync: () => liveSync }))
 
 function session(over: Record<string, unknown> = {}) {
   return {
@@ -202,24 +196,24 @@ const VELOCITY = {
     weekly: [],
     daily: [
       { date: '2026-11-11', day_offset: 0, gross_enrolled: 500, enrolled: 500, cancelled: 0 },
-      { date: '2027-02-09', day_offset: 90, gross_enrolled: 951, enrolled: 951, cancelled: 0 },
+      { date: '2027-02-09', day_offset: 90, gross_enrolled: 1010, enrolled: 951, cancelled: 0 },
     ],
   },
   by_session: [],
   prior_years: [
     {
       year: 2026,
+      at_current_point: 1109,
       daily: [
         { date: '2025-11-12', day_offset: 0, gross_enrolled: 480, enrolled: 480, cancelled: 0 },
-        { date: '2026-02-09', day_offset: 90, gross_enrolled: 1109, enrolled: 1109, cancelled: 0 },
-        { date: '2026-08-01', day_offset: 262, gross_enrolled: 1211, enrolled: 1211, cancelled: 0 },
+        { date: '2026-02-09', day_offset: 90, gross_enrolled: 1180, enrolled: 1109, cancelled: 0 },
+        { date: '2026-08-01', day_offset: 262, gross_enrolled: 1290, enrolled: 1211, cancelled: 0 },
       ],
       weekly: [],
     },
   ],
   phase_markers: [],
   current_day_offset: 90,
-  prior_day_offset: 90,
   today_day_offset: 90,
 }
 
@@ -599,11 +593,6 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
   const byLength = (over: Partial<ApiTodaySessions>): ApiTodaySessions => ({
     ...SESSIONS,
     rows: [{ ...LONG, prior: null, parts: LONG.parts.map((p) => ({ ...p, prior: null })) }],
-    pace_prior: [
-      { day_offset: 0, enrolled: 120 },
-      { day_offset: 90, enrolled: 302 },
-      { day_offset: 262, enrolled: 330 },
-    ],
     length: {
       duration: '2-week',
       prior: 302,
@@ -634,20 +623,17 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
   const cellsOf = (name: string) =>
     within(within(fill()).getByText(name).closest('tr')!).getAllByRole('cell')
   const NONE = byLength({
-    pace_prior: [],
     length: { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 },
   })
 
-  it('the total and Pace read one figure, and a row gives none of its own', () => {
+  it('the total reads one figure, and a row gives none of its own', () => {
     pick('2-week', byLength({}))
     renderPage()
     expect(cellsOf('1 session').at(-1)).toHaveTextContent(/^▼ 25 · 302$/) // 277 against 302
     expect(cellsOf('Session 2').at(-1)).toBeEmptyDOMElement()
     expect(screen.queryByText(/new this year/)).toBeNull()
-    const pace = screen.getByTestId('today-pace')
-    expect(pace).toHaveTextContent('2026: 302')
-    expect(pace).toHaveTextContent('2026 same day (these sessions): 302')
-    expect(pace).toHaveTextContent('2026 final 330')
+    // Pace reads Velocity's own season before, counted from the day enrolled
+    expect(screen.getByTestId('today-pace')).toHaveTextContent('2026 same day: 1,109')
   })
 
   it("says in the open what last year's figure counted", () => {
@@ -769,72 +755,16 @@ describe('Today › Pace', () => {
     expect(pace).toHaveTextContent('951 today')
     expect(pace).toHaveTextContent('2026: 1,109')
     expect(pace).toHaveTextContent('2026 final 1,211')
+    expect(pace).toHaveTextContent(/enrolled, counted in camper-sessions\d* · by registration day/)
+    expect(pace).not.toHaveTextContent(/applied|3 a\.m\.|sync|these sessions/)
+    const note = screen
+      .getAllByRole('listitem')
+      .find((li) => li.textContent.includes('Pace: camper-sessions enrolled on each day'))
+    expect(note).toHaveTextContent(/today's point is Session fill's total/i)
     expect(within(pace).getByRole('link', { name: /Velocity/ })).toHaveAttribute(
       'href',
       '/analytics/trends/velocity'
     )
-  })
-})
-
-describe('Today › Pace live point (PR 5b)', () => {
-  // Stored 951 at 3:40 am; the 2:05 pm hourly sync counts 1,577.
-  const LIVE = {
-    ...VELOCITY,
-    live: { enrolled: 1577, stored_at: new Date(2027, 1, 9, 3, 40).toISOString() },
-  }
-  function withLive(at: string | null) {
-    vi.mocked(useVelocity).mockReturnValue(q(LIVE) as unknown as ReturnType<typeof useVelocity>)
-    liveSync.sync = { at, failed: false, nightly: false }
-  }
-  afterEach(() => {
-    liveSync.sync = { at: null, failed: false, nightly: false }
-  })
-
-  it('"N today" reads the live count, labelled by the sync, with what moved since 3 a.m.', () => {
-    withLive(new Date(2027, 1, 9, 14, 5).toISOString())
-    renderPage()
-    const pace = screen.getByTestId('today-pace')
-    expect(pace).toHaveTextContent('1,577 today')
-    expect(pace).toHaveTextContent('as of 2:05 pm sync · 1,577')
-    expect(pace).toHaveTextContent('+626 since 3 a.m.')
-    // Last year's stored point on the same registration day, never a same-hour figure (#109)
-    expect(pace).toHaveTextContent('2026: 1,109')
-    expect(pace.querySelector('[data-live-dot="stored"]')).not.toBeNull()
-    expect(pace.querySelector('[data-live-dot="live"]')).not.toBeNull()
-  })
-
-  // ub:PR#3283:5 / OD-48: a missed nightly leaves a days-old stored count; hidden point, so name its date.
-  it('after a missed nightly, a hidden live point leaves the stored count named by its date', () => {
-    vi.mocked(useVelocity).mockReturnValue(
-      q({
-        ...VELOCITY,
-        // The stored point is the Feb 7 nightly's: the Feb 8 and Feb 9 runs never landed
-        combined: {
-          ...VELOCITY.combined,
-          daily: [
-            ...VELOCITY.combined.daily.slice(0, -1),
-            { ...VELOCITY.combined.daily.at(-1)!, date: '2027-02-07', day_offset: 88 },
-          ],
-        },
-        live: { enrolled: 1577, stored_at: new Date(2027, 1, 7, 3, 40).toISOString() },
-      }) as unknown as ReturnType<typeof useVelocity>
-    )
-    liveSync.sync = {
-      at: new Date(2027, 1, 9, 12, 30).toISOString(),
-      failed: false,
-      nightly: false,
-    }
-    renderPage()
-    expect(screen.getByTestId('today-pace')).toHaveTextContent("951 · as of Feb 7's 3 a.m. count")
-  })
-
-  it('a sync more than 2 hours old leaves the 3 a.m. count (#111)', () => {
-    withLive(new Date(2027, 1, 9, 12, 30).toISOString())
-    renderPage()
-    const pace = screen.getByTestId('today-pace')
-    expect(pace).toHaveTextContent('951 today')
-    expect(pace).not.toHaveTextContent('since 3 a.m.')
-    expect(pace.querySelector('[data-live-dot="live"]')).toBeNull()
   })
 })
 
@@ -988,7 +918,6 @@ describe('Today › never "vs final" (PM-8 A)', () => {
         prior_day_offset: null,
         as_of_date: null,
         rows: SESSIONS.rows.map((r) => ({ ...r, prior: null, prior_parts: null })),
-        pace_prior: null,
       }) as unknown as ReturnType<typeof useTodaySessions>
     )
     renderPage()
@@ -1067,11 +996,6 @@ const S2_FOLDED = {
 const FOLDED: ApiTodaySessions = {
   ...SESSIONS,
   rows: [SESSIONS.rows[0]!, S2_FOLDED],
-  pace_prior: [
-    { day_offset: 0, enrolled: 300 },
-    { day_offset: 90, enrolled: 496 },
-    { day_offset: 262, enrolled: 540 },
-  ],
 }
 const FOOT = 'Sessions with no 2027 match are added to the session that contains them.'
 
@@ -1153,34 +1077,26 @@ describe('Today › the embedded add (PR 8b)', () => {
     )
   })
 
-  it('Pace compares what the fill total compares, with the same breakdown', () => {
-    withSessions(FOLDED)
+  it('Pace draws without Session fill, whose comparison it does not read', () => {
+    withSessions(undefined, { error: new Error('boom') })
     renderPage()
-    const pace = screen.getByTestId('today-pace')
-    expect(pace).toHaveTextContent('2026: 496')
-    expect(pace).toHaveTextContent('2026 final 540')
-    fireEvent.focus(within(pace).getByRole('button', { name: '2026: 496' }))
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      '2026: 2 matched sessions 372 · Starter Camp 2 58 · 2b 66'
+    expect(screen.getByTestId('today-pace')).toHaveTextContent('2026: 1,109')
+  })
+
+  it('with a length picked, Pace waits for Session fill to say whether each season ran it', () => {
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({ selectedDuration: '2-week', durationParam: '2-week' })
     )
-  })
-
-  it("Pace waits for Session fill's comparison while it loads", () => {
     withSessions(undefined, { isLoading: true })
-    renderPage()
+    const { unmount } = renderPage()
     expect(screen.getByTestId('today-pace')).toHaveTextContent('Loading pace')
-  })
+    unmount()
 
-  // ti:P-36 / MR-PAR-23 (owner, 2026-10-25, option A) reverses the old fallback to Velocity's own prior:
-  // "Pace shows an error if Session fill fails", rather than a comparison Session fill does not make.
-  it('Pace shows an error when Session fill failed to load, and "Try again" re-asks it', () => {
     const refetch = vi.fn()
     withSessions(undefined, { error: new Error('boom'), refetch })
     renderPage()
     const pace = screen.getByTestId('today-pace')
     expect(pace).toHaveTextContent(/Failed to load pace data: boom/)
-    expect(pace).not.toHaveTextContent('2026: 1,109')
-    expect(pace).not.toHaveTextContent('today')
     fireEvent.click(within(pace).getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalled()
   })

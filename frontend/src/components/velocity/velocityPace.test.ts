@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
-import { PACE_LEVEL_CAMPERS, buildPaceModel, paceColumns } from './velocityPace'
+import { PACE_LEVEL_CAMPERS, buildLengthPace, buildPaceModel, paceColumns } from './velocityPace'
 import { sessionPriorOf } from './velocityCompare'
 
 function curve(cmId: number, name: string, now: number): VelocityCurve {
@@ -19,19 +19,11 @@ function curve(cmId: number, name: string, now: number): VelocityCurve {
         is_partial: false,
         days_in_week: 7,
         enrolled: now,
-        gross_enrolled: now,
+        gross_enrolled: now + 4,
         weekly_new: 0,
+        weekly_enrolled: 0,
         weekly_cancelled: 0,
         delta: 0,
-        enrolled_boys: null,
-        enrolled_girls: null,
-        gross_enrolled_boys: null,
-        gross_enrolled_girls: null,
-        weekly_new_boys: null,
-        weekly_new_girls: null,
-        weekly_cancelled_boys: null,
-        weekly_cancelled_girls: null,
-        data_source: 'snapshot',
       },
     ],
   }
@@ -51,6 +43,8 @@ function prior(
     current_session_cm_id: cmId,
     enrolled_at_current_week: samePoint,
     final_enrolled: final,
+    applications_at_current_week: samePoint == null ? null : samePoint + 1,
+    final_applications: final + 2,
     ...more,
   }
 }
@@ -78,22 +72,40 @@ const summaries = [
   prior(3, 'Session 2a', 78, 80),
   prior(4, 'Session 3', 92, 95),
   prior(5, 'Quest', 9, 14),
-  // Retired: a main session, and an embedded one that folds into Session 1.
+  // Not offered this year
   prior(90, 'Session 5', 40, 44, { current_session_cm_id: null }),
-  prior(91, 'Session 1b', 20, 29, { current_session_cm_id: null, folds_into_session_cm_id: 1 }),
 ]
+/** Session 1 with last year's Session 1b added in: the server's figures are the sums. */
+const addedIn = prior(1, 'Session 1', 250, 289, {
+  parts: [
+    { name: 'Session 1', folded: false, enrolled_at_current_week: 230, final_enrolled: 260 },
+    { name: 'Session 1b', folded: true, enrolled_at_current_week: 20, final_enrolled: 29 },
+  ],
+})
 const base = {
   sessions,
   priorSessionMap: mapOf(summaries),
   summaries,
   basis: 'same_point' as const,
-  fold: false,
+  count: 'enrolled' as const,
   embeddedIds: new Set([3]),
 }
 
 describe('buildPaceModel', () => {
   it('level is within 2 campers (decision 19), one constant', () => {
     expect(PACE_LEVEL_CAMPERS).toBe(2)
+  })
+
+  it('reads everyone who applied when the page is on applications', () => {
+    const row = (over: Partial<Parameters<typeof buildPaceModel>[0]>) =>
+      buildPaceModel({ ...base, ...over }).rows.find((r) => r.cmId === 1)!
+    const enrolled = row({})
+    const applied = row({ count: 'applications' })
+    expect([applied.now - enrolled.now, applied.prior - enrolled.prior]).toEqual([4, 1])
+    const finals = (['applications', 'enrolled'] as const).map(
+      (count) => row({ count, basis: 'final' }).prior
+    )
+    expect(finals[0]! - finals[1]!).toBe(2)
   })
 
   it('ranks the comparable sessions by change, most behind first, with now vs last', () => {
@@ -127,7 +139,6 @@ describe('buildPaceModel', () => {
     })
     expect(model.notOffered).toEqual([
       { name: 'Session 5', prior: 40 },
-      { name: 'Session 1b', prior: 20 },
       { name: 'Session 9', prior: 400 },
     ])
     expect(model.scale).toBe(30)
@@ -139,10 +150,7 @@ describe('buildPaceModel', () => {
     const matchedNoRow = prior(7, 'Session 4', 15, 18, { current_session_cm_id: 7 })
     const model = buildPaceModel({ ...base, summaries: [...summaries, matchedNoRow] })
     expect(model.notOffered.map((p) => p.name)).not.toContain('Session 4')
-    expect(model.notOffered).toEqual([
-      { name: 'Session 5', prior: 40 },
-      { name: 'Session 1b', prior: 20 },
-    ])
+    expect(model.notOffered).toEqual([{ name: 'Session 5', prior: 40 }])
   })
 
   it('a past season compares each session with its final (ruling #98)', () => {
@@ -152,20 +160,23 @@ describe('buildPaceModel', () => {
     expect(model.notOffered).toContainEqual({ name: 'Session 5', prior: 44 })
   })
 
-  it('folds a retired embedded session into its main session only when asked (ruling #97)', () => {
-    expect(buildPaceModel(base).canFold).toBe(true)
-    const model = buildPaceModel({ ...base, fold: true })
-    const s1 = model.rows.find((r) => r.name === 'Session 1')
-    expect([s1?.prior, s1?.change]).toEqual([250, -50])
-    expect(s1?.folded).toEqual([{ name: 'Session 1b', prior: 20 }])
-    expect(model.notOffered).toEqual([{ name: 'Session 5', prior: 40 }])
-  })
-
-  it('offers no fold when no retired session has a main session to fold into', () => {
-    const plain = summaries.filter((s) => s.session_cm_id !== 91)
-    expect(
-      buildPaceModel({ ...base, summaries: plain, priorSessionMap: mapOf(plain) }).canFold
-    ).toBe(false)
+  it('paces a session with what was added in, names it, and never calls that not offered', () => {
+    const withAdded = [addedIn, ...summaries.slice(1)]
+    const at = (basis: 'same_point' | 'final') =>
+      buildPaceModel({
+        ...base,
+        summaries: withAdded,
+        priorSessionMap: mapOf(withAdded),
+        basis,
+      })
+    const s1 = at('same_point').rows.find((r) => r.name === 'Session 1')
+    expect([s1?.prior, s1?.change, s1?.addedIn]).toEqual([250, -50, true])
+    expect(at('same_point').rows.filter((r) => r.addedIn)).toHaveLength(1)
+    expect(at('same_point').addedIn).toEqual([
+      { cmId: 1, name: 'Session 1', added: [{ name: 'Session 1b', prior: 20 }] },
+    ])
+    expect(at('final').addedIn[0]?.added).toEqual([{ name: 'Session 1b', prior: 29 }])
+    expect(at('same_point').notOffered).toEqual([{ name: 'Session 5', prior: 40 }])
   })
 
   it('uses the By Session table own prior lookup, so the two always agree', () => {
@@ -175,6 +186,18 @@ describe('buildPaceModel', () => {
       expect(row.prior).toBe(sessionPriorOf(session, map)?.enrolled_at_current_week)
       expect(row.now).toBe(session.weekly.at(-1)?.enrolled)
     }
+  })
+})
+
+describe('buildLengthPace', () => {
+  it('is one row: the whole length this year beside the whole length last year', () => {
+    const sessions = [{ name: 'Session 2a', prior: 30 }]
+    const model = buildLengthPace({ duration: '2-week', now: 120, prior: 140, sessions })
+    expect(model.rows.map((r) => [r.name, r.now, r.prior, r.change, r.level])).toEqual([
+      ['All 2-week sessions', 120, 140, -20, false],
+    ])
+    expect([model.scale, model.notOffered, model.addedIn]).toEqual([20, [], []])
+    expect(model.length).toEqual({ duration: '2-week', sessions })
   })
 })
 

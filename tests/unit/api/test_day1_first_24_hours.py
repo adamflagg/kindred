@@ -8,7 +8,6 @@ What decides is when the family signed up, never when the office approved it:
 * With no form time, the application date has to be the opening date itself.
 """
 
-from datetime import date
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
@@ -177,23 +176,41 @@ async def test_a_picked_session_does_not_change_which_source_a_phase_reads() -> 
 
 
 @pytest.mark.asyncio
-async def test_someone_waitlisted_or_not_yet_approved_is_not_an_enrollment() -> None:
-    campers = [_camper(1, OPENS, status_id=8), _camper(2, OPENS, status_id=4), _camper(3, OPENS, status_id=32)]
-    assert await _count(_service(campers)) == 1
+async def test_everyone_who_applied_counts_whatever_happened_next() -> None:
+    """Owner, 2026-12-22: "applicants, period". Waitlisted, not yet approved, cancelled, withdrawn and cleared."""
+    campers = [_camper(pid, OPENS, status_id=status) for pid, status in enumerate((1, 2, 4, 8, 32, 64, 256))]
+    unfinished = _camper(99, OPENS, status_id=512)
+    assert await _count(_service([*campers, unfinished])) == 7
+
+
+@pytest.mark.asyncio
+async def test_a_camper_who_applied_to_two_sessions_counts_once() -> None:
+    assert await _count(_service([_camper(1, OPENS), _camper(1, OPENS), _camper(2, OPENS)])) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_camper_who_applied_to_two_programs_counts_in_each_and_once_in_the_total() -> None:
+    quest = _camper(1, OPENS)
+    quest.expand = {"session": SimpleNamespace(cm_id=2002, session_type="quest")}
+    service = _service([_camper(1, OPENS), quest])
+    service.repository.fetch_sessions.return_value[2002] = SimpleNamespace(  # type: ignore[attr-defined]
+        cm_id=2002, session_type="quest", name="Quest 1", start_date="2026-06-21", end_date="2026-07-11", parent_id=None
+    )
+
+    tier = (await service.get_day1(2026)).tiers[0]
+
+    assert {c.category: c.count for c in tier.categories} == {"at_camp": 1, "quest": 1}
+    assert tier.total.count == 1
+
+
+@pytest.mark.asyncio
+async def test_a_camper_who_applied_again_when_a_later_phase_opened_counts_in_both() -> None:
+    campers = [_camper(1, OPENS), _camper(1, "2025-12-03")]
+    service = _service(campers, priority_reg_date=OPENS, open_reg_date="2025-12-03")
+    assert (await _count(service), await _count(service, "open")) == (1, 1)
 
 
 @pytest.mark.asyncio
 async def test_the_window_reported_is_9am_to_9am() -> None:
     tier = (await _service([]).get_day1(2026)).tiers[0]
     assert (tier.window_start, tier.window_end) == ("2025-11-12T09:00:00-08:00", "2025-11-13T09:00:00-08:00")
-
-
-@pytest.mark.asyncio
-async def test_this_years_figure_waits_until_the_office_has_approved_the_sign_ups() -> None:
-    """Most opening-day sign-ups are approved the next day and count from then, so the comparison waits both days."""
-    pending = {}
-    for today in (date(2025, 11, 11), date(2025, 11, 12), date(2025, 11, 13), date(2025, 11, 14)):
-        result = await _service([]).get_day1(2026, today=today)
-        pending[today.day] = result.tiers[0].pending
-        assert not any(t.pending for py in result.prior_years for t in py.tiers)
-    assert pending == {11: False, 12: True, 13: True, 14: False}

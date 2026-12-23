@@ -113,7 +113,6 @@ class CancellationService:
         prior_basis: Literal["same_point", "final", "unavailable"] | None = None
         prior_unavailable_reason: SamePointUnavailableReason | None = None
         day_offset: int | None = None
-        prior_day_offset: int | None = None
         anchor: date | None = None
         cutoff: date | None = None
         if same_point_of is not None:
@@ -127,8 +126,8 @@ class CancellationService:
             if point is not None and anchor is not None:
                 prior_basis = "same_point"
                 day_offset = point.day_offset
-                prior_day_offset = point.prior_offset
-                cutoff = anchor + timedelta(days=point.prior_offset)
+                # The same day on an opening date too: a cancellation has its own day (owner, 2026-12-22)
+                cutoff = anchor + timedelta(days=point.day_offset)
 
         # Fetch ALL summer sessions for display + cross-session enrollment lookup.
         all_sessions = await self.repository.fetch_sessions(year, list(SUMMER_SESSION_TYPES))
@@ -376,7 +375,6 @@ class CancellationService:
             length_not_run=length_not_run,
             length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, duration),
             day_offset=day_offset,
-            prior_day_offset=prior_day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
         )
 

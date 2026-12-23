@@ -21,20 +21,12 @@ const point = (over: Partial<WeeklyDataPoint> = {}): WeeklyDataPoint => ({
   week_number: 1,
   enrolled: 100,
   delta: 10,
-  data_source: 'snapshot',
   gross_enrolled: 110,
   weekly_new: 15,
+  weekly_enrolled: 15,
   weekly_cancelled: 5,
   is_partial: false,
   days_in_week: 7,
-  enrolled_boys: null,
-  enrolled_girls: null,
-  gross_enrolled_boys: null,
-  gross_enrolled_girls: null,
-  weekly_new_boys: null,
-  weekly_new_girls: null,
-  weekly_cancelled_boys: null,
-  weekly_cancelled_girls: null,
   ...over,
 })
 
@@ -69,7 +61,10 @@ function response(basis: 'field' | 'identity', fallback = 3): VelocityResponse {
         boys_enrolled: 40,
         girls_enrolled: 50,
         ...(basis === 'identity'
-          ? { by_identity: { 'Girl/woman': 48, 'Boy/man': 39, 'Another identity': 2 } }
+          ? {
+              by_identity: { 'Girl/woman': 48, 'Boy/man': 39, 'Another identity': 2 },
+              applications: { 'Girl/woman': 48, 'Boy/man': 41, 'Another identity': 2 },
+            }
           : {}),
       },
     ],
@@ -117,10 +112,6 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
 }))
 vi.mock('../../../hooks/useVelocity', () => ({
   useVelocity: () => ({ data: state.data, isLoading: false, error: null }),
-}))
-// PR 5b: no sync known, so no live point
-vi.mock('../../../hooks/useLiveSync', () => ({
-  useLiveSync: () => ({ sync: { at: null, failed: false, nightly: false }, now: 0 }),
 }))
 vi.mock('../../../hooks/useChartZoom', () => ({
   useChartZoom: () => ({
@@ -187,7 +178,7 @@ function bySession(): HTMLElement {
 }
 
 describe.each([
-  ['Velocity', () => <VelocityPage />, 'enrolled', 'rebuilt from registration records'],
+  ['Velocity', () => <VelocityPage />, 'gross_enrolled', '= Prefer not to answer'],
   [
     'Cancellation Velocity',
     () => <CancellationVelocityPage />,
@@ -272,8 +263,7 @@ describe.each([
   })
 })
 
-// PM-10 = B (owner, 2026-12-08): a dash means "not this season's final number": an earlier year, or the live
-// "still moving" bit. Every other line is solid: TODAY, the phase lines, this year's Cancelled, Another identity.
+// PM-10 = B (owner, 2026-12-08): a dash means an earlier year. Every other line is solid: TODAY, the phase lines, this year's Cancelled, Another identity.
 describe.each([
   ['Velocity', () => <VelocityPage />, true],
   ['Cancellation Velocity', () => <CancellationVelocityPage />, false],
@@ -302,9 +292,7 @@ describe.each([
 
   function expectOnlyEarlierYearsDashed(delta: boolean) {
     const all = dash('[data-line], [data-ref]')
-    const thisSeason = all.filter(
-      ([key]) => key != null && !key.endsWith('_2025') && key !== 'live'
-    )
+    const thisSeason = all.filter(([key]) => key != null && !key.endsWith('_2025'))
     const earlier = all.filter(([key]) => key?.endsWith('_2025') === true)
     expect(earlier.length).toBeGreaterThan(0)
     expect(earlier.every(([, d]) => d !== '')).toBe(true)
@@ -332,6 +320,7 @@ describe.each([
       expectPhaseLinesSolid()
       return
     }
+    fireEvent.click(document.querySelector('[data-tour="velocity-count-enrolled"]')!)
     fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
     expectOnlyEarlierYearsDashed(true)
     expectPhaseLinesSolid()
@@ -357,11 +346,12 @@ describe('Velocity › Weekly Delta by gender gives Cancelled its own shade', ()
         <VelocityPage />
       </MemoryRouter>
     )
+    fireEvent.click(document.querySelector('[data-tour="velocity-count-enrolled"]')!)
     fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
     const stroke = (key: string) =>
       document.querySelector(`[data-line="${key}"]`)?.getAttribute('data-stroke') ?? null
     for (const suffix of ['', '_2025']) {
-      const fresh = stroke(`weekly_new_girl_woman${suffix}`)
+      const fresh = stroke(`weekly_enrolled_girl_woman${suffix}`)
       const cancelled = stroke(`weekly_cancelled_girl_woman${suffix}`)
       expect(fresh).toBeTruthy()
       expect(cancelled).toBeTruthy()

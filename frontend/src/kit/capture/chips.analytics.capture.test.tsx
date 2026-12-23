@@ -80,7 +80,7 @@ describe('chip capture 03b: analytics', () => {
         change,
         level: Math.abs(change) <= 2,
         embedded: false,
-        folded: [],
+        addedIn: false,
         ...more,
       }
     }
@@ -89,7 +89,8 @@ describe('chip capture 03b: analytics', () => {
       counts: { behind: 1, level: 2, ahead: 2, new: 1 },
       scale: 30,
       notOffered: [{ name: 'Session 5', prior: 40 }],
-      canFold: true,
+      addedIn: [],
+      length: null,
     }
     const { container } = render(
       <VelocityPaceCard
@@ -98,9 +99,7 @@ describe('chip capture 03b: analytics', () => {
         priorYear={2025}
         basis="same_point"
         firstNoteN={2}
-        fold={false}
-        onFold={() => {}}
-        pending={false}
+        count="applications"
       />
     )
     expectFixture('chip', 'velocity-pace-card-chips', normalisedHtml(container))

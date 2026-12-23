@@ -21,9 +21,9 @@ function makeWeeklyPoint(overrides: Record<string, unknown> = {}) {
     week_number: 1,
     enrolled: 100,
     delta: 10,
-    data_source: 'snapshot' as const,
     gross_enrolled: 110,
     weekly_new: 15,
+    weekly_enrolled: 15,
     weekly_cancelled: 5,
     is_partial: false,
     days_in_week: 7,
@@ -56,7 +56,6 @@ function makeDailyPoint(overrides: Record<string, unknown> = {}) {
     gross_enrolled_girls: null as number | null,
     enrolled_boys: null as number | null,
     enrolled_girls: null as number | null,
-    data_source: 'snapshot' as const,
     ...overrides,
   }
 }
@@ -85,6 +84,7 @@ function makeResponse(overrides: Partial<VelocityResponse> = {}): VelocityRespon
           enrolled: 120,
           gross_enrolled: 130,
           weekly_new: 20,
+          weekly_enrolled: 20,
           weekly_cancelled: 10,
           week_label: 'Jan 13–19',
           week_start: '2025-01-13',
@@ -152,7 +152,7 @@ describe('useVelocityChartData', () => {
 
   // 2. Enrollment metric: builds enrolled, gross_enrolled, weekly_new, weekly_cancelled fields
   describe('enrollment metric weeklyChartData', () => {
-    it('builds enrolled, gross_enrolled, weekly_new, weekly_cancelled fields', () => {
+    it('builds enrolled, gross_enrolled, weekly_new, weekly_enrolled, weekly_cancelled fields', () => {
       const data = makeResponse()
       const { result } = renderHook(() =>
         useVelocityChartData(data, defaultSessions, enrollmentConfig)
@@ -216,6 +216,7 @@ describe('useVelocityChartData', () => {
           enrolled: 90,
           gross_enrolled: 95,
           weekly_new: 12,
+          weekly_enrolled: 9,
           weekly_cancelled: 3,
         }),
       ]
@@ -230,6 +231,7 @@ describe('useVelocityChartData', () => {
       expect(row['enrolled_2024']).toBe(90)
       expect(row['gross_enrolled_2024']).toBe(95)
       expect(row['weekly_new_2024']).toBe(12)
+      expect(row['weekly_enrolled_2024']).toBe(9)
       expect(row['weekly_cancelled_2024']).toBe(3)
     })
 
@@ -258,6 +260,7 @@ describe('useVelocityChartData', () => {
             enrolled: 55,
             gross_enrolled: 60,
             weekly_new: 8,
+            weekly_enrolled: 7,
             weekly_cancelled: 2,
           }),
         ],
@@ -270,6 +273,7 @@ describe('useVelocityChartData', () => {
             enrolled: 45,
             gross_enrolled: 50,
             weekly_new: 7,
+            weekly_enrolled: 7,
             weekly_cancelled: 3,
           }),
         ],
@@ -286,6 +290,7 @@ describe('useVelocityChartData', () => {
       expect(row['gross_enrolled_girls']).toBe(50)
       expect(row['weekly_new_boys']).toBe(8)
       expect(row['weekly_new_girls']).toBe(7)
+      expect(row['weekly_enrolled_boys']).toBe(7)
       expect(row['weekly_cancelled_boys']).toBe(2)
       expect(row['weekly_cancelled_girls']).toBe(3)
     })

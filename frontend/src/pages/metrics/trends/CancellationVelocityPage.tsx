@@ -43,12 +43,13 @@ import {
   VelocityControls,
   SessionBreakdownTable,
   WeeklyDeltaTable,
+  priorSessionCount,
   priorWeeksToDate,
   vsPriorSamePoint,
   todayWeekNumber,
   buildLegendLabels,
 } from '../../../components/velocity'
-import type { WeeklyDataPoint } from '../../../types/velocity'
+import type { PriorYearSessionSummary, WeeklyDataPoint } from '../../../types/velocity'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
 import { PHASE_COLORS } from './phaseColors'
 import {
@@ -67,6 +68,11 @@ import {
   velocityFallbackSeasons,
   velocityGenderSeries,
 } from '../../../components/velocity/velocityGenderSeries'
+import { AddedInLine, ComparedWithLine } from '../../../components/velocity/AddedInLine'
+import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
+import type { PriorAt } from '../../../components/velocity/addedIn'
+import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
+import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
 import { historyGapNotes } from '../../../components/velocity/velocityHistoryGap'
 import { genderNote } from '../../../components/metrics/genderNotes'
@@ -127,6 +133,9 @@ export default function CancellationVelocityPage() {
   const weeklyZoom = useChartZoom(chartData.weeklyChartData.length, zoomKey)
   const dailyZoom = useChartZoom(chartData.dailyChartData.length, zoomKey)
 
+  // A length last year ran none of is not a year with no history: By Session says it, and the year stays ticked
+  const lengthNotRun =
+    data?.prior_years.find((py) => py.year === comparisonYear)?.length_not_run === true
   // Summary card values (cancellation-specific: 4 cards, inverted colors)
   const summaryCards = useMemo(() => {
     if (!data) return null
@@ -160,9 +169,9 @@ export default function CancellationVelocityPage() {
       priorFinal,
       priorYear,
       delta,
-      noHistory: priorCancelledSummary?.has_cancellation_data === false,
+      noHistory: priorCancelledSummary?.has_cancellation_data === false && !lengthNotRun,
     }
-  }, [data, comparisonYear, controls.selectedPriorYears])
+  }, [data, comparisonYear, controls.selectedPriorYears, lengthNotRun])
 
   // The default comparison year (the latest) with no records compares with nothing: it is
   // dropped and the page says so once. A year staff tick themselves is honoured, with its per-cell dashes.
@@ -170,6 +179,7 @@ export default function CancellationVelocityPage() {
   const dropYear =
     defaultPrior !== null &&
     !isPlaceholderData &&
+    !lengthNotRun &&
     data?.prior_year_cancelled_to_date.find((c) => c.year === defaultPrior)
       ?.has_cancellation_data === false
       ? defaultPrior
@@ -253,6 +263,30 @@ export default function CancellationVelocityPage() {
     ? {}
     : { formatter: (value: string) => legendLabels[value] ?? value }
 
+  // A session compares with its match and what ran inside it; a length compares as one total (owner, 2026-12-22)
+  const comparesSessions = hasPriorYear && !durationParam
+  const lineAt: PriorAt = data.prior_basis === 'final' ? 'final' : 'same_point'
+  const addedIn =
+    comparesSessions && comparisonYear != null
+      ? addedInRows(chartData.sortedBySession, chartData.priorSessionMap, 'enrolled', lineAt)
+      : []
+  const showBySession = chartData.sortedBySession.length > (durationParam ? 0 : 1)
+  const priorFigure = (prior: PriorYearSessionSummary | undefined, at: PriorAt) => (
+    <span className="text-muted-foreground">
+      <FoldedFigure
+        parts={breakdownOf(prior, 'enrolled', at)}
+        year={currentYear}
+        priorYear={prior?.year ?? currentYear - 1}
+      >
+        {formatCount(prior ? priorSessionCount(prior, 'enrolled', at) : null)}
+      </FoldedFigure>
+    </span>
+  )
+  const totalOf = (point: WeeklyDataPoint | undefined) =>
+    durationParam && point
+      ? { total: { cell: formatCount(point.enrolled), value: point.enrolled } }
+      : {}
+
   // Column definitions for session breakdown table (cancellation-specific)
   const sessionColumns: SessionColumnDef[] = [
     {
@@ -260,6 +294,13 @@ export default function CancellationVelocityPage() {
       value: (session) => session.session_name ?? `Session ${String(session.session_cm_id)}`,
       accessor: (session) => session.session_name ?? `Session ${session.session_cm_id}`,
       className: 'text-left',
+      ...(durationParam && summaryCards
+        ? lengthTotal(
+            durationParam,
+            { ...summaryCards, current: summaryCards.currentCancelled },
+            invertedDeltaColorClass(summaryCards.delta)
+          )
+        : {}),
     },
     ...(controls.splitByGender
       ? genderSeries.map(
@@ -269,7 +310,8 @@ export default function CancellationVelocityPage() {
               value: (session) =>
                 sessionGenderCount(
                   session.session_cm_id ? genderBreakdownMap.get(session.session_cm_id) : undefined,
-                  series
+                  series,
+                  'enrolled'
                 ) ?? null,
               accessor: (session) => (
                 <span style={{ color: series.color }}>
@@ -278,12 +320,16 @@ export default function CancellationVelocityPage() {
                       session.session_cm_id
                         ? genderBreakdownMap.get(session.session_cm_id)
                         : undefined,
-                      series
+                      series,
+                      'enrolled'
                     )
                   )}
                 </span>
               ),
               className: 'text-right',
+              ...totalOf(
+                data.by_gender.find((curve) => curve.gender === series.gender)?.weekly.at(-1)
+              ),
             }) satisfies SessionColumnDef
         )
       : []),
@@ -299,27 +345,20 @@ export default function CancellationVelocityPage() {
         )
       },
       className: 'text-right',
+      ...totalOf(latestWeek),
     },
-    ...(hasPriorYear
+    ...(comparesSessions
       ? [
           {
             header: `${priorLabel ?? 'Prior Yr'}${summaryCards ? ` (Wk ${summaryCards.currentWeekNumber})` : ''}`,
             value: (_session, priorSession) => priorSession?.enrolled_at_current_week ?? null,
-            accessor: (_session, priorSession) => (
-              <span className="text-muted-foreground">
-                {formatCount(priorSession?.enrolled_at_current_week)}
-              </span>
-            ),
+            accessor: (_session, priorSession) => priorFigure(priorSession, 'same_point'),
             className: 'text-right',
           } satisfies SessionColumnDef,
           {
             header: `${priorLabel ?? 'Prior Yr'} Final`,
             value: (_session, priorSession) => priorSession?.final_enrolled ?? null,
-            accessor: (_session, priorSession) => (
-              <span className="text-muted-foreground">
-                {formatCount(priorSession?.final_enrolled)}
-              </span>
-            ),
+            accessor: (_session, priorSession) => priorFigure(priorSession, 'final'),
             className: 'text-right',
           } satisfies SessionColumnDef,
           {
@@ -359,6 +398,7 @@ export default function CancellationVelocityPage() {
           } satisfies SessionColumnDef,
         ]
       : []),
+    ...(durationParam && hasPriorYear && summaryCards ? lengthExport(summaryCards) : []),
     {
       header: 'Weeks Tracked',
       value: (session) => session.weekly.length,
@@ -492,6 +532,10 @@ export default function CancellationVelocityPage() {
               }
             />
           </div>
+        )}
+
+        {comparisonYear != null && !showBySession && (
+          <AddedInLine rows={addedIn} priorYear={comparisonYear} className="" />
         )}
 
         {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}
@@ -1005,7 +1049,7 @@ export default function CancellationVelocityPage() {
         </ChartFrame>
 
         {/* Per-Session Cancellation Breakdown */}
-        {chartData.sortedBySession.length > 1 && (
+        {showBySession && (
           <Card pad="4">
             <h3 className="text-foreground mb-4 text-base font-semibold">
               Cancellations by Session
@@ -1015,6 +1059,14 @@ export default function CancellationVelocityPage() {
               priorSessionMap={chartData.priorSessionMap}
               columns={sessionColumns}
               exportFile={csvFilename(currentYear, 'Trends cancellation velocity by session')}
+            />
+            <ComparedWithLine
+              data={data}
+              comparisonYear={comparisonYear}
+              duration={durationParam}
+              addedIn={addedIn}
+              count="enrolled"
+              at={lineAt}
             />
           </Card>
         )}

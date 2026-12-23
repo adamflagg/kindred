@@ -3,8 +3,8 @@
  *
  * Owner rulings #92–#102 (2026-10-16): after the curves (#92); "level" within PACE_LEVEL_CAMPERS (#93);
  * bars in campers with "now vs last" under every name (#94); every comparable session, no cap (#95);
- * sessions not offered this year listed apart on one line (#96); retired embedded sessions fold into their
- * main session only through the card's toggle, kept in the link (#97); the viewed season decides
+ * sessions not offered this year listed apart on one line (#96); last year's embedded sessions are in the session
+ * they ran inside, named on one line (owner, 2026-12-22, in place of #97's switch); the viewed season decides
  * same-day vs final (#98); the kit's forest / red (#99); campers only (#100); ranked by change in two
  * columns (#101); the legend hints as one visible line (#102). The model is `buildPaceModel`.
  */
@@ -12,13 +12,13 @@ import type { ReactNode } from 'react'
 import { ChartFrame } from '../../kit/ChartFrame'
 import { Chip } from '../../kit/Chip'
 import { DefRef, DefinitionNotes } from '../../kit/DefinitionNotes'
-import { Segmented } from '../../kit/Segmented'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import { DivergingBar } from '../../kit/charts/Bars'
 import { DIVERGING_TONE } from '../../kit/charts/chartLook'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
-import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'
+import { AddedInLine, LengthLine } from './AddedInLine'
 import { PACE_LEVEL_CAMPERS, PACE_MIN_SCALE, paceColumns } from './velocityPace'
+import type { VelocityCount } from './velocityCompare'
 import type { PaceBasis, PaceModel, PaceRow } from './velocityPace'
 
 const SMALL = 'text-muted-foreground text-xs'
@@ -51,7 +51,7 @@ function Track({ row, scale }: { row: PaceRow; scale: number }) {
 
 function Row({ row, scale }: { row: PaceRow; scale: number }) {
   const sub = `${formatCount(row.now)} vs ${formatCount(row.prior)}${row.embedded ? ' · embedded' : ''}${
-    row.folded.length ? ' · incl. folded' : ''
+    row.addedIn ? ' · incl. added' : ''
   }`
   return (
     <div
@@ -87,9 +87,7 @@ export function VelocityPaceCard({
   priorYear,
   basis,
   firstNoteN,
-  fold,
-  onFold,
-  pending,
+  count,
 }: {
   model: PaceModel
   year: number
@@ -97,10 +95,8 @@ export function VelocityPaceCard({
   basis: PaceBasis
   /** The page's notes run first; the card's two continue the numbering. */
   firstNoteN: number
-  fold: boolean
-  onFold: (fold: boolean) => void
-  /** On the priority date itself the same-point bars wait a day (ruling 9). */
-  pending: boolean
+  /** The count the page is on. */
+  count: VelocityCount
 }) {
   const adjacent = priorYear === year - 1
   const ofLast = adjacent ? 'last season' : String(priorYear)
@@ -110,20 +106,25 @@ export function VelocityPaceCard({
   const levelN = firstNoteN
   const basisN = firstNoteN + 1
   const within = `within ${String(PACE_LEVEL_CAMPERS)} ${campers(PACE_LEVEL_CAMPERS)}`
-  const scaleNote = `Bars share one scale: the largest change on the card, at least ${String(PACE_MIN_SCALE)}.`
+  const { length } = model
+  // One row fills its own scale
+  const scaleNote = length
+    ? ''
+    : ` Bars share one scale: the largest change on the card, at least ${String(PACE_MIN_SCALE)}.`
   const notes = [
     {
       n: levelN,
-      text: `Level: a session ${within} of ${ofLast} draws no bar and is counted as level, so an 8 to 12 camper session moving by one or two does not read as a trend.`,
+      text: length
+        ? `Level: ${within} of ${ofLast} draws no bar, so a change of one or two does not read as a trend.`
+        : `Level: a session ${within} of ${ofLast} draws no bar and is counted as level, so an 8 to 12 camper session moving by one or two does not read as a trend.`,
     },
     {
       n: basisN,
       text: live
-        ? `Same registration day: enrolled on day N means registered by N and not cancelled by N. Priority day is the priority date plus the day after. ${scaleNote}`
-        : `Both seasons’ final counts: ${String(year)}’s registration year is over, so each session compares with its ${String(priorYear)} final. ${scaleNote}`,
+        ? `Same registration day: ${count === 'enrolled' ? 'who was enrolled on it' : 'everyone who had applied by then'}, in both seasons.${scaleNote}`
+        : `Both seasons’ final counts: ${String(year)}’s registration year is over, so each ${length ? 'total' : 'session'} compares with its ${String(priorYear)} final.${scaleNote}`,
     },
   ]
-  const folded = model.rows.filter((row) => row.folded.length > 0)
 
   return (
     <ChartFrame
@@ -139,82 +140,60 @@ export function VelocityPaceCard({
         </span>
       }
     >
-      {pending ? (
-        <p className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</p>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-x-10 gap-y-1 min-[1000px]:grid-cols-2">
-            {paceColumns(model.rows).map((column, i) => (
-              <div key={i} data-testid="pace-column" className="flex flex-col">
-                {column.map((row) => (
-                  <Row key={row.cmId} row={row} scale={model.scale} />
-                ))}
-              </div>
+      <div className="grid grid-cols-1 gap-x-10 gap-y-1 min-[1000px]:grid-cols-2">
+        {paceColumns(model.rows).map((column, i) => (
+          <div key={i} data-testid="pace-column" className="flex flex-col">
+            {column.map((row) => (
+              <Row key={row.cmId} row={row} scale={model.scale} />
             ))}
           </div>
+        ))}
+      </div>
 
-          <div
-            data-testid="pace-legend"
-            className="border-border mt-3 flex flex-wrap gap-1.5 border-t pt-3"
-          >
-            {model.counts.behind > 0 && (
-              <PaceChip
-                swatch={
-                  <i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.bad}`} />
-                }
-                n={model.counts.behind}
-                label="behind"
-              />
-            )}
-            {model.counts.level > 0 && (
-              <PaceChip
-                swatch={<i className="bg-muted-foreground inline-block h-3 w-px" />}
-                n={model.counts.level}
-                label="level"
-              />
-            )}
-            {model.counts.ahead > 0 && (
-              <PaceChip
-                swatch={
-                  <i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.good}`} />
-                }
-                n={model.counts.ahead}
-                label="ahead"
-              />
-            )}
-            {model.counts.new > 0 && (
-              <PaceChip
-                swatch={
-                  <i className="border-muted-foreground inline-block h-2 w-3 rounded-[2px] border border-dashed" />
-                }
-                n={model.counts.new}
-                label="new"
-              />
-            )}
-          </div>
-          <p className={`${SMALL} mt-2`}>
-            Behind: fewer enrolled than {thanLast} {live ? 'at this point' : 'at the end'}. Level:{' '}
-            {within} of {ofLast}
-            <DefRef n={levelN} />, no bar. Ahead: more enrolled. New: didn’t run {thanLast}, so no
-            pace to measure, not shown above.
-          </p>
-        </>
-      )}
-
-      {model.canFold && (
-        <div data-app-chrome className="mt-2 flex items-center gap-1.5">
-          <span className={SMALL}>Embedded sessions not offered</span>
-          <Segmented
-            label="Embedded sessions not offered"
-            value={fold ? 'fold' : 'apart'}
-            onChange={(value) => onFold(value === 'fold')}
-            options={[
-              { value: 'apart', label: 'Not-offered line' },
-              { value: 'fold', label: 'Fold into main session' },
-            ]}
-          />
+      {!length && (
+        <div
+          data-testid="pace-legend"
+          className="border-border mt-3 flex flex-wrap gap-1.5 border-t pt-3"
+        >
+          {model.counts.behind > 0 && (
+            <PaceChip
+              swatch={<i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.bad}`} />}
+              n={model.counts.behind}
+              label="behind"
+            />
+          )}
+          {model.counts.level > 0 && (
+            <PaceChip
+              swatch={<i className="bg-muted-foreground inline-block h-3 w-px" />}
+              n={model.counts.level}
+              label="level"
+            />
+          )}
+          {model.counts.ahead > 0 && (
+            <PaceChip
+              swatch={<i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.good}`} />}
+              n={model.counts.ahead}
+              label="ahead"
+            />
+          )}
+          {model.counts.new > 0 && (
+            <PaceChip
+              swatch={
+                <i className="border-muted-foreground inline-block h-2 w-3 rounded-[2px] border border-dashed" />
+              }
+              n={model.counts.new}
+              label="new"
+            />
+          )}
         </div>
       )}
+      <p className={`${SMALL} mt-2`}>
+        Behind: fewer {count} than {thanLast} {live ? 'at this point' : 'at the end'}. Level:{' '}
+        {within} of {ofLast}
+        <DefRef n={levelN} />, no bar. Ahead: more.
+        {!length && ` New: didn’t run ${thanLast}, so no pace to measure, not shown above.`}
+      </p>
+
       {model.notOffered.length > 0 && (
         <p className={`${SMALL} mt-2`}>
           Not offered this year, so not paced:{' '}
@@ -229,21 +208,14 @@ export function VelocityPaceCard({
           .
         </p>
       )}
-      {folded.length > 0 && (
-        <p className={`${SMALL} mt-2`}>
-          Folded, as Today does:{' '}
-          {joinParts(
-            folded.map((row) => (
-              <span key={row.cmId}>
-                <b className="text-foreground font-medium">{row.name}</b> {lastYear} includes{' '}
-                {row.folded
-                  .map((part) => `${part.name} (${formatCount(part.prior)})`)
-                  .join(' and ')}
-              </span>
-            ))
-          )}
-          .
-        </p>
+      <AddedInLine rows={model.addedIn} priorYear={priorYear} />
+      {length && (
+        <LengthLine
+          duration={length.duration}
+          priorYear={priorYear}
+          sessions={length.sessions}
+          notRun={null}
+        />
       )}
 
       <DefinitionNotes notes={notes} />

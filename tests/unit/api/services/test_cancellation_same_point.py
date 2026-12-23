@@ -150,7 +150,6 @@ class TestCancellationsSamePoint:
 
         assert result.prior_basis == "same_point"
         assert result.day_offset == 110
-        assert result.prior_day_offset == 110
         assert result.as_of_date == "2025-03-02"
 
     @pytest.mark.asyncio
@@ -158,6 +157,20 @@ class TestCancellationsSamePoint:
         result = await _same_day(_repo())
 
         assert result.total_cancelled == 4  # Emma, Olivia, Riley, Samuel
+
+    @pytest.mark.asyncio
+    async def test_an_opening_date_reads_the_same_day_and_not_the_day_after(self) -> None:
+        """Owner, 2026-12-22: "align cancellations compare with day-to-day too". A cancellation has its own day."""
+        repo = _repo()
+        repo.fetch_attendees.side_effect = None
+        repo.fetch_attendees.return_value = [
+            _att(1000001, 1000, "cancelled", "2024-11-12", "2024-11-12"),
+            _att(1000002, 1000, "cancelled", "2024-11-12", "2024-11-13"),
+        ]
+        result = await CancellationService(repo).calculate_cancellations(
+            PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2025, 11, 12)
+        )
+        assert (result.total_cancelled, result.as_of_date) == (1, "2024-11-12")
 
     @pytest.mark.asyncio
     async def test_still_attending_reads_who_was_enrolled_then(self) -> None:

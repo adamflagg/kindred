@@ -12,7 +12,6 @@ import { useRegistrationMetrics } from '../../hooks/useMetrics'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { useTodayRecent, useTodaySessions } from '../../hooks/useToday'
 import { useVelocity } from '../../hooks/useVelocity'
-import type { LivePoint } from '../../components/velocity/velocityLive'
 import type { RegistrationMetrics } from '../../types/metrics'
 import type { ApiTodaySessions } from '../../types/api-types'
 import type { VelocityResponse } from '../../types/velocity'
@@ -40,12 +39,6 @@ vi.mock('../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
 }))
 vi.mock('../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
-vi.mock('../../hooks/useLiveSync', () => ({
-  useLiveSync: () => ({
-    sync: { at: null, failed: false, nightly: false },
-    now: new Date(2027, 1, 9, 14, 40).getTime(),
-  }),
-}))
 
 function q<T>(data: T | undefined) {
   return { data, isLoading: false, error: null, refetch: vi.fn(), isPlaceholderData: false }
@@ -168,23 +161,13 @@ function velocity(stored: number, priorFinal: number): VelocityResponse {
           },
         ],
         weekly: [],
+        at_current_point: 700,
       },
     ],
     phase_markers: [],
     current_day_offset: 90,
-    prior_day_offset: 90,
     today_day_offset: 90,
   } as unknown as VelocityResponse
-}
-
-const LIVE: LivePoint = {
-  enrolled: 960,
-  stored: 951,
-  added: 9,
-  storedDay: 90,
-  x: 90.4,
-  at: '2027-02-09T22:05:00Z',
-  storedDate: null,
 }
 
 beforeEach(() => {
@@ -259,23 +242,12 @@ describe('chart and legend capture: Analytics Today', () => {
   })
 
   it('pace-card', () => {
-    const { container } = render(
-      <PaceCard data={velocity(951, 1211)} year={2027} fold={null} live={null} />
-    )
+    const { container } = render(<PaceCard data={velocity(951, 1211)} year={2027} />)
     expectFixture('chart', 'pace-card', normalisedHtml(container))
   })
 
-  it('pace-card-live', () => {
-    const { container } = render(
-      <PaceCard data={velocity(951, 1211)} year={2027} fold={null} live={LIVE} />
-    )
-    expectFixture('chart', 'pace-card-live', normalisedHtml(container))
-  })
-
   it('pace-card-key', () => {
-    const { container } = render(
-      <PaceCard data={velocity(951, 1211)} year={2027} fold={null} live={null} />
-    )
+    const { container } = render(<PaceCard data={velocity(951, 1211)} year={2027} />)
     const key = container.querySelector('i.inline-block')!.parentElement!.parentElement!
     expectFixture('legend', 'pace-card-key', normalisedOuterHtml(key))
   })

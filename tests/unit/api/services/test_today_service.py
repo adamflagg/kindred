@@ -7,8 +7,7 @@ Owner rulings this pins (2026-10-14 and 2026-10-15 ~22:00 PT):
   function, ``prior_figure_for_session``.
 - PR 8b, the embedded add (#15, #50, #51): a prior-year embedded session with no match this year folds, by
   dates, into the prior-year figure of the main session that contains it (shared start or end included).
-  Forecast reads the same rule (``season_pairing.py``, test_forecast_comparison.py). A single-session headline counts the folded campers once (#51), and Pace's prior compares the
-  same sessions as the fill total.
+  Forecast reads the same rule (``season_pairing.py``, test_forecast_comparison.py). A single-session headline counts the folded campers once (#51).
 - Every comparison is "vs same point last year" while the season is live (decision 7): registered by that
   day and not cancelled by it.
 - Recent sign-ups (decision 40, decision 37): the last 7 days by Enrolled on (``enrollment_date`` as a
@@ -40,7 +39,6 @@ from api.services.season_pairing import (
 )
 from api.services.today_service import (
     TodayService,
-    build_pace_prior,
     build_recent_lines,
     build_session_fill_rows,
     count_waitlist_joins,
@@ -769,7 +767,6 @@ class TestSessionFillSamePoint:
         assert result.as_of_date is None
         assert all(r.prior is None for r in result.rows)
         assert result.headline_prior is None
-        assert result.pace_prior is None
 
     @pytest.mark.asyncio
     async def test_last_years_missing_anchor_has_no_comparison_either(self) -> None:
@@ -1132,7 +1129,7 @@ class TestCountWaitlistJoins:
 
 
 # ---------------------------------------------------------------------------
-# The embedded add in the async read: the headline (#51) and Pace (PR 8b)
+# The embedded add in the async read: the headline (#51)
 # ---------------------------------------------------------------------------
 
 
@@ -1207,36 +1204,6 @@ class TestFoldedSessionFill:
         service._availability = AsyncMock(return_value=avail)  # type: ignore[method-assign]
         result = await service.session_fill(2027, None, session_cm_id=1000901, today=date(2026, 11, 21))
         assert result.headline_prior is None
-
-    @pytest.mark.asyncio
-    async def test_pace_prior_compares_the_same_sessions_as_the_fill_total(self) -> None:
-        """Pace's 2026 curve counts matched sessions plus folded ones: Quest 2 (unoffered) never counts."""
-        result = await _folding_service().session_fill(
-            2027, ["main", "embedded", "ag", "quest"], today=date(2026, 11, 21)
-        )
-        assert result.pace_prior is not None
-        at = {p.day_offset: p.enrolled for p in result.pace_prior}
-        fill_total = sum(r.prior or 0 for r in result.rows)
-        assert result.prior_day_offset is not None
-        assert at[result.prior_day_offset] == fill_total == 5  # Session 2 4 + Starter Camp 1
-        # The camper registered on 2026-01-05 (day 54) joins the curve then; Quest 2's never does.
-        assert at[60] == 6
-
-
-class TestBuildPacePrior:
-    def test_counts_the_given_sessions_by_registration_day(self) -> None:
-        points = build_pace_prior(_folding_attendees(), date(2025, 11, 12), {1000200, 1000102})
-        at = {p.day_offset: p.enrolled for p in points}
-        assert at[0] == 3
-        assert points[-1].day_offset == 41 * 7 - 1
-
-    def test_no_sessions_draw_nothing(self) -> None:
-        assert all(p.enrolled == 0 for p in build_pace_prior(_folding_attendees(), date(2025, 11, 12), set()))
-
-
-# ---------------------------------------------------------------------------
-# A split: several sessions this year continue one session of last year
-# ---------------------------------------------------------------------------
 
 
 def _summer(year: int, *sessions: tuple[int, str, str, str]) -> dict[int, Any]:
@@ -1341,11 +1308,6 @@ def _by_name(result: Any) -> dict[str, Any]:
     return {r.session_name: r for r in result.rows}
 
 
-def _pace_now(result: Any) -> int:
-    """Last year on Pace's curve at the same registration day."""
-    return next(int(p.enrolled) for p in result.pace_prior if p.day_offset == result.prior_day_offset)
-
-
 def _compared(row: Any) -> int:
     return int(row.enrolled if row.compared_enrolled is None else row.compared_enrolled)
 
@@ -1442,19 +1404,9 @@ class TestSplitSession:
         assert south.split_with == ["Session 3 North"]
 
     @pytest.mark.asyncio
-    async def test_pace_leaves_out_a_split_with_a_part_out_of_view(self) -> None:
-        """This year's Pace line draws only the sessions in view, so it is never set against the whole of Session 3."""
-        result = await _fill(current=SPLIT_TWO_TYPES, types=["main"])
-        assert _by_name(result)["Session 3 South"].part_hidden is True
-        assert _pace_now(result) == 2  # Session 2 alone
-        whole = await _fill()
-        assert [r.part_hidden for r in whole.rows] == [False] * len(whole.rows)
-        assert _pace_now(whole) == 5
-
-    @pytest.mark.asyncio
     async def test_a_move_within_last_years_session_reads_the_same_everywhere(self) -> None:
-        """Left Session 3 on day 3, joined its all-gender cabin on day 60: enrolled all along, as Velocity counts a
-        move within a program. The row, the picked headline and Pace's curve agree at the same day."""
+        """Left Session 3 on day 3, joined its all-gender cabin on day 60: enrolled all along: a move
+        within a program. The row and the picked headline agree at the same day."""
         ag = create_mock_session(9200039, "Session 3 AG", year=2026, session_type="ag", parent_id=9200003)
         prior = {**SPLIT_2026, 9200039: ag}
 
@@ -1472,7 +1424,6 @@ class TestSplitSession:
         result = await _fill(prior=prior, also_prior=moved, pick=9200031)
         assert _by_name(result)["Session 3 North"].prior == 4
         assert result.headline_prior == 4
-        assert _pace_now(result) == 4
 
     @pytest.mark.asyncio
     async def test_last_years_campers_count_once_too(self) -> None:
@@ -1501,10 +1452,8 @@ class TestSplitSession:
         assert (lead.prior, lead.compared_enrolled) == (2, 1)
         assert lead.split_with == ["Session 4 B", "Session 4 C"]
         assert _by_name(result)["Session 4 C"].split_with == ["Session 4 A"]
-        # The breakdown adds up to the figure, and Pace's curve reads the same campers
+        # The breakdown adds up to the figure
         assert sum(p.prior for p in lead.prior_parts) == 2
-        at = {p.day_offset: p.enrolled for p in result.pace_prior}
-        assert at[result.prior_day_offset] == 2
 
     @pytest.mark.asyncio
     async def test_no_same_day_compares_nothing(self) -> None:
@@ -1555,13 +1504,12 @@ class TestMergedSession:
 
     @pytest.mark.asyncio
     async def test_a_picked_merge_reads_one_figure_everywhere(self) -> None:
-        """The row, its cabin groups (which the table adds up), Pace and the summer card's last year."""
+        """The row, its cabin groups (which the table adds up) and the summer card's last year."""
         held = (*MERGE_BOTH, (1000004, 9200052))
         result = await _merge(pick=9200053, held_prior=held)
         (row,) = result.rows
         assert row.prior == 4
         assert sum(p.prior for p in row.parts) == 4
-        assert _pace_now(result) == 4
         assert result.headline_prior == 4
 
     @pytest.mark.asyncio
@@ -1571,7 +1519,7 @@ class TestMergedSession:
         moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2025-11-15 18:00:00.000Z"
         moved[1].effective_date, moved[1].enrollment_date = "2026-02-01", "2026-02-01 18:00:00.000Z"
         result = await _merge(pick=9200053, held_prior=(), also_prior=moved)
-        assert (result.rows[0].prior, _pace_now(result), result.headline_prior) == (1, 1, 1)
+        assert (result.rows[0].prior, result.headline_prior) == (1, 1)
         assert [(p.name, p.prior) for p in result.rows[0].prior_parts] == [
             ("Session 6 East", 0),
             ("Session 6 West", 1),
@@ -1611,7 +1559,7 @@ class TestMergedSession:
         )
         (row,) = result.rows
         assert {p.label: p.prior for p in row.parts} == {"Girls": 1, "Boys": 0, "AG": 0}
-        assert (row.prior, _pace_now(result), result.headline_prior) == (1, 1, 1)
+        assert (row.prior, result.headline_prior) == (1, 1)
         for figure in (row, *row.parts):
             assert sum(p.prior for p in figure.prior_parts) == figure.prior
             assert "in more than one" not in [p.name for p in figure.prior_parts]
@@ -1640,7 +1588,6 @@ class TestMergedSession:
         """Only the linked sessions count a camper once: one also in Session 2 counts on each of the two rows."""
         result = await _merge(held_prior=(*MERGE_BOTH, (1000001, 9200002)))
         assert {name: r.prior for name, r in _by_name(result).items()} == {"Session 2": 1, "Session 6": 3}
-        assert _pace_now(result) == 4
         assert result.headline_prior is None
         assert _by_name(result)["Session 2"].merged is False
 
@@ -1649,7 +1596,7 @@ class TestMergedSession:
         prior = {**MERGE_2026, 9200054: _embedded(9200054, "Session 6b", "2026-07-20", "2026-07-26")}
         held = (*MERGE_BOTH, (1000001, 9200054), (1000008, 9200054))
         result = await _merge(prior=prior, held_prior=held, pick=9200053)
-        assert (result.rows[0].prior, _pace_now(result), result.headline_prior) == (4, 4, 4)
+        assert (result.rows[0].prior, result.headline_prior) == (4, 4)
         assert sum(p.prior for p in result.rows[0].prior_parts) == 4
 
     @pytest.mark.asyncio
@@ -1737,7 +1684,7 @@ class TestOtherLinksKeepTheirFigures:
 
     @pytest.mark.asyncio
     async def test_a_pick_of_one_such_part_still_lists_both(self) -> None:
-        """Pace, Recent sign-ups and the headline count the whole pick, so the table's total does too."""
+        """Recent sign-ups and the headline count the whole pick, so the table's total does too."""
         prior = _summer(
             2026, (9200031, "Session 3 North", "07-12", "07-18"), (9200032, "Session 3 South", "07-19", "08-01")
         )
@@ -1874,11 +1821,10 @@ class TestLengthPicked:
                 assert [p.prior for p in row.parts] == [None] * len(row.parts)
 
     @pytest.mark.asyncio
-    async def test_pace_and_the_total_read_the_same_figure(self) -> None:
+    async def test_the_total_reads_every_session_of_the_length(self) -> None:
         for length, figure in (("1-week", 2), ("2-week", 9), ("3-week", 10)):
             result = await _fill_length(length)
             assert result.length.prior == figure
-            assert _pace_now(result) == figure
 
     @pytest.mark.asyncio
     async def test_all_gender_cabins_count_in_their_session(self) -> None:
@@ -1894,14 +1840,13 @@ class TestLengthPicked:
         held = (*_each(LENGTH_HELD_2026), (1000501, 9300042), (1000502, 9300042))
         result = await _fill_length("2-week", prior={**LENGTH_2026, 9300042: inside}, held_prior=held)
         assert _counted(result) == [("Session 4", 6), ("Session 2a", 2), ("Session 4a", 2), ("Session 3a", 1)]
-        assert (result.length.prior, _pace_now(result)) == (11, 11)
+        assert result.length.prior == 11
 
     @pytest.mark.asyncio
     async def test_a_length_last_year_did_not_run_has_no_comparison(self) -> None:
         result = await _fill_length("2.5-week")
         assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 4", 4)]
         assert (result.length.prior, result.length.counted, result.length.missing_year) == (None, [], 2026)
-        assert result.pace_prior == []
 
     @pytest.mark.asyncio
     async def test_a_length_this_year_does_not_run_has_none_either(self) -> None:
@@ -1909,7 +1854,6 @@ class TestLengthPicked:
         current = {k: v for k, v in LENGTH_2027.items() if k != 9300003}
         result = await _fill_length("3-week", current=current, held_current=())
         assert (result.length.prior, result.length.missing_year) == (None, 2027)
-        assert result.pace_prior == []
 
     @pytest.mark.asyncio
     async def test_this_year_ran_a_length_when_campers_are_in_it(self) -> None:
@@ -1958,23 +1902,23 @@ class TestLengthPicked:
         gone.retired_at = "2026-01-05 00:00:00.000Z"
         result = await _fill_length("2.5-week", prior={**LENGTH_2026, 9300009: gone})
         assert result.length.missing_year == 2026
-        # With campers in it, it ran: they are in the headline too, so the total and Pace count them
+        # With campers in it, it ran: they are in the headline too, so the total counts them
         ran = await _fill_length(
             "2.5-week",
             prior={**LENGTH_2026, 9300009: gone},
             held_prior=(*_each(LENGTH_HELD_2026), (1000401, 9300009)),
         )
-        assert (ran.length.prior, _pace_now(ran)) == (1, 1)
+        assert ran.length.prior == 1
 
     @pytest.mark.asyncio
     async def test_last_year_is_read_at_the_same_day(self) -> None:
-        """Registered after the day, or gone by it: not counted, on the total, the line and Pace alike."""
+        """Registered after the day, or gone by it: not counted, on the total and the line alike."""
         late, gone = (_held(2026, LENGTH_2026, (pid, 9300004))[0] for pid in (1000301, 1000302))
         late.effective_date = "2026-02-01"
         late.enrollment_date = "2026-02-01 18:00:00.000Z"
         gone.status, gone.status_id, gone.enrollment_date = "cancelled", 32, "2025-11-14 18:00:00.000Z"
         result = await _fill_length("2-week", also_prior=(late, gone))
-        assert (result.length.prior, _pace_now(result)) == (9, 9)
+        assert result.length.prior == 9
 
     @pytest.mark.asyncio
     async def test_a_split_or_a_merge_is_not_read_as_one_program(self) -> None:
@@ -2003,7 +1947,6 @@ class TestLengthPicked:
             "Session 3": (6, 6 + 1),
             "Session 4": (4, 6),
         }
-        assert _pace_now(result) == 2 + 6 + 7 + 6
 
     @pytest.mark.asyncio
     async def test_one_picked_session_is_unchanged(self) -> None:

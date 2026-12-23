@@ -508,6 +508,14 @@ describe('MetricsLayout — a saved link to a length this season did not run as 
     expect(screen.getByTestId('child')).toBeInTheDocument()
   })
 
+  it.each(['velocity', 'cancellations'])(
+    'Trends > %s says it too: its cards read this season',
+    (tab) => {
+      renderWithRouter(`/analytics/trends/${tab}?duration=2.5-week`)
+      expect(screen.getByText('No 2.5-week program in 2026')).toBeInTheDocument()
+    }
+  )
+
   it('never reads a sessions list that did not load as no program', () => {
     vi.mocked(useMetricsSessions).mockReturnValue({
       data: undefined,

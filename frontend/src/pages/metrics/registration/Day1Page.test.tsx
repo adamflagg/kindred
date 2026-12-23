@@ -56,7 +56,6 @@ function makeData(
         categories,
         total: { count: categories.reduce((sum, c) => sum + c.count, 0) },
         approximate: false,
-        pending: false,
       },
     ],
     prior_years: [],
@@ -229,98 +228,48 @@ describe('Day1Page', () => {
 
       renderPage()
 
-      const subtitle = screen.getByText(/Sign-ups in the first 24 hours of each registration phase/)
+      const subtitle = screen.getByText(
+        /Campers who applied in the first 24 hours of each registration phase/
+      )
       expect(subtitle.querySelector('sup')).toHaveTextContent('1')
     })
 
-    it('says which sign-ups count, and that they wait for approval, in a numbered note', () => {
+    it('says who counts, and that nobody waits for approval, in a numbered note', () => {
       setSession('main,embedded,ag,quest')
       mockUseDay1.mockReturnValue({ data: makeData(0), isLoading: false, error: null })
 
       renderPage()
 
       const note = screen.getByText(
-        'Counts sign-ups from the opening day until 9am the next morning, by when the family signed up. A sign-up shows here once the office approves it.'
+        'Counts each camper who applied from the opening day until 9am the next morning, by when the family signed up. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
       )
       expect(note.closest('li')).toHaveTextContent(/^1\./)
     })
   })
-  describe('while the first day is still coming in the compare reads "updates tomorrow" (ruling 4)', () => {
-    /** This year's priority tier (12 so far) against last year's full 24 hours (40). */
-    function openingDayData(openingDay: boolean): Day1Response {
-      const tier = (count: number, flag: boolean) => ({
-        tier: 'priority' as const,
-        tier_label: 'Priority Registration',
-        date: '2025-11-12',
-        window_start: '2025-11-12T09:00:00-08:00',
-        window_end: '2025-11-13T09:00:00-08:00',
-        categories: [
-          { category: 'at_camp' as const, label: 'At Camp', count },
-          { category: 'quest' as const, label: 'Quest', count: 0 },
-          { category: 'teen' as const, label: 'Teens', count: 0 },
-        ],
-        total: { count },
-        approximate: false,
-        pending: flag,
-      })
-      return {
-        year: 2026,
-        tiers: [tier(12, openingDay)],
-        prior_years: [{ year: 2025, tiers: [tier(40, false)] }],
-      }
-    }
 
-    it('replaces the hero delta and keeps the count so far', () => {
-      setSession('main,embedded,ag,quest')
-      mockUseDay1.mockReturnValue({ data: openingDayData(true), isLoading: false, error: null })
-
-      renderPage()
-
-      const card = screen.getByText('First 24 hours').closest('div.rounded-xl') as HTMLElement
-      expect(within(card).getByText('updates tomorrow')).toBeInTheDocument()
-      expect(within(card).queryByText(/vs 2025/)).not.toBeInTheDocument()
-      expect(within(card).getAllByText('12').length).toBeGreaterThan(0)
+  // Owner, 2026-12-22: an application counts the moment it is sent in, so nothing waits for approval and
+  // the compare never reads "updates tomorrow".
+  it('compares with last year on every day, the opening day included', () => {
+    const tier = (count: number) => ({
+      tier: 'priority' as const,
+      tier_label: 'Priority Registration',
+      date: '2025-11-12',
+      window_start: '2025-11-12T09:00:00-08:00',
+      window_end: '2025-11-13T09:00:00-08:00',
+      categories: [{ category: 'at_camp' as const, label: 'At Camp', count }],
+      total: { count },
+      approximate: false,
+    })
+    setSession('main,embedded,ag,quest')
+    mockUseDay1.mockReturnValue({
+      data: { year: 2026, tiers: [tier(12)], prior_years: [{ year: 2025, tiers: [tier(40)] }] },
+      isLoading: false,
+      error: null,
     })
 
-    it("marks this year's column for that phase in the comparison table", () => {
-      setSession('main,embedded,ag,quest')
-      mockUseDay1.mockReturnValue({ data: openingDayData(true), isLoading: false, error: null })
+    renderPage()
 
-      renderPage()
-
-      // Year sub-headers run Priority, Early, Open; only Priority opens today.
-      const [priority2026, early2026, open2026] = screen.getAllByRole('columnheader', {
-        name: /^2026/,
-      })
-      expect(within(priority2026!).getByText('updates tomorrow')).toBeInTheDocument()
-      expect(within(early2026!).queryByText('updates tomorrow')).not.toBeInTheDocument()
-      expect(within(open2026!).queryByText('updates tomorrow')).not.toBeInTheDocument()
-      for (const prior of screen.getAllByRole('columnheader', { name: /^2025/ })) {
-        expect(within(prior).queryByText('updates tomorrow')).not.toBeInTheDocument()
-      }
-    })
-
-    it('keeps the numbered note', () => {
-      setSession('main,embedded,ag,quest')
-      mockUseDay1.mockReturnValue({ data: openingDayData(true), isLoading: false, error: null })
-
-      renderPage()
-
-      expect(
-        screen.getByText(
-          'Counts sign-ups from the opening day until 9am the next morning, by when the family signed up. A sign-up shows here once the office approves it.'
-        )
-      ).toBeInTheDocument()
-    })
-
-    it('shows the delta on any other day', () => {
-      setSession('main,embedded,ag,quest')
-      mockUseDay1.mockReturnValue({ data: openingDayData(false), isLoading: false, error: null })
-
-      renderPage()
-
-      expect(screen.getByText(/vs 2025/)).toHaveTextContent('\u221228 vs 2025')
-      expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
-    })
+    expect(screen.getByText(/vs 2025/)).toHaveTextContent('\u221228 vs 2025')
+    expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
   })
 })

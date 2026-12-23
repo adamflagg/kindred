@@ -1,15 +1,14 @@
 """Day 1 registration counting service.
 
-Counts the enrollments signed up for in the first 24 hours of each registration tier (owner, 2026-12-22): from
-the opening date to 9am the next morning, by when the family signed up. CampMinder's ``effective_date`` alone
-cannot say. It is a date with no time, and in 2023 and 2025 the office's bulk approvals overwrote it with the
-following day. See ``_Tier.holds``.
+Counts the campers who applied in the first 24 hours of each registration tier (owner, 2026-12-22): from the
+opening date to 9am the next morning, by when the family signed up. Everyone who applied counts, once each,
+whatever happened next. ``applications.py`` says who that is and when they signed up.
 """
 
 import asyncio
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from api.schemas.day1 import (
@@ -19,9 +18,10 @@ from api.schemas.day1 import (
     Day1TierData,
     Day1YearData,
 )
-from api.services.camp_calendar import CAMP_TZ, REGISTRATION_TIERS, day1_window, get_camp_today
+from api.services.applications import is_applicant, midnight, signed_up_at, synced_live
+from api.services.camp_calendar import REGISTRATION_TIERS, day1_window
 from api.services.metrics_repository import MetricsRepository
-from api.services.reconstruction import ENROLLMENT_STATUSES, parse_date_only
+from api.services.reconstruction import parse_date_only
 from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
@@ -53,30 +53,6 @@ def _categories_of(session_types: Iterable[str]) -> set[str]:
 
 # The office approves most opening-day sign-ups the next day, and a bulk approval dates the application then.
 _APPROVAL = timedelta(days=1)
-# A form answer belongs to an application dated up to this many days later. One saved further away (a month ahead,
-# or corrected in the spring) says nothing about the day the family signed up.
-_FORM_LOOKBACK = timedelta(days=4)
-# The sync runs every hour, so what it first sees at 9:00 was signed up for before 9, and at midnight before midnight.
-_SYNC_EVERY = timedelta(hours=1)
-
-
-def _moment(value: object) -> datetime | None:
-    """A stored timestamp as a Pacific time; None when it is blank or not one. A bare time is UTC."""
-    if isinstance(value, str) and value:
-        try:
-            value = datetime.fromisoformat(value)
-        except ValueError:
-            return None
-    if not isinstance(value, datetime):
-        return None
-    try:
-        return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(CAMP_TZ)
-    except OverflowError:  # .NET's empty date, 0001-01-01
-        return None
-
-
-def _midnight(day: date) -> datetime:
-    return datetime.combine(day, time(), CAMP_TZ)
 
 
 @dataclass(frozen=True)
@@ -92,10 +68,10 @@ class _Tier:
 
     def holds(self, attendee: Any, form_times: Sequence[str]) -> bool:
         """Whether this camper signed up in the 24 hours. The hours before 9am on the opening date count too."""
-        start, end = _midnight(self.opens), self.window[1]
+        start, end = midnight(self.opens), self.window[1]
+        signed_up = signed_up_at(attendee, live=self.synced_live, form_times=form_times)
         if self.synced_live:
-            first_seen = _moment(attendee.created)
-            return first_seen is not None and start + _SYNC_EVERY <= first_seen < end + _SYNC_EVERY
+            return signed_up is not None and start <= signed_up < end
 
         applied_on = parse_date_only(getattr(attendee, "effective_date", "") or "")
         if not applied_on:
@@ -103,13 +79,7 @@ class _Tier:
         applied = date.fromisoformat(applied_on)
         if not self.opens <= applied <= self.opens + _APPROVAL:
             return False
-        near = [
-            moment
-            for raw in form_times
-            if (moment := _moment(raw)) is not None
-            and _midnight(applied - _FORM_LOOKBACK) <= moment < _midnight(applied + timedelta(days=1))
-        ]
-        return start <= min(near) < end if near else applied == self.opens
+        return start <= signed_up < end if signed_up else applied == self.opens
 
 
 class Day1Service:
@@ -122,7 +92,6 @@ class Day1Service:
         session_types: list[str] | None = None,
         session_cm_id: int | None = None,
         duration: str | None = None,
-        today: date | None = None,
     ) -> Day1Response:
         """Get Day 1 registration counts for current year + 2 prior years.
 
@@ -137,7 +106,6 @@ class Day1Service:
                 ``year``'s list. Prior years find it by its session lineage, so a
                 renamed session lines up through its lineage row; no match counts 0.
             duration: Optional duration category ("1-week", ...).
-            today: Override for the current camp date (for testing). Defaults to get_camp_today().
 
         Each tier lists only the categories in scope: a program outside it has no entry, because a 0
         there reads as "no sign-ups". One in scope with no sign-ups is listed at 0. The page draws one
@@ -160,12 +128,6 @@ class Day1Service:
                 for category, label, _types in CATEGORIES
                 if category in listed
             ]
-        # Ruling 4 (owner, 2026-10-14): while a phase's Day 1 is still coming in, the page reads "updates
-        # tomorrow" in place of the comparison. That is the opening date and the day after it, when the
-        # office approves most of the sign-ups: they count once approved. Prior years are complete.
-        camp_today = today or get_camp_today()
-        for tier in current:
-            tier.pending = timedelta(0) <= camp_today - date.fromisoformat(tier.date) <= _APPROVAL
         prior_years = [
             Day1YearData(year=year - 1, tiers=prior_1),
             Day1YearData(year=year - 2, tiers=prior_2),
@@ -190,8 +152,7 @@ class Day1Service:
         sessions = await self.repository.fetch_sessions(year)
         attendees = await self.repository.fetch_attendees_with_dates(year)
 
-        # Before any narrowing: when syncing began is a fact about the season, not about the sessions picked.
-        first_sync = min((seen for att in attendees if (seen := _moment(getattr(att, "created", None)))), default=None)
+        season = attendees  # before any narrowing: see `synced_live`
 
         # Build session type lookup
         session_type_map: dict[int, str] = {}
@@ -226,9 +187,7 @@ class Day1Service:
                 continue
             opens = date.fromisoformat(parse_date_only(date_str))
             window = day1_window(opens)
-            # A first import during the 24 hours sees everyone already enrolled at once, so it can't be the clock.
-            synced_live = first_sync is not None and first_sync < _midnight(opens)
-            tiers.append(_Tier(tier_key, tier_label, opens, window, synced_live))
+            tiers.append(_Tier(tier_key, tier_label, opens, window, synced_live(season, opens)))
 
         if not tiers:
             return []
@@ -237,13 +196,15 @@ class Day1Service:
         if not all(tier.synced_live for tier in tiers):
             form_times = await self.repository.fetch_application_times(year)
 
-        # Per-tier counters: tier_key -> {at_camp, quest, teen}
-        counts: dict[str, dict[str, int]] = {tier.key: {"at_camp": 0, "quest": 0, "teen": 0} for tier in tiers}
+        # Per tier and category, the campers who applied: a camper with two applications is one of them
+        campers: dict[str, dict[str, set[int]]] = {
+            tier.key: {category: set() for category, _label, _types in CATEGORIES} for tier in tiers
+        }
         approximate_flags: dict[str, bool] = {tier.key: False for tier in tiers}
 
         # Single pass over attendees
         for att in attendees:
-            if att.status_id not in ENROLLMENT_STATUSES:
+            if not is_applicant(att):
                 continue
 
             session = get_session_from_expand(att)
@@ -257,18 +218,18 @@ class Day1Service:
                     approximate_flags[tier.key] = True
 
                 if stype in AT_CAMP_TYPES:
-                    counts[tier.key]["at_camp"] += 1
+                    campers[tier.key]["at_camp"].add(att.person_id)
                 elif stype in QUEST_TYPES:
-                    counts[tier.key]["quest"] += 1
+                    campers[tier.key]["quest"].add(att.person_id)
                 elif count_teens and stype in TEEN_TYPES:
-                    counts[tier.key]["teen"] += 1
+                    campers[tier.key]["teen"].add(att.person_id)
 
         # Build response
         result: list[Day1TierData] = []
         for tier in tiers:
-            tier_counts = counts[tier.key]
+            applied = campers[tier.key]
             categories = [
-                Day1Category(category=category, label=label, count=tier_counts[category])
+                Day1Category(category=category, label=label, count=len(applied[category]))
                 for category, label, _types in CATEGORIES
                 if category in in_scope
             ]
@@ -280,7 +241,7 @@ class Day1Service:
                     window_start=tier.window[0].isoformat(),
                     window_end=tier.window[1].isoformat(),
                     categories=categories,
-                    total=Day1CategoryCounts(count=sum(tier_counts.values())),
+                    total=Day1CategoryCounts(count=len(set().union(*applied.values()))),
                     approximate=approximate_flags[tier.key],
                 )
             )

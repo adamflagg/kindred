@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
 import { VelocityPaceCard } from './VelocityPaceCard'
 import type { PaceModel, PaceRow } from './velocityPace'
 
@@ -13,7 +13,7 @@ function row(name: string, now: number, prior: number, more: Partial<PaceRow> = 
     change,
     level: Math.abs(change) <= 2,
     embedded: false,
-    folded: [],
+    addedIn: false,
     ...more,
   }
 }
@@ -32,7 +32,8 @@ const model: PaceModel = {
     { name: 'Session 5', prior: 40 },
     { name: 'Session 1b', prior: 20 },
   ],
-  canFold: true,
+  addedIn: [],
+  length: null,
 }
 
 const props = {
@@ -41,9 +42,7 @@ const props = {
   priorYear: 2025,
   basis: 'same_point' as const,
   firstNoteN: 2,
-  fold: false,
-  onFold: vi.fn(),
-  pending: false,
+  count: 'applications' as const,
 }
 
 function rowOf(name: string): HTMLElement {
@@ -104,9 +103,9 @@ describe('VelocityPaceCard', () => {
     const legend = screen.getByTestId('pace-legend')
     expect(legend).toHaveTextContent('1 behind2 level2 ahead1 new')
     expect(
-      screen.getByText(/^Behind: fewer enrolled than last season at this point\./)
+      screen.getByText(/^Behind: fewer applications than last season at this point\./)
     ).toHaveTextContent(
-      'Behind: fewer enrolled than last season at this point. Level: within 2 campers of last season2, no bar. Ahead: more enrolled. New: didn’t run last season, so no pace to measure, not shown above.'
+      'Behind: fewer applications than last season at this point. Level: within 2 campers of last season2, no bar. Ahead: more. New: didn’t run last season, so no pace to measure, not shown above.'
     )
   })
 
@@ -114,7 +113,19 @@ describe('VelocityPaceCard', () => {
     render(<VelocityPaceCard {...props} />)
     const notes = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(notes[0]).toMatch(/^2\. Level: a session within 2 campers of last season draws no bar/)
-    expect(notes[1]).toMatch(/^3\. Same registration day: enrolled on day N/)
+    expect(notes[1]).toMatch(
+      /^3\. Same registration day: everyone who had applied by then, in both seasons\./
+    )
+  })
+
+  it('on Enrolled it compares who was enrolled, in its own words', () => {
+    render(<VelocityPaceCard {...props} count="enrolled" />)
+    expect(
+      screen.getByText(/^Behind: fewer enrolled than last season at this point\./)
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(
+      /^3\. Same registration day: who was enrolled on it, in both seasons\./
+    )
   })
 
   it('lists sessions not offered this year on one line under the card (#96)', () => {
@@ -124,34 +135,47 @@ describe('VelocityPaceCard', () => {
     )
   })
 
-  it('offers the fold toggle on the card, defaulting to the not-offered line (#97)', () => {
-    const onFold = vi.fn()
-    render(<VelocityPaceCard {...props} onFold={onFold} />)
-    const toggle = screen.getByRole('group', { name: 'Embedded sessions not offered' })
-    expect(within(toggle).getByRole('button', { name: 'Not-offered line' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    fireEvent.click(within(toggle).getByRole('button', { name: 'Fold into main session' }))
-    expect(onFold).toHaveBeenCalledWith(true)
-  })
-
-  it('folded, a row says so and the foot names what it holds', () => {
-    const folded: PaceModel = {
+  it('a row with sessions added in says so, and the foot names them; there is no switch', () => {
+    const added: PaceModel = {
       ...model,
-      rows: [row('Session 1', 200, 250, { folded: [{ name: 'Session 1b', prior: 20 }] })],
+      rows: [row('Session 1', 200, 250, { addedIn: true }), row('Session 3', 90, 92)],
+      addedIn: [{ cmId: 1, name: 'Session 1', added: [{ name: 'Session 1b', prior: 20 }] }],
       notOffered: [{ name: 'Session 5', prior: 40 }],
     }
-    render(<VelocityPaceCard {...props} model={folded} fold />)
-    expect(within(rowOf('Session 1')).getByText('200 vs 250 · incl. folded')).toBeInTheDocument()
-    expect(screen.getByText(/^Folded, as Today does:/)).toHaveTextContent(
-      'Folded, as Today does: Session 1 last year includes Session 1b (20).'
+    render(<VelocityPaceCard {...props} model={added} />)
+    expect(within(rowOf('Session 1')).getByText('200 vs 250 · incl. added')).toBeInTheDocument()
+    expect(within(rowOf('Session 3')).getByText('90 vs 92')).toBeInTheDocument()
+    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
+      'Added in, as Today does: Session 1 includes 2025’s 1b (20).'
     )
+    expect(screen.queryByRole('group')).toBeNull()
   })
 
-  it('hides the toggle when nothing can fold', () => {
-    render(<VelocityPaceCard {...props} model={{ ...model, canFold: false }} />)
-    expect(screen.queryByRole('group', { name: 'Embedded sessions not offered' })).toBeNull()
+  it('with a length picked, paces the one total and never says a session is not offered', () => {
+    const whole = row('All 2-week sessions', 120, 140)
+    const sessions = [
+      { name: 'Session 2a', prior: 30 },
+      { name: 'Session 4', prior: 90 },
+    ]
+    render(
+      <VelocityPaceCard
+        {...props}
+        model={{
+          rows: [whole],
+          counts: { behind: 1, level: 0, ahead: 0, new: 0 },
+          scale: 20,
+          notOffered: [],
+          addedIn: [],
+          length: { duration: '2-week', sessions },
+        }}
+      />
+    )
+    expect(within(rowOf('All 2-week sessions')).getByText('120 vs 140')).toBeInTheDocument()
+    expect(screen.getByText(/only the total compares/)).toHaveTextContent(
+      '2025’s 2-week sessions: 2a (30), 4 (90).'
+    )
+    expect(document.body.textContent).not.toMatch(/Not offered|New:|share one scale/)
+    expect(screen.queryByTestId('pace-legend')).toBeNull()
   })
 
   it('names the year when the comparison is not last season', () => {
@@ -159,11 +183,5 @@ describe('VelocityPaceCard', () => {
     expect(screen.getByRole('heading', { name: 'Pace vs 2024' })).toBeInTheDocument()
     expect(screen.getByText(/vs same registration day in 2024/)).toBeInTheDocument()
     expect(screen.getByText(/^Not offered this year/)).toHaveTextContent('Session 5 (40 in 2024)')
-  })
-
-  it('on the priority date the bars wait for tomorrow (ruling 9)', () => {
-    render(<VelocityPaceCard {...props} pending />)
-    expect(screen.getByText('updates tomorrow')).toBeInTheDocument()
-    expect(screen.queryByTestId('pace-column')).toBeNull()
   })
 })

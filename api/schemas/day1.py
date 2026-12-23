@@ -5,14 +5,17 @@ from pydantic import BaseModel, Field
 
 class Day1CategoryCounts(BaseModel):
     count: int = Field(
-        description="Enrollments signed up for in the first 24 hours (to 9am the day after the phase date)"
+        description=(
+            "Campers who applied in the first 24 hours (to 9am the day after the phase date), each once. A camper "
+            "in two categories is one here, so it can be less than the categories added up"
+        )
     )
 
 
 class Day1Category(BaseModel):
     category: str = Field(description="'at_camp', 'quest', or 'teen'")
     label: str = Field(description="'At Camp', 'Quest', or 'Teens'")
-    count: int = Field(description="Enrollments signed up for in the first 24 hours, for this category")
+    count: int = Field(description="Campers who applied in the first 24 hours, each once in this category")
 
 
 class Day1TierData(BaseModel):
@@ -30,14 +33,6 @@ class Day1TierData(BaseModel):
     total: Day1CategoryCounts
     approximate: bool = Field(
         False, description="True when some of the count is campers with no registration form time on file"
-    )
-    pending: bool = Field(
-        False,
-        description=(
-            "True on this tier's opening date and the day after (camp today, current year only): the 24 "
-            "hours are still running, or the office is still approving them, and a sign-up counts once it "
-            "is approved. The page reads 'updates tomorrow' in place of the comparison"
-        ),
     )
 
 

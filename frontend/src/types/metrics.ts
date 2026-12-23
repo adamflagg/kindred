@@ -616,6 +616,5 @@ export interface CancellationMetrics {
   /** With `length_not_run`: a teen program as long as the length ran, so it was camp sessions that did not. */
   length_teens_only?: boolean
   day_offset?: number | null
-  prior_day_offset?: number | null
   as_of_date?: string | null
 }

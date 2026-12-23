@@ -2,7 +2,7 @@ import type { TourDefinition } from '../types'
 
 const trendsVelocityTour: TourDefinition = {
   id: 'trends-velocity',
-  version: 1,
+  version: 3,
   layers: ['metrics-header'],
   steps: [
     {
@@ -10,7 +10,7 @@ const trendsVelocityTour: TourDefinition = {
       popover: {
         title: 'Velocity Controls',
         description:
-          'Compare against prior years, split by gender, and switch between chart types. When gender split is on, only one prior year can be selected.',
+          'Compare against prior years, choose what to count, draw it as a running total or week by week, and split by gender. When gender split is on, only one prior year can be selected.',
         side: 'bottom',
         align: 'start',
       },
@@ -18,26 +18,28 @@ const trendsVelocityTour: TourDefinition = {
     {
       element: '[data-tour="velocity-chart"]',
       popover: {
-        title: 'Gross Cumulative',
+        title: 'Applications',
         description:
-          'Total enrollment from season start, not accounting for cancellations. Shows the raw demand signal.',
+          'Everyone who applied, counted once from the day they applied, whatever happened next. Shows when the rush comes, year over year. It is not how full camp is. This is the default view.',
         side: 'top',
         align: 'start',
         onPopoverRender: () => {
-          document.querySelector<HTMLElement>('[data-tour="velocity-mode-gross"]')?.click()
+          document.querySelector<HTMLElement>('[data-tour="velocity-count-applications"]')?.click()
+          document.querySelector<HTMLElement>('[data-tour="velocity-chart-total"]')?.click()
         },
       },
     },
     {
       element: '[data-tour="velocity-chart"]',
       popover: {
-        title: 'Net Cumulative',
+        title: 'Enrolled',
         description:
-          'Enrollment minus cancellations — the real enrollment picture. This is the default view.',
+          'Camper-sessions with a confirmed spot on each day, the count Session fill and Forecast show. A camper in two sessions counts twice, and waitlisted or not yet approved campers are not in it.',
         side: 'top',
         align: 'start',
         onPopoverRender: () => {
-          document.querySelector<HTMLElement>('[data-tour="velocity-mode-net"]')?.click()
+          document.querySelector<HTMLElement>('[data-tour="velocity-count-enrolled"]')?.click()
+          document.querySelector<HTMLElement>('[data-tour="velocity-chart-total"]')?.click()
         },
       },
     },
@@ -46,11 +48,11 @@ const trendsVelocityTour: TourDefinition = {
       popover: {
         title: 'Weekly Delta',
         description:
-          'Week-over-week enrollment changes. Positive = new enrollments outpacing cancellations. Phase markers switch to dashed lines in this view.',
+          'Each week on its own, for the count that is picked. On Applications: new applications. On Enrolled: newly enrolled and cancelled, with the net change in the table below.',
         side: 'top',
         align: 'start',
         onPopoverRender: () => {
-          document.querySelector<HTMLElement>('[data-tour="velocity-mode-delta"]')?.click()
+          document.querySelector<HTMLElement>('[data-tour="velocity-chart-weekly"]')?.click()
         },
       },
     },

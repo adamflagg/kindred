@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { SessionBreakdownTable } from './SessionBreakdownTable'
 import type { VelocityCurve, PriorYearSessionSummary } from '../../types/velocity'
 
@@ -19,20 +19,12 @@ function makeSession(overrides: Partial<VelocityCurve> = {}): VelocityCurve {
         week_number: 1,
         enrolled: 50,
         delta: 5,
-        data_source: 'snapshot',
         gross_enrolled: 55,
         weekly_new: 10,
+        weekly_enrolled: 10,
         weekly_cancelled: 5,
         is_partial: false,
         days_in_week: 7,
-        enrolled_boys: null,
-        enrolled_girls: null,
-        gross_enrolled_boys: null,
-        gross_enrolled_girls: null,
-        weekly_new_boys: null,
-        weekly_new_girls: null,
-        weekly_cancelled_boys: null,
-        weekly_cancelled_girls: null,
       },
     ],
     ...overrides,
@@ -220,6 +212,75 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
     expect(screen.getByRole('button', { name: /download csv/i })).toBeInTheDocument()
   })
 
+  it('a column can be in the copy and the CSV alone', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    render(
+      <SessionBreakdownTable
+        sortedBySession={sessions.slice(0, 1)}
+        priorSessionMap={new Map()}
+        columns={[
+          { ...columns[0]!, total: { cell: 'All', value: 'All' } },
+          {
+            header: '2025',
+            accessor: () => null,
+            exportOnly: true,
+            total: { cell: null, value: 7 },
+          },
+          columns[1]!,
+        ]}
+        exportFile="2026-x-2026-10-15.csv"
+      />
+    )
+    expect(screen.getAllByRole('columnheader')).toHaveLength(2)
+    expect(screen.getAllByRole('cell')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(String(writeText.mock.calls[0]![0]).split(/\r?\n/)).toEqual([
+      'Session\t2025\tEnrolled',
+      'Session A\t\t10',
+      'All\t7\t',
+    ])
+  })
+
+  it('a sort stays with its column when the columns change, and goes when it does', () => {
+    const table = (cols: typeof columns) => (
+      <SessionBreakdownTable
+        sortedBySession={sessions}
+        priorSessionMap={new Map()}
+        columns={cols}
+        exportFile="2026-x-2026-10-15.csv"
+      />
+    )
+    const weeks = { header: 'Weeks', accessor: () => 1, value: () => 1, className: 'text-right' }
+    const { rerender } = render(table([columns[0]!, weeks, columns[1]!]))
+    fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))
+    rerender(table([columns[0]!, columns[1]!, weeks]))
+    expect(names()).toEqual(['Session B', 'Session C', 'Session A'])
+    expect(screen.getByRole('columnheader', { name: /^Enrolled/ })).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    )
+    rerender(table([columns[0]!, weeks]))
+    expect(names()).toEqual(['Session A', 'Session B', 'Session C'])
+    expect(screen.getByRole('columnheader', { name: /^Session/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending'
+    )
+  })
+
+  it('with no session but a total to show, it is the total row and not the empty message', () => {
+    render(
+      <SessionBreakdownTable
+        sortedBySession={[]}
+        priorSessionMap={new Map()}
+        columns={[{ ...columns[0]!, total: { cell: 'All 2-week sessions', value: 'All' } }]}
+      />
+    )
+    expect(screen.getByRole('cell', { name: 'All 2-week sessions' })).toBeInTheDocument()
+    expect(screen.queryByText('No session data available')).toBeNull()
+  })
+
   it('has no sort or export without a file name', () => {
     render(
       <SessionBreakdownTable
@@ -229,5 +290,30 @@ describe('SessionBreakdownTable sort and CSV (#3207 PR 10)', () => {
       />
     )
     expect(screen.queryByRole('button', { name: /download csv/i })).not.toBeInTheDocument()
+  })
+
+  it('a total row stays last whatever the sort, and is in the CSV', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    render(
+      <SessionBreakdownTable
+        sortedBySession={sessions}
+        priorSessionMap={new Map()}
+        columns={[
+          { ...columns[0]!, total: { cell: <b>All sessions</b>, value: 'All sessions' } },
+          { ...columns[1]!, total: { cell: 55, value: 55 } },
+          { header: 'Weeks', accessor: () => 1, value: () => 1 },
+        ]}
+        exportFile="2026-x-2026-10-15.csv"
+      />
+    )
+    expect(names()).toEqual(['Session A', 'Session B', 'Session C', 'All sessions'])
+    fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))
+    expect(names()).toEqual(['Session B', 'Session C', 'Session A', 'All sessions'])
+    fireEvent.click(screen.getByRole('button', { name: /copy/i }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(String(writeText.mock.calls[0]?.[0]).trim().split('\n').at(-1)?.trim()).toBe(
+      'All sessions\t55'
+    )
   })
 })

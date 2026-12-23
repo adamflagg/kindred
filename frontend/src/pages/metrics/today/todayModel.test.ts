@@ -5,14 +5,13 @@
  * (2026-10-15). PR 8b: #15's embedded add, #50's tooltip breakdown (wording A) and #51's fold by people.
  */
 import { describe, expect, it } from 'vitest'
-import type { ApiTodaySessionRow, ApiTodaySessions } from '../../../types/api-types'
+import type { ApiTodaySessionRow } from '../../../types/api-types'
 import {
   basisWords,
   fillGroups,
   fillTotal,
   noProgramWords,
   openPlaces,
-  pacePrior,
   registrationDayWords,
   scopeRows,
   todayNotes,
@@ -205,7 +204,8 @@ describe('todayNotes', () => {
       ['dash', 3],
       ['sessions', 4],
       ['fill', 5],
-      ['recent', 6],
+      ['pace', 6],
+      ['recent', 7],
     ])
   })
 
@@ -220,7 +220,25 @@ describe('todayNotes', () => {
       recent: false,
       recentWaitlist: false,
     })
-    expect(notes.map((n) => n.key)).toEqual(['enrolled', 'same', 'sessions', 'fill'])
+    expect(notes.map((n) => n.key)).toEqual(['enrolled', 'same', 'sessions', 'fill', 'pace'])
+  })
+
+  it("says Pace is Session fill's count, and why last year's two figures can differ", () => {
+    const text = (key: string) =>
+      todayNotes({
+        basis: 'same_point',
+        dayOffset: 90,
+        priorYear: 2026,
+        throughNextDay: false,
+        dash: false,
+        fill: 'plan',
+        recent: false,
+        recentWaitlist: false,
+      }).find((n) => n.key === key)!.text
+    expect(text('sessions')).toMatch(/^Camper-sessions: Session fill and Pace count enrollments/)
+    expect(text('pace')).toContain("Today's point is Session fill's total.")
+    expect(text('pace')).toContain('2026 is who was enrolled on the same registration day')
+    expect(text('pace')).toContain("Session fill's 2026 figure")
   })
 
   it("says a session's goal counts its all-gender cabins', as Forecast's does", () => {
@@ -233,7 +251,7 @@ describe('todayNotes', () => {
       fill: 'goal',
       recent: false,
       recentWaitlist: false,
-    }).at(-1)!.text
+    }).find((n) => n.key === 'fill')!.text
     expect(fill).toContain("with its all-gender cabins' goals, as on Forecast")
     expect(fill).toContain('until each of them has one, the session reads "goal not set yet"')
   })
@@ -489,44 +507,6 @@ describe("last year's session in parts (a matched part is not a folded one)", ()
   })
 })
 
-describe('pacePrior (Pace compares what the fill total compares)', () => {
-  const data: ApiTodaySessions = {
-    year: 2027,
-    prior_year: 2026,
-    limited_threshold: 95,
-    prior_basis: 'same_point',
-    rows: [TOC, S2_FOLDED],
-    pace_prior: [
-      { day_offset: 0, enrolled: 300 },
-      { day_offset: 90, enrolled: 495 },
-      { day_offset: 286, enrolled: 540 },
-    ],
-  }
-
-  it("reads last year's curve from the fill's sessions and its point from the fill total", () => {
-    const pace = pacePrior(data, false)
-    expect(pace?.curve.map((p) => p.enrolled)).toEqual([300, 495, 540])
-    expect(pace?.now).toBe(104 + 392)
-    expect(pace?.parts?.[0]).toEqual({
-      name: '2 matched sessions',
-      prior: 104 + 268,
-      folded: false,
-    })
-  })
-
-  it('leaves out a split with a part out of view, as its curve does', () => {
-    const lead = { ...S2_FOLDED, split_with: ['Session 2 North'], part_hidden: true }
-    const pace = pacePrior({ ...data, rows: [TOC, lead] }, false)
-    expect(pace?.now).toBe(104)
-    // The split was all there was: no figure, never another one in its place
-    expect(pacePrior({ ...data, rows: [lead] }, false)?.now).toBeNull()
-  })
-
-  it("is null without a curve, so Pace keeps Velocity's own prior", () => {
-    expect(pacePrior({ ...data, pace_prior: null }, false)).toBeNull()
-  })
-})
-
 describe('todayNotes (PR 8b)', () => {
   it('the same-point note says embedded sessions with no match are added to the session containing them', () => {
     const same = todayNotes({
@@ -699,24 +679,6 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
     }
     expect(noProgramWords(teens)).toBe('No camp session of 4+ weeks in 2027')
     expect(noProgramWords({ ...teens, teens_only: false })).toBe('No 4-week+ program in 2027')
-  })
-
-  it('Pace reads the same figure, and draws nothing for a length that never ran', () => {
-    const data = {
-      year: 2027,
-      prior_year: 2026,
-      limited_threshold: 95,
-      prior_basis: 'same_point' as const,
-      rows,
-      pace_prior: [{ day_offset: 90, enrolled: 402 }],
-      length,
-    }
-    expect(pacePrior(data, false)).toEqual({ curve: data.pace_prior, now: 402, parts: null })
-    expect(pacePrior({ ...data, pace_prior: [], length: none }, false)).toEqual({
-      curve: [],
-      now: null,
-      parts: null,
-    })
   })
 
   const sameNote = (over: { noProgram?: string | null }) =>

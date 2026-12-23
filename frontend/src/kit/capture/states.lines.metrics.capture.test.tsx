@@ -111,7 +111,7 @@ const PAGES: Array<[string, string, string, unknown, () => React.ReactElement]> 
   ],
   [
     'velocity-page-empty',
-    'No velocity data available. Enrollment snapshots or attendee dates are needed.',
+    'No velocity data available. Nobody has applied yet, or this season has no registration date.',
     '/velocity',
     { combined: { weekly: [] } },
     () => <VelocityPage />,

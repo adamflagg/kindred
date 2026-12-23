@@ -1,15 +1,19 @@
 """Velocity service - business logic for registration velocity curves.
 
-Computes week-over-week enrollment velocity using either enrollment snapshots
-(fast path) or reconstruction from attendee enrollment dates (fallback).
+Every season, this one included, is rebuilt from its records. The enrollment metric carries two counts, never one taken
+from the other (owner, 2026-12-22): applications, each camper once on the day they applied (``applications.py``), and
+the camper-sessions enrolled on each day, as Session fill and Forecast count them (``day_enrolled.py``). The
+cancellation metric counts the camper-sessions cancelled by each day.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -17,8 +21,8 @@ from api.schemas.velocity import (
     DailyDataPoint,
     GenderBasis,
     GenderHistoryGap,
-    LiveEnrollment,
     PhaseMarker,
+    PriorSessionPart,
     PriorYearCancelledSummary,
     PriorYearSessionSummary,
     PriorYearVelocity,
@@ -27,30 +31,40 @@ from api.schemas.velocity import (
     VelocityResponse,
     WeeklyDataPoint,
 )
+from api.services.applications import applied_on, is_applicant, synced_live
 from api.services.camp_calendar import (
     CAMP_TZ,
     REGISTRATION_TIERS,
     SEASON_WEEKS,
     format_week_date_range,
     get_camp_today,
-    phase_clamp_offsets,
-    same_point_offset,
 )
+from api.services.day_enrolled import by_day_enrolled
 from api.services.extractors import counted_by_binary_field, extract_gender, extract_gender_identity
 from api.services.reconstruction import (
     CANCELLATION_STATUSES,
     ENROLLMENT_STATUSES,
+    cancelled_day,
     get_enrollment_date,
     parse_date_only,
     people_once,
-    reconstruct_daily_by_group,
-    reconstruct_daily_multi,
+    registered_day,
+    row_key,
 )
 from api.services.same_point import read_live_same_point, season_end
-from api.services.season_pairing import fold_embedded_sessions
+from api.services.season_pairing import (
+    REPEATS_NAME,
+    pair_season,
+    picked_sessions_in,
+    season_ran_length,
+    season_ran_teens_of_length,
+    with_ag,
+)
 from api.services.session_lineage_loader import load_session_lineages
+from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     SessionPick,
+    build_ag_parent_map,
     get_person_from_expand,
     get_session_from_expand,
     lineage_row_map,
@@ -118,16 +132,9 @@ def rollup_daily_to_weekly(
         week_label = _week_label(week_start_date, season_start)
 
         # Aggregations
-        weekly_new = sum(dp.daily_new for dp in points)
+        weekly_enrolled = sum(dp.daily_enrolled for dp in points)
         weekly_cancelled = sum(dp.daily_cancelled for dp in points)
         is_partial = is_current_year and week_num == max_week and len(points) < 7
-
-        # Gender: use last-day cumulatives if any point has gender data
-        has_gender = any(dp.enrolled_boys is not None for dp in points)
-
-        # Data source
-        sources = {dp.data_source for dp in points}
-        data_source = "mixed" if len(sources) > 1 else sources.pop()
 
         result.append(
             WeeklyDataPoint(
@@ -139,30 +146,14 @@ def rollup_daily_to_weekly(
                 days_in_week=len(points),
                 enrolled=last.enrolled,
                 gross_enrolled=last.gross_enrolled,
-                weekly_new=weekly_new,
+                weekly_new=sum(dp.daily_new for dp in points),
+                weekly_enrolled=weekly_enrolled,
                 weekly_cancelled=weekly_cancelled,
-                delta=weekly_new - weekly_cancelled,
-                enrolled_boys=last.enrolled_boys if has_gender else None,
-                enrolled_girls=last.enrolled_girls if has_gender else None,
-                gross_enrolled_boys=last.gross_enrolled_boys if has_gender else None,
-                gross_enrolled_girls=last.gross_enrolled_girls if has_gender else None,
-                weekly_new_boys=sum(dp.daily_new_boys or 0 for dp in points) if has_gender else None,
-                weekly_new_girls=sum(dp.daily_new_girls or 0 for dp in points) if has_gender else None,
-                weekly_cancelled_boys=sum(dp.daily_cancelled_boys or 0 for dp in points) if has_gender else None,
-                weekly_cancelled_girls=sum(dp.daily_cancelled_girls or 0 for dp in points) if has_gender else None,
-                data_source=data_source,
+                delta=weekly_enrolled - weekly_cancelled,
             )
         )
 
     return result
-
-
-def _week_start(d: datetime, season_start: datetime) -> datetime:
-    """Start of 7-day bucket containing d, anchored to season_start. Pre-anchor → anchor - 7d."""
-    days_since = (d - season_start).days
-    if days_since < 0:
-        return season_start - timedelta(days=7)
-    return season_start + timedelta(days=(days_since // 7) * 7)
 
 
 def _week_label(d: datetime | date, season_start: datetime | date) -> str:
@@ -222,23 +213,18 @@ def _partial_week_info(week_start_str: str, *, today: date | None = None) -> tup
     return False, 7
 
 
-def _value_at_week(
-    weekly: list[WeeklyDataPoint],
-    target_wn: int,
-    read: Callable[[WeeklyDataPoint], int] = attrgetter("enrolled"),
-) -> int | None:
-    """Look up a point's value (enrolled by default) at target week, falling back to closest prior week."""
-    wn_map = {p.week_number: read(p) for p in weekly}
-    value = wn_map.get(target_wn)
-    if value is not None:
-        return value
-    closest_wn = None
-    for wn in sorted(wn_map.keys()):
-        if wn <= target_wn:
-            closest_wn = wn
-    if closest_wn is not None:
-        return wn_map[closest_wn]
-    return None
+# A prior summary's figures, each the sum of its parts'
+_SESSION_FIGURES = (
+    "enrolled_at_current_week",
+    "final_enrolled",
+    "applications_at_current_week",
+    "final_applications",
+)
+
+
+def _sum_known(figures: Iterable[int | None]) -> int | None:
+    known = [n for n in figures if n is not None]
+    return sum(known) if known else None
 
 
 def _value_at_day_offset(
@@ -259,75 +245,39 @@ def _value_at_day_offset(
     return read(max(at_or_before, key=attrgetter("day_offset")))
 
 
-def _daily_counts_to_weekly_points(
-    daily_counts: dict[str, int],
-    season_start: datetime,
-    *,
-    today: date | None = None,
-) -> list[WeeklyDataPoint]:
-    """Bucket daily counts into weekly periods and build cumulative WeeklyDataPoints.
-
-    Args:
-        daily_counts: date_key -> count mapping.
-        season_start: priority_reg_date for bucketing.
-        today: Override for current date (testing).
-    """
-    weekly_counts: dict[str, int] = defaultdict(int)
-    for date_key, count in daily_counts.items():
-        dt = datetime.strptime(date_key, "%Y-%m-%d")
-        bucket = _week_start(dt, season_start)
-        bucket_key = bucket.strftime("%Y-%m-%d")
-        weekly_counts[bucket_key] += count
-
-    cumulative = 0
-    points: list[WeeklyDataPoint] = []
-
-    for bucket_key in sorted(weekly_counts.keys()):
-        new_count = weekly_counts[bucket_key]
-        cumulative += new_count
-        prev_val = points[-1].enrolled if points else 0
-        delta = cumulative - prev_val
-
-        bucket_dt = datetime.strptime(bucket_key, "%Y-%m-%d")
-        wn = _week_number(bucket_dt, season_start)
-        week_end_date = bucket_dt + timedelta(days=6)
-        is_partial, days_in_week = _partial_week_info(bucket_key, today=today)
-        points.append(
-            WeeklyDataPoint(
-                week_start=bucket_key,
-                week_end=week_end_date.strftime("%Y-%m-%d"),
-                week_label=_week_label(bucket_dt, season_start),
-                week_number=wn,
-                enrolled=cumulative,
-                delta=delta,
-                data_source="reconstructed",
-                gross_enrolled=cumulative,
-                weekly_new=new_count,
-                weekly_cancelled=0,
-                is_partial=is_partial,
-                days_in_week=days_in_week,
-            )
-        )
-
-    return points
-
-
 class _CurveResult:
     """Internal result from curve building, includes extra metadata."""
 
-    __slots__ = ("by_session", "by_session_daily", "cancelled_to_date", "combined")
+    __slots__ = ("by_session", "by_session_daily", "cancelled_to_date", "combined", "combined_daily")
 
     def __init__(
         self,
         combined: VelocityCurve,
         by_session: list[VelocityCurve],
         cancelled_to_date: int = 0,
+        combined_daily: list[DailyDataPoint] | None = None,
         by_session_daily: dict[int, list[DailyDataPoint]] | None = None,
     ) -> None:
         self.combined = combined
         self.by_session = by_session
         self.cancelled_to_date = cancelled_to_date
+        # What seasons are compared on: a point for every real day, where the drawn line may squeeze Week 0
+        self.combined_daily = combined_daily or []
         self.by_session_daily = by_session_daily or {}
+
+
+def _added_on_their_own(sessions: dict[int, Any], row_of: dict[int, int], added_to: dict[int, int]) -> dict[int, int]:
+    """``row_of`` with every part of an added program (``added_to``) on a row of its own: each part is added to the
+    session it ran inside, which can be a different one. All-gender cabins stay with their session."""
+    programs = {row_of.get(sid, sid) for sid in added_to}
+    parent_of = build_ag_parent_map(sessions)
+    rows = {sid: parent_of.get(sid, sid) if row in programs else row for sid, row in row_of.items()}
+    return {sid: row for sid, row in rows.items() if sid != row}
+
+
+def _no_curves(year: int) -> _CurveResult:
+    """A season with nothing to draw."""
+    return _CurveResult(VelocityCurve(year=year, session_cm_id=None, gender=None, weekly=[]), by_session=[])
 
 
 def _gender_history_gap(year: int, total: int | None, gender_curves: list[VelocityCurve]) -> GenderHistoryGap:
@@ -355,6 +305,132 @@ class _SeasonCancellations:
     # Every row anyone registered on. Each gets a line, at zero when nobody left: a missing one reads "new".
     rows: list[int]
     last_day: date
+
+
+@dataclass(frozen=True)
+class _Application:
+    """One application on the chart, on the day it was sent in."""
+
+    person_id: int
+    row: int
+    applied: date
+    person: Any
+
+
+@dataclass(frozen=True)
+class _Place:
+    """One camper's spot on one row: the day they were enrolled, and the day they left (None while they hold it)."""
+
+    row: int
+    enrolled: date
+    left: date | None
+    person: Any
+
+
+@dataclass(frozen=True)
+class _SeasonCounts:
+    """A season's applications and places, read once for the total, the sessions and the gender lines."""
+
+    applications: list[_Application]
+    # One per camper per row: what a row, and Trends > Cancellations, count
+    places: list[_Place]
+    # The rest of a camper's places on one row (both parts of a program): in the total only, as Session fill adds them
+    further_places: list[_Place]
+    first_day: date
+    last_day: date
+
+
+@dataclass(frozen=True)
+class _SeasonLines:
+    """One season as the page draws it: the total, a line per session, and the gender split when asked for."""
+
+    result: _CurveResult
+    by_gender: list[VelocityCurve]
+    gender_breakdown: list[SessionGenderBreakdown]
+    gender_fallbacks: int
+    cancellations: _SeasonCancellations | None = None
+
+
+def _each_camper_once(applications: Iterable[_Application]) -> list[_Application]:
+    """One entry per camper: their first application."""
+    first: dict[int, _Application] = {}
+    for application in applications:
+        kept = first.get(application.person_id)
+        if kept is None or application.applied < kept.applied:
+            first[application.person_id] = application
+    return list(first.values())
+
+
+def _further_places(dated: list[Any], row_of: dict[int, int]) -> list[Any]:
+    """The enrolled records ``people_once`` folds away: a camper's later places on a row they already hold one on."""
+    held: dict[tuple[int, int], list[Any]] = defaultdict(list)
+    for record in dated:
+        key = row_key(record, row_of)
+        if key and record.status_id in ENROLLMENT_STATUSES - CANCELLATION_STATUSES:
+            held[key].append(record)
+    return [
+        record for own in held.values() for record in sorted(own, key=lambda r: get_enrollment_date(r) or "9999")[1:]
+    ]
+
+
+def _points(
+    read: _SeasonCounts, season_start: date, applications: Iterable[_Application], places: Iterable[_Place]
+) -> list[DailyDataPoint]:
+    """A line's points, one for every day: who had applied by it, and how many places were held on it."""
+    applied: dict[date, int] = defaultdict(int)
+    enrolled: dict[date, int] = defaultdict(int)
+    left: dict[date, int] = defaultdict(int)
+    for application in applications:
+        applied[application.applied] += 1
+    for place in places:
+        enrolled[place.enrolled] += 1
+        if place.left is not None:
+            left[place.left] += 1
+    points: list[DailyDataPoint] = []
+    all_applied = all_enrolled = all_left = 0
+    for n in range((read.last_day - read.first_day).days + 1):
+        day = read.first_day + timedelta(days=n)
+        all_applied += applied.get(day, 0)
+        all_enrolled += enrolled.get(day, 0)
+        all_left += left.get(day, 0)
+        points.append(
+            DailyDataPoint(
+                date=day.isoformat(),
+                day_offset=(day - season_start).days,
+                gross_enrolled=all_applied,
+                enrolled=all_enrolled - all_left,
+                cancelled=all_left,
+                daily_new=applied.get(day, 0),
+                daily_enrolled=enrolled.get(day, 0),
+                daily_cancelled=left.get(day, 0),
+            )
+        )
+    return points
+
+
+def _week0(points: list[DailyDataPoint], season_start: date) -> list[DailyDataPoint]:
+    """A line as the chart draws it: everything before registration opened in the seven days before it, squeezed into
+    them when it ran longer. Seasons squeeze by their own run-up, so a comparison reads the points passed in here."""
+    run_up = -points[0].day_offset
+    if run_up <= 7:
+        return points
+    days: dict[int, list[DailyDataPoint]] = defaultdict(list)
+    for point in points:
+        if point.day_offset < 0:
+            days[(point.day_offset + run_up) * 7 // run_up - 7].append(point)
+    squeezed = [
+        own[-1].model_copy(
+            update={
+                "date": (season_start + timedelta(days=offset)).isoformat(),
+                "day_offset": offset,
+                "daily_new": sum(p.daily_new for p in own),
+                "daily_enrolled": sum(p.daily_enrolled for p in own),
+                "daily_cancelled": sum(p.daily_cancelled for p in own),
+            }
+        )
+        for offset, own in days.items()
+    ]
+    return squeezed + [p for p in points if p.day_offset >= 0]
 
 
 def _cancelled_on(record: Any, today: date) -> date | None:
@@ -394,7 +470,6 @@ def _cumulative_cancellations(days: Iterable[date], season_start: date, last_day
                 cancelled=cumulative,
                 daily_new=0,
                 daily_cancelled=by_day.get(day, 0),
-                data_source="reconstructed",
             )
         )
     return points
@@ -416,7 +491,6 @@ def _cancellations_by_week(daily: list[DailyDataPoint], ctx: SeasonContext) -> l
                 week_number=_week_number(start, ctx.season_start),
                 enrolled=week[-1].enrolled,
                 delta=sum(p.daily_cancelled for p in week),
-                data_source="reconstructed",
                 gross_enrolled=0,
                 weekly_new=0,
                 weekly_cancelled=0,
@@ -445,9 +519,11 @@ class VelocityService:
         session_gender_totals: dict[int, dict[str, int]],
         *,
         identity: bool = False,
+        applications: dict[int, dict[str, int]] | None = None,
     ) -> list[SessionGenderBreakdown]:
         """Build per-session gender breakdown from accumulated totals: M/F on the Gender field, the identity
-        groups (by_identity, with Boy/man and Girl/woman also in boys/girls_enrolled) on gender identity."""
+        groups (by_identity, with Boy/man and Girl/woman also in boys/girls_enrolled) on gender identity.
+        ``applications`` is everyone who applied, for the enrollment metric."""
         return [
             SessionGenderBreakdown(
                 session_cm_id=sid,
@@ -457,6 +533,7 @@ class VelocityService:
                 by_identity={group: n for group in IDENTITY_GROUPS if (n := totals.get(group, 0)) > 0}
                 if identity
                 else {},
+                applications=(applications or {}).get(sid, {}),
             )
             for sid, totals in sorted(session_gender_totals.items())
         ]
@@ -479,123 +556,6 @@ class VelocityService:
         if sid is None:
             return False
         return int(sid) in session_ids
-
-    @staticmethod
-    def _snapshots_have_gender_data(snapshots: list[Any]) -> bool:
-        """Check if snapshots contain gender count data.
-
-        Old snapshots (pre-migration) will have None for gender fields.
-        Returns True only if first snapshot has non-None enrolled_male_count.
-        """
-        if not snapshots:
-            return False
-        return getattr(snapshots[0], "enrolled_male_count", None) is not None
-
-    def _gender_data_from_snapshots(
-        self,
-        ctx: SeasonContext,
-        snapshots: list[Any],
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-    ) -> tuple[dict[str, dict[int, list[WeeklyDataPoint]]], dict[int, dict[str, int]]]:
-        """Extract per-gender per-session weekly data from snapshot gender counts.
-
-        Returns (gender_per_session, session_gender_totals) where:
-        - gender_per_session["M"][sid] = list of WeeklyDataPoint
-        - session_gender_totals[sid] = {"M": count, "F": count}
-        """
-        # Group snapshots by gender -> session -> date with enrolled counts
-        gender_session_date: dict[str, dict[int, dict[str, int]]] = {
-            "M": defaultdict(dict),
-            "F": defaultdict(dict),
-        }
-        gender_session_cancelled: dict[str, dict[int, dict[str, int]]] = {
-            "M": defaultdict(dict),
-            "F": defaultdict(dict),
-        }
-
-        # Track latest snapshot per session for breakdown
-        session_latest: dict[int, tuple[str, int, int]] = {}  # sid -> (date, male, female)
-
-        # First pass: deduplicate — keep latest snapshot per raw session per date.
-        raw_gender: dict[tuple[int, str], tuple[int, int, int, int]] = {}
-        raw_gender_dt: dict[tuple[int, str], str] = {}
-        for snap in snapshots:
-            raw_sid = int(snap.session_cm_id)
-            snap_dt = snap.snapshot_datetime
-            date_str = parse_date_only(snap_dt)
-            key = (raw_sid, date_str)
-            if key not in raw_gender_dt or snap_dt > raw_gender_dt[key]:
-                raw_gender[key] = (
-                    int(getattr(snap, "enrolled_male_count", 0) or 0),
-                    int(getattr(snap, "enrolled_female_count", 0) or 0),
-                    int(getattr(snap, "cancelled_male_count", 0) or 0),
-                    int(getattr(snap, "cancelled_female_count", 0) or 0),
-                )
-                raw_gender_dt[key] = snap_dt
-
-        # Second pass: merge AG children into parent sessions
-        for (raw_sid, date_str), (male, female, canc_m, canc_f) in raw_gender.items():
-            effective_sid = ag_parent_map.get(raw_sid, raw_sid)
-            gender_session_date["M"][effective_sid][date_str] = (
-                gender_session_date["M"][effective_sid].get(date_str, 0) + male
-            )
-            gender_session_date["F"][effective_sid][date_str] = (
-                gender_session_date["F"][effective_sid].get(date_str, 0) + female
-            )
-            gender_session_cancelled["M"][effective_sid][date_str] = (
-                gender_session_cancelled["M"][effective_sid].get(date_str, 0) + canc_m
-            )
-            gender_session_cancelled["F"][effective_sid][date_str] = (
-                gender_session_cancelled["F"][effective_sid].get(date_str, 0) + canc_f
-            )
-
-            # Track latest snapshot per session for breakdown (accumulate AG)
-            prev = session_latest.get(effective_sid)
-            if prev is None or date_str >= prev[0]:
-                if prev is not None and date_str == prev[0]:
-                    session_latest[effective_sid] = (date_str, prev[1] + male, prev[2] + female)
-                else:
-                    session_latest[effective_sid] = (date_str, male, female)
-
-        # Filter by session_cm_id if specified
-        if session_cm_id is not None:
-            for gender in ("M", "F"):
-                gender_session_date[gender] = {
-                    sid: dates for sid, dates in gender_session_date[gender].items() if sid == session_cm_id
-                }
-                gender_session_cancelled[gender] = {
-                    sid: dates for sid, dates in gender_session_cancelled[gender].items() if sid == session_cm_id
-                }
-            session_latest = {sid: v for sid, v in session_latest.items() if sid == session_cm_id}
-
-        # Filter out sessions not in the sessions dict
-        for gender in ("M", "F"):
-            gender_session_date[gender] = {
-                sid: dates for sid, dates in gender_session_date[gender].items() if sid in sessions
-            }
-            gender_session_cancelled[gender] = {
-                sid: dates for sid, dates in gender_session_cancelled[gender].items() if sid in sessions
-            }
-        session_latest = {sid: v for sid, v in session_latest.items() if sid in sessions}
-
-        # Build per-session weekly data per gender
-        gender_per_session: dict[str, dict[int, list[WeeklyDataPoint]]] = {}
-        for gender in ("M", "F"):
-            per_session_data: dict[int, list[WeeklyDataPoint]] = {}
-            for sid, date_counts in gender_session_date[gender].items():
-                date_data: dict[str, dict[str, int]] = {d: {"enrolled": c} for d, c in date_counts.items()}
-                cancelled_for_session = gender_session_cancelled[gender].get(sid, {})
-                weekly = self._aggregate_snapshots_to_weekly(date_data, cancelled_for_session, ctx)
-                per_session_data[sid] = weekly
-            gender_per_session[gender] = per_session_data
-
-        session_gender_totals: dict[int, dict[str, int]] = {
-            sid: {"M": vals[1], "F": vals[2]} for sid, vals in session_latest.items()
-        }
-
-        return gender_per_session, session_gender_totals
 
     @staticmethod
     def _build_session_curves(
@@ -632,9 +592,7 @@ class VelocityService:
         Args:
             metric: 'enrollment' (default) or 'cancellation' to switch curve type.
             gender_basis: what the gender split reads (#2898 answer #78). 'field' (default) is the binary Gender field
-                cabins fill by, read from the nightly snapshot's boys/girls counts where it can. 'identity' is gender
-                identity in the five groups, always rebuilt from attendee records: the snapshot stores only boys and
-                girls, and identity mode never asks it to store more.
+                cabins fill by; 'identity' is gender identity in the five groups.
         """
         identity = split_by_gender and gender_basis == "identity"
         # Pre-fetch reg dates for dynamic season start
@@ -680,67 +638,22 @@ class VelocityService:
         scope = resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
         sessions = {sid: s for sid, s in all_sessions.items() if sid in scope}
         # One row per program, each person counted once on it (#3550): AG cabins fold into their parent and a
-        # program's parts into one row, and every curve below reads through this map. Nightly snapshots store counts,
-        # not people, so where a season's curve reads them its parts' counts still add up.
+        # program's parts into one row, and every curve below reads through this map.
         ag_parent_map = lineage_row_map(sessions, lineages, year)
-        # The scope IS the pick (every part of it, with its AG cabins), so the curve builders narrow by `sessions`
-        # and never by one id: a pick of one part draws the whole program.
-        curve_session: int | None = None
-
         # Ruling 10: "today" is the camp date (9am PT boundary), as Forecast reads it, not the UTC date.
         ref_today = today or get_camp_today()
-        # Ruling 11: the early and open dates of THIS season read the prior year through its next day too, because
-        # its sign-ups were dated late. A cancellation has its own day, so it compares day with day (2026-12-22).
-        phase_offsets = () if metric == "cancellation" else phase_clamp_offsets(reg_dates)
         ctx = SeasonContext(year=year, season_start=season_start_dt, season_end=season_end_dt, today=ref_today)
 
-        # Pre-fetch snapshots once for enrollment metric (avoids duplicate fetch
-        # when both _build_curves and _build_gender_curves need the same data).
-        snapshots: list[Any] | None = None
-        if metric != "cancellation":
-            # Not filtered by session_cm_id: an AG cabin's snapshot rows carry the AG
-            # session's own id, and the picked session's curve folds them in. The
-            # scoped ``sessions`` dict does the narrowing.
-            snapshots = await self.repo.fetch_enrollment_snapshots(ctx.year)
-
-        # Build curves for the primary year (dispatch by metric type)
-        cancellations: _SeasonCancellations | None = None
-        if metric == "cancellation":
-            cancellations = await self._read_cancellations(ctx, sessions, ag_parent_map, expand_person=split_by_gender)
-            result = self._build_cancellation_curves(ctx, sessions, cancellations)
-        else:
-            result = await self._build_curves(ctx, sessions, ag_parent_map, curve_session, snapshots=snapshots)
-
-        combined = result.combined
-        by_session = result.by_session
-        cancelled_to_date = result.cancelled_to_date
-
-        # Build gender-split curves if requested
-        by_gender: list[VelocityCurve] = []
-        session_gender_breakdown: list[SessionGenderBreakdown] = []
-        gender_fallback_count = 0
+        lines = await self._season_lines(
+            ctx, sessions, ag_parent_map, metric=metric, split=split_by_gender, identity=identity
+        )
+        length_not_run, length_teens_only = await self._length_ran(year, duration, all_sessions, sessions)
+        combined = lines.result.combined
+        cancelled_to_date = lines.result.cancelled_to_date
         prior_year_gender_fallback_counts: dict[int, int] = {}
-        if split_by_gender and metric == "cancellation":
-            by_gender, session_gender_breakdown, gender_fallback_count = self._split_cancellations(
-                ctx, sessions, cancellations, identity=identity
-            )
-        elif identity:
-            by_gender, session_gender_breakdown, gender_fallback_count = await self._build_identity_curves(
-                ctx, sessions, ag_parent_map, curve_session, snapshots=snapshots
-            )
-        elif split_by_gender:
-            by_gender, session_gender_breakdown = await self._build_gender_curves(
-                ctx,
-                sessions,
-                ag_parent_map,
-                curve_session,
-                combined_daily=combined.daily,
-                snapshots=snapshots,
-            )
-
         gender_history_gaps: list[GenderHistoryGap] = []
         if split_by_gender and metric == "cancellation":
-            gender_history_gaps.append(_gender_history_gap(year, cancelled_to_date, by_gender))
+            gender_history_gaps.append(_gender_history_gap(year, cancelled_to_date, lines.by_gender))
 
         # Build prior year curves
         prior_years: list[PriorYearVelocity] = []
@@ -749,24 +662,18 @@ class VelocityService:
         prior_year_session_summaries: list[PriorYearSessionSummary] = []
         prior_year_season_starts: dict[int, str] = {}
 
-        # Get current year's latest week_number for prior year comparisons
-        current_max_wn = combined.weekly[-1].week_number if combined.weekly else None
-        # Prior years are compared on the same registration DAY, not the same whole week.
+        # Prior years are read on the same registration DAY, on an opening date too (owner, 2026-12-22): both sides
+        # count the same way on it.
         current_day_offset = combined.daily[-1].day_offset if combined.daily else None
+        # The real day, where the line's last point may sit in a squeezed Week 0
+        compared_day = lines.result.combined_daily[-1].day_offset if lines.result.combined_daily else None
         season_start_date = season_start_dt.date()
-        # Owner call 2026-10-26: the TODAY line and the live point end where the comparison does, the
+        # Owner call 2026-10-26: the TODAY line ends where the comparison does, the
         # day the last summer session starts (same_point.season_end, PM-8), not SEASON_WEEKS after the
         # anchor: one end date for the whole chart.
         comparison_end = await season_end(self.repo, year, season_start_date)
         today_day_offset = (
             (ctx.today - season_start_date).days if season_start_date <= ctx.today < comparison_end else None
-        )
-
-        # PR 5b (#110): only the live season gets a live point; a closed season's line is history.
-        live = (
-            await self._live_enrollment(year, result, snapshots, ag_parent_map)
-            if snapshots and today_day_offset is not None
-            else None
         )
 
         if compare_years:
@@ -782,7 +689,9 @@ class VelocityService:
                 prior_year_season_starts[prior_year] = prior_season_start.strftime("%Y-%m-%d")
                 prior_season_end = _season_end(prior_season_start)
                 prior_all = await self.repo.fetch_sessions(prior_year)
-                prior_scope = resolve_scope_ids(prior_all, session_types, pick, duration, year=prior_year)
+                prior_scope = resolve_scope_ids(prior_all, session_types, None, duration)
+                if pick is not None:
+                    prior_scope &= picked_sessions_in(pick, all_sessions, prior_all, prior_year)
                 prior_sessions = {sid: s for sid, s in prior_all.items() if sid in prior_scope}
                 if session_cm_id is not None and not prior_sessions:
                     # "No match means no line": a picked session the prior year does not have (by its
@@ -796,109 +705,99 @@ class VelocityService:
                     today=ref_today,
                 )
 
-                prior_cancellations: _SeasonCancellations | None = None
-                if metric == "cancellation":
-                    prior_cancellations = await self._read_cancellations(
-                        prior_ctx, prior_sessions, prior_ag_map, expand_person=split_by_gender
-                    )
-                    prior_result = self._build_cancellation_curves(prior_ctx, prior_sessions, prior_cancellations)
-                else:
-                    prior_result = await self._build_curves(
-                        prior_ctx,
-                        prior_sessions,
-                        prior_ag_map,
-                        session_cm_id=curve_session,
-                    )
-                # Decision 45: prior registrations are dated the NEXT day, so on the priority day (offset 0)
-                # the prior year is read through its second day too. Only the prior side moves.
-                at_current_point = _value_at_day_offset(
-                    prior_result.combined.daily,
-                    None if current_day_offset is None else same_point_offset(current_day_offset, phase_offsets),
-                    attrgetter("enrolled"),
+                prior = await self._season_lines(
+                    prior_ctx, prior_sessions, prior_ag_map, metric=metric, split=split_by_gender, identity=identity
                 )
-                if at_current_point is None and current_max_wn is not None:
-                    at_current_point = _value_at_week(prior_result.combined.weekly, current_max_wn)
+                prior_not_run, prior_teens_only = await self._length_ran(
+                    prior_year, duration, prior_all, prior_sessions
+                )
+                if prior_not_run:
+                    # Nothing to compare with, never a gain from zero
+                    prior = _SeasonLines(_no_curves(prior_year), [], [], 0)
+                prior_combined = prior.result.combined
                 prior_years.append(
                     PriorYearVelocity(
-                        year=prior_result.combined.year,
-                        daily=prior_result.combined.daily,
-                        weekly=prior_result.combined.weekly,
-                        at_current_point=at_current_point,
+                        year=prior_year,
+                        daily=prior_combined.daily,
+                        weekly=prior_combined.weekly,
+                        at_current_point=_value_at_day_offset(
+                            prior.result.combined_daily, compared_day, attrgetter("enrolled")
+                        ),
+                        applications_at_current_point=None
+                        if metric == "cancellation"
+                        else _value_at_day_offset(
+                            prior.result.combined_daily, compared_day, attrgetter("gross_enrolled")
+                        ),
+                        length_not_run=prior_not_run,
+                        length_teens_only=prior_teens_only,
                     )
                 )
 
-                # Build prior year cancelled summary
                 prior_year_cancelled_to_date.append(
                     self._build_prior_cancelled_summary(
+                        prior_year, prior.result, compared_day, metric=metric, length_not_run=prior_not_run
+                    )
+                )
+
+                # A length compares as one total (owner, 2026-12-22), so none of its sessions is matched or added in.
+                # Otherwise one summary per program: keyed by the prior season's rows, naming this season's.
+                current_by_prior_row: dict[int, set[int]] = {}
+                added_to: dict[int, int] = {}
+                by_row, counted_once = prior.result, None
+                if duration is None:
+                    for prior_sid, current_sids in self._current_session_by_prior_sid(
+                        sessions, prior_all, lineages, year, prior_year
+                    ).items():
+                        current_by_prior_row.setdefault(prior_ag_map.get(prior_sid, prior_sid), set()).update(
+                            ag_parent_map.get(sid, sid) for sid in current_sids
+                        )
+                    pairing = pair_season(all_sessions, set(sessions), prior_all, lineages, year, prior_year)
+                    for host, folded in pairing.folds.items():
+                        host_row = prior_ag_map.get(host, host)
+                        if host_row in current_by_prior_row:
+                            added_to.update(dict.fromkeys(folded, host_row))
+                    reread = partial(
+                        self._season_lines, prior_ctx, prior_sessions, metric=metric, split=False, identity=False
+                    )
+                    row_of = _added_on_their_own(prior_sessions, prior_ag_map, added_to)
+                    if row_of != prior_ag_map:
+                        by_row = (await reread(row_of)).result
+                    # A split's or a merge's row counts a camper once, the sessions added to it included, as Today does
+                    # (``read_season``). Not its cancellations: leaving two of its sessions is two in the total.
+                    on_one_row = {
+                        sid: added_to[added]
+                        for row in pairing.counted_once
+                        for added in pairing.folded(row)
+                        if added in added_to
+                        for sid in with_ag(prior_all, [added])
+                    }
+                    if on_one_row and metric != "cancellation":
+                        once = (await reread({**row_of, **on_one_row})).result
+                        counted_once = _CurveResult(
+                            once.combined,
+                            [c for c in once.by_session if c.session_cm_id in on_one_row.values()],
+                            by_session_daily=once.by_session_daily,
+                        )
+                prior_year_session_summaries.extend(
+                    self._build_prior_session_summaries(
                         prior_year,
-                        prior_result,
-                        current_max_wn,
-                        current_day_offset,
-                        metric=metric,
-                        phase_offsets=phase_offsets,
-                    )
-                )
-
-                # Build prior year session summaries
-                # Keyed by the prior season's rows, naming the current season's rows: one summary per program.
-                current_by_prior_sid: dict[int, set[int]] = {}
-                for prior_sid, current_sids in self._current_session_by_prior_sid(
-                    sessions, prior_all, lineages, year, prior_year
-                ).items():
-                    current_by_prior_sid.setdefault(prior_ag_map.get(prior_sid, prior_sid), set()).update(
-                        ag_parent_map.get(sid, sid) for sid in current_sids
-                    )
-                summaries = self._build_prior_session_summaries(
-                    prior_year,
-                    prior_result,
-                    current_max_wn,
-                    current_day_offset,
-                    current_by_prior_sid,
-                    phase_offsets=phase_offsets,
-                )
-                # PR 12, ruling #97: where each retired embedded session would fold (the shared rule, reused).
-                folds_into: dict[int, int] = {}
-                for host, folded in fold_embedded_sessions(prior_sessions, set(current_by_prior_sid)).items():
-                    current_hosts = current_by_prior_sid.get(host)
-                    if current_hosts:
-                        folds_into.update(dict.fromkeys(folded, min(current_hosts)))
-                for summary in summaries:
-                    if summary.session_cm_id is not None:
-                        summary.folds_into_session_cm_id = folds_into.get(summary.session_cm_id)
-                prior_year_session_summaries.extend(summaries)
-
-                prior_gender_curves: list[VelocityCurve] = []
-                prior_fallbacks = 0
-                if split_by_gender and metric == "cancellation":
-                    prior_gender_curves, _, prior_fallbacks = self._split_cancellations(
-                        prior_ctx, prior_sessions, prior_cancellations, identity=identity
-                    )
-                    gender_history_gaps.append(
-                        _gender_history_gap(prior_year, prior_result.cancelled_to_date, prior_gender_curves)
-                    )
-                elif identity:
-                    prior_gender_curves, _, prior_fallbacks = await self._build_identity_curves(
-                        prior_ctx, prior_sessions, prior_ag_map, curve_session
-                    )
-                elif split_by_gender:
-                    prior_gender_curves, _ = await self._build_gender_curves(
-                        prior_ctx,
+                        by_row,
+                        compared_day,
+                        current_by_prior_row,
+                        added_to,
                         prior_sessions,
-                        prior_ag_map,
-                        session_cm_id=curve_session,
-                        combined_daily=prior_result.combined.daily,
+                        metric=metric,
+                        counted_once=counted_once,
                     )
-                prior_year_by_gender.extend(prior_gender_curves)
-                if prior_fallbacks:
-                    prior_year_gender_fallback_counts[prior_year] = prior_fallbacks
+                )
 
-        # K13 (#3207): some points are rebuilt rather than read from the nightly snapshot. The page
-        # labels which lines are which from each point's data_source; this says what a rebuild counts.
-        if metric != "cancellation" and any(p.data_source in ("reconstructed", "mixed") for p in combined.weekly):
-            warnings.append(
-                "Some points are rebuilt from registration dates (campers registered by that day and not "
-                "cancelled by it), not read from the count stored each night."
-            )
+                if split_by_gender and metric == "cancellation":
+                    gender_history_gaps.append(
+                        _gender_history_gap(prior_year, prior.result.cancelled_to_date, prior.by_gender)
+                    )
+                prior_year_by_gender.extend(prior.by_gender)
+                if prior.gender_fallbacks:
+                    prior_year_gender_fallback_counts[prior_year] = prior.gender_fallbacks
 
         # Fetch phase markers (pass reg_dates to avoid double fetch)
         phase_markers = self._build_phase_markers(reg_dates, season_start_dt)
@@ -917,7 +816,9 @@ class VelocityService:
             ]
             # The cancelled half is the line's own cancellations, so the banner's "N of M" swaps are a share of M:
             # no move within a program (#3550), and none dated after the line ends.
-            swap_pids = detect_session_swaps(cancellations.cancelled if cancellations else [], enrolled_atts)
+            swap_pids = detect_session_swaps(
+                lines.cancellations.cancelled if lines.cancellations else [], enrolled_atts
+            )
             session_swap_count = len(swap_pids)
 
         # PR 12, ruling #98: the viewed season decides; the one live rule PR 11 uses, no second one.
@@ -930,12 +831,14 @@ class VelocityService:
             year=year,
             prior_basis=pace_basis,
             prior_unavailable_reason=pace.unavailable,
+            length_not_run=length_not_run,
+            length_teens_only=length_teens_only,
             season_start=season_start_dt.strftime("%Y-%m-%d"),
             combined=combined,
-            by_session=by_session,
-            by_gender=by_gender,
+            by_session=lines.result.by_session,
+            by_gender=lines.by_gender,
             gender_basis="identity" if identity else "field",
-            gender_fallback_count=gender_fallback_count,
+            gender_fallback_count=lines.gender_fallbacks,
             gender_history_gaps=gender_history_gaps,
             prior_year_gender_fallback_counts=prior_year_gender_fallback_counts,
             daily=combined.daily,
@@ -943,81 +846,206 @@ class VelocityService:
             prior_years=prior_years,
             prior_year_by_gender=prior_year_by_gender,
             phase_markers=phase_markers,
-            session_gender_breakdown=session_gender_breakdown,
+            session_gender_breakdown=lines.gender_breakdown,
             cancelled_to_date=cancelled_to_date,
             prior_year_cancelled_to_date=prior_year_cancelled_to_date,
             prior_year_session_summaries=prior_year_session_summaries,
             prior_year_season_starts=prior_year_season_starts,
             session_swap_count=session_swap_count,
-            live=live,
             warnings=warnings,
             current_day_offset=current_day_offset,
-            prior_day_offset=None
-            if current_day_offset is None
-            else same_point_offset(current_day_offset, phase_offsets),
             today_day_offset=today_day_offset,
-            snapshots_start=await self._snapshots_start() if metric != "cancellation" else None,
         )
 
-    async def _live_enrollment(
+    async def _length_ran(
+        self, year: int, duration: str | None, season: dict[int, Any], of_length: dict[int, Any]
+    ) -> tuple[bool, bool]:
+        """(the season ran no camp session of the picked length, only a teen program ran it), by the rule Today and
+        Registration read (``season_ran_length``): one CampMinder no longer returns ran only if someone is enrolled."""
+        if not duration or any(not is_retired(s) for s in of_length.values()):
+            return False, False
+        enrolled = await self.repo.fetch_attendees_with_persons(year, status_filter="enrolled") if of_length else []
+        if season_ran_length(season, set(of_length), enrolled):
+            return False, False
+        return True, season_ran_teens_of_length(season, duration)
+
+    async def _season_lines(
         self,
-        year: int,
-        result: _CurveResult,
-        snapshots: list[Any],
-        ag_parent_map: dict[int, int],
-    ) -> LiveEnrollment | None:
-        """PR 5b (#3207): the line's last stored point, re-counted from the attendees table now.
-
-        Only the sessions the last snapshot night counted move, each to its enrolled (status_id 2) count now,
-        AG cabins folded into their parent as the line folds them. Every other part of the point (a session
-        carried forward from an earlier night, one rebuilt from registration dates) stays as the line has it,
-        so with no change since that night the live count IS the stored point. None when the line has no
-        snapshot-counted last point, or the attendees cannot be read (the page keeps the stored line).
-        """
-        last = result.combined.daily[-1] if result.combined.daily else None
-        if last is None:
-            return None
-        counted = {
-            sid
-            for sid, points in result.by_session_daily.items()
-            if points and points[-1].date == last.date and points[-1].data_source == "snapshot"
-        }
-        stored_at = max(
-            (
-                str(snap.snapshot_datetime)
-                for snap in snapshots
-                if parse_date_only(str(snap.snapshot_datetime)) == last.date
-                and ag_parent_map.get(int(snap.session_cm_id), int(snap.session_cm_id)) in counted
-            ),
-            default=None,
+        ctx: SeasonContext,
+        sessions: dict[int, Any],
+        row_of: dict[int, int],
+        *,
+        metric: str,
+        split: bool,
+        identity: bool,
+    ) -> _SeasonLines:
+        """One season's lines from one read of its records, the same way for this season and every one before it."""
+        if metric == "cancellation":
+            cancellations = await self._read_cancellations(ctx, sessions, row_of, expand_person=split)
+            return _SeasonLines(
+                self._build_cancellation_curves(ctx, sessions, cancellations),
+                *(self._split_cancellations(ctx, sessions, cancellations, identity=identity) if split else ([], [], 0)),
+                cancellations=cancellations,
+            )
+        read = await self._read_enrollment(ctx, sessions, row_of, expand_person=split)
+        return _SeasonLines(
+            self._build_enrollment_curves(ctx, sessions, read),
+            *(self._split_enrollment(ctx, sessions, read, identity=identity) if split else ([], [], 0)),
         )
-        if stored_at is None:
-            return None
-        try:
-            attendees = await self.repo.fetch_attendees(year)
-        except Exception:
-            logger.warning("Could not read the %d attendees for the live point", year, exc_info=True)
-            return None
-        now = dict.fromkeys(counted, 0)
-        for attendee in attendees:
-            session = get_session_from_expand(attendee)
-            cm_id = getattr(session, "cm_id", None) if session else None
-            if cm_id is None:
-                continue
-            sid = ag_parent_map.get(int(cm_id), int(cm_id))
-            if sid in now:
-                now[sid] += 1
-        moved = sum(count - result.by_session_daily[sid][-1].enrolled for sid, count in now.items())
-        return LiveEnrollment(enrolled=last.enrolled + moved, stored_at=stored_at)
 
-    async def _snapshots_start(self) -> str | None:
-        """ISO date of the first nightly snapshot of any year; None when unknown (K13)."""
-        try:
-            raw = await self.repo.fetch_snapshots_start()
-        except Exception:
-            logger.warning("Could not read the snapshots start", exc_info=True)
+    async def _read_enrollment(
+        self, ctx: SeasonContext, sessions: dict[int, Any], row_of: dict[int, int], *, expand_person: bool
+    ) -> _SeasonCounts | None:
+        """Everyone who applied to the sessions in scope, by the chart day they applied, and every place held in them,
+        by the days it was held.
+
+        None when there is nothing to draw: the season has no records, or it has not opened and nobody has applied.
+        """
+        records, first_charges = await asyncio.gather(
+            self.repo.fetch_attendees_with_dates(ctx.year, expand_person=expand_person),
+            self.repo.fetch_first_charges(ctx.year),
+        )
+        if not records:
             return None
-        return parse_date_only(raw) if isinstance(raw, str) and raw else None
+        season_start = ctx.season_start.date()
+        last_day = min(ctx.today, ctx.season_end.date() - timedelta(days=1))
+        live = synced_live(records, season_start)
+        form_times = {} if live else await self.repo.fetch_application_times(ctx.year)
+
+        def row_in_scope(record: Any) -> int | None:
+            session = get_session_from_expand(record)
+            row = row_of.get(int(session.cm_id), int(session.cm_id)) if session else None
+            return row if row in sessions else None
+
+        def person_of(record: Any) -> Any:
+            return get_person_from_expand(record) if expand_person else None
+
+        applications: list[_Application] = []
+        for record in records:
+            row = row_in_scope(record)
+            if row is None or not is_applicant(record):
+                continue
+            person_id = int(record.person_id)
+            day = applied_on(
+                record,
+                live=live,
+                form_times=form_times.get(person_id, []),
+                first_charge=first_charges.get((person_id, int(record.expand["session"].cm_id))),
+            )
+            if day is None:
+                continue
+            # Before 9am the camp day is still yesterday: this morning's application counts on it, as in `_cancelled_on`
+            applied = min(day, ctx.today)
+            if applied <= last_day:
+                applications.append(_Application(person_id, row, applied, person_of(record)))
+
+        def places_of(rows: Iterable[Any]) -> list[_Place]:
+            """A day past the chart's last is pulled onto it, so the line ends on the live count, or the final one
+            Forecast has. Trends > Cancellations drops such a cancellation instead, so its final can be lower."""
+            places: list[_Place] = []
+            for record in rows:
+                row = row_in_scope(record)
+                if row is None or record.status_id not in ENROLLMENT_STATUSES:
+                    continue
+                enrolled, left = registered_day(record) or last_day, None
+                if record.status_id in CANCELLATION_STATUSES:
+                    if enrolled > last_day:
+                        continue  # came and went after it
+                    left = min(max(cancelled_day(record) or enrolled, enrolled), last_day)
+                places.append(_Place(row, min(enrolled, last_day), left, person_of(record)))
+            return places
+
+        dated = by_day_enrolled(records, first_charges)
+        places = places_of(people_once(dated, row_of))
+        further = places_of(_further_places(dated, row_of))
+
+        earliest = min([a.applied for a in applications] + [p.enrolled for p in places], default=season_start)
+        if earliest >= season_start:
+            if last_day < season_start:
+                return None
+            return _SeasonCounts(applications, places, further, season_start, last_day)
+        return _SeasonCounts(applications, places, further, min(earliest, season_start - timedelta(days=7)), last_day)
+
+    def _enrollment_curve(
+        self,
+        ctx: SeasonContext,
+        read: _SeasonCounts,
+        applications: Iterable[_Application],
+        places: Iterable[_Place],
+        gender: str | None = None,
+    ) -> tuple[VelocityCurve, list[DailyDataPoint]]:
+        """One line, by day and by week, and the point for every real day that comparisons read."""
+        season_start = ctx.season_start.date()
+        days = _points(read, season_start, applications, places)
+        daily = _week0(days, season_start)
+        is_live = season_start <= ctx.today < ctx.season_end.date()
+        weekly = rollup_daily_to_weekly(daily, season_start, is_current_year=is_live)
+        return VelocityCurve(year=ctx.year, session_cm_id=None, gender=gender, weekly=weekly, daily=daily), days
+
+    @staticmethod
+    def _by_row(read: _SeasonCounts) -> dict[int, tuple[list[_Application], list[_Place]]]:
+        """Each row anyone applied to or was enrolled on: its applicants, each once, and its campers, each once."""
+        applications: dict[int, list[_Application]] = defaultdict(list)
+        places: dict[int, list[_Place]] = defaultdict(list)
+        for application in read.applications:
+            applications[application.row].append(application)
+        for place in read.places:
+            places[place.row].append(place)
+        return {row: (_each_camper_once(applications[row]), places[row]) for row in {**applications, **places}}
+
+    def _build_enrollment_curves(
+        self, ctx: SeasonContext, sessions: dict[int, Any], read: _SeasonCounts | None
+    ) -> _CurveResult:
+        """The total, applicants once each and every place, and a line per session."""
+        if read is None:
+            return _no_curves(ctx.year)
+        combined, days = self._enrollment_curve(
+            ctx, read, _each_camper_once(read.applications), [*read.places, *read.further_places]
+        )
+        rows = {row: self._enrollment_curve(ctx, read, *own) for row, own in self._by_row(read).items()}
+        return _CurveResult(
+            combined=combined,
+            by_session=self._build_session_curves(ctx.year, sessions, {row: c.weekly for row, (c, _) in rows.items()}),
+            cancelled_to_date=days[-1].cancelled,
+            combined_daily=days,
+            by_session_daily={row: own_days for row, (_, own_days) in rows.items()},
+        )
+
+    def _split_enrollment(
+        self, ctx: SeasonContext, sessions: dict[int, Any], read: _SeasonCounts | None, *, identity: bool
+    ) -> tuple[list[VelocityCurve], list[SessionGenderBreakdown], int]:
+        """The total split by the Gender field (always both M and F) or by gender identity group (each group with anyone
+        in it, #2898 answer #78), each session's counts, and how many campers the identity split counted by the Gender
+        field (ruling 58)."""
+        if read is None:
+            return [], [], 0
+
+        def group_of(entry: _Application | _Place) -> str:
+            if identity:
+                return identity_group(extract_gender_identity(entry.person)) if entry.person else NO_ANSWER
+            return extract_gender(entry.person) if entry.person else "Unknown"
+
+        groups = IDENTITY_GROUPS if identity else ("M", "F")
+        applications: dict[str, list[_Application]] = defaultdict(list)
+        places: dict[str, list[_Place]] = defaultdict(list)
+        for camper in _each_camper_once(read.applications):
+            applications[group_of(camper)].append(camper)
+        for place in (*read.places, *read.further_places):
+            places[group_of(place)].append(place)
+        curves = [
+            self._enrollment_curve(ctx, read, applications[group], places[group], group)[0]
+            for group in groups
+            if not identity or group in applications or group in places
+        ]
+
+        applied: dict[int, dict[str, int]] = {}
+        enrolled: dict[int, dict[str, int]] = {}
+        for row, (applicants, held) in self._by_row(read).items():
+            applied[row] = {g: n for g in groups if (n := sum(group_of(a) == g for a in applicants))}
+            enrolled[row] = {g: sum(p.left is None and group_of(p) == g for p in held) for g in groups}
+        breakdown = self._build_gender_breakdown(sessions, enrolled, identity=identity, applications=applied)
+        fallbacks = {a.person_id for a in read.applications if a.person and counted_by_binary_field(a.person)}
+        return curves, breakdown, len(fallbacks) if identity else 0
 
     @staticmethod
     def _current_session_by_prior_sid(
@@ -1041,1095 +1069,6 @@ class VelocityService:
             for prior_sid in match_lineage_in_year(prior_all, pick, prior_year):
                 matched.setdefault(prior_sid, set()).add(int(sid))
         return matched
-
-    @staticmethod
-    def _snapshots_cover_scope(
-        snapshots: list[Any],
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-        season_start: datetime,
-    ) -> bool:
-        """True when every session in scope has snapshots from the season's first week.
-
-        The decision is per session: the snapshot job covers only main, embedded
-        and AG sessions (``enrollment_snapshots.go``), so Quest and teen sessions
-        never have snapshots. One session's early coverage must not stand in for
-        a session that has none — when any in-scope session starts its snapshots
-        late or never, the caller takes the hybrid path, which rebuilds each
-        session from attendee dates up to that session's own first snapshot.
-        """
-        first_dates: dict[int, datetime] = {}
-        for snap in snapshots:
-            dt = datetime.strptime(parse_date_only(snap.snapshot_datetime), "%Y-%m-%d")
-            if dt.date() < season_start.date():
-                continue
-            raw_sid = int(snap.session_cm_id)
-            sid = ag_parent_map.get(raw_sid, raw_sid)
-            if sid not in first_dates or dt < first_dates[sid]:
-                first_dates[sid] = dt
-
-        in_scope = {ag_parent_map.get(sid, sid) for sid in sessions}
-        in_scope &= set(sessions)
-        if session_cm_id is not None:
-            in_scope &= {session_cm_id}
-
-        return all(
-            sid in first_dates and _week_start(first_dates[sid], season_start) <= season_start for sid in in_scope
-        )
-
-    @staticmethod
-    def _recompute_deltas(points: list[WeeklyDataPoint]) -> list[WeeklyDataPoint]:
-        """Recompute delta, weekly_new, weekly_cancelled across a concatenated sequence.
-
-        A week with nobody registered yet (gross_enrolled=0) has no new or cancelled count.
-        """
-        result: list[WeeklyDataPoint] = []
-        prev_enrolled = 0
-        prev_gross = 0
-        prev_cancelled_cum = 0
-
-        for p in points:
-            delta = p.enrolled - prev_enrolled
-            if p.gross_enrolled == 0:
-                result.append(
-                    WeeklyDataPoint(
-                        week_start=p.week_start,
-                        week_end=p.week_end,
-                        week_label=p.week_label,
-                        week_number=p.week_number,
-                        enrolled=p.enrolled,
-                        delta=delta,
-                        data_source=p.data_source,
-                        gross_enrolled=0,
-                        weekly_new=0,
-                        weekly_cancelled=0,
-                        is_partial=p.is_partial,
-                        days_in_week=p.days_in_week,
-                    )
-                )
-            else:
-                weekly_new = p.gross_enrolled - prev_gross
-                weekly_cancelled = (p.gross_enrolled - p.enrolled) - prev_cancelled_cum
-                result.append(
-                    WeeklyDataPoint(
-                        week_start=p.week_start,
-                        week_end=p.week_end,
-                        week_label=p.week_label,
-                        week_number=p.week_number,
-                        enrolled=p.enrolled,
-                        delta=delta,
-                        data_source=p.data_source,
-                        gross_enrolled=p.gross_enrolled,
-                        weekly_new=weekly_new,
-                        weekly_cancelled=weekly_cancelled,
-                        is_partial=p.is_partial,
-                        days_in_week=p.days_in_week,
-                    )
-                )
-                prev_gross = p.gross_enrolled
-                prev_cancelled_cum = p.gross_enrolled - p.enrolled
-            prev_enrolled = p.enrolled
-
-        return result
-
-    def _merge_hybrid_curves(
-        self,
-        recon_by_session: dict[int, list[WeeklyDataPoint]],
-        snap_by_session: dict[int, list[WeeklyDataPoint]],
-        season_start: datetime,
-    ) -> dict[int, list[WeeklyDataPoint]]:
-        """Per-session merge: reconstructed points before first snapshot, then snapshot points.
-
-        For each session, find that session's first snapshot week, take reconstructed points
-        before it, append all snapshot points, and recompute deltas across the boundary.
-        Sessions in only one source use that source as-is.
-        """
-        all_sids = set(recon_by_session.keys()) | set(snap_by_session.keys())
-        merged: dict[int, list[WeeklyDataPoint]] = {}
-
-        for sid in all_sids:
-            recon_points = recon_by_session.get(sid, [])
-            snap_points = snap_by_session.get(sid, [])
-
-            if not snap_points:
-                merged[sid] = recon_points
-                continue
-            if not recon_points:
-                merged[sid] = snap_points
-                continue
-
-            # Find this session's first snapshot week
-            first_snap_week = _week_start(
-                datetime.strptime(snap_points[0].week_start, "%Y-%m-%d"), season_start
-            ).strftime("%Y-%m-%d")
-
-            # Take reconstructed points strictly before first snapshot week
-            pre_snap = [p for p in recon_points if p.week_start < first_snap_week]
-
-            # Concatenate and recompute deltas
-            combined = pre_snap + snap_points
-            merged[sid] = self._recompute_deltas(combined)
-
-        return merged
-
-    @staticmethod
-    def _merge_hybrid_daily(
-        recon_daily: list[DailyDataPoint],
-        snap_daily: list[DailyDataPoint],
-    ) -> list[DailyDataPoint]:
-        """Merge reconstruction and snapshot daily data for hybrid mode.
-
-        Takes reconstruction daily points before the first snapshot date,
-        then snapshot daily points from that date onward. Recomputes daily_new
-        and daily_cancelled at the boundary so deltas are correct across the
-        handoff from reconstruction to snapshots.
-        """
-        if not snap_daily:
-            return recon_daily
-        if not recon_daily:
-            return snap_daily
-
-        # Find the earliest snapshot date
-        first_snap_date = snap_daily[0].date
-
-        # Take reconstruction points strictly before first snapshot
-        pre_snap = [dp for dp in recon_daily if dp.date < first_snap_date]
-
-        if not pre_snap:
-            # No reconstruction data before snapshots — use snapshot data as-is
-            return snap_daily
-
-        # Build merged list: pre-snapshot recon + snapshot points
-        merged: list[DailyDataPoint] = list(pre_snap)
-
-        # Recompute daily_new / daily_cancelled at the handoff boundary so that
-        # rollup_daily_to_weekly produces correct deltas across the transition.
-        prev_gross = pre_snap[-1].gross_enrolled
-        prev_cancelled = pre_snap[-1].cancelled
-
-        for dp in snap_daily:
-            # Recompute daily_new and daily_cancelled relative to the previous point
-            new_daily_new = dp.gross_enrolled - prev_gross
-            new_daily_cancelled = dp.cancelled - prev_cancelled
-
-            merged.append(
-                DailyDataPoint(
-                    date=dp.date,
-                    day_offset=dp.day_offset,
-                    gross_enrolled=dp.gross_enrolled,
-                    enrolled=dp.enrolled,
-                    cancelled=dp.cancelled,
-                    daily_new=max(new_daily_new, 0),
-                    daily_cancelled=max(new_daily_cancelled, 0),
-                    daily_new_boys=dp.daily_new_boys,
-                    daily_new_girls=dp.daily_new_girls,
-                    daily_cancelled_boys=dp.daily_cancelled_boys,
-                    daily_cancelled_girls=dp.daily_cancelled_girls,
-                    gross_enrolled_boys=dp.gross_enrolled_boys,
-                    gross_enrolled_girls=dp.gross_enrolled_girls,
-                    enrolled_boys=dp.enrolled_boys,
-                    enrolled_girls=dp.enrolled_girls,
-                    data_source=dp.data_source,
-                )
-            )
-            prev_gross = dp.gross_enrolled
-            prev_cancelled = dp.cancelled
-
-        return merged
-
-    def _merge_hybrid_daily_per_session(
-        self,
-        recon_by_session_daily: dict[int, list[DailyDataPoint]],
-        snap_by_session_daily: dict[int, list[DailyDataPoint]],
-    ) -> dict[int, list[DailyDataPoint]]:
-        """Per-session daily merge: apply _merge_hybrid_daily independently for each session.
-
-        Each session uses its own first snapshot date as the cutover point, ensuring
-        sessions with later snapshot coverage keep their reconstruction daily data
-        until their own snapshots begin.
-        """
-        all_sids = set(recon_by_session_daily.keys()) | set(snap_by_session_daily.keys())
-        merged: dict[int, list[DailyDataPoint]] = {}
-
-        for sid in all_sids:
-            recon_daily = recon_by_session_daily.get(sid, [])
-            snap_daily = snap_by_session_daily.get(sid, [])
-            merged[sid] = self._merge_hybrid_daily(recon_daily, snap_daily)
-
-        return merged
-
-    @staticmethod
-    def _aggregate_per_session_daily(
-        per_session_daily: dict[int, list[DailyDataPoint]],
-    ) -> list[DailyDataPoint]:
-        """Aggregate per-session daily data into a combined daily series.
-
-        Sums enrolled/cancelled/gross_enrolled across sessions per date with
-        carry-forward: if a session has no data point on a given date, its last
-        known cumulative values are used. This prevents combined totals from
-        dropping when one session has sparser data than another.
-        """
-        if not per_session_daily:
-            return []
-
-        # Build per-session lookup: sid -> {date -> DailyDataPoint}
-        session_point_maps: dict[int, dict[str, DailyDataPoint]] = {}
-        all_dates: set[str] = set()
-
-        for sid, daily_points in per_session_daily.items():
-            point_map: dict[str, DailyDataPoint] = {}
-            for dp in daily_points:
-                point_map[dp.date] = dp
-                all_dates.add(dp.date)
-            session_point_maps[sid] = point_map
-
-        if not all_dates:
-            return []
-
-        sorted_dates = sorted(all_dates)
-
-        # Track last known cumulative values per session for carry-forward
-        last_known: dict[int, DailyDataPoint | None] = dict.fromkeys(per_session_daily)
-
-        result: list[DailyDataPoint] = []
-        prev_gross = 0
-        prev_cancelled = 0
-
-        for date_str in sorted_dates:
-            total_gross = 0
-            total_enrolled = 0
-            total_cancelled = 0
-            sources: set[str] = set()
-
-            for sid, point_map in session_point_maps.items():
-                if date_str in point_map:
-                    dp = point_map[date_str]
-                    last_known[sid] = dp
-                    total_gross += dp.gross_enrolled
-                    total_enrolled += dp.enrolled
-                    total_cancelled += dp.cancelled
-                    sources.add(dp.data_source)
-                else:
-                    # Carry forward last known cumulative values
-                    lk = last_known[sid]
-                    if lk is not None:
-                        total_gross += lk.gross_enrolled
-                        total_enrolled += lk.enrolled
-                        total_cancelled += lk.cancelled
-                        sources.add(lk.data_source)
-
-            daily_new = total_gross - prev_gross
-            daily_cancelled = total_cancelled - prev_cancelled
-            data_source = (
-                "snapshot"
-                if sources == {"snapshot"}
-                else ("reconstructed" if sources == {"reconstructed"} else "mixed")
-            )
-
-            # Compute day_offset from any session that has data on this date
-            day_offset = 0
-            for sid, point_map in session_point_maps.items():
-                if date_str in point_map:
-                    day_offset = point_map[date_str].day_offset
-                    break
-
-            result.append(
-                DailyDataPoint(
-                    date=date_str,
-                    day_offset=day_offset,
-                    gross_enrolled=total_gross,
-                    enrolled=total_enrolled,
-                    cancelled=total_cancelled,
-                    daily_new=max(daily_new, 0),
-                    daily_cancelled=max(daily_cancelled, 0),
-                    data_source=data_source,
-                )
-            )
-            prev_gross = total_gross
-            prev_cancelled = total_cancelled
-
-        return result
-
-    async def _build_curves(
-        self,
-        ctx: SeasonContext,
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-        snapshots: list[Any] | None = None,
-    ) -> _CurveResult:
-        """Build combined and per-session velocity curves for a year.
-
-        Uses hybrid mode when snapshots don't cover the full season: reconstruction
-        fills pre-snapshot weeks, snapshots cover the rest.
-        """
-        if snapshots is None:
-            snapshots = await self.repo.fetch_enrollment_snapshots(ctx.year)
-
-        if not snapshots:
-            return await self._curves_from_reconstruction(ctx, sessions, ag_parent_map, session_cm_id)
-
-        snap_result = self._curves_from_snapshots(ctx, snapshots, sessions, ag_parent_map, session_cm_id)
-
-        # Pure snapshot path only when every in-scope session is covered from the start
-        if self._snapshots_cover_scope(snapshots, sessions, ag_parent_map, session_cm_id, ctx.season_start):
-            return snap_result
-
-        # Hybrid: need reconstruction for pre-snapshot weeks
-        recon_result = await self._curves_from_reconstruction(ctx, sessions, ag_parent_map, session_cm_id)
-
-        # Build per-session data maps from the curve results
-        snap_by_session = {c.session_cm_id: c.weekly for c in snap_result.by_session if c.session_cm_id}
-        recon_by_session = {c.session_cm_id: c.weekly for c in recon_result.by_session if c.session_cm_id}
-
-        merged_by_session = self._merge_hybrid_curves(recon_by_session, snap_by_session, ctx.season_start)
-
-        # Merge daily data per-session: each session uses its own first snapshot date as cutover
-        merged_per_session_daily = self._merge_hybrid_daily_per_session(
-            recon_result.by_session_daily, snap_result.by_session_daily
-        )
-        merged_daily = self._aggregate_per_session_daily(merged_per_session_daily)
-
-        season_start_date = ctx.season_start.date() if isinstance(ctx.season_start, datetime) else ctx.season_start
-        season_end_date = ctx.season_end.date() if isinstance(ctx.season_end, datetime) else ctx.season_end
-        is_current_season = season_start_date <= ctx.today < season_end_date
-        combined_weekly = rollup_daily_to_weekly(merged_daily, season_start_date, is_current_year=is_current_season)
-
-        # Fall back to weekly merge if daily merge produced no data
-        if not combined_weekly:
-            combined_weekly = self._combine_weekly_curves(merged_by_session)
-
-        combined = VelocityCurve(
-            year=ctx.year,
-            session_cm_id=session_cm_id,
-            session_name=None,
-            gender=None,
-            weekly=combined_weekly,
-            daily=merged_daily,
-        )
-        by_session = self._build_session_curves(ctx.year, sessions, merged_by_session)
-
-        # "Cancelled to Date" reads the merged curve, so rebuilt sessions (Quests,
-        # teens, pre-snapshot weeks) count on the card exactly as they do on the chart.
-        return _CurveResult(
-            combined=combined,
-            by_session=by_session,
-            cancelled_to_date=merged_daily[-1].cancelled if merged_daily else snap_result.cancelled_to_date,
-            by_session_daily=merged_per_session_daily,
-        )
-
-    def _curves_from_snapshots(
-        self,
-        ctx: SeasonContext,
-        snapshots: list[Any],
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-    ) -> _CurveResult:
-        """Build curves from enrollment snapshots (fast path)."""
-        # Group snapshots by session, merging AG into parent
-        session_date_data: dict[int, dict[str, dict[str, int]]] = defaultdict(
-            lambda: defaultdict(lambda: {"enrolled": 0})
-        )
-        # Track cancelled counts per effective session per date (AG children summed into parent after dedup)
-        session_date_cancelled: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-
-        # First pass: deduplicate — keep latest snapshot per raw session per date.
-        # With always-create snapshots, multiple records may exist per session per day.
-        raw_latest: dict[tuple[int, str], tuple[int, int]] = {}
-        raw_latest_dt: dict[tuple[int, str], str] = {}
-        for snap in snapshots:
-            raw_sid = int(snap.session_cm_id)
-            snap_dt = snap.snapshot_datetime
-            date_str = parse_date_only(snap_dt)
-            key = (raw_sid, date_str)
-            if key not in raw_latest_dt or snap_dt > raw_latest_dt[key]:
-                raw_latest[key] = (
-                    int(snap.enrolled_count),
-                    int(getattr(snap, "cancelled_count", 0) or 0),
-                )
-                raw_latest_dt[key] = snap_dt
-
-        # Second pass: merge AG children into parent sessions
-        for (raw_sid, date_str), (enrolled, cancelled) in raw_latest.items():
-            effective_sid = ag_parent_map.get(raw_sid, raw_sid)
-            session_date_data[effective_sid][date_str]["enrolled"] += enrolled
-            session_date_cancelled[effective_sid][date_str] += cancelled
-
-        # Filter by session if specified
-        if session_cm_id is not None:
-            session_date_data = {sid: dates for sid, dates in session_date_data.items() if sid == session_cm_id}
-
-        # Filter out sessions not in the sessions dict (excludes non-summer types)
-        session_date_data = {sid: d for sid, d in session_date_data.items() if sid in sessions}
-
-        # Aggregate to weekly per session (last snapshot per week wins)
-        per_session_data: dict[int, list[WeeklyDataPoint]] = {}
-
-        for sid, date_data in session_date_data.items():
-            cancelled_data = session_date_cancelled.get(sid, {})
-            weekly = self._aggregate_snapshots_to_weekly(date_data, cancelled_data, ctx)
-            per_session_data[sid] = weekly
-
-        # Build combined curve by summing across sessions per week
-        combined_data = self._combine_weekly_curves(per_session_data)
-
-        # Build daily data from snapshots (sum across sessions per date)
-        season_start_date = ctx.season_start.date() if isinstance(ctx.season_start, datetime) else ctx.season_start
-        daily_data = self._snapshots_to_daily(
-            session_date_data, session_date_cancelled, season_start_date, ctx.season_end
-        )
-
-        # Build per-session daily for hybrid merging
-        per_session_daily = self._snapshots_to_daily_per_session(
-            session_date_data, session_date_cancelled, season_start_date, ctx.season_end
-        )
-
-        # cancelled_to_date: each session's latest in-window cancelled count, summed
-        # (the same value the curve ends on, carrying forward a session's last snapshot)
-        cancelled_to_date = sum(points[-1].cancelled for points in per_session_daily.values() if points)
-
-        combined = VelocityCurve(
-            year=ctx.year,
-            session_cm_id=session_cm_id,
-            session_name=None,
-            gender=None,
-            weekly=combined_data,
-            daily=daily_data,
-        )
-
-        by_session = self._build_session_curves(ctx.year, sessions, per_session_data)
-
-        return _CurveResult(
-            combined=combined,
-            by_session=by_session,
-            cancelled_to_date=cancelled_to_date,
-            by_session_daily=per_session_daily,
-        )
-
-    def _aggregate_snapshots_to_weekly(
-        self,
-        date_data: dict[str, dict[str, int]],
-        cancelled_data: dict[str, int],
-        ctx: SeasonContext,
-    ) -> list[WeeklyDataPoint]:
-        """Aggregate snapshot data to weekly points (priority_reg_date bucketing, last snapshot per week wins).
-
-        Filters out data before season_start or on/after season_end (exclusive).
-        """
-        # Bucket by 7-day periods anchored to season_start (= priority_reg_date)
-        weekly_data: dict[str, dict[str, int]] = {}
-        weekly_cancelled: dict[str, int] = {}
-
-        for date_str, counts in sorted(date_data.items()):
-            dt = datetime.strptime(parse_date_only(date_str), "%Y-%m-%d")
-            if dt.date() < ctx.season_start.date():
-                continue
-            if dt.date() >= ctx.season_end.date():
-                continue
-            bucket = _week_start(dt, ctx.season_start)
-            bucket_key = bucket.strftime("%Y-%m-%d")
-            # Last snapshot of the week wins (data is sorted by date)
-            weekly_data[bucket_key] = counts
-            weekly_cancelled[bucket_key] = cancelled_data.get(date_str, 0)
-
-        # Build weekly data points with deltas
-        points: list[WeeklyDataPoint] = []
-        prev_enrolled = 0
-        prev_gross = 0
-        prev_cancelled = 0
-
-        for bucket_key in sorted(weekly_data.keys()):
-            counts = weekly_data[bucket_key]
-            enrolled = counts["enrolled"]
-            delta = enrolled - prev_enrolled
-            cancelled = weekly_cancelled.get(bucket_key, 0)
-            gross = enrolled + cancelled
-
-            bucket_dt = datetime.strptime(bucket_key, "%Y-%m-%d")
-            wn = _week_number(bucket_dt, ctx.season_start)
-            week_end_date = bucket_dt + timedelta(days=6)
-            is_partial, days_in_week = _partial_week_info(bucket_key, today=ctx.today)
-            points.append(
-                WeeklyDataPoint(
-                    week_start=bucket_key,
-                    week_end=week_end_date.strftime("%Y-%m-%d"),
-                    week_label=_week_label(bucket_dt, ctx.season_start),
-                    week_number=wn,
-                    enrolled=enrolled,
-                    delta=delta,
-                    data_source="snapshot",
-                    gross_enrolled=gross,
-                    weekly_new=gross - prev_gross,
-                    weekly_cancelled=cancelled - prev_cancelled,
-                    is_partial=is_partial,
-                    days_in_week=days_in_week,
-                )
-            )
-            prev_enrolled = enrolled
-            prev_gross = gross
-            prev_cancelled = cancelled
-
-        return points
-
-    @staticmethod
-    def _snapshots_to_daily(
-        session_date_data: dict[int, dict[str, dict[str, int]]],
-        session_date_cancelled: dict[int, dict[str, int]],
-        season_start: date,
-        season_end: datetime,
-    ) -> list[DailyDataPoint]:
-        """Convert deduplicated snapshot data to daily data points.
-
-        Sums enrolled/cancelled across all sessions per date, sorted chronologically.
-        Only includes dates within [season_start, season_end).
-        """
-        # Sum across sessions per date
-        combined_dates: dict[str, dict[str, int]] = defaultdict(lambda: {"enrolled": 0, "cancelled": 0})
-        for sid, date_data in session_date_data.items():
-            for date_str, counts in date_data.items():
-                dt = datetime.strptime(parse_date_only(date_str), "%Y-%m-%d")
-                if dt.date() < season_start:
-                    continue
-                if dt.date() >= season_end.date():
-                    continue
-                combined_dates[date_str]["enrolled"] += counts.get("enrolled", 0)
-            # Add cancelled data
-            for date_str, canc in session_date_cancelled.get(sid, {}).items():
-                dt = datetime.strptime(parse_date_only(date_str), "%Y-%m-%d")
-                if dt.date() < season_start:
-                    continue
-                if dt.date() >= season_end.date():
-                    continue
-                combined_dates[date_str]["cancelled"] += canc
-
-        if not combined_dates:
-            return []
-
-        # Build daily points
-        result: list[DailyDataPoint] = []
-        prev_cancelled = 0
-        prev_gross = 0
-
-        for date_str in sorted(combined_dates.keys()):
-            data = combined_dates[date_str]
-            enrolled = data["enrolled"]
-            cancelled = data["cancelled"]
-            gross = enrolled + cancelled
-            day_offset = (datetime.strptime(date_str, "%Y-%m-%d").date() - season_start).days
-
-            daily_new = gross - prev_gross
-            daily_cancelled = cancelled - prev_cancelled
-
-            result.append(
-                DailyDataPoint(
-                    date=date_str,
-                    day_offset=day_offset,
-                    gross_enrolled=gross,
-                    enrolled=enrolled,
-                    cancelled=cancelled,
-                    daily_new=max(daily_new, 0),
-                    daily_cancelled=max(daily_cancelled, 0),
-                    data_source="snapshot",
-                )
-            )
-            prev_cancelled = cancelled
-            prev_gross = gross
-
-        return result
-
-    @staticmethod
-    def _snapshots_to_daily_per_session(
-        session_date_data: dict[int, dict[str, dict[str, int]]],
-        session_date_cancelled: dict[int, dict[str, int]],
-        season_start: date,
-        season_end: datetime,
-    ) -> dict[int, list[DailyDataPoint]]:
-        """Build per-session daily data points from snapshot data.
-
-        Like _snapshots_to_daily but returns a dict keyed by session ID instead of
-        aggregating across sessions. Used for per-session hybrid daily merging.
-        """
-        result: dict[int, list[DailyDataPoint]] = {}
-
-        for sid, date_data in session_date_data.items():
-            session_dates: dict[str, dict[str, int]] = {}
-            for date_str, counts in date_data.items():
-                dt = datetime.strptime(parse_date_only(date_str), "%Y-%m-%d")
-                if dt.date() < season_start or dt.date() >= season_end.date():
-                    continue
-                clean_date = dt.strftime("%Y-%m-%d")
-                session_dates[clean_date] = {
-                    "enrolled": counts.get("enrolled", 0),
-                    "cancelled": session_date_cancelled.get(sid, {}).get(date_str, 0),
-                }
-
-            if not session_dates:
-                continue
-
-            points: list[DailyDataPoint] = []
-            prev_gross = 0
-            prev_cancelled = 0
-
-            for ds in sorted(session_dates.keys()):
-                data = session_dates[ds]
-                enrolled = data["enrolled"]
-                cancelled = data["cancelled"]
-                gross = enrolled + cancelled
-                day_offset = (datetime.strptime(ds, "%Y-%m-%d").date() - season_start).days
-                daily_new = gross - prev_gross
-                daily_cancelled = cancelled - prev_cancelled
-
-                points.append(
-                    DailyDataPoint(
-                        date=ds,
-                        day_offset=day_offset,
-                        gross_enrolled=gross,
-                        enrolled=enrolled,
-                        cancelled=cancelled,
-                        daily_new=max(daily_new, 0),
-                        daily_cancelled=max(daily_cancelled, 0),
-                        data_source="snapshot",
-                    )
-                )
-                prev_gross = gross
-                prev_cancelled = cancelled
-
-            result[sid] = points
-
-        return result
-
-    def _combine_weekly_curves(self, per_session_data: dict[int, list[WeeklyDataPoint]]) -> list[WeeklyDataPoint]:
-        """Combine per-session weekly curves into a single combined curve.
-
-        For sparse curves (sessions with data only in some weeks), carries
-        forward the last known cumulative values for gap weeks. This prevents
-        combined totals from dropping when a session has no new activity.
-        """
-        # Collect all week keys across all sessions
-        all_weeks: set[str] = set()
-        session_point_map: dict[int, dict[str, WeeklyDataPoint]] = {}
-        for sid, data in per_session_data.items():
-            point_map: dict[str, WeeklyDataPoint] = {}
-            for point in data:
-                all_weeks.add(point.week_start)
-                point_map[point.week_start] = point
-            session_point_map[sid] = point_map
-
-        sorted_weeks = sorted(all_weeks)
-        if not sorted_weeks:
-            return []
-
-        # Aggregate with carry-forward per session
-        week_totals: dict[str, dict[str, int]] = {}
-        week_labels: dict[str, str] = {}
-        week_ends: dict[str, str] = {}
-        data_sources: dict[str, str] = {}
-        week_numbers: dict[str, int] = {}
-        week_partial: dict[str, bool] = {}
-        week_days: dict[str, int] = {}
-
-        for week_key in sorted_weeks:
-            totals = {"enrolled": 0, "gross_enrolled": 0, "weekly_new": 0, "weekly_cancelled": 0}
-
-            for sid, point_map in session_point_map.items():
-                if week_key in point_map:
-                    # Session has data for this week — use actual values
-                    point = point_map[week_key]
-                    totals["enrolled"] += point.enrolled
-                    totals["gross_enrolled"] += point.gross_enrolled
-                    totals["weekly_new"] += point.weekly_new
-                    totals["weekly_cancelled"] += point.weekly_cancelled
-                    week_labels[week_key] = point.week_label
-                    week_ends[week_key] = point.week_end
-                    data_sources[week_key] = point.data_source
-                    week_numbers[week_key] = point.week_number
-                    if point.is_partial:
-                        week_partial[week_key] = True
-                        week_days[week_key] = point.days_in_week
-                else:
-                    # Session has no data — carry forward cumulative values if session has started
-                    last_point = self._find_last_point_before(point_map, week_key, sorted_weeks)
-                    if last_point is not None:
-                        totals["enrolled"] += last_point.enrolled
-                        totals["gross_enrolled"] += last_point.gross_enrolled
-                        # weekly_new and weekly_cancelled are 0 for carried-forward weeks
-
-            week_totals[week_key] = totals
-
-        # Build combined points with deltas
-        points: list[WeeklyDataPoint] = []
-        prev_enrolled = 0
-
-        for week_key in sorted_weeks:
-            totals = week_totals[week_key]
-            enrolled = totals["enrolled"]
-            delta = enrolled - prev_enrolled
-
-            # Compute week_end from week_start if not available from a child point
-            we = week_ends.get(week_key)
-            if not we:
-                ws_dt = datetime.strptime(week_key, "%Y-%m-%d")
-                we = (ws_dt + timedelta(days=6)).strftime("%Y-%m-%d")
-
-            points.append(
-                WeeklyDataPoint(
-                    week_start=week_key,
-                    week_end=we,
-                    week_label=week_labels.get(week_key, week_key),
-                    week_number=week_numbers.get(week_key, 1),
-                    enrolled=enrolled,
-                    delta=delta,
-                    data_source=data_sources.get(week_key, "snapshot"),
-                    gross_enrolled=totals["gross_enrolled"],
-                    weekly_new=totals["weekly_new"],
-                    weekly_cancelled=totals["weekly_cancelled"],
-                    is_partial=week_partial.get(week_key, False),
-                    days_in_week=week_days.get(week_key, 7),
-                )
-            )
-            prev_enrolled = enrolled
-
-        return points
-
-    @staticmethod
-    def _find_last_point_before(
-        point_map: dict[str, WeeklyDataPoint], week_key: str, sorted_weeks: list[str]
-    ) -> WeeklyDataPoint | None:
-        """Find the most recent data point for a session before the given week."""
-        for prev_week in reversed(sorted_weeks):
-            if prev_week >= week_key:
-                continue
-            if prev_week in point_map:
-                return point_map[prev_week]
-        return None
-
-    async def _curves_from_reconstruction(
-        self,
-        ctx: SeasonContext,
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-    ) -> _CurveResult:
-        """Build curves by reconstructing from attendee records.
-
-        Uses effective_date (original registration) for enrollment events and
-        enrollment_date (PostDate = status change date) for cancellation events.
-        Only enrolled (2), cancelled (32), and withdrawn (256) statuses contribute.
-        """
-        attendees = people_once(
-            await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id), ag_parent_map
-        )
-
-        if not attendees:
-            empty_combined = VelocityCurve(year=ctx.year, session_cm_id=None, gender=None, weekly=[])
-            return _CurveResult(combined=empty_combined, by_session=[], cancelled_to_date=0)
-
-        season_start_date, end_date, is_current_season, has_week0 = await self._reconstruction_window(ctx)
-
-        daily_data, per_session_daily = reconstruct_daily_multi(
-            attendees=attendees,
-            season_start=season_start_date,
-            sessions=sessions,
-            end_date=end_date,
-            ag_parent_map=ag_parent_map,
-            session_cm_id=session_cm_id,
-            session_ids=None,
-            week0=has_week0,
-        )
-
-        # Derive weekly from daily for both combined and per-session curves
-        combined_weekly = rollup_daily_to_weekly(daily_data, season_start_date, is_current_year=is_current_season)
-        per_session_weekly: dict[int, list[WeeklyDataPoint]] = {
-            sid: rollup_daily_to_weekly(pts, season_start_date, is_current_year=is_current_season)
-            for sid, pts in per_session_daily.items()
-        }
-
-        combined = VelocityCurve(
-            year=ctx.year,
-            session_cm_id=session_cm_id,
-            gender=None,
-            weekly=combined_weekly,
-            daily=daily_data,
-        )
-
-        by_session = self._build_session_curves(ctx.year, sessions, per_session_weekly)
-        cancelled_to_date = daily_data[-1].cancelled if daily_data else 0
-
-        return _CurveResult(
-            combined=combined,
-            by_session=by_session,
-            cancelled_to_date=cancelled_to_date,
-            by_session_daily=per_session_daily,
-        )
-
-    async def _reconstruction_window(self, ctx: SeasonContext) -> tuple[date, date, bool, bool]:
-        """(season start, last day rebuilt, whether the season is live, whether anyone registered before the start)."""
-        season_start_date = ctx.season_start.date() if isinstance(ctx.season_start, datetime) else ctx.season_start
-        season_end_date = ctx.season_end.date() if isinstance(ctx.season_end, datetime) else ctx.season_end
-        is_current_season = season_start_date <= ctx.today < season_end_date
-        end_date = ctx.today if is_current_season else season_end_date - timedelta(days=1)
-        has_week0 = await self.repo.has_pre_anchor_enrollments(ctx.year, season_start_date.strftime("%Y-%m-%d"))
-        return season_start_date, end_date, is_current_season, has_week0
-
-    async def _build_identity_curves(
-        self,
-        ctx: SeasonContext,
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-        *,
-        snapshots: list[Any] | None = None,
-    ) -> tuple[list[VelocityCurve], list[SessionGenderBreakdown], int]:
-        """The gender identity split (#2898 answer #78): one curve per identity group with any campers, in the fixed
-        group order (#75 a), the per-session breakdown, and how many campers it counted by the Gender field
-        (ruling 58). Rebuilt from attendee records the way the pure-reconstruction path is (and Today's Pace prior)."""
-        if snapshots is None:
-            snapshots = await self.repo.fetch_enrollment_snapshots(ctx.year)
-        # The total beside these lines is rebuilt session by session on the hybrid path (_build_curves)
-        hybrid_total = bool(snapshots) and not self._snapshots_cover_scope(
-            snapshots, sessions, ag_parent_map, session_cm_id, ctx.season_start
-        )
-
-        attendees = people_once(
-            await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id, expand_person=True),
-            ag_parent_map,
-        )
-        totals: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-        fallback_pids: set[int] = set()
-        for att in attendees:
-            session = get_session_from_expand(att)
-            status_id = getattr(att, "status_id", 0) or 0
-            if not session or status_id not in ENROLLMENT_STATUSES or not get_enrollment_date(att):
-                continue
-            raw_sid = int(session.cm_id)
-            sid = ag_parent_map.get(raw_sid, raw_sid)
-            if sid not in sessions or (session_cm_id is not None and sid != session_cm_id):
-                continue
-            person = get_person_from_expand(att)
-            if status_id == 2:
-                totals[sid][_identity_group_of(att)] += 1
-            if person and counted_by_binary_field(person):
-                fallback_pids.add(int(getattr(att, "person_id", 0) or 0))
-
-        season_start_date, end_date, is_current_season, has_week0 = await self._reconstruction_window(ctx)
-        # One pass for every group, so the pre-season week squeezes the same way as the total's and the lines add up
-        by_group_daily = reconstruct_daily_by_group(
-            attendees=attendees,
-            group_of=_identity_group_of,
-            season_start=season_start_date,
-            sessions=sessions,
-            end_date=end_date,
-            ag_parent_map=ag_parent_map,
-            session_cm_id=session_cm_id,
-            week0=has_week0,
-            squeeze_per_session=hybrid_total,
-        )
-        curves: list[VelocityCurve] = []
-        for group in IDENTITY_GROUPS:
-            daily = by_group_daily.get(group)
-            if not daily:
-                continue
-            weekly = rollup_daily_to_weekly(daily, season_start_date, is_current_year=is_current_season)
-            curves.append(
-                VelocityCurve(year=ctx.year, session_cm_id=session_cm_id, gender=group, weekly=weekly, daily=daily)
-            )
-        breakdown = self._build_gender_breakdown(sessions, {sid: dict(t) for sid, t in totals.items()}, identity=True)
-        return curves, breakdown, len(fallback_pids)
-
-    async def _gender_data_from_reconstruction(
-        self,
-        ctx: SeasonContext,
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-    ) -> tuple[dict[str, dict[int, list[WeeklyDataPoint]]], dict[int, dict[str, int]]]:
-        """Extract per-gender per-session weekly data by reconstructing from attendees.
-
-        Returns (gender_per_session, session_gender_totals) — same shape as
-        _gender_data_from_snapshots for hybrid merging.
-        """
-        attendees = people_once(
-            await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id, expand_person=True),
-            ag_parent_map,
-        )
-
-        gender_per_session: dict[str, dict[int, list[WeeklyDataPoint]]] = {"M": {}, "F": {}}
-        session_gender_totals: dict[int, dict[str, int]] = defaultdict(lambda: {"M": 0, "F": 0})
-
-        if not attendees:
-            return gender_per_session, dict(session_gender_totals)
-
-        # Group enrollments by gender -> session -> date
-        gender_session_daily: dict[str, dict[int, dict[str, int]]] = defaultdict(
-            lambda: defaultdict(lambda: defaultdict(int))
-        )
-
-        for att in attendees:
-            session = get_session_from_expand(att)
-            if not session:
-                continue
-
-            status_id = getattr(att, "status_id", 0) or 0
-            if status_id not in ENROLLMENT_STATUSES:
-                continue
-
-            raw_sid = int(session.cm_id)
-            effective_sid = ag_parent_map.get(raw_sid, raw_sid)
-
-            person = get_person_from_expand(att)
-            gender = extract_gender(person) if person else "Unknown"
-            if gender not in ("M", "F"):
-                continue
-
-            enroll_date_str = get_enrollment_date(att)
-            if not enroll_date_str:
-                continue
-            dt = datetime.strptime(enroll_date_str, "%Y-%m-%d")
-            if dt.date() >= ctx.season_end.date():
-                continue
-            date_key = dt.strftime("%Y-%m-%d")
-            gender_session_daily[gender][effective_sid][date_key] += 1
-            # Only count currently enrolled for totals (match snapshot behavior)
-            if status_id == 2:
-                session_gender_totals[effective_sid][gender] += 1
-
-        # Filter out sessions not in the sessions dict
-        for gender in ("M", "F"):
-            gender_session_daily[gender] = {
-                sid: w for sid, w in gender_session_daily.get(gender, {}).items() if sid in sessions
-            }
-        session_gender_totals = {sid: t for sid, t in session_gender_totals.items() if sid in sessions}
-
-        # Build per-session weekly data per gender
-        for gender in ("M", "F"):
-            session_daily = gender_session_daily.get(gender, {})
-            if session_cm_id is not None:
-                session_daily = {sid: dates for sid, dates in session_daily.items() if sid == session_cm_id}
-
-            gender_per_session[gender] = {
-                sid: _daily_counts_to_weekly_points(daily, ctx.season_start, today=ctx.today)
-                for sid, daily in session_daily.items()
-            }
-
-        return gender_per_session, dict(session_gender_totals)
-
-    @staticmethod
-    def _daily_for_gender(combined_daily: list[DailyDataPoint], gender: str) -> list[DailyDataPoint]:
-        """Derive gender-specific daily data from the combined daily curve."""
-        if not combined_daily:
-            return []
-        # Check if combined daily has gender data
-        first_with_gender = next((d for d in combined_daily if d.enrolled_boys is not None), None)
-        if first_with_gender is None:
-            return []
-
-        result: list[DailyDataPoint] = []
-        for d in combined_daily:
-            if gender == "M":
-                result.append(
-                    DailyDataPoint(
-                        date=d.date,
-                        day_offset=d.day_offset,
-                        gross_enrolled=d.gross_enrolled_boys or 0,
-                        enrolled=d.enrolled_boys or 0,
-                        cancelled=(d.gross_enrolled_boys or 0) - (d.enrolled_boys or 0),
-                        daily_new=d.daily_new_boys or 0,
-                        daily_cancelled=d.daily_cancelled_boys or 0,
-                        data_source=d.data_source,
-                    )
-                )
-            else:
-                result.append(
-                    DailyDataPoint(
-                        date=d.date,
-                        day_offset=d.day_offset,
-                        gross_enrolled=d.gross_enrolled_girls or 0,
-                        enrolled=d.enrolled_girls or 0,
-                        cancelled=(d.gross_enrolled_girls or 0) - (d.enrolled_girls or 0),
-                        daily_new=d.daily_new_girls or 0,
-                        daily_cancelled=d.daily_cancelled_girls or 0,
-                        data_source=d.data_source,
-                    )
-                )
-        return result
-
-    def _assemble_gender_curves(
-        self,
-        year: int,
-        session_cm_id: int | None,
-        sessions: dict[int, Any],
-        gender_per_session: dict[str, dict[int, list[WeeklyDataPoint]]],
-        session_gender_totals: dict[int, dict[str, int]],
-        combined_daily: list[DailyDataPoint] | None = None,
-    ) -> tuple[list[VelocityCurve], list[SessionGenderBreakdown]]:
-        """Assemble final gender curves and breakdown from intermediate per-session data."""
-        curves: list[VelocityCurve] = []
-        for gender in ("M", "F"):
-            combined = self._combine_weekly_curves(gender_per_session.get(gender, {}))
-            daily = self._daily_for_gender(combined_daily or [], gender)
-            curves.append(
-                VelocityCurve(
-                    year=year,
-                    session_cm_id=session_cm_id,
-                    gender=gender,
-                    weekly=combined,
-                    daily=daily,
-                )
-            )
-        breakdown = self._build_gender_breakdown(sessions, session_gender_totals)
-        return curves, breakdown
-
-    async def _build_gender_curves(
-        self,
-        ctx: SeasonContext,
-        sessions: dict[int, Any],
-        ag_parent_map: dict[int, int],
-        session_cm_id: int | None,
-        combined_daily: list[DailyDataPoint] | None = None,
-        snapshots: list[Any] | None = None,
-    ) -> tuple[list[VelocityCurve], list[SessionGenderBreakdown]]:
-        """Build gender-split velocity curves with hybrid snapshot/reconstruction support.
-
-        Three-way dispatch matching _build_curves:
-        1. No gender data in snapshots → pure reconstruction
-        2. Snapshots cover full season → pure snapshot fast path
-        3. Snapshots start mid-season → hybrid (reconstruction pre-snapshot + snapshots post)
-        """
-        if snapshots is None:
-            snapshots = await self.repo.fetch_enrollment_snapshots(ctx.year)
-
-        if not snapshots or not self._snapshots_have_gender_data(snapshots):
-            # No gender data → pure reconstruction
-            gps, totals = await self._gender_data_from_reconstruction(ctx, sessions, ag_parent_map, session_cm_id)
-            return self._assemble_gender_curves(
-                ctx.year, session_cm_id, sessions, gps, totals, combined_daily=combined_daily
-            )
-
-        snap_gps, snap_totals = self._gender_data_from_snapshots(ctx, snapshots, sessions, ag_parent_map, session_cm_id)
-
-        # Pure snapshot path only when every in-scope session is covered from the start
-        if self._snapshots_cover_scope(snapshots, sessions, ag_parent_map, session_cm_id, ctx.season_start):
-            return self._assemble_gender_curves(
-                ctx.year, session_cm_id, sessions, snap_gps, snap_totals, combined_daily=combined_daily
-            )
-
-        # Hybrid: reconstruction pre-snapshot + snapshots post
-        recon_gps, _recon_totals = await self._gender_data_from_reconstruction(
-            ctx, sessions, ag_parent_map, session_cm_id
-        )
-
-        merged_gps: dict[str, dict[int, list[WeeklyDataPoint]]] = {}
-        for gender in ("M", "F"):
-            merged_gps[gender] = self._merge_hybrid_curves(
-                recon_gps.get(gender, {}), snap_gps.get(gender, {}), ctx.season_start
-            )
-
-        # Use snapshot totals for breakdown (latest actual counts)
-        return self._assemble_gender_curves(
-            ctx.year, session_cm_id, sessions, merged_gps, snap_totals, combined_daily=combined_daily
-        )
 
     async def _read_cancellations(
         self, ctx: SeasonContext, sessions: dict[int, Any], row_of: dict[int, int], *, expand_person: bool
@@ -2177,9 +1116,7 @@ class VelocityService:
     ) -> _CurveResult:
         """The season's cancellations to date (in each point's ``enrolled``), in total and for each row."""
         if read is None:
-            return _CurveResult(
-                combined=VelocityCurve(year=ctx.year, session_cm_id=None, gender=None, weekly=[]), by_session=[]
-            )
+            return _no_curves(ctx.year)
         season_start = ctx.season_start.date()
         daily = _cumulative_cancellations((c.day for c in read.cancelled), season_start, read.last_day)
         by_row = {
@@ -2194,6 +1131,7 @@ class VelocityService:
                 ctx.year, sessions, {row: _cancellations_by_week(points, ctx) for row, points in by_row.items()}
             ),
             cancelled_to_date=daily[-1].enrolled,
+            combined_daily=daily,
             by_session_daily=by_row,
         )
 
@@ -2241,18 +1179,18 @@ class VelocityService:
         self,
         prior_year: int,
         prior_result: _CurveResult,
-        current_max_wn: int | None,
-        current_day_offset: int | None = None,
-        metric: str = "enrollment",
-        phase_offsets: tuple[int, ...] = (0,),
+        current_day_offset: int | None,
+        *,
+        metric: str,
+        length_not_run: bool = False,
     ) -> PriorYearCancelledSummary:
         """Build cancelled summary for a prior year.
 
-        Cancellation metric: a year whose curve is empty has no records to count, so both
-        counts are None, never a zero.
+        Cancellation metric, or a session length the year ran none of: a year whose curve is empty has no records to
+        count, so both counts are None, never a zero.
         """
         combined = prior_result.combined
-        if metric == "cancellation" and not combined.daily and not combined.weekly:
+        if (metric == "cancellation" or length_not_run) and not combined.daily and not combined.weekly:
             return PriorYearCancelledSummary(
                 year=prior_year,
                 cancelled_at_current_week=None,
@@ -2260,69 +1198,98 @@ class VelocityService:
                 has_cancellation_data=False,
             )
 
-        # Decision 45: the prior year's priority day spans two dates (next-day batch dating), for enrollments only.
-        prior_offset = None if current_day_offset is None else same_point_offset(current_day_offset, phase_offsets)
-        cancelled_at_current_week = _value_at_day_offset(combined.daily, prior_offset, attrgetter("cancelled"))
-        if cancelled_at_current_week is None and current_max_wn is not None and combined.weekly:
-            # Enrollment curves: cumulative cancelled = gross registered - net enrolled.
-            cancelled_at_current_week = _value_at_week(
-                combined.weekly, current_max_wn, read=lambda p: p.gross_enrolled - p.enrolled
-            )
-
         return PriorYearCancelledSummary(
             year=prior_year,
-            cancelled_at_current_week=cancelled_at_current_week,
+            cancelled_at_current_week=_value_at_day_offset(
+                prior_result.combined_daily, current_day_offset, attrgetter("cancelled")
+            ),
             cancelled_final=prior_result.cancelled_to_date,
         )
 
+    @staticmethod
     def _build_prior_session_summaries(
-        self,
         prior_year: int,
         prior_result: _CurveResult,
-        current_max_wn: int | None,
-        current_day_offset: int | None = None,
-        current_by_prior_sid: dict[int, set[int]] | None = None,
-        phase_offsets: tuple[int, ...] = (0,),
+        current_day_offset: int | None,
+        current_by_prior_row: dict[int, set[int]],
+        added_to: dict[int, int],
+        prior_sessions: dict[int, Any],
+        *,
+        metric: str,
+        counted_once: _CurveResult | None = None,
     ) -> list[PriorYearSessionSummary]:
-        """Build per-session summaries for a prior year.
+        """What each session compares with in a prior year: its match's figures, plus those of every session added to it
+        (``added_to``: that session's row -> the match's). A session nothing continues keeps a summary of its own.
 
-        ``enrolled_at_current_week`` is read on the same registration day as the current
-        year's latest point from the session's daily curve (the cancellation curve keeps
-        its cumulative cancelled in ``enrolled`` too); a session with no daily curve
-        falls back to the week lookup.
+        Each session is read on the same registration day as the current year's latest point (the cancellation
+        curve keeps its cumulative cancelled in ``enrolled``). The figures add up as places, as Today's rows do.
+        ``counted_once`` holds each split's or merge's row with the sessions added to it, every camper once: a last part
+        then takes off the campers the others count twice.
         """
+        applicants = metric != "cancellation"
+
+        def name_of(row: int) -> str:
+            return str(getattr(prior_sessions.get(row), "name", None) or f"Session {row}")
+
+        def figures_of(result: _CurveResult) -> dict[int, dict[str, Any]]:
+            figures: dict[int, dict[str, Any]] = {}
+            for curve in result.by_session:
+                row = curve.session_cm_id
+                if row is None or not curve.weekly:
+                    continue
+                daily = result.by_session_daily.get(row, [])
+                last = curve.weekly[-1]
+                figures[row] = {
+                    "enrolled_at_current_week": _value_at_day_offset(daily, current_day_offset, attrgetter("enrolled")),
+                    "final_enrolled": last.enrolled,
+                    "applications_at_current_week": _value_at_day_offset(
+                        daily, current_day_offset, attrgetter("gross_enrolled")
+                    )
+                    if applicants
+                    else None,
+                    "final_applications": last.gross_enrolled if applicants else None,
+                }
+            return figures
+
+        own = {
+            row: PriorSessionPart(name=name_of(row), folded=row in added_to, **figures)
+            for row, figures in figures_of(prior_result).items()
+        }
+        added: dict[int, list[PriorSessionPart]] = defaultdict(list)
+        for row, part in own.items():
+            if row in added_to and any(getattr(part, figure) for figure in _SESSION_FIGURES):
+                added[added_to[row]].append(part)
+        once = figures_of(counted_once) if counted_once else {}
+
         summaries: list[PriorYearSessionSummary] = []
-        current_by_prior_sid = current_by_prior_sid or {}
-
-        for curve in prior_result.by_session:
-            if not curve.weekly:
-                continue
-
-            final_enrolled = curve.weekly[-1].enrolled
-
-            sid = curve.session_cm_id
-            # Decision 45: the prior year's priority day spans two dates (next-day batch dating), for enrollments only.
-            prior_offset = None if current_day_offset is None else same_point_offset(current_day_offset, phase_offsets)
-            enrolled_at_current_week = _value_at_day_offset(
-                prior_result.by_session_daily.get(sid, []) if sid is not None else [],
-                prior_offset,
-                attrgetter("enrolled"),
+        for row in sorted({*own, *added} - set(added_to)):
+            parts = added.get(row, [])
+            # A session nobody joined has no line of its own, yet what ran inside it still counts for it
+            nobody = (
+                {figure: None if getattr(parts[0], figure) is None else 0 for figure in _SESSION_FIGURES}
+                if parts
+                else {}
             )
-            if enrolled_at_current_week is None and current_max_wn is not None:
-                enrolled_at_current_week = _value_at_week(curve.weekly, current_max_wn)
-
+            match = own.get(row) or PriorSessionPart(name=name_of(row), folded=False, **nobody)
+            made_of = [match, *parts] if parts else []
+            total = {figure: _sum_known(getattr(p, figure) for p in (match, *parts)) for figure in _SESSION_FIGURES}
+            if parts and row in once:
+                # Never above zero: someone between two of the sessions that day is in no part, and in the row
+                repeats = {f: None if n is None else min(once[row][f] - n, 0) for f, n in total.items()}
+                if any(repeats.values()):
+                    made_of.append(PriorSessionPart(name=REPEATS_NAME, folded=False, **repeats))
+                total = once[row]
             summaries.append(
                 PriorYearSessionSummary(
                     year=prior_year,
-                    session_name=curve.session_name,
-                    session_cm_id=sid,
+                    session_name=match.name,
+                    session_cm_id=row,
                     # The field names one current row (a program run in parts is one row, `lineage_row_map`).
-                    current_session_cm_id=min(current_by_prior_sid[sid]) if sid in current_by_prior_sid else None,
-                    enrolled_at_current_week=enrolled_at_current_week,
-                    final_enrolled=final_enrolled,
+                    current_session_cm_id=min(current_by_prior_row[row]) if row in current_by_prior_row else None,
+                    parts=made_of,
+                    **total,
                 )
             )
-
         return summaries
 
     def _build_phase_markers(self, reg_dates: dict[str, str], season_start: datetime) -> list[PhaseMarker]:

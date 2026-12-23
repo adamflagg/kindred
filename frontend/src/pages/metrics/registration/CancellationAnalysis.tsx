@@ -59,7 +59,6 @@ import { formatCount, formatPercent, formatSignedCount } from '../../../utils/nu
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
 import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'
 import { samePointUnavailable } from './overviewCompareBasis'
-import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { TrackBar } from '../../../kit/charts/Bars'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
@@ -188,19 +187,12 @@ export default function CancellationAnalysis() {
 
   // PM-8 A: the compare year is read at the same registration day while this season is live, at its
   // final after (Overview's grammar). The status figures the history can't rebuild come back null and
-  // show no comparison; on the priority date itself the card deltas wait a day (ruling 9).
+  // show no comparison.
   const compareBasis = describeCancellationsCompareBasis(
     compareYear,
     compData,
     pageNotes.length + 1
   )
-  const pending = compareBasis?.pending ?? false
-  const vsCompare = (value: number | null | undefined) =>
-    pending || value == null ? undefined : value
-  const pendingTrend = pending
-    ? { trend: 'neutral' as const, trendValue: PRIORITY_DAY_PENDING }
-    : {}
-  const comparedTrend = (value: number | null | undefined) => (value == null ? {} : pendingTrend)
 
   const { setFilter, DrilldownModal } = useDrilldown({
     year: currentYear,
@@ -296,8 +288,7 @@ export default function CancellationAnalysis() {
                 note={1}
                 value={data.total_cancelled}
                 className="border-red-200 dark:border-red-800"
-                compareValue={vsCompare(compData?.total_cancelled)}
-                {...comparedTrend(compData?.total_cancelled)}
+                compareValue={compData?.total_cancelled ?? undefined}
                 compareYear={compareYear ?? undefined}
                 sentiment="inverse"
                 onClick={() =>
@@ -317,8 +308,7 @@ export default function CancellationAnalysis() {
                     ? 'border-red-300 bg-red-50/50 dark:border-red-800 dark:bg-red-950/30'
                     : ''
                 }
-                compareValue={vsCompare(compData?.was_enrolled)}
-                {...comparedTrend(compData?.was_enrolled)}
+                compareValue={compData?.was_enrolled ?? undefined}
                 compareYear={compareYear ?? undefined}
                 sentiment="inverse"
                 onClick={() =>
@@ -334,8 +324,7 @@ export default function CancellationAnalysis() {
                 title="Was Waitlisted"
                 value={data.was_waitlisted ?? '\u2014'}
                 subtitle="Left the waitlist"
-                compareValue={vsCompare(compData?.was_waitlisted)}
-                {...comparedTrend(compData?.was_waitlisted)}
+                compareValue={compData?.was_waitlisted ?? undefined}
                 compareYear={compareYear ?? undefined}
                 sentiment="inverse"
                 onClick={() =>
@@ -352,8 +341,7 @@ export default function CancellationAnalysis() {
                   title="Was Applied"
                   value={data.was_applied ?? '\u2014'}
                   subtitle="Left after applying"
-                  compareValue={vsCompare(compData?.was_applied)}
-                  {...comparedTrend(compData?.was_applied)}
+                  compareValue={compData?.was_applied ?? undefined}
                   compareYear={compareYear ?? undefined}
                   sentiment="inverse"
                   onClick={() =>
@@ -371,8 +359,7 @@ export default function CancellationAnalysis() {
                   title="Other Prior"
                   value={data.other_prior_status ?? '\u2014'}
                   subtitle="Inquiry, incomplete, etc."
-                  compareValue={vsCompare(compData?.other_prior_status)}
-                  {...comparedTrend(compData?.other_prior_status)}
+                  compareValue={compData?.other_prior_status ?? undefined}
                   compareYear={compareYear ?? undefined}
                   sentiment="inverse"
                   onClick={() =>
@@ -389,8 +376,7 @@ export default function CancellationAnalysis() {
                 title="Has Other Sessions"
                 value={data.has_other_sessions}
                 subtitle="Still attending"
-                compareValue={vsCompare(compData?.has_other_sessions)}
-                {...comparedTrend(compData?.has_other_sessions)}
+                compareValue={compData?.has_other_sessions ?? undefined}
                 compareYear={compareYear ?? undefined}
                 onClick={() =>
                   setFilter({
@@ -409,8 +395,7 @@ export default function CancellationAnalysis() {
                     ? 'border-red-300 bg-red-50/50 dark:border-red-800 dark:bg-red-950/30'
                     : ''
                 }
-                compareValue={vsCompare(compData?.no_other_sessions)}
-                {...comparedTrend(compData?.no_other_sessions)}
+                compareValue={compData?.no_other_sessions ?? undefined}
                 compareYear={compareYear ?? undefined}
                 sentiment="inverse"
                 onClick={() =>
@@ -425,8 +410,7 @@ export default function CancellationAnalysis() {
                 title="Re-enrolled"
                 value={data.total_re_enrolled ?? '\u2014'}
                 subtitle="Recovery rate"
-                compareValue={vsCompare(compData?.total_re_enrolled)}
-                {...comparedTrend(compData?.total_re_enrolled)}
+                compareValue={compData?.total_re_enrolled ?? undefined}
                 compareYear={compareYear ?? undefined}
                 onClick={() =>
                   setFilter({

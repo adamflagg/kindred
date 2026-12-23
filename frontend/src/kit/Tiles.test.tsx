@@ -490,19 +490,8 @@ describe('TierHeroCard', () => {
     expect(screen.queryByText('42')).toBeNull()
   })
 
-  it('pending change uses the accent at 12px, delta change the caller ink', () => {
-    const { rerender } = render(
-      <TierHeroCard {...base} change={{ kind: 'pending', text: 'updates tomorrow' }} />
-    )
-    expect(screen.getByText('updates tomorrow').className).toBe(
-      'text-xs font-normal whitespace-nowrap text-blue-200'
-    )
-    rerender(
-      <TierHeroCard
-        {...base}
-        change={{ kind: 'delta', text: '+4 vs 2025', ink: 'text-forest-300' }}
-      />
-    )
+  it('draws the change in the caller ink', () => {
+    render(<TierHeroCard {...base} change={{ text: '+4 vs 2025', ink: 'text-forest-300' }} />)
     expect(screen.getByText('+4 vs 2025').className).toBe('text-sm font-medium text-forest-300')
   })
 

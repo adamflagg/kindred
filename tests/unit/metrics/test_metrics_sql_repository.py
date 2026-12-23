@@ -622,67 +622,6 @@ class TestFetchStatusHistoryStart:
         assert await repo.fetch_status_history_start(2030) is None
 
 
-class TestFetchSnapshotsStart:
-    """The first nightly snapshot of any year: before it, every Velocity point is rebuilt (K13)."""
-
-    @pytest.mark.asyncio
-    async def test_returns_earliest_snapshot_date_across_years(self, sql_db: sqlite3.Connection) -> None:
-        sql_db.execute(
-            "INSERT INTO enrollment_snapshots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            ("snap_old", 2024, 1000001, "2024-03-02 00:00:00.000Z", 1, 0, 0, 1, 0, 0, 0, 0, 0),
-        )
-        repo = _make_repo(sql_db)
-        assert await repo.fetch_snapshots_start() == "2024-03-02"
-
-    @pytest.mark.asyncio
-    async def test_none_when_no_snapshots(self, sql_db: sqlite3.Connection) -> None:
-        sql_db.execute("DELETE FROM enrollment_snapshots")
-        repo = _make_repo(sql_db)
-        assert await repo.fetch_snapshots_start() is None
-
-
-# ============================================================================
-# Test: fetch_enrollment_snapshots
-# ============================================================================
-
-
-class TestFetchEnrollmentSnapshots:
-    """Test fetching enrollment snapshot time series."""
-
-    @pytest.mark.asyncio
-    async def test_all_snapshots_for_year(self, sql_db: sqlite3.Connection) -> None:
-        """Returns all snapshots for a year, sorted by date."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_enrollment_snapshots(2025)
-        assert len(result) == 3
-        dates = [r.snapshot_datetime for r in result]
-        assert dates == sorted(dates)
-
-    @pytest.mark.asyncio
-    async def test_session_filter(self, sql_db: sqlite3.Connection) -> None:
-        """session_cm_id filter narrows to specific session."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_enrollment_snapshots(2025, session_cm_id=1000002)
-        assert len(result) == 1
-        assert result[0].session_cm_id == 1000002
-
-    @pytest.mark.asyncio
-    async def test_gender_count_fields(self, sql_db: sqlite3.Connection) -> None:
-        """Snapshot objects include all gender-split count fields."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_enrollment_snapshots(2025)
-        snap = result[0]
-        assert hasattr(snap, "enrolled_count")
-        assert hasattr(snap, "waitlisted_count")
-        assert hasattr(snap, "cancelled_count")
-        assert hasattr(snap, "enrolled_male_count")
-        assert hasattr(snap, "enrolled_female_count")
-        assert hasattr(snap, "waitlisted_male_count")
-        assert hasattr(snap, "waitlisted_female_count")
-        assert hasattr(snap, "cancelled_male_count")
-        assert hasattr(snap, "cancelled_female_count")
-
-
 # ============================================================================
 # Test: fetch_attendees_with_dates
 # ============================================================================
@@ -1188,8 +1127,6 @@ class TestVelocityIdentityOnTheSqlRepository:
         from api.services.velocity_service import VelocityService
 
         TestExpandedPersonKeepsRowsWithNoPersonsRecord._add_orphans(sql_db)
-        # No snapshots, so the total is rebuilt from the same attendee records (the snapshot gap is accepted)
-        sql_db.execute("DELETE FROM enrollment_snapshots")
         repo: Any = _make_repo(sql_db)  # the router passes either repository (_create_repository -> Any)
         service = VelocityService(repo)
 

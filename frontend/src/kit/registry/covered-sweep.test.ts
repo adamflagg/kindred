@@ -21,7 +21,6 @@ const DATE_LOOKS: Record<DateLook, true> = {
   usWeekdayYearMonthDay: true,
   usClock24: true,
   usClock24Seconds: true,
-  usClock: true,
   usWeekdayLongMonthDay: true,
   usMonthDayYear: true,
   usLongMonthDayYear: true,

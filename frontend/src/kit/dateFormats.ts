@@ -13,7 +13,6 @@ export type DateLook =
   | 'usWeekdayYearMonthDay'
   | 'usClock24'
   | 'usClock24Seconds'
-  | 'usClock'
   | 'usWeekdayLongMonthDay'
   | 'usMonthDayYear'
   | 'usLongMonthDayYear'
@@ -63,7 +62,6 @@ const DATE_LOOK: Record<DateLook, Spec> = {
     second: '2-digit',
     hour12: false,
   }),
-  usClock: intl('time', 'en-US', { hour: 'numeric', minute: '2-digit' }),
   usWeekdayLongMonthDay: intl('date', 'en-US', {
     weekday: 'long',
     month: 'short',
@@ -77,14 +75,9 @@ const DATE_LOOK: Record<DateLook, Spec> = {
 /**
  * The looks that still print in the browser's zone. Two print a plain calendar day, not a moment: their callers
  * build it at the browser's local midnight (chart weeks, the priority date), so camp time would move it a day in a
- * browser east of camp. `usClock` is Velocity's sync label alone, left as it was while another branch replaces
- * that code; drop it from here with it.
+ * browser east of camp.
  */
-const LOCAL_LOOKS: ReadonlySet<DateLook> = new Set([
-  'usMonthDay',
-  'usWeekdayLongMonthDay',
-  'usClock',
-])
+const LOCAL_LOOKS: ReadonlySet<DateLook> = new Set(['usMonthDay', 'usWeekdayLongMonthDay'])
 
 /** One captured date format, on West Coast time unless it is one of LOCAL_LOOKS. */
 export function formatDateLook(at: Date, look: DateLook): string {

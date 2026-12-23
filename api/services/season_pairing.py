@@ -11,7 +11,10 @@ A session's figure in an earlier season (``prior_figure_for_session``) is:
 A split (several sessions this year continue one) compares as one program on one part's row
 (``pair_split_sessions``), and a camper in two sessions a split or a merge links counts once on that row
 (``campers_once_per_row``). ``pair_season`` and ``read_season`` put these together for one earlier season: Today reads
-last season with them, Forecast the last two. Velocity's pace card reuses ``fold_embedded_sessions`` when asked (#97).
+last season with them, Forecast the last two. Velocity and Trends > Cancellations read their session rows from the same
+pairing.
+
+A session picked on a page reads the same sessions of an earlier season, as one count: ``picked_sessions_in``.
 
 With a session length instead (``compare_length``, and Forecast's length table), every session of that length counts
 under its own length, whatever its lineage: nothing is matched and nothing is added to another session.
@@ -498,6 +501,21 @@ def pair_season(
         year,
     )
     return SeasonPairing(matched, splits, fold_embedded_sessions(prior_sessions, matched_prior_ids(matched)))
+
+
+def picked_sessions_in(
+    pick: SessionPick, picked_season: Mapping[int, Any], other_season: Mapping[int, Any], other_year: int
+) -> set[int]:
+    """The sessions of ``other_year`` that a session picked in its own season (``pick``) compares with: its match by
+    session lineage, plus the embedded sessions added to it (``fold_embedded_sessions``), each with its all-gender
+    cabins. Empty when that season did not run it.
+
+    ``picked_season`` (every session of ``pick.year``) and ``other_season`` are WHOLE seasons, as in ``pair_season``.
+    What to count over these sessions, each camper once or every place, is the page's own question.
+    """
+    matched = match_lineage_in_year(other_season, pick, other_year)
+    folds = pair_season(picked_season, {pick.cm_id}, other_season, pick.lineages, pick.year, other_year).folds
+    return with_ag(other_season, [*matched, *folded_into(sorted(matched), folds)])
 
 
 @dataclass(frozen=True)

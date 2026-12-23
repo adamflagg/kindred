@@ -107,6 +107,7 @@ export function useVelocityChartData(
         row['enrolled'] = current?.enrolled ?? null
         row['gross_enrolled'] = current?.gross_enrolled ?? null
         row['weekly_new'] = current?.weekly_new ?? null
+        row['weekly_enrolled'] = current?.weekly_enrolled ?? null
         row['weekly_cancelled'] = current?.weekly_cancelled ?? null
       } else {
         // cancellation: enrolled field repurposed for cancelled count
@@ -120,6 +121,7 @@ export function useVelocityChartData(
           row[`enrolled_${py.year}`] = pyPoint?.enrolled ?? null
           row[`gross_enrolled_${py.year}`] = pyPoint?.gross_enrolled ?? null
           row[`weekly_new_${py.year}`] = pyPoint?.weekly_new ?? null
+          row[`weekly_enrolled_${py.year}`] = pyPoint?.weekly_enrolled ?? null
           row[`weekly_cancelled_${py.year}`] = pyPoint?.weekly_cancelled ?? null
         } else {
           row[`cancelled_${py.year}`] = pyPoint?.enrolled ?? null
@@ -135,12 +137,14 @@ export function useVelocityChartData(
             row[`gross_enrolled_${key}`] = point?.gross_enrolled ?? null
             // Gender delta keys for Weekly Delta view
             row[`weekly_new_${key}`] = point?.weekly_new ?? null
+            row[`weekly_enrolled_${key}`] = point?.weekly_enrolled ?? null
             row[`weekly_cancelled_${key}`] = point?.weekly_cancelled ?? null
             for (const { year, map: prior } of priors) {
               const p = prior.get(wn)
               row[`enrolled_${key}_${year}`] = p?.enrolled ?? null
               row[`gross_enrolled_${key}_${year}`] = p?.gross_enrolled ?? null
               row[`weekly_new_${key}_${year}`] = p?.weekly_new ?? null
+              row[`weekly_enrolled_${key}_${year}`] = p?.weekly_enrolled ?? null
               row[`weekly_cancelled_${key}_${year}`] = p?.weekly_cancelled ?? null
             }
           } else {
@@ -342,8 +346,7 @@ export function useVelocityChartData(
   }, [dailyChartData])
 
   // Comparison year's session summaries, keyed by the current session they match
-  // (`current_session_cm_id`, the server's lineage answer; never a name); several prior sessions
-  // matching one current session (a parent plus routes) are summed.
+  // (`current_session_cm_id`, the server's lineage answer; never a name). Summaries are never added together.
   const priorSessionMap = useMemo(
     () => buildPriorSessionMap(data?.prior_year_session_summaries ?? [], comparisonYear),
     [data?.prior_year_session_summaries, comparisonYear]

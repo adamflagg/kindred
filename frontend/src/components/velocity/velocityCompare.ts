@@ -3,8 +3,37 @@
  * page compares with, the same-point "vs" value, and the small labels around them.
  */
 
-import type { PriorYearSessionSummary, VelocityCurve, WeeklyDataPoint } from '../../types/velocity'
+import type {
+  PriorSessionFigures,
+  PriorYearSessionSummary,
+  VelocityCurve,
+  WeeklyDataPoint,
+} from '../../types/velocity'
 import { formatCount } from '../../utils/numberFormat'
+
+/** Which count the Velocity page is on: everyone who applied, or the camper-sessions enrolled on each day. */
+export type VelocityCount = 'applications' | 'enrolled'
+
+export function countOf(
+  point: Pick<WeeklyDataPoint, 'enrolled' | 'gross_enrolled'>,
+  count: VelocityCount
+): number {
+  return count === 'enrolled' ? point.enrolled : point.gross_enrolled
+}
+
+/** A prior session's figure in that count: on the same registration day, or at the season's end. */
+export function priorSessionCount(
+  summary: PriorSessionFigures,
+  count: VelocityCount,
+  at: 'same_point' | 'final'
+): number | null {
+  if (count === 'enrolled') {
+    return at === 'final' ? summary.final_enrolled : summary.enrolled_at_current_week
+  }
+  return (
+    (at === 'final' ? summary.final_applications : summary.applications_at_current_week) ?? null
+  )
+}
 
 /**
  * The one prior year every comparison on the page uses: the most recent selected year the
@@ -24,10 +53,10 @@ export function pickComparisonYear(
 /**
  * A session's prior-year summary as the By Session table reads it: by its own id, which the server matched
  * through the session lineage table; never by name. The pace card reads through this too, so the two never
- * disagree (PR 12); only the card's opt-in fold (#97) adds to a host's figure, and the card names what it folded.
+ * disagree (PR 12).
  */
 export function sessionPriorOf(
-  session: VelocityCurve,
+  session: Pick<VelocityCurve, 'session_cm_id'>,
   priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>
 ): PriorYearSessionSummary | undefined {
   return session.session_cm_id != null ? priorSessionMap.get(session.session_cm_id) : undefined
@@ -43,16 +72,18 @@ export function vsPriorSamePoint(
 }
 
 /**
- * The prior year's enrolled for a row of the week-by-week table: that whole week, except on the latest row,
+ * The prior year's count for a row of the week-by-week table: that whole week, except on the latest row,
  * which may still be in progress and so reads the same registration day the cards above it do.
  */
 export function priorSameWeek(
   week: WeeklyDataPoint,
   weeks: readonly WeeklyDataPoint[],
   priorWeekMap: ReadonlyMap<number, WeeklyDataPoint>,
-  priorAtCurrentPoint: number | null | undefined
+  priorAtCurrentPoint: number | null | undefined,
+  count: VelocityCount
 ): number | null {
-  const wholeWeek = priorWeekMap.get(week.week_number)?.enrolled ?? null
+  const prior = priorWeekMap.get(week.week_number)
+  const wholeWeek = prior ? countOf(prior, count) : null
   const isLatest = week.week_number === weeks.at(-1)?.week_number
   return isLatest ? (priorAtCurrentPoint ?? wholeWeek) : wholeWeek
 }

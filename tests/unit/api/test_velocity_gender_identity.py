@@ -1,9 +1,6 @@
 """Velocity's gender picker (#2898, owner answer #78): "Gender field | Gender identity", default the Gender field.
 
-The Gender field split paces against cabins and reads the nightly snapshot's boys/girls counts where it can. The
-snapshot stores nothing else, so the identity split is rebuilt from attendee records (registered by the day and not
-cancelled by it), the way Today's Pace prior is, and never needs the snapshot job to write anything new. Lines are the
-five fixed groups (#75 a); a camper with no identity answer counts by the Gender field and the response says how many
+The Gender field split paces against cabins. The identity split's lines are the five fixed groups (#75 a); a camper with no identity answer counts by the Gender field and the response says how many
 (ruling 58), per season.
 """
 
@@ -20,7 +17,6 @@ from tests.unit.api.conftest import create_mock_session
 from tests.unit.api.test_velocity_service import (
     create_mock_attendee_with_date,
     create_mock_cancelled,
-    create_mock_snapshot,
 )
 
 
@@ -48,7 +44,8 @@ def _cancel(pid: int, sid: int, day: str, gender: str, identity: str = "", *, ye
 @pytest.fixture
 def mock_repository() -> AsyncMock:
     repo = AsyncMock()
-    repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
+    repo.fetch_application_times = AsyncMock(return_value={})
+    repo.fetch_first_charges = AsyncMock(return_value={})
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
 
@@ -106,15 +103,11 @@ class TestEnrollmentIdentityMode:
         assert result.gender_fallback_count == 0
 
     @pytest.mark.asyncio
-    async def test_identity_lines_are_the_five_groups_rebuilt_from_attendees(
+    async def test_identity_lines_are_the_five_groups(
         self, service: Any, mock_repository: Any, sessions: Any, enrolled_2026: Any
     ) -> None:
         mock_repository.fetch_sessions.return_value = sessions
         mock_repository.fetch_attendees_with_dates.return_value = enrolled_2026
-        # Snapshots with boys/girls counts exist, and identity mode never reads them.
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2025-11-20", 1001, 2026, 50, enrolled_male=25, enrolled_female=25)
-        ]
 
         result = await service.get_velocity(year=2026, split_by_gender=True, gender_basis="identity")
 
@@ -129,7 +122,6 @@ class TestEnrollmentIdentityMode:
         assert _last(by["No answer"]) == 1
         # Daily points too, so the daily chart draws the same lines.
         assert by["Girl/woman"].daily[-1].enrolled == 2
-        assert all(p.data_source == "reconstructed" for c in result.by_gender for p in c.weekly)
         assert result.gender_fallback_count == 1
 
     @pytest.mark.asyncio
@@ -252,7 +244,6 @@ class TestIdentityLinesSumToTheTotal:
         ]
         mock_repository.fetch_sessions.return_value = sessions
         mock_repository.fetch_attendees_with_dates.return_value = attendees
-        mock_repository.has_pre_anchor_enrollments = AsyncMock(return_value=True)
 
         result = await service.get_velocity(year=2026, split_by_gender=True, gender_basis="identity")
 
@@ -264,39 +255,6 @@ class TestIdentityLinesSumToTheTotal:
                 sums[day] = sums.get(day, 0) + n
         assert sums == total
         assert {c.gender: c for c in result.by_gender}["No answer"].daily[-1].enrolled == 1
-
-    @pytest.mark.asyncio
-    async def test_every_day_when_the_total_is_rebuilt_session_by_session(
-        self, service: Any, mock_repository: Any, sessions: Any
-    ) -> None:
-        # Snapshots that start after the season leave the total on the hybrid path, which rebuilds each session up
-        # to its own first snapshot and squeezes each session's pre-season week on its own.
-        attendees = [
-            _att(1, 1001, "2025-08-01", "F", "Girl/woman"),
-            _att(2, 1001, "2025-10-30", "M", "Boy/man"),
-            _att(3, 1002, "2025-10-20", "F", "Non-binary"),
-            _att(4, 1002, "2025-10-29", "F", "Girl/woman"),
-            _att(5, 1002, "2025-11-04", "M", "Boy/man"),
-        ]
-        mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_attendees_with_dates.return_value = attendees
-        mock_repository.has_pre_anchor_enrollments = AsyncMock(return_value=True)
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2026-09-01", 1001, 2026, 2),
-            create_mock_snapshot("2026-09-01", 1002, 2026, 3),
-        ]
-
-        result = await service.get_velocity(
-            year=2026, split_by_gender=True, gender_basis="identity", today=date(2026, 8, 1)
-        )
-
-        total = _by_day(result.combined)
-        assert min(total) < 0
-        sums: dict[int, int] = {}
-        for curve in result.by_gender:
-            for day, n in _by_day(curve).items():
-                sums[day] = sums.get(day, 0) + n
-        assert {d: sums.get(d, 0) for d in total} == total
 
 
 class TestCancellationDailyGenderLines:
@@ -345,16 +303,12 @@ class TestCancellationHistoryGap:
     def one_session(self) -> dict[int, Any]:
         return {1001: create_mock_session(1001, "Session 1", session_type="main")}
 
-    @staticmethod
-    def _snap(year: int, cancelled: int) -> Any:
-        return create_mock_snapshot(f"{year}-01-31", 1001, year, 20, cancelled=cancelled)
-
     @pytest.mark.asyncio
     async def test_not_split_or_enrollment_has_no_entries(
         self, service: Any, mock_repository: Any, one_session: Any
     ) -> None:
         mock_repository.fetch_sessions.return_value = one_session
-        mock_repository.fetch_enrollment_snapshots.return_value = [self._snap(2026, 5)]
+        mock_repository.fetch_attendees_with_dates.return_value = [_cancel(1, 1001, "2026-01-31", "F")]
 
         unsplit = await service.get_velocity(year=2026, metric="cancellation", today=date(2026, 3, 1))
         enrollment = await service.get_velocity(year=2026, split_by_gender=True, today=date(2026, 3, 1))

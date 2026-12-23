@@ -15,7 +15,6 @@ from tests.unit.api.test_velocity_service import (
     _sess,
     _wire_years,
     create_mock_attendee_with_date,
-    create_mock_snapshot,
 )
 
 S1, S2 = 9100001, 9100002
@@ -39,12 +38,12 @@ def repo() -> Any:
     return repo
 
 
-def _wire(repo: Any, attendees: dict[int, list[Any]], snapshots: dict[int, list[Any]] | None = None) -> VelocityService:
+def _wire(repo: Any, attendees: dict[int, list[Any]]) -> VelocityService:
     sessions = {
         CURRENT: {S1: _sess(S1, "Session 1", CURRENT), S2: _sess(S2, "Session 2", CURRENT)},
         PRIOR: {P1: _sess(P1, "Session 1", PRIOR), P2: _sess(P2, "Session 2", PRIOR)},
     }
-    _wire_years(repo, sessions, snapshots=snapshots, attendees=attendees)
+    _wire_years(repo, sessions, attendees=attendees)
     return VelocityService(repo)
 
 
@@ -59,9 +58,7 @@ def _on(curve: Any, day_offset: int) -> int:
 
 @pytest.mark.asyncio
 async def test_the_line_steps_on_the_day_the_camper_cancelled_not_the_night_it_was_counted(repo: Any) -> None:
-    # The 3 a.m. counts hold a cancellation a day later, and a number the records do not: neither is read
-    snaps = [create_mock_snapshot("2026-11-13 11:00:00.000Z", S1, CURRENT, 10, cancelled=99)]
-    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]}, {CURRENT: snaps})
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]})
 
     result = await _get(service)
 
@@ -98,7 +95,7 @@ async def test_a_prior_season_has_a_full_line_and_a_same_day_figure(repo: Any) -
 @pytest.mark.asyncio
 @pytest.mark.parametrize("day", [0, 7, 21])
 async def test_an_opening_date_is_compared_with_the_same_day_not_the_day_after(repo: Any, day: int) -> None:
-    """Sign-ups are read a day further on these dates (CampMinder dated them late); a cancellation has its own day."""
+    """A cancellation has its own day, on an opening date too."""
     opened = {year: date.fromisoformat(anchor) for year, anchor in ANCHOR.items()}
     repo.fetch_registration_dates = AsyncMock(
         side_effect=lambda year, **_: {
@@ -118,7 +115,7 @@ async def test_an_opening_date_is_compared_with_the_same_day_not_the_day_after(r
 
     result = await _get(service, today=opened[CURRENT] + timedelta(days=day), compare_years=[PRIOR])
 
-    assert (result.current_day_offset, result.prior_day_offset) == (day, day)
+    assert result.current_day_offset == day
     assert result.prior_years[0].at_current_point == 1
     assert result.prior_year_cancelled_to_date[0].cancelled_at_current_week == 1
     assert [s.enrolled_at_current_week for s in result.prior_year_session_summaries if s.session_cm_id == P1] == [1]
@@ -331,9 +328,8 @@ async def test_a_swap_the_line_leaves_out_is_not_in_the_swap_count(repo: Any) ->
 
 
 @pytest.mark.asyncio
-async def test_neither_the_snapshots_nor_the_status_history_is_read(repo: Any) -> None:
+async def test_the_status_history_is_not_read(repo: Any) -> None:
     service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]})
-    repo.fetch_enrollment_snapshots = AsyncMock(side_effect=AssertionError("snapshots read"))
     repo.fetch_status_history_start = AsyncMock(side_effect=AssertionError("status history read"))
 
     result = await _get(service, compare_years=[PRIOR])

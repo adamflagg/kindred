@@ -1,15 +1,9 @@
 /**
- * What the sync status says about drawing PR 5b's live point (components/velocity/velocityLive.ts).
- *
- * It reads the same run the "Enrollments synced …" chip reads (useAnalyticsFreshness: the viewed season's
- * own attendees run), so the point and the chip always agree, plus `_daily_sync_running`: from 3:00 to the
- * end of the nightly only the stored count shows (#111). `now` ticks each minute so a point that passes
- * the 2 hours goes away while the page sits open.
+ * The minute clock the "Enrollments synced …" chip ages by, and the one re-read of a sync status that has
+ * gone stale in the cache (components/metrics/AnalyticsFreshness.tsx).
  */
 import { useEffect, useState } from 'react'
-import { freshnessRun } from '../utils/syncFreshness'
-import type { LiveSync } from '../components/velocity/velocityLive'
-import { useAnalyticsFreshness } from './useAnalyticsFreshness'
+import { freshnessRun, parseSyncTime } from '../utils/syncFreshness'
 import type { SyncStatusResponse } from './useSyncStatusAPI'
 import { useViewedSeasonSyncStatus } from './useViewedSeasonSyncStatus'
 
@@ -55,26 +49,8 @@ export function useStaleSyncRefetch(year: number, at: string | null, now: number
   const lastRun = freshnessRun(scoped?.attendees)?.end_time ?? at
   useEffect(() => {
     if (lastRun == null || refetch == null || refetchedFor.get(year) === lastRun) return
-    const ended = Date.parse(lastRun.includes('T') ? lastRun : lastRun.replace(' ', 'T'))
-    if (now - ended <= STALE_REFETCH_AFTER_MS) return
+    if (now - parseSyncTime(lastRun) <= STALE_REFETCH_AFTER_MS) return
     refetchedFor.set(year, lastRun)
     refetch()
   }, [year, lastRun, now, refetch])
-}
-
-export function useLiveSync(year: number): { sync: LiveSync; now: number } {
-  const season = useViewedSeasonSyncStatus(year)
-  const freshness = useAnalyticsFreshness(year)
-  const now = useMinuteClock()
-  useStaleSyncRefetch(year, freshness.kind === 'synced' ? freshness.at : null, now)
-  const scoped = season.kind === 'synced' ? (season.scoped as Partial<SyncStatusResponse>) : null
-  const attendees = freshnessRun(scoped?.attendees)
-  return {
-    sync: {
-      at: freshness.kind === 'synced' ? freshness.at : null,
-      failed: freshness.kind === 'synced' ? freshness.failed : attendees?.status === 'failed',
-      nightly: scoped?._daily_sync_running === true,
-    },
-    now,
-  }
 }

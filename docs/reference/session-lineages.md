@@ -209,10 +209,13 @@ Cancelled card still counts every cancelled person, as before; only the rows (an
 a bar's list) apply this. Velocity folds every season it reads the same way: each
 person is one stretch per row, from their earliest registration on any of its
 sessions to their last cancellation there, and only when they end with no enrolled
-record on it. So its prior line, session summaries (one per current row), current
-by-session table and cancellation curve all count people who left. A season
-Velocity reads from stored weekly snapshots has only counts, so its parts still
-add there. Its cancellation curve always reads the campers' own records, so it folds in every season.
+record on it. So its session summaries (one per current row), current by-session
+table, Enrolled view and cancellation curve all count people who left. Its
+Applications view counts each applicant once per row, and nobody comes off it, and
+a summary includes last year's embedded sessions added to its row
+(`docs/architecture/metrics-module.md`). Every line reads the campers' own records,
+so they fold in every season. The Enrolled total is the exception: a camper enrolled
+in two parts of a program holds two places in it, as in Session fill's total.
 
 **Analytics Today and Forecast compare a split together too, but keep its rows.** When several sessions this year
 continue one of last year's, `pair_split_sessions` (`api/services/season_pairing.py`) groups them with
@@ -226,8 +229,8 @@ part lists them all, as the headline counts them. Parts that each have a match o
 from last season) compare one by one.
 
 **A merge counts last year's campers once across its sessions.** Two sessions last year, one this year: a camper who
-held both halves counts once (`campers_once_per_row`), in the row, its cabin groups, Pace and, for a pick, the summer
-card. The figure's tooltip lists each half by its own count and takes the repeats off on a last line ("in more than
+held both halves counts once (`campers_once_per_row`), in the row, its cabin groups and, for a pick, the summer
+card (Pace counts places, so there they count twice). The figure's tooltip lists each half by its own count and takes the repeats off on a last line ("in more than
 one"). Between rows Session fill still counts camper-sessions: a camper in two sessions no link joins counts in each,
 and so twice in the all-sessions total.
 

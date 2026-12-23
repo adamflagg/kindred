@@ -1,6 +1,6 @@
 /**
  * The visible lines under a Velocity chart split by gender (#2898 owner answer #78). On the Gender field: that
- * Boys and Girls are the Gender field. On gender identity: how the lines are built, what Another identity and No
+ * Boys and Girls are the Gender field. On gender identity: what Another identity and No
  * answer hold, and ruling 58's Gender field count (numbered; nothing at 0).
  */
 
@@ -42,14 +42,7 @@ export function VelocityGenderNotes({
   }
   return (
     <>
-      {metric === 'enrollment' ? (
-        <p className={LINE}>
-          <b className={STRONG}>The gender identity lines are rebuilt from registration records</b>{' '}
-          (campers registered by that day and not cancelled by it). The count stored each night
-          keeps only the Gender field, so these lines can differ a little from the total line, and
-          from the Gender field lines on nights the stored count is read.
-        </p>
-      ) : (
+      {metric === 'cancellation' && (
         <p className={LINE}>
           The gender identity lines read each cancellation’s camper, the same records the Gender
           field lines read.

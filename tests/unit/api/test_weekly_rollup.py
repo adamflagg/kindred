@@ -14,7 +14,6 @@ def _dp(
     gross_enrolled: int = 0,
     enrolled: int = 0,
     cancelled: int = 0,
-    data_source: str = "reconstructed",
 ) -> DailyDataPoint:
     return DailyDataPoint(
         date=date_str,
@@ -23,16 +22,8 @@ def _dp(
         enrolled=enrolled,
         cancelled=cancelled,
         daily_new=daily_new,
+        daily_enrolled=daily_new,  # approved the day they applied
         daily_cancelled=daily_cancelled,
-        daily_new_boys=None,
-        daily_new_girls=None,
-        daily_cancelled_boys=None,
-        daily_cancelled_girls=None,
-        gross_enrolled_boys=None,
-        gross_enrolled_girls=None,
-        enrolled_boys=None,
-        enrolled_girls=None,
-        data_source=data_source,
     )
 
 
@@ -132,56 +123,6 @@ def test_rollup_week_label_cross_month():
     assert "Dec" in result[0].week_label
 
 
-def test_rollup_mixed_data_source():
-    """Mixed reconstructed + snapshot days produce 'mixed' data_source."""
-    daily = [
-        _dp("2025-11-12", 0, daily_new=100, gross_enrolled=100, enrolled=100, data_source="reconstructed"),
-        _dp("2025-11-13", 1, daily_new=20, gross_enrolled=120, enrolled=120, data_source="reconstructed"),
-        _dp("2025-11-14", 2, daily_new=5, gross_enrolled=125, enrolled=125, data_source="snapshot"),
-        _dp("2025-11-15", 3, daily_new=3, gross_enrolled=128, enrolled=128, data_source="snapshot"),
-        _dp("2025-11-16", 4, data_source="snapshot", gross_enrolled=128, enrolled=128),
-        _dp("2025-11-17", 5, data_source="snapshot", gross_enrolled=128, enrolled=128),
-        _dp("2025-11-18", 6, data_source="snapshot", gross_enrolled=128, enrolled=128),
-    ]
-    season_start = date(2025, 11, 12)
-
-    result = rollup_daily_to_weekly(daily, season_start)
-
-    assert result[0].data_source == "mixed"
-
-
-def test_rollup_gender_fields():
-    """Gender fields are summed for deltas, last-day for cumulatives."""
-    daily = [
-        DailyDataPoint(
-            date="2025-11-12",
-            day_offset=0,
-            gross_enrolled=3,
-            enrolled=3,
-            cancelled=0,
-            daily_new=3,
-            daily_cancelled=0,
-            daily_new_boys=None,
-            daily_new_girls=None,
-            daily_cancelled_boys=None,
-            daily_cancelled_girls=None,
-            gross_enrolled_boys=2,
-            gross_enrolled_girls=1,
-            enrolled_boys=2,
-            enrolled_girls=1,
-            data_source="reconstructed",
-        ),
-    ]
-    season_start = date(2025, 11, 12)
-
-    result = rollup_daily_to_weekly(daily, season_start, is_current_year=True)
-
-    assert result[0].enrolled_boys == 2
-    assert result[0].enrolled_girls == 1
-    assert result[0].gross_enrolled_boys == 2
-    assert result[0].gross_enrolled_girls == 1
-
-
 def test_rollup_week_0_never_partial():
     """Week 0 (pre-anchor) should never be marked partial — it's historical data."""
     season_start = date(2025, 11, 12)
@@ -197,7 +138,6 @@ def test_rollup_week_0_never_partial():
                 cancelled=0,
                 daily_new=1 if i == -3 else 0,
                 daily_cancelled=0,
-                data_source="reconstructed",
             )
         )
     # Add Week 1 data to make it a current year scenario
@@ -211,7 +151,6 @@ def test_rollup_week_0_never_partial():
                 cancelled=0,
                 daily_new=1 if i == 0 else 0,
                 daily_cancelled=0,
-                data_source="reconstructed",
             )
         )
     weekly = rollup_daily_to_weekly(daily, season_start, is_current_year=True)

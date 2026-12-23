@@ -85,16 +85,19 @@ describe('sessionGenderCount', () => {
     session_name: 'Session 2',
     boys_enrolled: 40,
     girls_enrolled: 50,
+    applications: { M: 41, F: 53, 'Non-binary': 4 },
     by_identity: { 'Girl/woman': 48, 'Boy/man': 39, 'Non-binary': 3 },
   }
   it('reads boys and girls on the Gender field, and the group count on identity', () => {
     const [boys, girls] = velocityGenderSeries(response({ gender_basis: 'field' }))
-    expect(sessionGenderCount(row, boys!)).toBe(40)
-    expect(sessionGenderCount(row, girls!)).toBe(50)
+    expect(sessionGenderCount(row, boys!, 'enrolled')).toBe(40)
+    expect(sessionGenderCount(row, girls!, 'enrolled')).toBe(50)
+    expect(sessionGenderCount(row, girls!, 'applications')).toBe(53)
     const identity = velocityGenderSeries(
       response({ gender_basis: 'identity', by_gender: [curve('Non-binary'), curve('No answer')] })
     )
-    expect(identity.map((s) => sessionGenderCount(row, s))).toEqual([3, 0])
-    expect(sessionGenderCount(undefined, identity[0]!)).toBeUndefined()
+    expect(identity.map((s) => sessionGenderCount(row, s, 'enrolled'))).toEqual([3, 0])
+    expect(identity.map((s) => sessionGenderCount(row, s, 'applications'))).toEqual([4, 0])
+    expect(sessionGenderCount(undefined, identity[0]!, 'enrolled')).toBeUndefined()
   })
 })

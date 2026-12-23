@@ -51,8 +51,7 @@ function tier(
   label: string,
   date: string,
   windowStart: string,
-  counts: { at_camp: number; quest: number; teen: number },
-  more: Partial<Day1TierData> = {}
+  counts: { at_camp: number; quest: number; teen: number }
 ): Day1TierData {
   return {
     tier: name,
@@ -67,8 +66,6 @@ function tier(
     ],
     total: { count: counts.at_camp + counts.quest + counts.teen },
     approximate: false,
-    pending: false,
-    ...more,
   }
 }
 
@@ -90,18 +87,11 @@ describe('day 1 capture', () => {
     const grid = page({
       year: 2026,
       tiers: [
-        tier(
-          'priority',
-          'Priority Registration',
-          '2026-05-12',
-          '2026-05-12T00:00:00-08:00',
-          {
-            at_camp: 10,
-            quest: 3,
-            teen: 4,
-          },
-          { pending: true }
-        ),
+        tier('priority', 'Priority Registration', '2026-05-12', '2026-05-12T00:00:00-08:00', {
+          at_camp: 10,
+          quest: 3,
+          teen: 4,
+        }),
         tier('early', 'Early Registration', '2026-12-01', '2026-12-01T00:00:00-08:00', {
           at_camp: 0,
           quest: 0,
