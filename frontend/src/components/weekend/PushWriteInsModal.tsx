@@ -171,8 +171,8 @@ const TILE_META: Record<PushBuildingReport['cls'], { label: string; className: s
  * building can carry more than one row (kindred#2477's fixture: two
  * write-ins added to one building), so this is per-ROW, not per-building,
  * and so is the tile's count (kindred#2806) — it agrees with the Push button.
- * The list wraps instead of taking the tile's one-line cut: a "no size" mark
- * past the cut would warn nobody.
+ * One line each, wrapping instead of taking the tile's one-line cut: a "no
+ * size" mark past the cut would warn nobody.
  */
 function WriteInSummary({
   cls,
@@ -184,31 +184,20 @@ function WriteInSummary({
   const entries = buildings.flatMap((building) =>
     writtenRows(building).map((row) => ({ row, label: building.label }))
   )
+  const cabins = buildings.length
   return (
-    <span data-testid={`push-summary-${cls}`} className="whitespace-normal">
+    <span data-testid={`push-summary-${cls}`} className="flex flex-col gap-0.5 whitespace-normal">
+      <span className="font-semibold">
+        {`${String(entries.length)} write-in${entries.length === 1 ? '' : 's'} in ${String(cabins)} cabin${cabins === 1 ? '' : 's'}`}
+      </span>
       {entries.map(({ row, label }, index) => (
         <span key={`${row.unit_id}-${String(index)}`}>
           {`${row.occupant_name} — ${label}`}
           {row.party_size === null && ' '}
           <NoSizeMark row={row} />
-          {index < entries.length - 1 && ', '}
         </span>
       ))}
     </span>
-  )
-}
-
-/** "4 write-ins in 3 cabins", the number at the tile's own size and the words under it in weight. */
-function WriteInCount({ buildings }: { buildings: readonly PushBuildingReport[] }) {
-  const rows = buildings.reduce((total, b) => total + writtenRows(b).length, 0)
-  const cabins = buildings.length
-  return (
-    <>
-      {rows}
-      <span className="text-xs font-medium">
-        {` write-in${rows === 1 ? '' : 's'} in ${String(cabins)} cabin${cabins === 1 ? '' : 's'}`}
-      </span>
-    </>
   )
 }
 
@@ -224,12 +213,15 @@ function ReportTile({
   // `match`/`conflict` are audit-only here and stay per cabin, count and list
   // both: a deck card settles a whole building, and names its occupants.
   const byWriteIn = cls === 'add' || cls === 'remove'
+  const count = byWriteIn
+    ? buildings.reduce((total, building) => total + writtenRows(building).length, 0)
+    : buildings.length
   return (
     <StatTile
       variant="caps-row"
       toneClass={meta.className}
       label={meta.label}
-      value={byWriteIn && !empty ? <WriteInCount buildings={buildings} /> : buildings.length}
+      value={count}
       summary={
         empty ? undefined : byWriteIn ? (
           <WriteInSummary cls={cls} buildings={buildings} />

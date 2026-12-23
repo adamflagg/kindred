@@ -275,6 +275,9 @@ describe('PushWriteInsModal — report screen', () => {
     expect(await screen.findByRole('button', { name: 'Push 2 write-ins' })).toBeInTheDocument()
     expect(tile('Will add')).toHaveTextContent('2 write-ins in 1 cabin')
     expect(tile('Will add')).not.toHaveTextContent('1 cabins')
+    // The phrase is its own line: in the heading it wraps, and squeezes the label.
+    expect(screen.getByText('Will add').nextElementSibling).toHaveTextContent(/^2$/)
+    expect(screen.getByText('2 write-ins in 1 cabin')).toBeInTheDocument()
     // Nothing of a class is just 0, not "0 write-ins in 0 cabins".
     expect(tile('Not in scenario')).toHaveTextContent(/^Not in scenario0$/)
   })

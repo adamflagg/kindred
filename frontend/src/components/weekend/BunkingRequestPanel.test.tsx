@@ -159,6 +159,22 @@ describe('BunkingRequestPanel', () => {
     expect(screen.getByText('Emma Johnson').className).toContain('line-through')
   })
 
+  it.each([
+    ['a plain row', null],
+    ['a withdrawn row', { kind: 'list', items: [{ text: 'Emma Johnson', op: 'remove' }] }],
+  ] as const)('keeps the date tag on one line beside a long label, on %s', (_, change) => {
+    const request = base({
+      state: 'none',
+      current_text: '',
+      coming_with: [],
+      no_request_text: 'No preference at this time',
+      change: change === null ? null : { kind: change.kind, items: [...change.items] },
+    })
+    const { container } = render(<BunkingRequestPanel request={request} />)
+    const row = container.querySelector('li') as HTMLElement
+    expect(within(row).getByText(/^Jotform · /).className).toContain('whitespace-nowrap')
+  })
+
   it('is one dotted row when there is no form yet', () => {
     render(<BunkingRequestPanel request={{ state: 'no_form' }} />)
     expect(screen.getByText('No Jotform submission yet')).toBeInTheDocument()
