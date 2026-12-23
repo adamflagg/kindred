@@ -23698,6 +23698,12 @@ export type YearMetrics = {
    * Whether this year's cancellations were measured. total_cancelled counts campers whose final status is cancelled (decision 10), which every season has, so this is false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%.
    */
   has_cancellation_data?: boolean
+  /**
+   * Added In
+   *
+   * With a session picked: the embedded sessions of this year added to its match, each with its own campers, as Overview's compare year names them. Empty in the season it was picked in
+   */
+  added_in?: Array<TodayPriorPart>
 }
 
 /**

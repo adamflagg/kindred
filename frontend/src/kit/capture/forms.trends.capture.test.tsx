@@ -68,8 +68,8 @@ vi.mock('../../hooks/useMetrics', () => ({
   useHistoricalTrends: () => HISTORICAL,
   useRegistrationMetrics: () => ({ data: undefined }),
 }))
-vi.mock('../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => options,
+vi.mock('../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => ({ data: undefined }),
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({

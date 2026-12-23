@@ -284,7 +284,7 @@ def test_retention_trends_enrollment_by_year_reads_identity() -> None:
     from api.services.retention_trends_service import RetentionTrendsService
 
     years = RetentionTrendsService(AsyncMock())._compute_enrollment_by_year(
-        [2026], {2026: {"person_ids": IDS, "persons": PERSONS}}
+        [2026], {2026: {"enrolled_person_ids": IDS, "persons": PERSONS}}
     )
     assert {g.gender: g.count for g in years[0].by_gender} == EXPECTED_COUNTS
     assert years[0].gender_fallback_count == FALLBACKS
@@ -465,7 +465,7 @@ def test_retention_trends_gender_split_counts_a_camper_with_no_persons_row() -> 
     assert {r.gender: (r.base_count, r.returned_count) for r in rows}[NOT_GIVEN] == (2, 1)
 
     years = RetentionTrendsService(AsyncMock())._compute_enrollment_by_year(
-        [2026], {2026: {"person_ids": IDS_WITH_GAP, "persons": PERSONS}}
+        [2026], {2026: {"enrolled_person_ids": IDS_WITH_GAP, "persons": PERSONS}}
     )
     # This view counts only campers with a persons row in its own total (it drops other programs' campers that way)
     assert sum(g.count for g in years[0].by_gender) == years[0].total

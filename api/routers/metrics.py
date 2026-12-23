@@ -277,7 +277,7 @@ async def get_historical_trends(
     session_cm_id: int | None = Query(
         None,
         description="Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in "
-        "each year by its session lineage.",
+        "each other year by its session lineage, plus the embedded sessions added to it (added_in names them).",
     ),
     duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
@@ -290,7 +290,8 @@ async def get_historical_trends(
     When session_cm_id is provided, each year is matched with the shared session
     resolver: the pick is (the newest year holding the id, the id), and every year finds
     "the same session" by its session lineage (``docs/reference/session-lineages.md``), so a
-    renamed session lines up through its lineage row. AG cabins are folded in through their parent.
+    renamed session lines up through its lineage row. AG cabins are folded in through their parent. Every other year
+    also counts the embedded sessions that ran inside the match and nothing continues, as Overview's compare year does.
     """
     check_duration_session_exclusive(duration, session_cm_id)
 

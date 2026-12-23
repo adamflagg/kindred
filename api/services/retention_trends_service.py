@@ -49,6 +49,7 @@ from .extractors import (
     summers_at_camp_by_person,
 )
 from .same_point import read_live_same_point, registration_anchor
+from .season_pairing import scope_across_seasons
 from .session_lineage_loader import load_session_pick
 
 if TYPE_CHECKING:
@@ -111,9 +112,10 @@ class RetentionTrendsService:
 
         # The pick is (the newest year holding its id, the id): the picker lists the viewed season, `current_year`.
         # Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
+        sessions_by_year = {y: data_by_year[y]["sessions"] for y in years}
         pick = None
         if session_cm_id is not None:
-            picked_year = newest_year_with_session({y: data_by_year[y]["sessions"] for y in years}, session_cm_id)
+            picked_year = newest_year_with_session(sessions_by_year, session_cm_id)
             pick = await load_session_pick(self.repo, picked_year or current_year, session_cm_id)
 
         # Scope each year through the one session resolver: type membership, the
@@ -138,6 +140,13 @@ class RetentionTrendsService:
             )
             attendees = filter_attendees_by_session(attendees, None, session_cm_ids=cohort_ids)
 
+            # Who the year ENROLLED (the charts by year): a picked session's earlier years add the sessions that ran
+            # inside it, as Overview does. The group a retention rate follows stays the session's own campers.
+            enrolled_ids, _ = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
+            year_data["enrolled_person_ids"] = self._person_ids(
+                filter_attendees_by_session(year_data["attendees"], None, session_cm_ids=enrolled_ids)
+            )
+
             # Update attendees and compute person_ids
             year_data["attendees"] = attendees
             year_data["person_ids"] = self._person_ids(attendees)
@@ -155,7 +164,7 @@ class RetentionTrendsService:
         # Fetch enrollment history for summer metrics (union of all person IDs)
         all_person_ids: set[int] = set()
         for year in years:
-            all_person_ids |= data_by_year[year]["person_ids"]
+            all_person_ids |= data_by_year[year]["enrolled_person_ids"]
 
         enrollment_history = await self.repo.fetch_summer_enrollment_history(all_person_ids, max_year=current_year)
 
@@ -419,7 +428,7 @@ class RetentionTrendsService:
 
         for year in years:
             year_data = data_by_year[year]
-            person_ids = year_data["person_ids"]
+            person_ids = year_data["enrolled_person_ids"]
             persons = year_data["persons"]
             # Only count persons that exist in both attendees and persons tables
             # (attendees from excluded programs like family camps may lack person records)

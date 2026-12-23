@@ -310,6 +310,8 @@ export interface YearMetrics {
    * for backward compatibility with callers built before this field existed.
    */
   has_cancellation_data?: boolean
+  /** With a session picked: the embedded sessions of this year added to its match, each with its own figure. */
+  added_in?: ApiTodayPriorPart[]
 }
 
 export interface HistoricalTrendsResponse {

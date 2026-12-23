@@ -35,7 +35,8 @@ import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 
-import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
+import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
+import { usePickedName } from '../../../hooks/useAddedIn'
 import {
   AnotherIdentityLine,
   GenderFallbackSeasonsLine,
@@ -158,6 +159,7 @@ export default function TrendsOverview() {
     scopeHasTeens,
   } = useMetricsSession()
   const { currentYear } = useCurrentYear()
+  const pickedName = usePickedName()
 
   const numYearsDisplay = expandedRetention ? 5 : 3
 
@@ -175,17 +177,10 @@ export default function TrendsOverview() {
   // While this season is live, its row compares with last year at the same registration day (decision 7,
   // ruling #66); the server says which basis it used, so a finished season reads final to final.
   const compareYear = currentYear - 1
-  // Held (year 0) while a picked session waits for the session lineage map
-  const {
-    options: compareFilter,
-    ready: compareReady,
-    pairingError,
-    retryPairing,
-  } = useCompareYearFilter(currentYear, compareYear, filterOptions)
-  // A picked session that runs in parts counts every part, a merge both of last year's halves, as the other pages do
-  const { data: samePointData } = useRegistrationMetrics(compareReady ? compareYear : 0, {
-    ...compareFilter,
-    ...(filterOptions.sessionCmId === undefined ? {} : { allParts: true }),
+  // The picked session's id belongs to this season: the server finds last year's sessions for it, as Overview's does
+  const { data: samePointData } = useRegistrationMetrics(compareYear, {
+    ...filterOptions,
+    ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
     samePointOf: currentYear,
   })
   // A length last year ran no camp session of has no figure to compare: no program, never a gain from nothing
@@ -254,12 +249,6 @@ export default function TrendsOverview() {
         }}
       />
     )
-  }
-
-  // A picked session pairs with last year's through the session lineage map; if the map failed, say so
-  // (as Overview, Cancellations, Waitlist and Retention do) rather than compare an unmapped id
-  if (pairingError) {
-    return <LoadError label="session pairing" error={pairingError} onRetry={retryPairing} />
   }
 
   if (!data || data.years.length === 0) {
@@ -375,6 +364,15 @@ export default function TrendsOverview() {
             </>
           )}
         </div>
+
+        {/* Every card, chart and row here reads the same sessions, so the line comes before the charts */}
+        {pickedName !== null && (
+          <AddedInSeasonsLine
+            name={pickedName}
+            year={currentYear}
+            seasons={data.years.map((y) => ({ year: y.year, added: y.added_in ?? [] }))}
+          />
+        )}
 
         {/* Line Charts */}
         <div data-tour="trends-charts" className="grid grid-cols-1 gap-6 lg:grid-cols-2">

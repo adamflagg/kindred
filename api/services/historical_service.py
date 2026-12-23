@@ -20,7 +20,6 @@ from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_metrics import (
     filter_attendees_by_session,
     newest_year_with_session,
-    resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -28,6 +27,7 @@ from bunking.logging_config import get_logger
 from .breakdown_calculator import calculate_percentage, compute_registration_breakdown
 from .camp_calendar import default_season_year
 from .extractors import count_binary_fallbacks, extract_gender_identity, is_new_camper
+from .season_pairing import scope_across_seasons
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -58,7 +58,8 @@ class HistoricalService:
             session_cm_id: Optional session CampMinder ID to filter by.
                 The picker lists the newest season's sessions, so the pick is read in
                 the newest year holding the id, and found in every other year by its
-                session lineage; a year with no match reads 0.
+                session lineage, plus the embedded sessions added to it (each year's
+                ``added_in``); a year with no match reads 0.
             duration: Optional duration category (e.g., "1-week", "2-week") to filter
                 sessions by length.
 
@@ -76,9 +77,10 @@ class HistoricalService:
 
         # The pick is (the newest year holding its id, the id): the picker lists the viewed season, the last of
         # `years`. Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
+        sessions_by_year = dict(zip(years, all_sessions, strict=True))
         pick = None
         if session_cm_id is not None:
-            picked_year = newest_year_with_session(dict(zip(years, all_sessions, strict=True)), session_cm_id)
+            picked_year = newest_year_with_session(sessions_by_year, session_cm_id)
             pick = await load_session_pick(self.repo, picked_year or max(years), session_cm_id)
 
         # Fetch enrolled attendees, persons and final-status cancellations for all years in parallel
@@ -93,11 +95,9 @@ class HistoricalService:
         # Compute metrics for each year
         year_metrics_list: list[YearMetrics] = []
 
-        for year, attendees, persons, sessions, cancelled in zip(
-            years, all_attendees, all_persons, all_sessions, all_cancelled, strict=True
-        ):
-            # One scope per year, through the shared resolver.
-            scope_ids = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
+        for year, attendees, persons, cancelled in zip(years, all_attendees, all_persons, all_cancelled, strict=True):
+            # One scope per year. A picked session's earlier years add the sessions that ran inside it, as Overview does.
+            scope_ids, compared = scope_across_seasons(sessions_by_year, year, session_types, pick, duration)
             filtered = filter_attendees_by_session(attendees, None, session_cm_ids=scope_ids)
 
             # Deduplicate by person_id
@@ -120,6 +120,8 @@ class HistoricalService:
             year_metric = self._compute_year_metrics(
                 year, person_ids, persons, len(cancelled_person_ids), has_cancellation_data=cancelled is not None
             )
+            if compared is not None:
+                year_metric.added_in = compared.named(sessions_by_year[year], filtered)
             year_metrics_list.append(year_metric)
 
         return HistoricalTrendsResponse(years=year_metrics_list)

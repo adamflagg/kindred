@@ -10,10 +10,17 @@ import { usePickedParts } from './usePickedParts'
 export function useAddedIn(
   comparison: { added_in?: readonly NamedCount[] | undefined } | undefined
 ): AddedInRow[] {
+  const { selectedSessionCmId: picked } = useMetricsSession()
+  const name = usePickedName()
+  const added = comparison?.added_in ?? []
+  if (picked === null || name === null || added.length === 0) return []
+  return [{ cmId: picked, name, added }]
+}
+
+/** What to call the picked session in that line, every part of it when it runs in parts; null with none picked. */
+export function usePickedName(): string | null {
   const { selectedSessionCmId: picked, sessions } = useMetricsSession()
   const parts = usePickedParts()
-  const added = comparison?.added_in ?? []
-  if (picked === null || added.length === 0) return []
-  const name = parts ?? sessions.find((s) => s.cm_id === picked)?.name ?? 'This session'
-  return [{ cmId: picked, name, added }]
+  if (picked === null) return null
+  return parts ?? sessions.find((s) => s.cm_id === picked)?.name ?? 'This session'
 }

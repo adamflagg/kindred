@@ -66,11 +66,12 @@ cancellations, or that compares one season with another.
 - Name what was added in on the page, not only on hover.
 - An added-in session is never also listed as "not offered". With a length picked, nothing is.
 
-Follows it: Today, Forecast, Overview, Geographic, Registration > Cancellations, Velocity, Trends > Cancellations. A page
-sends the pick with the season it was picked in (`picked_in`) and never maps it itself; the answer's `added_in` names what was added.
+Follows it: Today, Forecast, Overview, Geographic, Registration > Cancellations, Velocity, Trends > Cancellations, and Trends >
+Overview, in every season it shows (`scope_across_seasons`). A page sends the pick with the season it was picked in (`picked_in`)
+and never maps it itself; the answer's `added_in` names what was added.
 
-Reads the session its lineage names, with nothing added in: Retention (a pick is last year's group, the campers followed),
-Waitlist, and Trends > Overview (each season's row is that season's own session).
+Reads the session its lineage names, with nothing added in: Waitlist and Retention (a pick is last year's group, the campers
+followed), so the retention rate on Trends > Overview too.
 
 **A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length
 charts, Forecast's length table, and the lists behind them. With All Summer picked the charts leave Quests and Teens out and say

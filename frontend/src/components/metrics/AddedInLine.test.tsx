@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { AddedInLine, type AddedInRow } from './AddedInLine'
+import { AddedInLine, AddedInSeasonsLine, type AddedInRow } from './AddedInLine'
 
 const row = (name: string, ...added: Array<[string, number]>): AddedInRow => ({
   cmId: Number(name.replace(/\D/g, '')),
@@ -35,5 +35,48 @@ describe('AddedInLine', () => {
 
   it('is not there when nothing was added', () => {
     expect(words([])).toBe('')
+  })
+})
+
+describe('AddedInSeasonsLine', () => {
+  const inside = (year: number, ...added: Array<[string, number]>) => ({
+    year,
+    added: added.map(([session, prior]) => ({ name: session, prior })),
+  })
+  const seasons = (...read: Array<ReturnType<typeof inside>>) =>
+    render(<AddedInSeasonsLine name="Session 2" year={2027} seasons={read} />).container.textContent
+
+  it('names what each earlier season added, the newest first', () => {
+    expect(
+      seasons(
+        inside(2024),
+        inside(2025, ['Session 2a', 24]),
+        inside(2026, ['Session 2a', 14], ['Starter Camp 2', 1010])
+      )
+    ).toBe(
+      'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2027: Session 2a (14) and Starter Camp 2 (1,010) in 2026, and Session 2a (24) in 2025.'
+    )
+  })
+
+  it('reads as a list with three seasons', () => {
+    expect(
+      seasons(
+        inside(2024, ['Session 2a', 5]),
+        inside(2025, ['Session 2a', 6]),
+        inside(2026, ['Session 2a', 7])
+      )
+    ).toMatch(
+      /: Session 2a \(7\) in 2026, Session 2a \(6\) in 2025, and Session 2a \(5\) in 2024\.$/
+    )
+  })
+
+  it('with one season it is the sentence the other pages show', () => {
+    expect(seasons(inside(2025), inside(2026, ['Session 1b', 36]))).toBe(
+      'To compare fairly, 2026’s Session 2 also counts Session 1b (36), which ran during the same dates and isn’t offered in 2027.'
+    )
+  })
+
+  it('is not there when no season added one', () => {
+    expect(seasons(inside(2025), inside(2026))).toBe('')
   })
 })
