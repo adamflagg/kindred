@@ -226,7 +226,7 @@ export const entries: KitEntry[] = [
     'picker.native-chart-zoom',
     'chartZoom',
     ['pages/metrics/trends/VelocityPage.tsx', 'pages/metrics/trends/CancellationVelocityPage.tsx'],
-    ['picker.native-forecast-week', 'picker.native-grade-cell'],
+    ['picker.native-forecast-week', 'picker.native-compare-year'],
     'Captured native select look chartZoom.'
   ),
   native(

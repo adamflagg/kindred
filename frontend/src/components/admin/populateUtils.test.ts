@@ -274,7 +274,7 @@ describe('matchSessions', () => {
 
       const preview = buildPreview(matches, [], [], [], [], [], [], 2026)
 
-      expect(preview.summary.unmatchedSessions).toBe(0)
+      expect(preview.summary.unmatchedSessionNames).toEqual([])
     })
   })
 
@@ -589,8 +589,7 @@ describe('buildPreview', () => {
     )
 
     expect(result.summary.toCreate).toBe(3) // 1 reg date + 1 grade + 1 budget
-    expect(result.summary.alreadySet).toBe(0)
-    expect(result.summary.unmatchedSessions).toBe(1) // "New Session"
+    expect(result.summary.unmatchedSessionNames).toEqual(['New Session'])
   })
 
   it('counts already-set items in summary', () => {
@@ -600,7 +599,6 @@ describe('buildPreview', () => {
     const result = buildPreview(matches, prevRegDates, [], [], curRegDates, [], [], 2026)
 
     expect(result.summary.toCreate).toBe(0)
-    expect(result.summary.alreadySet).toBe(1)
   })
 
   it('returns empty preview when no previous config exists', () => {
@@ -640,7 +638,6 @@ describe('buildPreview', () => {
     expect(result.gradeItems).toHaveLength(1)
     expect(result.gradeItems[0]!.existingValue).toBeNull() // treated as non-existing
     expect(result.summary.toCreate).toBe(1)
-    expect(result.summary.alreadySet).toBe(0)
   })
 
   it('skips previous config with all-null values (nothing meaningful to copy)', () => {
@@ -756,7 +753,6 @@ describe('buildPreview', () => {
 
     const result = buildPreview(multiMatches, [], [], [], [], [], [], 2026)
 
-    expect(result.summary.unmatchedSessions).toBe(2)
     expect(result.summary.unmatchedSessionNames).toEqual(['Brand New Session', 'Quest Extended'])
   })
 
@@ -771,7 +767,6 @@ describe('buildPreview', () => {
 
     const result = buildPreview(allMatched, [], [], [], [], [], [], 2026)
 
-    expect(result.summary.unmatchedSessions).toBe(0)
     expect(result.summary.unmatchedSessionNames).toEqual([])
   })
 
@@ -945,7 +940,6 @@ describe('buildPreview prices', () => {
       locked: false,
     })
     expect(result.priceItems.map((i) => [i.targetCmId, i.existing])).toEqual([[1001, true]])
-    expect(result.summary.alreadySet).toBe(1)
     expect(result.summary.toCreate).toBe(0)
   })
 

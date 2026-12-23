@@ -22,8 +22,8 @@ const GRID_LOOKS = ['requestGrid', 'pipelineGrid', 'permissionsGrid']
 const looks = Object.entries(TABLE_LOOK) as Array<[string, Record<string, string>]>
 
 describe('TABLE_LOOK shape', () => {
-  it('has the 39 looks', () => {
-    expect(looks).toHaveLength(39)
+  it('has the 38 looks', () => {
+    expect(looks).toHaveLength(38)
   })
 
   it('every table look has table, th and td; every grid look has head and row', () => {

@@ -11,7 +11,7 @@ import {
   type RegistrationSection,
 } from '../utils/sessionTypePredicates'
 
-/** A camp_sessions row as the table reads it. */
+/** A camp_sessions row as Manage › Registration reads it. */
 export type AdminSession = Record<string, unknown> & {
   cm_id: number
   name: string
@@ -27,7 +27,7 @@ export type AdminSessionWithSection = AdminSession & { section: RegistrationSect
 /**
  * Every session Manage > Registration lists: all session types, live (not retired), and not hidden (`hidden`: the
  * cm_ids the season-facts read marks `placeholder`, the holders; undefined removes none). A not-running or cancelled
- * session is listed, read-only, by the table (owner: "hide retired, read only cancelled").
+ * session is listed, read-only, by the card (owner: "hide retired, read only cancelled").
  * Each carries its `section` (utils/sessionTypePredicates `registrationSection`).
  *
  * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
@@ -38,7 +38,7 @@ export function useAdminSessions(year: number, hidden?: ReadonlySet<number>) {
   const select = useCallback(
     (all: AdminSession[]): AdminSessionWithSection[] => {
       // The window is a fact about the season, so every main bounds it, retired or not. Only then is a session
-      // CampMinder no longer returns hidden: the table offers sessions to configure (PERSON-RETIRE, OD-08 "the
+      // CampMinder no longer returns hidden: the card offers sessions to configure (PERSON-RETIRE, OD-08 "the
       // mix"; utils/retired.ts).
       const summerWindow = getSummerWindow(all)
       const listed = liveOnly(all).filter((s) => !hidden?.has(s.cm_id))

@@ -1,11 +1,11 @@
 /**
  * Carry the lodging registry into a new season.
  *
- * Modelled on PopulateFromPreviousYear (ManageRegistrationPage), which does the
- * same job for registration dates and session availability: preview, then
+ * Modelled on Manage › Registration's Copy from last year, which does the
+ * same job for registration dates, grades, goals and fees: preview, then
  * apply, idempotent by existence check rather than a flag.
  *
- * THE WRITE IS SERVER-SIDE, which is where this diverges from that component.
+ * THE WRITE IS SERVER-SIDE, which is where this diverges from it.
  * It applies a few dozen flat config rows through the JS SDK; this is ~10 areas
  * plus ~118 units plus parent relinking, in an order that matters, and a
  * half-applied roll-forward is a broken registry.

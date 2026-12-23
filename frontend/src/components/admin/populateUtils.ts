@@ -106,8 +106,6 @@ export interface PreviewThreshold {
 
 export interface PreviewSummary {
   toCreate: number
-  alreadySet: number
-  unmatchedSessions: number
   unmatchedSessionNames: string[]
 }
 
@@ -563,14 +561,12 @@ export function buildPreview(
   ]
 
   const toCreate = allItems.filter((i) => i.existing === null).length
-  const alreadySet = allItems.filter((i) => i.existing !== null).length
   // The fees match over every type, so a Family Camp weekend with no last year is named beside a summer session.
   const unmatched = new Map(
     [...matches, ...(prices?.matches ?? [])]
       .filter((m) => m.matchType === 'unmatched')
       .map((m) => [m.currentSession.cm_id, m.currentSession.name])
   )
-  const unmatchedSessions = unmatched.size
   const unmatchedSessionNames = [...unmatched.values()]
 
   return {
@@ -581,6 +577,6 @@ export function buildPreview(
     priceSkipped,
     pricesLocked,
     threshold,
-    summary: { toCreate, alreadySet, unmatchedSessions, unmatchedSessionNames },
+    summary: { toCreate, unmatchedSessionNames },
   }
 }

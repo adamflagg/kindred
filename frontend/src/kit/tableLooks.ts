@@ -446,7 +446,7 @@ const AUDIT = {
   td: 'px-3 py-2.5 align-top',
 } as const
 
-/** Populate from the previous year: unframed preview tables, a first column with a right gap. */
+/** Copy from last year (Manage › Registration): unframed detail tables, a first column with a right gap. */
 const POPULATE = {
   table: 'w-full text-sm',
   headRow: 'border-border border-b',

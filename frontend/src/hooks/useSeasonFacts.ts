@@ -2,7 +2,7 @@
  * A season's aid application deadline and whether Round 1 has locked it (kindred#3236).
  *
  * The deadline is a season fact, not a versioned aid rule: staff set it on Manage › Registration, and it locks once the
- * season's Round 1 posts. Three readers share one key: that card, Season › Rules (read-only, with a link back), and
+ * season's Round 1 posts. Three readers share one key: that page's card, Season › Rules (read-only, with a link back), and
  * nothing else reads it directly (Camperships reads it through the approved rules and the server's report defaults).
  *
  * The read inherits the app's cache defaults. What keeps it fresh is the writer: a deadline save refreshes every read
@@ -69,7 +69,7 @@ export function useSetAidDeadline(year: number) {
 }
 
 /**
- * Save the rows of session prices that changed, all or nothing (Manage › Registration, and Import from last year).
+ * Save the rows of session prices that changed, all or nothing (Manage › Registration's Save, and its Copy from last year).
  * A 409 (Round 1 has posted) and a 422 (a lone family rate, a value of zero or less, an unknown session) reject with
  * the server's own sentence. Prices price the forecast and every aid screen, so on settle every read of one refreshes:
  * this key; the forecast and Today, which read the session price server-side (the server clears its own metrics
