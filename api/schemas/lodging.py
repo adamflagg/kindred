@@ -1256,6 +1256,33 @@ class BunkingRequestSummary(BaseModel):
     director_notes: str = ""
 
 
+class GuestIdentity(BaseModel):
+    """Who an adult-weekend guest is, for the guest panel's header and strip
+    (kindred#2754).
+
+    Read from the guest's own `persons` row. "" always means CampMinder holds
+    no answer, and the panel leaves the field out: never a guess, and never
+    summer's "No Preference". Open to every signed-in user like the rest of the
+    roster, because `/camper/<id>` already shows them the same fields.
+    """
+
+    # The LEGAL first name. `RosterParty.display_name` leads with the preferred
+    # one, so the panel cannot take the two apart from it.
+    first_name: str = ""
+    last_name: str = ""
+    preferred_name: str = ""
+    # CampMinder's sex code: "M", "F" or another word.
+    gender: str = ""
+    # A write-in answer when there is one, else the listed choice.
+    pronouns: str = ""
+    gender_identity: str = ""
+    # "City, ST" from `person_location`.
+    home_city: str = ""
+    # When the sync first missed this person, "" while CampMinder still returns
+    # them (OD-08). The panel's CampMinder link becomes a label.
+    retired_at: str = ""
+
+
 class RosterParty(BaseModel):
     """One placeable party.
 
@@ -1417,6 +1444,9 @@ class RosterParty(BaseModel):
     # party; a household never carries one. None is "not visible to you", not
     # "nothing filed" -- that is `state="no_form"`.
     bunking_request: BunkingRequestSummary | None = None
+    # kindred#2754: an adult-weekend guest's own details. None on every Family
+    # Camp party, a lone Adult Reg adult's included: that panel prints none.
+    guest: GuestIdentity | None = None
 
 
 class RosterCounts(BaseModel):

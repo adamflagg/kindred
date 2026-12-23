@@ -8132,6 +8132,52 @@ export type GroupedRequestsResponse = {
 }
 
 /**
+ * GuestIdentity
+ *
+ * Who an adult-weekend guest is, for the guest panel's header and strip
+ * (kindred#2754).
+ *
+ * Read from the guest's own `persons` row. "" always means CampMinder holds
+ * no answer, and the panel leaves the field out: never a guess, and never
+ * summer's "No Preference". Open to every signed-in user like the rest of the
+ * roster, because `/camper/<id>` already shows them the same fields.
+ */
+export type GuestIdentity = {
+  /**
+   * First Name
+   */
+  first_name?: string
+  /**
+   * Last Name
+   */
+  last_name?: string
+  /**
+   * Preferred Name
+   */
+  preferred_name?: string
+  /**
+   * Gender
+   */
+  gender?: string
+  /**
+   * Pronouns
+   */
+  pronouns?: string
+  /**
+   * Gender Identity
+   */
+  gender_identity?: string
+  /**
+   * Home City
+   */
+  home_city?: string
+  /**
+   * Retired At
+   */
+  retired_at?: string
+}
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -17706,6 +17752,7 @@ export type RosterParty = {
   share?: ShareRequestSummary
   flags?: AccessibilityFlagSummary
   bunking_request?: BunkingRequestSummary | null
+  guest?: GuestIdentity | null
 }
 
 /**
