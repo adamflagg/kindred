@@ -612,12 +612,14 @@ function activeRoomsUnder(unit: LodgingUnitRow, units: LodgingUnitRow[]): Lodgin
  * only the furniture no room records, so on its own it would say nothing.
  *
  * One room with no beds recorded empties the whole answer, as one unmeasured
- * room does for sleeps: part of a house's beds, printed as all of them, would
- * tell staff the rest are not there.
+ * room does for sleeps, and so does a house that counts sleeping space of its
+ * own with no bed behind it: part of a house's beds, printed as all of them,
+ * would tell staff the rest are not there.
  */
 export function effectiveBeds(unit: LodgingUnitRow, units: LodgingUnitRow[]): BedInventory {
   const own = normaliseBeds(unit.beds)
   if (unit.is_container !== true) return own
+  if (own.length === 0 && (unit.sleeps ?? 0) > 0) return []
 
   const rooms = activeRoomsUnder(unit, units).map((room) => normaliseBeds(room.beds))
   if (rooms.some((beds) => beds.length === 0)) return []

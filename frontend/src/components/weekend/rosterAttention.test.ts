@@ -1170,6 +1170,11 @@ describe('effectiveBeds (kindred#2858) — the beds behind `effectiveSleeps`', (
     expect(effectiveBeds(units[0]!, units)).toEqual([{ type: 'queen', count: 1 }])
   })
 
+  it('says nothing when the house counts sleeping space of its own with no beds behind it', () => {
+    const units = [house({ sleeps: 2 }), room(1, { beds: [{ type: 'queen', count: 1 }] })]
+    expect(effectiveBeds(units[0]!, units)).toEqual([])
+  })
+
   it('says nothing when one room has no beds recorded, rather than half the house', () => {
     const units = [house(), room(1, { beds: [{ type: 'queen', count: 1 }] }), room(2)]
     expect(effectiveBeds(units[0]!, units)).toEqual([])
