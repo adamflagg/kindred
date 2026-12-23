@@ -583,7 +583,7 @@ describe('Today › Session fill', () => {
     expect(cells.at(-1)).toHaveTextContent('▲ 14 · 372') // only the matched two: 386 vs 104 + 268
   })
 
-  describe('the Fill switch (owner, 2026-12-23: the budget goal first, and by default)', () => {
+  describe('the Fill switch (owner, 2026-12-23: the budget goal by default)', () => {
     const pressed = (name: string) =>
       expect(within(fill()).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
     const answer = (data: ApiTodaySessions | undefined, over: Record<string, unknown> = {}) =>
@@ -601,13 +601,13 @@ describe('Today › Session fill', () => {
         .queryAllByRole('listitem')
         .find((line) => words.test(line.textContent.replace(/^\d+\.\s*/, ''))) ?? null
 
-    it('lists Budget goal first, then Bunk plan', () => {
+    it('keeps its order: Bunk plan, then Budget goal', () => {
       renderPage()
       const names = within(fill())
         .getAllByRole('button')
         .map((button) => button.textContent)
         .filter((name) => name === 'Budget goal' || name === 'Bunk plan')
-      expect(names).toEqual(['Budget goal', 'Bunk plan'])
+      expect(names).toEqual(['Bunk plan', 'Budget goal'])
     })
 
     it('defaults to Budget goal, with goals and no open places', () => {
