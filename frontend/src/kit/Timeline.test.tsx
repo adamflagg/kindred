@@ -34,6 +34,36 @@ const row = (over: Partial<TimelineRow> = {}): TimelineRow => ({
 })
 
 describe('Timeline', () => {
+  it('draws a row action on its own line, under a cabin that wraps', () => {
+    render(
+      <TimelineGrid
+        variant="compact"
+        rows={[
+          row({ key: 'a', isCurrentYear: false, showNow: false, action: <button>Open</button> }),
+          row({ key: 'b', cabin: 'Birch' }),
+        ]}
+      />
+    )
+    const [withAction, without] = screen.getAllByTestId('journey-cabin-cell')
+    // Year, session and cabin stay on one line; the action is not in the cabin's cell.
+    const action = screen.getByRole('button', { name: 'Open' })
+    expect(withAction).not.toContainElement(action)
+    // Left-aligned with the cabin's name: the cabin's own column, past its icon (owner, 2026-12-23).
+    expectSuperset(action.parentElement!, 'col-start-4 col-span-2 flex')
+    expect(classSet(action.parentElement!).has('justify-end')).toBe(false)
+    expect(withAction!.nextElementSibling).toBe(action.parentElement)
+    // The past row's dim survives beside the placement classes.
+    expectSuperset(withAction!, 'col-span-2 opacity-75')
+    expectSuperset(action.parentElement!, 'opacity-75')
+    expect(screen.getByText('Cedar').className).not.toContain('truncate')
+    // A row without one is as before: a truncating cabin and its own badge cell.
+    expect(classSet(without!).has('col-span-2')).toBe(false)
+    expect(screen.getByText('Birch').className).toContain('truncate')
+    expect(screen.getByTestId('journey-rows').querySelectorAll('[data-col="badge"]')).toHaveLength(
+      1
+    )
+  })
+
   it('full: one grid with the full template', () => {
     render(<TimelineGrid rows={[row()]} />)
     expectSuperset(

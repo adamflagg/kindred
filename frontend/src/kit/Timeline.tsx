@@ -29,6 +29,12 @@ export interface TimelineRow {
   readonly cabinRecorded: string | undefined
   readonly status: TimelineRowStatus | undefined
   readonly showNow: boolean
+  /**
+   * A control for the row, drawn on its own line under the cabin and in line
+   * with the cabin's name. The cabin takes the badge column too and wraps, so
+   * give it only to a row with no badge.
+   */
+  readonly action?: ReactNode
 }
 
 export type TimelineGridVariant = 'full' | 'compact'
@@ -45,6 +51,8 @@ const VARIANTS = {
     subtitle: 'text-xs',
     cabin: 'text-sm',
     icon: 'h-3.5 w-3.5',
+    // Past the cabin's icon and its gap, to where the name starts.
+    action: 'pl-[1.125rem]',
     statusShape: 'r-1x0.5-10-b+leading-none',
     nowShape: 'r-1.5x0.5-10-b',
   },
@@ -59,6 +67,7 @@ const VARIANTS = {
     subtitle: 'text-[10px]',
     cabin: 'text-xs',
     icon: 'h-3 w-3',
+    action: 'pl-4',
     statusShape: 'r-1x0.5-9-b+leading-none',
     nowShape: 'r-1.5x0.5-9-b',
   },
@@ -136,6 +145,8 @@ export function TimelineGrid({
         {rows.map((row) => {
           // A past row is dimmed as a whole; with no row wrapper, every cell carries it.
           const dim = row.isCurrentYear ? '' : 'opacity-75'
+          // A row with an action wraps its cabin: an ellipsis would lose its suffix.
+          const wrap = row.action === undefined ? 'truncate' : 'break-words'
           return (
             <Fragment key={row.key}>
               <TimelineDot
@@ -165,7 +176,13 @@ export function TimelineGrid({
               </div>
 
               {/* An empty cell when there is no label: every later cell would slide left. */}
-              <div data-col="cabin" data-testid="journey-cabin-cell" className={`min-w-0 ${dim}`}>
+              <div
+                data-col="cabin"
+                data-testid="journey-cabin-cell"
+                className={
+                  row.action === undefined ? `min-w-0 ${dim}` : `col-span-2 min-w-0 ${dim}`
+                }
+              >
                 {row.cabin !== undefined && (
                   <span
                     className={`flex min-w-0 items-center gap-1 ${sz.cabin} ${
@@ -182,28 +199,34 @@ export function TimelineGrid({
                         pinOnClick={false}
                         className="decoration-muted-foreground/60 min-w-0 text-left underline decoration-dotted underline-offset-2"
                       >
-                        <span className="block truncate">{row.cabin}</span>
+                        <span className={`block ${wrap}`}>{row.cabin}</span>
                       </Tooltip>
                     ) : (
-                      <span className="min-w-0 truncate">{row.cabin}</span>
+                      <span className={`min-w-0 ${wrap}`}>{row.cabin}</span>
                     )}
                   </span>
                 )}
               </div>
 
-              <div data-col="badge" className={dim}>
-                {row.status ? (
-                  <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
-                    {row.status.letter}
-                  </Chip>
-                ) : (
-                  row.showNow && (
-                    <Chip shape={sz.nowShape} tone="forest-600.white.nodark">
-                      Now
+              {row.action === undefined ? (
+                <div data-col="badge" className={dim}>
+                  {row.status ? (
+                    <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
+                      {row.status.letter}
                     </Chip>
-                  )
-                )}
-              </div>
+                  ) : (
+                    row.showNow && (
+                      <Chip shape={sz.nowShape} tone="forest-600.white.nodark">
+                        Now
+                      </Chip>
+                    )
+                  )}
+                </div>
+              ) : (
+                <div className={`col-span-2 col-start-4 -mt-1 flex ${sz.action} ${dim}`}>
+                  {row.action}
+                </div>
+              )}
             </Fragment>
           )
         })}

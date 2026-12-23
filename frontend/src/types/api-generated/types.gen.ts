@@ -19820,6 +19820,10 @@ export type ShareRequestSummary = {
    */
   anything_else?: string
   /**
+   * Additional Adults
+   */
+  additional_adults?: string
+  /**
    * Eligibility
    */
   eligibility?: 'open' | 'named' | 'declined' | 'unknown' | 'not_asked'

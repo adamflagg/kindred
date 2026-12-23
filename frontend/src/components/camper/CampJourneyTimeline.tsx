@@ -3,6 +3,7 @@
  * Compact left-aligned layout
  */
 import { TreePine } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { journeyCountLabel } from '../../utils/journeyCountLabel'
 import { TimelineGrid, type TimelineGridVariant } from '../../kit/Timeline'
 import { journeyDisplayState, journeyRowsFromHistory } from './journeyRowModel'
@@ -31,6 +32,13 @@ interface CampJourneyTimelineProps {
    * Women's/Men's Weekend guest sidebar) — see `TimelineGrid`.
    */
   variant?: TimelineGridVariant
+  /** The band's heading; a card naming more than one guest passes their name. */
+  title?: string
+  /**
+   * A control for one row, drawn under its cabin; `undefined` adds nothing.
+   * Only for a row with no badge (`TimelineRow.action`).
+   */
+  rowAction?: (record: HistoricalRecord) => ReactNode
 }
 
 export function CampJourneyTimeline({
@@ -40,12 +48,20 @@ export function CampJourneyTimeline({
   isLoading = false,
   error = null,
   variant = 'full',
+  title = 'Camp Journey',
+  rowAction,
 }: CampJourneyTimelineProps) {
   const countLabel = journeyCountLabel(counts)
   const displayState = journeyDisplayState(history.length, isLoading, error)
+  // One row per record, in order.
+  const rows = journeyRowsFromHistory(history, currentYear).map((row, index) => {
+    const record = history[index]
+    const action = record === undefined ? undefined : rowAction?.(record)
+    return action === undefined ? row : { ...row, action }
+  })
   return (
     <Card surface="panel" className="overflow-hidden">
-      <PanelBand tone="forest" icon={<TreePine className="h-5 w-5" />} title="Camp Journey">
+      <PanelBand tone="forest" icon={<TreePine className="h-5 w-5" />} title={title}>
         {/* The shared count line, the same on every journey surface: summers are
             CampMinder's own years_at_camp (summer + teen); family and adult
             weekends are counted from enrollments. Zero parts are hidden, and
@@ -62,7 +78,7 @@ export function CampJourneyTimeline({
                 The rows are shared with the board modal (`TimelineGrid`,
                 owner ruling 2026-09-22 G2: one grid, so every cabin lines
                 up). */}
-            <TimelineGrid rows={journeyRowsFromHistory(history, currentYear)} variant={variant} />
+            <TimelineGrid rows={rows} variant={variant} />
             {/* A failed prior-year read still says so (CR #1), under the
                 rows it could not complete. */}
             {error && !isLoading && (

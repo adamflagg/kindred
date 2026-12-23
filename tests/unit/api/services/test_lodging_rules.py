@@ -1427,6 +1427,9 @@ class TestAnythingElseText:
             "Not at this time.",
             "not applicable",
             "-",
+            # A count of none, as typed into "Additional Adults".
+            "0",
+            "0; none",
             # Two members, both with nothing to say.
             "N/A; no",
             "none; Nothing; nope.",
@@ -1443,6 +1446,7 @@ class TestAnythingElseText:
             # One member said nothing, the other did: the stored answer in full.
             "We need floor space for two mattresses; no",
             "Nothing gluten for Emma",
+            "0 adults, but we are bringing the dog",
             "Not sure when we arrive",
             "Can't wait!",
         ],

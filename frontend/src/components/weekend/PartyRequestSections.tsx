@@ -95,7 +95,11 @@ export function PartyRequestSections({
   return (
     <>
       <Section title="Share request">
-        <ShareRequestPanel party={party} anythingElse={party.share?.anything_else} />
+        <ShareRequestPanel
+          party={party}
+          anythingElse={party.share?.anything_else}
+          additionalAdults={party.share?.additional_adults}
+        />
       </Section>
 
       {/* ONE component now, not two. `AccessibilityFlagList` still serves

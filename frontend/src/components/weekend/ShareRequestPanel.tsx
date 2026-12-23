@@ -272,8 +272,9 @@ const FORM_NOTES: ReadonlySet<string> = new Set([
   'FAM CAMP-Share Comments',
 ])
 
-/** The "Anything else" row's fold key: its CampMinder field name, like every block's. */
+/** The registration-answer rows' fold keys: their CampMinder field names, like every block's. */
 const ANYTHING_ELSE = 'Family Camp-Anything else'
+const ADDITIONAL_ADULTS = 'Family Camp-Additional Adults'
 
 export interface ShareRequestPanelProps {
   party: RosterPartyRow
@@ -284,6 +285,11 @@ export interface ShareRequestPanelProps {
    * Requests column leaves it out. '' when there is nothing to show.
    */
   anythingElse?: string | undefined
+  /**
+   * The registration's "Additional Adults" answer, drawn directly after
+   * "Anything else" on the same terms.
+   */
+  additionalAdults?: string | undefined
 }
 
 /**
@@ -391,7 +397,11 @@ function RequestBlock({
   )
 }
 
-export function ShareRequestPanel({ party, anythingElse = '' }: ShareRequestPanelProps) {
+export function ShareRequestPanel({
+  party,
+  anythingElse = '',
+  additionalAdults = '',
+}: ShareRequestPanelProps) {
   const share = party.share ?? NO_SHARE_REQUEST
 
   // Which source fields staff have folded away, and WHOSE. Held here rather
@@ -450,6 +460,15 @@ export function ShareRequestPanel({ party, anythingElse = '' }: ShareRequestPane
   const firstOther = blocks.findIndex((block) => !FORM_NOTES.has(block.source_field ?? ''))
   const formNotes = firstOther === -1 ? blocks : blocks.slice(0, firstOther)
   const otherNotes = firstOther === -1 ? [] : blocks.slice(firstOther)
+  const registrationAnswers = [
+    { key: ANYTHING_ELSE, label: 'Anything else', testId: 'anything-else', text: anythingElse },
+    {
+      key: ADDITIONAL_ADULTS,
+      label: 'Additional adults',
+      testId: 'additional-adults',
+      text: additionalAdults,
+    },
+  ]
   const drawBlock = (block: RequestTextBlockRow) => (
     <RequestBlock
       key={block.source_field ?? ''}
@@ -499,19 +518,22 @@ export function ShareRequestPanel({ party, anythingElse = '' }: ShareRequestPane
           </li>
         )}
 
-        {anythingElse !== '' && (
-          <NoteRow
-            rowProps={{ 'data-testid': 'anything-else-row' }}
-            chip={<RowChip Icon={DEFAULT_ROW_ICON} className={NOTE_CHIP_CLASS} />}
-            label="Anything else"
-            expanded={!folded.has(ANYTHING_ELSE)}
-            onToggle={() => {
-              toggleFold(ANYTHING_ELSE)
-            }}
-          >
-            <RowText text={anythingElse} testId="anything-else" />
-          </NoteRow>
-        )}
+        {registrationAnswers
+          .filter(({ text }) => text !== '')
+          .map(({ key, label, testId, text }) => (
+            <NoteRow
+              key={key}
+              rowProps={{ 'data-testid': `${testId}-row` }}
+              chip={<RowChip Icon={DEFAULT_ROW_ICON} className={NOTE_CHIP_CLASS} />}
+              label={label}
+              expanded={!folded.has(key)}
+              onToggle={() => {
+                toggleFold(key)
+              }}
+            >
+              <RowText text={text} testId={testId} />
+            </NoteRow>
+          ))}
 
         {otherNotes.map(drawBlock)}
       </ul>

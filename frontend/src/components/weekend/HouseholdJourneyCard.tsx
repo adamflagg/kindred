@@ -47,8 +47,8 @@ import { QueryGuard } from '../../kit/QueryGuard'
 import { EmptyPanel } from '../../kit/States'
 import { TimelineDot, TimelineRail } from '../../kit/Timeline'
 import { Tooltip } from '../../kit/Tooltip'
-import { isAttendingAdultName } from './householdIdentity'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
+import { journeyMemberCount } from './householdYearLinks'
 import { sessionName } from '../../utils/sessionName'
 import { Card, PanelBand } from '../../kit/CardSurface'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -71,14 +71,27 @@ export interface HouseholdJourneyCardProps {
 /** The heading when no child in any year carries a surname to build one from. */
 const NO_NAME_HEADING = 'Family Camp history'
 
-/** The people this row can actually show, which is what gates the affordance. */
-function memberCount(row: HouseholdJourneyRow): number {
-  // A blank `family_camp_adults` slot is not an attending adult, and neither
-  // is a placeholder. The server publishes every row on purpose so one client
-  // predicate decides — using it here is what stops a "see members" button
-  // opening onto an empty list.
-  const adults = (row.adults ?? []).filter((adult) => isAttendingAdultName(adult.display_name))
-  return adults.length + (row.children?.length ?? 0)
+/** The link to one year's members; also drawn in the per-adult boxes. */
+export function SeeMembersButton({
+  year,
+  onClick,
+  className,
+}: {
+  year: number
+  onClick: () => void
+  /** Placement only: the right edge of a row here, under the cabin's name there. */
+  className: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`See members for ${String(year)}`}
+      className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ${className} flex-shrink-0`}
+    >
+      See members
+    </button>
+  )
 }
 
 function housingLabel(row: HouseholdJourneyRow, currentYear: number): string {
@@ -261,7 +274,7 @@ function JourneyRows({
           const year = row.year ?? 0
           const isCurrentYear = year === currentYear
           const isPlaced = row.housing === 'placed'
-          const count = memberCount(row)
+          const count = journeyMemberCount(row)
           const housing = housingLabel(row, currentYear)
           // kindred#2332. The server resolves `cabin_name` to the unit's
           // PRESENT-DAY registry name, so a 2022 row reads in the language
@@ -381,16 +394,13 @@ function JourneyRows({
               {/* No affordance for a year with nobody to show. An empty modal
                   is worse than no button: it reads as a load failure. */}
               {count > 0 && (
-                <button
-                  type="button"
+                <SeeMembersButton
+                  className="ml-auto"
+                  year={year}
                   onClick={() => {
                     onSeeMembers(row)
                   }}
-                  aria-label={`See members for ${String(year)}`}
-                  className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ml-auto flex-shrink-0`}
-                >
-                  See members
-                </button>
+                />
               )}
             </div>
           )

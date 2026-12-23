@@ -14,6 +14,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { HistoricalRecord } from '../../hooks/camper/types'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { HOUSEHOLD, NotesScopeFixture, noteRow, scopeValue } from '../../test/notesScope'
 import { SubjectNotesSection } from '../notes/SubjectNotesSection'
@@ -61,11 +62,13 @@ vi.mock('../../hooks/useWeekendRoster', () => ({
 const journeyCalls: Array<number | null> = []
 
 const personJourneyCalls: Array<[number | null, number]> = []
+/** A test that needs each adult's own journey sets it here, by CampMinder id. */
+const personHistories = new Map<number | null, typeof personJourney.value>()
 const personJourney = {
   value: {
     history: [
       { year: 2025, sessionName: "Women's Weekend", sessionType: 'adult', bunkName: 'River F' },
-    ],
+    ] as HistoricalRecord[],
     counts: { summers: 0, familyWeekends: 0, adultWeekends: 5 },
     isLoading: false,
     error: null as Error | null,
@@ -76,7 +79,7 @@ const personJourney = {
 vi.mock('../../hooks/camper/useCamperJourneyWithCurrentYear', () => ({
   useCamperJourneyWithCurrentYear: (personCmId: number | null, year: number) => {
     personJourneyCalls.push([personCmId, year])
-    return personJourney.value
+    return personHistories.get(personCmId) ?? personJourney.value
   },
 }))
 
@@ -199,6 +202,7 @@ beforeEach(() => {
   journeyResult.value = { data: undefined, isLoading: false, error: null }
   journeyCalls.length = 0
   personJourneyCalls.length = 0
+  personHistories.clear()
 })
 
 describe('FamilyDetailsPanel — the content the card omits', () => {
@@ -1487,5 +1491,253 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
     show(party())
     expect(screen.queryAllByTestId('party-session-tag')).toHaveLength(0)
     expect(screen.queryAllByTestId('adult-reg-mark')).toHaveLength(0)
+  })
+})
+
+/**
+ * kindred#3648: a card made up only of two or more Adult Reg adults gets one
+ * history box per adult. Every other household keeps its one household box —
+ * a family must never split into one box per person.
+ */
+describe('history on a shared Adult Reg card', () => {
+  type Adult = NonNullable<RosterPartyRow['adults']>[number]
+  const adult = (number: number, name: string, overrides: Partial<Adult> = {}): Adult => ({
+    adult_number: number,
+    display_name: name,
+    adult_reg: true,
+    person_cm_id: 7000 + number,
+    ...overrides,
+  })
+  const couple = (overrides: Partial<RosterPartyRow> = {}): RosterPartyRow =>
+    party({
+      adult_reg: true,
+      display_name: 'Emma · Samuel Garcia',
+      family_name: '',
+      adults: [adult(1, 'Emma Garcia'), adult(2, 'Samuel Garcia')],
+      children: [],
+      ...overrides,
+    })
+  const open = (row: RosterPartyRow) =>
+    render(<FamilyDetailsPanel party={row} year={2026} onClose={() => {}} />, { wrapper })
+
+  const expectOneHouseholdBox = () => {
+    expect(screen.getAllByTestId('household-journey')).toHaveLength(1)
+    expect(screen.queryByTestId('person-journey')).not.toBeInTheDocument()
+    expect(personJourneyCalls).toEqual([])
+  }
+
+  it('gives each adult their own box, headed with their name, in Party order', () => {
+    open(couple())
+    const boxes = screen.getAllByTestId('person-journey')
+    expect(boxes).toHaveLength(2)
+    expect(within(boxes[0]!).getByText('Emma Garcia')).toBeInTheDocument()
+    expect(within(boxes[1]!).getByText('Samuel Garcia')).toBeInTheDocument()
+    expect(screen.queryByText('Camp Journey')).not.toBeInTheDocument()
+    expect(personJourneyCalls).toContainEqual([7001, 2026])
+    expect(personJourneyCalls).toContainEqual([7002, 2026])
+  })
+
+  // Owner, 2026-12-22 (second look): the boxes keep "See members", so the
+  // household record is read once for the card -- but its box is not drawn.
+  it('replaces the household box, and reads the household history once', () => {
+    open(couple())
+    expect(screen.queryByTestId('household-journey')).not.toBeInTheDocument()
+    expect(journeyCalls).toEqual([101])
+  })
+
+  describe('See members in each adult’s box', () => {
+    const past = (year: number, overrides: Partial<HistoricalRecord> = {}): HistoricalRecord => ({
+      year,
+      sessionName: 'Family Camp 2',
+      sessionType: 'family',
+      bunkName: 'Cabin 4',
+      startDate: `${String(year)}-06-21 07:00:00.000Z`,
+      ...overrides,
+    })
+    const journey = (history: HistoricalRecord[]) => ({
+      ...personJourney.value,
+      history,
+    })
+    const householdYear = (year: number, childName = 'Ava Garcia') => ({
+      year,
+      housing: 'placed',
+      cabin_name: 'Cabin 4',
+      sessions: [
+        {
+          session_cm_id: 9,
+          name: 'Family Camp 2',
+          start_date: `${String(year)}-06-21 07:00:00.000Z`,
+        },
+      ],
+      adults: [],
+      children: childName === '' ? [] : [{ person_cm_id: 1, display_name: childName }],
+    })
+    const household = (...years: Array<ReturnType<typeof householdYear>>) => {
+      journeyResult.value = {
+        data: { household_cm_id: 101, family_name: 'The Garcia Family', years },
+        isLoading: false,
+        error: null,
+      }
+    }
+    const boxes = () => screen.getAllByTestId('person-journey')
+    const links = (box: HTMLElement) =>
+      within(box)
+        .queryAllByRole('button', { name: /^See members for / })
+        .map((button) => button.getAttribute('aria-label'))
+
+    it('links each past Family Camp year, and opens that year’s members', async () => {
+      household(householdYear(2024), householdYear(2022, 'Riley Garcia'))
+      personHistories.set(7001, journey([past(2024), past(2022)]))
+      personHistories.set(7002, journey([past(2024), past(2022)]))
+      open(couple())
+      for (const box of boxes()) {
+        expect(links(box)).toEqual(['See members for 2024', 'See members for 2022'])
+        // Under the cabin's name, not pushed to the box's right edge (owner, 2026-12-23).
+        const link = within(box).getByRole('button', { name: 'See members for 2024' })
+        expect(link.className.split(/\s+/)).not.toContain('ml-auto')
+        expect(link.className.split(/\s+/)).toContain('-ml-1.5')
+      }
+      await userEvent.click(
+        within(boxes()[1]!).getByRole('button', { name: 'See members for 2022' })
+      )
+      const modal = screen.getByRole('dialog', { name: 'The Garcia Family' })
+      expect(within(modal).getByText('Riley Garcia')).toBeInTheDocument()
+      expect(within(modal).queryByText('Ava Garcia')).not.toBeInTheDocument()
+    })
+
+    it('gives an adult who was not there no row and no link', () => {
+      household(householdYear(2024))
+      personHistories.set(7001, journey([past(2024)]))
+      personHistories.set(7002, journey([]))
+      open(couple())
+      expect(links(boxes()[0]!)).toEqual(['See members for 2024'])
+      expect(links(boxes()[1]!)).toEqual([])
+    })
+
+    it('links Family Camp rows only, and only past years that were attended', () => {
+      household(householdYear(2026), householdYear(2024), householdYear(2023), householdYear(2021))
+      const rows = journey([
+        past(2026),
+        past(2024, { sessionName: "Women's Weekend", sessionType: 'adult' }),
+        past(2024, { sessionName: 'Session 2', sessionType: 'main' }),
+        past(2023, { sessionType: 'teen' }),
+        { ...past(2021), attendeeStatus: 'cancelled' },
+      ])
+      personHistories.set(7001, rows)
+      personHistories.set(7002, rows)
+      open(couple())
+      expect(links(boxes()[0]!)).toEqual([])
+    })
+
+    it('links a year once, however many weekends the adult had in it', () => {
+      household(householdYear(2024))
+      personHistories.set(
+        7001,
+        journey([past(2024), past(2024, { sessionName: 'Family Camp 3', startDate: '2024-09-01' })])
+      )
+      open(couple())
+      expect(links(boxes()[0]!)).toEqual(['See members for 2024'])
+    })
+
+    it('links a past Adult Reg year, which is that year’s Family Camp', () => {
+      household(householdYear(2024))
+      personHistories.set(
+        7001,
+        journey([past(2024, { sessionName: 'Adult Reg', sessionType: 'family_adult' })])
+      )
+      open(couple())
+      expect(links(boxes()[0]!)).toEqual(['See members for 2024'])
+    })
+
+    // The household's year did not include that weekend, so its members are
+    // not who this adult was with.
+    it('draws no link for a weekend the household’s year does not hold', () => {
+      household(householdYear(2024))
+      personHistories.set(7001, journey([past(2024, { startDate: '2024-09-01 07:00:00.000Z' })]))
+      open(couple())
+      expect(links(boxes()[0]!)).toEqual([])
+    })
+
+    it('draws no link for a year with nobody to show', () => {
+      household(householdYear(2024, ''))
+      personHistories.set(7001, journey([past(2024)]))
+      open(couple())
+      expect(links(boxes()[0]!)).toEqual([])
+    })
+
+    it.each([
+      ['is loading', { data: undefined, isLoading: true, error: null }],
+      ['fails', { data: undefined, isLoading: false, error: new Error('nope') }],
+    ])('still draws the boxes, without links, while the household history %s', (_, result) => {
+      journeyResult.value = result
+      personHistories.set(7001, journey([past(2024)]))
+      open(couple())
+      expect(boxes()).toHaveLength(2)
+      expect(links(boxes()[0]!)).toEqual([])
+    })
+
+    it('adds no link to a lone adult’s box', () => {
+      household(householdYear(2024))
+      personHistories.set(7001, journey([past(2024)]))
+      open(
+        party({
+          grain: 'person',
+          household_cm_id: 0,
+          person_cm_id: 7001,
+          adult_reg: true,
+          display_name: 'Emma Garcia',
+          adults: [adult(1, 'Emma Garcia')],
+          children: [],
+        })
+      )
+      expect(links(screen.getByTestId('person-journey'))).toEqual([])
+    })
+  })
+
+  it('keeps the one household box on a couple who came with a child', () => {
+    open(couple({ adult_reg: false, children: party().children ?? [] }))
+    expectOneHouseholdBox()
+  })
+
+  it('keeps the one household box on a family an Adult Reg adult joined', () => {
+    open(
+      party({
+        adults: [
+          { adult_number: 1, display_name: 'Emma Johnson' },
+          adult(2, 'Samuel Johnson'),
+          adult(3, 'Riley Sam'),
+        ],
+      })
+    )
+    expectOneHouseholdBox()
+  })
+
+  it('keeps the one household box on a household card that is not an Adult Reg card', () => {
+    open(couple({ adult_reg: false }))
+    expectOneHouseholdBox()
+  })
+
+  it('keeps the household box if an adult has no id to look up', () => {
+    open(
+      couple({ adults: [adult(1, 'Emma Garcia'), adult(2, 'Samuel Garcia', { person_cm_id: 0 })] })
+    )
+    expectOneHouseholdBox()
+  })
+
+  it('leaves a lone Adult Reg adult’s box headed Camp Journey', () => {
+    open(
+      party({
+        grain: 'person',
+        household_cm_id: 0,
+        person_cm_id: 7001,
+        adult_reg: true,
+        display_name: 'Emma Garcia',
+        adults: [adult(1, 'Emma Garcia')],
+        children: [],
+      })
+    )
+    expect(
+      within(screen.getByTestId('person-journey')).getByText('Camp Journey')
+    ).toBeInTheDocument()
   })
 })

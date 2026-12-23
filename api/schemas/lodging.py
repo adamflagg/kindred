@@ -1011,6 +1011,10 @@ class ShareRequestSummary(BaseModel):
     # more: not a request block, so no card mark or requests column reads it,
     # and it sets no need. Ungated, as the family's other words are.
     anything_else: str = ""
+    # The registration's "Additional Adults" answer (kindred#2624): adults the
+    # family says are coming who have not registered. Same rules as
+    # `anything_else`. Never parsed or matched, and no count reads it.
+    additional_adults: str = ""
 
     # What the board actually places on. `preference` above stays the raw
     # registration answer because it is what a staff member sees when asked why
