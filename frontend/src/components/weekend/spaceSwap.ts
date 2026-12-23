@@ -13,6 +13,7 @@ import type {
   WriteInCoverRow,
 } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { occupancyClaim } from './adultCapacity'
 import { occupiedCodes, placementUnitNamer, type BoardModel, type BoardSlot } from './boardLayout'
 import { partyNoun } from './partyNoun'
 import { effectiveSleeps } from './rosterAttention'
@@ -195,6 +196,16 @@ function refusesArrivals(
   return into.inventory_class === 'staff_default' && writeInsWithin(from, units).length > 0
 }
 
+/** What the space holds, by the rule its card is judged on. Left out when nobody has measured it. */
+function roomFor(unit: LodgingUnitRow, units: LodgingUnitRow[], sessionType: string): string[] {
+  const beds = effectiveSleeps(unit, units)
+  const claim = occupancyClaim(unit, beds, isAdultSessionType(sessionType))
+  if (claim.kind === 'guests') return [`up to ${String(claim.limit)}`]
+  if (beds === null) return []
+  if (claim.kind === 'beds') return [`sleeps ${String(beds)}`]
+  return [`${String(beds)} bed${beds === 1 ? '' : 's'}`]
+}
+
 /** Every space `source` can trade with, in the order the board draws them. */
 export function swapChoices({
   source,
@@ -203,27 +214,26 @@ export function swapChoices({
 }: SwapWeekend & { source: LodgingUnitRow; board: BoardModel }): SwapChoice[] {
   const { units, sessionType } = weekend
   if (wholeBuildingHold(source, units) !== null) return []
-  return board.areas
-    .flatMap((area) => area.slots)
-    .filter(({ unit }) => {
-      if (unit.code === source.code || wholeBuildingHold(unit, units) !== null) return false
-      const { leaving, arriving } = swapMovers(weekend, source.code, unit.code)
-      return (
-        leaving + arriving > 0 &&
-        !refusesArrivals(source, unit, leaving, units) &&
-        !refusesArrivals(unit, source, arriving, units)
-      )
-    })
-    .map(({ unit, parties }) => {
-      const count = headcount(parties.length, writeInsWithin(unit, units), sessionType)
-      const sleeps = effectiveSleeps(unit, units)
-      return {
-        id: unit.unit_id,
-        name: unit.name,
-        headcount: [
-          count === 0 ? 'empty' : `${String(count)} ${partyNoun(sessionType, count)}`,
-          ...(sleeps === null ? [] : [`sleeps ${String(sleeps)}`]),
-        ].join(' · '),
-      }
-    })
+  return board.areas.flatMap((area) =>
+    area.slots
+      .filter(({ unit }) => {
+        if (unit.code === source.code || wholeBuildingHold(unit, units) !== null) return false
+        const { leaving, arriving } = swapMovers(weekend, source.code, unit.code)
+        return (
+          leaving + arriving > 0 &&
+          !refusesArrivals(source, unit, leaving, units) &&
+          !refusesArrivals(unit, source, arriving, units)
+        )
+      })
+      .map(({ unit, parties }) => {
+        const count = headcount(parties.length, writeInsWithin(unit, units), sessionType)
+        const inIt = count === 0 ? 'empty' : `${String(count)} ${partyNoun(sessionType, count)}`
+        return {
+          id: unit.unit_id,
+          name: unit.name,
+          headcount: [inIt, ...roomFor(unit, units, sessionType)].join(' · '),
+          group: area.name,
+        }
+      })
+  )
 }

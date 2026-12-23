@@ -286,11 +286,12 @@ describe('swapChoices', () => {
       room2: { sleeps: null, write_ins: [writeIn('room2', 'Riley Sam')] },
     })
 
+    const group = 'Cedar Grove'
     expect(choicesFrom('cabin1', parties, units)).toEqual([
-      { id: 'id_cabin2', name: 'CABIN2', headcount: 'empty · sleeps 8' },
-      { id: 'id_room1', name: 'ROOM1', headcount: '2 families · sleeps 8' },
-      { id: 'id_room2', name: 'ROOM2', headcount: '1 family' },
-      { id: 'id_room3', name: 'ROOM3', headcount: 'empty · sleeps 8' },
+      { id: 'id_cabin2', name: 'CABIN2', headcount: 'empty · sleeps 8', group },
+      { id: 'id_room1', name: 'ROOM1', headcount: '2 families · sleeps 8', group },
+      { id: 'id_room2', name: 'ROOM2', headcount: '1 family', group },
+      { id: 'id_room3', name: 'ROOM3', headcount: 'empty · sleeps 8', group },
     ])
   })
 
@@ -305,7 +306,20 @@ describe('swapChoices', () => {
     })
     const choices = choicesFrom('cabin1', [family('Johnson', ['cabin1'])], units, 'adult')
 
-    expect(choices[0]?.headcount).toBe('3 guests · sleeps 8')
+    expect(choices[0]?.headcount).toBe('3 guests · 8 beds')
+  })
+
+  it('says what an adult weekend judges each space against, as its card does', () => {
+    const units = inventory(true, {
+      cabin2: { sleeps: 5, shareability: 'shareable' },
+      house: { shareability: 'shareable' },
+    })
+    const choices = choicesFrom('cabin1', [family('Johnson', ['cabin1'])], units, 'adult')
+
+    expect(choices.map(({ headcount }) => headcount)).toEqual([
+      'empty · up to 8',
+      'empty · 24 beds',
+    ])
   })
 
   it('offers a combined house as one space', () => {

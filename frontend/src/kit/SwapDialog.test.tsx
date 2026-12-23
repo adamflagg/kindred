@@ -34,6 +34,20 @@ describe('SwapDialog', () => {
     ])
   })
 
+  it('heads each run of choices with its group, when the board names one', () => {
+    show({
+      choices: [
+        { id: 'a', name: 'Cabin 8', headcount: 'empty', group: 'Hillside' },
+        { id: 'b', name: 'Cabin 9', headcount: 'empty', group: 'Hillside' },
+        { id: 'c', name: 'Room 1', headcount: 'empty', group: 'Lakeside' },
+      ],
+    })
+    expect(screen.getByRole('radiogroup')).toHaveTextContent(
+      /^Hillside.*Cabin 8.*Cabin 9.*Lakeside.*Room 1/
+    )
+    expect(screen.getAllByText('Hillside')).toHaveLength(1)
+  })
+
   it('confirms the picked id, and nothing before a pick', () => {
     const { onConfirm } = show()
     const confirm = screen.getByRole('button', { name: 'Confirm swap' })

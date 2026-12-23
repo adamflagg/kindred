@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useState, type ReactElement } from 'react'
+import { Fragment, useState, type ReactElement } from 'react'
 
 import { BUTTON_LOOK } from './buttonLooks'
 import { Radio } from './Checkbox'
@@ -12,6 +12,8 @@ export interface SwapChoice {
   name: string
   /** Who is in it, in the board's own words: "10 campers", "2 families · sleeps 8". */
   headcount: string
+  /** The part of camp it is in. Choices that share one stand together under it. */
+  group?: string
 }
 
 export interface SwapDialogProps {
@@ -71,24 +73,31 @@ export function SwapDialog({
           role="radiogroup"
           className={long ? 'max-h-[60vh] space-y-1 overflow-y-auto' : 'space-y-1'}
         >
-          {choices.map((choice) => {
+          {choices.map((choice, index) => {
             const isSelected = choice.id === selectedId
+            const heading = choice.group !== choices[index - 1]?.group ? choice.group : undefined
             return (
-              <label
-                key={choice.id}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
-                  isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'
-                }`}
-              >
-                <Radio
-                  name="bunk-swap-target"
-                  value={choice.id}
-                  checked={isSelected}
-                  onChange={() => setSelectedId(choice.id)}
-                />
-                <span className="font-medium">{choice.name}</span>
-                <span className="text-muted-foreground text-sm">· {choice.headcount}</span>
-              </label>
+              <Fragment key={choice.id}>
+                {heading !== undefined && (
+                  <div className="text-muted-foreground px-3 pt-3 text-[11px] font-bold tracking-wider uppercase first:pt-0">
+                    {heading}
+                  </div>
+                )}
+                <label
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
+                    isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'
+                  }`}
+                >
+                  <Radio
+                    name="bunk-swap-target"
+                    value={choice.id}
+                    checked={isSelected}
+                    onChange={() => setSelectedId(choice.id)}
+                  />
+                  <span className="font-medium">{choice.name}</span>
+                  <span className="text-muted-foreground text-sm">· {choice.headcount}</span>
+                </label>
+              </Fragment>
             )
           })}
         </div>
