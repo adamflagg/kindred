@@ -10,7 +10,7 @@ import { KIT_SMALL } from '../../../kit/tokens'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import { formatCount } from '../../../utils/numberFormat'
 import { Change } from './todayParts'
-import type { FillBasis } from './todayModel'
+import { fillPct, type FillBasis } from './todayModel'
 
 const LOOK = TABLE_LOOK.reportMid
 
@@ -18,7 +18,15 @@ const LOOK = TABLE_LOOK.reportMid
 export const SPLIT_LINE = `${KIT_SMALL} block font-normal whitespace-normal`
 
 /** The kit meter (Meter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
-function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; basis: FillBasis }) {
+export function FillBar({
+  enrolled,
+  of,
+  basis,
+}: {
+  enrolled: number
+  of: number | null
+  basis: FillBasis
+}) {
   const filled = of ? (enrolled / of) * 100 : null
   return (
     <FillMeter
@@ -28,9 +36,6 @@ function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; b
     />
   )
 }
-
-const pct = (enrolled: number, of: number | null) =>
-  of ? `${String(Math.round((enrolled / of) * 100))}%` : '—'
 
 /** Beds or Goal, the meter and the percent; or, across the three, why there is none (with no hover needed). */
 export function BasisCells({
@@ -55,9 +60,9 @@ export function BasisCells({
     <>
       <td className={TD_NUMBER}>{formatCount(of)}</td>
       <td className={LOOK.td}>
-        <Meter enrolled={enrolled} of={of} basis={basis} />
+        <FillBar enrolled={enrolled} of={of} basis={basis} />
       </td>
-      <td className={TD_NUMBER}>{pct(enrolled, of)}</td>
+      <td className={TD_NUMBER}>{fillPct(enrolled, of)}</td>
     </>
   )
 }

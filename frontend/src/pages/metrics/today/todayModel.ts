@@ -258,6 +258,10 @@ function addByName(rows: readonly FillRow[], folded: boolean): Map<string, numbe
   return out
 }
 
+/** How full: "83%", or a dash with nothing to measure against. */
+export const fillPct = (enrolled: number, of: number | null) =>
+  of ? `${String(Math.round((enrolled / of) * 100))}%` : '—'
+
 /** One program length under Session fill: this year's sessions of it, and what last year's add up to. */
 export interface LengthFillRow {
   /** The filter's name for the length: "2.5-week". */
