@@ -328,7 +328,9 @@ def _live_jotform_submissions(year: int, relation: str = "") -> str:
     """The filings the board reads: not deleted on Jotform, and matched to a
     guest or a write-in. The one condition for both of
     `fetch_jotform_bunking_rows`' reads; the answers read passes
-    `relation="submission."`."""
+    `relation="submission."`. A filing unlinked or deleted between the two
+    reads shows a blank request for that one response; the write's cache
+    invalidation keeps it from being stored."""
     return (
         f"{relation}year = {year} && {relation}jotform_status != 'DELETED' "
         f"&& ({relation}match_status = 'auto' || {relation}match_status = 'staff' "

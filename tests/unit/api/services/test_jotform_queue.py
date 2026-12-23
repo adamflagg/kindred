@@ -151,9 +151,11 @@ class TestNamedInRequestMatchesWholeNames:
             pytest.param("Samuel Chen", "Sam", "Chen", id="short-first-name-inside-a-longer-one"),
             pytest.param("Olivia Chen Riley", "Olivia", "Chen Sam", id="half-a-two-word-surname"),
             pytest.param("Olivia Sam, Riley Chen", "Olivia", "Chen Sam", id="two-word-surname-out-of-order"),
-            pytest.param("Emma, Mary Garcia", "Mary Emma", "Garcia", id="two-word-first-name-out-of-order"),
+            pytest.param("Emma, Riley Garcia", "Riley Emma", "Garcia", id="two-word-first-name-out-of-order"),
             pytest.param("", "Emma", "Johnson", id="empty-request"),
             pytest.param("   ,  ", "Emma", "Johnson", id="punctuation-only-request"),
+            pytest.param("Liam Johnson", "-", "Johnson", id="first-name-with-no-letters"),
+            pytest.param("Emma Garcia", "Emma", ".", id="surname-with-no-letters"),
         ],
     )
     def test_a_partial_name_is_not_demoted(self, request_text: str, first: str, last: str) -> None:
@@ -170,8 +172,8 @@ class TestNamedInRequestMatchesWholeNames:
             pytest.param("olivia chen-sam", "Olivia", "Chen-Sam", id="hyphenated-surname"),
             pytest.param("Olivia Chen Sam", "Olivia", "Chen-Sam", id="hyphen-typed-as-a-space"),
             pytest.param("Olivia Chen-Sam", "Olivia", "Chen Sam", id="space-typed-as-a-hyphen"),
-            pytest.param("Mary Emma Garcia", "Mary Emma", "Garcia", id="two-word-first-name"),
-            pytest.param("Zoë O'Brien", "Zoe", "O\u2019Brien", id="accent-and-apostrophe"),
+            pytest.param("Riley Emma Garcia", "Riley Emma", "Garcia", id="two-word-first-name"),
+            pytest.param("Émma O'Johnson", "Emma", "O\u2019Johnson", id="accent-and-apostrophe"),
         ],
     )
     def test_a_whole_name_is_demoted(self, request_text: str, first: str, last: str) -> None:

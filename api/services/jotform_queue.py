@@ -265,17 +265,14 @@ def _words(value: str) -> list[str]:
 
 
 def _has_run(words: list[str], run: list[str]) -> bool:
-    """True when `run` appears in `words` as consecutive whole words."""
-    return any(words[i : i + len(run)] == run for i in range(len(words) - len(run) + 1))
+    """True when `run` appears in `words` as consecutive whole words. A name with
+    no words in it (blank, or punctuation only) appears nowhere."""
+    return bool(run) and any(words[i : i + len(run)] == run for i in range(len(words) - len(run) + 1))
 
 
 def _named_in_request(request: str, guest: QueueGuest) -> bool:
     words = _words(request)
-    return (
-        bool(words)
-        and _has_run(words, _words(guest.last))
-        and any(_has_run(words, _words(first)) for first in guest.firsts)
-    )
+    return _has_run(words, _words(guest.last)) and any(_has_run(words, _words(first)) for first in guest.firsts)
 
 
 def _rank(suggestion: JotformSuggestion) -> tuple[bool, int, float]:
