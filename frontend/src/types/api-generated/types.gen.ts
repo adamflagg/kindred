@@ -4423,6 +4423,10 @@ export type DevelopmentResponse = {
    */
   sources: Array<DevelopmentSourceOut>
   /**
+   * Past Sources
+   */
+  past_sources?: Array<DevelopmentSourceOut>
+  /**
    * Not Built
    */
   not_built: Array<NotBuiltOut>
@@ -4525,6 +4529,10 @@ export type DevelopmentSourceOut = {
    * Funder Families
    */
   funder_families?: number
+  /**
+   * Past
+   */
+  past?: Array<number | null>
 }
 
 /**
