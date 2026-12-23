@@ -124,10 +124,10 @@ describe('forms placement', () => {
         (match) => `${String(match[1])}:${String(match[2]).trim()}`
       )
     )
-    // lodgingStyles' LABEL alias; AssignFamilyModal's two placement tokens; Registration's sm: width.
+    // lodgingStyles' LABEL alias; AssignFamilyModal's two placement tokens; RoleDrawer's grid span.
     expect(read).toContain('lodging:mb-1')
     expect(read).toContain('column:w-[5.5rem] shrink-0')
-    expect(read).toContain('inline:sm:w-48')
+    expect(read).toContain('compact:col-span-2')
     // SweepPanel's bare className={KIT_CAPTION_LOOKS.upper} is not a composition.
     expect(read.filter((entry) => entry.startsWith('upper:'))).toEqual([])
   })

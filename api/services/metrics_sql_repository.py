@@ -15,7 +15,13 @@ from typing import Any
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
-from bunking.session_fees import ag_fee_parents, inherit_ag_fees
+from bunking.session_fees import (
+    FeeSession,
+    adult_reg_weekends,
+    ag_fee_parents,
+    inherit_ag_fees,
+    inherit_weekend_fees,
+)
 from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
@@ -734,12 +740,24 @@ class MetricsSQLRepository:
 
     async def fetch_session_prices(self, year: int) -> dict[int, Decimal]:
         """The price of each priced session of the year, keyed by cm_id (#3048). A 0 is PocketBase's blank number
-        ("no price entered"), so that session is absent. An AG session's price is its parent's (``inherit_ag_fees``,
-        owner 2026-12-18)."""
-        rows = self._query("SELECT cm_id, price, session_type, parent_id FROM camp_sessions WHERE year = ?", (year,))
-        prices = {int(r["cm_id"]): Decimal(str(r["price"])) for r in rows if (r["price"] or 0) > 0}
-        parents = ag_fee_parents((int(r["cm_id"]), r["session_type"], int(r["parent_id"] or 0)) for r in rows)
-        return inherit_ag_fees(prices, parents)
+        ("no price entered"), so that session is absent. An AG session's price is its parent's and
+        an Adult Reg's its weekend's (`bunking.session_fees`). The holders are not read here: they matter only to an
+        Adult Reg under one, and the forecast lists no Adult Reg."""
+        rows = self._query(
+            """SELECT cm_id, price, family_rate_standard, session_type, parent_id, retired_at
+               FROM camp_sessions WHERE year = ?""",
+            (year,),
+        )
+        prices, per_adult = (
+            {int(r["cm_id"]): Decimal(str(r[column])) for r in rows if (r[column] or 0) > 0}
+            for column in ("price", "family_rate_standard")
+        )
+        sessions = [
+            FeeSession(int(r["cm_id"]), r["session_type"], int(r["parent_id"] or 0), retired=bool(r["retired_at"]))
+            for r in rows
+        ]
+        inherited = inherit_ag_fees(prices, ag_fee_parents(s[:3] for s in sessions))
+        return inherit_weekend_fees(inherited, adult_reg_weekends(sessions), per_adult)
 
     # ------------------------------------------------------------------
     # 16. fetch_registration_dates

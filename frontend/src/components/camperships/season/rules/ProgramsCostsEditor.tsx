@@ -17,10 +17,10 @@ import type { ApiAidGroup, ApiAidRulesDraft } from '../../../../types/api-types'
 import { FoldToggle } from '../../../../kit/FoldRow'
 import { Picker } from '../../../../kit/Picker'
 import { EditorActions } from '../../../../kit/EditorLayout'
-import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_ROW_RULE, KIT_SMALL } from '../../../../kit/tokens'
 import { MIN_COLUMN } from './programsCostsFlow'
 import { ANOTHER_SAVING, useSaveTurn } from './saveTurn'
-import { RULE, flowItems, useBoxWidth } from './programsCostsLayout'
+import { flowItems, useBoxWidth } from './programsCostsLayout'
 import {
   AG_WORDS,
   NOT_OPEN,
@@ -249,7 +249,7 @@ export function ProgramsCostsEditor({
   const row = (r: CardRow) => (
     <div
       data-testid={`pc-row-${String(r.session.cmId)}`}
-      className={`${COLUMNS} ${RULE} min-h-[30px]`}
+      className={`${COLUMNS} ${KIT_ROW_RULE} min-h-[30px]`}
     >
       {offBox(r)}
       <RowName row={r} minimum={false} off={isOff(r)} />
@@ -264,7 +264,7 @@ export function ProgramsCostsEditor({
   const notOpenRow = (r: CardRow) => (
     <div
       data-testid={`pc-row-${String(r.session.cmId)}`}
-      className={`grid grid-cols-[minmax(0,1fr)_146px] items-center gap-x-3 ${RULE} min-h-[30px]`}
+      className={`grid grid-cols-[minmax(0,1fr)_146px] items-center gap-x-3 ${KIT_ROW_RULE} min-h-[30px]`}
     >
       <RowName row={r} minimum={false} />
       {groupPicker(r)}

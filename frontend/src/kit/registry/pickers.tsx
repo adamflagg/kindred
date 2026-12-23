@@ -226,7 +226,7 @@ export const entries: KitEntry[] = [
     'picker.native-chart-zoom',
     'chartZoom',
     ['pages/metrics/trends/VelocityPage.tsx', 'pages/metrics/trends/CancellationVelocityPage.tsx'],
-    ['picker.native-forecast-week', 'picker.native-grade-cell'],
+    ['picker.native-forecast-week', 'picker.native-compare-year'],
     'Captured native select look chartZoom.'
   ),
   native(
@@ -312,13 +312,6 @@ export const entries: KitEntry[] = [
     ['components/admin/SyncTab.tsx'],
     ['picker.native-audit-person'],
     'Captured native select look syncControl.'
-  ),
-  native(
-    'picker.native-grade-cell',
-    'gradeCell',
-    ['components/admin/SessionConfigTable.tsx'],
-    [],
-    'KIT_NUM_FIELD on a select, beside the number boxes (C2)'
   ),
   native(
     'picker.native-audit-person',

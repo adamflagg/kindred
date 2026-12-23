@@ -22,7 +22,9 @@ class SessionPriceOut(BaseModel):
     # The lodging board marked the weekend cancelled (`lodging_session_status`). Shown read-only.
     cancelled: bool
     # An AG session's fee is its parent's (owner, 2026-12-18): the prices above are the parent's, and this names the
-    # parent's cm_id. None on every other session, and on an AG session with no parent (which has no fee).
+    # parent's cm_id. An Adult Reg's is its Family Camp weekend's (2026-12-23): `price` above is the weekend's
+    # `family_rate_standard`, and this names the weekend. None on every other session: an AG session with no parent
+    # (which has no fee) and an Adult Reg that matches no weekend (which keeps its own) included.
     inherits_from: int | None = None
 
 

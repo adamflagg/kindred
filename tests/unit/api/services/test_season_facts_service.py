@@ -955,3 +955,117 @@ async def test_the_facts_pricing_reads_give_an_ag_session_its_parents_fee() -> N
     assert facts.prices[1001].price == D("4200")
     # The raw read (the lock check, the carry) still sees what is stored.
     assert {p.cm_id: p.price for p in await SeasonFactsRepository(pb).fetch_prices(YEAR)}[1101] == D("999")
+
+
+# --- An Adult Reg's fee is its Family Camp weekend's (owner, 2026-12-23): read inherited, never written ---
+
+
+def _adult_reg_repo(
+    own: str | None = "300", weekend: str | None = "320", parent_id: int | None = 4001, retired_at: str | None = None
+) -> FakeRepo:
+    repo = FakeRepo(prices=[_sp(4001, None, weekend, "50" if weekend else None), _sp(4101, own)])
+    repo.refs = [
+        SessionRef(cm_id=4001, session_type="family", retired_at=retired_at),
+        SessionRef(cm_id=4101, session_type="family_adult", parent_id=parent_id),
+    ]
+    return repo
+
+
+async def _adult_reg_read(repo: FakeRepo) -> tuple[float | None, float | None, float | None, int | None]:
+    out = await _service(repo).read(YEAR)
+    row = next(p for p in out.prices if p.cm_id == 4101)
+    return (row.price, row.family_rate_standard, row.family_rate_infant, row.inherits_from)
+
+
+@pytest.mark.asyncio
+async def test_the_read_shows_an_adult_regs_weekend_fee_and_names_the_weekend() -> None:
+    """One price, never the weekend's two rates: an Adult Reg guest is an adult."""
+    assert await _adult_reg_read(_adult_reg_repo()) == (320.0, None, None, 4001)
+    assert await _adult_reg_read(_adult_reg_repo(own=None)) == (320.0, None, None, 4001)
+
+
+@pytest.mark.asyncio
+async def test_an_adult_reg_whose_weekend_has_no_fee_reads_blank() -> None:
+    assert await _adult_reg_read(_adult_reg_repo(weekend=None)) == (None, None, None, 4001)
+
+
+@pytest.mark.asyncio
+async def test_an_adult_reg_with_no_weekend_keeps_its_own_fee() -> None:
+    """No parent, a retired weekend, or a holder: none is a weekend the screen lists, so it keeps its own box."""
+    held = _adult_reg_repo()
+    held.holders = frozenset({4001})
+    for repo in (_adult_reg_repo(parent_id=None), _adult_reg_repo(retired_at="2027-01-05 00:00:00.000Z"), held):
+        assert await _adult_reg_read(repo) == (300.0, None, None, None)
+
+
+@pytest.mark.asyncio
+async def test_a_fee_on_a_paired_adult_reg_is_refused_and_nothing_is_written() -> None:
+    repo = _adult_reg_repo(own=None)
+    invalidate = MagicMock()
+    with pytest.raises(PriceValidationError, match=r"4101.*fee is its Family Camp weekend's"):
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(4001, None, "350", "60"), _sp(4101, "350")])
+    assert repo.price_writes == []
+    invalidate.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_an_adult_reg_with_no_weekend_still_takes_a_fee() -> None:
+    held = _adult_reg_repo()
+    held.holders = frozenset({4001})
+    for repo in (_adult_reg_repo(parent_id=None), held):
+        await _service(repo).set_prices(YEAR, [_sp(4101, "350")])
+        assert repo.price_writes == [(YEAR, [_sp(4101, "350")])]
+
+
+def _stored_session(cm_id: int, session_type: str, parent_id: int = 0, **prices: float) -> SimpleNamespace:
+    blank: dict[str, float] = {"price": 0, "family_rate_standard": 0, "family_rate_infant": 0}
+    return SimpleNamespace(
+        id=f"s{cm_id}", cm_id=cm_id, session_type=session_type, parent_id=parent_id, year=YEAR, **(blank | prices)
+    )
+
+
+def _pb_with_lineages(sessions: list[Any], lineages: list[Any]) -> MagicMock:
+    pb, config = _pb_with([], sessions)
+    camp_sessions = pb.collection("camp_sessions")
+    lineage_rows = MagicMock()
+    lineage_rows.get_full_list.return_value = lineages
+    pb.collection.side_effect = lambda name: {
+        "config": config,
+        "camp_sessions": camp_sessions,
+        "session_lineages": lineage_rows,
+    }[name]
+    return pb
+
+
+@pytest.mark.asyncio
+async def test_the_facts_pricing_reads_give_an_adult_reg_its_weekends_fee() -> None:
+    sessions = [
+        _stored_session(4001, "family", family_rate_standard=320, family_rate_infant=50),
+        _stored_session(4002, "family", family_rate_standard=340, family_rate_infant=50),  # a holder this year
+        _stored_session(4101, "family_adult", 4001, price=300),
+        _stored_session(4102, "family_adult", 4002, price=300),
+        _stored_session(4103, "family_adult", price=300),
+    ]
+    pb = _pb_with_lineages(sessions, [_lineage(4002, "placeholder")])
+    facts = await SeasonFactsRepository(pb).fetch(YEAR)
+    assert facts.prices[4101] == _sp(4101, "320")
+    assert facts.prices[4102] == _sp(4102, "300")
+    assert facts.prices[4103] == _sp(4103, "300")
+    assert facts.prices[4001] == _sp(4001, None, "320", "50")
+    # The stored price is ignored, not removed: the raw read still sees it.
+    assert {p.cm_id: p.price for p in await SeasonFactsRepository(pb).fetch_prices(YEAR)}[4101] == D("300")
+
+
+@pytest.mark.asyncio
+async def test_the_sessions_whose_fee_is_anothers_are_the_ag_ones_and_the_paired_adult_regs() -> None:
+    """What the carry-over leaves alone: it writes as the superuser, past the endpoint that refuses them."""
+    sessions = [
+        _stored_session(1001, "main"),
+        _stored_session(1101, "ag", 1001),
+        _stored_session(1102, "ag"),
+        _stored_session(4001, "family"),
+        _stored_session(4101, "family_adult", 4001),
+        _stored_session(4103, "family_adult"),
+    ]
+    pb = _pb_with_lineages(sessions, [])
+    assert await SeasonFactsRepository(pb).fetch_inheriting_cm_ids(YEAR) == frozenset({1101, 1102, 4101})

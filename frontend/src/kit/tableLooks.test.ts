@@ -22,8 +22,8 @@ const GRID_LOOKS = ['requestGrid', 'pipelineGrid', 'permissionsGrid']
 const looks = Object.entries(TABLE_LOOK) as Array<[string, Record<string, string>]>
 
 describe('TABLE_LOOK shape', () => {
-  it('has the 39 looks', () => {
-    expect(looks).toHaveLength(39)
+  it('has the 38 looks', () => {
+    expect(looks).toHaveLength(38)
   })
 
   it('every table look has table, th and td; every grid look has head and row', () => {
@@ -235,7 +235,6 @@ const PINNED: Array<[string, string, string, string]> = [
     'px-3 py-2.5 align-top',
   ],
   ['populate', 'w-full text-sm', 'px-2 py-1.5 text-left font-medium', 'px-2 py-1.5'],
-  ['sessionConfig', 'w-full text-sm', 'px-2 py-2 text-center font-medium', 'px-2 py-2'],
   [
     'users',
     'w-full min-w-[760px] text-sm',

@@ -601,7 +601,7 @@ nightly sync stops deleting what CampMinder stops returning.
   also look sessions up in stays whole and is filtered only where the options are drawn: the
   weekend list (a retired weekend still opens from its link and is marked on the lander), the
   sessions cache, Analytics' session groups, the solver session list and last year's sessions in
-  Populate from previous year. Aid rules validation does not ask staff to group or price a
+  Manage › Registration's Copy from last year. Aid rules validation does not ask staff to group or price a
   retired session or its AG sessions.
 - **Marked where staff read what happened**, with the kit's `RetiredMark` ("Not in CM since <date>",
   the camp-time day): the camper page header (whose CampMinder link becomes "Not in

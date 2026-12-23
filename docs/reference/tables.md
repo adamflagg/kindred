@@ -243,7 +243,7 @@ Session definitions with dates and type information.
 | `start_grade_id` | number | Grade range start |
 | `end_grade_id` | number | Grade range end |
 | `gender_id` | number | Gender restriction |
-| `price` | number | Session price (Kindred-owned, 1500000281). PocketBase stores a blank number as 0, so a stored 0 = no price; a price is > 0. Not touched by the CampMinder sync |
+| `price` | number | Session price (Kindred-owned, 1500000281). PocketBase stores a blank number as 0, so a stored 0 = no price; a price is > 0. Not touched by the CampMinder sync. Ignored on a session whose fee is another's: an AG session (its parent's) and a `family_adult` one with a Family Camp weekend (the weekend's `family_rate_standard`); see `bunking/session_fees.py` |
 | `family_rate_standard` | number | Family Camp rate, standard attendee (Kindred-owned, same rules as `price`) |
 | `family_rate_infant` | number | Family Camp rate, infant (Kindred-owned, same rules as `price`) |
 

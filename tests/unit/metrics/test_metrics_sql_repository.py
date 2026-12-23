@@ -812,13 +812,18 @@ class TestFetchBudgetConfig:
 # ============================================================================
 
 
+def _add_price_columns(conn: sqlite3.Connection) -> None:
+    """camp_sessions' price columns came from a PocketBase migration (#3048); the fixture's positional inserts predate
+    them. PocketBase stores a blank number as 0, so they default to 0."""
+    for column in ("price REAL", "family_rate_standard REAL"):
+        conn.execute(f"ALTER TABLE camp_sessions ADD COLUMN {column} NOT NULL DEFAULT 0")
+
+
 class TestFetchSessionPrices:
     @pytest.mark.asyncio
     async def test_only_priced_sessions_of_the_year(self, sql_db: sqlite3.Connection) -> None:
         """A 0 is PocketBase's blank number: 'no price', so that session is absent. Years do not mix."""
-        # camp_sessions.price came from a PocketBase migration (#3048); the fixture's positional inserts predate it.
-        # PocketBase stores a blank number as 0, so the column defaults to 0 and only Session 1 is priced.
-        sql_db.execute("ALTER TABLE camp_sessions ADD COLUMN price REAL NOT NULL DEFAULT 0")
+        _add_price_columns(sql_db)
         sql_db.execute("UPDATE camp_sessions SET price = 5900 WHERE id = 'ses_s1'")
         repo = _make_repo(sql_db)
         # The AG session under Session 1 takes its price (owner, 2026-12-18); Session 2 and the quest stay unpriced.
@@ -828,7 +833,7 @@ class TestFetchSessionPrices:
     @pytest.mark.asyncio
     async def test_an_ag_session_takes_its_parents_price(self, sql_db: sqlite3.Connection) -> None:
         """An AG session's fee is its parent's (owner, 2026-12-18): its own stored price is ignored."""
-        sql_db.execute("ALTER TABLE camp_sessions ADD COLUMN price REAL NOT NULL DEFAULT 0")
+        _add_price_columns(sql_db)
         sql_db.execute("UPDATE camp_sessions SET price = 5900 WHERE id = 'ses_s1'")
         sql_db.execute("UPDATE camp_sessions SET price = 1234 WHERE id = 'ses_ag1'")  # AG under Session 1
         repo = _make_repo(sql_db)
@@ -836,10 +841,27 @@ class TestFetchSessionPrices:
 
     @pytest.mark.asyncio
     async def test_an_ag_session_under_an_unpriced_parent_has_no_price(self, sql_db: sqlite3.Connection) -> None:
-        sql_db.execute("ALTER TABLE camp_sessions ADD COLUMN price REAL NOT NULL DEFAULT 0")
+        _add_price_columns(sql_db)
         sql_db.execute("UPDATE camp_sessions SET price = 1234 WHERE id = 'ses_ag1'")
         repo = _make_repo(sql_db)
         assert await repo.fetch_session_prices(2025) == {}
+
+    @pytest.mark.asyncio
+    async def test_an_adult_reg_takes_its_weekends_fee(self, sql_db: sqlite3.Connection) -> None:
+        """Owner, 2026-12-23: its own stored price is ignored. One with no live weekend keeps its own."""
+        _add_price_columns(sql_db)
+        sql_db.executemany(
+            "INSERT INTO camp_sessions (id, cm_id, session_type, parent_id, year, price, family_rate_standard, "
+            "retired_at) VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("w1", 4001, "family", 0, 2031, 0, 320, ""),
+                ("w2", 4002, "family", 0, 2031, 0, 340, "2031-01-05 00:00:00.000Z"),
+                ("a1", 4101, "family_adult", 4001, 2031, 300, 0, ""),
+                ("a2", 4102, "family_adult", 4002, 2031, 300, 0, ""),
+            ],
+        )
+        repo = _make_repo(sql_db)
+        assert await repo.fetch_session_prices(2031) == {4101: Decimal(320), 4102: Decimal(300)}
 
 
 class TestFetchRegistrationDates:

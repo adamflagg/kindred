@@ -23,6 +23,7 @@ import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
 import { PageHead } from '../PageHead'
 import { PairCard, PairFrame, PairGhost, PairTag } from '../PairedCards'
+import { NumberBox } from '../NumberBox'
 import { Pagination } from '../Pagination'
 import { Picker, PickerMulti } from '../Picker'
 import { CancelMark, IdChip, StatusPill } from '../Pills'
@@ -868,6 +869,22 @@ export const entries: KitEntry[] = [
         <EditorField label="Grade">5</EditorField>
       </EditorGrid>
     )
+  ),
+  make(
+    'field.number-box',
+    'field',
+    'NumberBox',
+    'a number in a dense row of boxes: 26px, right-aligned, commas at rest',
+    ['field.editor-field'],
+    () => <NumberBox label="Session 2 Fee" kind="dollars" value={4000} onChange={noop} />
+  ),
+  make(
+    'field.number-box-filled',
+    'field',
+    'NumberBox',
+    'the same box holding a value the page filled in from another box',
+    ['field.number-box'],
+    () => <NumberBox label="Session 2a Fee" kind="dollars" value={4000} onChange={noop} filled />
   ),
   make('field.editor-field', 'field', 'EditorField', 'labelled editor field', [], () => (
     <EditorGrid columns={2}>

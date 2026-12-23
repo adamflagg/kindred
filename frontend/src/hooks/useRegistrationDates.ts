@@ -1,9 +1,9 @@
 /**
- * A season's registration dates, as staff enter them in Admin › Registration Dates
+ * A season's registration dates, as staff enter them in Manage › Registration
  * (config rows: category "registration", subcategory = the year).
  *
- * Two readers share one query key: the admin screen, and Analytics' empty season, whose second
- * line names the priority date. A save in Admin invalidates the key, so both refresh.
+ * Two readers share one query key: Manage › Registration, and Analytics' empty season, whose second
+ * line names the priority date. A save there invalidates the key, so both refresh.
  * It hides every non-phase row in the category: the aid application deadline lives in the season facts
  * (`useSeasonFacts`), not here.
  */

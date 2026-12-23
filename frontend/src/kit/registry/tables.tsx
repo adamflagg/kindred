@@ -247,13 +247,10 @@ export const entries: KitEntry[] = [
   ]),
   look(
     'populate',
-    ['table.session-config', 'table.lodging-status'],
-    'populate previews, first column with a right gap',
-    ['frontend/src/components/admin/PopulateFromPreviousYear.tsx']
+    ['table.lodging-status'],
+    'Copy from last year detail tables, first column with a right gap',
+    ['frontend/src/components/admin/season/CopyPanel.tsx']
   ),
-  look('sessionConfig', ['table.populate'], 'session config grid with uppercase section rows', [
-    'frontend/src/components/admin/SessionConfigTable.tsx',
-  ]),
   look('users', ['table.roles-matrix', 'table.audit'], 'users table: small uppercase header', [
     'frontend/src/components/admin/users/UsersTable.tsx',
   ]),

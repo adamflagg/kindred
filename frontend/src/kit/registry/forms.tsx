@@ -84,6 +84,7 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
         `${PG}metrics/trends/TrendsOverview.tsx`,
         `${C}metrics/MetricsTypeTabs.tsx`,
         `${C}OptimizeBunksButton.tsx`,
+        `${C}admin/season/CopyPanel.tsx`,
       ],
       ['checkbox.accent-md', 'checkbox.graph-leaf'],
       '14px rounded accent',
@@ -517,11 +518,7 @@ const CAPTIONS: ReadonlyArray<
   ],
   [
     'inline',
-    [
-      `${ADM}RegistrationDatesConfig.tsx`,
-      `${ADM}SessionConfigTable.tsx`,
-      `${C}pipeline-debug/NewTraceModal.tsx`,
-    ],
+    [`${C}pipeline-debug/NewTraceModal.tsx`],
     ['editor.caption-compact'],
     'inline caption, sm medium',
   ],

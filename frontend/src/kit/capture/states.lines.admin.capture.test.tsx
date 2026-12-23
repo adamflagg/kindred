@@ -74,13 +74,10 @@ vi.mock('../../contexts/AuthContext', async (orig) => ({
 }))
 
 import { ConfigTab } from '../../components/admin/ConfigTab'
-import { PopulateFromPreviousYear } from '../../components/admin/PopulateFromPreviousYear'
-import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { SheetsTab } from '../../components/admin/SheetsTab'
 import { RoleDrawer } from '../../components/admin/users/RoleDrawer'
 import { UserDrawer } from '../../components/admin/users/UserDrawer'
 import { UsersTable } from '../../components/admin/users/UsersTable'
-import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   solver.query = { data: undefined, isLoading: false, error: null }
@@ -150,40 +147,6 @@ describe('state capture: admin lines', () => {
       'sheets-tab-none',
       normalisedOuterHtml(screen.getByText('No workbooks yet').parentElement as Element)
     )
-  })
-  it('SessionConfigTable failed', async () => {
-    pbState.getFullList.mockRejectedValue(new Error('Boom'))
-    renderCapture(<SessionConfigTable />)
-    const el = await screen.findByText(/Failed to load session config/, undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'session-config-table-failed',
-      normalisedOuterHtml(el.parentElement as Element)
-    )
-  })
-  it('PopulateFromPreviousYear no sessions', async () => {
-    // last year has sessions, this year has none: the card shows, with its sync hint
-    pbState.getFullList.mockImplementation((name: string, options?: { filter?: string }) => {
-      const last = (options?.filter ?? '').includes('2025')
-      if (name === 'camp_sessions' && last)
-        return Promise.resolve([
-          { cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2025 },
-        ])
-      if (name === 'config' && last)
-        return Promise.resolve([
-          {
-            id: 'prev_reg1',
-            category: 'registration',
-            subcategory: '2025',
-            config_key: 'priority_reg_date',
-            value: '2024-11-10',
-          },
-        ])
-      return Promise.resolve([])
-    })
-    renderCapture(<PopulateFromPreviousYear />)
-    const el = await screen.findByText(/No sessions found for/, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'populate-from-previous-year-no-sessions', normalisedOuterHtml(el))
   })
   it('UsersTable empty', () => {
     const props = makeProps()

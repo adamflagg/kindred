@@ -1,0 +1,201 @@
+/** What Manage › Registration reads for a year, and its one Save. */
+import { useMemo } from 'react'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+
+import { useAdminSessions, type AdminSessionWithSection } from '../../../hooks/useAdminSessions'
+import { useRegistrationDates } from '../../../hooks/useRegistrationDates'
+import {
+  useSeasonFacts,
+  useSetAidDeadline,
+  useSetSessionPrices,
+} from '../../../hooks/useSeasonFacts'
+import { pb } from '../../../lib/pocketbase'
+import type { ConfigRecord } from '../../../types/pocketbase-types'
+import { invalidateServerCaches } from '../../../utils/queryClient'
+import {
+  invalidateRegistrationConfigQueries,
+  queryKeys,
+  userDataOptions,
+} from '../../../utils/queryKeys'
+import {
+  FEE_FIELDS,
+  buildRows,
+  buildWrites,
+  type ConfigWrite,
+  type SeasonEdits,
+  type SetupRow,
+  type SetupSession,
+  type StoredSeason,
+} from './seasonSetupModel'
+
+/** One read of the year's `config` rows. The three keys are shared with every writer's refresh. */
+function useConfigRows(queryKey: readonly unknown[], filter: string) {
+  return useQuery({
+    queryKey,
+    ...userDataOptions,
+    queryFn: () =>
+      pb.collection('config').getFullList<ConfigRecord>({ filter, sort: 'config_key' }),
+  })
+}
+
+export const toSetupSession = (s: AdminSessionWithSection): SetupSession => ({
+  cm_id: s.cm_id,
+  name: s.name,
+  session_type: s.session_type,
+  section: s.section,
+  start_date: s.start_date,
+  end_date: s.end_date,
+  parent_id: typeof s['parent_id'] === 'number' && s['parent_id'] > 0 ? s['parent_id'] : null,
+})
+
+/** Refresh every reader of the season's config rows, after a Save or a Copy wrote some (a failed one too). */
+export async function refreshConfigReads(
+  queryClient: QueryClient,
+  year: number,
+  datesWritten: boolean
+): Promise<void> {
+  // Forecast also sits in the API's 2 h server-side metrics_cache, so clear it BEFORE the invalidations below trigger a
+  // refetch, or the refetch reads the stale cached body. Best-effort: a failed clear never fails a save.
+  await invalidateServerCaches()
+  // The metrics views read these rows server-side. The phase dates also draw the Velocity chart's marks, and more
+  // besides, so a date refreshes every metrics read.
+  const metrics = datesWritten ? [['metrics']] : [queryKeys.forecastRoot(), queryKeys.todayRoot()]
+  await Promise.all([
+    invalidateRegistrationConfigQueries(queryClient, year),
+    ...[queryKeys.sessionAvailabilityRoot(), ...metrics].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey })
+    ),
+  ])
+}
+
+/** The parts of a save in the order they run, in the words a failed one is reported with. */
+type Part = 'fees' | 'aid deadline' | 'registration dates' | 'grades' | 'limited at' | 'goals'
+
+export interface SaveOutcome {
+  /** The cells that were written: the card forgets their edits. */
+  cells: string[]
+  saved: Part[]
+  failed: { part: Part; message: string } | null
+}
+
+export function useSeasonSetup(year: number) {
+  const queryClient = useQueryClient()
+  // The season read says which sessions are holders (hidden), not running or cancelled on the lodging board (both
+  // read-only), all read server-side, so a registrar without the aid or lodging permissions sees what finance sees.
+  const factsRead = useSeasonFacts(year)
+  const facts = factsRead.data
+  const holders = useMemo(
+    () => new Set(facts?.prices.filter((p) => p.placeholder).map((p) => p.cm_id)),
+    [facts]
+  )
+  const sessionsRead = useAdminSessions(year, holders)
+  const datesRead = useRegistrationDates(year)
+  const season = `category = "session_availability" && subcategory = "${String(year)}"`
+  const gradesRead = useConfigRows(
+    queryKeys.gradeEligibilityConfig(year),
+    `${season} && config_key != "limited_threshold"`
+  )
+  const thresholdRead = useConfigRows(
+    queryKeys.gradeEligibilityThreshold(year),
+    `${season} && config_key = "limited_threshold"`
+  )
+  const goalsRead = useConfigRows(
+    queryKeys.sessionBudgetConfig(year),
+    `category = "budget" && subcategory = "${String(year)}"`
+  )
+  const setPrices = useSetSessionPrices(year)
+  const setDeadline = useSetAidDeadline(year)
+
+  const sessions = sessionsRead.data
+  const dates = datesRead.data
+  const grades = gradesRead.data
+  const threshold = thresholdRead.data
+  const goals = goalsRead.data
+  // Nothing is listed before every read is in: the facts say which sessions to hide, so listing first would show
+  // sessions that then disappear.
+  const loaded = useMemo(() => {
+    if (!sessions || !facts || !dates || !grades || !threshold || !goals) return null
+    const rows: SetupRow[] = buildRows(sessions.map(toSetupSession), grades, goals, facts)
+    const stored: StoredSeason = {
+      records: [...dates, ...threshold],
+      deadline: facts.application_deadline,
+      locked: facts.locked,
+    }
+    return { rows, stored, locked: facts.locked, grades, threshold, goals }
+  }, [sessions, facts, dates, grades, threshold, goals])
+
+  const reads = [factsRead, sessionsRead, datesRead, gradesRead, thresholdRead, goalsRead]
+
+  /**
+   * Save what the edits change, and stop at the first part refused: a refused fee (the season locked since the page
+   * loaded) stops the save before any goal is written. Fees go first, in one PUT that is all or nothing.
+   */
+  const save = async (edits: SeasonEdits): Promise<SaveOutcome> => {
+    const outcome: SaveOutcome = { cells: [], saved: [], failed: null }
+    if (loaded === null) return outcome
+    const writes = buildWrites({
+      rows: loaded.rows,
+      edits,
+      year,
+      stored: loaded.stored,
+      gradeRecords: loaded.grades,
+      budgetRecords: loaded.goals,
+      thresholdId: loaded.threshold[0]?.id,
+    })
+    const config = { written: false }
+    const writeRows = (rows: ConfigWrite[]) => async () => {
+      for (const { id, payload, cells } of rows) {
+        config.written = true
+        if (id === undefined) await pb.collection('config').create(payload)
+        else await pb.collection('config').update(id, payload)
+        outcome.cells.push(...cells)
+      }
+    }
+    const parts: Array<[Part, boolean, () => Promise<unknown>]> = [
+      [
+        'fees',
+        writes.prices.length > 0,
+        async () => {
+          await setPrices.mutateAsync(writes.prices)
+          const isFee = (key: string) => FEE_FIELDS.some((f) => key.endsWith(`.${f}`))
+          outcome.cells.push(...Object.keys(edits).filter(isFee))
+        },
+      ],
+      [
+        'aid deadline',
+        writes.deadline !== null,
+        async () => {
+          await setDeadline.mutateAsync(writes.deadline)
+          outcome.cells.push('aid_deadline')
+        },
+      ],
+      ['registration dates', writes.dates.length > 0, writeRows(writes.dates)],
+      ['grades', writes.grades.length > 0, writeRows(writes.grades)],
+      ['limited at', writes.threshold.length > 0, writeRows(writes.threshold)],
+      ['goals', writes.goals.length > 0, writeRows(writes.goals)],
+    ]
+    for (const [part, changed, write] of parts) {
+      if (!changed) continue
+      try {
+        await write()
+        outcome.saved.push(part)
+      } catch (error) {
+        outcome.failed = { part, message: error instanceof Error ? error.message : 'Unknown error' }
+        break
+      }
+    }
+
+    if (config.written) await refreshConfigReads(queryClient, year, writes.dates.length > 0)
+    return outcome
+  }
+
+  return {
+    loaded,
+    // A failed background refetch keeps the card, and what staff typed, on screen.
+    error: loaded === null ? (reads.find((r) => r.error !== null)?.error ?? null) : null,
+    retry: () => {
+      for (const r of reads) if (r.error !== null) void r.refetch()
+    },
+    save,
+  }
+}

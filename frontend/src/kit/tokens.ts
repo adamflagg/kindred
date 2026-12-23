@@ -154,6 +154,13 @@ const CTL_FOCUS =
 const FIELD_FACE =
   'bg-card border-border text-foreground box-border h-[30px] rounded-lg border text-[13.5px] shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)]'
 
+/**
+ * A row in a card laid out with divs, not a table: its rule and type. The rule is the theme's border colour: a
+ * `color-mix` over the bare `--border` is three numbers, not a colour, so the browser dropped it and drew the line in the
+ * text's own dark ink (owner 2026-12-21).
+ */
+export const KIT_ROW_RULE = 'border-border/60 border-b text-[13px] leading-5'
+
 // ── The white stylized picker (§3; .cf-picker, .cf-pop): Picker dresses a Headless UI Listbox in these ──
 export const KIT_PICKER = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} inline-flex max-w-[220px] cursor-pointer items-center gap-1.5 pr-2 pl-2.5 font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
 /** The same picker inside an editor: 30px at 13.5px, no width cap. */
@@ -173,11 +180,13 @@ export const KIT_PICKER_NOTE =
   'text-muted-foreground max-w-[300px] pt-px pr-2.5 pb-[3px] pl-[22px] text-[11px] leading-[15px]'
 /** A date is the product's <input type="date"> in the kit's dress (rev1: no preset date lists). */
 export const KIT_DATE = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
+/** A number box in a dense row (`NumberBox`): the 26px control, right-aligned so a column of figures lines up. */
+export const KIT_NUM = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} px-2 text-right tabular-nums disabled:cursor-not-allowed disabled:opacity-45`
+/** The same box holding a value the page filled in from another box, not one staff typed: forest ink, 600. */
+export const KIT_NUM_FILLED = `${KIT_NUM.replace('text-foreground', 'text-primary')} font-semibold`
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
 /** An editor's text or number field (.cf-field): 30px at 13.5px on card white. */
 export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2`
-/** A number box: KIT_FIELD centred, dimmed when it cannot be edited (Manage › Registration's grades, goals and fees). */
-export const KIT_NUM_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2 text-center tabular-nums disabled:cursor-not-allowed disabled:opacity-45`
 
 // ── Buttons (§4; .cf-btn, .cf-btn2, .cf-csv): 26px, 12.5/600, radius 8, Title Case words ──
 const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`

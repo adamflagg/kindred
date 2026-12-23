@@ -62,6 +62,8 @@ describe('invalidateSyncData', () => {
       'financial-aid',
       // The session lineage explorer lists every session CampMinder has.
       'lineage',
+      // The season-facts read lists every session with its fee, and whose fee an AG session or an Adult Reg pays.
+      'season-facts',
     ]
 
     for (const prefix of requiredPrefixes) {

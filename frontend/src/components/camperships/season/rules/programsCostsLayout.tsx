@@ -1,4 +1,4 @@
-/** Programs and costs' layout helpers (spec §5.2 F-G): the flow's items, the width hook, the row style. */
+/** Programs and costs' layout helpers (spec §5.2 F-G): the flow's items and the width hook. */
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import { SUBSECTION_LABELS, type CardRow } from './programsCostsModel'
@@ -60,9 +60,3 @@ export function flowItems(
   }
   return items
 }
-
-/**
- * A row's rule and type. The rule is the theme's border colour: a `color-mix` over the bare `--border` is three numbers,
- * not a colour, so the browser dropped it and drew the line in the text's own dark ink (owner 2026-12-21).
- */
-export const RULE = 'border-border/60 border-b text-[13px] leading-5'

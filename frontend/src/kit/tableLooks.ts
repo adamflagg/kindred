@@ -446,7 +446,7 @@ const AUDIT = {
   td: 'px-3 py-2.5 align-top',
 } as const
 
-/** Populate from the previous year: unframed preview tables, a first column with a right gap. */
+/** Copy from last year (Manage › Registration): unframed detail tables, a first column with a right gap. */
 const POPULATE = {
   table: 'w-full text-sm',
   headRow: 'border-border border-b',
@@ -458,17 +458,6 @@ const POPULATE = {
   td: 'px-2 py-1.5',
   tdMuted: 'text-muted-foreground px-2 py-1.5',
   tdNote: 'text-muted-foreground px-2 py-1.5 text-xs',
-} as const
-
-/** Session config: a centred header, uppercase section rows. */
-const SESSION_CONFIG = {
-  table: 'w-full text-sm',
-  headRow: 'border-border border-b',
-  thFirst: 'py-2 pr-4 text-left font-medium',
-  row: 'border-border border-b',
-  th: 'px-2 py-2 text-center font-medium',
-  td: 'px-2 py-2',
-  groupCell: 'text-muted-foreground pt-4 pb-2 text-left text-sm font-semibold uppercase',
 } as const
 
 /** The Users table: an uppercase 11px header on a 55% muted band, 7px rows. */
@@ -639,7 +628,6 @@ export const TABLE_LOOK = {
   sheets: SHEETS,
   audit: AUDIT,
   populate: POPULATE,
-  sessionConfig: SESSION_CONFIG,
   users: USERS,
   rolesMatrix: ROLES_MATRIX,
   ruled: RULED,

@@ -99,6 +99,11 @@
       "label": "Manage › Family Camp Lodging",
       "path": "/manage/lodging/*"
     },
+    "manage.registration": {
+      "area": "manage",
+      "label": "Manage › Registration",
+      "path": "/manage/registration"
+    },
     "manage.sync": {
       "area": "manage",
       "label": "Manage › Sync",

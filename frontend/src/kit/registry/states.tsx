@@ -267,10 +267,7 @@ const LOADING: Array<{
   {
     variant: 'admin',
     id: 'admin',
-    origin: [
-      'components/admin/RegistrationDatesConfig.tsx',
-      'components/admin/SessionConfigTable.tsx',
-    ],
+    origin: ['components/admin/season/SeasonSetupCard.tsx'],
     nearest: ['page'],
     note: 'Muted 5 mark, small words, py-8.',
   },
@@ -873,7 +870,7 @@ const ERRORS: Array<{
   {
     variant: 'centerIcon',
     id: 'center-icon',
-    origin: ['components/admin/SessionConfigTable.tsx'],
+    origin: ['components/admin/season/SeasonSetupCard.tsx'],
     nearest: ['state.load-error'],
     note: 'A centred red row: circle icon then a small span.',
   },

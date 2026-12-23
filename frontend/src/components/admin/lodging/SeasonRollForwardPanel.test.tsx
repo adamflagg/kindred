@@ -1,6 +1,6 @@
 /**
  * Carry the lodging registry forward: preview then apply, modelled on
- * PopulateFromPreviousYear's test shape but against a single server-side
+ * Copy from last year's test shape (admin/season/CopyPanel.test.tsx) but against a single server-side
  * roll-forward endpoint rather than several client-computed previews.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

@@ -4,8 +4,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { KIT_SMALL } from '../../../../kit/tokens'
-import { RULE } from './programsCostsLayout'
+import { KIT_ROW_RULE, KIT_SMALL } from '../../../../kit/tokens'
 import { adultRegWords, cardNames, weekendDates, type CardRow } from './programsCostsModel'
 import { AdultRegPill, Fig, RowName } from './ProgramsCostsParts'
 
@@ -81,7 +80,7 @@ export function WeekendTable({
           <div
             key={row.session.cmId}
             data-testid={`pc-row-${String(row.session.cmId)}`}
-            className={`${grid} ${RULE} ${editing === undefined ? 'min-h-6' : 'min-h-[30px]'}`}
+            className={`${grid} ${KIT_ROW_RULE} ${editing === undefined ? 'min-h-6' : 'min-h-[30px]'}`}
           >
             {editing?.box(row)}
             <RowName row={row} minimum={editing === undefined} off={off} tag={false} />

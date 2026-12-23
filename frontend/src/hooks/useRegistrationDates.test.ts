@@ -1,6 +1,6 @@
 /**
  * useRegistrationDates / usePriorityRegDate — the season's registration dates, as staff enter
- * them in Admin › Registration Dates (config rows: category "registration", subcategory = year).
+ * them in Manage › Registration (config rows: category "registration", subcategory = year).
  *
  * Analytics' empty season reads the priority date for its second line ("Priority registration
  * opens Wednesday, Nov 11."). The admin screen and the empty state share one query key, so a save

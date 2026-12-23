@@ -371,10 +371,10 @@ export const queryKeys = {
   /** Root prefix for invalidating every session-availability query at once. */
   sessionAvailabilityRoot: () => ['session-availability'] as const,
   sessionBudgetConfig: (year: number) => ['session-budget-config', year] as const,
-  /** Import from last year's own config reads (Manage › Registration), one per category, year and filter. */
+  /** Copy from last year's own config reads (Manage › Registration), one per category, year and filter. */
   populateConfig: (category: string, year: number, extraFilter: string) =>
     ['populate-config', category, year, extraFilter] as const,
-  /** Root prefix for every Import-from-last-year config read. */
+  /** Root prefix for every Copy-from-last-year config read. */
   populateConfigRoot: () => ['populate-config'] as const,
 
   // Forecast (Tier 1 - sync data)
@@ -1038,10 +1038,10 @@ const SCENARIO_REFRESH: ScenarioRefresh = {
  */
 /**
  * Every read of a season's registration config rows (`config`, categories registration, session_availability and
- * budget) that Manage › Registration holds: the registration dates, grade, threshold and goal tables, and Import from
+ * budget) that Manage › Registration holds: the registration dates, grades, threshold and goals, and Copy from
  * last year's own reads of the same rows. Every writer of those rows calls this, because the reads are cached
- * (`userDataOptions`) and Import decides "already set" from its copy: a save the copy missed made Apply create the
- * row a second time. Import's keys go by prefix: it reads each category under its own filter.
+ * (`userDataOptions`) and Copy decides "already set" from its copy: a save the copy missed made it create the
+ * row a second time. Copy's keys go by prefix: it reads each category under its own filter.
  */
 export function invalidateRegistrationConfigQueries(
   queryClient: { invalidateQueries: (args: { queryKey: readonly unknown[] }) => Promise<unknown> },
