@@ -459,6 +459,8 @@ interface NoteInputs {
   readonly dash: boolean
   /** Null while Session fill loads: its note is left out, and keeps its number. */
   readonly fill: FillBasis | null
+  /** Session fill failed to load: with no basis, its note goes and takes no number. */
+  readonly fillFailed?: boolean
   /** Newly enrolled is showing (it folds away when empty). */
   readonly recent: boolean
   /** Newly enrolled's "+N joined waitlists" line is showing (the note explains it only then). */
@@ -528,7 +530,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
       'Camper-sessions: Session fill and Pace count enrollments, so a camper in two sessions counts twice. That is why their totals run higher than Enrolled.',
       true,
     ],
-    ['fill', fill, true],
+    ['fill', fill, i.fill !== null || !i.fillFailed],
     [
       'pace',
       `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}. Session fill's ${py} figure adds only matched sessions, so the two can differ.`,

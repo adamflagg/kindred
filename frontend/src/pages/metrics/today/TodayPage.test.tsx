@@ -675,6 +675,18 @@ describe('Today › Session fill', () => {
       expect(note(/^Pace: /)!.textContent).toBe(pace)
     })
 
+    it('a failed Session fill has no basis to describe, and the notes skip no number', () => {
+      answer(undefined, { error: new Error('boom') })
+      renderPage()
+      expect(note(/^Fill: /)).toBeNull()
+      const numbers = screen
+        .getAllByRole('listitem')
+        .map((line) => /^(\d+)\./.exec(line.textContent)?.[1])
+        .filter((n) => n !== undefined)
+        .map(Number)
+      expect(numbers).toEqual(numbers.map((_, i) => i + 1))
+    })
+
     it('while Session fill loads, an explicit fill is described at once', () => {
       answer(undefined, { isLoading: true })
       renderPage('/analytics/today?fill=plan')

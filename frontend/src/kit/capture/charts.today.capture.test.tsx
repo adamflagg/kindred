@@ -80,6 +80,8 @@ const SESSIONS: ApiTodaySessions = {
   prior_basis: 'same_point',
   day_offset: 90,
   as_of_date: '2026-02-09',
+  // Pinned on Bunk plan: beds, open places and the overbooked stripes
+  season_has_goals: false,
   rows: [
     {
       session_cm_id: 1000901,

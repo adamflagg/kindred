@@ -390,6 +390,7 @@ export default function TodayPage() {
       basis === 'same_point' &&
       (prior?.total_waitlisted == null || appliedCount > 0 || incompleteCount > 0),
     fill,
+    fillFailed: sessions.error !== null,
     recent: recentShown,
     recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
