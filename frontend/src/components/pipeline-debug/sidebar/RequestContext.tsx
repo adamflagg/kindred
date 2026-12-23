@@ -87,31 +87,31 @@ export function RequestContext({
         </div>
       </div>
 
-      {/* BR fragment — what P1 split out for this specific BR */}
-      {activeIntent && (
+      {/* BR fragment — what P1 split out for this specific BR; left out when no parsed request is surely it */}
+      {totalIntents > 0 && (
         <div>
-          <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-            This BR&apos;s Fragment
+          {activeIntent && (
+            <>
+              <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
+                This BR&apos;s Fragment
+              </p>
+              <div className="border-accent bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
+                <p className="text-foreground text-xs font-medium">
+                  &quot;{activeIntent.target_name}&quot;
+                  {activeIntent.request_type !== 'BUNK_WITH' && (
+                    <span className="text-muted-foreground ml-1">
+                      ({activeIntent.request_type})
+                    </span>
+                  )}
+                </p>
+              </div>
+            </>
+          )}
+          <p className="text-muted-foreground mt-0.5 text-[10px]">
+            {totalIntents > 1 &&
+              `BR ${String(activeIntentIndex + 1)} of ${String(totalIntents)} · `}
+            {FIELD_LABELS[field_path] ?? field_path}
           </p>
-          <div className="border-accent bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
-            <p className="text-foreground text-xs font-medium">
-              &quot;{activeIntent.target_name}&quot;
-              {activeIntent.request_type !== 'BUNK_WITH' && (
-                <span className="text-muted-foreground ml-1">({activeIntent.request_type})</span>
-              )}
-            </p>
-          </div>
-          {totalIntents > 1 && (
-            <p className="text-muted-foreground mt-0.5 text-[10px]">
-              BR {activeIntentIndex + 1} of {totalIntents} ·{' '}
-              {FIELD_LABELS[field_path] ?? field_path}
-            </p>
-          )}
-          {totalIntents <= 1 && (
-            <p className="text-muted-foreground mt-0.5 text-[10px]">
-              {FIELD_LABELS[field_path] ?? field_path}
-            </p>
-          )}
         </div>
       )}
 

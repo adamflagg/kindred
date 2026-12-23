@@ -265,6 +265,13 @@ describe('RequestContext', () => {
       expect(screen.queryByText(/This BR/)).not.toBeInTheDocument()
     })
 
+    it('keeps the count and the source field when the fragment is left out', () => {
+      render(
+        <RequestContext traceData={trace(names, ['Emma Johnson', ''])} activeIntentIndex={1} />
+      )
+      expect(screen.getByText(/BR 2 of 2 · bunk_with/)).toBeInTheDocument()
+    })
+
     it('is left out when two requests share the name', () => {
       render(
         <RequestContext
