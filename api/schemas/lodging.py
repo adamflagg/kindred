@@ -29,6 +29,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from api.schemas.jotform import JotformActionResult
+
 # The ONE import from the service layer, and it is a vocabulary rather than
 # behaviour: `lodging_rules` is the pure-rules module (no I/O, no PocketBase,
 # no FastAPI) and it owns the free-text source registry, so the family/staff
@@ -2225,6 +2227,15 @@ class LodgingWriteResponse(BaseModel):
     # True when the write removed a row rather than creating or updating one --
     # a cleared availability override, or an unplaced party.
     deleted: bool = False
+
+
+class AvailabilityWriteResponse(LodgingWriteResponse):
+    """What an availability write did, and what linking the filing it was made
+    from also did (kindred#2893)."""
+
+    # Named only when the filer's other filings of the weekend moved too, as
+    # the link action's own answer is (its 204 otherwise).
+    jotform: JotformActionResult | None = None
 
 
 class SpaceSwapResponse(BaseModel):

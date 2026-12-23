@@ -17,14 +17,9 @@
  * match a registration that is not enrolled are listed apart, needing nothing.
  */
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
-import {
-  ListPicker,
-  ListPickerButton,
-  ListPickerOption,
-  ListPickerOptions,
-} from '../../../kit/ListPicker'
+import { FilterListPicker } from '../../../kit/ListPicker'
 import { FileCheck2 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useJotformSubmissionAction, useJotformWeekendQueue } from '../../../hooks/useJotformAdmin'
 import type {
@@ -35,10 +30,13 @@ import type {
   JotformWriteInChoice,
   JotformWriteInLinkSuggestionRow,
 } from '../../../types/jotform'
+import type { LodgingUnitRow, RosterPartyRow } from '../../../types/lodging'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
+import { writeInRooms, type WriteInRoom } from '../../weekend/writeInRooms'
+import { NewWriteInLine, type WriteInScope } from './NewWriteInLine'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
@@ -80,65 +78,12 @@ function linkedTooltip(filers: readonly string[]): string {
     : `Linked to ${owners.slice(0, -1).join(', ')} and ${last} forms`
 }
 
-/** One choice in a row's picker. */
-interface PickerChoice {
-  value: string
-  label: string
-  /** Set when the choice already has a Jotform form: the icon's tooltip. */
-  formNote?: string
-  /** Small muted text after the icon -- a linked write-in's filer names. */
-  detail?: string
-}
-
-/**
- * A row's guest or write-in picker (kindred#2839 owner ask). A Headless UI
- * listbox rather than a native <select>, because an <option> cannot hold the
- * icon that marks a choice already having a Jotform form -- which replaced a
- * "(has a submission)" suffix that made the list hard to read. Sized as the
- * <select> was (`FIELD_INLINE`, `w-56`), so the row does not move; the menu
- * is the app's `listbox-options`. `''` is the explicit empty choice.
- */
-function RowPicker({
-  label,
-  placeholder,
-  value,
-  choices,
-  onChange,
-}: {
-  /** The button's accessible name, which the tests query by. */
-  label: string
-  placeholder: string
-  value: string
-  choices: readonly PickerChoice[]
-  onChange: (value: string) => void
-}) {
-  const selected = choices.find((choice) => choice.value === value)
+/** The icon beside a choice that already has a Jotform form; `note` is its tooltip. */
+function FormMark({ note }: { note: string }) {
   return (
-    <ListPicker value={value} onChange={onChange}>
-      <ListPickerButton face="row" aria-label={label} className="w-56">
-        {selected?.label ?? placeholder}
-      </ListPickerButton>
-      <ListPickerOptions className="w-max min-w-full">
-        <ListPickerOption value="">{placeholder}</ListPickerOption>
-        {choices.map((choice) => (
-          <ListPickerOption key={choice.value} value={choice.value} look="rich">
-            <span>{choice.label}</span>
-            {choice.formNote !== undefined && (
-              <Tooltip
-                content={choice.formNote}
-                aria-label={choice.formNote}
-                className="text-muted-foreground inline-flex"
-              >
-                <FileCheck2 className="h-3.5 w-3.5" />
-              </Tooltip>
-            )}
-            {choice.detail !== undefined && (
-              <span className="text-muted-foreground text-xs">{choice.detail}</span>
-            )}
-          </ListPickerOption>
-        ))}
-      </ListPickerOptions>
-    </ListPicker>
+    <Tooltip content={note} aria-label={note} className="text-muted-foreground inline-flex">
+      <FileCheck2 className="h-3.5 w-3.5" />
+    </Tooltip>
   )
 }
 
@@ -147,6 +92,8 @@ function UnmatchedItem({
   guests,
   writeIns,
   writeInSuggestions,
+  rooms,
+  scope,
   onDone,
 }: {
   item: JotformQueueEntry
@@ -160,9 +107,16 @@ function UnmatchedItem({
    * offered here and never pre-selects the dropdown.
    */
   writeInSuggestions: readonly JotformWriteInLinkSuggestionRow[]
+  /** The rooms a new write-in can go in; none where there is no board. */
+  rooms: readonly WriteInRoom[]
+  scope: WriteInScope
   onDone: OnDone
 }) {
   const action = useJotformSubmissionAction(onDone)
+  // 'saving' lasts past a good save, which takes this row off the list.
+  const [newWriteIn, setNewWriteIn] = useState<'closed' | 'open' | 'saving'>('closed')
+  const busy = action.isPending || newWriteIn === 'saving'
+  const offersNew = rooms.length > 0 && newWriteIn === 'closed'
   const [chosen, setChosen] = useState('')
   // Pre-selected when a write-in's name matches the filer's; staff can pick any.
   // ONLY staff's own pick is state -- null while they have not touched the
@@ -181,6 +135,14 @@ function UnmatchedItem({
   }
   const chosenWriteIn = picked ?? item.write_in_suggestion ?? ''
   const writeIn = writeIns.find((option) => option.option_id === chosenWriteIn)
+  const linkWriteIn = (option: JotformWriteInChoice) => {
+    action.mutate({
+      kind: 'write_in',
+      submissionId: item.submission_id,
+      unitId: option.unit_id,
+      occupantName: option.occupant_name,
+    })
+  }
   const sessionGuests = guests.filter((guest) => guest.session_cm_id === item.session_cm_id)
   const enrolled = new Set(sessionGuests.map((guest) => guest.person_cm_id))
   const nametag = item.nametag ?? ''
@@ -228,7 +190,7 @@ function UnmatchedItem({
                     <button
                       type="button"
                       className={BUTTON_LOOK.actionLinkPrimary}
-                      disabled={action.isPending}
+                      disabled={busy}
                       aria-label={`Link to ${suggestion.guest_name ?? ''}`}
                       onClick={() => {
                         action.mutate({
@@ -257,7 +219,7 @@ function UnmatchedItem({
                 <button
                   type="button"
                   className={BUTTON_LOOK.actionLinkPrimary}
-                  disabled={action.isPending}
+                  disabled={busy}
                   aria-label={`Link write-in ${suggestion.occupant_name}`}
                   onClick={() => {
                     action.mutate({
@@ -275,22 +237,29 @@ function UnmatchedItem({
           </ul>
         )}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <RowPicker
-          label={`Guest for ${item.submitted_name}`}
+      {/* Its own line under the filing wherever a write-in can be made, so opening
+          the new write-in line never moves the pickers across the row. */}
+      <div
+        className={`flex flex-wrap items-center gap-2 ${rooms.length > 0 ? 'basis-full' : 'shrink-0'}`}
+      >
+        <FilterListPicker
+          face="row"
+          aria-label={`Guest for ${item.submitted_name}`}
+          className="w-56"
           placeholder="Choose a guest…"
+          noMatch="No guest matches"
           value={chosen}
           choices={sessionGuests.map((guest) => ({
             value: String(guest.person_cm_id),
             label: guest.display_name,
-            ...(guest.has_submission === true && { formNote: 'Already has a Jotform form' }),
+            mark: guest.has_submission === true && <FormMark note="Already has a Jotform form" />,
           }))}
           onChange={setChosen}
         />
         <button
           type="button"
           className={BUTTON_LOOK.outlineMd}
-          disabled={chosen === '' || action.isPending}
+          disabled={chosen === '' || busy}
           aria-label="Link chosen guest"
           onClick={() => {
             action.mutate({
@@ -305,57 +274,88 @@ function UnmatchedItem({
         <button
           type="button"
           className={BUTTON_LOOK.outlineMd}
-          disabled={action.isPending}
+          disabled={busy}
           onClick={() => {
             action.mutate({ kind: 'ignore', submissionId: item.submission_id })
           }}
         >
           Ignore
         </button>
-        {writeIns.length > 0 && (
+        {(writeIns.length > 0 || offersNew) && (
           // Its own line under the guest picker: the two lists are different
           // kinds of thing, and one wide row would crowd the filing.
           <div className="flex basis-full items-center gap-2">
-            <RowPicker
-              label={`Write-in for ${item.submitted_name}`}
-              placeholder="Choose a write-in…"
-              value={chosenWriteIn}
-              // A write-in already linked -- to another filer, or this filer's
-              // other filing -- is marked, and stays offered: a party can
-              // share one.
-              choices={writeIns.map((option) => {
-                const filers = option.linked_filers ?? []
-                return {
-                  value: option.option_id,
-                  label: option.unit_name
-                    ? `${option.occupant_name} · ${option.unit_name}`
-                    : option.occupant_name,
-                  ...(filers.length > 0 && {
-                    formNote: linkedTooltip(filers),
-                    detail: filers.join(', '),
-                  }),
-                }
-              })}
-              onChange={setPicked}
-            />
-            <button
-              type="button"
-              className={BUTTON_LOOK.outlineMd}
-              disabled={writeIn === undefined || action.isPending}
-              aria-label="Link chosen write-in"
-              onClick={() => {
-                if (writeIn === undefined) return
-                action.mutate({
-                  kind: 'write_in',
-                  submissionId: item.submission_id,
-                  unitId: writeIn.unit_id,
-                  occupantName: writeIn.occupant_name,
-                })
-              }}
-            >
-              Write-in
-            </button>
+            {writeIns.length > 0 && (
+              <>
+                <FilterListPicker
+                  face="row"
+                  aria-label={`Write-in for ${item.submitted_name}`}
+                  className="w-56"
+                  placeholder="Choose a write-in…"
+                  noMatch="No write-in matches"
+                  value={chosenWriteIn}
+                  // A write-in already linked -- to another filer, or this filer's
+                  // other filing -- is marked, and stays offered: a party can
+                  // share one.
+                  choices={writeIns.map((option) => {
+                    const filers = option.linked_filers ?? []
+                    return {
+                      value: option.option_id,
+                      label: option.unit_name
+                        ? `${option.occupant_name} · ${option.unit_name}`
+                        : option.occupant_name,
+                      ...(filers.length > 0 && {
+                        mark: <FormMark note={linkedTooltip(filers)} />,
+                        detail: filers.join(', '),
+                        alsoMatch: filers,
+                      }),
+                    }
+                  })}
+                  onChange={setPicked}
+                />
+                <button
+                  type="button"
+                  className={BUTTON_LOOK.outlineMd}
+                  disabled={writeIn === undefined || busy}
+                  aria-label="Link chosen write-in"
+                  onClick={() => {
+                    if (writeIn !== undefined) linkWriteIn(writeIn)
+                  }}
+                >
+                  Write-in
+                </button>
+              </>
+            )}
+            {offersNew && (
+              <button
+                type="button"
+                className={BUTTON_LOOK.actionLinkPrimary}
+                disabled={busy}
+                onClick={() => {
+                  setNewWriteIn('open')
+                }}
+              >
+                New write-in…
+              </button>
+            )}
           </div>
+        )}
+        {newWriteIn !== 'closed' && (
+          <NewWriteInLine
+            item={item}
+            rooms={rooms}
+            writeIns={writeIns}
+            scope={scope}
+            busy={busy}
+            onSaving={(saving) => {
+              setNewWriteIn(saving ? 'saving' : 'open')
+            }}
+            onCreated={onDone}
+            onLinkExisting={linkWriteIn}
+            onCancel={() => {
+              setNewWriteIn('closed')
+            }}
+          />
         )}
       </div>
     </li>
@@ -560,19 +560,30 @@ function writeInDetail(item: JotformQueueEntry, scenario: string): string {
  * `showWriteIns={false}` drops the Write-ins card for a session with no board
  * to write in on -- an Adult Reg session (kindred#3213), whose card could only
  * ever be empty.
+ *
+ * `parties` and `units` are the board's, for the rooms "New write-in…" offers
+ * (kindred#2893). A caller with no board passes neither, and the row offers none.
  */
 export function JotformQueue({
   year,
   sessionCmId,
   scenario,
   showWriteIns = true,
+  parties,
+  units,
 }: {
   year: number
   sessionCmId: number
   scenario: string
   showWriteIns?: boolean
+  parties?: RosterPartyRow[]
+  units?: LodgingUnitRow[]
 }) {
   const queue = useJotformWeekendQueue(year, sessionCmId, scenario)
+  const rooms = useMemo(
+    () => (showWriteIns ? writeInRooms(parties ?? [], units ?? []) : []),
+    [showWriteIns, parties, units]
+  )
   // The "Also …" line speaks for the weekend and scenario the action was taken
   // in. The tab stays mounted across a switch of either, so the line is
   // cleared on one -- adjusted during render, as `WeekendRosterPage` does for
@@ -647,6 +658,8 @@ export function JotformQueue({
                         guests={data.guests ?? []}
                         writeIns={writeInChoices}
                         writeInSuggestions={rowSuggestions.get(item.submission_id) ?? []}
+                        rooms={rooms}
+                        scope={{ year, sessionCmId, scenario }}
                         onDone={onDone}
                       />
                     ))}

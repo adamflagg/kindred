@@ -25,7 +25,6 @@
     "pages/summer/SolverDebugPage/SweepPanel.tsx": 2
   },
   "listboxImport": {
-    "components/admin/lodging/JotformQueue.tsx": 1,
     "components/AllCampersView.tsx": 1,
     "components/CampersView.tsx": 1,
     "components/session/SessionHeader.tsx": 1,

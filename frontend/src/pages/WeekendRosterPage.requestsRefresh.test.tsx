@@ -127,6 +127,8 @@ interface WriteIn {
   unitId: string
   name: string
   scenario: string
+  /** The filing it was made from, as `link_write_in` stamps it. */
+  filing?: string | undefined
 }
 /** What the board has written, in which scope, as the server holds it. */
 let writeIns: WriteIn[] = []
@@ -215,14 +217,25 @@ function weekendQueue(scenario: string) {
   }))
   const exact = mine.find((w) => w.name === 'Mimi')
   const similar = mine.find((w) => w.name === 'Mini')
+  const linked = writeIns.find((w) => w.filing === FILING.submission_id)
   return {
     year: 2026,
     session_cm_id: SESSION,
     scenario,
-    unmatched: [{ ...FILING, write_in_suggestion: exact ? optionId(exact) : '' }],
+    unmatched: linked ? [] : [{ ...FILING, write_in_suggestion: exact ? optionId(exact) : '' }],
     resolved: [],
     cancelled: [],
-    write_ins: [],
+    write_ins: linked
+      ? [
+          {
+            ...FILING,
+            match_status: 'write_in',
+            write_in_name: linked.name,
+            write_in_unit: 'Cedar 1',
+            write_in_placed: linked.scenario === scenario,
+          },
+        ]
+      : [],
     duplicates: [],
     guests: [],
     write_in_options: options,
@@ -278,10 +291,16 @@ function server(url: string, init?: RequestInit): Promise<Response> {
       unit_id: string
       occupant_name: string
       scenario: string
+      jotform_submission_id?: string
     }
     writeIns = [
       ...writeIns,
-      { unitId: body.unit_id, name: body.occupant_name, scenario: body.scenario },
+      {
+        unitId: body.unit_id,
+        name: body.occupant_name,
+        scenario: body.scenario,
+        ...(body.jotform_submission_id !== undefined && { filing: body.jotform_submission_id }),
+      },
     ]
     return Promise.resolve(json({ ok: true }))
   }
@@ -406,6 +425,45 @@ describe('WeekendRosterPage — a board write-in reaches the Requests tab', () =
       await within(panel).findByText('Similar name: write-in Mini · Cedar 1')
     ).toBeInTheDocument()
   })
+})
+
+describe('WeekendRosterPage — a write-in made on the Requests tab (kindred#2893)', () => {
+  it('moves the filing to Write-ins and draws it on the board, without a reload', async () => {
+    const user = userEvent.setup()
+    renderPage(appDefaultsClient(), 'housing')
+    await screen.findByRole('button', { name: /assign to cedar 1/i })
+    await user.click(screen.getByRole('tab', { name: /requests/i }))
+    const row = await screen.findByTestId(`jotform-unmatched-${FILING.submission_id}`)
+    await user.click(await within(row).findByRole('button', { name: 'New write-in…' }))
+    await user.click(within(row).getByRole('button', { name: 'Room for Miriam Garcia' }))
+    await user.keyboard('cedar{Enter}')
+    await user.click(within(row).getByRole('button', { name: 'Create and link' }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId(`jotform-unmatched-${FILING.submission_id}`)
+      ).not.toBeInTheDocument()
+    })
+    // Into the draft scenario the page is showing, linked in the same request.
+    expect(writeIns).toEqual([
+      {
+        unitId: 'u_cedar1',
+        name: 'Miriam Garcia',
+        scenario: SCENARIO,
+        filing: FILING.submission_id,
+      },
+    ])
+    expect(screen.getByTestId('jotform-write-ins')).toHaveTextContent(
+      'Miriam Garcia · placed in Cedar 1'
+    )
+    await user.click(screen.getByRole('tab', { name: /housing/i }))
+    // Its card on the board; the print sheet in the same panel names them in a div.
+    expect(
+      await within(screen.getByRole('tabpanel', { name: /housing/i })).findByText('Miriam Garcia', {
+        selector: 'span',
+      })
+    ).toBeInTheDocument()
+  }, 15000)
 })
 
 describe('WeekendRosterPage — a cold hard refresh on /requests (scan of #2839)', () => {

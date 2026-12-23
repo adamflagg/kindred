@@ -824,6 +824,8 @@ export default function WeekendRosterPage() {
                               year={currentYear}
                               sessionCmId={selectedCmId ?? 0}
                               scenario={scenario}
+                              parties={parties}
+                              units={units}
                             />
                           </Suspense>
                         </ErrorBoundary>

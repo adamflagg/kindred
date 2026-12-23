@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.schemas.lodging import (
     AvailabilityWriteRequest,
+    AvailabilityWriteResponse,
     HouseholdJourneyResponse,
     HouseholdMedicalResponse,
     LodgingCopyResponse,
@@ -395,11 +396,11 @@ async def copy_placements_from_mirror(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.put("/availability", response_model=LodgingWriteResponse)
+@router.put("/availability", response_model=AvailabilityWriteResponse)
 async def set_availability(
     request: AvailabilityWriteRequest,
     user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
-) -> LodgingWriteResponse:
+) -> AvailabilityWriteResponse:
     """Write somebody into one unit for this weekend, or release one to families.
 
     ONE ENDPOINT, TWO TABLES since kindred#2382. `family_available` answers two
@@ -446,11 +447,13 @@ async def set_availability(
         except JotformValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     try:
-        response = await _writes().set_availability(request)
+        response = AvailabilityWriteResponse(**(await _writes().set_availability(request)).model_dump())
         if jotform is not None and request.jotform_submission_id is not None:
-            await jotform.link_write_in(
+            linked = await jotform.link_write_in(
                 request.jotform_submission_id, request.unit_id, request.occupant_name, user.email
             )
+            if linked is not None and linked.also:
+                response.jotform = linked
         return response
     except (JotformNotFoundError, JotformValidationError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

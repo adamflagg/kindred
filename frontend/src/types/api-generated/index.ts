@@ -85,6 +85,7 @@ export type {
   AuditLogEntry,
   AuditLogPage,
   AvailabilityWriteRequest,
+  AvailabilityWriteResponse,
   AwardsSectionInput,
   AwardsSectionOutput,
   AwardTableInput,
