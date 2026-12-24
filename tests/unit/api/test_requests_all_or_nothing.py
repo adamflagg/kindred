@@ -70,6 +70,19 @@ class TestMerge:
         assert merge(client, *pair).status_code == 502
         assert store.everything() == before
 
+    def test_a_request_already_merged_away_refuses_it(
+        self, store: FakeRequestStore, client: TestClient, pair: tuple[str, str]
+    ) -> None:
+        """From a list that has not refreshed. Hiding each behind the other would leave staff with neither."""
+        assert merge(client, *pair).status_code == 200
+        before = store.everything()
+
+        response = merge(client, *pair, keep=pair[1])
+
+        assert response.status_code == 409
+        assert "already merged" in response.json()["detail"]
+        assert store.everything() == before
+
 
 class TestSplit:
     @pytest.mark.parametrize("position", [0, 1, 2])

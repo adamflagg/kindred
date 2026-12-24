@@ -142,6 +142,36 @@ class TestSplitEndpointSuccess:
 
         assert store.row(kept)["source_fields"] == ["bunking_notes"]
 
+    def test_split_takes_along_what_was_merged_into_the_request_earlier(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """The internal note went into the note, and the note into the form. The note leaves with both its fields."""
+        form = store.request("form", "bunk_request_form")
+        note = store.request("note", "bunking_notes", requestee_id=OTHER_TARGET)
+        internal = store.request("internal", "internal_notes", requestee_id=0)
+        merge(client, note, internal)
+        merge(client, form, note)
+        assert store.row(form)["source_fields"] == ["bunk_request_form", "bunking_notes", "internal_notes"]
+
+        split(client, form, note)
+
+        assert store.row(form)["source_fields"] == ["bunk_request_form"]
+        assert store.row(note)["source_fields"] == ["bunking_notes", "internal_notes"]
+
+    def test_split_keeps_a_field_that_only_an_earlier_merge_still_brings(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        form = store.request("form", "bunk_request_form")
+        note = store.request("note", "bunking_notes", requestee_id=OTHER_TARGET)
+        internal = store.request("internal", "internal_notes", requestee_id=0)
+        second = store.request("second", "internal_notes", requestee_id=OTHER_TARGET)
+        merge(client, note, internal)
+        merge(client, form, note, second)
+
+        split(client, form, second)
+
+        assert store.row(form)["source_fields"] == ["bunk_request_form", "bunking_notes", "internal_notes"]
+
     def test_split_returns_restored_request_ids(
         self, store: FakeRequestStore, client: TestClient, merged: list[str]
     ) -> None:

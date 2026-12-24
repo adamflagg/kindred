@@ -485,8 +485,8 @@ Merge several `bunk_requests` into one. Body: `request_ids` (at least 2), `keep_
 
 The result has the target of `keep_target_from` and the type `final_type`. It is one transaction: everything is saved or nothing is. If another of the merged requests already is that result (same target, type and source), that one stays and `merged_request_id` is its id.
 
-- **400**: the merge would weaken a staff "do not bunk with" (another type, a source the solver treats as a wish, or another camper), or `final_type` can't come from that source
-- **409**: a request outside the merge already says exactly this, or someone else changed one of them first
+- **400**: the merge would weaken a staff "do not bunk with" (another type, a source the solver treats as a wish, or another camper), or `final_type` can't come from that source, or it would turn an age preference into a request about a camper or the reverse
+- **409**: one of them was already merged away, a request outside the merge already says exactly this, or someone else changed one of them first
 - **504**: the save may or may not have gone through
 
 #### POST /api/requests/split

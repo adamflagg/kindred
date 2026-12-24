@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.unit.api.request_store_fake import OTHER_TARGET, FakeRequestStore, client_for, merge
+from tests.unit.api.request_store_fake import OTHER_TARGET, TARGET, FakeRequestStore, client_for, merge
 
 
 @pytest.fixture
@@ -206,3 +206,26 @@ def test_a_type_the_source_cannot_hold_is_refused(store: FakeRequestStore, clien
     assert response.status_code == 400
     assert "can't be" in response.json()["detail"]
     assert store.everything() == before
+
+
+@pytest.mark.parametrize(
+    ("kept_type", "final_type"), [("bunk_with", "age_preference"), ("age_preference", "bunk_with")]
+)
+def test_a_type_the_kept_request_has_no_answer_for_is_refused(
+    store: FakeRequestStore, client: TestClient, kept_type: str, final_type: str
+) -> None:
+    """A request about a camper holds no age, and an age preference names no camper. Saved with the other type it
+    would be approved and could never be met."""
+    people = {"bunk_with": TARGET, "age_preference": 0}
+    kept = store.request("kept", "bunk_request_form", kept_type, requestee_id=people[kept_type])
+    other = store.request("other", "bunking_notes", final_type, requestee_id=people[final_type])
+    before = store.everything()
+
+    response = merge(client, kept, other, final_type=final_type)
+
+    assert response.status_code == 400
+    assert "age preference" in response.json()["detail"]
+    assert store.everything() == before
+
+    assert merge(client, kept, other, final_type=final_type, keep=other).status_code == 200
+    assert store.live() == [other]

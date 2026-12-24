@@ -184,6 +184,16 @@ def _refuse_unsafe_type(requests: list[BunkRequest], chosen: BunkRequest, final_
         )
     if final_type == chosen.request_type.value:
         return
+    # A request about a camper holds no age, and an age preference names no camper: with the other type it would be
+    # approved and could never be met.
+    if RequestType.AGE_PREFERENCE.value in (final_type, chosen.request_type.value):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "An age preference and a request about a camper can't be turned into each other, so nothing was "
+                "changed. Keep the request that already has the type you want, or pick another type."
+            ),
+        )
     try:
         rule_for(source_field, final_type)
     except ValueError:
@@ -328,6 +338,14 @@ async def merge_requests(
                 detail=f"Request '{req_id}' not found",
             )
         requests_to_merge.append(req)
+
+    # A list that has not refreshed can still show a request merged away since. Merging it again the other way round
+    # would hide each behind the other.
+    if any(r.merged_into for r in requests_to_merge):
+        raise HTTPException(
+            status_code=409,
+            detail="One of these requests was already merged into another, so nothing was changed. Reload the page.",
+        )
 
     # Validate all requests have same requester
     requester_ids = {r.requester_cm_id for r in requests_to_merge}
@@ -479,9 +497,10 @@ async def split_requests(
     restored_request_ids = list(dict.fromkeys(c.original_request_id for c in request.split_sources))
 
     # A source field goes with the requests split off, unless the kept request or one still merged into it has it too.
-    leaving = {merged_by_id[rid].source_field for rid in restored_request_ids}
+    # A request that others had been merged into brought their fields as well.
+    leaving = {f for rid in restored_request_ids for f in _source_fields(merged_by_id[rid])}
     staying = {kept_request.source_field} | {
-        r.source_field for rid, r in merged_by_id.items() if rid not in restored_request_ids
+        f for rid, r in merged_by_id.items() if rid not in restored_request_ids for f in _source_fields(r)
     }
     updated_source_fields = [f for f in _source_fields(kept_request) if f in staying or f not in leaving]
 

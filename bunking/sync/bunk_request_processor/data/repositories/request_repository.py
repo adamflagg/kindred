@@ -524,6 +524,7 @@ class RequestRepository:
             metadata=metadata,
             id=get_field(db_record, "id"),  # PocketBase record ID for updates
             source_fields=self._string_list(get_field(db_record, "source_fields")),
+            merged_into=get_field(db_record, "merged_into") or None,
         )
 
         return request

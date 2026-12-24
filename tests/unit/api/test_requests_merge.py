@@ -331,12 +331,14 @@ class TestMergeEndpointErrors:
         request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.session_cm_id = 1000002
+        request_1.merged_into = None
         request_1.request_type = Mock(value="bunk_with")
 
         request_2 = Mock()
         request_2.id = "req200000000000"
         request_2.requester_cm_id = 99999  # Different requester
         request_2.session_cm_id = 1000002
+        request_2.merged_into = None
         request_2.request_type = Mock(value="bunk_with")
 
         mock_request_repo.get_by_id.side_effect = lambda id: {
@@ -364,12 +366,14 @@ class TestMergeEndpointErrors:
         request_1.id = "req100000000000"
         request_1.requester_cm_id = 12345
         request_1.session_cm_id = 1000002
+        request_1.merged_into = None
         request_1.request_type = Mock(value="bunk_with")
 
         request_2 = Mock()
         request_2.id = "req200000000000"
         request_2.requester_cm_id = 12345
         request_2.session_cm_id = 1000003  # Different session
+        request_2.merged_into = None
         request_2.request_type = Mock(value="bunk_with")
 
         mock_request_repo.get_by_id.side_effect = lambda id: {

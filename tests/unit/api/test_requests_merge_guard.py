@@ -51,6 +51,7 @@ def _nbw_record(
         confidence_score=confidence_score,
         metadata={},
         parse_notes=None,
+        merged_into=None,
     )
 
 
