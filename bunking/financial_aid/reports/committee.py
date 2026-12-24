@@ -717,7 +717,8 @@ def typed_budget(year: int, typed: _Typed, stored: _Typed | None = None) -> list
     if source is stored and total_awarded is not None and awarded_pools:
         # What the season holds in no pool (a Family School award), so the rows add up to the total. Pools above the
         # season are a mistake in the stored figures, never a negative row (Development's `_stored_in_no_group`).
-        rest = total_awarded - sum((source.value(metric, pool=p) or ZERO for p in awarded_pools), ZERO)
+        held = [source.value(metric, pool=p) or ZERO for p in awarded_pools]
+        rest = total_awarded - sum(held, ZERO)  # pragma: no mutate  # Decimals: the start only types the sum
         if rest > 0:
             rows.append(_budget_row(year, "r", "", None, rest, total_awarded, None, no_pool=True))
     if typed.get("budget") is not None or total_awarded is not None:

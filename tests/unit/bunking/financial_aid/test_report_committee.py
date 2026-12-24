@@ -241,6 +241,10 @@ def test_a_past_season_whose_pools_hold_all_its_awards_has_no_no_pool_row() -> N
     # With no pool stored, nothing says which money is in none.
     unsplit = [budget, _sheet_awards("400000")]
     assert [r.kind for r in committee_tables([], unsplit).budget] == ["headline"]
+    # One dollar outside the pools is still a row; a season with nothing stored keeps its budget, awarded blank.
+    one_dollar = [budget, _sheet_awards("400000"), _sheet_awards("399999", pool="camp_pool")]
+    assert [r.kind for r in committee_tables([], one_dollar).budget] == ["pool", "no_pool", "headline"]
+    assert [(r.kind, r.awarded) for r in committee_tables([], [budget]).budget] == [("headline", None)]
 
 
 def test_a_past_seasons_pools_without_a_season_total_have_no_no_pool_row() -> None:
