@@ -9,7 +9,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 ```
 
 **Backend** (`api/`):
-- **Router**: `routers/metrics.py` — single router at `/api/metrics` with 11 metric endpoints, plus `POST /cache/invalidate` and `GET /cache/stats`
+- **Router**: `routers/metrics.py` — single router at `/api/metrics` with 15 metric endpoints, plus `POST /cache/invalidate` and `GET /cache/stats`
 - **Services**: One per metric domain, receive a repository via constructor injection
 - **Repository**: `services/metrics_sql_repository.py` (`MetricsSQLRepository`, direct SQLite reads of PocketBase's database) by default; `services/metrics_repository.py` (`MetricsRepository`, the PocketBase HTTP API) when `METRICS_SQL_ENABLED` is not `true` (`_create_repository` in `routers/metrics.py`). Both return objects keyed by `cm_id`
 - **Threads**: a page is computed off the API's event loop. The route reads the metrics cache, hands the whole computation to a metrics thread (`compute_off_loop` in `routers/metrics.py`, over `run_in_metrics_thread` in `services/metrics_sql_connection.py`: two threads, each with its own read-only SQLite connection) and stores the result. A new route does the same, and is added to `READS` in `tests/unit/api/test_metrics_event_loop.py`

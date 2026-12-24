@@ -169,5 +169,6 @@ async def test_a_page_computed_across_a_clear_answers_but_is_not_cached(app: Fas
             reading.clear()
             assert (await http.get(url)).status_code == 200
             assert cache.get_stats()["cache_size"] == 1
+            reading.clear()
             assert (await http.get(url)).status_code == 200
     assert computed == 2, "the page computed after the clear is served from the cache"
