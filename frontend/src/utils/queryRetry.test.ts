@@ -53,7 +53,7 @@ describe('one rule, one place', () => {
         const text = readFileSync(join(SRC, file), 'utf8')
         return (
           text.includes("'@tanstack/react-query'") &&
-          /^\s*retry: (?:true|false|\d+|\w*[rR]etry),?$/m.test(text)
+          /^\s*retry: (?:(?:true|false|\d+|\w*[rR]etry),?$|\(\w)/m.test(text)
         )
       })
     expect(own).toEqual([])
