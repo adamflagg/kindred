@@ -970,6 +970,39 @@ describe('gridRows (Form intake with the responses no person holds)', () => {
       ])
     })
 
+    // The hourly read stops updating a response once it is deleted in Google, so the one a request was decided on can
+    // still point at a response that was itself replaced since.
+    const stranded = { ...JORDAN_REPLACED, form_status: 'deleted' as const, row_key: key }
+    const second = { ...JORDAN_2, match_status: 'superseded' as const, row_key: '' }
+    const third = {
+      ...JORDAN_2,
+      id: 'rec000000000022',
+      response_id: 'resp-jordan-3',
+      submitted_at: '2026-11-14T18:00:00Z',
+      superseded: [],
+    }
+
+    it('a deleted decided form whose replacement was replaced too still prices, the newest beside it', () => {
+      const change = { decided_response_id: 'resp-jordan' }
+      expect(
+        formsOf(row([change]), [third, ww, { ...second, superseded_by: 'resp-jordan-3' }, stranded])
+      ).toEqual([
+        { response: 'resp-jordan', flagged: 'resp-jordan-3', change: 'changed_after_decision' },
+        plain('resp-jordan-ww'),
+      ])
+    })
+
+    it('a decided form deleted in Google with the one that replaced it keeps its own change', () => {
+      const change = { kind: 'deleted' as const, decided_response_id: 'resp-jordan' }
+      expect(
+        formsOf(row([change]), [ww, { ...JORDAN_2, form_status: 'deleted' as const }, stranded])
+      ).toEqual([
+        plain('resp-jordan-ww'),
+        plain('resp-jordan-2'),
+        { response: 'resp-jordan', flagged: null, change: 'deleted' },
+      ])
+    })
+
     it('each of two changes sits on its own form', () => {
       const wwOld = {
         ...ww,

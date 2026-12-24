@@ -921,31 +921,39 @@ function rowForms(
   for (const change of changes) {
     const formOf = (id: string | undefined) =>
       id ? forms.find((f) => f.response.response_id === id) : undefined
+    const flagsLater = change.kind === 'changed_after_decision'
     // A read without the decided response falls back to the newest one that a form on the row replaced.
     const decided =
       responses.find(
         (r) => change.decided_response_id && r.response_id === change.decided_response_id
       ) ??
-      responses
-        .filter((r) => r.match_status === 'superseded' && formOf(r.superseded_by) !== undefined)
-        .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0]
+      (flagsLater
+        ? responses
+            .filter((r) => r.match_status === 'superseded' && formOf(r.superseded_by) !== undefined)
+            .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0]
+        : undefined)
     const own = formOf(decided?.response_id)
+    // Replaced, so on no row of its own, but still this person's. One staff linked to someone else is not.
+    const replaced = own === undefined && decided?.match_status === 'superseded'
+    // The hourly read leaves a deleted response's superseded_by alone, so it can name one replaced since: the later
+    // response is then the live form for the same weekend.
     const later =
-      decided === undefined || change.kind !== 'changed_after_decision'
+      decided === undefined || !flagsLater || (own === undefined && !replaced)
         ? undefined
-        : own === undefined
-          ? formOf(decided.superseded_by)
-          : forms.find(
-              (f) =>
-                f !== own &&
-                f.response.form_status !== 'deleted' &&
-                sameWeekend(f.response, decided) &&
-                (f.response.submitted_at ?? '') > (decided.submitted_at ?? '')
-            )
+        : ((replaced ? formOf(decided.superseded_by) : undefined) ??
+          forms.find(
+            (f) =>
+              f !== own &&
+              f.response.form_status !== 'deleted' &&
+              sameWeekend(f.response, decided) &&
+              (f.response.submitted_at ?? '') > (decided.submitted_at ?? '')
+          ))
     if (decided !== undefined && later !== undefined)
       forms = forms
         .filter((f) => f !== own)
         .map((f) => (f === later ? { response: decided, flagged: later.response, change } : f))
+    else if (decided !== undefined && replaced)
+      forms = [...forms, { response: decided, flagged: null, change }]
     else {
       const on = own ?? (decided === undefined && forms.length === 1 ? forms[0] : undefined)
       forms = forms.map((f) => (f === on ? { ...f, change } : f))
