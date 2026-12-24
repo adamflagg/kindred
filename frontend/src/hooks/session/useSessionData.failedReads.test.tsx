@@ -10,6 +10,7 @@ const AG = { id: 'ag', cm_id: 1000102, name: 'All-Gender 2', session_type: 'ag',
 
 // Which session's reads fail.
 const down = vi.hoisted(() => ({ filterPart: '' }))
+const sessionListReads = vi.hoisted(() => vi.fn())
 
 function answer<T>(filter: string, value: T): Promise<T> {
   return down.filterPart !== '' && filter.includes(down.filterPart)
@@ -20,8 +21,10 @@ function answer<T>(filter: string, value: T): Promise<T> {
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: (name: string) => ({
-      getFullList: ({ filter }: { filter: string }) =>
-        answer(filter, name === 'camp_sessions' ? [MAIN, AG] : []),
+      getFullList: ({ filter }: { filter: string }) => {
+        if (name === 'camp_sessions') sessionListReads()
+        return answer(filter, name === 'camp_sessions' ? [MAIN, AG] : [])
+      },
       getList: (_page: number, _size: number, { filter }: { filter: string }) =>
         answer(filter, { items: [], totalItems: 4 }),
     }),
@@ -44,6 +47,7 @@ const board = {
 
 beforeEach(() => {
   down.filterPart = ''
+  sessionListReads.mockClear()
 })
 
 describe('board reads that fail', () => {
@@ -67,6 +71,21 @@ describe('board reads that fail', () => {
     })
     expect(result.current.error?.message).toBe('read timed out')
     expect(result.current.data).toBeUndefined()
+  })
+
+  it("retries the season's sessions with the campers read, not three more times inside each try", async () => {
+    down.filterPart = 'year = 2026'
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } })
+    const { result } = renderHook(() => useSessionCampers(board), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    })
+
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true)
+    })
+    expect(sessionListReads).toHaveBeenCalledTimes(4)
   })
 
   it('adds the all-gender requests to the count when both reads answer', async () => {
