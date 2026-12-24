@@ -449,9 +449,11 @@ describe('StatisticsTab: the Requests picker and Include not yet offered (D129, 
     await screen.findByRole('table', { name: 'By tier' })
     await userEvent.click(picker())
     fireEvent.change(screen.getByLabelText('Received through'), { target: { value: '2027-03-10' } })
+    fireEvent.blur(screen.getByLabelText('Received through'))
     expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-03-10')
     expect(picker()).toHaveAccessibleName('Requests: Through Mar 10')
     fireEvent.change(screen.getByLabelText('Received through'), { target: { value: '' } })
+    fireEvent.blur(screen.getByLabelText('Received through'))
     expect(screen.getByTestId('where')).not.toHaveTextContent('through')
   })
 

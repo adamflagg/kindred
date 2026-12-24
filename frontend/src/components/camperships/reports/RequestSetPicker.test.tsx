@@ -100,8 +100,11 @@ describe('RequestSetPicker', () => {
     const date = screen.getByLabelText('Received through')
     expect(date).toHaveValue('2027-03-10')
     fireEvent.change(date, { target: { value: '2027-04-01' } })
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.blur(date)
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'date', date: '2027-04-01' })
     fireEvent.change(date, { target: { value: '' } })
+    fireEvent.blur(date)
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'all' })
   })
 
@@ -114,6 +117,17 @@ describe('RequestSetPicker', () => {
     expect(screen.queryByTestId('request-set-popover')).toBeNull()
     await userEvent.click(button(/^Requests: /))
     await userEvent.click(document.body)
+    expect(screen.queryByTestId('request-set-popover')).toBeNull()
+  })
+
+  it('saves a typed day when a press outside closes it: the box is left before the popover goes', async () => {
+    const onChange = renderPicker({ kind: 'all' })
+    await userEvent.click(button(/^Requests: /))
+    const date = screen.getByLabelText('Received through')
+    await userEvent.click(date)
+    fireEvent.change(date, { target: { value: '2027-04-01' } })
+    await userEvent.click(document.body)
+    expect(onChange.mock.calls).toEqual([[{ kind: 'date', date: '2027-04-01' }]])
     expect(screen.queryByTestId('request-set-popover')).toBeNull()
   })
 

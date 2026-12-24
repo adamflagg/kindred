@@ -253,6 +253,7 @@ describe('YearOverYear: the one controls row', () => {
     expect(date).toBeEnabled()
     expect(date).toHaveAttribute('title', expect.stringContaining('Moves this season'))
     fireEvent.change(date, { target: { value: '2027-02-15' } })
+    fireEvent.blur(date)
     await waitFor(() =>
       expect(committeeCalls().at(-1)).toBe(
         '/api/financial-aid/reports/2027/committee?received_through=2027-02-15'
@@ -263,6 +264,29 @@ describe('YearOverYear: the one controls row', () => {
     )
     expect(screen.getByTestId('where')).toHaveTextContent('')
     expect(screen.getByTestId('where').textContent).toBe('')
+  })
+
+  // Chromium reports '' at the first '0' of 03/15/2027 and at every Backspace: that is typing, not "back to the deadline".
+  it('keeps the date box open while a day is typed, and an emptied box returns to the last date', async () => {
+    renderView('/aid/reports/year-over-year?through=2027-02-15')
+    await screen.findByRole('table', { name: PHASES })
+    const date = within(toolbar()).getByLabelText('Received through')
+    fireEvent.change(date, { target: { value: '' } })
+    expect(date).toBeEnabled()
+    expect(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    ).not.toBeChecked()
+    expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-02-15')
+    fireEvent.blur(date)
+    expect(date).toHaveValue('2027-02-15')
+    expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-02-15')
+    // Nothing is read for the days it passes through; Enter reads the one that was meant.
+    const before = committeeCalls().length
+    fireEvent.change(date, { target: { value: '2027-03-01' } })
+    fireEvent.change(date, { target: { value: '2027-03-15' } })
+    expect(committeeCalls()).toHaveLength(before)
+    fireEvent.keyDown(date, { key: 'Enter' })
+    expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-03-15')
   })
 
   it('shows a refusal in the row as a warning, the full words in its title, and the tables keep the controls', async () => {

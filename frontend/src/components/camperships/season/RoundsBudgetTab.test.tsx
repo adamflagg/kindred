@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiAidBudget, ApiAidRulesDraft } from '../../../types/api-types'
 import { BUDGET, pastBudget, pastBudgetUnmasked, poolOverShare } from './budgetFixtures'
+import { AidWriteError } from '../../../services/camperships/aidApi'
 import { rulesDraft } from './rules/rulesFixtures'
 import { SeasonChromeContext } from './seasonChrome'
 import { RoundsBudgetCsv, RoundsBudgetTab } from './RoundsBudgetTab'
@@ -39,7 +40,8 @@ vi.mock('../../../hooks/camperships/useAidDefinitions', () => ({
     error: null,
   }),
 }))
-vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
+let year = 2027
+vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => year }))
 let granted: string[] = []
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
@@ -48,10 +50,11 @@ let draft: ApiAidRulesDraft = rulesDraft()
 vi.mock('../../../hooks/camperships/useAidRules', () => ({
   useAidRulesDraft: () => ({ data: draft, isLoading: false, error: null }),
 }))
+const saveSection = vi.fn()
 vi.mock('../../../hooks/camperships/useAidRulesWrites', () => ({
   useAidApproveRules: () => ({ mutate: vi.fn(), isPending: false }),
   useFreshAidRulesDraft: () => () => Promise.resolve(draft),
-  useAidSaveRulesSection: () => ({ mutate: vi.fn(), isPending: false }),
+  useAidSaveRulesSection: () => ({ mutate: saveSection, isPending: false }),
 }))
 const download = vi.fn<(content: string, name: string) => void>()
 vi.mock('../../../utils/csvExport', async (importOriginal) => ({
@@ -113,6 +116,8 @@ beforeEach(() => {
   draft = rulesDraft()
   notes = []
   download.mockReset()
+  saveSection.mockReset()
+  year = 2027
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
 })
@@ -432,6 +437,132 @@ describe('Rounds & budget (spec §5)', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('pool=pool_b')
     expect(screen.getByLabelText('Total')).toBeInTheDocument()
     expect(screen.getByTestId('pool-card-pool_b')).toBeInTheDocument()
+  })
+
+  describe('Edit Plan… while the rules draft moves under it', () => {
+    const page = () => (
+      <MemoryRouter initialEntries={['/aid/season/rounds-budget']}>
+        <RoundsBudgetTab />
+      </MemoryRouter>
+    )
+    /** The draft with this budget total, Pool A's share and the fingerprint the server would give that content. */
+    const budgetDraft = (total: string, shareA: string, fingerprint: string): ApiAidRulesDraft => {
+      const base = rulesDraft()
+      return {
+        ...base,
+        budget_total_locked: false,
+        document: {
+          ...base.document,
+          budget: {
+            total,
+            pools: {
+              pool_a: { label: 'Pool A', share_pct: shareA },
+              pool_b: { label: 'Pool B', share_pct: String(100 - Number(shareA)) },
+            },
+          },
+        },
+        sections: base.sections.map((s) => (s.section === 'budget' ? { ...s, fingerprint } : s)),
+      }
+    }
+    const openPlan = () =>
+      userEvent.click(
+        within(screen.getByTestId('budget-head')).getByRole('button', { name: 'Edit Plan…' })
+      )
+    const typeTotal = async (value: string) => {
+      await userEvent.clear(screen.getByLabelText('Total'))
+      await userEvent.type(screen.getByLabelText('Total'), value)
+    }
+    /** The server, as `_assert_unchanged` answers: refused unless the save names the content it holds now. */
+    const serverHolds = (fingerprint: string) =>
+      saveSection.mockImplementation(
+        (
+          vars: { body: { expected_fingerprint: string } },
+          on: { onSuccess: () => void; onError: (error: Error) => void }
+        ) =>
+          vars.body.expected_fingerprint === fingerprint
+            ? on.onSuccess()
+            : on.onError(new AidWriteError('The rules draft changed', 409))
+      )
+    const save = () => userEvent.click(screen.getByRole('button', { name: 'Save to Rules Draft' }))
+
+    beforeEach(() => {
+      vi.useRealTimers()
+      granted = FINANCE
+      draft = budgetDraft('1000000', '90', 'fp-opened')
+    })
+
+    it("refuses, every time, to save over someone else's budget, and says to open it again", async () => {
+      const view = render(page())
+      await openPlan()
+      await typeTotal('1010000')
+      // Someone else moves the shares, and a refresh of this screen reads their draft.
+      draft = budgetDraft('1000000', '80', 'fp-theirs')
+      serverHolds('fp-theirs')
+      view.rerender(page())
+      await save()
+      expect(saveSection).toHaveBeenCalledTimes(1)
+      expect(
+        screen.getByText(
+          'Someone else changed the rules draft. Nothing was saved: Cancel, then Edit Plan… again to see their change.'
+        )
+      ).toBeInTheDocument()
+      // The write's own refetch, then a second try: still refused.
+      view.rerender(page())
+      await save()
+      expect(saveSection).toHaveBeenCalledTimes(2)
+      expect(screen.getByLabelText('Total')).toHaveValue('1010000')
+      // Opened again, it shows their shares and saves on them.
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await openPlan()
+      expect(screen.getByLabelText('Pool A')).toHaveValue('80')
+      await typeTotal('1010000')
+      await save()
+      expect(screen.queryByLabelText('Total')).toBeNull()
+    })
+
+    it("keeps the plan and its pools as opened when someone else's change arrives", async () => {
+      const view = render(page())
+      await openPlan()
+      const theirs = budgetDraft('1000000', '90', 'fp-theirs')
+      draft = {
+        ...theirs,
+        document: {
+          ...theirs.document,
+          budget: {
+            total: '2000000',
+            pools: { pool_c: { label: 'Pool C', share_pct: '100' } },
+          },
+        },
+      }
+      view.rerender(page())
+      expect(screen.getByLabelText('Pool A')).toHaveValue('90')
+      expect(screen.queryByLabelText('Pool C')).toBeNull()
+      // Nothing was typed, so nothing is new against the plan that was opened, and no card previews a move.
+      expect(screen.getByRole('button', { name: 'Save to Rules Draft' })).toBeDisabled()
+      expect(document.querySelectorAll('[data-moved]')).toHaveLength(0)
+    })
+
+    it('still locks the Total when an approval locks it while the plan is open', async () => {
+      const view = render(page())
+      await openPlan()
+      expect(screen.getByLabelText('Total')).not.toHaveAttribute('readonly')
+      draft = { ...draft, budget_total_locked: true }
+      view.rerender(page())
+      expect(screen.getByLabelText('Total')).toHaveAttribute('readonly')
+    })
+
+    it("closes when the season changes, so no season's figures reach another's draft", async () => {
+      const view = render(page())
+      await openPlan()
+      await typeTotal('1010000')
+      year = 2026
+      draft = budgetDraft('770000', '70', 'fp-2026')
+      view.rerender(page())
+      expect(screen.queryByLabelText('Total')).toBeNull()
+      expect(screen.queryByText('preview')).toBeNull()
+      await openPlan()
+      expect(screen.getByLabelText('Total')).toHaveValue('770000')
+    })
   })
 
   it('draws a pool past its share as an amber pill on its card, with no Edit Plan… of its own', () => {

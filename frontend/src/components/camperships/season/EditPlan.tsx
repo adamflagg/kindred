@@ -28,7 +28,7 @@ const SPLIT_FIELD = 'flex min-h-[30px] flex-wrap items-center gap-y-1 text-[13px
 const POOL = 'inline-flex items-center gap-1 whitespace-nowrap'
 
 const CONFLICT =
-  'Someone else changed the rules draft since you opened this section. Nothing was saved; your typing is kept.'
+  'Someone else changed the rules draft. Nothing was saved: Cancel, then Edit Plan… again to see their change.'
 const LOCKED =
   'Locked: the first approved budget total stands all season. The program shares still edit.'
 
@@ -52,6 +52,7 @@ export function EditPlan({
   onType,
   onClose,
 }: {
+  /** The draft as it was when the editor opened: a save is refused once anyone has changed the section since. */
   draft: ApiAidRulesDraft
   pools: readonly PlanPool[]
   opened: TypedPlan
