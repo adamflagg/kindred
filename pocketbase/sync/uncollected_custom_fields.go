@@ -40,6 +40,21 @@ var uncollectedFieldCMIDs = map[int]bool{
 	209061: true, // "Gender Identity"
 	209062: true, // "Gender Identity-Elaborate"
 	165532: true, // "Parent Questions gender identity-elaborate"
+
+	// Eleven more gender, pronoun and race questions (owner, 2026-12-23). The pronouns Kindred shows
+	// are CampMinder's own field on the person too (persons.gender_pronoun_name). The parents' pronouns
+	// on the Family Camp form ("Family Camp Adult 1-Pronouns") are separate questions, still collected.
+	168950: true, // "Staff- Pronouns"
+	181974: true, // "Pronouns updated"
+	199877: true, // "Staff- Gender other explanation"
+	199878: true, // "Staff- Pronoun other explanation"
+	234637: true, // "2023 - Pronouns"
+	209067: true, // "Pronouns"
+	209069: true, // "Pronouns-Elaborate"
+	165531: true, // "Parent Questions-Gender"
+	166247: true, // "Gender-explain"
+	201143: true, // "Test-Camper Gender"
+	165528: true, // "FC-Race"
 }
 
 // uncollectedDefIDs returns the custom_field_defs ids behind uncollectedFieldCMIDs, from a value
