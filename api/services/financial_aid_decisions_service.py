@@ -2281,7 +2281,7 @@ MATCH_ONLY_NO_ASK: Final = (
 
 
 def _match_only_refusal(request: RequestRecord) -> str | None:
-    """Why a request made only for CampMinder's match takes no ask (Round 2's or Round 3's), or None. Its posted match
+    """Why a request made only for CampMinder's match takes no ask or Round 3 amount, or None. Its posted match
     was never an offer (owner 2026-12-23), and a match-only request is in no work queue, so an ask there would be lost."""
     return MATCH_ONLY_NO_ASK if request_origin(request.program_option_key) == ORIGIN_MATCH else None
 
@@ -3766,6 +3766,7 @@ class FinancialAidDecisionsService:
     ) -> DecisionWriteOut:
         request, rounds = await self._live(request_id)
         state = rounds.get(3, RoundState(round=3))
+        _refuse(_match_only_refusal(request))
         _refuse(_round3_refusal(rounds))
         rules = await self._approved_rules(request.year)
         _refuse(_round3_rules_refusal(rounds, rules.document, request.year))

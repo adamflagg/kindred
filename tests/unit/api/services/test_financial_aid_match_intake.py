@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 import api.schemas.financial_aid_decisions as schemas
-from api.schemas.financial_aid_decisions import AskIn, CancellationIn, GridRowOut, PreviewIn
+from api.schemas.financial_aid_decisions import AskIn, CancellationIn, GridRowOut, PreviewIn, Round3AmountIn
 from api.services.financial_aid_campminder_money import D170Reads, aid_on_no_request_lines, family_camp_sessions
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_decisions_service import (
@@ -610,6 +610,22 @@ async def test_a_match_only_request_takes_no_appeal_and_says_the_family_needs_an
     with pytest.raises(DecisionRefusedError) as previewed:
         await service.preview(request_id, PreviewIn(round=2, amount=Decimal(300)), can_approve=False)
     assert str(previewed.value) == row.appeal_refusal
+    assert store.events[before:] == []
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_takes_no_round_3_amount_and_the_write_says_what_the_preview_says() -> None:
+    """The amount's write must not send staff to key an ask that key_ask refuses: it says what the preview says."""
+    store = _store()
+    request_id = await _match_only(store)
+    service, before = _service(store), len(store.events)
+    with pytest.raises(DecisionRefusedError) as previewed:
+        await service.preview(request_id, PreviewIn(round=3, amount=Decimal(300)), can_approve=False)
+    with pytest.raises(DecisionRefusedError) as refused:
+        await service.key_round3_amount(
+            request_id, Round3AmountIn(amount=Decimal(300)), "registrar@example.com", can_approve=False
+        )
+    assert str(refused.value) == str(previewed.value) == (await _grid_row(store, request_id)).appeal_refusal
     assert store.events[before:] == []
 
 
