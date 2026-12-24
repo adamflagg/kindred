@@ -27,22 +27,28 @@ const mockWaitlistData = {
     {
       session_cm_id: 9100001,
       session_name: 'Session 1',
+      session_type: 'main',
       waitlisted: 3,
       no_enrollment: 1,
       has_enrollment: 2,
       accepted: 2,
       declined: 0,
-      enrolled_in: [{ session_cm_id: 9100002, session_name: 'Session 2', count: 2 }],
+      enrolled_in: [
+        { session_cm_id: 9100002, session_name: 'Session 2', session_type: 'main', count: 2 },
+      ],
     },
     {
       session_cm_id: 9100002,
       session_name: 'Session 2',
+      session_type: 'main',
       waitlisted: 2,
       no_enrollment: 1,
       has_enrollment: 1,
       accepted: 2,
       declined: 1,
-      enrolled_in: [{ session_cm_id: 9100001, session_name: 'Session 1', count: 1 }],
+      enrolled_in: [
+        { session_cm_id: 9100001, session_name: 'Session 1', session_type: 'main', count: 1 },
+      ],
     },
   ],
   by_grade: [
@@ -228,6 +234,7 @@ describe('WaitlistAnalysis', () => {
             {
               session_cm_id: 9100003,
               session_name: 'Northwest Trail Quest',
+              session_type: 'quest',
               waitlisted: 1,
               no_enrollment: 1,
               has_enrollment: 0,
@@ -445,6 +452,7 @@ describe('WaitlistAnalysis number format', () => {
   const bigSession = {
     session_cm_id: 9100001,
     session_name: 'Session 1',
+    session_type: 'main',
     waitlisted: 1500,
     no_enrollment: 1000,
     has_enrollment: 500,
@@ -641,6 +649,7 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
   ): WaitlistSessionBreakdown => ({
     session_cm_id,
     session_name,
+    session_type: 'main',
     waitlisted,
     no_enrollment: waitlisted,
     has_enrollment: 0,

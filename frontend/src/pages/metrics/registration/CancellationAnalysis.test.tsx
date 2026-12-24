@@ -141,6 +141,7 @@ function sessionRow(
   return {
     session_cm_id: 9100001,
     session_name: 'Session 1',
+    session_type: 'main',
     total_cancelled: 1500,
     was_enrolled: 1000,
     was_waitlisted: 400,
@@ -253,8 +254,22 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
 
   it('pairs a renamed session through its lineage and says what it was called', () => {
     comparingWith(
-      [sessionRow({ session_cm_id: 9100001, session_name: 'Session A', total_cancelled: 10 })],
-      [sessionRow({ session_cm_id: 9100002, session_name: 'Session B', total_cancelled: 4 })],
+      [
+        sessionRow({
+          session_cm_id: 9100001,
+          session_name: 'Session A',
+          session_type: 'main',
+          total_cancelled: 10,
+        }),
+      ],
+      [
+        sessionRow({
+          session_cm_id: 9100002,
+          session_name: 'Session B',
+          session_type: 'main',
+          total_cancelled: 4,
+        }),
+      ],
       [
         { year: 2026, cm_id: 9100001, key: 'SUM:A' },
         { year: 2025, cm_id: 9100002, key: 'SUM:A' },
@@ -269,8 +284,22 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
 
   it('does not pair a new id with last year by name', () => {
     comparingWith(
-      [sessionRow({ session_cm_id: 9100001, session_name: 'Session A', total_cancelled: 10 })],
-      [sessionRow({ session_cm_id: 9100002, session_name: 'Session A', total_cancelled: 4 })],
+      [
+        sessionRow({
+          session_cm_id: 9100001,
+          session_name: 'Session A',
+          session_type: 'main',
+          total_cancelled: 10,
+        }),
+      ],
+      [
+        sessionRow({
+          session_cm_id: 9100002,
+          session_name: 'Session A',
+          session_type: 'main',
+          total_cancelled: 4,
+        }),
+      ],
       [
         { year: 2026, cm_id: 9100001 },
         { year: 2025, cm_id: 9100002 },
@@ -283,10 +312,27 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
 
   it("compares with one row of last year's program and never adds a second part", () => {
     comparingWith(
-      [sessionRow({ session_cm_id: 9100001, session_name: 'Session A', total_cancelled: 10 })],
       [
-        sessionRow({ session_cm_id: 9100002, session_name: 'Session A1', total_cancelled: 3 }),
-        sessionRow({ session_cm_id: 9100003, session_name: 'Session A2', total_cancelled: 4 }),
+        sessionRow({
+          session_cm_id: 9100001,
+          session_name: 'Session A',
+          session_type: 'main',
+          total_cancelled: 10,
+        }),
+      ],
+      [
+        sessionRow({
+          session_cm_id: 9100002,
+          session_name: 'Session A1',
+          session_type: 'main',
+          total_cancelled: 3,
+        }),
+        sessionRow({
+          session_cm_id: 9100003,
+          session_name: 'Session A2',
+          session_type: 'main',
+          total_cancelled: 4,
+        }),
       ],
       [
         { year: 2026, cm_id: 9100001, key: 'SUM:A', role: 'part' },

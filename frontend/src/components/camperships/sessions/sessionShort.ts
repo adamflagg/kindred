@@ -1,16 +1,30 @@
-import { sessionName } from '../../../utils/sessionName'
+import {
+  namerBy,
+  sessionName,
+  sessionNameLadder,
+  type SessionNameForm,
+  type SessionNamer,
+  type TypedSessionName,
+} from '../../../utils/sessionName'
 
 /**
  * A session's name in a one-line cell (design-language §14, ruled 10-09): the tiny form for Family
  * Camp (FC1, WFC, RSC), "SCIT" for an SCIT session (owner 2026-10-10), the short form for everything
- * else (Session 2, AG 2 (7-8), a Quest whole). The full name always goes in the cell's title. `sessionType` is the record's `camp_sessions.session_type`;
- * a read that carries none ("" or undefined) is told apart by the name.
+ * else (Session 2, AG 2 (7-8), a Quest whole). The full name always goes in the cell's title.
+ * `sessionType` is the record's `camp_sessions.session_type`, never guessed from the name (#2790).
  */
-export function aidSessionName(name: string, sessionType: string | undefined): string {
+export function aidSessionName(name: string, sessionType: string): string {
   if (name === '') return ''
-  if (sessionType === 'scit') return SCIT
-  const family = sessionType === 'family' || /^Family Camp \d/.test(name)
-  return sessionName(name, family ? 'family' : sessionType, family ? 'tiny' : 'short')
+  return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, cellForm(sessionType))
+}
+
+const cellForm = (sessionType: string): SessionNameForm =>
+  sessionType === 'family' ? 'tiny' : 'short'
+
+/** `aidSessionName` and the longer names after it, for a list where two sessions must read apart (`namesApart`). */
+export function aidSessionLadder(session: TypedSessionName): string[] {
+  const names = sessionNameLadder(session, cellForm(session.session_type))
+  return session.session_type === 'scit' ? [SCIT, ...names] : names
 }
 
 /**
@@ -44,3 +58,10 @@ export function aidCellShortName(name: string, sessionType: string): string {
 export function aidTinyName(name: string, sessionType: string): string {
   return sessionType === 'scit' ? SCIT : sessionName(name, sessionType, 'tiny')
 }
+
+/**
+ * The season's Camperships tiny names, two that would print the same each a step longer (owner, 2026-12-23, #2790).
+ * Both in-training sessions stay the one "SCIT".
+ */
+export const aidTinyNamer = (season: readonly TypedSessionName[]): SessionNamer =>
+  namerBy(season, (s) => (s.session_type === 'scit' ? [SCIT] : sessionNameLadder(s, 'tiny')))

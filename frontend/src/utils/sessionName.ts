@@ -316,15 +316,24 @@ export function seasonSessionNames(
   return namesApart(sessions.map((s) => sessionNameLadder(s, form)))
 }
 
+/** Names a season's sessions one at a time. */
+export type SessionNamer = (session: TypedSessionName) => string
+
+/** The clash rule over a season, for a page with words of its own: `ladder` is a session's names, shortest first. */
+export function namerBy(
+  season: readonly TypedSessionName[],
+  ladder: (session: TypedSessionName) => readonly string[]
+): SessionNamer {
+  const names = namesApart(season.map(ladder))
+  const byName = new Map(season.map((s, i) => [s.name, names[i]]))
+  return (s) => byName.get(s.name) ?? ladder(s)[0] ?? ''
+}
+
 /** `seasonSessionNames` for a page that prints a season's sessions one at a time. One not in `season` prints in `form`. */
-export function seasonNamer(
+export const seasonNamer = (
   season: readonly TypedSessionName[],
   form: SessionNameForm
-): (session: TypedSessionName) => string {
-  const names = seasonSessionNames(season, form)
-  const byName = new Map(season.map((s, i) => [s.name, names[i]]))
-  return (s) => byName.get(s.name) ?? sessionName(s.name, s.session_type, form)
-}
+): SessionNamer => namerBy(season, (s) => sessionNameLadder(s, form))
 
 /**
  * The short form of a session that a read lists by its name alone, by the types the same read gives (`session_types`).

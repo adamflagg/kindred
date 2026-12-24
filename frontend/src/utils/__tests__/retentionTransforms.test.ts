@@ -68,6 +68,7 @@ describe('sessionToBarData', () => {
       {
         session_cm_id: 1001,
         session_name: 'Session 1',
+        session_type: 'main',
         base_count: 80,
         returned_count: 60,
         retention_rate: 0.75,
@@ -209,7 +210,13 @@ describe('sessionBunkToBarData', () => {
 describe('priorSessionToBarData', () => {
   it('maps prior session breakdown to bar data', () => {
     const input: RetentionByPriorSession[] = [
-      { prior_session: 'Session 2', base_count: 60, returned_count: 45, retention_rate: 0.75 },
+      {
+        prior_session: 'Session 2',
+        session_type: 'main',
+        base_count: 60,
+        returned_count: 45,
+        retention_rate: 0.75,
+      },
     ]
     const result = priorSessionToBarData(input)
     expect(result[0]!.name).toBe('Session 2')

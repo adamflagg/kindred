@@ -1,7 +1,7 @@
 /** The one-line session pairing (design-language §14, ruled 10-09): tiny for Family Camp, short for the rest. */
 import { describe, expect, it } from 'vitest'
 
-import { aidCellShortName, aidSessionName, aidTinyName } from './sessionShort'
+import { aidCellShortName, aidSessionName, aidTinyName, aidTinyNamer } from './sessionShort'
 
 describe('aidSessionName', () => {
   it('reads a Family Camp weekend in the tiny form, with no theme', () => {
@@ -9,8 +9,10 @@ describe('aidSessionName', () => {
     expect(aidSessionName('Family Camp 4: Labor Day Weekend', 'family')).toBe('FC4')
   })
 
-  it('knows a Family Camp by its name when the type is missing', () => {
-    expect(aidSessionName('Family Camp 3: Spring Weekend', '')).toBe('FC3')
+  it('never guesses the type from the name (owner, 2026-12-23, #2790)', () => {
+    expect(aidSessionName('Family Camp 3: Spring Weekend', '')).toBe(
+      'Family Camp 3: Spring Weekend'
+    )
   })
 
   it('reads every other session in the short form', () => {
@@ -21,7 +23,6 @@ describe('aidSessionName', () => {
 
   it('leaves a session with no type as the short form of its name', () => {
     expect(aidSessionName('Quest', '')).toBe('Quest')
-    expect(aidSessionName('Session 3', undefined)).toBe('Session 3')
   })
 
   it('is empty for no session', () => {
@@ -74,5 +75,27 @@ describe('aidTinyName', () => {
     expect(aidTinyName('Counselor In-Training', 'scit')).toBe('SCIT')
     expect(aidTinyName('Session 2', 'main')).toBe('S2')
     expect(aidTinyName('Family Camp 4: Labor Day Weekend', 'family')).toBe('FC4')
+  })
+})
+
+/** The shared clash rule on the tiny words (owner, 2026-12-23, #2790). */
+describe('aidTinyNamer', () => {
+  const FIFTHS = { name: 'All-Gender Cabin-Session 2 (5th & 6th grades)', session_type: 'ag' }
+  const EIGHTHS = { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', session_type: 'ag' }
+  const CIT = { name: 'Counselor In-Training', session_type: 'scit' }
+  const SIT = { name: 'Specialist In-Training', session_type: 'scit' }
+  const S2 = { name: 'Session 2', session_type: 'main' }
+
+  it('gives two sessions of the season that share a tiny name the next longer one', () => {
+    const nameOf = aidTinyNamer([S2, FIFTHS, EIGHTHS])
+    expect([S2, FIFTHS, EIGHTHS].map(nameOf)).toEqual(['S2', 'AG 2 (5-6)', 'AG 2 (7-8)'])
+  })
+
+  it('keeps one all-gender cabin tiny', () => {
+    expect(aidTinyNamer([S2, EIGHTHS])(EIGHTHS)).toBe('AG 2')
+  })
+
+  it('still reads both in-training sessions as the one SCIT', () => {
+    expect([CIT, SIT].map(aidTinyNamer([CIT, SIT]))).toEqual(['SCIT', 'SCIT'])
   })
 })

@@ -2,7 +2,10 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useAidHistoryOperation } from '../../../hooks/camperships/useAidHistory'
-import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionNames'
+import {
+  useAidSessionRecords,
+  type SessionRecords,
+} from '../../../hooks/camperships/useAidSessionNames'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
@@ -38,8 +41,6 @@ const PMETA = 'text-muted-foreground text-[12.5px] leading-[18px]'
 const PHEAD =
   'text-muted-foreground text-[11px] leading-[15px] font-bold tracking-[.05em] uppercase'
 const COMPACT = TABLE_LOOK.compact
-
-type SessionNames = ReadonlyMap<number, string> | undefined
 
 function CompactTable({ group }: { group: CompactGroup }) {
   const [all, setAll] = useState(false)
@@ -169,7 +170,7 @@ function RowBlock({
 }: {
   row: ApiAidHistoryRow
   view: AidView
-  sessions: SessionNames
+  sessions: SessionRecords | undefined
 }) {
   const v = rowView(row, sessions)
   const camperHref = requestHref(row, v.householdCmId, view)
@@ -212,7 +213,7 @@ function Blocks({
 }: {
   rows: readonly ApiAidHistoryRow[]
   view: AidView
-  sessions: SessionNames
+  sessions: SessionRecords | undefined
 }) {
   const [all, setAll] = useState(false)
   const shown = all ? rows : rows.slice(0, ROWS_SHOWN)
@@ -244,7 +245,7 @@ const BLOCK =
 function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; view: AidView }) {
   const detail = useAidHistoryOperation(operation.operation_id)
   // A row's session reads by its name ("Session 2"), as the Rules tab's do.
-  const sessions = useAidSessionNames(view.year)
+  const sessions = useAidSessionRecords(view.year)
   const [theirs, setTheirs] = useState(false)
   if (detail.isLoading) return <StateLine tone="muted">Loading its rows…</StateLine>
   if (detail.data === undefined) {

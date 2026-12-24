@@ -44,6 +44,7 @@ const current: RetentionMetrics = {
     {
       session_cm_id: 9100012,
       session_name: 'Session B',
+      session_type: 'main',
       base_count: 100,
       returned_count: 70,
       retention_rate: 0.7,
@@ -52,6 +53,7 @@ const current: RetentionMetrics = {
   by_prior_session: [
     {
       prior_session: 'Session B',
+      session_type: 'main',
       session_cm_id: 9100022,
       base_count: 80,
       returned_count: 60,
@@ -86,6 +88,7 @@ const priorLive: RetentionMetrics = {
     {
       session_cm_id: 9100022,
       session_name: 'Session A',
+      session_type: 'main',
       base_count: 90,
       returned_count: 45,
       retention_rate: 0.5,
@@ -94,6 +97,7 @@ const priorLive: RetentionMetrics = {
   by_prior_session: [
     {
       prior_session: 'Session A',
+      session_type: 'main',
       session_cm_id: 9100031,
       base_count: 70,
       returned_count: 42,
