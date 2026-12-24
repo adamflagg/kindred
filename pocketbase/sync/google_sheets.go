@@ -46,6 +46,9 @@ type SheetsWriter interface {
 	// DeleteSheet deletes a sheet tab from the spreadsheet (idempotent - no error if sheet doesn't exist).
 	// This is useful for removing the default "Sheet1" created by Google when a new spreadsheet is made.
 	DeleteSheet(ctx context.Context, spreadsheetID, sheetTab string) error
+	// DeleteColumn deletes the column under that exact header from a tab (idempotent - no error if
+	// the tab or the column doesn't exist).
+	DeleteColumn(ctx context.Context, spreadsheetID, sheetTab, header string) error
 	// ApplyFormatting applies one tab's whole appearance -- merges, frozen rows,
 	// column widths, cell styles and borders -- in a single batchUpdate.
 	// One call per tab, not per block: a 63-household roster is one round trip.
@@ -421,6 +424,56 @@ func (w *RealSheetsWriter) DeleteSheet(ctx context.Context, spreadsheetID, sheet
 	}
 
 	slog.Info("Deleted sheet tab", "tab", sheetTab)
+	return nil
+}
+
+// DeleteColumn deletes the column whose first cell is exactly header, looking as far right as
+// clearedColumns (idempotent). Past Z the columns stay where they are: a tab that has any gets an
+// empty column at Z, or the next ClearLeftover would empty whatever staff keep at AA.
+func (w *RealSheetsWriter) DeleteColumn(ctx context.Context, spreadsheetID, sheetTab, header string) error {
+	spreadsheet, err := w.service.Spreadsheets.Get(spreadsheetID).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("getting spreadsheet: %w", err)
+	}
+	i := slices.IndexFunc(spreadsheet.Sheets, func(s *sheets.Sheet) bool { return s.Properties.Title == sheetTab })
+	if i < 0 || spreadsheet.Sheets[i].Properties.GridProperties == nil {
+		return nil
+	}
+	sheetID := spreadsheet.Sheets[i].Properties.SheetId
+	gridCols := int(spreadsheet.Sheets[i].Properties.GridProperties.ColumnCount)
+
+	headerRow := fmt.Sprintf("%s!A1:%s1", sheetTab, columnLetters(min(gridCols, clearedColumns)))
+	cells, err := w.service.Spreadsheets.Values.Get(spreadsheetID, headerRow).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("reading the headers of sheet %s: %w", sheetTab, err)
+	}
+	if len(cells.Values) == 0 {
+		return nil
+	}
+	col := slices.Index(cells.Values[0], any(header))
+	if col < 0 {
+		return nil
+	}
+
+	columnAt := func(start int) *sheets.DimensionRange {
+		return &sheets.DimensionRange{
+			SheetId: sheetID, Dimension: "COLUMNS", StartIndex: int64(start), EndIndex: int64(start + 1),
+		}
+	}
+	requests := []*sheets.Request{{DeleteDimension: &sheets.DeleteDimensionRequest{Range: columnAt(col)}}}
+	if gridCols > clearedColumns {
+		requests = append(requests, &sheets.Request{
+			InsertDimension: &sheets.InsertDimensionRequest{Range: columnAt(clearedColumns - 1)},
+		})
+	}
+	_, err = w.service.Spreadsheets.BatchUpdate(
+		spreadsheetID, &sheets.BatchUpdateSpreadsheetRequest{Requests: requests},
+	).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("deleting column %s of sheet %s: %w", header, sheetTab, err)
+	}
+
+	slog.Info("Deleted sheet column", "tab", sheetTab, "column", header, "spreadsheet", spreadsheetID)
 	return nil
 }
 
