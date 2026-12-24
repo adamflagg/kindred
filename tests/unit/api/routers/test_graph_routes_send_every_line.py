@@ -10,26 +10,26 @@ import pytest
 
 from api.routers import social_graph
 
-AVA, BEA, CABIN, SESSION, YEAR = 1001, 1002, 555, 999, 2026
+PRIYA, GRETA, CABIN, SESSION, YEAR = 1001, 1002, 555, 999, 2026
 
 
 @pytest.fixture
 def cached_graph(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ava's family asks for Bea and staff say to keep them apart."""
+    """Priya's family asks for Greta and staff say to keep them apart."""
 
     def row(request_type: str) -> dict[str, object]:
         return {
             "edge_type": "request",
             "request_type": request_type,
-            "requester_id": AVA,
-            "requestee_id": BEA,
+            "requester_id": PRIYA,
+            "requestee_id": GRETA,
             "weight": 1.0,
             "confidence": 1.0,
         }
 
     graph = nx.DiGraph()
-    graph.add_nodes_from([AVA, BEA], bunk_cm_id=CABIN)
-    graph.add_edge(AVA, BEA, **row("bunk_with"), request_rows=[row("bunk_with"), row("not_bunk_with")])
+    graph.add_nodes_from([PRIYA, GRETA], bunk_cm_id=CABIN)
+    graph.add_edge(PRIYA, GRETA, **row("bunk_with"), request_rows=[row("bunk_with"), row("not_bunk_with")])
     cache = MagicMock()
     cache.get_session_graph.return_value = graph
     cache.get_bunk_graph.return_value = graph
@@ -39,7 +39,7 @@ def cached_graph(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(social_graph, "pb", pb)
 
 
-BOTH_LINES = {(AVA, BEA, "bunk_with", False), (AVA, BEA, "not_bunk_with", False)}
+BOTH_LINES = {(PRIYA, GRETA, "bunk_with", False), (PRIYA, GRETA, "not_bunk_with", False)}
 
 
 @pytest.mark.usefixtures("cached_graph")

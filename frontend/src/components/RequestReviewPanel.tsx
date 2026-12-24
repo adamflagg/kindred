@@ -705,7 +705,8 @@ export default function RequestReviewPanel({
             const current = requests.find((r: BunkRequestsResponse) => r.id === id)
             if (!current) return true // unknown row — let server decide
             // Set aside, not rejected: a Reject changes no field here, but takes the note off.
-            if (sessionMoveNote(current)) return true
+            // A merge can copy the note onto a live request, which is skipped like any other.
+            if (current.status === 'declined' && sessionMoveNote(current)) return true
             return updateKeys.some((k) => current[k] !== updates[k])
           })
           .map((id) => ({ id })),

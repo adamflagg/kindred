@@ -152,7 +152,7 @@ describe('BunkCard warns past 24 months, counted in whole months as the solver d
     ['25 months', '2011-06-01', '2009-05-01', 'Ages: 14.01 - 16.02 ⚠️'],
     ['25 months across a year end', '2012-08-01', '2010-07-01', 'Ages: 12.11 - 15.00 ⚠️'],
   ])('%s', (_gap, youngest, oldest, range) => {
-    const campers = [camper('Emma Johnson', 0, youngest), camper('Olivia Chen', 0, oldest)]
+    const campers = [camper('Priya Greenhalgh', 0, youngest), camper('Greta Nakagawa', 0, oldest)]
     render(<BunkCard bunk={{ ...bunk, campers }} defaultCapacity={12} />)
     expect(screen.getByText(/^Ages:/).textContent).toBe(range)
   })

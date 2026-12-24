@@ -284,8 +284,8 @@ describe('a camper with two requests about the same other camper', () => {
       .filter((e) => e.group === 'edges')
       .map((e) => [e.data['source'], e.data['request_type'], e.data['bow_left'] ?? false])
   const nodes = [
-    { id: 1, name: 'Emma Johnson', grade: 4 },
-    { id: 2, name: 'Liam Garcia', grade: 4 },
+    { id: 1, name: 'Priya Greenhalgh', grade: 4 },
+    { id: 2, name: 'Greta Nakagawa', grade: 4 },
   ]
 
   it('bows two lines the same way to opposite sides, so neither hides the other', () => {
@@ -310,7 +310,7 @@ describe('a camper with two requests about the same other camper', () => {
       {
         nodes: [nodes[0]!],
         edges: [],
-        cross_scope_nodes: [{ id: 9, name: 'Olivia Chen', grade: 4 }],
+        cross_scope_nodes: [{ id: 9, name: 'Tamsin Kobayashi', grade: 4 }],
         cross_scope_edges: cross,
       },
       true,

@@ -172,7 +172,7 @@ describe('SplitRequestModal', () => {
             {
               original_request_id: 'orig_2',
               source_field: 'bunking_notes',
-              requested_person_name: 'Olivia Chen',
+              requested_person_name: 'Greta Nakagawa',
             },
           ]}
           onSplitComplete={() => {}}
@@ -182,7 +182,7 @@ describe('SplitRequestModal', () => {
       const text = screen.getByRole('dialog').textContent
       expect(text).toContain('Type: Not Bunk With')
       expect(text).toContain('Source Fields: Bunk Request Form, Bunking Notes')
-      expect(text).toContain('Olivia Chen(Bunking Notes)')
+      expect(text).toContain('Greta Nakagawa(Bunking Notes)')
       expect(text).not.toMatch(/[a-z]_[a-z]/)
     })
   })

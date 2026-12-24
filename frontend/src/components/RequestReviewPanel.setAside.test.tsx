@@ -63,7 +63,7 @@ function serve(records: Array<Record<string, unknown>>) {
   return update
 }
 
-async function bulkReject(count: number) {
+async function bulk(button: RegExp, confirm: string, count: number) {
   await waitFor(() => expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(count))
   for (const box of screen.getAllByRole('checkbox')) {
     if ((box as HTMLInputElement).checked) continue
@@ -72,11 +72,13 @@ async function bulkReject(count: number) {
     if (bar && within(bar).queryByText(`${count} selected`)) break
   }
   const bar = screen.getByRole('toolbar', { name: /bulk actions/i })
-  await userEvent.click(within(bar).getByRole('button', { name: /reject/i }))
+  await userEvent.click(within(bar).getByRole('button', { name: button }))
   await userEvent.click(
-    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Decline' })
+    within(await screen.findByRole('dialog')).getByRole('button', { name: confirm })
   )
 }
+
+const bulkReject = async (count: number) => bulk(/reject/i, 'Decline', count)
 
 const clickUndo = async () =>
   userEvent.click(await screen.findByRole('button', { name: /undo/i }, { timeout: 3000 }))
@@ -94,6 +96,18 @@ describe('a request set aside because its camper changed session', () => {
     await bulkReject(2)
     await waitFor(() => expect(update).toHaveBeenCalled())
     expect(update.mock.calls.map(([id]) => id)).toEqual(['set-aside'])
+  })
+
+  it('leaves alone a live request that only got the note from one merged into it', async () => {
+    window.localStorage.setItem(
+      'kindred-requests-filters-1001',
+      JSON.stringify({ filters: { requestTypes: [], statuses: [], searchQuery: '' } })
+    )
+    const live = { ...setAside, id: 'live', status: 'resolved', disposition_reason: '' }
+    const update = serve([live, { ...rejected, id: 'waiting', status: 'pending' }])
+    await bulk(/approve/i, 'Approve', 2)
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect(update.mock.calls.map(([id]) => id)).toEqual(['waiting'])
   })
 
   it('is set aside again by Undo after a bulk Reject', async () => {
