@@ -448,12 +448,16 @@ export function WeekendFriendGroups({
    * Adjusted DURING render rather than in an effect — the "storing information
    * from previous renders" pattern the React docs give for exactly this shape,
    * and the same one `WeekendRosterPage`'s `openedViews` uses one level up. It
-   * is self-terminating: once `lastSessionCmId` matches, the branch is false
-   * on the very next render.
+   * is self-terminating: once `lastWeekend` matches, the branch is false on
+   * the very next render.
+   *
+   * THE YEAR AND THE ID: CampMinder reuses a weekend's id across seasons, so a
+   * season change can leave the id alone while every household under it moves.
    */
-  const [lastSessionCmId, setLastSessionCmId] = useState(sessionCmId)
-  if (lastSessionCmId !== sessionCmId) {
-    setLastSessionCmId(sessionCmId)
+  const weekend = `${String(year)}:${String(sessionCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (lastWeekend !== weekend) {
+    setLastWeekend(weekend)
     setSelectedIds(new Set())
     setName('')
     setColor(null)

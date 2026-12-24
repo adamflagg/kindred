@@ -137,9 +137,12 @@ export function HouseholdRosterTable({
   // add a paint the way an Effect would — React discards this render's
   // output and re-renders synchronously with the corrected state before
   // anything commits, so nobody ever sees the stale mid-render frame.
-  const [lastSessionCmId, setLastSessionCmId] = useState(sessionCmId)
-  if (sessionCmId !== lastSessionCmId) {
-    setLastSessionCmId(sessionCmId)
+  //
+  // THE YEAR AND THE ID: CampMinder reuses a weekend's id across seasons.
+  const weekend = `${String(year)}:${String(sessionCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (weekend !== lastWeekend) {
+    setLastWeekend(weekend)
     closePanel()
   }
 

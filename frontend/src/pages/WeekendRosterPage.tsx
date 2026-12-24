@@ -378,6 +378,17 @@ export default function WeekendRosterPage() {
   } = usePanelParty(parties)
   useDismissOnDeadSpace(familyPanelParty !== null, requestFamilyPanelClose)
 
+  // Closed when the weekend changes, during render, as the three tabs close
+  // theirs (kindred#2138): a family enrolled in both weekends still matches, so
+  // the hook's own guard never fires. THE YEAR AND THE ID, because CampMinder
+  // reuses a weekend's id across seasons.
+  const weekend = `${String(currentYear)}:${String(selectedCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (weekend !== lastWeekend) {
+    setLastWeekend(weekend)
+    closeFamilyPanel()
+  }
+
   /**
    * A view is added the first time it becomes active and never removed —
    * mirroring what `<Activity mode="hidden">` itself does below: once a tab
