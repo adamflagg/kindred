@@ -82,6 +82,8 @@ from api.services.financial_aid_reports_facts import report_requests
 from api.services.financial_aid_reports_service import ReportsRefusedError, ReportsStore
 from api.services.financial_aid_rules_service import RulesVersion
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
+from bunking.financial_aid.decisions.budget import counted_part
+from bunking.financial_aid.decisions.pricing import RoundView
 from bunking.financial_aid.money import ZERO
 from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side, is_camp_fund
 from bunking.financial_aid.reports.development import (
@@ -889,12 +891,12 @@ class FinancialAidDevelopmentService:
         payers: PayerIndex,
         *,
         as_of: date | None = None,
-        register: Sequence[RegisterRow] | None = None,
+        now: Season | None = None,
         budget: Decimal | None = None,
         borrowed: Borrowed | None = None,
     ) -> _Native:
         """One P column: `season` priced now, or (a dated column) `season` as of the end of `as_of` (3c-1's past
-        read) with the live season's `register` cut to that day. `budget`: the Budget row's total. `borrowed`: the
+        read) with the live season's (`now`) register cut to that day. `budget`: the Budget row's total. `borrowed`: the
         newest approved season's rules and sessions, whose groups a season with no approved rules of its own follows
         (#53), its own sessions linked to those (OD-15). `payers`: who pays each line, whose fund's label for the
         season is its incentive fact (who-pays spec §5)."""
@@ -905,7 +907,7 @@ class FinancialAidDevelopmentService:
         grouping_ = _grouped(own, season.sessions.values(), borrowed)
         records = await self._development.attendances(season.year)
         attended = attendance(records, grouping_, as_of=as_of)
-        lines = season.register if register is None else register
+        lines = (season if now is None else now).register
         kinds = {g.key: g.kind for g in grouping_.groups}
         summer_people = {a.person_cm_id for a in attended if kinds.get(a.group) == "summer"}
         family_households = {a.household_cm_id for a in attended if kinds.get(a.group) == "families"}
@@ -946,8 +948,8 @@ class FinancialAidDevelopmentService:
             match_funds=_match_funds(requests, payers, season.year),
         )
         built = development_column(inputs)
-        if as_of is not None:
-            built = replace(built, awards_not_placed=_awards_not_placed(season, requests))
+        if now is not None:
+            built = replace(built, awards_not_placed=_awards_not_placed(season, now, requests))
         if budget is not None:  # the Budget row: this camp's first approved budget total (D96)
             built = replace(built, budget=budget)
         return _Native(built, grouping_, attended)
@@ -1136,7 +1138,7 @@ class FinancialAidDevelopmentService:
                 # Final audit O10: before the board first passed the budget there was no approved budget that day.
                 passed = budget if _budget_passed_by(first, column.as_of) else None
                 then = await self._native(
-                    as_then, payers, as_of=column.as_of, register=season.register, budget=passed, borrowed=follows
+                    as_then, payers, as_of=column.as_of, now=season, budget=passed, borrowed=follows
                 )
                 dated[(season_year, column.as_of)] = then.column
                 group_labels = {g.key: g.label for g in then.grouping.groups} | group_labels
@@ -1316,16 +1318,39 @@ def _columns(
     return out
 
 
-def _awards_not_placed(as_then: Season, requests: Iterable[ReportRequest]) -> int:
+def _awards_not_placed(as_then: Season, now: Season, requests: Iterable[ReportRequest]) -> int:
     """Owner ruling 2026-12-23: how many requests held a posted award by then that a dated column's figures leave out,
     so its note can say so (as Statistics names them, never a silent $0). Either the dashboard has no such request that
     day (CampMinder posted before it was recorded here, or it was deleted since), or a live one's money can't be
-    replayed (`posted_unknown`)."""
-    live = {r.request_id for r in requests if r.live}
-    left_out = (as_then.rounds.keys() - as_then.requests.keys()) | (as_then.posted_unknown & live)
-    return sum(
-        any(state.posted and state.locked_amount for state in as_then.rounds.get(rid, {}).values()) for rid in left_out
+    replayed (`posted_unknown`).
+
+    A converted Round 1's match lock (N10) is posted money though its round is not. It keeps its CampMinder day when a
+    form's request takes it over, so on a day the match-only request already held it, the column has that money: the
+    form's request, not yet recorded, is not a second one left out."""
+    placed = {
+        now.requests[rid].duplicate_of
+        for rid in as_then.requests.keys() & now.requests.keys()
+        if any(state.posted for state in as_then.rounds.get(rid, {}).values())
+    }
+    unrecorded = sum(
+        any((state.posted and state.locked_amount) or state.match_in_lock for state in by_round.values())
+        for rid, by_round in as_then.rounds.items()
+        if rid not in as_then.requests and rid not in placed
     )
+    live = {r.request_id for r in requests if r.live}
+    unknown = sum(
+        any(_camp_lock(view) > 0 for view in as_then.priced[rid].rounds)
+        for rid in as_then.posted_unknown & live & as_then.priced.keys()
+    )
+    return unrecorded + unknown
+
+
+def _camp_lock(view: RoundView) -> Decimal:
+    """A round's posted camp money, which is all an unreplayable request's column loses (`report_requests`): an outside
+    funder's part of it stays."""
+    if view.status == "posted" and view.locked is not None:
+        return counted_part(view, view.locked)[0]
+    return view.match_posted  # a converted Round 1's match lock (N10); 0 on any other round
 
 
 def _budget_passed_by(first: RulesVersion | None, day: date) -> bool:

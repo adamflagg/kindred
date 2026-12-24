@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from api.constants.collections import AID_REQUESTS
 from api.schemas.financial_aid_reports import DatedColumn
 from api.services.financial_aid_decisions_service import Season
 from api.services.financial_aid_development_repository import PersonRecord
@@ -20,7 +21,15 @@ from api.services.financial_aid_development_service import FinancialAidDevelopme
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_reports_service import ReportsRefusedError
 from bunking.financial_aid.reports.zips import NO_ZIP, HouseholdAddress
-from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, FakeRules, approved, grant_row
+from tests.unit.api.services.decisions_fakes import (
+    FakeDecisionsStore,
+    FakeRules,
+    approved,
+    grant_row,
+    log_seeded,
+    log_update,
+    seed_request,
+)
 from tests.unit.api.services.development_fakes import FakeDevelopmentStore, went
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.reports_fakes import LIAM as LIAM_REQUEST
@@ -31,6 +40,7 @@ pytestmark = pytest.mark.asyncio
 
 NOW = datetime(2027, 4, 1, 17, 0, tzinfo=UTC)
 EMMA, LIAM = 1000011, 1000021
+MATCH_ONLY = "reqliammatch001"  # a request CampMinder's match line made, before Liam's form came
 DEVELOPMENT = "development@example.com"
 
 
@@ -281,3 +291,70 @@ async def test_an_award_whose_reversal_cannot_be_replayed_is_counted_as_left_out
     out = await service.development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 10)))
     assert _values(out, "camp_awards")[1] == 0.0
     assert out.columns[1].awards_not_placed == 1
+
+
+async def test_outside_money_a_dated_column_still_counts_is_not_called_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A round an outside funder pays in full keeps its money in the column when its clawback can't be replayed: only
+    the camp's lock is blanked, so there is nothing of it to name."""
+    store = report_season()
+    store.events = [replace(e, snapshot={**(e.snapshot or {}), "counts_toward_budget": False}) for e in store.events]
+    service = _service(_development(), store)
+    real = service._decisions.past_season
+
+    async def unreplayable(year: int, day: date, axis: Any = "campminder") -> Season:
+        return replace(await real(year, day, axis), posted_unknown=frozenset({"reqemma00000001"}))
+
+    monkeypatch.setattr(service._decisions, "past_season", unreplayable)
+    out = await service.development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 10)))
+    assert out.columns[1].awards_not_placed == 0
+
+
+def _match_only_request_replaced_by_a_form() -> FakeDecisionsStore:
+    """CampMinder posted Liam's 500 match on March 5; the dashboard recorded a match-only request for it on March 12.
+    His form came on March 18 and took it over on March 20 (N10): the match-only request closed as its duplicate, its
+    Posted undone, and the form's request holds the 500 as a match lock dated March 5, with Round 1 not posted."""
+    store = report_season()
+    seed_request(store, MATCH_ONLY, household=1000002, person=LIAM, ask=0.0)
+    recorded, form, taken_over = (datetime(2027, 3, day, 18, 0, tzinfo=UTC) for day in (12, 18, 20))
+    earlier = list(store.change_log)
+    log_seeded(store, recorded)
+    match_only = [r for r in store.change_log[len(earlier) :] if r.entity_id.startswith(MATCH_ONLY)]
+    store.change_log = [replace(r, created=form) if r.entity_id == LIAM_REQUEST else r for r in earlier] + match_only
+    store.requests[MATCH_ONLY] = replace(store.requests[MATCH_ONLY], status="duplicate", duplicate_of=LIAM_REQUEST)
+    log_update(
+        store,
+        AID_REQUESTS,
+        MATCH_ONLY,
+        {"status": "active", "duplicate_of": ""},
+        {"status": "duplicate", "duplicate_of": LIAM_REQUEST},
+        taken_over,
+    )
+    match = {"match": "500", "match_fund": "riverbend_match"}
+    first = posted("ev0000000000002", MATCH_ONLY, 1, "500", 3, on=date(2027, 3, 5))
+    first = replace(first, created=recorded, snapshot={"round": 1, "pool": "camp_pool", **match})
+    moved = replace(first, id="ev0000000000004", request_id=LIAM_REQUEST, created=taken_over)
+    store.events += [
+        first,
+        replace(first, id="ev0000000000003", kind="unpost", created=taken_over, amount=None, snapshot=None),
+        replace(moved, snapshot={**match, "round": 1, "regular_open": True, "converted_from": MATCH_ONLY}),
+    ]
+    return store
+
+
+@pytest.mark.parametrize(
+    ("day", "camp_awards", "left_out"),
+    [
+        (4, 0.0, 0),  # before CampMinder posted it (Emma's 1,500 posts on March 9)
+        (10, 1500.0, 1),  # posted, and neither request was recorded yet
+        (15, 2000.0, 0),  # the match-only request holds it: the lock that moved later is not a second award
+        (25, 2000.0, 0),  # the form's request holds it
+    ],
+)
+async def test_a_match_a_form_took_over_is_counted_as_left_out_only_while_no_request_holds_it(
+    day: int, camp_awards: float, left_out: int
+) -> None:
+    service = _service(_development(), _match_only_request_replaced_by_a_form())
+    out = await service.development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, day)))
+    assert (_values(out, "camp_awards")[1], out.columns[1].awards_not_placed) == (camp_awards, left_out)
