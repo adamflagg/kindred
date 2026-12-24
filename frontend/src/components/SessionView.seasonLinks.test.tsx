@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const can = vi.hoisted(() => ({ manage: true }))
+const getSessionSocialGraph = vi.hoisted(() => vi.fn(() => Promise.resolve(null)))
 
 const SESSION = { id: 's1', cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2026 }
 const SESSION_2 = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main', year: 2026 }
@@ -66,10 +67,9 @@ vi.mock('../hooks/session/useLastUploadSummary', () => ({
 vi.mock('../hooks/useSolverConfig', () => ({
   useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
 }))
-vi.mock('../services/GraphCacheService', () => ({
-  graphCacheService: { getSessionGraph: () => Promise.resolve(null) },
+vi.mock('../services/socialGraph', () => ({
+  socialGraphService: { getSessionSocialGraph },
 }))
-vi.mock('../services/socialGraph', () => ({ socialGraphService: {} }))
 vi.mock('./SolverProgressModal', () => ({
   default: () => null,
   useSolverProgress: () => ({}),
@@ -124,6 +124,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   can.manage = true
+  getSessionSocialGraph.mockClear()
 })
 
 describe('SessionView keeps the linked season', () => {
@@ -142,4 +143,10 @@ describe('SessionView keeps the linked season', () => {
       /^\/summer\/session\/1\/bunks\?year=2026$/
     )
   })
+})
+
+// No screen reads the answer: the API keeps the graph it builds, and a cabin's graph window is built from that.
+it('asks for the session graph when the board opens, so the first cabin graph is quick', () => {
+  renderAt('/summer/session/1/bunks')
+  expect(getSessionSocialGraph).toHaveBeenCalledWith(1001, 2026, expect.anything(), null)
 })

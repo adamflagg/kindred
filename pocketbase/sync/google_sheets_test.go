@@ -2,8 +2,18 @@ package sync
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/api/option"
+	"google.golang.org/api/sheets/v4"
 )
 
 // MockSheetsWriter implements SheetsWriter interface for testing
@@ -65,6 +75,10 @@ func (m *MockSheetsWriter) ClearSheet(_ context.Context, _, sheetTab string) err
 	}
 	m.ClearedTabs = append(m.ClearedTabs, sheetTab)
 	return nil
+}
+
+func (m *MockSheetsWriter) ClearLeftover(_ context.Context, _, _ string, _, _ int) error {
+	return m.ClearError
 }
 
 // EnsureSheet creates a sheet tab if it doesn't exist (idempotent)
@@ -578,5 +592,61 @@ func TestDeleteSheet_ErrorHandling(t *testing.T) {
 	err := mock.DeleteSheet(ctx, "test-spreadsheet", "Sheet1")
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("DeleteSheet() error = %v, want context.DeadlineExceeded", err)
+	}
+}
+
+// Google refuses a clear that reaches past the tab's grid, so the ranges stop at its edge and a
+// tab the write already fills gets no clear at all.
+func TestRealSheetsWriter_ClearLeftover(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name               string
+		gridRows, gridCols int
+		rows, cols         int
+		want               []string // nil: no clear call
+	}{
+		{"rows below and columns beside", 1000, 26, 3, 5, []string{"Bunks!A4:Z1000", "Bunks!F1:Z3"}},
+		{"grid as tall as the data", 3, 26, 3, 5, []string{"Bunks!F1:Z3"}},
+		{"data fills the grid", 3, 5, 3, 5, nil},
+		{"grid narrower than Z", 10, 8, 3, 8, []string{"Bunks!A4:H10"}},
+		// Past Z only the exporter's own columns are cleared, as before: what staff keep further
+		// right is theirs.
+		{"grid wider than Z", 10, 40, 3, 5, []string{"Bunks!A4:Z10", "Bunks!F1:Z3"}},
+		{"data wider than Z", 10, 40, 3, 28, []string{"Bunks!A4:AB10"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var cleared []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == http.MethodGet {
+					_ = json.NewEncoder(w).Encode(map[string]any{"sheets": []any{
+						map[string]any{"properties": map[string]any{"title": "Other"}},
+						map[string]any{"properties": map[string]any{"title": "Bunks", "gridProperties": map[string]any{
+							"rowCount": tt.gridRows, "columnCount": tt.gridCols}}},
+					}})
+					return
+				}
+				if !strings.HasSuffix(r.URL.Path, "/values:batchClear") {
+					t.Errorf("unexpected call %s %s", r.Method, r.URL.Path)
+				}
+				body, _ := io.ReadAll(r.Body)
+				var req sheets.BatchClearValuesRequest
+				if err := json.Unmarshal(body, &req); err != nil {
+					t.Error(err)
+				}
+				cleared = append(cleared, req.Ranges...)
+				_, _ = w.Write([]byte(`{}`))
+			}))
+			defer srv.Close()
+			svc, err := sheets.NewService(context.Background(),
+				option.WithEndpoint(srv.URL), option.WithoutAuthentication())
+			require.NoError(t, err)
+			w := NewRealSheetsWriter(svc)
+			require.NoError(t, w.ClearLeftover(context.Background(), "id", "Bunks", tt.rows, tt.cols))
+			assert.Equal(t, tt.want, cleared)
+			require.ErrorIs(t, w.ClearLeftover(context.Background(), "id", "Missing", tt.rows, tt.cols), errSheetNotFound)
+		})
 	}
 }

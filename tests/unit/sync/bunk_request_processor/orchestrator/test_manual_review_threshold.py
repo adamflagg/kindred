@@ -9,7 +9,7 @@ Threshold comes from constants CONFIDENCE_THRESHOLDS.resolved (0.85).
 Note: _get_auto_resolve_threshold() uses .get("valid", 0.85) for backward compat."""
 
 from typing import Any
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
@@ -72,7 +72,7 @@ class TestAutoResolveThreshold:
     @pytest.fixture
     def mock_pb(self):
         """Create mock PocketBase client."""
-        return Mock()
+        return MagicMock()
 
     @pytest.fixture
     def mock_factory(self):
@@ -110,7 +110,7 @@ class TestLowConfidenceStatusBehavior:
     @pytest.fixture
     def mock_pb(self):
         """Create mock PocketBase client."""
-        return Mock()
+        return MagicMock()
 
     @pytest.fixture
     def mock_factory(self):

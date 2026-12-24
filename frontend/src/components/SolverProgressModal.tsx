@@ -24,6 +24,8 @@ import {
   Minimize2,
 } from 'lucide-react'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { skippedHeading } from '../services/solver'
+import type { SkippedCamper } from '../types/api-generated'
 
 // Solver progress phases
 export type SolverPhase =
@@ -58,6 +60,8 @@ export interface SolverResultStats {
         affected_campers: number
       }
     | undefined
+  /** Campers the solver placed whose cabin could not be saved, and why. */
+  skipped_campers?: SkippedCamper[] | undefined
   staff_separation_yields?: ResolvedStaffSeparationYield[] | undefined
   parent_separation_yields?: ResolvedStaffSeparationYield[] | undefined
 }
@@ -70,6 +74,8 @@ export interface SolverProgressState {
   scenarioName?: string | undefined
   stats?: SolverResultStats | undefined
   errorMessage?: string | undefined
+  /** With phase `failed`: the solver found cabins, but saving them went wrong. */
+  saveFailed?: boolean | undefined
 }
 
 interface SolverProgressModalProps {
@@ -267,12 +273,40 @@ function StatCard({
   )
 }
 
+/** An amber heading over one line per camper or pair staff should know about. */
+function AmberNotice({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+        <div>
+          <p className="text-sm font-medium text-amber-700 dark:text-amber-300">{title}</p>
+          <ul className="mt-1 space-y-1 text-xs text-amber-600 dark:text-amber-400">
+            {lines.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function SolverProgressModal({
   state,
   onClose,
   onMinimize,
 }: SolverProgressModalProps) {
-  const { isOpen, phase, elapsedSeconds, timeLimit, scenarioName, stats, errorMessage } = state
+  const {
+    isOpen,
+    phase,
+    elapsedSeconds,
+    timeLimit,
+    scenarioName,
+    stats,
+    errorMessage,
+    saveFailed,
+  } = state
 
   const config = phaseConfig[phase]
   const Icon = config.icon
@@ -316,7 +350,9 @@ export default function SolverProgressModal({
       <div className="relative flex items-start justify-between px-6 pt-5 pb-4">
         <div>
           <h2 className="font-display text-foreground text-xl font-bold">{config.label}</h2>
-          <p className="text-muted-foreground mt-0.5 text-sm">{config.sublabel}</p>
+          <p className="text-muted-foreground mt-0.5 text-sm">
+            {isFailed && saveFailed ? 'Problem saving the results' : config.sublabel}
+          </p>
           {scenarioName && (
             <p className="text-primary mt-1 text-xs font-medium">Scenario: {scenarioName}</p>
           )}
@@ -427,6 +463,13 @@ export default function SolverProgressModal({
               )}
             </div>
 
+            {stats.skipped_campers && stats.skipped_campers.length > 0 && (
+              <AmberNotice
+                title={skippedHeading(stats.skipped_campers.length)}
+                lines={stats.skipped_campers.map(({ name, reason }) => `${name}: ${reason}`)}
+              />
+            )}
+
             {/* Validation warnings */}
             {stats.request_validation && stats.request_validation.impossible_requests > 0 && (
               <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
@@ -444,25 +487,15 @@ export default function SolverProgressModal({
 
             {/* #1638 — staff separations that had to yield to protect a parent-paramount request. */}
             {stats.staff_separation_yields && stats.staff_separation_yields.length > 0 && (
-              <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-                  <div>
-                    <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                      {stats.staff_separation_yields.length} staff separation
-                      {stats.staff_separation_yields.length === 1 ? '' : 's'} overridden
-                    </p>
-                    <ul className="mt-1 space-y-1 text-xs text-amber-600 dark:text-amber-400">
-                      {stats.staff_separation_yields.map((y, i) => (
-                        <li key={i}>
-                          {y.subjectName} ↔ {y.targetName} — placed together so{' '}
-                          {y.protectedCamperName} keeps one family request
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
+              <AmberNotice
+                title={`${stats.staff_separation_yields.length} staff separation${
+                  stats.staff_separation_yields.length === 1 ? '' : 's'
+                } overridden`}
+                lines={stats.staff_separation_yields.map(
+                  (y) =>
+                    `${y.subjectName} ↔ ${y.targetName} — placed together so ${y.protectedCamperName} keeps one family request`
+                )}
+              />
             )}
 
             {/* #1638 Stream C — parent "keep-apart" overridden by a parent "bunk-with". */}
@@ -502,9 +535,11 @@ export default function SolverProgressModal({
 
             <div className="mt-4 rounded-xl bg-red-50 p-4 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800">
               <p className="text-sm text-red-700 dark:text-red-300">{errorMessage}</p>
-              <p className="mt-2 text-xs text-red-600 dark:text-red-400">
-                Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
-              </p>
+              {!saveFailed && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -587,11 +622,12 @@ export function useSolverProgress() {
     setStartTime(null)
   }, [])
 
-  const fail = useCallback((errorMessage: string) => {
+  const fail = useCallback((errorMessage: string, how: 'solve' | 'save' = 'solve') => {
     setState((prev) => ({
       ...prev,
       phase: 'failed',
       errorMessage,
+      saveFailed: how === 'save',
     }))
     setStartTime(null)
   }, [])

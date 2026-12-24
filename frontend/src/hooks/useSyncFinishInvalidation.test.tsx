@@ -16,18 +16,19 @@ function setup() {
   return { spy, wrapper }
 }
 
+/** Typed by its return, so a later rerender may pass `null`. */
+function firstProps(): { s: SyncStatusResponse | null; scope: number } {
+  return { s: status('2026-10-01T00:00:00Z'), scope: 2027 }
+}
+
 describe('useSyncFinishInvalidation', () => {
   it('does not refetch when the scope changes: the new scope only sets its baseline', () => {
     const { spy, wrapper } = setup()
     const { rerender } = renderHook(
-      ({ s, scope }: { s: SyncStatusResponse | null; scope: number }) =>
-        useSyncFinishInvalidation(s, ['attendees'], ['metrics'], scope),
+      ({ s, scope }) => useSyncFinishInvalidation(s, ['attendees'], ['metrics'], scope),
       {
         wrapper,
-        initialProps: {
-          s: status('2026-10-01T00:00:00Z') as SyncStatusResponse | null,
-          scope: 2027,
-        },
+        initialProps: firstProps(),
       }
     )
     rerender({ s: null, scope: 2026 })
@@ -40,7 +41,7 @@ describe('useSyncFinishInvalidation', () => {
     const { rerender } = renderHook(
       ({ s }: { s: SyncStatusResponse | null }) =>
         useSyncFinishInvalidation(s, ['attendees'], ['metrics'], 2027),
-      { wrapper, initialProps: { s: status('2026-10-01T00:00:00Z') as SyncStatusResponse | null } }
+      { wrapper, initialProps: { s: status('2026-10-01T00:00:00Z') } }
     )
     rerender({ s: status('2026-10-01T01:00:00Z') })
     expect(spy).toHaveBeenCalledTimes(1)

@@ -1,5 +1,5 @@
 // Kit capture 09a (checkbox): BunkSocialGraphModal's "Show other bunks" box.
-// Cytoscape is stubbed (it needs a layout engine); the graph data comes from a stubbed cache service.
+// Cytoscape is stubbed (it needs a layout engine); the graph data comes from a stubbed service.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
@@ -31,9 +31,9 @@ vi.mock('../../lib/pocketbase', () => ({
     authStore: { isValid: true, model: { id: 'test-user' } },
   },
 }))
-vi.mock('../../services/GraphCacheService', () => ({
-  graphCacheService: {
-    getBunkGraph: vi.fn().mockResolvedValue({
+vi.mock('../../services/socialGraph', () => ({
+  socialGraphService: {
+    getBunkSocialGraph: vi.fn().mockResolvedValue({
       bunk_cm_id: 1001,
       bunk_name: 'G-3',
       nodes: [

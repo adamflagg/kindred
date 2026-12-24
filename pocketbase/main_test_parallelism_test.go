@@ -71,6 +71,11 @@ var serialGroups = []struct {
 			"TestActiveSeasonYearFailsClosedWhenUnset",
 			"TestExportFilterNilVersusEmpty",
 			"TestExportGlobalsOnCurrentYearOnly",
+			"TestAnExportThatChangedNothingDeletesTheRetiredTabsFromEverySeason",
+			"TestAnOldSeasonsExportLeavesTheOtherSeasonsWorkbooksAlone",
+			"TestDeletingRetiredTabsKeepsAFailureStoredMeanwhile",
+			"TestNightlyWritesTheTabsTheHourlyRunChanged",
+			"TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne",
 			"TestSyncGlobalsFailureIsSoftYearDataFailureIsHard",
 			"TestHandleMultiWorkbookExportDefaultBranchResetsYear",
 			"TestHandleMultiWorkbookExportDefaultBranchClearsFilter",
@@ -116,6 +121,7 @@ var serialGroups = []struct {
 		reason: "t.Setenv: exercises the aid Google Form gate's environment read itself",
 		tests: []string{
 			"TestAidGoogleFormGateNeedsGoogleAndAFormID",
+			"TestExportFilterAddsTheHourlyJobsTabs",
 		},
 	},
 	{
@@ -229,6 +235,7 @@ var serialGroups = []struct {
 		reason: "captureSweepLogs swaps the process-global slog default",
 		tests: []string{
 			"TestBaseDeleteOrphansCountsOnlyCompletedDeletes",
+			"TestBunkRequestsSync_HeldCleanupSaysWhy",
 			"TestBaseDeleteOrphansFromPreloadedCountsOnlyCompletedDeletes",
 			"TestBaseDeleteOrphansWarnsWhenNothingCanBeKeyed",
 			"TestClosedSeasonDryRunRetiresNothingButLogsAndCountsIt",
@@ -333,6 +340,7 @@ var serialGroups = []struct {
 			"TestADevCheckoutWithSheetsOnNeitherRegistersNorQueuesTheExport",
 			"TestADevCheckoutThatOptsInRegistersTheExport",
 			"TestStaffExportRoutesRefuseOnADevCheckout",
+			"TestNamingTheExportTakesTheExportPermission",
 			"TestTheExportButtonRunsOnTheLiveContainer",
 			"TestRosterExporterRefusesOnADevCheckout",
 			"TestRosterExporterBuildsOnTheLiveContainer",

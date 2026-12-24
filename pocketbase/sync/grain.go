@@ -500,11 +500,18 @@ var serviceGrainDeclarations = []ServiceGrain{
 
 	// --------------------------------------------------------------- Process
 
-	{Service: "reconcile_request_lifecycle", Writes: []CollectionGrain{{
-		Collection: "original_bunk_requests",
-		NoGrain: "clears `processed` on existing OBR rows so the Python processor " +
-			"reprocesses them; creates and deletes nothing",
-	}}},
+	{Service: "reconcile_request_lifecycle", Writes: []CollectionGrain{
+		{
+			Collection: "original_bunk_requests",
+			NoGrain: "clears `processed` on existing OBR rows so the Python processor " +
+				"reprocesses them; creates and deletes nothing",
+		},
+		{
+			Collection: "bunk_requests",
+			NoGrain: "declines a moved camper's old-session rows in place, and puts them back " +
+				"if the camper returns; creates and deletes nothing",
+		},
+	}},
 
 	{Service: "bunk_requests", Writes: []CollectionGrain{
 		{

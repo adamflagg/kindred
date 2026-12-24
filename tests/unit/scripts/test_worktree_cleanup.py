@@ -16,8 +16,14 @@ by hand.
 These tests build a throwaway repo with a worktree whose branch deliberately
 does not match its directory, stub `gh` on PATH, and assert the script resolves
 the branch from git rather than from the path.
+
+A branch name alone does not say the work is merged: names get reused, and a
+second round of work on an old name used to be deleted as "merged", uncommitted
+edits included. So the second half pins that a worktree goes only when it is
+clean and its HEAD is inside a merged PR of that name.
 """
 
+import json
 import os
 import shutil
 import stat
@@ -62,25 +68,37 @@ def _branches(repo: Path) -> set[str]:
     return set(out.split()) if out else set()
 
 
-def _stub_gh(bin_dir: Path, merged_branches: set[str]) -> None:
-    """A `gh` that reports MERGED only for the named branches.
+MergedPRs = dict[str, list[tuple[int, str]]]
 
-    cleanup.sh calls `gh pr list --head <branch> --state merged --json state
-    --jq '.[0].state'`, so the stub only has to find --head and answer.
+
+def _stub_gh(bin_dir: Path, merged: MergedPRs) -> None:
+    """A `gh pr list` that knows the merged PRs of each branch: (number, head commit).
+
+    It runs the caller's own --jq over JSON shaped like gh's, newest PR first as
+    gh lists them, so the stub never answers a question the script did not ask.
     """
     bin_dir.mkdir(parents=True, exist_ok=True)
+    answers = bin_dir / "merged"
+    shutil.rmtree(answers, ignore_errors=True)
+    for branch, prs in merged.items():
+        answer = answers / f"{branch}.json"
+        answer.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{"number": number, "headRefOid": oid, "state": "MERGED"} for number, oid in prs]
+        answer.write_text(json.dumps(rows))
     gh = bin_dir / "gh"
     gh.write_text(
         "#!/bin/bash\n"
-        "head=''\n"
+        "head='' expr='.'\n"
         "while [ $# -gt 0 ]; do\n"
-        '  if [ "$1" = "--head" ]; then head="$2"; shift; fi\n'
+        '  case "$1" in\n'
+        '    --head) head="$2"; shift ;;\n'
+        '    --jq) expr="$2"; shift ;;\n'
+        "  esac\n"
         "  shift\n"
         "done\n"
-        f'case " {" ".join(sorted(merged_branches))} " in\n'
-        '  *" $head "*) echo MERGED ;;\n'
-        "  *) echo ;;\n"
-        "esac\n"
+        f'answer="{answers}/$head.json"\n'
+        '[ -f "$answer" ] || answer=<(echo "[]")\n'
+        'jq -r "$expr" "$answer"\n'
     )
     gh.chmod(gh.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
 
@@ -117,17 +135,40 @@ def _detach(worktree: Path) -> None:
     _git("checkout", "-q", "--detach", "HEAD", cwd=worktree)
 
 
-def _run_cleanup(repo: Path, *args: str, merged: set[str]) -> subprocess.CompletedProcess[str]:
+def _head(worktree: Path) -> str:
+    return _git("rev-parse", "HEAD", cwd=worktree)
+
+
+def _stub_env(repo: Path, merged: set[str] | MergedPRs) -> dict[str, str]:
+    """An environment whose `gh` reports these merged PRs.
+
+    A bare set of names means "each merged exactly what .worktrees/dir-name holds
+    now", which is what a worktree looks like the moment its PR merges.
+    """
+    if isinstance(merged, set):
+        head = _head(repo / ".worktrees/dir-name")
+        merged = {branch: [(1, head)] for branch in merged}
     bin_dir = repo.parent / "stubbin"
     _stub_gh(bin_dir, merged)
-    env = _clean_env(PATH=f"{bin_dir}:{os.environ['PATH']}")
+    return _clean_env(PATH=f"{bin_dir}:{os.environ['PATH']}")
+
+
+def _run_cleanup(repo: Path, *args: str, merged: set[str] | MergedPRs) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["bash", "scripts/worktree/cleanup.sh", *args],
         cwd=repo,
         capture_output=True,
         text=True,
-        env=env,
+        env=_stub_env(repo, merged),
     )
+
+
+def _commit(worktree: Path, name: str) -> str:
+    """Commit one new file; returns the commit."""
+    (worktree / name).write_text(f"{name}\n")
+    _git("add", name, cwd=worktree)
+    _git("commit", "-qm", name, cwd=worktree)
+    return _head(worktree)
 
 
 def test_cleanup_resolves_the_branch_the_worktree_is_actually_on(repo: Path) -> None:
@@ -312,3 +353,157 @@ def test_both_worktree_branch_readers_agree() -> None:
     resolver = "symbolic-ref --quiet --short HEAD"
     assert resolver in CLEANUP.read_text(), "cleanup.sh stopped resolving the branch from git"
     assert resolver in _worktree_notifier_body(), "the post-merge notifier stopped agreeing with cleanup.sh"
+
+
+# --- A reused branch name, and work that was never merged ---------------------
+
+
+def test_a_reused_branch_name_does_not_make_new_commits_look_merged(repo: Path) -> None:
+    """Round one of `feature/real-name` merged; round two has an unpushed commit."""
+    worktree = repo / ".worktrees/dir-name"
+    round_one = _commit(worktree, "round-one.txt")
+    round_two = _commit(worktree, "round-two.txt")
+
+    result = _run_cleanup(repo, "dir-name", merged={"feature/real-name": [(7, round_one)]})
+
+    assert result.returncode != 0, f"deleted work that is in no merged PR:\n{result.stdout}"
+    assert _head(worktree) == round_two
+    assert "feature/real-name" in _branches(repo)
+    assert "not in any merged PR" in result.stdout, result.stdout
+
+
+def test_any_merged_pr_of_the_name_counts_not_only_the_newest(repo: Path) -> None:
+    """The worktree still holds round one; round two was built and merged elsewhere."""
+    worktree = repo / ".worktrees/dir-name"
+    round_one = _commit(worktree, "round-one.txt")
+    _git("worktree", "add", "-q", "-b", "elsewhere", ".worktrees/other", "main", cwd=repo)
+    round_two = _commit(repo / ".worktrees/other", "round-two.txt")
+
+    result = _run_cleanup(repo, "dir-name", merged={"feature/real-name": [(9, round_two), (7, round_one)]})
+
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    assert not worktree.exists()
+
+
+@pytest.mark.parametrize("args", [(), ("--keep-branch",)])
+def test_uncommitted_work_keeps_the_worktree(repo: Path, args: tuple[str, ...]) -> None:
+    """Its commits did merge, but a file nobody committed exists nowhere else."""
+    draft = repo / ".worktrees/dir-name/draft.txt"
+    draft.write_text("not committed\n")
+
+    result = _run_cleanup(repo, "dir-name", *args, merged={"feature/real-name"})
+
+    assert result.returncode != 0, f"deleted an uncommitted file:\n{result.stdout}"
+    assert draft.read_text() == "not committed\n"
+    assert "uncommitted" in result.stdout, result.stdout
+
+
+def test_force_still_removes_a_worktree_holding_unmerged_work(repo: Path) -> None:
+    worktree = repo / ".worktrees/dir-name"
+    _commit(worktree, "unmerged.txt")
+    (worktree / "draft.txt").write_text("not committed\n")
+
+    result = _run_cleanup(repo, "dir-name", "--force", merged={})
+
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    assert not worktree.exists()
+    assert "feature/real-name" not in _branches(repo)
+
+
+def test_all_merged_carries_on_past_the_worktrees_it_refuses(repo: Path) -> None:
+    """Refusals sit first and in the middle, so a sweep that stops at one shows."""
+    seed = _head(repo)
+    merged: MergedPRs = {}
+    for name in ("a-new-work", "b-merged", "c-dirty", "e-merged"):
+        _git("worktree", "add", "-q", "-b", f"feature/{name}", f".worktrees/{name}", cwd=repo)
+        merged[f"feature/{name}"] = [(1, seed)]
+    _commit(repo / ".worktrees/a-new-work", "new.txt")
+    (repo / ".worktrees/c-dirty/draft.txt").write_text("not committed\n")
+
+    result = _run_cleanup(repo, "--all-merged", merged=merged)
+
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    left = {d.name for d in (repo / ".worktrees").iterdir()}
+    assert left == {"a-new-work", "c-dirty", "dir-name"}, result.stdout
+    assert "Cleaned up 2 worktree(s)" in result.stdout, result.stdout
+    for name in ("a-new-work", "c-dirty"):
+        assert f"Left in place: {name}" in result.stdout, result.stdout
+
+
+def _push_pr_head(repo: Path, tmp_path: Path, number: int) -> str:
+    """A PR head only GitHub has: "Update branch" was pressed after the last push.
+
+    Returns that commit. origin holds it as refs/pull/<number>/head and as nothing
+    else, and the worktree's HEAD is its parent.
+    """
+    origin = tmp_path / "origin.git"
+    _git("init", "-q", "--bare", str(origin), cwd=tmp_path)
+    clone = tmp_path / "clone"
+    _git("clone", "-q", str(repo), str(clone), cwd=tmp_path)
+    _git("config", "user.email", "test@example.com", cwd=clone)
+    _git("config", "user.name", "Test", cwd=clone)
+    _git("checkout", "-q", "origin/feature/real-name", cwd=clone)
+    head = _commit(clone, "updated-on-github.txt")
+    _git("push", "-q", str(origin), f"HEAD:refs/pull/{number}/head", cwd=clone)
+    _git("remote", "add", "origin", str(origin), cwd=repo)
+    return head
+
+
+def test_a_merged_head_this_clone_never_saw_is_fetched_from_the_pr(repo: Path, tmp_path: Path) -> None:
+    _commit(repo / ".worktrees/dir-name", "work.txt")
+    head = _push_pr_head(repo, tmp_path, 7)
+
+    result = _run_cleanup(repo, "dir-name", merged={"feature/real-name": [(7, head)]})
+
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    assert not (repo / ".worktrees/dir-name").exists()
+
+
+def test_a_merged_head_that_cannot_be_found_is_a_refusal_not_a_yes(repo: Path) -> None:
+    """There is no origin to fetch from, so nothing here can say the work is in it."""
+    result = _run_cleanup(repo, "dir-name", merged={"feature/real-name": [(7, "0" * 39 + "1")]})
+
+    assert result.returncode != 0, result.stdout
+    assert (repo / ".worktrees/dir-name").exists()
+    assert "could not fetch" in result.stdout, result.stdout
+    assert "#7" in result.stdout, result.stdout
+
+
+def _run_notifier(repo: Path, merged: set[str] | MergedPRs, **env: str) -> str:
+    """The post-merge hook's own script, as lefthook runs it: `sh -c`."""
+    return subprocess.run(
+        ["sh", "-c", _worktree_notifier_body()],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env=_stub_env(repo, merged) | env,
+        check=True,
+    ).stdout
+
+
+def test_the_post_merge_notifier_does_not_offer_new_work_on_a_reused_name(repo: Path) -> None:
+    worktree = repo / ".worktrees/dir-name"
+    round_one = _commit(worktree, "round-one.txt")
+    merged = {"feature/real-name": [(7, round_one)]}
+    assert "cleanup.sh dir-name" in _run_notifier(repo, merged)
+
+    _commit(worktree, "round-two.txt")
+
+    assert "dir-name" not in _run_notifier(repo, merged)
+
+
+def test_the_post_merge_notifier_fetches_a_merged_head_it_never_saw(repo: Path, tmp_path: Path) -> None:
+    _commit(repo / ".worktrees/dir-name", "work.txt")
+    head = _push_pr_head(repo, tmp_path, 7)
+
+    assert "cleanup.sh dir-name" in _run_notifier(repo, {"feature/real-name": [(7, head)]})
+
+
+def test_the_post_merge_notifier_asks_each_worktree_not_the_one_git_exported(repo: Path) -> None:
+    """Git exports GIT_DIR to a hook that fires in a linked worktree, and GIT_DIR beats `git -C`."""
+    _git("worktree", "add", "-q", "-b", "feature/busy", ".worktrees/busy", cwd=repo)
+
+    offered = _run_notifier(repo, {"feature/real-name"}, GIT_DIR=str(repo / ".git/worktrees/dir-name"))
+
+    assert "cleanup.sh dir-name" in offered, offered
+    assert "busy" not in offered, offered

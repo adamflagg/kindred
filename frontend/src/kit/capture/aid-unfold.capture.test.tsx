@@ -102,12 +102,16 @@ import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
 
-const state = vi.hoisted(() => ({
-  granted: [] as string[],
-  year: 2027,
-  ledgerNotes: false,
-  preview: { status: 'idle' } as Record<string, unknown>,
-}))
+const state = vi.hoisted(() => {
+  // Annotated, not asserted: the cases below assign other preview shapes.
+  const preview: Record<string, unknown> = { status: 'idle' }
+  return {
+    granted: [] as string[],
+    year: 2027,
+    ledgerNotes: false,
+    preview,
+  }
+})
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },

@@ -467,8 +467,8 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
     Issue: after a solver re-run + apply, ``bunk_assignments_draft`` rows for
     that scenario change but the cached session/bunk graphs in the scenario
     slot are served stale for up to TTL (15 min). ``invalidate_scenario``
-    drops *only* that scenario's session key plus all bunk keys for the same
-    session+year+scenario, leaving prod and other scenarios untouched.
+    drops *only* that scenario's session and bunk keys for the year, whatever
+    session they are under, leaving prod and other scenarios untouched.
     """
 
     def setUp(self):
@@ -491,7 +491,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         self.cache.cache_session_graph(12345, 2025, self.scenario_graph, scenario_id="scn_abc")
         assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc") is not None
 
-        count = self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        count = self.cache.invalidate_scenario(2025, "scn_abc")
 
         assert count == 1
         assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc") is None
@@ -501,7 +501,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         self.cache.cache_bunk_graph(101, 12345, 2025, self.bunk_graph_a, scenario_id="scn_abc")
         self.cache.cache_bunk_graph(102, 12345, 2025, self.bunk_graph_b, scenario_id="scn_abc")
 
-        count = self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        count = self.cache.invalidate_scenario(2025, "scn_abc")
 
         assert count == 2
         assert self.cache.get_bunk_graph(101, 12345, 2025, scenario_id="scn_abc") is None
@@ -513,7 +513,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         self.cache.cache_bunk_graph(101, 12345, 2025, self.bunk_graph_a, scenario_id="scn_abc")
         self.cache.cache_bunk_graph(102, 12345, 2025, self.bunk_graph_b, scenario_id="scn_abc")
 
-        count = self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        count = self.cache.invalidate_scenario(2025, "scn_abc")
 
         assert count == 3
         assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc") is None
@@ -527,7 +527,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         self.cache.cache_session_graph(12345, 2025, self.scenario_graph, scenario_id="scn_abc")
         self.cache.cache_bunk_graph(101, 12345, 2025, self.bunk_graph_a, scenario_id="scn_abc")
 
-        self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        self.cache.invalidate_scenario(2025, "scn_abc")
 
         # Prod still cached
         assert self.cache.get_session_graph(12345, 2025) is not None
@@ -543,7 +543,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         self.cache.cache_session_graph(12345, 2025, self.scenario_graph, scenario_id="scn_xyz")
         self.cache.cache_bunk_graph(101, 12345, 2025, self.bunk_graph_b, scenario_id="scn_xyz")
 
-        self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        self.cache.invalidate_scenario(2025, "scn_abc")
 
         # Other scenario survives
         assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_xyz") is not None
@@ -552,30 +552,31 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc") is None
         assert self.cache.get_bunk_graph(101, 12345, 2025, scenario_id="scn_abc") is None
 
-    def test_invalidate_scenario_preserves_other_sessions(self):
-        """Same scenario id used in a different session is not invalidated.
-
-        This is a defensive guard — in practice each scenario binds to one
-        session — but the cache key parser must not false-match.
+    def test_invalidate_scenario_drops_it_under_every_session(self):
+        """A board draws its all-gender sessions' cabins too, and a graph is stored under the session it was
+        opened from. A change made under one of them has to reach the graph stored under another.
         """
         self.cache.cache_session_graph(11111, 2025, self.scenario_graph, scenario_id="scn_abc")
         self.cache.cache_bunk_graph(101, 11111, 2025, self.bunk_graph_a, scenario_id="scn_abc")
         self.cache.cache_session_graph(22222, 2025, self.scenario_graph, scenario_id="scn_abc")
         self.cache.cache_bunk_graph(101, 22222, 2025, self.bunk_graph_b, scenario_id="scn_abc")
 
-        self.cache.invalidate_scenario(11111, 2025, "scn_abc")
+        assert self.cache.invalidate_scenario(2025, "scn_abc") == 4
 
-        assert self.cache.get_session_graph(11111, 2025, scenario_id="scn_abc") is None
-        assert self.cache.get_bunk_graph(101, 11111, 2025, scenario_id="scn_abc") is None
-        assert self.cache.get_session_graph(22222, 2025, scenario_id="scn_abc") is not None
-        assert self.cache.get_bunk_graph(101, 22222, 2025, scenario_id="scn_abc") is not None
+    def test_invalidate_scenario_is_not_fooled_by_a_cabin_or_session_numbered_like_the_year(self):
+        """Keys are read by position: only the year's own place counts."""
+        self.cache.cache_bunk_graph(2025, 11111, 2026, self.bunk_graph_a, scenario_id="scn_abc")
+        self.cache.cache_bunk_graph(101, 2025, 2026, self.bunk_graph_a, scenario_id="scn_abc")
+        self.cache.cache_session_graph(2025, 2026, self.scenario_graph, scenario_id="scn_abc")
+
+        assert self.cache.invalidate_scenario(2025, "scn_abc") == 0
 
     def test_invalidate_scenario_preserves_other_years(self):
         """Same scenario id reused across years is not cross-invalidated."""
         self.cache.cache_session_graph(12345, 2025, self.scenario_graph, scenario_id="scn_abc")
         self.cache.cache_session_graph(12345, 2026, self.scenario_graph, scenario_id="scn_abc")
 
-        self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        self.cache.invalidate_scenario(2025, "scn_abc")
 
         assert self.cache.get_session_graph(12345, 2025, scenario_id="scn_abc") is None
         assert self.cache.get_session_graph(12345, 2026, scenario_id="scn_abc") is not None
@@ -584,7 +585,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         """Calling on an empty/unmatched scenario returns 0."""
         self.cache.cache_session_graph(12345, 2025, self.prod_graph)  # prod only
 
-        count = self.cache.invalidate_scenario(12345, 2025, "scn_abc")
+        count = self.cache.invalidate_scenario(2025, "scn_abc")
 
         assert count == 0
         assert self.cache.get_session_graph(12345, 2025) is not None  # prod intact
@@ -596,7 +597,7 @@ class TestGraphCacheManagerInvalidateScenario(unittest.TestCase):
         self.cache.cache_session_graph(12345, 2025, self.scenario_graph, scenario_id="abc")
         self.cache.cache_session_graph(12345, 2025, self.scenario_graph, scenario_id="abcd")
 
-        self.cache.invalidate_scenario(12345, 2025, "abc")
+        self.cache.invalidate_scenario(2025, "abc")
 
         assert self.cache.get_session_graph(12345, 2025, scenario_id="abc") is None
         assert self.cache.get_session_graph(12345, 2025, scenario_id="abcd") is not None

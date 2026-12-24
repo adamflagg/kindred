@@ -11,10 +11,10 @@ directions:
   REVERSE (reopen direction):
     Declined BRs whose disposition_reason ∈ {target_not_attending,
     session_mismatch, target_not_enrolled} AND whose target is now actively
-    enrolled in the BR's session → flip to pending with
-    disposition_reason="enrollment_change". Only these three reasons are
-    eligible; other declines (self_referential, requester_not_attending,
-    empty/manual-decline) stay declined.
+    enrolled in the BR's session (as the requester must be too) → flip to
+    pending with disposition_reason="enrollment_change". Only these three
+    reasons are eligible; other declines (self_referential,
+    requester_not_attending, empty/manual-decline) stay declined.
 
 Active enrollment is keyed per-session: a person can be enrolled in
 multiple sessions in the same year, and a separate cancelled/withdrawn row
@@ -25,8 +25,8 @@ currently is".
 This is the requestee-side complement to:
   - the orphan purge in the Go bunk_requests CSV sync (deletes BRs/OBRs
     when the requester is no longer enrolled)
-  - reconcile_request_lifecycle (marks OBRs unprocessed for moved
-    requesters so process_requests rebuilds them)
+  - reconcile_request_lifecycle (declines a moved requester's old-session BRs
+    and marks their OBRs unprocessed so process_requests rebuilds them)
 
 Both halves running together close the gap where attendee state changes
 silently leave stale `resolved` rows in `bunk_requests` between CSV uploads.
@@ -70,8 +70,8 @@ def compute_target_reconcile_actions(
     """Pure-function decision: which BRs need to be declined or reopened and why.
 
     Args:
-        bunk_requests: rows with at least `id`, `requestee_id`, `session_id`,
-            `status`, and `disposition_reason` keys.
+        bunk_requests: rows with at least `id`, `requester_id`, `requestee_id`,
+            `session_id`, `status`, and `disposition_reason` keys.
         active_sessions_by_cm_id: cm_id → set of session_cm_ids the person is
             actively enrolled in (status_id == 2). A person absent from this
             map has no active enrollment and is treated as not attending.
@@ -100,6 +100,11 @@ def compute_target_reconcile_actions(
             # Reverse direction: only reopen declines caused by enrollment state
             disposition_reason = br.get("disposition_reason") or ""
             if disposition_reason not in _REOPEN_ELIGIBLE_REASONS:
+                continue
+            # A requester who left the BR's session took the request with them:
+            # reconcile_request_lifecycle declined this one, and it stays declined.
+            requester = br.get("requester_id")
+            if requester and br.get("session_id") not in active_sessions_by_cm_id.get(requester, set()):
                 continue
             # Only reopen if target is now actively enrolled in the BR's session
             if active_sessions and br.get("session_id") in active_sessions:
@@ -175,6 +180,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     br_dicts: list[dict[str, Any]] = [
         {
             "id": getattr(br, "id", None),
+            "requester_id": getattr(br, "requester_id", None),
             "requestee_id": getattr(br, "requestee_id", None),
             "session_id": getattr(br, "session_id", None),
             "status": getattr(br, "status", None),

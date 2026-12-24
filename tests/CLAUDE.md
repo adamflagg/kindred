@@ -19,6 +19,12 @@ What actually gates a test out of CI and pre-push is the `SKIP_POCKETBASE_TESTS`
 
 **CI passing does not mean these tests passed.** Verify locally before merging features that touch AI or DB paths.
 
+## No live servers, no public network
+
+A test may only connect to a server it started itself. Any other connection or name lookup (the dev PocketBase, a public API) is refused by `tests/_network_guard.py`, and the test fails even when the app catches the error. The failure names the address and the line that called it: mock that call.
+
+Four folders are exempt because they need a server: `integration/sync/`, `integration/pocketbase/` (which starts its own), `e2e/` and `performance/`. A test that needs one goes there. Programs a test starts are not covered, so check those yourself.
+
 ## Test data — fictional only
 
 NEVER use real camper/parent/staff/school names in tests, fixtures, comments, or assertions. Per `CLAUDE.md`:
@@ -67,7 +73,7 @@ Pre-push runs type checks and fast linters (mypy, tsc, go build, ruff, shellchec
 
 ## Worktree gotcha
 
-Worktrees don't have a running PocketBase by default. Integration tests that hit a live server (e.g. `test_metrics_retention.py`) will fail in a fresh worktree until `./scripts/start_dev.sh` is up. **Expected behavior, not a bug.** Don't "fix" by mocking the DB — see the no-mock-DB rule in your reviewer's feedback.
+Worktrees don't have a running PocketBase by default. `integration/sync/` run with `SKIP_POCKETBASE_TESTS=false` will fail in a fresh worktree until `./scripts/start_dev.sh` is up. **Expected behavior, not a bug.** `requires_pb_db` tests (e.g. `test_metrics_retention.py`) need no server: they read the worktree's own `data.db`. Don't "fix" by mocking the DB — see the no-mock-DB rule in your reviewer's feedback.
 
 ## Coverage
 

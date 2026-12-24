@@ -285,7 +285,7 @@ function useGroupMap(
   user: ReturnType<typeof useAuth>['user']
 ) {
   const { data: groupEntries = [] } = useQuery({
-    queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
+    queryKey: queryKeys.lockedGroupsByCamper(scenarioId, sessionPbId, currentYear),
     queryFn: () => fetchGroupEntries(scenarioId, sessionPbId, currentYear),
     ...userDataOptions,
     enabled: !!user && scenarioId !== 'production' && scenarioId !== '' && !!sessionPbId,

@@ -12,7 +12,7 @@ And preserves:
 - age_preference request types
 """
 
-from unittest.mock import Mock
+from unittest.mock import MagicMock
 
 from bunking.sync.bunk_request_processor.core.models import (
     AgePreference,
@@ -74,7 +74,7 @@ def _make_orchestrator():
         RequestOrchestrator,
     )
 
-    pb = Mock()
+    pb = MagicMock()
     return RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
 
