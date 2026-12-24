@@ -57,6 +57,5 @@ export function useAidPlacePreview(
       hasPermission(Permission.FINANCIAL_AID_CASEWORK),
     staleTime: Infinity,
     gcTime: 0,
-    retry: false,
   })
 }

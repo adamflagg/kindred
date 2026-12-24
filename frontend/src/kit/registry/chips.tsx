@@ -285,17 +285,6 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     note: '1 call-site file',
   },
   {
-    shape: 'full-2x0-xs-b+border',
-    export: 'Chip',
-    tones: [
-      'amber-50.amber-700.b-amber-200.d-amber-900_30.amber-300',
-      'emerald-50.emerald-700.b-emerald-200.d-emerald-900_30.emerald-300',
-    ],
-    origin: ['frontend/src/components/session/SessionUploadChangesModal.tsx'],
-    nearest: ['chip.full-2x0p5-xs-b', 'chip.full-2x0p5-xs'],
-    note: '1 call-site file',
-  },
-  {
     shape: 'full-2x0.5-10+f+border+gap-1',
     export: 'Chip',
     tones: ['purple-100.purple-800.b-purple-200.nodark'],
@@ -344,7 +333,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     export: 'Chip',
     tones: ['red-400.white.nodark', 'amber-400.white.nodark'],
     origin: ['frontend/src/kit/Disclosure.tsx'],
-    nearest: ['chip.full-2x0p5-xs', 'chip.full-2x0-xs-b-border'],
+    nearest: ['chip.full-2x0p5-xs'],
     note: '1 call-site file: the danger and warn DisclosureDetails counts (the pre-validation modal, moved into the kit by capture 13)',
   },
   {
@@ -1201,7 +1190,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
   {
     shape: 'full-2x0.5-xs-sb',
     export: 'ChipTip',
-    tones: ['muted.muted-foreground.nodark'],
+    tones: ['muted.muted-foreground.nodark', 'white_20.noink.nodark'],
     origin: [
       'frontend/src/components/weekend/HouseholdRosterRow.tsx',
       'frontend/src/components/weekend/FamilyDetailsPanel.tsx',

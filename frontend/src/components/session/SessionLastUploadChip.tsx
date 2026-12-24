@@ -3,15 +3,24 @@ import { Download } from 'lucide-react'
 import { useLastUploadSummary } from '../../hooks/session/useLastUploadSummary'
 import SessionUploadChangesModal from './SessionUploadChangesModal'
 import { ChipButton } from '../../kit/Chip'
+import type { Bunk, Camper } from '../../types/app-types'
 
 interface Props {
   sessionCmId: number | undefined
   agSessionCmIds: number[]
   sessionName: string
+  campers: Camper[]
+  bunks: Bunk[]
 }
 
-export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, sessionName }: Props) {
-  const { runId, session } = useLastUploadSummary(sessionCmId, agSessionCmIds)
+export default function SessionLastUploadChip({
+  sessionCmId,
+  agSessionCmIds,
+  sessionName,
+  campers,
+  bunks,
+}: Props) {
+  const { runId, uploadedAt, changes, session } = useLastUploadSummary(sessionCmId, agSessionCmIds)
   const [open, setOpen] = useState(false)
 
   // Render-time correction, same pattern as usePanelParty's render-time
@@ -23,8 +32,6 @@ export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, ses
     if (open) setOpen(false)
     return null
   }
-
-  const cmIds = [sessionCmId, ...agSessionCmIds].filter((k): k is number => typeof k === 'number')
 
   return (
     <>
@@ -49,9 +56,12 @@ export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, ses
           on isOpen, so mounted-closed it fetches nothing. */}
       <SessionUploadChangesModal
         isOpen={open}
-        runId={runId}
-        sessionCmIds={cmIds}
+        sessionCmId={sessionCmId ?? 0}
         sessionName={sessionName}
+        uploadedAt={uploadedAt}
+        changes={changes}
+        campers={campers}
+        bunks={bunks}
         onClose={() => setOpen(false)}
       />
     </>

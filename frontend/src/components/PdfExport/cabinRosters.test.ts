@@ -309,7 +309,7 @@ describe('fetchCabinRosters', () => {
   it('says when the cabins were read, in camp time', async () => {
     vi.useFakeTimers({ now: new Date('2027-05-18T21:20:00Z') })
     try {
-      expect((await fetchCabinRosters(input)).asOf).toBe('May 18 14:20')
+      expect((await fetchCabinRosters(input)).asOf).toBe('May 18, 2:20 PM')
     } finally {
       vi.useRealTimers()
     }

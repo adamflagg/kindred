@@ -13,6 +13,5 @@ export function useAidAwardTypePreview(requestId: string, typeKey: string | null
   return useQuery({
     queryKey: queryKeys.aidAwardTypePreview(requestId, typeKey),
     queryFn: () => previewAidAwardType(fetchWithAuth, requestId, { type_key: typeKey }),
-    retry: false,
   })
 }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { readStatisticsChoice } from '../../components/camperships/reports/reportParams'
 import { STATISTICS } from '../../components/camperships/reports/statisticsFixtures'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidStatistics } from './useAidStatistics'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -40,7 +41,7 @@ const ALL = readStatisticsChoice(new URLSearchParams(''))
 const CAMP_R2 = readStatisticsChoice(new URLSearchParams('table=camp&round=2&through=deadline'))
 
 beforeEach(() => {
-  client = new QueryClient()
+  client = new QueryClient({ defaultOptions: { queries: { retry: retryRead } } })
   granted = ['financial_aid.view']
   path = '/aid/reports/statistics'
   vi.useFakeTimers({ toFake: ['Date'] })

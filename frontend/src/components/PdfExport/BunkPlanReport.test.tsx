@@ -636,7 +636,7 @@ describe('BunkPlanReport (PDF) — cabin rosters', () => {
       statistics={makeStats()}
       impossibilityReport={NO_IMPOSSIBLE}
       checkedAt="2027-05-18T16:05:00Z"
-      rosters={{ plan: 'Plan A', asOf: 'May 18 14:20', cabins }}
+      rosters={{ plan: 'Plan A', asOf: 'May 18, 2:20 PM', cabins }}
     />
   )
 
@@ -649,7 +649,7 @@ describe('BunkPlanReport (PDF) — cabin rosters', () => {
       expect(page).toContain(cabin)
       expect(page).toContain('2 of 12 beds · 5th grade · ages 10.02 to 10.07')
       expect(page).toContain('Session 2 · 2027')
-      expect(page).toContain('Plan A, as of May 18 14:20')
+      expect(page).toContain('Plan A, as of May 18, 2:20 PM')
       expect(page).toMatch(
         /1 Pilar Birdsong 5th 10\.07 Lucinda Santangelo Not met, in G-9 Prefers older campers Met/
       )
@@ -695,7 +695,7 @@ describe('BunkPlanReport (PDF) — cabin rosters', () => {
   it('says on the cover when Check Bunking ran', async () => {
     const pages = await pagesOf(report([]))
     expect((pages[0] ?? '').replace(/\s+/g, ' ')).toContain(
-      'by Test Staff · Check Bunking ran May 18 09:05'
+      'by Test Staff · Check Bunking ran May 18, 9:05 AM'
     )
   }, 30000)
 })

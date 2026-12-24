@@ -109,6 +109,16 @@ python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 
+asyncio_default_fixture_loop_scope = "function"
+
+# A warning fails the run. Fix its cause; add an "ignore" line only for a third-party warning we cannot fix, with
+# the reason. ResourceWarning stays a printed warning: it is raised whenever the garbage collector gets to the
+# object, so as an error it would fail whichever test happened to be running then.
+filterwarnings = [
+    "error",
+    "default::ResourceWarning",
+]
+
 # Command-line defaults
 addopts = [
     "-v",
@@ -232,6 +242,8 @@ also_copy = [
 ]
 pytest_add_cli_args = [
     "-p", "no:cacheprovider", "-q", "--color=no",
+    # mutmut loads its own xdist plugin after importing it, which pytest warns about; only mutmut's run sees it.
+    "-W", "ignore:Module already imported so cannot be rewritten:pytest.PytestAssertRewriteWarning",
     # These scan the whole repo or the frontend, which mutants/ copies only in part,
     # so they fail in the copy for reasons unrelated to aid code. tests-python runs them.
     "--deselect", "tests/unit/api/services/test_aid_adults_guards.py::test_aid_adults_appears_only_where_it_is_allowed",

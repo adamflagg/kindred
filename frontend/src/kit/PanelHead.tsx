@@ -1,5 +1,8 @@
-import type { LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { X, type LucideIcon } from 'lucide-react'
+import { Fragment, type ReactNode } from 'react'
+
+import { InitialTile } from './Avatar'
+import { BUTTON_LOOK } from './buttonLooks'
 
 /**
  * Drawer and modal heads: the forest strip at the top of a slide-in or embedded record panel
@@ -8,6 +11,9 @@ import type { ReactNode } from 'react'
  * `HouseholdYearMembersModal` and `LodgingUnitsPanel`. The differences between the variants are
  * kept as they are; the avatar, name row, close button and module words come in as children or
  * props.
+ *
+ * A slide-in panel about a person or a family is built from `PanelHeadSubject`, `PanelFactStrip`
+ * and `PanelFoot`, inside a `SlideOverPanel`.
  */
 
 export type PanelHeadVariant = 'embedded' | 'slide-in'
@@ -29,6 +35,124 @@ export function PanelHeadFrame({
   return (
     <div className="from-forest-700 via-forest-800 to-forest-900 flex-shrink-0 bg-gradient-to-br text-white">
       <div className="p-5">{children}</div>
+    </div>
+  )
+}
+
+/** A family has no gender to colour its tile by. */
+const FAMILY_TILE = 'bg-forest-400 dark:bg-forest-500'
+
+/** Who a slide-in panel is about: the letter tile, the name, a line of facts and the X. */
+export function PanelHeadSubject({
+  letter,
+  tileToneClass = FAMILY_TILE,
+  name,
+  badge,
+  facts,
+  onClose,
+  children,
+}: {
+  readonly letter: string
+  readonly tileToneClass?: string
+  readonly name: ReactNode
+  /** After the name. */
+  readonly badge?: ReactNode
+  /** Printed as given, with dots between: drop a blank one before passing it. */
+  readonly facts: readonly string[]
+  readonly onClose: () => void
+  /** Lines under the facts. */
+  readonly children?: ReactNode
+}) {
+  return (
+    <PanelHeadFrame variant="slide-in">
+      <div className="flex items-start gap-4">
+        <InitialTile size="panelHero" toneClass={tileToneClass}>
+          {letter}
+        </InitialTile>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold tracking-tight">{name}</h2>
+              {badge}
+            </div>
+            <button
+              onClick={onClose}
+              aria-label="Close panel"
+              className={`${BUTTON_LOOK.onDarkIconMd} -mr-1`}
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
+            {facts.map((fact, index) => (
+              <Fragment key={index}>
+                {index > 0 && <span>•</span>}
+                <span>{fact}</span>
+              </Fragment>
+            ))}
+          </div>
+          {children}
+        </div>
+      </div>
+    </PanelHeadFrame>
+  )
+}
+
+/** The dark strip of quick facts under a slide-in panel's head; it scrolls away with the sections. */
+export function PanelFactStrip({
+  testId,
+  children,
+}: {
+  readonly testId?: string
+  /** `PanelFact`s. */
+  readonly children: ReactNode
+}) {
+  return (
+    <div data-testid={testId} className="bg-forest-900 border-forest-600/20 border-b px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">{children}</div>
+    </div>
+  )
+}
+
+export function PanelFact({
+  icon: Icon,
+  amber = false,
+  hidden = false,
+  children,
+}: {
+  readonly icon: LucideIcon
+  /** Something for staff to notice: no cabin, a first-timer. */
+  readonly amber?: boolean
+  /** Keeps its place and shows nothing. */
+  readonly hidden?: boolean
+  readonly children: ReactNode
+}) {
+  return (
+    <div
+      className={`flex items-center gap-1.5 ${amber ? 'text-amber-300' : 'text-forest-100'} ${
+        hidden ? 'invisible' : ''
+      }`}
+    >
+      <Icon className={amber ? 'h-3 w-3' : 'text-forest-300 h-3 w-3'} />
+      <span>{children}</span>
+    </div>
+  )
+}
+
+/** The bar at the foot of a slide-in panel: whatever the panel offers, then Close. */
+export function PanelFoot({
+  onClose,
+  children,
+}: {
+  readonly onClose: () => void
+  readonly children?: ReactNode
+}) {
+  return (
+    <div className="border-border bg-card space-y-2 border-t p-4">
+      {children}
+      <button onClick={onClose} className={`${BUTTON_LOOK.lodgeGhostPy2Sm} w-full`}>
+        Close
+      </button>
     </div>
   )
 }

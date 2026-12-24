@@ -1,4 +1,5 @@
 import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
+import { ApiError } from './apiError'
 
 export interface SyncJobStatus {
   name: string
@@ -197,7 +198,7 @@ export async function fetchSyncStatusPayload(
 ): Promise<SyncStatusPayload | null> {
   const res = await fetchWithAuth('/api/custom/sync/status')
   if (res.status === 401) return null
-  if (!res.ok) throw new Error(`sync status: ${res.status}`)
+  if (!res.ok) throw new ApiError(`sync status: ${res.status}`, res.status)
   return (await res.json()) as SyncStatusPayload
 }
 
@@ -282,7 +283,7 @@ export async function fetchLatestDebugRun(
   const res = await fetchWithAuth(
     '/api/collections/debug_pipeline_runs/records?sort=-created&perPage=1&fields=run_id,created,status_breakdown'
   )
-  if (!res.ok) throw new Error(`debug runs: ${res.status}`)
+  if (!res.ok) throw new ApiError(`debug runs: ${res.status}`, res.status)
   const data = (await res.json()) as RawDebugListResponse
   const first = data.items[0]
   if (!first) return null
@@ -304,11 +305,16 @@ export async function fetchLatestDebugRun(
   }
 }
 
+/**
+ * One season's newest CSV-upload run. The season matters: CampMinder reuses session ids, so another
+ * season's run holds rows under this season's session id.
+ */
 export async function fetchLatestUploadRun(
-  fetchWithAuth: FetchWithAuth
+  fetchWithAuth: FetchWithAuth,
+  year: number
 ): Promise<DebugPipelineRun | null> {
   const res = await fetchWithAuth(
-    "/api/collections/debug_pipeline_runs/records?filter=trigger='upload'&sort=-created&perPage=1&fields=run_id,created,status_breakdown,session_breakdown"
+    `/api/collections/debug_pipeline_runs/records?filter=trigger='upload'%20%26%26%20year=${year}&sort=-created&perPage=1&fields=run_id,created,status_breakdown,session_breakdown`
   )
   if (!res.ok) return null
   const data = (await res.json()) as RawDebugListResponse

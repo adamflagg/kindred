@@ -18,6 +18,7 @@ import type {
   PersonSearchResponse,
   OriginalRequestsResponse,
 } from '../components/pipeline-debug/types'
+import { ApiError } from './apiError'
 
 const API_BASE = '/api/debug'
 
@@ -31,7 +32,7 @@ export const pipelineDebugService = {
     const response = await fetchWithAuth(`${API_BASE}/pipeline-runs`)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch pipeline runs')
+      throw new ApiError('Failed to fetch pipeline runs', response.status)
     }
     return response.json()
   },
@@ -71,7 +72,7 @@ export const pipelineDebugService = {
     const response = await fetchWithAuth(url)
 
     if (!response.ok) {
-      throw new Error('Failed to fetch pipeline summary')
+      throw new ApiError('Failed to fetch pipeline summary', response.status)
     }
     return response.json()
   },
@@ -88,7 +89,7 @@ export const pipelineDebugService = {
     )
 
     if (!response.ok) {
-      throw new Error('Failed to fetch pipeline trace')
+      throw new ApiError('Failed to fetch pipeline trace', response.status)
     }
     const data = await response.json()
     return data.trace
@@ -106,7 +107,7 @@ export const pipelineDebugService = {
     )
 
     if (!response.ok) {
-      throw new Error('Failed to fetch traces for camper')
+      throw new ApiError('Failed to fetch traces for camper', response.status)
     }
     return response.json()
   },
@@ -170,7 +171,7 @@ export const pipelineDebugService = {
     if (filters.source_field) params.set('source_field', filters.source_field)
     if (filters.limit) params.set('limit', String(filters.limit))
     const response = await fetchWithAuth(`${API_BASE}/original-requests?${params}`)
-    if (!response.ok) throw new Error('Failed to fetch original requests')
+    if (!response.ok) throw new ApiError('Failed to fetch original requests', response.status)
     return response.json()
   },
 
@@ -184,7 +185,7 @@ export const pipelineDebugService = {
   ): Promise<PersonSearchResponse> {
     const params = new URLSearchParams({ q: query, year: String(year) })
     const response = await fetchWithAuth(`${API_BASE}/search-persons?${params}`)
-    if (!response.ok) throw new Error('Failed to search persons')
+    if (!response.ok) throw new ApiError('Failed to search persons', response.status)
     return response.json()
   },
 
@@ -199,7 +200,7 @@ export const pipelineDebugService = {
     const response = await fetchWithAuth(
       `${API_BASE}/original-requests/by-camper/${cmId}?year=${year}`
     )
-    if (!response.ok) throw new Error('Failed to fetch original requests')
+    if (!response.ok) throw new ApiError('Failed to fetch original requests', response.status)
     return response.json()
   },
 }

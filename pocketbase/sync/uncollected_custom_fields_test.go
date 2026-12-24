@@ -253,8 +253,8 @@ func TestTheDefinitionSweepKeepsAnUncollectedQuestion(t *testing.T) {
 	}
 }
 
-// TestOnlyTheRuledQuestionsAreUncollected holds the list to its rulings, id by id. Several other
-// demographic questions are stored too, and none of them has one.
+// TestOnlyTheRuledQuestionsAreUncollected holds the list to its rulings, id by id. The two questions
+// Camperships reads (165525 and 209079) must never join it.
 func TestOnlyTheRuledQuestionsAreUncollected(t *testing.T) {
 	t.Parallel()
 	want := map[int]bool{
@@ -262,6 +262,9 @@ func TestOnlyTheRuledQuestionsAreUncollected(t *testing.T) {
 		// "2001 History" to "2012 History", old staff pay: owner, 2026-12-23
 		34183: true, 34184: true, 34141: true, 34142: true, 34143: true, 34144: true,
 		34145: true, 34146: true, 34147: true, 34148: true, 34149: true, 34150: true,
+		// Nine demographic questions nothing reads: owner, 2026-12-23
+		209082: true, 181973: true, 168951: true, 248675: true, 234636: true,
+		168949: true, 209061: true, 209062: true, 165532: true,
 	}
 	if !maps.Equal(uncollectedFieldCMIDs, want) {
 		t.Errorf("uncollectedFieldCMIDs = %v, want %v", uncollectedFieldCMIDs, want)

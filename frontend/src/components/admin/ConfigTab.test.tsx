@@ -19,6 +19,7 @@ vi.mock('../../hooks/useSolverConfig', () => ({
           description: 'Test',
           configs: [
             {
+              id: 'cfg_test_key',
               config_key: 'test_key',
               value: '10',
               description: 'A test config',
@@ -36,6 +37,7 @@ vi.mock('../../hooks/useSolverConfig', () => ({
           description: 'Processing',
           configs: [
             {
+              id: 'cfg_proc_key',
               config_key: 'proc_key',
               value: '5',
               description: 'A processing config',

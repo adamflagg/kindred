@@ -1,9 +1,8 @@
 import { QueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { viewAsHeaders } from '../auth/viewAs'
-import { aidRetry } from '../services/camperships/aidRetry'
 import { goToLogin } from './loginRedirect'
-import { queryKeys } from './queryKeys'
+import { retryRead } from './queryRetry'
 
 // Clean up legacy localStorage persistence (removed in this version)
 localStorage.removeItem('bunking-query-cache')
@@ -26,16 +25,9 @@ export const queryClient = new QueryClient({
       // Don't refetch on reconnect
       refetchOnReconnect: false,
 
-      // Retry failed requests up to 3 times
-      retry: (failureCount, error) => {
-        // Don't retry on 401 errors (PocketBase v0.23+ uses status at top level)
-        const httpError = error as { status?: number } | null
-        if (httpError?.status === 401) {
-          return false
-        }
-        return failureCount < 3
-      },
-      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+      // One quiet second try, only when the connection drops or the server is briefly away
+      retry: retryRead,
+      retryDelay: 1000,
     },
     mutations: {
       // Global error handler for mutations
@@ -50,11 +42,6 @@ export const queryClient = new QueryClient({
     },
   },
 })
-
-// Camperships never retries a server answer, 5xx included: its reads rebuild the priced season, so a
-// retry against an overloaded server is another full build (aidRetry says why). Scoped to the
-// financial-aid prefix; the app-wide default above is #3175's question.
-queryClient.setQueryDefaults(queryKeys.aidPrefix(), { retry: aidRetry })
 
 /**
  * Ask the API to clear its server-side caches. The route requires `registration.manage`
@@ -121,6 +108,10 @@ const SYNC_DEPENDENT_PREFIXES = [
   // Bunk requests (Tier 2 but sync-dependent)
   'bunk-requests',
   'bunk-request-status',
+  // Which CSV upload the session board's "N new" button shows: processing one makes it the newest.
+  'lastUploadSummary',
+  // That upload's answers: a run is on file before all its rows are, so an early read is short.
+  'sessionUploadChanges',
   // Historical (Tier 1)
   'historical-bunking',
   // Staff (Tier 1)

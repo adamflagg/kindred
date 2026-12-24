@@ -47,7 +47,7 @@
  * ## The name wraps, kindred#2431
  *
  * Owner ruling, 2026-08-18, following the #2253 precedent
- * (`HouseholdJourneyCard.tsx`'s housing span): a truncated name is not a
+ * (`HouseholdHistorySection.tsx`'s cabin names): a truncated name is not a
  * shorter name, it is a different one — two write-ins that share a prefix
  * would render identically. `min-w-0` stays on the span even though
  * `truncate` is gone: it is what lets the flex child shrink below its

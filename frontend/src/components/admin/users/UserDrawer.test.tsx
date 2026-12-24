@@ -99,6 +99,17 @@ describe('UserDrawer', () => {
     expect(document.body.textContent).not.toMatch(/\bpersons\b/)
   })
 
+  // The header sets the two lines inside a paragraph, which may hold no block element.
+  it('shows the email and the roles on two lines, with no div inside the paragraph', () => {
+    renderDrawer('u-emma')
+    const lines = [...screen.getByTestId('user-drawer').querySelector('p')!.children]
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'emma@example.com',
+      expect.stringMatching(/ — \d+ permissions$/),
+    ])
+    expect(document.querySelectorAll('p div')).toHaveLength(0)
+  })
+
   it('shows the person avatar in the header and no System badge on role rows', () => {
     renderDrawer('u-emma')
     expect(screen.getByTestId('user-drawer')).toContainElement(screen.getByTestId('user-avatar'))

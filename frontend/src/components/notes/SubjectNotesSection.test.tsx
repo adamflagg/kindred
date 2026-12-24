@@ -38,7 +38,7 @@ function Panel({
   useOverlayEscape(true, onPanelEscape)
   return (
     <NotesScopeFixture value={value}>
-      <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />
+      <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />
     </NotesScopeFixture>
   )
 }
@@ -49,10 +49,15 @@ describe('SubjectNotesSection — reading', () => {
     expect(container.querySelector('[data-notes-section]')).toBeNull()
   })
 
+  it('wears the same band as the side panel’s other sections, on every board', () => {
+    render(<Panel value={scopeValue([noteRow(HOUSEHOLD, 'Grandma comes Saturday.')])} />)
+    expect(screen.getByRole('heading', { name: 'Note' }).closest('.rounded-xl')).not.toBeNull()
+  })
+
   it('is absent for a viewer without bunking.manage', () => {
     const { container } = render(
       <NotesScopeFixture value={null}>
-        <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />
+        <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />
       </NotesScopeFixture>
     )
     expect(container.querySelector('[data-notes-section]')).toBeNull()
@@ -356,7 +361,7 @@ describe('SubjectNotesSection — editing', () => {
     function Harness({ editor }: { editor: EditorTarget | null }) {
       return (
         <NotesScopeFixture value={scopeValue([noteRow(HOUSEHOLD, 'Standard')], { editor })}>
-          <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />
+          <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />
         </NotesScopeFixture>
       )
     }
@@ -393,7 +398,7 @@ describe('SubjectNotesSection — editing', () => {
               editor: showEditor ? panelTarget : null,
             })}
           >
-            <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />
+            <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />
           </NotesScopeFixture>
         </>
       )
