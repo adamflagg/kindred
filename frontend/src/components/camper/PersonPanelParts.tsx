@@ -22,7 +22,13 @@ import { isRetired } from '../../utils/retired'
 import { CampMinderIcon } from '../icons'
 import { journeyDisplayState } from './journeyRowModel'
 
-/** `Samuel "Sam" Rivera`: the nickname in italics, only when it differs from the first name. */
+/** `Mary Ann`, `mary ann` and `MaryAnn` are one name. */
+const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
+
+/**
+ * `Samuel "Sam" Rivera`: the nickname in italics, only when it differs from the first name in more than
+ * capitals and spaces.
+ */
 export function PersonPanelName({
   first,
   preferred,
@@ -32,16 +38,12 @@ export function PersonPanelName({
   preferred: string | undefined
   last: string | undefined
 }) {
+  const nickname = (preferred ?? '').trim().replace(/^["']|["']$/g, '')
+  const isShown = nickname !== '' && sameNameKey(nickname) !== sameNameKey(first ?? '')
   return (
     <>
       {first}
-      {preferred && preferred !== first && (
-        <span className="font-normal text-white/90 italic">
-          {' '}
-          "{preferred.replace(/^["']|["']$/g, '')}"{' '}
-        </span>
-      )}
-      {(!preferred || preferred === first) && ' '}
+      {isShown ? <span className="font-normal text-white/90 italic"> "{nickname}" </span> : ' '}
       {last}
     </>
   )

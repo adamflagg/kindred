@@ -143,6 +143,12 @@ export function GuestDetailsPanel({
   const weekends = journey.isLoading ? 0 : journey.counts.adultWeekends
   const isReturning = party.is_returning === true
 
+  // The guest's own ROOM and the part of camp, as `FamilyDetailsPanel` words them, both from the plan
+  // being viewed. `mates.cabin` is the whole building's card when a building is drawn as one: right for
+  // who shares it, but it does not say which room.
+  const unitName = party.unit_name ?? ''
+  const areaName = unit?.area_name ?? ''
+
   return (
     <SlideOverPanel
       identity={partyKey(party)}
@@ -165,12 +171,14 @@ export function GuestDetailsPanel({
       strip={
         <PanelFactStrip testId="guest-strip">
           {homeCity !== '' && <PanelFact icon={MapPin}>{homeCity}</PanelFact>}
-          {mates === null ? (
+          {unitName === '' ? (
             <PanelFact icon={Home} amber>
               No cabin yet
             </PanelFact>
           ) : (
-            <PanelFact icon={Home}>{mates.cabin}</PanelFact>
+            <PanelFact icon={Home}>
+              {areaName === '' ? unitName : `${unitName} · ${areaName}`}
+            </PanelFact>
           )}
           {isReturning ? (
             <>

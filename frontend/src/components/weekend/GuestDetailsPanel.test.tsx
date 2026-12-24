@@ -230,6 +230,50 @@ describe('GuestDetailsPanel — the strip', () => {
     expect(strip()).toHaveTextContent(/^Cabin 1Returning3 adult weekends$/)
   })
 
+  describe('a room in a shared building', () => {
+    const maple = {
+      ...CABIN,
+      unit_id: 'u_maple',
+      code: 'maple',
+      name: 'Maple House',
+      area_name: 'Fern Hollow',
+      is_container: true,
+      is_combined: true,
+    } as LodgingUnitRow
+    const room = (code: string, name: string): LodgingUnitRow =>
+      ({
+        ...CABIN,
+        unit_id: `u_${code}`,
+        code,
+        name,
+        parent_code: 'maple',
+        area_name: 'Fern Hollow',
+      }) as LodgingUnitRow
+    const units = [maple, room('maple-front', 'Maple Front'), room('maple-back', 'Maple Back')]
+    const inRoom = (code: string, name: string) =>
+      guest({ unit_code: code, unit_name: name, unit_codes: [code] })
+
+    it('names the room and the part of camp, as the family panel does', () => {
+      const party = inRoom('maple-front', 'Maple Front')
+      const mate = named(1000002, 'Quiana Voss', 58, 'maple-back')
+      show({ party, parties: [party, mate], unit: maple, units })
+      expect(within(strip()).getByText('Maple Front · Fern Hollow')).toBeInTheDocument()
+      // The people listed are still everyone on the building's one card.
+      expect(folds()[0]).toBe('Sharing Maple House1')
+    })
+
+    it('follows the plan being viewed, not the cabin CampMinder has this year', () => {
+      // The journey's 2027 row is CampMinder's: Cabin 1. The plan has the guest in Maple House.
+      const inPlan = inRoom('maple-front', 'Maple Front')
+      const { rerender } = show({ party: inPlan, unit: maple, units })
+      expect(strip()).toHaveTextContent('Maple Front · Fern Hollow')
+      expect(strip()).not.toHaveTextContent('Cabin 1')
+      rerender(element({ party: inRoom('maple-back', 'Maple Back'), unit: maple, units }))
+      expect(strip()).toHaveTextContent('Maple Back · Fern Hollow')
+      expect(strip()).not.toHaveTextContent('Maple Front')
+    })
+  })
+
   it('says a first-timer is one, with no count', () => {
     show({ party: guest({ is_returning: false }) })
     expect(strip()).toHaveTextContent(/^Ambervale, CACabin 1First-time$/)
