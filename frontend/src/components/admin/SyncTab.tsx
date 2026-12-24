@@ -897,13 +897,16 @@ export function SyncTab() {
         {/* A run that stopped early leaves its later cards on their old results, looking current.
             Every job is named: those cards are the ones to run again. */}
         {stoppedRuns.map((run) => (
-          <ToolbarText key={run.year} variant="intro">
-            <ToolbarText variant="selectedCountSemibold">
-              The {run.year} sync {run.reason === 'cancelled' ? 'was canceled' : 'ran out of time'}{' '}
-              {formatCampDateTime(run.stopped_at)}.
-            </ToolbarText>{' '}
-            These jobs never ran: {run.never_ran.map(jobName).join(', ')}.
-          </ToolbarText>
+          <p key={run.year}>
+            <ToolbarText variant="mutedSm">
+              <ToolbarText variant="selectedCountSemibold">
+                The {run.year} sync{' '}
+                {run.reason === 'cancelled' ? 'was canceled' : 'ran out of time'}{' '}
+                {formatCampDateTime(run.stopped_at)}.
+              </ToolbarText>{' '}
+              These jobs never ran: {run.never_ran.map(jobName).join(', ')}.
+            </ToolbarText>
+          </p>
         ))}
       </div>
 
