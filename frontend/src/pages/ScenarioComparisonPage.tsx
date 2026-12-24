@@ -68,6 +68,7 @@ import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
+import { getDisplayAgeForYear } from '../utils/displayAge'
 import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
@@ -539,7 +540,8 @@ export default function ScenarioComparisonPage() {
     bunk_plan?: string
   }
 
-  // Transform assignments to unified format (stable callback since it's a pure function)
+  // Transform assignments to unified format
+  const sessionStart = session?.start_date
   const normalizeAssignments = useCallback(
     (assignments: ExpandedAssignment[]): CamperAssignment[] => {
       return assignments
@@ -558,7 +560,8 @@ export default function ScenarioComparisonPage() {
             name: `${firstName} ${person.last_name}`,
             firstName,
             lastName: person.last_name,
-            age: person.age ?? 0,
+            // Never the stored snapshot (utils/displayAge.ts); only the moved-campers CSV reads it.
+            age: getDisplayAgeForYear(person, currentYear, sessionStart) ?? 0,
             grade: person.grade ?? 0,
             gender: person.gender ?? '',
             bunkId: bunk.id,
@@ -567,7 +570,7 @@ export default function ScenarioComparisonPage() {
           }
         })
     },
-    []
+    [currentYear, sessionStart]
   )
 
   // Get left and right assignments.

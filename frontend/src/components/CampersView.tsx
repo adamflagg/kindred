@@ -197,6 +197,14 @@ export default function CampersView({
     return getVisibleBunks(bunks, filterSex)
   }, [bunks, filterSex])
 
+  // The age a row shows, and the CSV writes
+  const ageOf = (camper: Camper) =>
+    getDisplayAgeForYear(
+      camper,
+      currentYear,
+      camper.expand?.session?.start_date ?? _session?.start_date
+    )
+
   // Use the centralized virtual table hook
   const { parentRef, rowVirtualizer } = useVirtualTable({
     data: filteredCampers,
@@ -306,7 +314,7 @@ export default function CampersView({
               <CsvButton
                 onDownload={() => {
                   const sessions = _session ? [_session] : []
-                  const rows = buildCamperRows(filteredCampers, sessions)
+                  const rows = buildCamperRows(filteredCampers, sessions, { ageOf })
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                   const sessionSlug = _session ? slugify(_session.name) : 'session'
                   const genderPart = filterSexCsvSegment(filterSex)
@@ -384,14 +392,7 @@ export default function CampersView({
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="dark:text-muted-foreground text-sm text-stone-500">
                             {gradeLabel && `${gradeLabel} · `}
-                            {displayCampMinderAge(
-                              getDisplayAgeForYear(
-                                camper,
-                                currentYear,
-                                camper.expand?.session?.start_date ?? _session?.start_date
-                              ) ?? 0
-                            )}{' '}
-                            yrs ·{' '}
+                            {displayCampMinderAge(ageOf(camper) ?? 0)} yrs ·{' '}
                             {camper.gender === 'M'
                               ? 'Boy'
                               : camper.gender === 'F'

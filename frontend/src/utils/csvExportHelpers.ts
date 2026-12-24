@@ -66,7 +66,12 @@ function numCell(value: number | null | undefined): string {
 // buildCamperRows
 // ---------------------------------------------------------------------------
 
-export interface BuildCamperRowsOptions {
+export interface BuildCamperRowsOptions<T extends Camper = Camper> {
+  /**
+   * The age the caller's page shows on this camper's row. Required, because the stored `age` is a
+   * sync-date snapshot (utils/displayAge.ts) and each page reads the age at its own session start.
+   */
+  ageOf: (camper: T) => number | null | undefined
   /** If set, only include campers of this gender */
   filterGender?: 'M' | 'F' | 'NB'
 }
@@ -76,13 +81,13 @@ export interface BuildCamperRowsOptions {
  *
  * @param campers  - Camper records (already filtered to the desired set)
  * @param sessions - All sessions for the current year (used to look up session name)
- * @param options  - Optional filter overrides
+ * @param options  - The page's age for a camper, and optional filter overrides
  * @returns        - Array of string[] where each inner array is one CSV data row
  */
-export function buildCamperRows(
-  campers: readonly Camper[],
+export function buildCamperRows<T extends Camper>(
+  campers: readonly T[],
   sessions: Session[],
-  options: BuildCamperRowsOptions = {}
+  options: BuildCamperRowsOptions<T>
 ): string[][] {
   const sessionMap = new Map<number, string>()
   for (const s of sessions) {
@@ -100,14 +105,15 @@ export function buildCamperRows(
 
   return sorted.map((c) => {
     const bunkName = c.expand?.assigned_bunk?.name ?? ''
-    const sessionName = sessionMap.get(c.session_cm_id) ?? ''
+    // An all-gender camper's session is not in a main session's own list; their record names it.
+    const sessionName = sessionMap.get(c.session_cm_id) ?? c.expand?.session?.name ?? ''
     return [
       String(c.person_cm_id),
       c.first_name ?? '',
       c.last_name ?? '',
       bunkName,
       sessionName,
-      numCell(c.age),
+      numCell(options.ageOf(c)),
       numCell(c.grade),
     ]
   })
@@ -146,8 +152,8 @@ export function buildMovedRows(moves: MovedEntry[]): string[][] {
     m.bunkName,
     m.priorBunkName,
     m.sessionName,
-    // MovedEntry age/grade are already defaulted to 0 upstream (person.age ?? 0
-    // at the CamperAssignment build site), so they are always real numbers here
+    // MovedEntry age/grade are already defaulted to 0 upstream (`?? 0` at the
+    // CamperAssignment build site), so they are always real numbers here
     // — no numCell guard needed, unlike the raw-Camper path in buildCamperRows.
     String(m.age),
     String(m.grade),

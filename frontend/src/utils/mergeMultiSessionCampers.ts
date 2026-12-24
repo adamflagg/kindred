@@ -20,6 +20,20 @@ export interface MergedCamper extends Camper {
   readonly additionalSessions?: readonly AdditionalSession[] | undefined
 }
 
+/** One of a camper's sessions, with that session's cabin (absent when they have none in it). */
+export interface Enrollment {
+  readonly session_cm_id: number
+  readonly bunk_pb_id?: string | undefined
+}
+
+/** Every session on a merged row: the primary first, then the others. */
+export function enrollmentsOf(camper: MergedCamper): Enrollment[] {
+  return [
+    { session_cm_id: camper.session_cm_id, bunk_pb_id: camper.assigned_bunk },
+    ...(camper.additionalSessions ?? []),
+  ]
+}
+
 /** Session type priority for picking the "primary" enrollment. */
 const SESSION_TYPE_PRIORITY: Record<string, number> = {
   main: 0,
