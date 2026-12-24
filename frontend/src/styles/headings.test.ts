@@ -2,6 +2,8 @@ import postcss, { type AtRule, type Declaration, type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
 
 import { KIT_FORM_SECTION } from '../kit/captionLooks'
+import { REPORT_TITLE } from '../kit/reportStyles'
+import { TEXT_LOOK } from '../kit/textLooks'
 import { KIT_CARD_HEADING, KIT_HERO_TITLE } from '../kit/tokens'
 
 /**
@@ -19,7 +21,7 @@ const sheet = (path: string) => {
   return postcss.parse(text)
 }
 const SOURCES = import.meta.glob<string>(
-  ['../**/*.tsx', '!../**/*.test.tsx', '!../kit/{registry,capture,gallery}/**'],
+  ['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../kit/{registry,capture,gallery}/**'],
   { query: '?raw', import: 'default', eager: true }
 )
 
@@ -63,6 +65,21 @@ const sizeOf = (className: string): number | null => {
     if (px) return Number(px[1]) * (px[2] === 'px' ? 1 : 16)
   }
   return null
+}
+
+/** Whether a heading with these classes should take the small rule. */
+const wantsSmall = (className: string): boolean => {
+  const size = sizeOf(className)
+  return size !== null && size <= 14 && !/(^|\s)(sm|md|lg):text-(base|lg|xl|\dxl)/.test(className)
+}
+
+/** The shared looks a heading takes its classes from by name. */
+const SHARED: Readonly<Record<string, string>> = {
+  KIT_CARD_HEADING,
+  KIT_FORM_SECTION,
+  KIT_HERO_TITLE,
+  REPORT_TITLE,
+  'TEXT_LOOK.groupHeading': TEXT_LOOK.groupHeading,
 }
 
 describe('heading styles', () => {
@@ -115,14 +132,43 @@ describe('heading styles', () => {
       for (const [, tag = '', className = ''] of text.matchAll(
         /<(h[1-3])\b[^>]*?className="([^"]*)"/g
       )) {
-        const size = sizeOf(className)
-        const grows = /(^|\s)(sm|md|lg):text-(base|lg|xl|\dxl)/.test(className)
-        const want = size !== null && size <= 14 && !grows
+        const want = wantsSmall(className)
         if (want) small += 1
         if (isSmall(tag, className) !== want) wrong.push(`${path}: ${className}`)
       }
     expect(wrong).toEqual([])
     expect(small).toBeGreaterThan(20)
+  })
+
+  it('so does every heading whose classes come from a named look or a tag table', () => {
+    const wrong: string[] = []
+    let named = 0
+    let tabled = 0
+    const check = (path: string, tag: string, className: string) => {
+      if (isSmall(tag, className) !== wantsSmall(className)) wrong.push(`${path}: ${className}`)
+    }
+    for (const [path, text] of Object.entries(SOURCES)) {
+      // `<h3 className={LOOK}>` and `<h2 className={`${LOOK} more`}>`
+      for (const [, tag = '', whole, name = whole ?? '', rest = ''] of text.matchAll(
+        /<(h[1-3])\b[^>]*?className=\{(?:([A-Z][\w.]*)\}|`\$\{([A-Z][\w.]*)\}([^`$]*)`)/g
+      )) {
+        const own = new RegExp(`const ${name} =\\s*'([^']*)'`).exec(text)?.[1]
+        const look = SHARED[name] ?? own
+        named += 1
+        if (look === undefined) wrong.push(`${path}: ${name} is not a look this test knows`)
+        else check(path, tag, look + rest)
+      }
+      // `{ tag: 'h3', className: '...' }`
+      for (const [, tag = '', className = ''] of text.matchAll(
+        /tag: '(h[1-3])',\s*className: '([^']*)'/g
+      )) {
+        tabled += 1
+        check(path, tag, className)
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(named).toBeGreaterThan(20)
+    expect(tabled).toBeGreaterThan(10)
   })
 
   it("the kit's small headings need no important modifier, and its larger sans title says so itself", () => {
