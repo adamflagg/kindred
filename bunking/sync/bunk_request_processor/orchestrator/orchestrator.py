@@ -922,6 +922,7 @@ class RequestOrchestrator:
         clear_existing: bool = True,
         progress_callback: Callable[..., Any] | None = None,
         before_ai_parse: Callable[[], Awaitable[None]] | None = None,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Process bunk requests through all three phases.
 
@@ -933,6 +934,8 @@ class RequestOrchestrator:
             progress_callback: Optional callback for progress updates
             before_ai_parse: Awaited once before the first AI call, and only when some answer needs
                 AI (dropdown answers do not). It stops the run by raising.
+            dry_run: If True, call the AI as usual but write nothing: no request is cleared,
+                created or updated.
 
         Returns:
             Processing results with statistics
@@ -961,13 +964,14 @@ class RequestOrchestrator:
             await before_ai_parse()
 
         # Clear only once the model check has passed, so a refused model leaves the old requests in place
-        if clear_existing:
+        if clear_existing and not dry_run:
             await self._clear_existing_requests(raw_requests)
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
             pre_parsed_results=pre_parsed_results,
             progress_callback=progress_callback,
+            dry_run=dry_run,
         )
         result["failed_source_request_ids"] = sorted(self._failed_source_request_ids)
         return result

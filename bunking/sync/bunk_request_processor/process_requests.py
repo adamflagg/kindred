@@ -43,6 +43,8 @@ logger = get_logger(__name__)
 # single source of truth so the API boundary and the processor agree.
 TriggerType = Literal["upload", "scheduled", "manual"]
 
+FORCE_WITH_DRY_RUN = "--force cannot be combined with --dry-run: it clears the answers' 'processed' flags, a write"
+
 
 def load_configuration() -> dict[str, Any]:
     """Load configuration from environment and config files.
@@ -114,7 +116,8 @@ async def process_bunk_requests(
         session_cm_ids: List of Session CM IDs to process (including related sessions)
         test_limit: Optional limit for testing
         clear_existing: Whether to clear existing requests
-        dry_run: If True, don't save to database
+        dry_run: If True, write no request and mark no answer read. The AI is still called, and paid for.
+            Traces (`collect_traces`) are debug records and are still saved.
         source_fields: Optional list of source fields to filter by
         force: If True, clear processed flags before fetching (enables reprocessing)
         debug: If True, enable verbose AI parse logging
@@ -123,7 +126,14 @@ async def process_bunk_requests(
 
     Returns:
         Processing results
+
+    Raises:
+        ValueError: On `force` with `dry_run`. Forcing means clearing the answers' `processed` flags, and
+            without that a dry run would find nothing to read.
     """
+    if force and dry_run:
+        raise ValueError(FORCE_WITH_DRY_RUN)
+
     # Create trace collector based on flag
     trace_collector: TraceCollector
     if collect_traces:
@@ -210,6 +220,7 @@ async def process_bunk_requests(
             clear_existing=clear_existing,
             progress_callback=lambda current, total, message: logger.info(f"Progress: {current}/{total} - {message}"),
             before_ai_parse=check_model_before_ai,
+            dry_run=dry_run,
         )
 
         # Every AI call failed: the model went away mid-run. Fail the run (the job reports it) and
@@ -399,7 +410,12 @@ def main() -> None:
     parser.add_argument("--source", default="database", help="Data source (database or file path)")
     parser.add_argument("--test-limit", type=int, help="Limit processing for testing")
     parser.add_argument("--clear-existing", action="store_true", help="Clear existing requests first")
-    parser.add_argument("--dry-run", action="store_true", help="Process without saving")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Write nothing: no request saved, cleared or updated, no answer marked read. Still calls the paid AI. "
+        "Reads only answers not processed yet, so it cannot be combined with --force",
+    )
     parser.add_argument("--stats-output", type=str, help="Write JSON stats to this file (for Go integration)")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
     parser.add_argument("--trace", action="store_true", help="Enable trace logging (very verbose)")
@@ -413,6 +429,8 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+    if args.force and args.dry_run:
+        parser.error(FORCE_WITH_DRY_RUN)
 
     # Setup logging - import TRACE level for trace mode
     if args.trace:
