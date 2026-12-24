@@ -420,8 +420,9 @@ class WaitlistService:
         """Compute avg/median days waited, from applying to the offer's answer.
 
         ``offers`` are the status changes off the waitlist, ``record_of`` a camper's record by (person, session). The
-        wait ends on the record's enrollment_date, the day of its current status, or on the day the change was seen
-        when the status has moved on since. A camper with several offers counts once, by the first answered.
+        wait ends on the record's enrollment_date, the day of its latest status, or on the day the change was seen when
+        that is earlier: the status has moved since, even if it came back to the same one. A camper with several offers
+        counts once, by the first answered.
 
         Returns dict with 'avg' and 'median' keys, both None if no valid records found.
         """
@@ -433,14 +434,13 @@ class WaitlistService:
             if att is None:
                 continue
 
-            unchanged = getattr(att, "status", None) == getattr(offer, "new_status", None)
             applied = cls._plain_day(getattr(att, "effective_date", None))
-            answered = pacific_day(
-                getattr(att, "enrollment_date", None) if unchanged else getattr(offer, "detected_at", None)
-            )
-            if not applied or not answered:
+            status_day = pacific_day(getattr(att, "enrollment_date", None))
+            seen = pacific_day(getattr(offer, "detected_at", None))
+            if not applied or not status_day:
                 continue
 
+            answered = min(status_day, seen or status_day)
             days = (answered - applied).days
             if days >= 0:
                 waits[pid] = min((answered, days), waits.get(pid, (answered, days)))

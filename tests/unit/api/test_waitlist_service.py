@@ -1416,7 +1416,12 @@ class TestWaitlistDuration:
 
         history = [
             create_mock_status_history(
-                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+                101,
+                session1,
+                sample_persons[101],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-02-15 20:00:00.000Z",
             ),
         ]
 
@@ -1448,7 +1453,12 @@ class TestWaitlistDuration:
         )
         history = [
             create_mock_status_history(
-                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+                101,
+                session1,
+                sample_persons[101],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-02-16 02:10:00.000Z",
             ),
         ]
         mock_repository.fetch_sessions.return_value = sample_sessions
@@ -1479,7 +1489,12 @@ class TestWaitlistDuration:
 
         history = [
             create_mock_status_history(
-                102, session1, sample_persons[102], old_status="waitlisted", new_status="cancelled"
+                102,
+                session1,
+                sample_persons[102],
+                old_status="waitlisted",
+                new_status="cancelled",
+                detected_at="2026-03-10 20:00:00.000Z",
             ),
         ]
 
@@ -1556,10 +1571,20 @@ class TestWaitlistDuration:
 
         history = [
             create_mock_status_history(
-                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+                101,
+                session1,
+                sample_persons[101],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-02-15 20:00:00.000Z",
             ),
             create_mock_status_history(
-                102, session1, sample_persons[102], old_status="waitlisted", new_status="enrolled"
+                102,
+                session1,
+                sample_persons[102],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-03-18 20:00:00.000Z",
             ),
         ]
 
@@ -1616,7 +1641,9 @@ class TestWaitReadsItsOwnSession:
             enrollment_date="2026-03-20",
             effective_date="2025-11-18",
         )
-        change = create_mock_status_history(101, sample_sessions[1001], None, "waitlisted", "enrolled")
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", "enrolled", "2026-02-15 20:00:00.000Z"
+        )
         # Whichever record is read last
         for records in ([offered, other], [other, offered]):
             self._wire(mock_repository, sample_sessions, records, [change])
@@ -1648,7 +1675,9 @@ class TestWaitReadsItsOwnSession:
                 effective_date="2025-12-01",
             ),
         ]
-        change = create_mock_status_history(101, sample_sessions[1001], None, "waitlisted", "withdrawn")
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", "withdrawn", "2026-02-15 20:00:00.000Z"
+        )
         self._wire(mock_repository, sample_sessions, records, [change])
 
         result = await waitlist_service.calculate_waitlist(year=2026)
@@ -1662,7 +1691,7 @@ class TestWaitReadsItsOwnSession:
         record = create_mock_attendee_with_dates(
             101, teens, status="cancelled", enrollment_date="2026-02-15", effective_date="2026-02-05"
         )
-        change = create_mock_status_history(101, teens, None, "waitlisted", "cancelled")
+        change = create_mock_status_history(101, teens, None, "waitlisted", "cancelled", "2026-02-15 20:00:00.000Z")
         self._wire(mock_repository, sessions, [record], [change])
 
         result = await waitlist_service.calculate_waitlist(year=2026, session_types=["scit", "tli"])
@@ -1690,6 +1719,28 @@ class TestWaitReadsItsOwnSession:
         result = await waitlist_service.calculate_waitlist(year=2026)
 
         assert result.avg_days_to_acceptance == 10.0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("answer", "wait"), [("enrolled", "acceptance"), ("cancelled", "decline")])
+    async def test_a_camper_who_left_and_came_back_waited_until_the_first_answer(
+        self, waitlist_service, mock_repository, sample_sessions, answer, wait
+    ):
+        """The record reads as it did on the answer, but its own date is the day it came back to that status."""
+        record = create_mock_attendee_with_dates(
+            101,
+            sample_sessions[1001],
+            status=answer,
+            enrollment_date="2026-05-01 19:00:00.000Z",
+            effective_date="2026-02-05",
+        )
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", answer, detected_at="2026-02-16 02:00:00.000Z"
+        )
+        self._wire(mock_repository, sample_sessions, [record], [change])
+
+        result = await waitlist_service.calculate_waitlist(year=2026)
+
+        assert getattr(result, f"avg_days_to_{wait}") == 10.0
 
     @pytest.mark.asyncio
     async def test_a_camper_accepted_twice_counts_once_by_the_first_offer(
