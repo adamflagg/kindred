@@ -1052,7 +1052,8 @@ def _budget_out(row: BudgetRow, label: str) -> BudgetRowOut:
         pct_of_budget=_pct(row.pct_of_budget),
         pool_share=_pct(row.pool_share),
         rules_split_pct=_pct(row.rules_split_pct),
-        note=row.note,
+        rounds=[money(n) for n in row.rounds] if row.rounds is not None else None,
+        rounds_pct=[_pct(n) for n in row.rounds_pct] if row.rounds_pct is not None else None,
     )
 
 

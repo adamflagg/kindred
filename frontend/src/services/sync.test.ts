@@ -5,6 +5,47 @@ import { describe, it, expect, vi } from 'vitest'
 import { syncService } from './sync'
 
 describe('syncService', () => {
+  describe('refreshBunking', () => {
+    const started = () =>
+      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ status: 'started' }) })
+
+    it('sends no season for the primary', async () => {
+      const mockFetchWithAuth = started()
+      await syncService.refreshBunking(mockFetchWithAuth)
+      expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/custom/sync/refresh-bunking', {
+        method: 'POST',
+      })
+    })
+
+    it('refreshes the season it is given', async () => {
+      const mockFetchWithAuth = started()
+      await syncService.refreshBunking(mockFetchWithAuth, 2026)
+      expect(mockFetchWithAuth).toHaveBeenCalledWith('/api/custom/sync/refresh-bunking?year=2026', {
+        method: 'POST',
+      })
+    })
+
+    it('says why the server refused a season it does not sync', async () => {
+      const refused = vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: 'season is not synced "2024"' }),
+      })
+      await expect(syncService.refreshBunking(refused, 2024)).rejects.toThrow(
+        'season is not synced "2024"'
+      )
+    })
+
+    it('still fails plainly when the answer has no reason', async () => {
+      const broken = vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.reject(new Error('not JSON')),
+      })
+      await expect(syncService.refreshBunking(broken)).rejects.toThrow(
+        'the server did not start the refresh'
+      )
+    })
+  })
+
   describe('refreshFamilyCamp', () => {
     it('should POST to the refresh-family-camp endpoint', async () => {
       const mockFetchWithAuth = vi.fn().mockResolvedValue({

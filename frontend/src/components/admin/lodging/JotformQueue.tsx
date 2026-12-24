@@ -1,7 +1,7 @@
 /**
  * The unmatched queue, duplicates, and staff links (kindred#2759) — the adult
  * weekend's Requests tab since the kindred#2828 ruling of 2026-09-25, which
- * moved it off the Manage Jotform tab (that tab keeps setup and links here).
+ * moved it off the Setup page's Jotform tab (that tab keeps the form and links here).
  * Kindred never picks between candidates: every suggestion is a labelled
  * button, and any enrolled guest of the weekend can be chosen by hand.
  *

@@ -44,6 +44,19 @@ export interface CurrentRunProgress {
   remaining_jobs: string[] | null
 }
 
+/**
+ * A season's full run that ended before its last job (`StoppedRun`, pocketbase/sync/run_controls.go).
+ * The server keeps it until that season's next full run finishes, or until it restarts.
+ */
+export interface StoppedRun {
+  year: number
+  /** Someone pressed Cancel, or the run reached its time limit. */
+  reason: 'cancelled' | 'time_limit'
+  /** Job ids, in the order they would have run. */
+  never_ran: string[]
+  stopped_at: string
+}
+
 export interface SyncStatus {
   status: 'idle' | 'running' | 'success' | 'failed' | 'pending'
   start_time?: string
@@ -211,6 +224,10 @@ export interface SyncStatusResponse {
   _historical_sync_running?: boolean
   _historical_sync_year?: number
   _weekly_sync_running?: boolean
+  // Whether Cancel would stop anything. Also true for a queued phase or card, which show no button.
+  _cancelable?: boolean
+  // Seasons whose last full run stopped early, newest season first
+  _stopped_runs?: StoppedRun[]
   // Configured year from backend (CAMPMINDER_SEASON_ID)
   _configured_year?: number
   // Seasons the scheduled runs cover, primary first, and what picked the primary (older backends omit both)

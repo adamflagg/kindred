@@ -51,6 +51,7 @@ import { RefreshHousingButton } from '../components/weekend/RefreshHousingButton
 import { RefreshJotformButton } from '../components/weekend/RefreshJotformButton'
 import { weekendHousingSyncedAt } from '../components/weekend/weekendFreshness'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
+import { seasonToSync } from '../utils/syncSeason'
 import { queryKeys } from '../utils/queryKeys'
 import { type Program, useProgram } from '../contexts/ProgramContext'
 import { canOpenProgram } from '../config/programAccess'
@@ -61,6 +62,7 @@ import { VersionMenuRow } from '../components/VersionInfo'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
+import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../config/weekendSetup'
 import { AidNavLinks } from '../components/camperships/shell/AidNavLinks'
 import { PROGRAM_BUTTONS } from '../config/programButtons'
 import { useTour } from '../hooks/useTour'
@@ -306,7 +308,9 @@ export const AppLayout = () => {
 
   // Refresh bunking mutation
   const refreshBunkingMutation = useMutation({
-    mutationFn: () => syncService.refreshBunking(fetchWithAuth),
+    // The season on screen: the one the press names, and the one the board reloads.
+    mutationFn: () =>
+      syncService.refreshBunking(fetchWithAuth, seasonToSync(queryClient, currentYear)),
     onError: (error: Error) => {
       // Nothing started, so the detector must not sit armed waiting for a
       // cutover that will never come.
@@ -437,6 +441,15 @@ export const AppLayout = () => {
                     Campers
                   </NavLinkItem>
                 )}
+                {activeProgram === 'weekend' &&
+                  canSeeTab(WEEKEND_SETUP_ACCESS, { hasPermission, isAdmin }) && (
+                    <NavLinkItem
+                      to={keepSeason(WEEKEND_SETUP_PATH, location.search)}
+                      active={isActiveRoute(WEEKEND_SETUP_PATH)}
+                    >
+                      Setup
+                    </NavLinkItem>
+                  )}
                 {activeProgram === 'summer' && isAdmin && (
                   <NavLinkItem to="/summer/debug" active={isActiveRoute('/debug')}>
                     Debug

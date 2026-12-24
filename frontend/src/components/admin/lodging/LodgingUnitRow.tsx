@@ -6,7 +6,7 @@
  *
  * The row carries the SAME amenity vocabulary the weekend board's
  * `LodgingUnitCard` shows: bathroom, then the `AMENITY_FLAGS` glyphs. Read the
- * same way on both surfaces, so an amenity means the same thing in Manage as
+ * same way on both surfaces, so an amenity means the same thing in Setup as
  * it does on the board. It also makes "Confirm" mean something — the button
  * asserts that these amenity values are right, and until they were on the row
  * staff had to open the form to find out what they were confirming.

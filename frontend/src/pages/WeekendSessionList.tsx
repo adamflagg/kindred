@@ -15,7 +15,7 @@
  *
  * CANCELLATION IS READ-ONLY HERE (kindred#2092). This page BADGES a cancelled
  * weekend; it does not set the flag. The write surface is at
- * /manage/lodging/status, beside the registry and the season roll-forward and
+ * Weekend › Setup › Weekend status, beside the registry and the season roll-forward and
  * behind the same permission gate, because every other season-grain fact
  * already lives there. And it badges rather than hides: a cancelled weekend
  * still holds lodging rows the sync deliberately cannot clean up, and its deep
@@ -96,7 +96,7 @@ const STATUS_STYLE: Record<
     iconBg: 'bg-stone-100 dark:bg-stone-700',
   },
   // Staff-owned, not derived — CampMinder has no field to read this from, so
-  // somebody ticked a box at /manage/lodging/status. Amber rather than red:
+  // somebody ticked a box under Weekend › Setup. Amber rather than red:
   // the weekend is off, which is information, not a system fault.
   cancelled: {
     label: 'Cancelled',

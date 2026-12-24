@@ -107,7 +107,7 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         (
             Screen("Summer board", "/summer/sessions"),
             Screen("Weekend board", "/weekend/sessions"),
-            Screen("Manage › Family Camp Lodging", "/manage/lodging"),
+            Screen("Weekend › Setup", "/weekend/setup"),
         ),
     ),
     Permission.FINANCIAL_AID_VIEW: PermissionInfo(
