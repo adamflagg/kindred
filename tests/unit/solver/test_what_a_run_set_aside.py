@@ -183,3 +183,18 @@ class TestCampersWithoutFamilyRequest:
 
         assert output.stats["request_validation"]["impossible_requests"] == 1
         assert _left_out(output) == [{"person_cm": 4, "bunk_name": "G-1"}]
+
+    def test_an_age_preference_beside_a_camper_request_does_not_count_as_met(self, config: Any) -> None:
+        """As everywhere else, a form's age preference counts only when it is the family's only request (#1664)."""
+        persons = [make_person(1, grade=4), make_person(2, grade=4), make_person(3, grade=5)]
+        requests = [
+            _staff_apart("avoid", 1, 2, "bunk_request_form"),
+            make_request(
+                "age", requester=1, requestee=None, request_type="age_preference", age_preference_target="older"
+            ),
+        ]
+
+        output = _solve(make_input(persons, [make_bunk(2001, name="G-1")], requests), config)
+
+        assert output.satisfied_requests == {1: ["age"]}
+        assert _left_out(output) == [{"person_cm": 1, "bunk_name": "G-1"}]

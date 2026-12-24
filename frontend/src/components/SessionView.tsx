@@ -239,6 +239,9 @@ export default function SessionView() {
       const result = await runSolverInternal(timeLimit)
 
       if (result.success) {
+        // A camper the save skipped is not in the cabin the solver picked, and is named as skipped instead.
+        const skipped = new Set(result.skipped?.map((c) => c.person_cm_id))
+        const validation = result.stats?.request_validation
         // Show stats in modal
         solverProgress.complete({
           satisfied_request_count: result.stats?.satisfied_request_count,
@@ -251,11 +254,13 @@ export default function SessionView() {
           saved: result.saved,
           skipped_campers: result.skipped,
           staff_keep_aparts_broken: nameBrokenKeepAparts(
-            result.stats?.request_validation?.staff_separations_broken,
+            validation?.staff_separations_broken?.filter(
+              (pair) => !skipped.has(pair.subject_cm) && !skipped.has(pair.target_cm)
+            ),
             campers
           ),
           campers_without_family_request: nameCampersInCabins(
-            result.stats?.request_validation?.campers_without_family_request,
+            validation?.campers_without_family_request?.filter((c) => !skipped.has(c.person_cm)),
             campers
           ),
           // #1638 Stream C — resolve parent-NBW yields to names for the rose advisory.
