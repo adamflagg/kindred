@@ -50,7 +50,7 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
 }))
 
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
