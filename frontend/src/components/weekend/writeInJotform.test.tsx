@@ -295,17 +295,45 @@ describe('LodgingBoard — linked write-ins', () => {
   })
 })
 
+describe("LodgingBoard — the Assign dialog's chips", () => {
+  it("hands the dialog the weekend's male-only flag, so Men's drops 'Child under 2'", async () => {
+    const user = userEvent.setup()
+    render(
+      <LodgingBoard
+        parties={[
+          { grain: 'person', person_cm_id: 7001, display_name: 'Tariq Castellanos', party_size: 1 },
+        ]}
+        units={[unit({ is_family_available: true })]}
+        year={2026}
+        sessionCmId={1000002}
+        scenario="scn7x2k9qw3mnbv"
+        canManage
+        sessionType="adult"
+        maleOnly
+      />,
+      { wrapper }
+    )
+    await user.click(screen.getByRole('button', { name: 'Assign to Cedar 1' }))
+    const chips = within(screen.getByTestId('assign-group-chips'))
+    expect(chips.getAllByRole('button').map((chip) => chip.getAttribute('aria-label'))).toEqual([
+      'Bathroom in unit',
+      'Power',
+    ])
+  })
+})
+
 describe('AssignFamilyModal — the Jotform picker', () => {
   function renderModal(
     filings?: Parameters<typeof AssignFamilyModal>[0]['jotformFilings'],
-    parties: Parameters<typeof AssignFamilyModal>[0]['parties'] = []
+    parties: Parameters<typeof AssignFamilyModal>[0]['parties'] = [],
+    room: LodgingUnitRow = unit({ is_family_available: true })
   ) {
     const onWriteIn = vi.fn()
     render(
       <AssignFamilyModal
         isOpen
         onClose={vi.fn()}
-        unit={unit({ is_family_available: true })}
+        unit={room}
         parties={parties}
         canPlace={false}
         occupants={0}
@@ -365,6 +393,60 @@ describe('AssignFamilyModal — the Jotform picker', () => {
       note: '',
       partySize: null,
       jotformSubmissionId: '6600000000000000011',
+    })
+  })
+
+  describe('a filing for somebody this cabin already holds', () => {
+    const FILING = { submissionId: '6600000000000000011', name: 'Quiana Voss', nametag: '' }
+    const held = unit({
+      write_ins: [
+        {
+          unit_id: 'u1',
+          unit_code: 'cedar-1',
+          unit_name: 'Cedar 1',
+          occupant_name: 'Quiana Voss',
+          note: 'arrives Saturday',
+          party_size: 2,
+          relation: 'own',
+        },
+      ],
+    })
+
+    it('links the form and keeps the note and headcount left blank here', async () => {
+      const user = userEvent.setup()
+      const onWriteIn = renderModal([FILING], [], held)
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Jotform filing' }),
+        FILING.submissionId
+      )
+      expect(screen.getByTestId('write-in-region')).toHaveTextContent(
+        '“Quiana Voss” is already written in here. The form will be linked to them'
+      )
+      await user.click(screen.getByRole('button', { name: 'Link to Quiana Voss' }))
+      expect(onWriteIn).toHaveBeenCalledWith({
+        occupantName: 'Quiana Voss',
+        note: 'arrives Saturday',
+        partySize: 2,
+        jotformSubmissionId: FILING.submissionId,
+      })
+    })
+
+    it('sends what staff typed over what was there', async () => {
+      const user = userEvent.setup()
+      const onWriteIn = renderModal([FILING], [], held)
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Jotform filing' }),
+        FILING.submissionId
+      )
+      await user.selectOptions(screen.getByRole('combobox', { name: 'People' }), '3')
+      await user.type(screen.getByRole('textbox', { name: 'Note' }), 'arrives Friday')
+      await user.click(screen.getByRole('button', { name: 'Link to Quiana Voss' }))
+      expect(onWriteIn).toHaveBeenCalledWith({
+        occupantName: 'Quiana Voss',
+        note: 'arrives Friday',
+        partySize: 3,
+        jotformSubmissionId: FILING.submissionId,
+      })
     })
   })
 

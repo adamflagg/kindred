@@ -1256,6 +1256,44 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
       expect(screen.getByTestId('family-panel-backdrop')).toHaveClass('pointer-events-auto')
     })
 
+    it('closes the panel when the season changes under the same weekend id', async () => {
+      // The page's own panel, not a tab's: CampMinder reuses the weekend's id,
+      // the family is enrolled in both seasons, and the other season's roster
+      // is already cached, so nothing unmounts on the way across.
+      const user = userEvent.setup()
+      attributionQuery.mockReturnValue({
+        isLoading: false,
+        error: null,
+        data: [itemFor(2000001)],
+        items: [],
+        confirm: vi.fn(),
+        isConfirming: false,
+      })
+      const roster = (year: number) => ({
+        year,
+        session_cm_id: 1000001,
+        parties: [HOUSEHOLD_PARTY],
+        units: [],
+        counts: {},
+      })
+      rosterQuery.data = roster(2026)
+      const page = renderPage('1000001')
+      await user.click(screen.getByRole('button', { name: /1 cabin needs a weekend/i }))
+      await user.click(screen.getByRole('button', { name: 'The Johnson Family' }))
+      expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+      // A refetch of the same season keeps it.
+      rosterQuery.data = roster(2026)
+      page.rerender(pageAt('1000001'))
+      expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+      currentYear = 2025
+      sessionsQuery.data = { year: 2025, sessions: [FAMILY_CAMP_1] }
+      rosterQuery.data = roster(2025)
+      page.rerender(pageAt('1000001'))
+      expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
+    })
+
     /**
      * The owner's exact live-review repro, at full fidelity: the real page,
      * the real `CabinWeekendModal`, the real `FamilyDetailsPanel` — nothing
