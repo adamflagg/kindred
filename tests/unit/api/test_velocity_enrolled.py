@@ -147,6 +147,7 @@ def _repo(
     repo.fetch_application_times.return_value = {}
     repo.fetch_budget_config.return_value = {}
     repo.fetch_session_prices.return_value = {}
+    repo.fetch_persons.return_value = {}
     repo.fetch_bunk_plans.return_value = []
     repo.fetch_capacity_config.return_value = 8
     repo.fetch_availability_config.return_value = []

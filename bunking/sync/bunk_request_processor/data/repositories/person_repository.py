@@ -5,7 +5,6 @@ When a TemporalNameCache is provided, uses O(1) cache lookups instead of DB quer
 
 from __future__ import annotations
 
-import warnings
 from typing import TYPE_CHECKING, Any
 
 from api.utils.location_label import person_city_only
@@ -56,11 +55,7 @@ class PersonRepository(Repository):
     When name_cache is provided, uses O(1) cache lookups for name resolution,
     matching monolith's build_temporal_name_cache() behavior. This eliminates
     SQL queries and fixes issues like apostrophes in names breaking SQL syntax.
-
-    NOTE: Prefer using DataAccessContext.persons instead of direct construction.
     """
-
-    _from_factory: bool = False  # Set by RepositoryFactory to suppress warnings
 
     def __init__(
         self,
@@ -75,12 +70,6 @@ class PersonRepository(Repository):
             cache: Optional LRU cache for cm_id lookups
             name_cache: Optional TemporalNameCache for O(1) name lookups
         """
-        if not getattr(self.__class__, "_from_factory", False):
-            warnings.warn(
-                "Direct PersonRepository construction is deprecated. Use DataAccessContext.persons instead.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
         self.pb = pb_client
         self.cache = cache
         self.name_cache = name_cache
