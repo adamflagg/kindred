@@ -56,10 +56,13 @@ def _development(**change: Any) -> FakeDevelopmentStore:
 
 
 def _service(
-    development: FakeDevelopmentStore, store: FakeDecisionsStore | None = None, rules: Any = None
+    development: FakeDevelopmentStore,
+    store: FakeDecisionsStore | None = None,
+    rules: Any = None,
+    more_grants: Sequence[RegisterRow] = (),
 ) -> FinancialAidDevelopmentService:
     async def rows(year: int) -> Sequence[RegisterRow]:
-        return [grant_row("reqemma00000001", "500")] if year == YEAR else []
+        return [grant_row("reqemma00000001", "500"), *more_grants] if year == YEAR else []
 
     return FinancialAidDevelopmentService(
         store or report_season(),
@@ -358,3 +361,71 @@ async def test_a_match_a_form_took_over_is_counted_as_left_out_only_while_no_req
     service = _service(_development(), _match_only_request_replaced_by_a_form())
     out = await service.development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, day)))
     assert (_values(out, "camp_awards")[1], out.columns[1].awards_not_placed) == (camp_awards, left_out)
+
+
+async def test_an_outside_funders_round_is_not_called_left_out_when_its_grant_line_is_in_the_column() -> None:
+    """An outside funder pays Liam's round in full. The grant line CampMinder posted for it is in March 10's outside
+    grants though his request is not there yet, so nothing is left out; without such a line, the money is."""
+    store = _liam_posted_before_his_request()
+    paid = {"counts_toward_budget": False, "decision_round": 1, "decision_type": "regional_fund"}
+    store.events[-1] = replace(store.events[-1], snapshot={**(store.events[-1].snapshot or {}), **paid})
+    line = replace(
+        grant_row(LIAM_REQUEST, "1000", transaction_cm_id=9002),
+        household_cm_id=1000002,
+        person_cm_id=LIAM,
+        recorded_on="2027-03-05",
+        recorded_at=datetime(2027, 3, 5, 18, 0, tzinfo=UTC),
+    )
+    day = DatedColumn(season=YEAR, as_of=date(2027, 3, 10))
+    with_line = await _service(_development(), store, more_grants=[line]).development(YEAR, column=day)
+    assert (_values(with_line, "outside_awards")[1], with_line.columns[1].awards_not_placed) == (1500.0, 0)
+    without = await _service(_development(), store).development(YEAR, column=day)
+    assert (_values(without, "outside_awards")[1], without.columns[1].awards_not_placed) == (500.0, 1)
+
+
+@pytest.mark.parametrize(("amount", "left_out"), [("1500", 1), ("500", 0)])
+async def test_a_forms_own_award_is_left_out_though_the_match_it_took_over_is_not(amount: str, left_out: int) -> None:
+    """After his form took the 500 match over, Liam's Round 1 was ticked Posted, dated March 14. On March 15 the
+    match-only request holds the 500, but the form's request wasn't recorded yet, so the 1,000 beyond it is missing."""
+    store = _match_only_request_replaced_by_a_form()
+    post = posted("ev0000000000005", LIAM_REQUEST, 1, amount, 3, on=date(2027, 3, 14))
+    late = datetime(2027, 3, 22, 18, 0, tzinfo=UTC)
+    snapshot = {**(post.snapshot or {}), "match": "500", "match_fund": "riverbend_match"}
+    store.events.append(replace(post, created=late, snapshot=snapshot))
+    out = await _service(_development(), store).development(
+        YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 15))
+    )
+    assert (_values(out, "camp_awards")[1], out.columns[1].awards_not_placed) == (2000.0, left_out)
+
+
+async def test_an_award_of_a_camper_not_enrolled_that_day_is_not_called_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The column counts only campers enrolled that day, so with neither Liam nor Emma there it would leave their money
+    out wherever the dashboard could place it: his request came later, her clawback can't be replayed."""
+    later = date(2027, 3, 11)
+    gone = [went(EMMA, 1000001, registered_on=later), went(LIAM, 1000002, registered_on=later)]
+    service = _service(_development(registrations=gone), _liam_posted_before_his_request())
+    real = service._decisions.past_season
+
+    async def unreplayable(year: int, day: date, axis: Any = "campminder") -> Season:
+        return replace(await real(year, day, axis), posted_unknown=frozenset({"reqemma00000001"}))
+
+    monkeypatch.setattr(service._decisions, "past_season", unreplayable)
+    out = await service.development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 10)))
+    assert out.columns[1].awards_not_placed == 0
+
+
+@pytest.mark.parametrize(("reversed_on", "left_out"), [(10, 0), (11, 1)])
+async def test_an_award_campminder_had_reversed_by_that_day_is_not_called_left_out(
+    monkeypatch: pytest.MonkeyPatch, reversed_on: int, left_out: int
+) -> None:
+    service = _service(_development(), _liam_posted_before_his_request())
+    real = service._decisions.season
+
+    async def reversed_since(year: int) -> Season:
+        return replace(await real(year), reversed_on={LIAM_REQUEST: date(2027, 3, reversed_on)})
+
+    monkeypatch.setattr(service._decisions, "season", reversed_since)
+    out = await service.development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 10)))
+    assert out.columns[1].awards_not_placed == left_out
