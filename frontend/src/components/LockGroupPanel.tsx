@@ -502,7 +502,8 @@ function LockGroupPanel({
   const getMemberDisplayName = (member: ExpandedMember): string => {
     const person = member.expand?.attendee?.expand?.person
     if (person) {
-      const firstName = person.preferred_name ?? person.first_name ?? ''
+      // A name that is not on file is '', never missing
+      const firstName = (person.preferred_name ?? '') || (person.first_name ?? '')
       const lastName = person.last_name ?? ''
       return `${firstName} ${lastName}`.trim() || `Camper ${person.cm_id}`
     }

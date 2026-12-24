@@ -484,6 +484,17 @@ describe('LockGroupPanel — who can be in a group', () => {
     expect(screen.getByText("Nobody else fits this group's gender and session.")).toBeVisible()
   })
 
+  it('names a camper with no preferred name on file in full', () => {
+    const tamsin = member(9001, 'F')
+    Object.assign(tamsin.expand.attendee.expand.person, {
+      first_name: 'Tamsin',
+      last_name: 'Kobayashi',
+      preferred_name: '',
+    })
+    show([tamsin])
+    expect(screen.getByText('Tamsin Kobayashi')).toBeVisible()
+  })
+
   it.each([
     ['a boy and a girl', [member(9001, 'M'), member(9002, 'F')]],
     [
