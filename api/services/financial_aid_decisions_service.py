@@ -2274,15 +2274,33 @@ def _cancelled_refusal(cancellation: Cancellation | None) -> str | None:
     return CANCELLED_IN_KINDRED if cancellation.by == "kindred" else CANCELLED_IN_CAMPMINDER
 
 
+MATCH_ONLY_NO_ASK: Final = (
+    "This request holds only the camp's match from CampMinder, so there is no offer to appeal. The family needs an aid"
+    " form first: once it's in, it takes over this request overnight."
+)
+
+
+def _match_only_refusal(request: RequestRecord) -> str | None:
+    """Why a request made only for CampMinder's match takes no ask (Round 2's or Round 3's), or None. Its posted match
+    was never an offer (owner 2026-12-23), and a match-only request is in no work queue, so an ask there would be lost."""
+    return MATCH_ONLY_NO_ASK if request_origin(request.program_option_key) == ORIGIN_MATCH else None
+
+
 def appeal_refusal(
     request: RequestRecord, rounds: Mapping[int, RoundState], cancellation: Cancellation | None
 ) -> str | None:
     """Why the request's Round 2 ask (an appeal) can't be keyed now, in key_ask's own words, or None (read 3): the
     grid's editor row says it instead of opening. key_ask refuses the same ways in the same order (_live, whose
-    last refusal is a loaded request's, then _ask_refusal), so the row and the write never disagree."""
+    last refusal is a loaded request's, then _match_only_refusal, then _ask_refusal), so the row and the write never
+    disagree."""
     if request.status not in _LIVE:
         return _not_live(request.status)
-    return _cancelled_refusal(cancellation) or _reproduced_refusal(rounds) or _ask_refusal(rounds, 2)
+    return (
+        _cancelled_refusal(cancellation)
+        or _reproduced_refusal(rounds)
+        or _match_only_refusal(request)
+        or _ask_refusal(rounds, 2)
+    )
 
 
 def _round3_refusal(rounds: Mapping[int, RoundState]) -> str | None:
@@ -3703,6 +3721,7 @@ class FinancialAidDecisionsService:
         request, rounds = await self._live(request_id)
         n = body.round
         state = rounds.get(n, RoundState(round=n))
+        _refuse(_match_only_refusal(request))
         _refuse(_ask_refusal(rounds, n))
         if (state.ask, state.asked_on, state.statement_of_need) == (
             body.amount,
@@ -3813,6 +3832,7 @@ class FinancialAidDecisionsService:
         amount on the season's own inputs. The same refusals as the write; nothing is written or logged."""
         request, rounds = await self._live(request_id)
         n = body.round
+        _refuse(_match_only_refusal(request))
         _refuse(_ask_refusal(rounds, n) if n == 2 else _round3_refusal(rounds))
         rules = await self._approved_rules(request.year)
         if n == 3:
