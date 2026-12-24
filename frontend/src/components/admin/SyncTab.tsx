@@ -347,7 +347,10 @@ export function SyncTab() {
       statusValue && typeof statusValue === 'object' && 'status' in statusValue
         ? statusValue
         : ({ status: 'idle' } satisfies SyncStatus)
-    const refusedFile = status.summary?.sub_stats?.['csv']?.refused
+    // After a restart the entry is the last run that succeeded: a later one that failed ended the refusal.
+    const refusedFile = status.last_run_failed
+      ? undefined
+      : status.summary?.sub_stats?.['csv']?.refused
     const Icon = syncType.icon
     const isRunning = status.status === 'running'
     const isPending = status.status === 'pending'

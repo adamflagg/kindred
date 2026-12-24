@@ -1187,6 +1187,14 @@ describe('SyncTab says when the import kept newer notes over an older file', () 
     const { container } = renderSyncTab()
     expect(container).not.toHaveTextContent('Kept the notes')
   })
+
+  // After a restart the entry is the last run that SUCCEEDED, so a newer file whose import failed
+  // partway comes back as the refusal before it.
+  it('says nothing once a later run failed', () => {
+    seasonStatusFields = { bunk_requests: { ...run(refused), last_run_failed: true } }
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('Kept the notes')
+  })
 })
 
 // Every season's stopped run shares ONE row, closed to start: it counts the jobs and never names them.
