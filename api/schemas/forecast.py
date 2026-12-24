@@ -229,3 +229,112 @@ class ForecastResponse(BaseModel):
             "length counts), so the empty table says so rather than a plain no program"
         ),
     )
+
+
+class ProgramForecast(BaseModel):
+    """One program outside summer, or a total of them (#3696). A row can hold several CampMinder sessions."""
+
+    name: str
+    program_type: str = Field(
+        description="family, family_adult (an Adult Reg with no weekend), adult, teen, bmitzvah, hebrew, or total"
+    )
+    session_cm_ids: list[int] = Field(
+        default_factory=list,
+        description="The sessions the row counts, by date; a Family Camp's Adult Reg is not listed",
+    )
+    enrolled: int = Field(
+        description=(
+            "Family Camp: people (`family_camp_people.py`). Every other program: who is enrolled, once per program, "
+            "and once in each Hebrew class"
+        )
+    )
+    children: int | None = Field(None, description="Family Camp rows only: `enrolled` is children and adults")
+    adults: int | None = None
+    infants: int | None = Field(None, description="Family Camp: among the children, under 2 on the first day")
+    families_without_adults: int | None = Field(
+        None,
+        description="Family Camp: families counted by their children alone, as nothing on file counts their adults",
+    )
+    enrolled_boys: int | None = Field(None, description="None on Family Camp rows and on totals")
+    enrolled_girls: int | None = None
+    waitlisted: int | None = Field(description="None on a past day (a past waitlist cannot be rebuilt)")
+    goal_key: str | None = Field(None, description="The budget config key that holds the goal; None on a total")
+    participant_goal: int | None = None
+    goal_enrolled: int | None = Field(
+        None,
+        description="On a total: the people in the programs with a goal, the figure `participant_goal` compares with",
+    )
+    pct_of_goal: float | None = None
+    participants_vs_budget: int | None = None
+    opened_on: str | None = Field(
+        None,
+        description=(
+            "The day this program's sign-ups opened: the season's registration day when its first application came by "
+            "the season's last opening, else the day of that application. None until someone applies"
+        ),
+    )
+    prior_opened_on: str | None = None
+    own_calendar: bool = Field(
+        default=False,
+        description="Its sign-ups opened after the season's own openings in either year, so it counts its days from there",
+    )
+    prior_year_count: int | None = Field(
+        None,
+        description=(
+            "The same program last year (session lineage), as many days after its own sign-ups opened; its final once "
+            "this year's has started. None when nothing matches"
+        ),
+    )
+    participants_vs_prior_year: int | None = None
+    prior_as_of_date: str | None = Field(None, description="The day last year is counted at; None at its final")
+    prior_names: list[str] | None = Field(None, description="Last year's sessions beside this row")
+    two_year_prior_count: int | None = None
+    two_year_names: list[str] | None = None
+    price: float | None = Field(None, description="Per person; None when none is entered or the row's sessions differ")
+    infant_price: float | None = None
+    budget_revenue: float | None = None
+    actual_revenue: float | None = Field(
+        None,
+        description=(
+            "enrolled * price, infants at theirs, with or without a goal (unlike summer's). None when a fee it needs is "
+            "not entered. A total adds up the rows that have one"
+        ),
+    )
+    goal_revenue: float | None = Field(
+        None, description="On a total: the actual revenue of the programs with a budget, which `revenue_delta` compares"
+    )
+    revenue_delta: float | None = None
+    revenue_pct: float | None = None
+
+
+class ProgramNotOffered(BaseModel):
+    name: str
+    prior: int
+
+
+class ProgramsNotOffered(BaseModel):
+    """The earlier programs that no row this year continues, so the rows add up to the total."""
+
+    prior_year_count: int | None = None
+    prior_parts: list[ProgramNotOffered] | None = None
+    two_year_prior_count: int | None = None
+    two_year_parts: list[ProgramNotOffered] | None = None
+
+
+class ForecastProgramSection(BaseModel):
+    rows: list[ProgramForecast]
+    not_offered: ProgramsNotOffered | None = None
+    total: ProgramForecast
+
+
+class ForecastProgramsResponse(BaseModel):
+    """Forecast's Weekend and Bay Area sections. None of it is in a summer number."""
+
+    year: int
+    weekend: ForecastProgramSection
+    bay_area: ForecastProgramSection
+    all_programs: ProgramForecast = Field(description="Summer's grand total and the two sections', in a row of its own")
+    as_of_date: str | None = Field(None, description="A past read: the day whose end this season is counted at")
+    prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
+        None, description="Why no program is compared: the season's registration dates could not be read or are not set"
+    )

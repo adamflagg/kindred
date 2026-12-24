@@ -75,6 +75,7 @@ was first seen incomplete, or the registration form's); see "Applicants" in `met
 |--------|--------------|---------------|-------------|--------------|----------|
 | Enrolled (2) | Yes | Yes | `effective_date`, repaired | `enrollment_date`, or the first charge if earlier | N/A |
 | Cancelled (32), Withdrawn (256) | Yes | Until the day they left | `effective_date`, repaired | The first charge, else `effective_date` | `enrollment_date` |
+| None (1), after `incomplete` with nothing between | No, unless `effective_date` moved to the day it was cleared (seasons synced live) | No | `effective_date`, repaired | N/A | N/A |
 | None (1), Applied (4), Waitlisted (8), Left early (16), Dismissed (64) | Yes | No | `effective_date`, repaired | N/A | N/A |
 | Incomplete (512) | No, never sent in | No | N/A | N/A | N/A |
 

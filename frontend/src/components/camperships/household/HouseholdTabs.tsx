@@ -25,8 +25,10 @@ import {
 } from './HouseholdSections'
 import { HH_CARD } from '../../../kit/kitStyles'
 import { grantsTabMeta, incomeTabMeta, openFlagCount } from './incomeModel'
+import { FIRST_PAST_SEASON } from './pastSeasonsModel'
+import { PastSeasonsDownload, PastSeasonsPanel } from './PastSeasonsPanel'
 
-type TabKey = 'income' | 'grants' | 'links' | 'history'
+type TabKey = 'income' | 'grants' | 'links' | 'past' | 'history'
 
 const INCOME_HASH = '#income'
 // CS-30: the grant-before-offer hold's "Place on a Camper ↓" lands on the Grants tab, where that button is.
@@ -52,7 +54,7 @@ function defaultTab(page: ApiAidHouseholdPage, hash: string): TabKey | null {
 }
 
 /**
- * The lower card: Income · Grants and postings · Linked households · History, one open at a time
+ * The lower card: Income · Grants and postings · Linked households · Past seasons · History, one open at a time
  * (owner pick 10-04: income (e) "Tabs + exceptions"; N8–N10, O4, O9).
  *
  * ⚠ The open tab is component state, keyed by household, not a URL param, which CLAUDE.md asks of
@@ -91,7 +93,7 @@ function Tabs({
 }) {
   // Frozen at the family's first render: a correction that resolves the flag does not shut the
   // panel under the hand that made it.
-  const [open, setOpen] = useState<TabKey | null>(() => defaultTab(page, hash))
+  const [picked, setOpen] = useState<TabKey | null>(() => defaultTab(page, hash))
   const card = useRef<HTMLElement>(null)
 
   // A hash that turns to #income after load (a router navigation to this same page) opens Income;
@@ -164,12 +166,24 @@ function Tabs({
           },
         ]
       : []),
+    // The first season kept has none before it (#3526).
+    ...(page.year > FIRST_PAST_SEASON
+      ? [
+          {
+            key: 'past' as const,
+            label: 'Past seasons',
+            meta: <span className={PAGE_TAB_PART.foldMeta}>since {String(FIRST_PAST_SEASON)}</span>,
+          },
+        ]
+      : []),
     {
       key: 'history',
       label: 'History',
       meta: <span className={PAGE_TAB_PART.foldMeta}>{historyMeta(lines)}</span>,
     },
   ]
+  // A tab this season does not have is shut: the page can turn to another season with it open.
+  const open = tabs.some((t) => t.key === picked) ? picked : null
 
   return (
     <section id="income" ref={card} className={HH_CARD}>
@@ -192,6 +206,11 @@ function Tabs({
               label="Download Postings"
               onDownload={() => download(postingsCsv(page), householdCsvName(page, 'postings'))}
             />
+          </span>
+        )}
+        {open === 'past' && (
+          <span className="ml-auto self-center pr-1.5">
+            <PastSeasonsDownload page={page} programNames={programNames} />
           </span>
         )}
         {open === 'history' && lines.length > 0 && (
@@ -218,6 +237,9 @@ function Tabs({
             <GrantsPostingsPanel page={page} programNames={programNames} grantForms={grantForms} />
           )}
           {open === 'links' && <LinksPanel page={page} />}
+          {open === 'past' && (
+            <PastSeasonsPanel householdCmId={page.household_cm_id} programNames={programNames} />
+          )}
           {open === 'history' && <HistoryPanel page={page} />}
         </div>
       )}

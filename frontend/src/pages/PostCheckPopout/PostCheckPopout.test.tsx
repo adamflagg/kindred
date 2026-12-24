@@ -156,6 +156,14 @@ vi.mock('../../hooks/useSeasonIndex', () => ({
   useSeasonIndex: () => ({ index: seasons.index, error: null, retry: vi.fn() }),
 }))
 
+const { pdfProps } = vi.hoisted(() => ({ pdfProps: vi.fn() }))
+vi.mock('../../components/PdfExport/LazyPdfExportButton', () => ({
+  LazyPdfExportButton: (props: unknown) => {
+    pdfProps(props)
+    return null
+  },
+}))
+
 const renderRoute = (path: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -184,6 +192,17 @@ describe('PostCheckPopout', () => {
     // App shell elements MUST NOT render
     expect(screen.queryByTestId('main-app-sidebar')).toBeNull()
     expect(screen.queryByTestId('main-app-header')).toBeNull()
+  })
+
+  it('exports a PDF named for the session, the season on screen and the plan in the address', async () => {
+    renderRoute('/session/2/post-check?scenario=abc')
+    await waitFor(() => expect(pdfProps).toHaveBeenCalled())
+    expect(pdfProps.mock.lastCall?.[0]).toMatchObject({
+      sessionCmId: 1000001,
+      sessionName: 'Session 2',
+      year: 2025,
+      scenarioId: 'abc',
+    })
   })
 
   it('shows "Session not found" when the session list loads but has no match', async () => {

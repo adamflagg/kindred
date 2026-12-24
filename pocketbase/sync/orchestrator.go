@@ -536,7 +536,7 @@ func currentSeasonYear(svc Service) (int, error) {
 //	daily / full / historical queue                 -> that batch's changed set, plus every
 //	                                                   exported table an hourly job writes
 //	                                                   (Orchestrator.exportFilter)
-//	weekly-global queue                             -> that batch's changed set
+//	Sunday's weekly-global queue                    -> nil: every tab, once a week
 //	standalone Run button, Run Phase -> Export      -> nil, meaning "export everything"
 //	unified run resolving to ONE service            -> nil, for the same reason: a batch of
 //	                                                   one is not a queue, so nothing ran
@@ -1568,12 +1568,13 @@ func (o *Orchestrator) batchChangedCollections(batchID string) map[string]bool {
 // nightly's attendees, persons and sessions jobs usually find nothing left to change. Filtered on
 // the nightly's changes alone, those tabs would never be rewritten.
 //
-// nil stays nil ("export everything"). The weekly globals run keeps its exact filter: it runs
-// none of the hourly jobs, and the nightly writes those tabs an hour later.
+// nil stays nil ("export everything"), and Sunday's run always gets it. A job a staff member runs
+// on its own saves its rows without exporting them, and the nightly then finds nothing left to
+// change, so without a full pass that tab stays stale for good.
 func (o *Orchestrator) exportFilter(origin runOrigin) map[string]bool {
 	changed := o.batchChangedCollections(origin.batchID)
 	if changed == nil || origin.trigger == triggerWeekly {
-		return changed
+		return nil
 	}
 	for _, col := range hourlyExportCollections() {
 		changed[col] = true
@@ -1671,7 +1672,7 @@ func (o *Orchestrator) anyJobRunningLocked() bool {
 // GetWeeklySyncJobs returns the list of services that run in the weekly sync: the five
 // PhaseGlobal rows (definition tables that rarely change and don't need daily updates) plus,
 // since Task 13, multi_workbook_export -- CadenceWeeklyGlobal means the Sunday-2am cron now
-// also exports the four global tables it just refreshed.
+// also exports, every tab of it (exportFilter).
 //
 // cadenceQueue, not jobsWithCadence directly, so this shares available()'s Gate filtering with
 // every other derived queue. That was a no-op for the five PhaseGlobal rows (none carries a
@@ -2718,10 +2719,19 @@ func (o *Orchestrator) ensurePrimaryClient() {
 // google.WritesAllowed): the prior season's workbook stays current through the winter
 // programs (spec §5).
 //
+// Both exports write every tab, changed or not: the primary's through exportFilter, the prior
+// season's because it is a batch of one. The run holds a queue slot throughout, because
+// weeklySyncRunning drops between the two and a staff press must not start in that gap.
+//
 //nolint:dupl // Similar pattern to RunCustomValuesSync, intentional for sync orchestration
 func (o *Orchestrator) RunWeeklySync(ctx context.Context) error {
+	release, err := o.claimRunSlot(ctx, "the weekly run")
+	if err != nil {
+		return err
+	}
+	defer release()
 	o.ensurePrimaryClient()
-	err := o.runWeeklyJobs(ctx, GetWeeklySyncJobs())
+	err = o.runWeeklyJobs(ctx, GetWeeklySyncJobs())
 	o.runPriorSeasons(ctx, secondarySeasonQueue(CadenceWeeklyGlobal), triggerWeekly)
 	return err
 }

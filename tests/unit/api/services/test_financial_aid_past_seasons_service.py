@@ -500,6 +500,14 @@ async def test_an_all_gender_cabin_is_its_sessions_own_length_story() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_session_carries_its_type_so_the_screen_can_shorten_its_name() -> None:
+    rows = FamilyRows([*here(2025), RegistrationRow(2026, PILAR, AG2)])
+    got = await read(FakeReads([posting(2025, 900)], PILAR_ALWAYS, rows), AIDED_2027)
+    assert season_of(got, 2025).campers[0].sessions[0].session_type == "main"
+    assert season_of(got, 2026).campers[0].sessions[0].session_type == "ag"
+
+
+@pytest.mark.asyncio
 async def test_a_session_the_family_did_not_go_to_before_has_no_length_note() -> None:
     rows = FamilyRows([*here(2026, session_cm_id=TASTE), *here(2027)])
     got = await read(FakeReads(people_=PILAR_ALWAYS, rows=rows), AIDED_2027)
@@ -517,6 +525,16 @@ async def test_a_new_and_a_missing_camper_are_named_against_the_last_season_here
     assert left is not None
     assert (left.year, left.count, left.added, left.gone) == (2025, 2, [], ["Pilar"])
     assert season_of(got, 2023).campers_before is None
+
+
+@pytest.mark.asyncio
+async def test_a_camper_who_skipped_a_season_is_back_not_new() -> None:
+    people = [*PILAR_ALWAYS, *(person(y, JASPER) for y in range(2022, 2028))]
+    rows = FamilyRows([*here(2023, 2025, 2026), *here(2023, 2026, cm_id=JASPER)])
+    got = await read(FakeReads([posting(2023, 900)], people, rows))
+    returned = season_of(got, 2026).campers_before
+    assert returned is not None
+    assert (returned.year, returned.added, returned.back, returned.gone) == (2025, [], ["Jasper"], [])
 
 
 # --- seasons with rounds -----------------------------------------------------------------------------

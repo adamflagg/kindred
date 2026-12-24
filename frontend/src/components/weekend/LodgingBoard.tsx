@@ -61,6 +61,7 @@ import { setBoardMorphHint } from './boardMorph'
 import { BoardMorphBoundary } from './BoardMorphBoundary'
 import { indexUnitsByCode } from './unitLevel'
 import { createBoardCollisionDetection } from './boardCollision'
+import { cabinOnBoard } from './cabinMates'
 import {
   mergeDragUnit,
   resolveDrop,
@@ -324,7 +325,7 @@ export function LodgingBoard({
 
   /*
    * kindred#2759 follow-up, ADULT WEEKENDS ONLY. A write-in linked to a
-   * Jotform filing opens its own bare-bones panel. Held as the row's address
+   * Jotform filing opens its own panel. Held as the row's address
    * (unit + occupant name) rather than a snapshot, so a roster refetch
    * updates it and a write-in that leaves the board closes it. One side panel
    * at a time: opening either closes the other.
@@ -341,7 +342,11 @@ export function LodgingBoard({
           entry.occupant.name === writeInPanel.name &&
           entry.bunkingRequest !== undefined
         ) {
-          return { name: entry.occupant.name, request: entry.bunkingRequest }
+          return {
+            name: entry.occupant.name,
+            cabin: cabinOnBoard([entry.source.unitCode], entry.source.unitName, units),
+            request: entry.bunkingRequest,
+          }
         }
       }
     }
@@ -1022,7 +1027,7 @@ export function LodgingBoard({
         <FloatingUnplacedBadge
           parties={board.unplaced}
           onOpenParty={openParty}
-          isPanelOpen={panelParty !== null}
+          isPanelOpen={panelParty !== null || panelWriteIn !== null}
           canPlace={canPlace}
           sessionType={sessionType}
           maleOnly={maleOnly}
@@ -1049,6 +1054,7 @@ export function LodgingBoard({
         {panelWriteIn !== null && (
           <WriteInDetailsPanel
             name={panelWriteIn.name}
+            cabin={panelWriteIn.cabin}
             request={panelWriteIn.request}
             requestClose={writeInClosing}
             onClose={() => {

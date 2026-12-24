@@ -81,9 +81,9 @@ TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun`.
 hardcoded `RunSyncWithOptions` epilogue that used to run it after a unified run's service loop
 is deleted. A full or historical run now produces a `sync_runs` row, a status transition, and a
 completion toast for the export, same as any other job; the daily cron's changed-collections
-skip now applies to the export at every trigger, not only the daily one; and the Sunday-2am
-global cron (`CadenceWeeklyGlobal`) now exports the four global tables it just refreshed, which
-nothing did before.
+skip now applies to every full or historical run's export, not only the daily one; and the
+Sunday-2am global cron (`CadenceWeeklyGlobal`) now exports too, every tab, the four global tables it
+just refreshed included, which nothing did before.
 
 **Four exported tables, five global jobs — both numbers are right.** `GetReadableGlobalExports()`
 returns four `ExportConfig`s (`person_tag_defs`, `custom_field_defs`, `financial_categories`,
@@ -195,7 +195,7 @@ For jobs with other custom parameters (session, etc.), similar pattern applies.
 
 **Export skip optimization**: When a sync job has no changes (Created=0, Updated=0, Deleted=0, Errors=0), its corresponding sheet export is skipped. The `SyncJobToCollections` map links sync job names to their PocketBase collections so the export system knows which sheets can be skipped.
 
-Two exceptions rewrite a tab whose own job changed nothing. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
+Three exceptions rewrite a tab whose own job changed nothing. Sunday's 02:00 run writes every tab of both synced seasons and of the globals workbook: a job a staff member runs on its own saves its rows without exporting them, the nightly then finds nothing left to change, and this is what brings that tab up to date within a week. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
 
 **Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next nightly run deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`).
 
@@ -395,7 +395,7 @@ global job, so an N−1 failure never costs the primary.
 | ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | Hourly, `0 * * * *` (not 03:00 or 04:00)   | `sessions`, `attendees`, `persons`, `bunk_assignments` | the same four                                                               |
 | Daily, `0 3 * * *`                         | every daily job                                        | every daily job except `financial_transactions`, `aid_postings` and globals |
-| Sunday 02:00, `0 2 * * 0`                  | the global tables + workbook export                    | `multi_workbook_export` only (when `google.WritesAllowed`)                  |
+| Sunday 02:00, `0 2 * * 0`                  | the global tables + export of every tab                | `multi_workbook_export` only, every tab (when `google.WritesAllowed`)       |
 | Sunday 04:00, `0 4 * * 0`                  | full person/household custom values                    | none: the scoped daily `*_family_camp` passes keep N−1 current              |
 
 **The hourly run** (`RunHourlySync`, epic #3207 PR 5) keeps enrollments, people and sessions as fresh

@@ -3,18 +3,21 @@
 Owner, 2026-12-22: "applicants, period". Everyone who sent an application in counts, whatever happened next. The
 day is the day the family signed up, not the day the office got to it: CampMinder's ``effective_date`` has no time,
 and in some seasons a bulk approval overwrote it with a later day. Nor is it the day they started the form (owner,
-2026-12-23): an application counts from when it was sent in.
+2026-12-23): an application counts from when it was sent in. A form that never was, and was then cleared in CampMinder,
+is nobody's: "if people are not actually applied, they aren't applicants" (owner, 2026-12-23).
 """
 
 from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from api.services.camp_calendar import CAMP_TZ
+from api.services.camp_calendar import CAMP_TZ, pacific_day
 from api.services.reconstruction import parse_date_only, registered_day
 
-# Started and never sent in: the only status that is not an application.
+# Started and not sent in: the only status that is never an application.
 _INCOMPLETE = 512
+# Cleared in CampMinder. An application, unless the form was cleared without ever being sent in.
+_NONE = 1
 
 # A form answer belongs to an application dated up to this many days later. One saved further away (a month ahead,
 # or corrected in the spring) says nothing about the day the family signed up.
@@ -23,8 +26,28 @@ _FORM_LOOKBACK = timedelta(days=4)
 _SYNC_EVERY = timedelta(hours=1)
 
 
-def is_applicant(record: Any) -> bool:
+def is_applicant(record: Any, *, form_cleared: bool = False) -> bool:
+    """Whether this form was ever sent in.
+
+    ``form_cleared``: the sync saw it go from unfinished straight to none (``fetch_cleared_forms``). The sync is hourly,
+    so one sent in and cleared between two runs looks the same; CampMinder's own date tells them apart.
+    """
+    if form_cleared and record.status_id == _NONE:
+        return _dated_when_cleared(record)
     return bool(record.status_id != _INCOMPLETE)
+
+
+def _dated_when_cleared(record: Any) -> bool:
+    """Whether CampMinder moved this cleared form's date to the day it was cleared, as it does when a form is sent in.
+
+    A form cleared the day it was started carries that day anyway, so there the date says nothing.
+    """
+    dated = parse_date_only(getattr(record, "effective_date", "") or "")
+    started = _moment(getattr(record, "created", None))
+    if not dated or started is None:
+        return False
+    day = date.fromisoformat(dated)
+    return day == pacific_day(getattr(record, "enrollment_date", None)) and day > (started - _SYNC_EVERY).date()
 
 
 def midnight(day: date) -> datetime:
@@ -85,8 +108,8 @@ def applied_on(
     """The day this application was sent in: the time on file, else the date CampMinder has for it.
 
     CampMinder's date is not asked once the sync saw the application go in (``sent_in``): some rows keep the day the
-    form was started. Never later than ``first_charge``, when the session's fee posted: a camper is charged once they have a spot. The
-    2020-21 bulk cancellations wrote their own day over the application date, months after the charge.
+    form was started. Never later than ``first_charge``, when the session's fee posted: a camper is charged once they
+    have a spot. The 2020-21 bulk cancellations wrote their own day over the application date, months after the charge.
     """
     moments = (signed_up_at(record, live=live, form_times=form_times, sent_in=sent_in), _moment(first_charge))
     dated = None if live and _moment(sent_in) else registered_day(record)

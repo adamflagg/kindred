@@ -1798,6 +1798,9 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       c('admin/SheetsTab.tsx'),
       c('admin/SyncTab.tsx'),
       s('layouts/AppLayout.tsx'),
+      // The Check Bunking PDF prints 12-hour times (owner, 2026-12-23).
+      c('PdfExport/BunkPlanReport.tsx'),
+      c('PdfExport/cabinRosters.ts'),
     ],
     note: 'en-US "Jul 4, 4:05 PM" (formatTimestamp swaps in " at ")',
   },

@@ -1,7 +1,7 @@
 /**
  * A side panel about one person or family: `SlideOverFrame` around a head and a foot that stay put and
- * the sections that scroll between them, closing the way `useSlideInClose` says. Both weekend panels are
- * this (`weekend/GuestDetailsPanel`, `weekend/FamilyDetailsPanel`).
+ * the sections that scroll between them, closing the way `useSlideInClose` says. The weekend panels are
+ * this (`GuestDetailsPanel`, `FamilyDetailsPanel` and `WriteInDetailsPanel`, in `components/weekend/`).
  *
  * It updates in place when the subject changes: a close in progress is dropped and the sections start
  * from the top again.

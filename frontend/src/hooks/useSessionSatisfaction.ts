@@ -7,6 +7,22 @@ import type { SatisfactionResponse } from '../types/satisfaction'
 import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 
+/** One read of `/api/satisfaction`, for a caller that names its own scenario (the cabin rosters in the PDF). */
+export async function fetchSessionSatisfaction(
+  fetchWithAuth: (url: string) => Promise<Response>,
+  sessionCmId: number,
+  year: number,
+  scenarioId: string | null | undefined
+): Promise<SatisfactionResponse> {
+  const params = new URLSearchParams({ session: String(sessionCmId), year: String(year) })
+  if (scenarioId) params.set('scenario', scenarioId)
+  const response = await fetchWithAuth(`/api/satisfaction?${params}`)
+  if (!response.ok) {
+    throw new ApiError(`/api/satisfaction failed: ${response.status}`, response.status)
+  }
+  return (await response.json()) as SatisfactionResponse
+}
+
 /**
  * `/api/satisfaction` for one session: the single source of truth for "is
  * request X satisfied?". Keyed by session, year and the active scenario.
@@ -35,18 +51,7 @@ export function useSessionSatisfaction(
 
   return useQuery<SatisfactionResponse>({
     queryKey: queryKeys.satisfaction(sessionCmId, currentYear, scenarioId),
-    queryFn: async () => {
-      const params = new URLSearchParams({
-        session: String(sessionCmId),
-        year: String(currentYear),
-      })
-      if (scenarioId) params.set('scenario', scenarioId)
-      const response = await fetchWithAuth(`/api/satisfaction?${params}`)
-      if (!response.ok) {
-        throw new ApiError(`/api/satisfaction failed: ${response.status}`, response.status)
-      }
-      return (await response.json()) as SatisfactionResponse
-    },
+    queryFn: () => fetchSessionSatisfaction(fetchWithAuth, sessionCmId, currentYear, scenarioId),
     staleTime: 30 * 1000, // matches social-graph staleness
     gcTime: 10 * 60 * 1000,
     enabled: enabled && !!user && !isAuthLoading && sessionCmId > 0,

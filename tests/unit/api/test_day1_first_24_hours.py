@@ -22,10 +22,15 @@ OPENS = "2025-11-12"  # a Wednesday, in PST: midnight is 08:00 UTC and 9am is 17
 IMPORTED = "2026-02-05 19:45:18.389Z"  # an older season's rows all arrived long after it opened
 
 
-def _camper(pid: int, applied: str, *, created: str = IMPORTED, status_id: int = 2) -> Any:
+def _camper(pid: int, applied: str, *, created: str = IMPORTED, status_id: int = 2, posted: str = "") -> Any:
     session = SimpleNamespace(cm_id=S1, session_type="main")
     return SimpleNamespace(
-        person_id=pid, status_id=status_id, effective_date=applied, created=created, expand={"session": session}
+        person_id=pid,
+        status_id=status_id,
+        effective_date=applied,
+        enrollment_date=posted,
+        created=created,
+        expand={"session": session},
     )
 
 
@@ -33,6 +38,7 @@ def _service(
     campers: list[Any],
     forms: dict[int, list[str]] | None = None,
     sent_in: dict[tuple[int, int], str] | None = None,
+    cleared: set[tuple[int, int]] | None = None,
     **dates: str,
 ) -> Day1Service:
     repo = AsyncMock()
@@ -50,6 +56,7 @@ def _service(
     repo.fetch_attendees_with_dates.return_value = campers
     repo.fetch_application_times.return_value = forms or {}
     repo.fetch_sent_in_times.return_value = sent_in or {}
+    repo.fetch_cleared_forms.return_value = cleared or set()
     return Day1Service(repo)
 
 
@@ -161,6 +168,19 @@ async def test_a_form_started_in_the_24_hours_counts_only_if_it_was_sent_in_by_t
 async def test_a_form_started_before_the_opening_and_sent_in_during_the_24_hours_counts() -> None:
     campers = [_camper(9, "2025-10-16", created=LIVE_BEFORE), _camper(1, "2025-11-01", created="2025-11-01 18:00:03Z")]
     assert await _count(_service(campers, sent_in={(1, S1): "2025-11-12 20:00:03.000Z"})) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("form_for", "counted"), [(S1, False), (2002, True)])
+async def test_a_form_started_and_cleared_in_the_24_hours_without_being_sent_in_is_nobody(
+    form_for: int, counted: bool
+) -> None:
+    """Owner, 2026-12-23. One cleared for another session says nothing about this one."""
+    started, seen_cleared = "2025-11-12 18:00:03.000Z", "2025-11-12 22:00:03.000Z"
+    form = _camper(1, OPENS, created=started, status_id=1, posted="2025-11-12 21:40:00.000Z")
+    campers = [_camper(9, "2025-10-16", created=LIVE_BEFORE), form]
+    service = _service(campers, sent_in={(1, S1): seen_cleared}, cleared={(1, form_for)})
+    assert await _count(service) == int(counted)
 
 
 @pytest.mark.asyncio
