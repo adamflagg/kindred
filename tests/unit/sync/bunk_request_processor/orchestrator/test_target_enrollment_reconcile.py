@@ -560,7 +560,7 @@ class TestKeepApartAcrossSessions:
     @pytest.mark.parametrize(
         "sessions", [{"enrolled": {OTHER_SESSION}}, {"waitlisted": {OTHER_SESSION}}], ids=["enrolled", "waitlisted"]
     )
-    def test_a_met_keep_apart_is_left_alone(self, sessions: dict[str, set[int]]) -> None:
+    def test_a_met_keep_apart_is_left_alone(self, sessions: dict[str, Any]) -> None:
         assert _verdict("not_bunk_with", "resolved", "cross_session_satisfied", **sessions) is None
 
     def test_the_reason_follows_the_camper(self) -> None:
@@ -630,7 +630,7 @@ class TestKeepApartAcrossSessions:
     @pytest.mark.parametrize(
         "sessions", [{"enrolled": {OTHER_SESSION}}, {"waitlisted": {SESSION}}], ids=["elsewhere", "waitlisted"]
     )
-    def test_a_decline_staff_may_have_made_stays(self, sessions: dict[str, set[int]]) -> None:
+    def test_a_decline_staff_may_have_made_stays(self, sessions: dict[str, Any]) -> None:
         """Reject keeps the reason that was there, so on a request the sweep had declined it leaves no trace but
         staff_touched."""
         assert _verdict("not_bunk_with", "declined", "session_mismatch", staff_touched=True, **sessions) is None

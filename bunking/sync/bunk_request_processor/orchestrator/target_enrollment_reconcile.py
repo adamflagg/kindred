@@ -39,6 +39,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
 
@@ -350,7 +351,7 @@ def _decline_hold_reason(pb_client: Any, year: int) -> str:
                     return f"the latest attendee sync {what}"
             # A closed season's sync retires a row instead of deleting it, which its run counts as an update.
             retired = pb_client.collection("attendees").get_list(
-                1, 1, query_params={"filter": f'year = {year} && retired_at >= "{run.started}"'}
+                1, 1, query_params={"filter": f'year = {year} && retired_at >= "{pb_escape(run.started)}"'}
             )
             if retired.total_items:
                 return "the latest attendee sync retired rows"
