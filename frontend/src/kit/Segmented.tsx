@@ -9,6 +9,7 @@ import {
   KIT_SEG_ICON,
   KIT_SEG_OFF,
   KIT_SEG_ON,
+  KIT_SEG_PHONE,
   KIT_SEG_WELL,
   KIT_SEG_WELL_WRAP,
 } from './tokens'
@@ -92,7 +93,7 @@ export function Segmented<V extends string>({
   readonly wrap?: boolean
   readonly className?: string
 }) {
-  const well = wrap ? KIT_SEG_WELL_WRAP : KIT_SEG_WELL
+  const well = wrap ? KIT_SEG_WELL_WRAP : `${KIT_SEG_WELL} ${KIT_SEG_PHONE}`
   return (
     <div
       role="group"

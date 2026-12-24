@@ -208,7 +208,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **A switch that picks one thing is `Segmented`, in every module** (`kit/Segmented.tsx`, `KIT_SEG_*`; owner, 2026-12-23, #3800; summer, weekend, Manage and the debug pages included): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
   - `value` is null while nothing is picked. A click on the picked choice is reported too, so a page can let staff take the pick back (Users' groups, the Unplaced list's icons).
-  - `wrap` lets it take a second row: a narrow panel, or as many choices as the data has. A toolbar's own switch never wraps.
+  - `wrap` lets it take a second row: a narrow panel, or as many choices as the data has. A toolbar's own switch wraps only on a phone.
   - A choice may lead with an `icon` (`iconTone` is its colour until it is picked), be an icon and its count alone (`iconOnly`, always with a `title`), or be a bold name and its `details` (the receipt's versions).
   - In a flex column, give it a block of its own: the column would stretch it.
 - **A filter where several can be ticked is not a switch.** Requests' status and type pills and the weekend Roster tab's needs keep their own look.

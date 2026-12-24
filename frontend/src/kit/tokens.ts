@@ -265,6 +265,8 @@ export const KIT_SEG_WELL =
 /** The same well where its choices may not fit on one line: it grows a row instead of overflowing. */
 export const KIT_SEG_WELL_WRAP =
   'border-border box-border inline-flex min-h-[26px] max-w-full flex-wrap gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** On a phone every button is 44px tall (index.css): the one-line well grows around them, and may wrap. */
+export const KIT_SEG_PHONE = 'max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap'
 export const KIT_SEG_BUTTON =
   'inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap'
 export const KIT_SEG_ON = 'bg-primary text-primary-foreground'

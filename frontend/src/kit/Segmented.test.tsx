@@ -150,6 +150,16 @@ describe('Segmented', () => {
       expect(well()).not.toHaveClass('flex-wrap')
     })
 
+    // index.css makes every button 44px tall on a phone: a strip held at 26px let them hang over the page.
+    it('grows around its taller buttons on a phone, and wraps before the edge of the screen', () => {
+      render(<Segmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} />)
+      expect(screen.getByRole('group', { name: 'Show' })).toHaveClass(
+        'max-sm:h-auto',
+        'max-sm:max-w-full',
+        'max-sm:flex-wrap'
+      )
+    })
+
     it('draws an icon before the label, in its own colour until the choice is picked', () => {
       const options = [
         { value: 'a', label: 'Popular', icon: Info, iconTone: 'text-pink-500' },
@@ -242,7 +252,7 @@ describe('Segmented', () => {
         />
       )
       expect(container.innerHTML).toBe(
-        '<div role="group" aria-label="Show" class="border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]"><button type="button" aria-pressed="true" class="inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap bg-primary text-primary-foreground ">All <span class="ml-[3px] tabular-nums opacity-75">3</span></button><button type="button" aria-pressed="false" class="inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground bg-transparent ">Other</button></div>'
+        '<div role="group" aria-label="Show" class="border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)] max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap"><button type="button" aria-pressed="true" class="inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap bg-primary text-primary-foreground ">All <span class="ml-[3px] tabular-nums opacity-75">3</span></button><button type="button" aria-pressed="false" class="inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground bg-transparent ">Other</button></div>'
       )
     })
   })
