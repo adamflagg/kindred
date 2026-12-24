@@ -99,6 +99,41 @@ describe('Set Match… on the request card', () => {
   })
 })
 
+describe('a request loaded from past records', () => {
+  const NOTE = 'Loaded from past records, read-only'
+
+  // The server refuses a cost and a match on any request with a loaded round (`_live`, `_reproduced_refusal`).
+  it.each(['reproduced', 'campminder_only'])(
+    'offers no Set Cost…, Clear or Set Match… (%s), and says why where they would be',
+    (lock_source) => {
+      renderCard(
+        [FUND],
+        gridRow({
+          rounds: [roundOut(1, 'posted', { lock_source }), roundOut(2, 'not_decided')],
+          cost_override: {
+            reason_code: 'other',
+            amount: 900,
+            note: 'n',
+            actor: 'a@example.com',
+            at: '2026-03-04 02:00:00.000Z',
+          },
+        })
+      )
+      for (const name of ['Set Cost…', 'Clear', 'Set Match…'])
+        expect(screen.queryByRole('button', { name })).toBeNull()
+      expect(screen.getByText(new RegExp(NOTE))).toBeInTheDocument()
+      // What the server still takes stays.
+      expect(screen.getByRole('button', { name: 'Payer Shares…' })).toBeInTheDocument()
+    }
+  )
+
+  it('says nothing on a request decided here', () => {
+    renderCard([FUND], gridRow({ rounds: [roundOut(1, 'posted')] }))
+    expect(screen.queryByText(new RegExp(NOTE))).toBeNull()
+    expect(screen.getByRole('button', { name: 'Set Cost…' })).toBeInTheDocument()
+  })
+})
+
 describe('Set Match… to remove a recorded match whose fund is no longer a match fund', () => {
   const recorded = (over: Parameters<typeof roundOut>[2] = {}) =>
     gridRow({

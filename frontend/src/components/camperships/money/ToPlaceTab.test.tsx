@@ -447,6 +447,22 @@ describe('Money › To place (§8.1)', () => {
       ).toBeInTheDocument()
     })
 
+    // The toolbar's status slot is 340px wide and cuts: the words need a line of their own, which wraps.
+    it('is readable in full: on its own line under the toolbar, not cut in the status slot', async () => {
+      reads = [TO_PLACE, without(CHEN_EXACT.transaction_cm_id)]
+      answers = [json({ detail: 'Someone else changed this; reload and try again' }, 409)]
+      renderTab()
+      const panel = await openLine(CHEN_LINE)
+      await userEvent.click(within(panel).getByRole('button', { name: 'Confirm' }))
+      const words = await screen.findByTestId('to-place-refusal')
+      expect(words).toHaveTextContent(
+        'Someone else changed this while you looked; nothing was written. The page has reloaded: check it and try again. (Someone else changed this; reload and try again)'
+      )
+      expect(words.className).not.toMatch(/truncate|nowrap/)
+      expect(toolbar()).not.toContainElement(words)
+      expect(toolbar()).not.toHaveTextContent('Someone else changed this')
+    })
+
     it('a refusal replaces a stale green line', async () => {
       answers = [
         json(PLACED),

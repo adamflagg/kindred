@@ -6,7 +6,7 @@ import type { AidView } from '../view/asOf'
 import { removeBlock } from '../intake/intakeModel'
 import { CancelForm } from './CancelForm'
 import { CardEditor, type CardEditorHandle } from './CardEditor'
-import { CARD_EDIT_LABEL, cardEdits, type CardEditKind } from './cardEdits'
+import { CARD_EDIT_LABEL, cardEdits, isLoadedRequest, type CardEditKind } from './cardEdits'
 import { usePrefetchCardPreviews } from './cardPreviews'
 import { caseworkOffers, recordedMatchFundKey } from './caseworkModel'
 import { DuplicateForm, HeadcountForm, KeepThisForm, SessionForm, ShareForm } from './CaseworkForms'
@@ -21,7 +21,7 @@ import { ReleasedHolds } from './HoldActions'
 import { PairKeepForm } from './PairKeepForm'
 import { staffNames } from './historyWords'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
-import { HH_DETAILS_BUTTON } from '../../../kit/kitStyles'
+import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import { OtherRequestLink } from './OtherRequestLink'
 import { ReasonForm } from './ReasonForm'
 import { RemoveAddedForm } from './RemoveAddedForm'
@@ -293,6 +293,10 @@ export function WorkingRequestCard({
         {awardTypeAction}
       </>
     )
+  // `caseworkOffers` offers neither on a loaded request: this says why, where they would be.
+  const loadedNote = isLoadedRequest(row) ? (
+    <span className={HH_NOTE}>· Loaded from past records, read-only</span>
+  ) : undefined
 
   const close = closeIfStill(open)
   // Like the casework forms: shown only while the pair still lets this card keep itself (or the other).
@@ -403,7 +407,7 @@ export function WorkingRequestCard({
       page={page}
       view={view}
       actions={actions}
-      costAction={costAndMatch}
+      costAction={loadedNote ?? costAndMatch}
       editor={editor}
       checklist={(line) => (
         <RoundChecklist

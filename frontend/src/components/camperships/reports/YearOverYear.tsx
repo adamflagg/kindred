@@ -70,7 +70,9 @@ export function YearOverYear({ view }: { view: AidView }) {
   })
 
   // The Round 1 deadline is the cutoff of this season's headline row while no date is typed.
-  const data = committee.data
+  // While a new date loads, the last date's tables stand in below, dimmed; the controls never read them.
+  const stale = committee.isPlaceholderData
+  const data = stale ? undefined : committee.data
   const onDeadline = requestSet.kind !== 'date'
   const deadline =
     data === undefined || !onDeadline
@@ -135,12 +137,12 @@ export function YearOverYear({ view }: { view: AidView }) {
             Through the R1 deadline
           </label>
           <ToolbarLabel text="Received through">
-            {/* No onEmpty: no date means the deadline here, and only the checkbox goes back to it. */}
             <DayInput
               title={onDeadline ? DATE_OFF : DATE_ON}
               value={typed ?? deadline ?? ''}
               disabled={onDeadline}
               onDay={(day) => setParam('through', day)}
+              onEmpty={() => setParam('through', null)}
             />
           </ToolbarLabel>
         </>
@@ -161,8 +163,12 @@ export function YearOverYear({ view }: { view: AidView }) {
         {(report) => {
           const csv = (table: string) => committeeCsvName(view, table, share, pools)
           return (
-            <div className="space-y-4">
+            <div
+              data-stale={stale ? '' : undefined}
+              className={`space-y-4 ${stale ? 'opacity-60' : ''}`}
+            >
               <ReportTable
+                waiting={stale}
                 heading={committeeHeading(report, 'Round 1 phases, year over year')}
                 description="how much went out by the deadline, after it, and in appeals"
                 columns={phaseColumns(share, numberOf, phaseLabels(report))}
@@ -189,6 +195,7 @@ export function YearOverYear({ view }: { view: AidView }) {
                 />
               ) : (
                 <ReportTable
+                  waiting={stale}
                   heading={committeeHeading(report, 'Applications and Round 1 ask at the cutoff')}
                   description={
                     pools === 'pool'
@@ -203,6 +210,7 @@ export function YearOverYear({ view }: { view: AidView }) {
                 />
               )}
               <ReportTable
+                waiting={stale}
                 fixed
                 heading={committeeHeading(report, 'Budget against actuals by pool')}
                 description={
@@ -214,6 +222,7 @@ export function YearOverYear({ view }: { view: AidView }) {
                 link={link}
               />
               <ReportTable
+                waiting={stale}
                 heading={committeeHeading(report, 'Appeals and % of ask in Round 1')}
                 description={
                   pools === 'pool'

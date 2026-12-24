@@ -782,7 +782,7 @@ export function addEffects(
       sym: 'hand',
       lead: '',
       rest: 'No aid form: a blank application is made',
-      then: '→ type income later on the household: Income, then Correct… on each answer',
+      then: '→ type income later on the household: Income, then “All … answers match”, then Correct… on each answer',
     })
   effects.push({
     sym: 'info',

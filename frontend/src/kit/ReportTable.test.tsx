@@ -761,6 +761,50 @@ describe('ReportTable', () => {
       rerender({ rows: ROWS.slice(1) })
       expect(result.current.copied).toBe(false)
     })
+
+    describe('while another choice’s rows stand in for the ones asked for (`waiting`)', () => {
+      const setup = () =>
+        renderHook(
+          ({ rows, waiting }: { rows: typeof ROWS; waiting: boolean }) =>
+            useReportExport({
+              heading: HEADING,
+              columns: COLUMNS,
+              rows,
+              csvFilename: 'x.csv',
+              link: '/l',
+              waiting,
+            }),
+          { initialProps: { rows: ROWS, waiting: true } }
+        )
+
+      it('holds a Download clicked then, and gives the rows that arrive, once', () => {
+        const { result, rerender } = setup()
+        act(() => result.current.download())
+        expect(downloadCsv).not.toHaveBeenCalled()
+        rerender({ rows: ROWS.slice(1), waiting: false })
+        expect(downloadCsv).toHaveBeenCalledTimes(1)
+        expect(downloadCsv.mock.calls[0]?.[0]).not.toContain('00010')
+        expect(downloadCsv.mock.calls[0]?.[0]).toContain('00012')
+        rerender({ rows: ROWS, waiting: true })
+        rerender({ rows: ROWS, waiting: false })
+        expect(downloadCsv).toHaveBeenCalledTimes(1)
+      })
+
+      it('holds a Copy the same way, and says ✓ Copied for the rows it copied', async () => {
+        const { result, rerender } = setup()
+        await act(async () => {
+          await result.current.copy()
+        })
+        expect(writeText).not.toHaveBeenCalled()
+        await act(async () => {
+          rerender({ rows: ROWS.slice(1), waiting: false })
+          await Promise.resolve()
+        })
+        expect(writeText).toHaveBeenCalledTimes(1)
+        expect(writeText.mock.calls[0]?.[0]).not.toContain('00010')
+        expect(result.current.copied).toBe(true)
+      })
+    })
   })
 
   describe('the ZIP codes screen extensions (approved final mock reports-zip.html)', () => {
