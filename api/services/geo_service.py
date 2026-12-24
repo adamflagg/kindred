@@ -132,34 +132,57 @@ def _get_source_badge(category: str, canonical_name: str) -> str:
     return badge_map.get(category, "")
 
 
-async def geocode_location(name: str, city: str, state: str) -> tuple[float, float] | None:
+def _is_us_state(state: str) -> bool:
+    return any(loc["state"] == state.upper() for loc in _load_static_location("city").values())
+
+
+def _is_in(hit: dict[str, Any], state: str, country: str) -> bool:
+    """Whether a Nominatim hit lies in this state and country (ISO codes; a state may also be spelled out).
+
+    A blank one isn't checked. A hit that doesn't say where it is fails.
+    """
+    address = hit.get("address", {})
+    region_code = address.get("ISO3166-2-lvl4", "").rpartition("-")[2]
+    in_state = state.lower() in ("", region_code.lower(), address.get("state", "").lower())
+    return in_state and country.lower() in ("", address.get("country_code"))
+
+
+async def geocode_location(name: str, city: str, state: str, country: str = "") -> tuple[float, float] | None:
     """Geocode a location using Nominatim (OpenStreetMap).
 
+    The first hit inside the state and country wins. Any other is refused: "Cambridge" alone is in England.
+
     Args:
-        name: The place name (school, congregation, etc.)
+        name: The school's or congregation's name. Empty when the place is the town itself.
         city: City name
         state: State abbreviation
+        country: Two-letter country code. Empty means the US when the state is one of its states.
 
     Returns:
         (lat, lng) tuple if successful, None otherwise.
     """
-    query = f"{name} {city} {state}".strip()
+    if not country and _is_us_state(state):
+        country = "US"
+    if not state and country in ("", "US"):
+        return None  # no answer could be checked
+
+    if name:
+        place = {"q": " ".join(part for part in (name, city, state) if part)}
+    else:
+        # Not as free text: "Alameda CA" finds the county's centre, 20 miles from the town.
+        place = {key: value for key, value in (("city", city), ("state", state), ("country", country)) if value}
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(
                 "https://nominatim.openstreetmap.org/search",
-                params={"q": query, "format": "json", "limit": 1},
+                params={**place, "format": "json", "addressdetails": 1, "limit": 5},
                 headers={"User-Agent": "Kindred/1.0"},
                 timeout=10.0,
             )
-            results = response.json()
-            if results:
-                lat = float(results[0]["lat"])
-                lng = float(results[0]["lon"])
-                return (lat, lng)
-            return None
+            hit = next((h for h in response.json() if _is_in(h, state, country)), None)
+            return (float(hit["lat"]), float(hit["lon"])) if hit else None
     except Exception:
-        logger.warning("Geocoding failed for %s", query, exc_info=True)
+        logger.warning("Geocoding failed for %s", place, exc_info=True)
         return None
 
 
@@ -178,6 +201,16 @@ def _saved_coords(record: Any) -> tuple[float, float] | None:
     if lat is None or lng is None or (lat == 0 and lng == 0):
         return None
     return lat, lng
+
+
+def _approved(overrides: list[Any]) -> dict[str, Any]:
+    """The rows of the names staff approved or created, by name. `overrides` are oldest save first.
+
+    A name merged away or rejected since is not among them. An alias names its target only to point at it, so it
+    decides nothing about that name.
+    """
+    newest = {ov.canonical_name: ov for ov in overrides if ov.override_type != "alias"}
+    return {name: ov for name, ov in newest.items() if ov.override_type == "canonical"}
 
 
 def _override_to_response(record: Any) -> OverrideResponse:
@@ -490,9 +523,8 @@ class GeoService:
         override_coord_names = {ov.canonical_name for ov in overrides if _saved_coords(ov)}
 
         # Names staff approved or created. One without coordinates lacks a spot, not a decision,
-        # so it belongs with the listed names. An alias names its target only to point at it.
-        newest_decision = {ov.canonical_name: ov.override_type for ov in overrides if ov.override_type != "alias"}
-        approved_names = {name for name, decision in newest_decision.items() if decision == "canonical"}
+        # so it belongs with the listed names.
+        approved_names = _approved(overrides).keys()
 
         # Group mappings by normalized_value
         groups: dict[str, dict[str, Any]] = {}
@@ -821,7 +853,8 @@ class GeoService:
 
         # Attempt geocoding for canonical overrides with city+state
         if data.override_type == "canonical" and data.city and data.state:
-            coords = await geocode_location(data.canonical_name, data.city, data.state)
+            name = "" if data.category == "city" else data.canonical_name
+            coords = await geocode_location(name, data.city, data.state)
             if coords:
                 body["lat"] = coords[0]
                 body["lng"] = coords[1]
@@ -999,7 +1032,7 @@ class GeoService:
         return len(locations) > 1
 
     async def batch_resolve_coords(self, category: str, year: int) -> dict[str, Any]:
-        """Batch auto-resolve coordinates for unambiguous canonical entries."""
+        """Look up every place in use that has no coordinates: a listed name, or one staff approved."""
         static_coords = _load_static_coords(category)
         static_lookup = _load_static_lookup(category)
         static_location = _load_static_location(category)
@@ -1018,10 +1051,11 @@ class GeoService:
         mappings: list[Any] = mappings_raw
         overrides: list[Any] = overrides_raw
 
-        canonical_names = {
-            m.normalized_value for m in mappings if m.normalized_value and m.normalized_value in canonical_values
-        }
-        missing_coords = [name for name in canonical_names if name not in static_coords]
+        approved = _approved(overrides)
+        names_in_use = {m.normalized_value for m in mappings}
+        missing_coords = [
+            name for name in names_in_use & (canonical_values | approved.keys()) if name not in static_coords
+        ]
 
         checked_names = {o.canonical_name for o in overrides if o.nominatim_status}
         coord_override_names = {o.canonical_name for o in overrides if _saved_coords(o)}
@@ -1051,10 +1085,18 @@ class GeoService:
                 continue
 
             location = static_location.get(name, {})
-            city = location.get("city", "")
-            state = location.get("state", "")
+            row = approved.get(name)
+            city = location.get("city") or (row.city if row else "")
+            state = location.get("state") or (row.state if row else "")
+            country = (getattr(row, "address_country", "") or "") if row else ""
 
-            coords = await geocode_location(name, city, state)
+            if category == "city":
+                # The name is the town: "City, ST". The state in it is the one it's filed under.
+                city, _, suffix = name.partition(", ")
+                state = suffix or state
+                coords = await geocode_location("", city, state, country)
+            else:
+                coords = await geocode_location(name, city, state, country)
 
             if coords:
                 lat, lng = coords
