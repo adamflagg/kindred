@@ -148,7 +148,7 @@ export function SessionAttributionRow({
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-foreground font-mono text-sm font-semibold">{item.rawValue}</p>
               {item.isStale && (
-                <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                <Chip shape="pill" tone="stone">
                   outdated
                 </Chip>
               )}
@@ -206,10 +206,7 @@ export function SessionAttributionRow({
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">{candidate.short}</p>
                   {candidate.isSuggested && (
-                    <Chip
-                      shape="full-2x0.5-xs-m"
-                      tone="violet-100.violet-800.d-violet-950_40.violet-300"
-                    >
+                    <Chip shape="pill" tone="purple">
                       best guess
                     </Chip>
                   )}
@@ -257,7 +254,7 @@ export function SessionAttributionRow({
            * candidates, and re-opens the row (see that hook's own doc comment).
            * This button exists so the option reads as offered, not missing.
            */}
-          <ChipButton shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+          <ChipButton shape="pill" tone="stone">
             I don&rsquo;t know yet
           </ChipButton>
         </div>

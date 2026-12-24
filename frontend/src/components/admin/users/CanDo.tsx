@@ -59,29 +59,17 @@ export function CanDoItem({ short, screens, via, state = null }: CanDoItemProps)
       <span className="min-w-0">
         <span className={`font-semibold ${lost ? 'line-through' : ''}`}>{short}</span>
         {state === 'gain' && (
-          <Chip
-            shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-            tone="emerald-600_15.emerald-700.d-nobg.emerald-400"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="ok" className="ml-1.5">
             new
           </Chip>
         )}
         {lost && (
-          <Chip
-            shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-            tone="rose-100.rose-700.d-rose-900_30.rose-300"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="red" className="ml-1.5">
             removed
           </Chip>
         )}
         {screens.length === 0 && (
-          <Chip
-            shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-            tone="rose-100.rose-700.d-rose-900_30.rose-300"
-            className="ml-1.5"
-          >
+          <Chip shape="pill" tone="red" className="ml-1.5">
             not checked anywhere
           </Chip>
         )}

@@ -157,7 +157,7 @@
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
     "kit/Checkbox.tsx": 5,
-    "kit/chipLooks.ts": 104,
+    "kit/chipLooks.ts": 13,
     "kit/ConfirmPopover.tsx": 2,
     "kit/DialogFrame.tsx": 10,
     "kit/Disclosure.tsx": 10,
@@ -387,7 +387,7 @@
   "provisional": {
     "kit/registry/charts.tsx#chart": 22,
     "kit/registry/charts.tsx#legend": 20,
-    "kit/registry/chips.tsx#chip": 116,
+    "kit/registry/chips.tsx#chip": 5,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/covered-sweep.tsx#button": 260,

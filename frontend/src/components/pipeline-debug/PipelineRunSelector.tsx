@@ -98,31 +98,19 @@ export function PipelineRunSelector({
               className="flex items-center gap-2"
               title="Per-trace counts (one per original request). Table below shows per-intent rows — a single trace may produce multiple intents."
             >
-              <Chip
-                shape="md-2x0.5-xs-sb+f+gap-1"
-                tone="emerald-100.emerald-700.d-emerald-900_40.emerald-400"
-                title="Resolved traces"
-              >
+              <Chip shape="pill" tone="ok" title="Resolved traces">
                 {selectedRun.status_breakdown.resolved}
               </Chip>
-              <Chip
-                shape="md-2x0.5-xs-sb+f+gap-1"
-                tone="amber-100.amber-700.d-amber-900_40.amber-400"
-                title="Pending traces"
-              >
+              <Chip shape="pill" tone="amber" title="Pending traces">
                 {selectedRun.status_breakdown.pending}
               </Chip>
-              <Chip
-                shape="md-2x0.5-xs-sb+f+gap-1"
-                tone="rose-100.rose-700.d-rose-900_40.rose-400"
-                title="Declined traces"
-              >
+              <Chip shape="pill" tone="red" title="Declined traces">
                 {selectedRun.status_breakdown.declined}
               </Chip>
               {selectedRun.status_breakdown.skipped > 0 && (
                 <Chip
-                  shape="md-2x0.5-xs-sb+f+gap-1"
-                  tone="bark-100.bark-600.d-bark-700.bark-300"
+                  shape="pill"
+                  tone="stone"
                   title="Skipped traces (no preference, not enrolled, etc.)"
                 >
                   {selectedRun.status_breakdown.skipped}
@@ -134,7 +122,7 @@ export function PipelineRunSelector({
             <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground text-xs">Fields:</span>
               {selectedRun.source_fields.map((field) => (
-                <Chip key={field} shape="r-1.5x0.5-xs" tone="bark-100.bark-600.d-bark-700.bark-300">
+                <Chip key={field} shape="pill" tone="stone">
                   {field}
                 </Chip>
               ))}
@@ -142,7 +130,7 @@ export function PipelineRunSelector({
 
             {/* Force indicator */}
             {selectedRun.force && (
-              <Chip shape="md-2x0.5-xs-sb" tone="rose-100.rose-700.d-rose-900_40.rose-400">
+              <Chip shape="pill" tone="red">
                 Force
               </Chip>
             )}

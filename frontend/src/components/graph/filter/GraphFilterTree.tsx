@@ -140,7 +140,7 @@ export default function GraphFilterTree({
       {(selectedUnits.length > 0 || selectedBunks.length > 0) && (
         <div className="border-border flex flex-wrap gap-1 border-b p-2">
           {selectedUnits.map((unit) => (
-            <Chip key={`u-${unit}`} shape="full-2x1-xs-m+f+gap-1" tone="primary_10.primary.nodark">
+            <Chip key={`u-${unit}`} shape="pill" tone="ok">
               <span className="bg-primary inline-block h-1.5 w-1.5 rounded-full" />
               {unit}
               <button
@@ -158,11 +158,7 @@ export default function GraphFilterTree({
             const parentUnit = bunk ? getUnitForBunk(bunk.name) : null
             const display = bunk?.name ?? code
             return (
-              <Chip
-                key={`b-${code}`}
-                shape="full-2x1-xs-m+f+gap-1"
-                tone="emerald-50.emerald-700.nodark"
-              >
+              <Chip key={`b-${code}`} shape="pill" tone="ok">
                 <span className="inline-block h-1.5 w-1.5 rounded-sm bg-emerald-500" />
                 {display}
                 {parentUnit && <span className="text-[10px] text-emerald-400">· {parentUnit}</span>}
@@ -229,7 +225,7 @@ export default function GraphFilterTree({
                     />
                     <span className="text-foreground flex-1 font-medium">{group.name}</span>
                     {isUnitSelected ? (
-                      <Chip shape="r-1.5x0.5-xs-m" tone="primary_20.primary.nodark">
+                      <Chip shape="pill" tone="ok">
                         Selected
                       </Chip>
                     ) : (
@@ -289,14 +285,11 @@ export default function GraphFilterTree({
                               {bunk.name}
                             </span>
                             {isIncluded ? (
-                              <Chip shape="r-1.5x0.5-xs" tone="muted.muted-foreground.nodark">
+                              <Chip shape="pill" tone="stone">
                                 Included
                               </Chip>
                             ) : isBunkSelected ? (
-                              <Chip
-                                shape="r-1.5x0.5-xs"
-                                tone="emerald-100.emerald-700.d-emerald-900.emerald-200"
-                              >
+                              <Chip shape="pill" tone="ok">
                                 Selected
                               </Chip>
                             ) : null}

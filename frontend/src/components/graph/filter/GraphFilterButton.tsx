@@ -31,11 +31,7 @@ const GraphFilterButton = forwardRef<HTMLButtonElement, GraphFilterButtonProps>(
         <Filter className="h-4 w-4" />
         <span className="hidden sm:inline">{label}</span>
         {isActive && (
-          <Chip
-            shape="full-1x0-xs-b+f+h-5+justify-center+min-w-20"
-            tone="background.foreground.nodark"
-            className="ml-0.5"
-          >
+          <Chip shape="count" tone="inverse" className="ml-0.5">
             {count}
           </Chip>
         )}

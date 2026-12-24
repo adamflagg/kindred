@@ -145,7 +145,7 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
               </span>
             )}
             {request.requestee_id && request.requestee_id < 0 && (
-              <Chip shape="full-2x0.5-xs" tone="amber-100.amber-700.d-amber-900_30.amber-400">
+              <Chip shape="pill" tone="amber">
                 Unresolved
               </Chip>
             )}
@@ -176,15 +176,10 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const tone: ChipTone =
-    status === 'resolved'
-      ? 'green-100.green-700.d-green-900_30.green-400'
-      : status === 'pending'
-        ? 'amber-100.amber-700.d-amber-900_30.amber-400'
-        : 'stone-100.stone-600.d-stone-800.stone-400'
+  const tone: ChipTone = status === 'resolved' ? 'ok' : status === 'pending' ? 'amber' : 'stone'
 
   return (
-    <Chip shape="r-1.5x0.5-inherit" tone={tone}>
+    <Chip shape="pill" tone={tone}>
       {status}
     </Chip>
   )
@@ -208,7 +203,7 @@ function SourceFieldBadge({ sourceField }: { sourceField: string | undefined }) 
   const label = formatSourceField(sourceField)
 
   return (
-    <Chip shape="r-2x0.5-10-sb+f+tracking-wide+upper" tone={sourceFieldTone(sourceField)}>
+    <Chip shape="mark" tone={sourceFieldTone(sourceField)}>
       {label}
     </Chip>
   )
@@ -321,14 +316,7 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
 
       {/* Flags row */}
       <div className="border-border mt-3 flex gap-3 border-t pt-3 text-xs">
-        <Chip
-          shape="r-2x1-inherit"
-          tone={
-            request.is_reciprocal
-              ? 'green-100.green-700.d-green-900_30.green-400'
-              : 'muted.muted-foreground.nodark'
-          }
-        >
+        <Chip shape="pill" tone={request.is_reciprocal ? 'ok' : 'stone'}>
           {request.is_reciprocal ? 'Reciprocal' : 'Not Reciprocal'}
         </Chip>
       </div>
@@ -382,11 +370,7 @@ function KeywordsDisplay({ request }: { request: EnhancedBunkRequest }) {
       <Hash className="text-forest-500 mt-0.5 h-4 w-4 flex-shrink-0" />
       <div className="flex flex-wrap gap-1.5">
         {keywords.map((keyword, i) => (
-          <Chip
-            key={i}
-            shape="md-2x0.5-xs-m+f+border"
-            tone="white_80.foreground.b-bark-200.d-bark-700_50.noink"
-          >
+          <Chip key={i} shape="pill" tone="line">
             {keyword}
           </Chip>
         ))}

@@ -13,7 +13,7 @@ export function PhaseBadge({ phase, label }: { phase: string; label: string }) {
   }
 
   return (
-    <Chip shape="r-1x0.5-xs-m" className="ml-1.5" style={style}>
+    <Chip shape="pill" className="ml-1.5" style={style}>
       {shortLabel}
     </Chip>
   )

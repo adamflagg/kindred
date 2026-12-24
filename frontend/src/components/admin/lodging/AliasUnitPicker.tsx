@@ -130,11 +130,7 @@ export function AliasUnitPicker({
             const name = unit ? label(unit) : id
             const building = unit?.expand?.parent_unit?.name
             return (
-              <Chip
-                key={id}
-                shape="full-2x0.5-xs-m+f+border+gap-0.5+pl-2.5+pr-1"
-                tone="primary_10.primary.b-primary_30.nodark"
-              >
+              <Chip key={id} shape="pill" tone="ok">
                 {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
                 {name}
                 <button
@@ -225,7 +221,7 @@ export function AliasUnitPicker({
         )}
       </div>
       {selected.length > 0 && (
-        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark" className="w-fit">
+        <Chip shape="pill" tone="stone" className="w-fit">
           {selected.length > 1 ? `Merge of ${String(selected.length)} units` : 'Single unit'}
         </Chip>
       )}

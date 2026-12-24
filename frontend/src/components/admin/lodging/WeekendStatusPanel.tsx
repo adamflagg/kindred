@@ -148,14 +148,11 @@ export function WeekendStatusPanel() {
                         </td>
                         <td className={LOOK.td}>
                           {isCancelled ? (
-                            <Chip
-                              shape="full-2x0.5-xs-m"
-                              tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                            >
+                            <Chip shape="pill" tone="amber">
                               Cancelled
                             </Chip>
                           ) : (
-                            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               Running
                             </Chip>
                           )}

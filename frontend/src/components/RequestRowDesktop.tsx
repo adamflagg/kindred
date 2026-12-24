@@ -43,15 +43,14 @@ export interface RequestRowDesktopProps {
 }
 
 function confidenceChipTone(score: number): ChipTone {
-  if (score >= CONFIDENCE_AUTO_ACCEPT) return 'forest-50.forest-700.d-forest-900_30.forest-300'
-  if (score >= CONFIDENCE_RESOLVED) return 'forest-50_70.forest-600.d-forest-900_20.forest-400'
-  if (score >= 0.5) return 'amber-50.amber-700.d-amber-900_30.amber-300'
-  return 'bark-50.bark-700.d-bark-900_30.bark-300'
+  if (score >= CONFIDENCE_RESOLVED) return 'ok'
+  if (score >= 0.5) return 'amber'
+  return 'stone'
 }
 
 function getConfidenceIndicator(score: number) {
-  if (score >= CONFIDENCE_AUTO_ACCEPT) return <CheckCheck className="mr-1 inline h-3 w-3" />
-  if (score >= CONFIDENCE_RESOLVED) return <CheckCircle className="mr-1 inline h-3 w-3" />
+  if (score >= CONFIDENCE_AUTO_ACCEPT) return <CheckCheck />
+  if (score >= CONFIDENCE_RESOLVED) return <CheckCircle />
   return null
 }
 
@@ -59,25 +58,25 @@ function getStatusBadge(status: string) {
   switch (status) {
     case 'pending':
       return (
-        <Chip shape="full-2.5x1-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
+        <Chip shape="pill" tone="amber">
           Pending
         </Chip>
       )
     case 'resolved':
       return (
-        <Chip shape="full-2.5x1-xs-m" tone="forest-100.forest-800.d-forest-900_40.forest-200">
+        <Chip shape="pill" tone="ok">
           Resolved
         </Chip>
       )
     case 'declined':
       return (
-        <Chip shape="full-2.5x1-xs-m" tone="bark-100.bark-800.d-bark-900_40.bark-200">
+        <Chip shape="pill" tone="stone">
           Declined
         </Chip>
       )
     default:
       return (
-        <Chip shape="full-2.5x1-xs-m" tone="muted.muted-foreground.nodark">
+        <Chip shape="pill" tone="stone">
           {status}
         </Chip>
       )
@@ -198,11 +197,7 @@ function RequestRowDesktop({
           )}
         </button>
         {request.is_reciprocal && (
-          <Chip
-            shape="full-1.5x0.5-10-m"
-            tone="forest-100.forest-700.d-forest-900_50.forest-300"
-            className="flex-shrink-0"
-          >
+          <Chip shape="pill" tone="ok">
             mutual
           </Chip>
         )}
@@ -233,7 +228,7 @@ function RequestRowDesktop({
         <EditableRequestType value={request.request_type} onChange={handleTypeChange} />
       </div>
       <div className={LOOK.cellMid}>
-        <Chip shape="full-2x1-xs-m+flex" tone={confidenceChipTone(request.confidence_score)}>
+        <Chip shape="pill" tone={confidenceChipTone(request.confidence_score)}>
           {getConfidenceIndicator(request.confidence_score)}
           {(request.confidence_score * 100).toFixed(0)}%
         </Chip>

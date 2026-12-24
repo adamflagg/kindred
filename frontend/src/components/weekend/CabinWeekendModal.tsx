@@ -158,7 +158,7 @@ export function CabinWeekendModal({
             <p className={LABEL}>Also waiting, for other weekends</p>
             <div className="flex flex-wrap gap-2">
               {elsewhere.map((item) => (
-                <Chip key={item.id} shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                <Chip key={item.id} shape="pill" tone="stone">
                   {item.rawValue} · {item.candidates.map((c) => c.short).join('/')}
                 </Chip>
               ))}

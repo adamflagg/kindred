@@ -899,11 +899,7 @@ export default function CamperDetailsPanel({
                   <span>
                     {getEnrollmentShortName(enrollment)}
                     {indicator ? (
-                      <Chip
-                        shape="r-1x0.5-9-b+f+leading-none"
-                        tone={indicator.tone}
-                        className="ml-1.5"
-                      >
+                      <Chip shape="mark" tone={indicator.tone} className="ml-1.5">
                         {indicator.letter}
                       </Chip>
                     ) : enrollment.bunkName ? (
@@ -935,11 +931,7 @@ export default function CamperDetailsPanel({
               <Calendar className="text-forest-300 h-3 w-3" />
               <span>
                 {getSessionShortName()}
-                <Chip
-                  shape="r-1x0.5-9-b+f+leading-none"
-                  tone={singleIndicator.tone}
-                  className="ml-1.5"
-                >
+                <Chip shape="mark" tone={singleIndicator.tone} className="ml-1.5">
                   {singleIndicator.letter}
                 </Chip>
               </span>
@@ -1358,13 +1350,13 @@ export default function CamperDetailsPanel({
                   {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
                 </span>
                 <Chip
-                  shape="full-1.5x0.5-10-m"
+                  shape="pill"
                   tone={
                     camper.gender === 'M'
-                      ? 'sky-400_20.sky-200.nodark'
+                      ? 'sky-on-dark'
                       : camper.gender === 'F'
-                        ? 'pink-400_20.pink-200.nodark'
-                        : 'purple-400_20.purple-200.nodark'
+                        ? 'pink-on-dark'
+                        : 'purple-on-dark'
                   }
                   className="ml-1"
                 >

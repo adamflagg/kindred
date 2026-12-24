@@ -73,7 +73,7 @@ export function DisclosureButton({
           {Icon ? <Icon className="h-4 w-4" /> : null}
           <span className="text-xs font-bold tracking-wider uppercase">{title}</span>
           {note !== undefined && (
-            <Chip shape="full-1.5x0.5-10-b" tone="white_60.noink.d-black_20.noink">
+            <Chip shape="pill" tone="on-tint">
               {note}
             </Chip>
           )}
@@ -175,7 +175,7 @@ export function DisclosureDetails({
       <details open={open} className="rounded-lg border border-red-200 bg-red-50 p-3">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
           <span>{summary}</span>
-          <Chip shape="full-2x0.5-xs-b" tone="red-400.white.nodark">
+          <Chip shape="pill" tone="red">
             {count}
           </Chip>
         </summary>
@@ -187,7 +187,7 @@ export function DisclosureDetails({
     <details open={open} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
       <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-amber-900 [&::-webkit-details-marker]:hidden">
         <span>{summary}</span>
-        <Chip shape="full-2x0.5-xs-b" tone="amber-400.white.nodark">
+        <Chip shape="pill" tone="amber">
           {count}
         </Chip>
       </summary>

@@ -404,37 +404,31 @@ export function PipelineBatchList({
                     <div className={LOOK.cell}>{item.requester_name}</div>
                     <div className={LOOK.cellText}>{item.target_name}</div>
                     <div className={LOOK.cellPlain}>
-                      <Chip shape="r-1.5x0.5-10-sb+f" tone={sourceFieldTone(item.source_field)}>
+                      <Chip shape="mark" tone={sourceFieldTone(item.source_field)}>
                         {formatSourceField(item.source_field)}
                       </Chip>
                     </div>
                     <div className={LOOK.cellPlain}>
-                      <Chip shape="md-2x0.5-xs-sb+f" tone={statusTone(item.final_status)}>
+                      <Chip shape="pill" tone={statusTone(item.final_status)}>
                         {item.final_status}
                       </Chip>
                     </div>
                     <div className={LOOK.cellFlex}>
                       {item.disposition_reason ? (
-                        <Chip
-                          shape="r-1.5x0.5-10-sb+f"
-                          tone={dispositionTone(item.disposition_reason)}
-                        >
+                        <Chip shape="mark" tone={dispositionTone(item.disposition_reason)}>
                           {item.disposition_reason}
                         </Chip>
                       ) : (
                         <span className="text-muted-foreground text-xs">{'\u2014'}</span>
                       )}
                       {item.is_reciprocal && (
-                        <Chip shape="r-1x0.5-9-b" tone="sky-100.sky-700.d-sky-900_40.sky-400">
+                        <Chip shape="mark" tone="sky">
                           Recip
                         </Chip>
                       )}
                     </div>
                     <div className={LOOK.cellPlain}>
-                      <Chip
-                        shape="md-2x0.5-xs-sb+f+tnum"
-                        tone={confidenceTone(item.final_confidence)}
-                      >
+                      <Chip shape="pill" tone={confidenceTone(item.final_confidence)}>
                         {item.final_confidence.toFixed(2)}
                       </Chip>
                     </div>

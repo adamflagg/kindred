@@ -89,9 +89,9 @@ export function writeInBadgeApplies(unit: LodgingUnitRow): boolean {
 export function reservationBadge(unit: LodgingUnitRow): UnitBadge | null {
   const staff: UnitBadge = {
     label: 'Staff',
-    tone: 'violet-100.violet-800.d-violet-950_40.violet-300',
+    tone: 'purple',
   }
-  const building: UnitBadge = { label: 'Building', tone: 'muted.muted-foreground.nodark' }
+  const building: UnitBadge = { label: 'Building', tone: 'stone' }
   // A SPLIT container is pure grouping: `drawnUnits` descends past it, so
   // nothing draws this badge for one and there is no action for it to agree
   // with. It answers "Building" and stops.
@@ -114,7 +114,7 @@ export function reservationBadge(unit: LodgingUnitRow): UnitBadge | null {
   if (unit.inventory_class === 'staff_default' && unit.family_available_override === true) {
     return {
       label: 'Released',
-      tone: 'emerald-100.emerald-800.d-emerald-950_40.emerald-300',
+      tone: 'ok',
     }
   }
   // A family cabin somebody has been WRITTEN INTO for this weekend.
@@ -142,7 +142,7 @@ export function reservationBadge(unit: LodgingUnitRow): UnitBadge | null {
   if (writeInBadgeApplies(unit)) {
     return {
       label: 'Write-in',
-      tone: 'slate-200.slate-800.d-slate-800.slate-200',
+      tone: 'stone',
     }
   }
   // AFTER both override branches and BEFORE `staff`, so the only behaviour a
@@ -181,13 +181,13 @@ export function shareabilityBadge(unit: LodgingUnitRow): UnitBadge | null {
   if (unit.shareability === 'shareable') {
     return {
       label: 'Shared OK',
-      tone: 'sky-100.sky-800.d-sky-950_40.sky-300',
+      tone: 'sky',
     }
   }
   if (unit.shareability === 'single_party') return null
   return {
     label: 'Sharing unset',
-    tone: 'nobg.muted-foreground.b-border.nodark.bw',
+    tone: 'line',
   }
 }
 

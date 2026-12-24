@@ -105,7 +105,7 @@ const journeyRows: readonly TimelineRow[] = [
     cabinRecorded: undefined,
     status: {
       letter: 'W',
-      tone: 'amber-100.amber-800.d-amber-900_30.amber-300',
+      tone: 'amber',
       title: 'Waitlisted',
     },
     showNow: false,

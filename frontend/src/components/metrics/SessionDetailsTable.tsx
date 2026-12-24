@@ -192,11 +192,7 @@ export function SessionDetailsTable({
                     </span>
                   )}
                   {row.retired && (
-                    <Chip
-                      shape="full-2x0.5-xs-m"
-                      tone="muted.muted-foreground.nodark"
-                      className="ml-1.5"
-                    >
+                    <Chip shape="pill" tone="stone" className="ml-1.5">
                       not offered in {currentYear}
                     </Chip>
                   )}

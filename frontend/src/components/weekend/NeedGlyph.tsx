@@ -23,20 +23,16 @@ import { Permission } from '../../constants/permissions'
 import { useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useHouseholdMedical } from '../../hooks/useWeekendRoster'
+import { PILL_PAINT } from '../../kit/kitStyles'
 import { Tooltip } from '../../kit/Tooltip'
 import { needExplainTexts, type NeedKey, type ResolvedNeedGlyph } from './needGlyphs'
 
 /**
- * The warn ink, owned here because the GLYPH is what defines it (N2) and a
- * word chip merely borrows it.
- *
- * `FamilyCard`'s `CHIP_TONE.warn` reads this constant rather than repeating
- * the string: the glyph replaced the `No power` chip that used to sit beside
- * it, and two reds for one meaning is how a palette stops meaning anything.
- * A complete literal, because Tailwind scans raw source text and a composed
- * class name emits no rule at all (#1894).
+ * The warn ink (N2): the kit's one red, the same as the word chip beside it
+ * (`PartyMarks`). Two reds for one meaning is how a palette stops meaning
+ * anything.
  */
-export const WARN_TONE = 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
+export const WARN_TONE = PILL_PAINT.red
 
 /**
  * The unmet glyph: warn fill, warn BORDER, warn icon.
@@ -44,9 +40,9 @@ export const WARN_TONE = 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-r
  * The border is what distinguishes it from a word chip wearing the same fill —
  * an icon-only mark is small, and a fill alone at this size reads as a smudge.
  * The review mock sets `border-color: var(--warn-fg)`, which is this
- * `text-red-800` step on the light side and `red-300` on the dark.
+ * `text-red-700` step on the light side and `red-300` on the dark.
  */
-const GLYPH_UNMET = `${WARN_TONE} border-red-800 dark:border-red-300`
+const GLYPH_UNMET = `${WARN_TONE} border-red-700 dark:border-red-300`
 
 /**
  * The icon-only chip is a GEOMETRY, not a seventh tone.

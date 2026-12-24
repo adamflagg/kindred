@@ -37,25 +37,25 @@ function StatusBadge({
     ok: {
       icon: CheckCircle,
       label: 'OK',
-      tone: 'emerald-100.emerald-700.d-emerald-900_30.emerald-300',
+      tone: 'ok',
     },
     syncing: {
       icon: Clock,
       label: 'Syncing',
-      tone: 'amber-100.amber-700.d-amber-900_30.amber-300',
+      tone: 'amber',
       iconClass: 'animate-pulse',
     },
     error: {
       icon: AlertTriangle,
       label: 'Error',
-      tone: 'red-100.red-700.d-red-900_30.red-300',
+      tone: 'red',
     },
   }
   const badge = config[status]
   const Icon = badge.icon
   return (
     <Chip
-      shape="full-2x0.5-xs-m+f+gap-1"
+      shape="pill"
       tone={badge.tone}
       title={status === 'error' && errorMessage ? errorMessage : undefined}
     >

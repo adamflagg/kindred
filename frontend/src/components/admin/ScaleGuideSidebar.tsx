@@ -156,11 +156,7 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
       footer={
         <>
           Hover{' '}
-          <Chip
-            shape="full-0x0-xs-b+f+h-5+justify-center+w-5"
-            tone="stone-300.noink.d-stone-600.noink"
-            className="mx-0.5 align-middle"
-          >
+          <Chip shape="count" tone="stone" className="mx-0.5">
             ?
           </Chip>{' '}
           icons for details

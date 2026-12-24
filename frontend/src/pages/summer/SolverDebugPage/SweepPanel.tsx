@@ -165,11 +165,7 @@ export function SweepPanel({
         </h3>
         <div className="flex items-center gap-2">
           {preCheckIsLoading && typeof preCheckImpossibilityCount !== 'number' ? (
-            <ChipButton
-              disabled
-              shape="full-2.5x0.5-xs-m+border"
-              tone="gray-50.gray-500.b-gray-200.nodark"
-            >
+            <ChipButton disabled shape="pill" tone="stone">
               … Pre-check · checking
             </ChipButton>
           ) : preCheckIsError && typeof preCheckImpossibilityCount !== 'number' ? (
@@ -178,8 +174,8 @@ export function SweepPanel({
                 e.stopPropagation()
                 onOpenPreCheck?.()
               }}
-              shape="full-2.5x0.5-xs-m+border"
-              tone="red-50.red-700.b-red-300.nodark.hov"
+              shape="pill"
+              tone="red"
             >
               ⚠ Pre-check · failed
             </ChipButton>
@@ -189,12 +185,8 @@ export function SweepPanel({
                 e.stopPropagation()
                 onOpenPreCheck?.()
               }}
-              shape="full-2.5x0.5-xs-m+border"
-              tone={
-                preCheckImpossibilityCount > 0
-                  ? 'amber-100.amber-900.b-amber-400.nodark.hov'
-                  : 'green-50.green-800.b-green-300.nodark.hov'
-              }
+              shape="pill"
+              tone={preCheckImpossibilityCount > 0 ? 'amber' : 'ok'}
             >
               {preCheckImpossibilityCount > 0
                 ? `⚠ Pre-check · ${preCheckImpossibilityCount} issues`
@@ -208,8 +200,8 @@ export function SweepPanel({
                 e.stopPropagation()
                 onOpenPreCheck?.()
               }}
-              shape="full-2.5x0.5-xs-m+border"
-              tone="red-100.red-900.b-red-400.nodark.hov"
+              shape="pill"
+              tone="red"
             >
               {`🛑 ${preCheckEntirelyImpossibleCount} entirely-impossible MP ${
                 preCheckEntirelyImpossibleCount === 1 ? 'camper' : 'campers'
@@ -227,11 +219,7 @@ export function SweepPanel({
       {/* In-flight banner — always visible (status info, not config) */}
       {inFlightSweep ? (
         <div className="bg-forest-50 border-forest-200 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
-          <Chip
-            as="div"
-            shape="full-0x0-inherit+animate-pulse+h-2+w-2"
-            tone="amber-500.noink.nodark"
-          />
+          <Chip as="div" shape="dot-pulse" tone="dot-amber" />
           <span className="text-forest-700 font-medium">
             Sweep {inFlightSweep.sweep_id} in progress
           </span>

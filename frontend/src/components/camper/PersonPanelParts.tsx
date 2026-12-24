@@ -86,10 +86,7 @@ export function PersonPanelHead({
       {children}
       {genderIdentity !== '' && (
         <div className="mt-2">
-          <Chip
-            shape="full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20"
-            tone={genderChipTone(getGenderCategory(genderIdentity))}
-          >
+          <Chip shape="pill" tone={genderChipTone(getGenderCategory(genderIdentity))}>
             {genderIdentity}
           </Chip>
         </div>

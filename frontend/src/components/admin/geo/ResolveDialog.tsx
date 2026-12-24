@@ -276,11 +276,7 @@ export function ResolveDialog({
                         </div>
                       )}
                     </div>
-                    <Chip
-                      shape="r-1.5x0.5-xs-m"
-                      tone={geoSourceTone(entry.source)}
-                      className="shrink-0"
-                    >
+                    <Chip shape="pill" tone={geoSourceTone(entry.source)}>
                       {sourceLabel(entry.source)}
                     </Chip>
                   </SearchPickRow>

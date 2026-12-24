@@ -364,22 +364,12 @@ function DrawerBody({
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-semibold">{p.short}</span>
               {on !== was && (
-                <Chip
-                  shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-                  tone={
-                    on
-                      ? 'emerald-600_15.emerald-700.d-nobg.emerald-400'
-                      : 'rose-100.rose-700.d-rose-900_30.rose-300'
-                  }
-                >
+                <Chip shape="mark" tone={on ? 'ok' : 'red'}>
                   {on ? 'adding' : 'removing'}
                 </Chip>
               )}
               {unusedOf(p.code) && (
-                <Chip
-                  shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-                  tone="rose-100.rose-700.d-rose-900_30.rose-300"
-                >
+                <Chip shape="pill" tone="red">
                   not checked anywhere
                 </Chip>
               )}

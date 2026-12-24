@@ -1048,7 +1048,7 @@ export default function RequestReviewPanel({
             <Filter className="text-primary h-5 w-5" />
             <ToolbarText variant="requestsTitle">Requests</ToolbarText>
             {reviewCount > 0 && (
-              <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
+              <Chip shape="pill" tone="amber">
                 {reviewCount}
               </Chip>
             )}
@@ -1334,10 +1334,7 @@ export default function RequestReviewPanel({
                                                     {formatSourceField(source.source_field)}
                                                   </span>
                                                   {source.is_primary && (
-                                                    <Chip
-                                                      shape="r-1.5x0.5-xs-m+f+gap-1"
-                                                      tone="primary_10.primary.nodark"
-                                                    >
+                                                    <Chip shape="pill" tone="ok">
                                                       <Star className="h-3 w-3" />
                                                       Primary
                                                     </Chip>
@@ -1501,19 +1498,13 @@ export default function RequestReviewPanel({
               <div>
                 <p className="mb-1.5 font-medium">Confidence:</p>
                 <div className="flex flex-wrap gap-2">
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50.forest-700.d-forest-900_30.forest-300"
-                  >
-                    <CheckCheck className="mr-1 h-3 w-3" /> 95%+ Auto-resolved
+                  <Chip shape="pill" tone="ok">
+                    <CheckCheck /> 95%+ Auto-resolved
                   </Chip>
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50_70.forest-600.d-forest-900_20.forest-400"
-                  >
-                    <CheckCircle className="mr-1 h-3 w-3" /> 85-94% Spot-check
+                  <Chip shape="pill" tone="ok">
+                    <CheckCircle /> 85-94% Spot-check
                   </Chip>
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-50.amber-700.d-amber-900_30.amber-300">
+                  <Chip shape="pill" tone="amber">
                     &lt;85% Review needed
                   </Chip>
                 </div>
@@ -1523,16 +1514,12 @@ export default function RequestReviewPanel({
                 <div className="flex flex-wrap gap-2">
                   {(['exact_match', 'needs_review', 'target_not_attending', 'other'] as const).map(
                     (reason) => (
-                      <Chip key={reason} shape="r-1.5x0.5-10-sb+f" tone={dispositionTone(reason)}>
+                      <Chip key={reason} shape="mark" tone={dispositionTone(reason)}>
                         {formatDispositionReason(reason)}
                       </Chip>
                     )
                   )}
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="forest-100.forest-700.d-forest-900_50.forest-300"
-                    className="flex-shrink-0"
-                  >
+                  <Chip shape="pill" tone="ok">
                     mutual
                   </Chip>
                 </div>
