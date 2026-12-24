@@ -406,6 +406,13 @@ export default function CamperDetail() {
     refetch: refetchSiblings,
   } = useSiblings(person?.household_id, personCmId, currentYear, isAdultProgram ? 'adult' : 'child')
 
+  const retrySiblings = () => void (personFailed ? refetchPerson() : refetchSiblings())
+  // The reads behind the page usually fail together, so one press brings all of them back.
+  const retryPage = () => {
+    void refetchCamper()
+    if (personFailed || siblingsError) retrySiblings()
+  }
+
   // Loading state
   if (camperLoading) {
     return <LoadingBlock />
@@ -418,7 +425,7 @@ export default function CamperDetail() {
         title="Error loading person details"
         detail={camperError.message || 'Unable to load person information.'}
         action={
-          <button type="button" className={KIT_BTN} onClick={() => void refetchCamper()}>
+          <button type="button" className={KIT_BTN} onClick={retryPage}>
             Try again
           </button>
         }
@@ -488,7 +495,7 @@ export default function CamperDetail() {
       // The household comes from the person, so siblings wait for that read and fail with it.
       siblingsLoading={siblingsLoading || personLoading}
       siblingsError={siblingsError ?? (personFailed ? personError : null)}
-      onRetrySiblings={() => void (personFailed ? refetchPerson() : refetchSiblings())}
+      onRetrySiblings={retrySiblings}
       camperHistory={camperHistory}
       journeyCounts={journeyCounts}
       journeyLoading={journeyLoading}

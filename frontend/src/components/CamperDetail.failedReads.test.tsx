@@ -1,6 +1,6 @@
 /** The camper page's own reads: one that failed says so, where the page would otherwise read as "none". */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -25,13 +25,15 @@ const ATTENDEE = {
 }
 const reads = vi.hoisted(() => ({
   down: new Set<string>(),
+  failed: 0,
 }))
 vi.mock('../lib/pocketbase', () => {
   const rows: Record<string, unknown[]> = { persons: [], attendees: [] }
-  const read = (name: string) =>
-    reads.down.has(name)
-      ? Promise.reject(new Error('read timed out'))
-      : Promise.resolve(rows[name] ?? [])
+  const read = (name: string) => {
+    if (!reads.down.has(name)) return Promise.resolve(rows[name] ?? [])
+    reads.failed += 1
+    return Promise.reject(new Error('read timed out'))
+  }
   return {
     rows,
     pb: {
@@ -76,6 +78,7 @@ function open() {
 
 beforeEach(async () => {
   reads.down.clear()
+  reads.failed = 0
   const { rows } = (await import('../lib/pocketbase')) as unknown as {
     rows: Record<string, unknown[]>
   }
@@ -92,6 +95,25 @@ describe('CamperDetail when a read fails', () => {
     reads.down.clear()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Siblings')).toBeInTheDocument()
+  })
+
+  it('reads the siblings again too, when they failed with the enrollments', async () => {
+    const { rows } = (await import('../lib/pocketbase')) as unknown as {
+      rows: Record<string, unknown[]>
+    }
+    rows['persons'] = [{ ...PERSON, household_id: 5 }]
+    reads.down.add('attendees')
+    open()
+    expect(await screen.findByText('read timed out')).toBeInTheDocument()
+    await waitFor(() => expect(reads.failed).toBe(2)) // the enrollments, then the siblings' own
+    await act(() => Promise.resolve())
+
+    reads.down.clear()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Siblings')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText(/^Failed to load siblings data/)).not.toBeInTheDocument()
+    )
   })
 
   it('says the siblings could not be read when the household is not known', async () => {
