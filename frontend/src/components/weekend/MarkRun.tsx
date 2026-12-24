@@ -47,9 +47,15 @@ export interface MarkRunLook {
    * hidden Roster tab would otherwise join the board's burst.
    */
   still?: boolean
+  /** The run is drawn inside a button: its tooltips are not buttons themselves. */
+  inButton?: boolean
 }
 
-export function MarkRun({ run, still = false }: { run: MarkRunSpec } & MarkRunLook) {
+export function MarkRun({
+  run,
+  still = false,
+  inButton = false,
+}: { run: MarkRunSpec } & MarkRunLook) {
   if (run.marks.length === 0) return null
   const hot = run.hot && !still
   const withDot = run.dotTestId !== undefined
@@ -65,6 +71,7 @@ export function MarkRun({ run, still = false }: { run: MarkRunSpec } & MarkRunLo
           <Tooltip
             key={mark.key}
             content={mark.tooltip}
+            inButton={inButton}
             aria-label={mark.ariaLabel}
             className={`${FRAME} ${mark.className} ${CAP_CLASSES[clusterCap(index, run.marks.length)]}`}
           >
@@ -77,11 +84,15 @@ export function MarkRun({ run, still = false }: { run: MarkRunSpec } & MarkRunLo
   )
 }
 
-export function MarkRuns({ runs, still = false }: { runs: readonly MarkRunSpec[] } & MarkRunLook) {
+export function MarkRuns({
+  runs,
+  still = false,
+  inButton = false,
+}: { runs: readonly MarkRunSpec[] } & MarkRunLook) {
   return (
     <>
       {runs.map((run) => (
-        <MarkRun key={run.key} run={run} still={still} />
+        <MarkRun key={run.key} run={run} still={still} inButton={inButton} />
       ))}
     </>
   )

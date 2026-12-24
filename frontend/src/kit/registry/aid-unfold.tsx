@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react'
+import { createElement, Fragment, type ReactNode } from 'react'
 
 import { REQUEST_STRIP, HOUSEHOLD_CHIP, STRIP_BADGE_CLOSED } from '../kitStyles'
 import { DECIDED_INK } from '../reportStyles'
@@ -178,7 +178,9 @@ export const entries: KitEntry[] = [
     "the household chip's tone strings (a token)",
     () => (
       <Row>
-        {([1, 2, 3, 'neutral'] as const).map((key) => worn(HOUSEHOLD_CHIP[key], String(key)))}
+        {([1, 2, 3, 'neutral'] as const).map((key) => (
+          <Fragment key={key}>{worn(HOUSEHOLD_CHIP[key], String(key))}</Fragment>
+        ))}
       </Row>
     )
   ),
