@@ -11,16 +11,8 @@ import (
 func TestWorkbookManager_GetOrCreateGlobalsWorkbook_NewWorkbook(t *testing.T) {
 	t.Parallel()
 	// Test that GetOrCreateGlobalsWorkbook creates a new workbook when none exists
-	// This tests the database interaction and workbook creation flow
 
-	// Create test app
-	app := newWorkbookTestApp(t)
-
-	// Create mock writer that tracks calls
-	mockWriter := &MockSheetsWriter{}
-
-	// Create manager with mock
-	manager := NewWorkbookManager(app, mockWriter)
+	manager := NewWorkbookManager(newWorkbookTestApp(t), &MockSheetsWriter{})
 
 	// Query should return empty (no existing workbook)
 	workbook, err := manager.GetWorkbookByType(context.Background(), "globals", 0)
@@ -30,16 +22,15 @@ func TestWorkbookManager_GetOrCreateGlobalsWorkbook_NewWorkbook(t *testing.T) {
 	if workbook != nil {
 		t.Error("Expected no workbook to exist initially")
 	}
+
+	assertWorkbookCreated(t, manager, workbookTypeGlobals, 0)
 }
 
 func TestWorkbookManager_GetOrCreateYearWorkbook_NewWorkbook(t *testing.T) {
 	t.Parallel()
 	// Test that GetOrCreateYearWorkbook creates a new workbook when none exists
 
-	app := newWorkbookTestApp(t)
-
-	mockWriter := &MockSheetsWriter{}
-	manager := NewWorkbookManager(app, mockWriter)
+	manager := NewWorkbookManager(newWorkbookTestApp(t), &MockSheetsWriter{})
 
 	// Query should return empty (no existing workbook)
 	workbook, err := manager.GetWorkbookByType(context.Background(), "year", 2025)
@@ -49,6 +40,8 @@ func TestWorkbookManager_GetOrCreateYearWorkbook_NewWorkbook(t *testing.T) {
 	if workbook != nil {
 		t.Error("Expected no workbook to exist initially")
 	}
+
+	assertWorkbookCreated(t, manager, "year", 2025)
 }
 
 func TestWorkbookManager_SaveWorkbookRecord(t *testing.T) {
@@ -398,7 +391,7 @@ func TestGetOrCreateGlobalsWorkbook_DriveSearchFails_ContinuesToCreate(t *testin
 	}
 	manager := NewWorkbookManagerWithSearcher(newWorkbookTestApp(t), NewMockSheetsWriter(), mockSearcher)
 
-	assertGlobalsWorkbookCreated(t, manager)
+	assertWorkbookCreated(t, manager, workbookTypeGlobals, 0)
 
 	// Should have called Drive search
 	if mockSearcher.Calls != 1 {
@@ -413,7 +406,7 @@ func TestGetOrCreateGlobalsWorkbook_DriveSearcherNil_SkipsSearch(t *testing.T) {
 	// Use original constructor which doesn't set driveSearcher
 	manager := NewWorkbookManager(newWorkbookTestApp(t), NewMockSheetsWriter())
 
-	assertGlobalsWorkbookCreated(t, manager)
+	assertWorkbookCreated(t, manager, workbookTypeGlobals, 0)
 }
 
 func TestGetOrCreateYearWorkbook_CreateRefused(t *testing.T) {
@@ -437,9 +430,10 @@ func TestGetOrCreateYearWorkbook_CreateRefused(t *testing.T) {
 	}
 }
 
-// assertGlobalsWorkbookCreated runs GetOrCreateGlobalsWorkbook against a fake
-// Google create and checks that one spreadsheet was made and stored.
-func assertGlobalsWorkbookCreated(t *testing.T, manager *WorkbookManager) {
+// assertWorkbookCreated runs the get-or-create for a globals (year 0) or year
+// workbook against a fake Google create, and checks that one spreadsheet was
+// made and stored.
+func assertWorkbookCreated(t *testing.T, manager *WorkbookManager, workbookType string, year int) {
 	t.Helper()
 	var titles []string
 	manager.createSpreadsheet = func(_ context.Context, title string) (string, error) {
@@ -448,18 +442,24 @@ func assertGlobalsWorkbookCreated(t *testing.T, manager *WorkbookManager) {
 	}
 
 	ctx := context.Background()
-	id, err := manager.GetOrCreateGlobalsWorkbook(ctx)
+	var id string
+	var err error
+	if workbookType == workbookTypeGlobals {
+		id, err = manager.GetOrCreateGlobalsWorkbook(ctx)
+	} else {
+		id, err = manager.GetOrCreateYearWorkbook(ctx, year)
+	}
 	if err != nil {
-		t.Fatalf("GetOrCreateGlobalsWorkbook failed: %v", err)
+		t.Fatalf("get or create %s workbook failed: %v", workbookType, err)
 	}
 	if id != "new-spreadsheet-id" {
-		t.Errorf("GetOrCreateGlobalsWorkbook() = %q, want %q", id, "new-spreadsheet-id")
+		t.Errorf("get or create %s workbook = %q, want %q", workbookType, id, "new-spreadsheet-id")
 	}
-	want := google.FormatWorkbookTitle(workbookTypeGlobals, 0)
+	want := google.FormatWorkbookTitle(workbookType, year)
 	if len(titles) != 1 || titles[0] != want {
 		t.Errorf("created titles = %v, want [%s]", titles, want)
 	}
-	saved, err := manager.GetWorkbookByType(ctx, workbookTypeGlobals, 0)
+	saved, err := manager.GetWorkbookByType(ctx, workbookType, year)
 	if err != nil {
 		t.Fatalf("GetWorkbookByType after create failed: %v", err)
 	}
@@ -524,7 +524,7 @@ func TestGetOrCreateGlobalsWorkbook_NotInDrive_CreatesNew(t *testing.T) {
 	}
 	manager := NewWorkbookManagerWithSearcher(newWorkbookTestApp(t), NewMockSheetsWriter(), mockSearcher)
 
-	assertGlobalsWorkbookCreated(t, manager)
+	assertWorkbookCreated(t, manager, workbookTypeGlobals, 0)
 
 	// Should have called Drive search
 	if mockSearcher.Calls != 1 {
