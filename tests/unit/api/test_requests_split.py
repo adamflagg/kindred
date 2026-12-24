@@ -240,8 +240,6 @@ class TestSplitEndpointErrors:
                 "split_sources": [
                     {
                         "original_request_id": "absorbed1230000",
-                        "new_type": "age_preference",
-                        "new_target_id": None,
                     }
                 ],
             },
@@ -268,8 +266,6 @@ class TestSplitEndpointErrors:
                 "split_sources": [
                     {
                         "original_request_id": "someid000000000",
-                        "new_type": "age_preference",
-                        "new_target_id": None,
                     }
                 ],
             },
@@ -300,8 +296,6 @@ class TestSplitEndpointErrors:
                 "split_sources": [
                     {
                         "original_request_id": "wrongabsorbedid",  # Not in merged requests
-                        "new_type": "bunk_with",
-                        "new_target_id": None,
                     }
                 ],
             },
@@ -366,8 +360,6 @@ class TestSplitEndpointPrimaryValidation:
                 "split_sources": [
                     {
                         "original_request_id": "keptrequestid00",  # Same as the request_id!
-                        "new_type": "bunk_with",
-                        "new_target_id": None,
                     }
                 ],
             },
