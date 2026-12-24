@@ -2,7 +2,7 @@
  * `Refresh Jotform` — the adult weekend's twin of `RefreshHousingButton`, in
  * the header slot family weekends give that one (kindred#3666): a short
  * dialog, a running state in place, then a toast. The run is
- * `useJotformPull`'s, the same one Manage > Lodging > Jotform's Pull now uses.
+ * `useJotformPull`'s, the same one Weekend › Setup › Jotform's Pull now uses.
  *
  * ⚠️ The pull covers EVERY enabled adult-weekend form of the season, so no
  * words here may promise one weekend. No progress bar, unlike housing: the

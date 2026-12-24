@@ -62,7 +62,7 @@ import type { BunkingRequest, LodgingUnitRow, WriteInCoverRow } from '../../type
  *
  * The `familyAvailable: true` arm survives in the shape rather than in any UI:
  * the endpoint still accepts it, and releasing a staff cabin to families is a
- * registry edit on the season's row (Manage → Lodging) rather than a
+ * registry edit on the season's row (Weekend → Setup) rather than a
  * per-weekend override.
  */
 export interface UnitAvailabilityWrite {

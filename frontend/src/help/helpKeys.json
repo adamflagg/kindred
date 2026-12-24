@@ -32,6 +32,12 @@
     "label": "Weekend › Session",
     "path": "/weekend/:sessionRef/*"
   },
+  {
+    "key": "weekend.setup",
+    "area": "weekend",
+    "label": "Weekend › Setup",
+    "path": "/weekend/setup/*"
+  },
   { "key": "aid", "area": "aid", "label": "Camperships", "path": "/aid/*" },
   { "key": "aid.today", "area": "aid", "label": "Camperships › Today", "path": "/aid/today" },
   {
@@ -97,12 +103,6 @@
     "area": "manage",
     "label": "Manage › Session Lineage",
     "path": "/manage/lineage"
-  },
-  {
-    "key": "manage.lodging",
-    "area": "manage",
-    "label": "Manage › Family Camp Lodging",
-    "path": "/manage/lodging/*"
   },
   {
     "key": "manage.config",

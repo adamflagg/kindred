@@ -9,6 +9,7 @@ import { ScenarioProvider } from './contexts/ScenarioContext'
 import { LockGroupProvider } from './contexts/LockGroupContext'
 import { ProgramProvider } from './contexts/ProgramContext'
 import { SeasonRedirect } from './components/SeasonRedirect'
+import { LodgingMovedRedirect, ManageRedirect } from './components/ManageRedirects'
 import { RootRedirect } from './components/RootRedirect'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ViewAsPreviewNote } from './components/ViewAsPreviewNote'
@@ -19,10 +20,8 @@ import { RequirePermission } from './components/RequirePermission'
 import { Permission } from './constants/permissions'
 import { MONEY_OPEN_PERMISSIONS } from './config/aidNav'
 import { CAMPERSHIPS_OPEN_PERMISSIONS } from './config/programAccess'
-import { usePermissions } from './hooks/usePermissions'
-import { useAuth } from './contexts/AuthContext'
 import { LINEAGE_ROUTE } from './config/lineageRoute'
-import { MANAGE_TABS, canSeeTab } from './config/manageTabs'
+import { WEEKEND_SETUP_PATH } from './config/weekendSetup'
 import { AuthLayout } from './layouts/AuthLayout'
 import { AppLayout } from './layouts/AppLayout'
 import { PageSkeleton } from './kit/States'
@@ -43,9 +42,9 @@ const SyncTab = lazy(() =>
 const ConfigTab = lazy(() =>
   import('./components/admin/ConfigTab').then((m) => ({ default: m.ConfigTab }))
 )
-const LodgingSettingsTab = lazy(() =>
-  import('./components/admin/lodging/LodgingSettingsTab').then((m) => ({
-    default: m.LodgingSettingsTab,
+const WeekendSetupPage = lazy(() =>
+  import('./components/admin/lodging/WeekendSetupPage').then((m) => ({
+    default: m.WeekendSetupPage,
   }))
 )
 const SheetsTab = lazy(() =>
@@ -128,20 +127,6 @@ function CamperRedirect() {
   return <SeasonRedirect to={`/camper/${camperId}`} />
 }
 
-// Smart redirect to first permitted manage tab
-function ManageRedirect() {
-  const { isLoading } = useAuth()
-  const { hasPermission, isAdmin } = usePermissions()
-
-  if (isLoading) return null // parent Suspense shows skeleton
-
-  const firstPermitted = MANAGE_TABS.find((tab) =>
-    canSeeTab(tab.access, { hasPermission, isAdmin })
-  )
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- MANAGE_TABS is a compile-time constant, always non-empty
-  return <Navigate to={firstPermitted?.path ?? MANAGE_TABS[0]!.path} replace />
-}
-
 function App() {
   // PocketBase auth is ready immediately since it's initialized synchronously
 
@@ -216,6 +201,7 @@ function App() {
                               mixed access requirements (see manageTabs.ts TabAccess). */}
                           <Route path="/manage" element={<AppLayout />}>
                             <Route index element={<ManageRedirect />} />
+                            <Route path="lodging/:section?" element={<LodgingMovedRedirect />} />
                             <Route
                               element={
                                 <ErrorBoundary>
@@ -268,22 +254,6 @@ function App() {
                                     <ErrorBoundary>
                                       <Suspense fallback={<PageSkeleton />}>
                                         <SheetsTab />
-                                      </Suspense>
-                                    </ErrorBoundary>
-                                  </RequirePermission>
-                                }
-                              />
-                              <Route
-                                path="lodging"
-                                element={<Navigate to="/manage/lodging/units" replace />}
-                              />
-                              <Route
-                                path="lodging/:section"
-                                element={
-                                  <RequirePermission permission={Permission.BUNKING_MANAGE}>
-                                    <ErrorBoundary>
-                                      <Suspense fallback={<PageSkeleton />}>
-                                        <LodgingSettingsTab />
                                       </Suspense>
                                     </ErrorBoundary>
                                   </RequirePermission>
@@ -756,6 +726,22 @@ function App() {
                                     <WeekendSessionList />
                                   </Suspense>
                                 </ErrorBoundary>
+                              }
+                            />
+                            <Route
+                              path="setup"
+                              element={<SeasonRedirect to={`${WEEKEND_SETUP_PATH}/units`} />}
+                            />
+                            <Route
+                              path="setup/:section"
+                              element={
+                                <RequirePermission permission={Permission.BUNKING_MANAGE}>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <WeekendSetupPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </RequirePermission>
                               }
                             />
                             {/* `:sessionRef` is a readable slug (fc1, ww, mw) or

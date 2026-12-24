@@ -16,7 +16,7 @@
  * everyone. WHERE they come from depends on the scenario picker — with none selected this is the
  * CampMinder mirror, and inside a scenario it is that scenario's own draft
  * rows, with the mirror not read at all (#1974). The registry behind it IS
- * editable, though — Phase C added the Manage -> Family Camp Lodging editor
+ * editable, though — Phase C added the editor that is now Weekend › Setup
  * (spec §3.8), which is where corrections to units, areas and cabin-name
  * aliases belong. The header no longer shortcuts to it, as summer's does not.
  *
@@ -457,7 +457,7 @@ export default function WeekendRosterPage() {
       {/* Seated in a lodge card and spaced like summer's SessionHeader, which
           is the same two wrappers. Nothing here navigates AWAY from the
           weekend: the lander is the brand link in AppLayout, and the lodging
-          editor is under Manage. */}
+          editor is Setup, in the same bar. */}
       {/* Off the paper only for the Housing tab's printed board (OD-52); every
           other tab prints with its title and chrome, as it did before. */}
       <SessionHead
