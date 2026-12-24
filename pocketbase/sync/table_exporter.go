@@ -710,7 +710,6 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "bunk_staff", Header: "Bunk Staff", Type: FieldTypeBool},
 				{Field: "years", Header: "Years", Type: FieldTypeNumber},
 				{Field: "international", Header: "International", Type: FieldTypeText},
-				{Field: "salary", Header: "Salary", Type: FieldTypeNumber},
 				{Field: "hire_date", Header: "Hire Date", Type: FieldTypeDate},
 				{Field: "employment_start_date", Header: "Employment Start", Type: FieldTypeDate},
 				{Field: "employment_end_date", Header: "Employment End", Type: FieldTypeDate},
