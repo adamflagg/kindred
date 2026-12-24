@@ -32,17 +32,32 @@ type server struct {
 	tokens map[string]string
 }
 
-// newServer serves the two routes on an app holding one season: a priced summer session, a priced
-// Family Camp weekend and a session with no fee. "service" is Kindred's own account.
+// newServer serves the two routes on a clone of buildSeason's app. "service" is Kindred's own account.
 func newServer(t *testing.T) *server {
 	t.Helper()
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("new test app: %v", err)
-	}
+	app := testapp.FromTemplate(t, "season", buildSeason)
 	t.Cleanup(app.Cleanup)
 	app.Settings().TrustedProxy.Headers = []string{"X-Real-IP"}
+	audit.Register(app, audit.Config{ServiceEmail: audittest.ServiceEmail})
 
+	s := &server{t: t, app: app, tokens: map[string]string{}}
+	s.person("registrar", registrarEmail, "Emma Johnson", false, "registration.manage")
+	s.person("admin", "liam.garcia@example.com", "Liam Garcia", true)
+	s.superuser("service", audittest.ServiceEmail)
+	s.superuser("owner", "owner@example.com")
+
+	router, err := apis.NewRouter(app)
+	must(t, err)
+	RegisterRoutes(&core.ServeEvent{App: app, Router: router})
+	s.mux, err = router.BuildMux()
+	must(t, err)
+	return s
+}
+
+// buildSeason is newServer's schema and one season: a priced summer session, a priced Family Camp weekend and a session
+// with no fee. DB work only: it runs once per test binary.
+func buildSeason(t *testing.T, app core.App) {
+	t.Helper()
 	users, err := app.FindCollectionByNameOrId("users")
 	must(t, err)
 	users.Fields.Add(&core.BoolField{Name: "is_admin"}, &core.JSONField{Name: "cached_permissions"})
@@ -75,20 +90,7 @@ func newServer(t *testing.T) *server {
 		rec.Load(s)
 		must(t, app.Save(rec))
 	}
-	audittest.Setup(t, app)
-
-	s := &server{t: t, app: app, tokens: map[string]string{}}
-	s.person("registrar", registrarEmail, "Emma Johnson", false, "registration.manage")
-	s.person("admin", "liam.garcia@example.com", "Liam Garcia", true)
-	s.superuser("service", audittest.ServiceEmail)
-	s.superuser("owner", "owner@example.com")
-
-	router, err := apis.NewRouter(app)
-	must(t, err)
-	RegisterRoutes(&core.ServeEvent{App: app, Router: router})
-	s.mux, err = router.BuildMux()
-	must(t, err)
-	return s
+	audittest.CreateCollection(t, app)
 }
 
 func must(t *testing.T, err error) {
