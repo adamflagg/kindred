@@ -295,13 +295,18 @@ export const namedRow = (row: {
   session_type?: string | null | undefined
 }): TypedSessionName => ({ name: row.session_name, session_type: row.session_type ?? '' })
 
-/** A session's names from `form` up, shortest first: what `namesApart` climbs. */
+/**
+ * A session's names from `form` up, shortest first: what `namesApart` climbs. A step shorter than the first is no longer
+ * name and is left out: the all-gender cabin of Taste of Camp is "Taste", but only "AG" in the short form.
+ */
 export function sessionNameLadder(
   { name, session_type }: TypedSessionName,
   form: SessionNameForm
 ): string[] {
+  const first = sessionName(name, session_type, form)
   return SESSION_NAME_FORMS.slice(0, SESSION_NAME_FORMS.indexOf(form) + 1)
     .toReversed()
+    .filter((f) => f === 'full' || sessionName(name, session_type, f).length >= first.length)
     .map((f) => sessionName(name, session_type, f))
 }
 

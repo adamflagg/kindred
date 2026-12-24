@@ -298,6 +298,15 @@ describe('seasonSessionNames', () => {
     expect(seasonSessionNames([two, three], 'short')).toEqual([two.name, three.name])
   })
 
+  it('skips a short name that says less than the tiny one', () => {
+    // Both read "Taste"; the cabin's short form is a bare "AG", which names no session.
+    const [taste, cabin] = [
+      { name: 'Taste of Camp', session_type: 'main' },
+      { name: 'A Taste of Camp (All-Gender Cabin)', session_type: 'ag' },
+    ]
+    expect(seasonSessionNames([taste, cabin], 'tiny')).toEqual([taste.name, cabin.name])
+  })
+
   it('a name nothing clashes with stays as it is', () => {
     expect(seasonSessionNames([s2, ag('7th & 8th')], 'tiny')).toEqual(['S2', 'AG 2'])
   })
