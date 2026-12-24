@@ -526,14 +526,6 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	}
 	slog.Info("Loaded person custom values", "count", len(personValues))
 
-	// Step 4a: A Women's or Men's Weekend guest's own answers are not their
-	// family's (family_camp_adult_weekend_answers.go).
-	adultWeekendGuests, err := s.loadAdultWeekendGuests(year)
-	if err != nil {
-		return fmt.Errorf("loading adult weekend guests: %w", err)
-	}
-	personValues = dropAdultWeekendAnswers(personValues, adultWeekendGuests)
-
 	// Step 4b: Resolve each household's family-camp enrollment for the year
 	// (kindred#2305). Reads attendees and camp_sessions, and reuses the
 	// person -> household mapping loaded in step 2 rather than building a
@@ -543,6 +535,14 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("loading household enrollment status: %w", err)
 	}
 	slog.Info("Loaded household enrollment statuses", "count", len(enrollmentByHousehold))
+
+	// Step 4c: A Women's or Men's Weekend guest's own answers are not their
+	// family's (family_camp_adult_weekend_answers.go).
+	adultWeekendGuests, err := s.loadAdultWeekendGuests(year)
+	if err != nil {
+		return fmt.Errorf("loading adult weekend guests: %w", err)
+	}
+	personValues = dropAdultWeekendAnswers(personValues, adultWeekendGuests, enrollmentByHousehold)
 
 	// Step 5: Process adults data
 	adults := s.processAdults(householdValues, personValues)

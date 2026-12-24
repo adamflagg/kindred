@@ -67,10 +67,17 @@ func (s *FamilyCampDerivedSync) loadAdultWeekendGuests(year int) (map[string]boo
 // dropAdultWeekendAnswers removes the adult-form answers those guests gave. Done
 // once, before the rows are built, so a flag and the words that explain it
 // cannot disagree. Their answers to any other question stay.
-func dropAdultWeekendAnswers(values []customValueEntry, guests map[string]bool) []customValueEntry {
+//
+// Only for a household with a Family Camp registration in some status, which is
+// what familyCampStatus holds. The others have no card, and emptying their rows
+// would sweep them for nothing.
+func dropAdultWeekendAnswers(
+	values []customValueEntry, guests map[string]bool, familyCampStatus map[string]string,
+) []customValueEntry {
 	kept := make([]customValueEntry, 0, len(values))
 	for _, v := range values {
-		if guests[v.personPBID] && slices.Contains(adultFormQuestions, v.fieldName) {
+		_, hasCard := familyCampStatus[v.householdPBID]
+		if hasCard && guests[v.personPBID] && slices.Contains(adultFormQuestions, v.fieldName) {
 			continue
 		}
 		kept = append(kept, v)

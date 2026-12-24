@@ -217,3 +217,27 @@ func TestAnAdultWeekendGuestsFamilyFormAnswersStay(t *testing.T) {
 		t.Error("needs_power came from the adult form")
 	}
 }
+
+// A household with nobody registered for Family Camp has no card to keep clean,
+// so its rows stay as they are and no sweep is started over them.
+func TestAnAdultWeekendOnlyHouseholdKeepsItsRows(t *testing.T) {
+	t.Parallel()
+	f := newAdultAnswersFixture(t)
+	guest := seedHouseholdMember(t, f.app, "hh_002", 2027)
+	f.register(guest, f.womens, statusIDActiveEnrolled)
+	f.answer(guest, fieldAdultBathroom, "Yes")
+	f.answer(guest, "Bathroom-Yes", "I need a bathroom at night")
+	f.sync()
+
+	for collection, column := range map[string]string{
+		"family_camp_registrations": "needs_private_bathroom", "family_camp_medical": "bathroom_explain",
+	} {
+		found := false
+		for _, row := range f.rows(collection) {
+			found = found || row.GetString("household") == "hh_002" && row.GetString(column) != ""
+		}
+		if !found {
+			t.Errorf("%s has no %s for the adult-weekend household", collection, column)
+		}
+	}
+}
