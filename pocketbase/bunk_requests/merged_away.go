@@ -11,17 +11,22 @@ import (
 )
 
 // deleteFreeingMerged deletes a request and, in the same transaction, undoes its part in a merge.
-// Staff merge two requests by hiding one behind the other (merged_into, a plain id). Either can then
-// go on its own, because the family changed or cleared its answer, while the other answer stands.
+// Staff merge two requests by hiding one behind the other (merged_into). Either can then go on its
+// own, because the family changed or cleared its answer, while the other answer stands.
 func deleteFreeingMerged(e *core.RecordEvent) error {
 	app := e.App
 	defer func() { e.App = app }()
 	err := app.RunInTransaction(func(txApp core.App) error {
 		e.App = txApp
+		// Read first: merged_into is a relation, so the delete blanks it on every row that points here.
+		behind, err := mergedInto(txApp, e.Record.Id)
+		if err != nil {
+			return err
+		}
 		if err := e.Next(); err != nil {
 			return err
 		}
-		return freeMerged(txApp, e.Record)
+		return freeMerged(txApp, e.Record, behind)
 	})
 	if err != nil {
 		return fmt.Errorf("delete request %s: %w", e.Record.Id, err)
@@ -29,32 +34,28 @@ func deleteFreeingMerged(e *core.RecordEvent) error {
 	return nil
 }
 
-// freeMerged puts what was hidden behind gone behind the request gone was itself merged into, or back
-// in the open when there is none, and takes gone's answers off that request, as a split would.
-func freeMerged(app core.App, gone *core.Record) error {
-	behind, err := mergedInto(app, gone.Id)
-	if err != nil {
-		return err
-	}
+// freeMerged settles the rows that were hidden behind gone. The delete has put them back in the open.
+// When gone was itself merged into another request they go behind that one, and gone's answers come
+// off it, as a split would.
+func freeMerged(app core.App, gone *core.Record, behind []*core.Record) error {
 	keptID := gone.GetString("merged_into")
-	moved := make([]string, 0, len(behind))
-	for _, r := range behind {
-		r.Set("merged_into", keptID)
-		if saveErr := app.Save(r); saveErr != nil {
-			return fmt.Errorf("free request %s from deleted %s: %w", r.Id, gone.Id, saveErr)
-		}
-		moved = append(moved, r.Id)
-	}
 	if keptID == "" {
 		return nil
 	}
-
 	kept, err := app.FindRecordById("bunk_requests", keptID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil // deleted too, a moment ago: there is nothing to put right
 	}
 	if err != nil {
 		return fmt.Errorf("find request %s: %w", keptID, err)
+	}
+	moved := make([]string, 0, len(behind))
+	for _, r := range behind {
+		r.Set("merged_into", keptID)
+		if saveErr := app.Save(r); saveErr != nil {
+			return fmt.Errorf("move request %s from deleted %s: %w", r.Id, gone.Id, saveErr)
+		}
+		moved = append(moved, r.Id)
 	}
 	still, err := mergedInto(app, keptID)
 	if err != nil {

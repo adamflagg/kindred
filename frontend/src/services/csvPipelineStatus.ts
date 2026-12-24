@@ -56,19 +56,42 @@ const MATCHING_MAX_AGE_MS = 10 * 60_000
 
 export const CSV_UPLOAD_STORAGE_KEY = 'csvUploadStartedAt'
 
+/** Set while the upload waits in the queue: when the import ahead of it started, '' if none had. */
+const CSV_UPLOAD_QUEUED_KEY = 'csvUploadQueuedBehind'
+
 export function markCsvUploadStarted(): void {
   if (typeof localStorage === 'undefined') return
+  localStorage.removeItem(CSV_UPLOAD_QUEUED_KEY)
   localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
 }
 
 export function clearCsvUploadMarker(): void {
   if (typeof localStorage === 'undefined') return
+  localStorage.removeItem(CSV_UPLOAD_QUEUED_KEY)
   localStorage.removeItem(CSV_UPLOAD_STORAGE_KEY)
 }
 
 export function readCsvUploadMarker(): string | null {
   if (typeof localStorage === 'undefined') return null
   return localStorage.getItem(CSV_UPLOAD_STORAGE_KEY)
+}
+
+/**
+ * Keep the marker on this browser's queued upload. The marker finds the upload's import by time, but
+ * a queued one can start an hour later, with no page open to keep the marker current. So once the
+ * queue has let it go, the next import to start is taken as the upload's.
+ */
+export function followQueuedUpload(sync: SyncJobStatus | null, uploadQueued: boolean): void {
+  if (typeof localStorage === 'undefined' || !readCsvUploadMarker()) return
+  if (uploadQueued) {
+    markCsvUploadStarted()
+    localStorage.setItem(CSV_UPLOAD_QUEUED_KEY, sync?.startedAt ?? '')
+    return
+  }
+  const ahead = localStorage.getItem(CSV_UPLOAD_QUEUED_KEY)
+  if (ahead === null || !sync || sync.startedAt === ahead) return
+  localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, sync.startedAt)
+  localStorage.removeItem(CSV_UPLOAD_QUEUED_KEY)
 }
 
 function isSyncFromCsvUpload(syncStartedAt: string, csvUploadStartedAt: string | null): boolean {

@@ -57,8 +57,16 @@ func newUploadFixture(t *testing.T) *uploadFixture {
 	}
 	answers.Fields.Add(&core.TextField{Name: "content_hash"}, &core.TextField{Name: "processed"},
 		&core.BoolField{Name: "content_changed"})
-	if err := app.Save(answers); err != nil {
+	if err = app.Save(answers); err != nil {
 		t.Fatalf("save original_bunk_requests: %v", err)
+	}
+	requests, err := app.FindCollectionByNameOrId("bunk_requests")
+	if err != nil {
+		t.Fatalf("find bunk_requests: %v", err)
+	}
+	requests.Fields.Add(&core.JSONField{Name: "metadata"})
+	if err = app.Save(requests); err != nil {
+		t.Fatalf("save bunk_requests: %v", err)
 	}
 	for _, cmID := range []int{uploadNewCM, uploadStaysCM, uploadZombieCM} {
 		saveRec(t, app, "persons", map[string]any{"cm_id": cmID})

@@ -25,7 +25,8 @@ type EnrollmentHold struct {
 // row, else nil. It counts back from the newest attendee sync to the last complete one, which
 // released everything. Several syncs in one Pacific day are one night.
 func enrollmentHoldNights(app core.App, year int) *EnrollmentHold {
-	if app == nil {
+	// The page polls this, and there are many syncs a day, so a season with no hold reads one run.
+	if app == nil || enrollmentDeleteHold(app, year) == "" {
 		return nil
 	}
 	runs, err := app.FindRecordsByFilter(syncRunsCollection,

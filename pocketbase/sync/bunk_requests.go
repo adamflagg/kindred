@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
@@ -361,11 +363,16 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			return fmt.Errorf("querying existing record for person %d field %s: %w", personID, fieldName, err)
 		}
 
-		// A blank cell means the family (or staff, for a notes column) cleared the answer, but only
-		// when the file has the column and the answer's other source could be read.
+		// A blank cell means the family (or staff, for a notes column) cleared the answer, but only when
+		// the row has the cell. The socialize answer's other source, blank here too, has to be read; it
+		// counts when the file has no such column.
 		if strings.TrimSpace(content) == "" {
-			unread := fieldName == "socialize_with" && s.socializeWithUnread
-			if hasColumn(columnIndex, csvColumn) && !unread {
+			cleared := hasCell(row, columnIndex, csvColumn)
+			if fieldName == "socialize_with" {
+				_, synced := s.socializeWithByPerson[personPBID]
+				cleared = !s.socializeWithUnread && (cleared || synced)
+			}
+			if cleared {
 				if err := s.withdrawAnswer(existingRecords, answerKey{personID, fieldName}, year); err != nil {
 					return err
 				}
@@ -391,8 +398,8 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 				// with its text unchanged (reconcile_request_lifecycle), and then they stay.
 				existing.Set("content_changed", true)
 
-				if err := s.App.Save(existing); err != nil {
-					return fmt.Errorf("updating record for person %d field %s: %w", personID, fieldName, err)
+				if err := s.saveChangedAnswer(existing, answerKey{personID, fieldName}, year); err != nil {
+					return err
 				}
 
 				s.Stats.Updated++
@@ -425,6 +432,69 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 	return nil
 }
 
+// saveChangedAnswer stores an answer's new text. The processor will delete the requests made from the
+// old one, so the answers that shared them are read again with it.
+func (s *BunkRequestsSync) saveChangedAnswer(answer *core.Record, key answerKey, year int) error {
+	err := s.App.RunInTransaction(func(txApp core.App) error {
+		if err := txApp.Save(answer); err != nil {
+			return fmt.Errorf("saving the answer: %w", err)
+		}
+		requests, err := machineRequestsFrom(txApp, key, year)
+		if err != nil {
+			return err
+		}
+		return readSharersAgain(txApp, requests, key, year)
+	})
+	if err != nil {
+		return fmt.Errorf("updating record for person %d field %s: %w", key.personCMID, key.field, err)
+	}
+	return nil
+}
+
+// machineRequestsFrom is every request made from one answer, but for those staff had a hand in making.
+func machineRequestsFrom(app core.App, key answerKey, year int) ([]*core.Record, error) {
+	requests, err := app.FindRecordsByFilter("bunk_requests",
+		"requester_id = {:requester} && year = {:year} && source_field = {:field}", "", 0, 0,
+		dbx.Params{"requester": key.personCMID, "year": year, "field": key.field})
+	if err != nil {
+		return nil, fmt.Errorf("finding its requests: %w", err)
+	}
+	return slices.DeleteFunc(requests, isHandMadeBunkRequest), nil
+}
+
+// readSharersAgain has the processor read the camper's other answers that these requests, about to be
+// deleted, also stand for. Two answers that ask for the same thing are saved as one request under the
+// stronger question, by the processor (metadata.merged_sources) or by a staff merge (source_fields).
+// Unread, the other answer's wish would be gone with nothing to bring it back. It is not marked
+// changed: what else was made from it stays.
+func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year int) error {
+	sharers := map[string]bool{}
+	for _, br := range requests {
+		var fields []string
+		_ = br.UnmarshalJSONField("source_fields", &fields) // isHandMadeBunkRequest read it already
+		for _, field := range fields {
+			sharers[field] = true
+		}
+		var metadata struct {
+			MergedSources []struct {
+				Field string `json:"source_field"`
+			} `json:"merged_sources"`
+		}
+		if err := br.UnmarshalJSONField("metadata", &metadata); err != nil {
+			slog.Warn("bunk_requests: could not read which answers a request came from", "id", br.Id, "error", err)
+		}
+		for _, source := range metadata.MergedSources {
+			sharers[source.Field] = true
+		}
+	}
+	delete(sharers, key.field)
+	if len(sharers) == 0 {
+		return nil
+	}
+	_, err := markAnswersUnprocessed(app, key.personCMID, year, sharers, time.Time{})
+	return err
+}
+
 // withdrawAnswer deletes a cleared answer and the requests made from it, together: a request left
 // behind would still be placed by, with no answer to check it against. Staff's edits of those requests
 // go too (owner, 2026-12-23). One staff made by hand stays, as in the sweeps.
@@ -449,16 +519,14 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 			}
 			deleted++
 		}
-		requests, err := txApp.FindRecordsByFilter("bunk_requests",
-			"requester_id = {:requester} && year = {:year} && source_field = {:field}", "", 0, 0,
-			dbx.Params{"requester": key.personCMID, "year": year, "field": key.field})
+		requests, err := machineRequestsFrom(txApp, key, year)
 		if err != nil {
-			return fmt.Errorf("finding its requests: %w", err)
+			return err
+		}
+		if err := readSharersAgain(txApp, requests, key, year); err != nil {
+			return err
 		}
 		for _, br := range requests {
-			if isHandMadeBunkRequest(br) {
-				continue
-			}
 			if err := txApp.Delete(br); err != nil {
 				return fmt.Errorf("deleting request %s: %w", br.Id, err)
 			}
@@ -828,10 +896,11 @@ func isHandMadeBunkRequest(br *core.Record) bool {
 	return false
 }
 
-// hasColumn reports whether the file has the column at all, by getColumn's matching.
-func hasColumn(columnIndex map[string]int, columnName string) bool {
-	for col := range columnIndex {
-		if strings.EqualFold(col, columnName) {
+// hasCell reports whether the row has a cell for the column, by getColumn's matching. The file may
+// not have the column, and a row that was cut short ends before it.
+func hasCell(row []string, columnIndex map[string]int, columnName string) bool {
+	for col, idx := range columnIndex {
+		if strings.EqualFold(col, columnName) && idx < len(row) {
 			return true
 		}
 	}

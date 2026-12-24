@@ -153,7 +153,8 @@ For each CSV row:
         │
         ├─ Get field content from CSV column
         │
-        ├─ IF content is empty and the file has the column:
+        ├─ IF content is empty and the row has the cell (or, for socialize_with,
+        │  CampMinder's own field was read and is blank):
         │   └─ In one transaction, DELETE the original_bunk_requests record and the
         │      bunk_requests made from it (staff's edits too; hand-made ones stay)
         │
@@ -583,6 +584,8 @@ The system has **two layers of delta detection**:
 4. Python only fetches records where `processed=""` — only changed/new records
 5. Python deletes the requests made from an answer marked `content_changed`, whichever run it is, then saves the new ones. An answer read again with its text unchanged (below) is not marked, so what staff did with its requests stays
 6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one
+
+**Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
 
 **Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 

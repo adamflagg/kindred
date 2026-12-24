@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"strings"
@@ -106,6 +107,50 @@ func TestBunkRequestsSync_AClearedAnswerTakesItsRequestsAlong(t *testing.T) {
 	}
 }
 
+// Two answers that ask for the same thing are saved as one request, under the stronger question, and
+// so is a staff merge. When that answer changes or goes, the request goes with it, so the other
+// answer has to be read again or what it asked for is lost for good.
+func TestBunkRequestsSync_AnAnswerThatSharedARequestIsReadAgain(t *testing.T) {
+	t.Parallel()
+	const stored = csvHeader + "9002,Voss,Quiana,wants to bunk with Pilar Birdsong,do not split from Pilar\n"
+	for _, shared := range []struct {
+		name string
+		row  map[string]any
+	}{
+		{"by the processor", map[string]any{"source_fields": []string{}, "metadata": map[string]any{
+			"merged_sources": []map[string]any{{"source_field": "bunk_request_form"}, {"source_field": "bunking_notes"}},
+		}}},
+		{"by a staff merge", map[string]any{"source_fields": []string{"bunk_request_form", "bunking_notes"}}},
+		{"by nobody", map[string]any{"source_fields": []string{"bunk_request_form"}}},
+	} {
+		for change, form := range map[string]string{"changed": "wants to bunk with Tariq Castellanos", "cleared": ""} {
+			t.Run(shared.name+", "+change, func(t *testing.T) {
+				t.Parallel()
+				f := newUploadFixture(t)
+				f.importCSV(t, stored)
+				notes := f.answer(t, uploadStaysCM, "bunking_notes")
+				notes.Set("processed", "2026-10-01 10:00:00.000Z")
+				if err := f.app.Save(notes); err != nil {
+					t.Fatal(err)
+				}
+				row := map[string]any{"requester_id": uploadStaysCM, "year": uploadYear, "source_field": "bunk_request_form"}
+				maps.Copy(row, shared.row)
+				saveRec(t, f.app, "bunk_requests", row)
+
+				f.importCSV(t, strings.Replace(stored, "wants to bunk with Pilar Birdsong", form, 1))
+
+				notes = f.answer(t, uploadStaysCM, "bunking_notes")
+				if again := notes.GetString("processed") == ""; again != (shared.name != "by nobody") {
+					t.Errorf("the notes are read again: %v, want %v", again, !again)
+				}
+				if notes.GetBool("content_changed") {
+					t.Error("the notes were marked changed, so their own requests would be replaced")
+				}
+			})
+		}
+	}
+}
+
 // A report exported without a column says nothing about that question.
 func TestBunkRequestsSync_AMissingColumnClearsNothing(t *testing.T) {
 	t.Parallel()
@@ -121,6 +166,59 @@ func TestBunkRequestsSync_AMissingColumnClearsNothing(t *testing.T) {
 		t.Error("the stored notes were deleted because the file has no notes column")
 	}
 	f.wantRequests(t, "after a file with no notes column", uploadStaysCM, map[string]int{"bunking_notes": 1})
+}
+
+// A row that ends early says nothing about the questions after the cut either.
+func TestBunkRequestsSync_ACutRowClearsNothing(t *testing.T) {
+	t.Parallel()
+	f := newUploadFixture(t)
+	f.importCSV(t, newerCSV)
+	seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
+
+	f.importCSV(t, csvHeader+"9001,Birdsong,Pilar,wants to bunk with Quiana Voss,\n"+
+		"9002,Voss,Quiana,wants to bunk with Pilar Birdsong\n")
+
+	if f.answer(t, uploadStaysCM, "bunking_notes") == nil {
+		t.Error("the stored notes were deleted because their row was cut short")
+	}
+	f.wantRequests(t, "after a cut row", uploadStaysCM, map[string]int{"bunking_notes": 1})
+}
+
+// The socialize answer has a second source, a CampMinder field. When that was read and is blank the
+// family cleared it, whether or not the file has the column.
+func TestProcessRow_ABlankCampMinderSocializeFieldClearsTheAnswer(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		synced, want bool
+	}{
+		"blank in CampMinder":        {synced: true, want: true},
+		"not synced for this camper": {synced: false, want: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newUploadFixture(t)
+			person, err := f.app.FindFirstRecordByData("persons", "cm_id", uploadStaysCM)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saveRec(t, f.app, "original_bunk_requests", map[string]any{
+				"requester": person.Id, "year": uploadYear, "field": "socialize_with", "content": "older",
+			})
+			s := NewBunkRequestsSync(f.app, nil)
+			s.validPersonIDs = map[int]string{uploadStaysCM: person.Id}
+			s.csvPersonIDs = map[int]bool{}
+			s.socializeWithByPerson = map[string]string{}
+			if tc.synced {
+				s.socializeWithByPerson[person.Id] = ""
+			}
+			if err := s.processRow([]string{"9002"}, map[string]int{"PersonID": 0}, uploadYear); err != nil {
+				t.Fatal(err)
+			}
+			if cleared := f.answer(t, uploadStaysCM, "socialize_with") == nil; cleared != tc.want {
+				t.Errorf("answer cleared: %v, want %v", cleared, tc.want)
+			}
+		})
+	}
 }
 
 // The socialize answer comes from a CampMinder field when the file's cell is blank. A night that

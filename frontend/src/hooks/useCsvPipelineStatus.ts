@@ -6,7 +6,7 @@ import {
   derivePhase,
   fetchLatestDebugRun,
   fetchSyncStatusPayload,
-  markCsvUploadStarted,
+  followQueuedUpload,
   readCsvUploadMarker,
   uploadQueuedInPayload,
   type PipelinePhase,
@@ -59,11 +59,8 @@ export function useCsvPipelineStatus() {
       const debug = debugResult.status === 'fulfilled' ? debugResult.value : null
       const sync = bunkRequestsSyncFromPayload(syncResult.value)
       const uploadQueued = uploadQueuedInPayload(syncResult.value)
-      const phase = derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued)
-      // The marker ties the import to the upload by time. A queued one can start an hour later, so
-      // keep the marker current until it does.
-      if (phase.phase === 'queued') markCsvUploadStarted()
-      return phase
+      followQueuedUpload(sync, uploadQueued)
+      return derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued)
     },
     refetchInterval: (q) => pollIntervalForPhase(q.state.data?.phase),
     staleTime: STALE_TIME_MS,

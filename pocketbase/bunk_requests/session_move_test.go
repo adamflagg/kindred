@@ -22,7 +22,7 @@ func setupStaffWritableRequests(t testing.TB, app core.App) {
 	for _, name := range []string{"requester_id", "requestee_id", "session_id", "year"} {
 		col.Fields.Add(&core.NumberField{Name: name})
 	}
-	for _, name := range []string{"request_type", "status", "disposition_reason", "source_field", "merged_into"} {
+	for _, name := range []string{"request_type", "status", "disposition_reason", "source_field"} {
 		col.Fields.Add(&core.TextField{Name: name})
 	}
 	col.Fields.Add(&core.BoolField{Name: "is_reciprocal"}, &core.BoolField{Name: "staff_touched"})
@@ -30,6 +30,12 @@ func setupStaffWritableRequests(t testing.TB, app core.App) {
 	col.UpdateRule = types.Pointer(`@request.auth.id != ""`)
 	if err := app.Save(col); err != nil {
 		t.Fatalf("save bunk_requests: %v", err)
+	}
+	// A relation to itself, as in 1500000018: PocketBase blanks it on every row that points at a
+	// deleted one.
+	col.Fields.Add(&core.RelationField{Name: "merged_into", CollectionId: col.Id, MaxSelect: 1})
+	if err := app.Save(col); err != nil {
+		t.Fatalf("add merged_into: %v", err)
 	}
 }
 

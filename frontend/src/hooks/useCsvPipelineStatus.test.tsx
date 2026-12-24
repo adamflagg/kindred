@@ -105,6 +105,32 @@ describe('useCsvPipelineStatus', () => {
       await waitFor(() => expect(later.current.data?.phase).toBe('importing'))
     })
 
+    it('is followed when no page was open while it waited', async () => {
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
+      serve(waiting)
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('queued'))
+
+      // The page was left then, and the upload got its turn half an hour later.
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date(Date.now() - 30 * 60_000).toISOString())
+      serve({ bunk_requests: { status: 'running', start_time: new Date().toISOString() } })
+      const { result: later } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(later.current.data?.phase).toBe('importing'))
+    })
+
+    it('is not taken for the import it waited behind', async () => {
+      const ahead = { status: 'running', start_time: new Date(Date.now() - 300_000).toISOString() }
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
+      serve({ ...waiting, bunk_requests: ahead })
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('queued'))
+
+      // Out of the queue, but its own import has not started yet.
+      serve({ bunk_requests: { ...ahead, status: 'completed' } })
+      const { result: later } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(later.current.data?.phase).toBe('idle'))
+    })
+
     it("shows nothing for someone else's upload", async () => {
       serve(waiting)
       const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })

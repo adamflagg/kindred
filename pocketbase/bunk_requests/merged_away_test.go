@@ -94,6 +94,23 @@ func TestDeletingAMergedRequestFreesTheOther(t *testing.T) {
 		}
 	})
 
+	// One camper's requests are read together and then deleted one by one, so the second still says it
+	// is behind the first.
+	t.Run("both go", func(t *testing.T) {
+		app := newApp(t)
+		second, err := app.FindRecordById("bunk_requests", absorbed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		remove(t, app, kept)
+		if err := app.Delete(second); err != nil {
+			t.Fatalf("delete the absorbed one: %v", err)
+		}
+		if into, _, _ := read(t, app, inner); into != "" {
+			t.Errorf("the socialize request is behind %q, which is gone", into)
+		}
+	})
+
 	t.Run("one nobody merged", func(t *testing.T) {
 		app := newApp(t)
 		saveMergeable(t, app, "plainrequest001", "bunking_notes", []string{"bunking_notes"}, "")
