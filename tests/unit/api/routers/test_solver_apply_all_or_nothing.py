@@ -160,14 +160,28 @@ def test_an_unconfirmed_save_says_so_and_drops_the_graph(board: Board) -> None:
     board.cache.invalidate_scenario.assert_called_once_with(MAIN, YEAR, SCENARIO)
 
 
-def test_a_read_that_fails_saves_nobody(board: Board) -> None:
+@pytest.mark.parametrize("collection", ["bunks", "persons", DRAFT, "attendees", "bunk_plans"])
+def test_a_read_that_fails_saves_nobody(board: Board, collection: str) -> None:
     """A camper whose rows could not be read is not a camper to skip: the save has not started."""
-    board.pb.failing_reads = {"attendees"}
+    board.pb.failing_reads = {collection}
 
     resp = board.apply(RESULT)
 
     assert resp.status_code == 502, resp.text
     assert board.pb.batches == []
+
+
+def test_a_camper_with_a_row_in_each_session_keeps_the_row_of_the_session_saved_to(board: Board) -> None:
+    """Moving the other session's row onto this one would break the unique index, and so refuse everyone's save."""
+    main_row = next(row for row in board.pb.drafts.values() if row["person"] == f"person{OLIVIA:09d}")
+    ag_row = {**main_row, "id": "draftag00000001", "session": "sessag000000000"}
+    board.pb.tables[DRAFT] = {ag_row["id"]: ag_row, **board.pb.drafts}
+
+    resp = board.apply({OLIVIA: "G-10"})
+
+    assert resp.status_code == 200, resp.text
+    ((item,),) = board.pb.batches
+    assert item["url"].rsplit("/", 1)[-1] == main_row["id"]
 
 
 def _unenroll(pb: SolverPocketBase, cm_id: int) -> None:

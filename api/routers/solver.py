@@ -41,6 +41,7 @@ from bunking.solver.impossibility import filter_immaterial_requests, validate_im
 from ..constants.collections import (
     ATTENDEES,
     BUNK_ASSIGNMENTS_DRAFT,
+    BUNK_PLANS,
     BUNKS,
     CAMP_SESSIONS,
     PERSONS,
@@ -682,6 +683,7 @@ async def apply_solver_results(
 
     writes: list[DraftWrite] = []
     skipped: dict[int, str] = {}
+    plan_ids: dict[tuple[str | None, str | None], str | None] = {}
 
     def drop_graph() -> None:
         # The cached graph carries the previous draft's bunk_cm_id node attrs for up to TTL (15 min) — the symptom
@@ -738,8 +740,22 @@ async def apply_solver_results(
             # Use cache to resolve all PB IDs (cache handles the lookups properly)
             bunk_pb_id = await cache.get_bunk_pb_id(int(bunk_cm_id))
             session_pb_id = await cache.get_session_pb_id(int(actual_session_cm_id))
-            bunk_plan_pb_id = await cache.get_bunk_plan_id(int(bunk_cm_id), int(actual_session_cm_id), run_year)
-            if not all([bunk_pb_id, session_pb_id, bunk_plan_pb_id]):
+            # Not `cache.get_bunk_plan_id`: it answers a failed read with None, which would read as "not set up".
+            key = (bunk_pb_id, session_pb_id)
+            if bunk_pb_id and session_pb_id and key not in plan_ids:
+                plans = await asyncio.to_thread(
+                    pb.collection(BUNK_PLANS).get_full_list,
+                    batch=PB_PAGE_SIZE,
+                    query_params={
+                        "filter": (
+                            f'bunk = "{pb_escape(bunk_pb_id)}" && session = "{pb_escape(session_pb_id)}"'
+                            f" && year = {run_year}"
+                        )
+                    },
+                )
+                plan_ids[key] = plans[0].id if plans else None
+            bunk_plan_pb_id = plan_ids.get(key)
+            if not bunk_plan_pb_id:
                 skipped[person_cm_id] = f"cabin {bunk_name} is not set up for their session"
                 continue
 
@@ -756,9 +772,12 @@ async def apply_solver_results(
             if not existing:
                 writes.append(DraftWrite("create", "", assignment_data))
                 continue
-            existing_id = getattr(existing[0], "id", None)
+            # The row already under this session, if any: moving another one onto it would break the unique index,
+            # and one refused row refuses everyone's save.
+            row = next((r for r in existing if getattr(r, "session", None) == session_pb_id), existing[0])
+            existing_id = getattr(row, "id", None)
             if not existing_id:
-                logger.error(f"Existing draft record for person {person_cm_id} has no usable id: {existing[0]!r}")
+                logger.error(f"Existing draft record for person {person_cm_id} has no usable id: {row!r}")
                 raise HTTPException(
                     status_code=500, detail="The solver's assignments failed to write. Nothing was saved."
                 )

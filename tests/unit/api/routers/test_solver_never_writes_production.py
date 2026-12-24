@@ -148,7 +148,6 @@ def _id_cache_stub() -> MagicMock:
     cache.get_person_pb_id = AsyncMock(return_value="person_pb")
     cache.get_bunk_pb_id = AsyncMock(return_value="bunk_pb")
     cache.get_session_pb_id = AsyncMock(return_value="sess_pb")
-    cache.get_bunk_plan_id = AsyncMock(return_value="bp_pb")
     return cache
 
 
@@ -165,7 +164,8 @@ def _pb_with_one_assignable_camper(**kwargs: Any) -> RecordingPB:
         year=YEAR,
         expand={"session": SimpleNamespace(id="sess_pb", cm_id=SESSION_CM_ID)},
     )
-    lists: dict[str, list[Any]] = {"bunks": [bunk], "attendees": [attendee]}
+    plan = SimpleNamespace(id="bp_pb", bunk="bunk_pb", session="sess_pb", year=YEAR)
+    lists: dict[str, list[Any]] = {"bunks": [bunk], "attendees": [attendee], "bunk_plans": [plan]}
     lists.update(kwargs.pop("lists", {}))
     return RecordingPB(lists=lists, **kwargs)
 
