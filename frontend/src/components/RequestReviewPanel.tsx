@@ -2,7 +2,7 @@ import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
-import { invalidateRequestQueries } from '../utils/queryKeys'
+import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
@@ -442,7 +442,7 @@ export default function RequestReviewPanel({
   // Merged-away rows scoped by merged_into, used by staff to undo a merge.
   // These never feed satisfaction views, alerts, badges, or dots.
   const { data: absorbedRequestsData = [], isLoading: isLoadingAbsorbedRequests } = useQuery({
-    queryKey: ['absorbed-requests', requestToSplit?.id],
+    queryKey: queryKeys.absorbedRequests(requestToSplit?.id),
     queryFn: async () => {
       if (!requestToSplit) return []
       // Fetch requests where merged_into points to the selected request
