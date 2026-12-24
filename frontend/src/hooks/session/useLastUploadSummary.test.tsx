@@ -9,16 +9,28 @@ vi.mock('../useApiWithAuth', () => ({
 }))
 const season = vi.hoisted(() => ({ year: 2027 }))
 vi.mock('../useCurrentYear', () => ({ useYear: () => season.year }))
-const newest = vi.hoisted((): { uploadedAt: string | undefined; processing: string } => ({
-  uploadedAt: undefined,
-  processing: 'idle',
-}))
+const newest = vi.hoisted(
+  (): {
+    uploadedAt: string | undefined
+    otherSeason: string | undefined
+    processing: string
+  } => ({
+    uploadedAt: undefined,
+    otherSeason: undefined,
+    processing: 'idle',
+  })
+)
 vi.mock('../useSyncStatusAPI', () => ({
   useSyncStatusAPI: () => ({
     data: {
       process_requests: { status: newest.processing },
       ...(newest.uploadedAt && {
-        _bunk_requests_upload: { filename: 'requests.csv', uploaded_at: newest.uploadedAt },
+        _bunk_requests_uploads: {
+          2027: { filename: 'requests.csv', uploaded_at: newest.uploadedAt },
+          ...(newest.otherSeason && {
+            2026: { filename: 'other.csv', uploaded_at: newest.otherSeason },
+          }),
+        },
       }),
     },
   }),
@@ -86,6 +98,7 @@ beforeEach(() => {
   auth.isAuthLoading = false
   season.year = 2027
   newest.uploadedAt = undefined
+  newest.otherSeason = undefined
   newest.processing = 'idle'
   vi.mocked(fetchUploadAnswers).mockResolvedValue([])
   vi.mocked(fetchUploadedRequests).mockResolvedValue([])
@@ -224,6 +237,14 @@ describe('useLastUploadSummary', () => {
       await waitFor(() => expect(result.current.changes).toHaveLength(1))
       expect(result.current.uploadedAt).toBe('2027-05-18T14:01:00-07:00')
       expect(result.current.changes[0]?.changedAnswer).toBe(true)
+    })
+
+    it("is still this season's when another season was uploaded since", async () => {
+      newest.uploadedAt = '2027-05-18T14:01:00-07:00'
+      newest.otherSeason = '2027-06-02T09:00:00-07:00'
+      const { result } = render(1000001)
+      await waitFor(() => expect(result.current.changes).toHaveLength(1))
+      expect(result.current.uploadedAt).toBe('2027-05-18T14:01:00-07:00')
     })
 
     it('falls back to when the run finished, and marks no answer as changed', async () => {

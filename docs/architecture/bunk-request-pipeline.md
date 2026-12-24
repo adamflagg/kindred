@@ -104,7 +104,7 @@ Multipart POST received
     │   ├─ Save to pb_data/bunk_requests/{year}_latest.csv
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
     │
-    ├─ Write upload_metadata.json (filename, timestamp, size, header count)
+    ├─ Write upload_metadata.json (filename, timestamp, size, header count, and each season's newest upload)
     │
     └─ IF run_sync=true:
         └─ goroutine:

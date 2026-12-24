@@ -1244,17 +1244,9 @@ func handleBunkRequestsUpload(e *core.RequestEvent, scheduler *Scheduler) error 
 	}
 	slog.Info("CSV file saved", "year", uploadYear, "path", latestPath)
 
-	// Update metadata
-	metadata := map[string]any{
-		"filename":     uploadResult.filename,
-		"uploaded_at":  time.Now().Format(time.RFC3339),
-		"size":         len(uploadResult.data),
-		"header_count": len(headers),
-		"year":         uploadYear,
-	}
-	metadataPath := filepath.Join(csvDir, "upload_metadata.json")
-	metadataJSON, _ := json.MarshalIndent(metadata, "", "  ")
-	if err := os.WriteFile(metadataPath, metadataJSON, 0600); err != nil {
+	// Keep the upload's date under its season, for the top bar
+	if err := recordBunkRequestsUpload(scheduler.app.DataDir(), uploadYear,
+		uploadResult.filename, len(uploadResult.data), len(headers), time.Now()); err != nil {
 		slog.Warn("Error writing upload metadata", "error", err)
 	}
 
@@ -1579,14 +1571,14 @@ func handleSyncStatus(e *core.RequestEvent, scheduler *Scheduler) error {
 		statuses[k] = v
 	}
 
-	// Add bunk requests CSV upload metadata if a CSV has ever been uploaded.
-	// Read failures are logged but not surfaced — the absence of this field is
-	// indistinguishable from "no upload yet" on the frontend, which is the
-	// correct fallback either way.
-	if meta, err := readBunkRequestsUploadMetadata(scheduler.app.DataDir()); err != nil {
+	// Each season's newest bunk-request CSV upload, by season year: a season that never had one is
+	// absent, so the top bar says nothing for it. The whole map whatever ?year= asks, because the
+	// top bar reads this payload without a year. Read failures are logged but not surfaced: "no
+	// upload yet" is the right thing for the frontend to show either way.
+	if uploads, err := readBunkRequestsUploads(scheduler.app.DataDir()); err != nil {
 		slog.Warn("Failed to read bunk_requests upload metadata", "error", err)
-	} else if meta != nil {
-		statuses["_bunk_requests_upload"] = meta
+	} else if len(uploads) > 0 {
+		statuses["_bunk_requests_uploads"] = uploads
 	}
 
 	// Add queue info
