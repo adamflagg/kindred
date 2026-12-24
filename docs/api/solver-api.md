@@ -506,6 +506,7 @@ The API uses standard HTTP status codes:
 - **422 Unprocessable Entity**: Validation error, or a missing scenario
 - **501 Not Implemented**: The `analyze` endpoints
 - **500 Internal Server Error**: Server error
+- **503 Service Unavailable**: PocketBase could not be reached to check the session token. The token is still good, so retry; only a 401 means sign in again
 
 Error responses include detail. A 500 is always the generic `{"detail": "Internal server error"}`; the real error is only in the server log.
 ```json

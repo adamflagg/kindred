@@ -65,7 +65,7 @@ All runtime values live in the `config` collection (migration `1500000011_config
 - `metadata`: data type, default value, valid range and `business_category` for the GUI
 - `description`: human-readable text
 
-Create and update need admin or the `registration.manage` permission; any signed-in user can read.
+An admin can create and update any row. The `registration.manage` permission can write only what Manage > Registration saves: rows whose `category` is `registration`, `budget` or `session_availability` (`pocketbase/rbac/hooks.go`). Any signed-in user can read.
 
 ### Where each fact lives
 1. **`CONFIG_SCHEMA`** (`bunking/config/schema.py`): which keys are valid, their type and range. Reading an unlisted key fails.

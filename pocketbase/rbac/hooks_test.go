@@ -2,50 +2,7 @@ package rbac
 
 import (
 	"testing"
-
-	"github.com/pocketbase/pocketbase/core"
 )
-
-// TestExtractBusinessCategoryReadsRealRecordMetadata exercises the runtime path
-// the pure decideConfigWrite tests bypass: reading metadata.business_category off
-// an actual *core.Record. Record.Get on a json field returns types.JSONRaw
-// ([]byte), NOT a map[string]any — the original extractBusinessCategory asserted
-// map[string]any and silently returned "", which made guardConfigWrite deny
-// EVERY non-admin config write (existingCategory was always ""). This test locks
-// in that extractBusinessCategory decodes the real stored/post-body value.
-func TestExtractBusinessCategoryReadsRealRecordMetadata(t *testing.T) {
-	collection := core.NewBaseCollection("config")
-	collection.Fields.Add(&core.JSONField{Name: "metadata"})
-
-	newRecordWithMetadata := func(meta any) *core.Record {
-		rec := core.NewRecord(collection)
-		rec.Set("metadata", meta)
-		return rec
-	}
-
-	cases := []struct {
-		name string
-		meta any
-		want string
-	}{
-		{"json object with category", map[string]any{"business_category": "registration"}, "registration"},
-		{"json object without category key", map[string]any{"friendly_name": "x"}, ""},
-		{"empty metadata", map[string]any{}, ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := newRecordWithMetadata(tc.meta)
-			if got := extractBusinessCategory(rec.Get("metadata")); got != tc.want {
-				t.Fatalf("extractBusinessCategory(record.Get(%q)) = %q, want %q", "metadata", got, tc.want)
-			}
-		})
-	}
-
-	// The decoded-map path (e.g. a request body value) must still work.
-	if got := extractBusinessCategory(map[string]any{"business_category": "solver"}); got != "solver" {
-		t.Fatalf("extractBusinessCategory(map) = %q, want %q", got, "solver")
-	}
-}
 
 func TestDecideConfigWrite(t *testing.T) {
 	tests := []struct {
@@ -111,14 +68,35 @@ func TestDecideConfigWrite(t *testing.T) {
 			want:                  configWriteDenyCategoryMutation,
 		},
 		{
-			// #1732: blanking the category — whether by sending business_category:""
-			// or by omitting it under json-replace semantics — yields an empty
-			// resulting category and must be denied.
+			// #1732: blanking the category yields an empty resulting category
+			// and must be denied.
 			name:                  "registration.manage blanking category is denied",
 			hasRegistrationManage: true,
 			originalCategory:      "registration",
 			resultCategory:        "",
 			want:                  configWriteDenyCategoryMutation,
+		},
+		{
+			name:                  "registration.manage editing a participant goal is allowed",
+			hasRegistrationManage: true,
+			originalCategory:      "budget",
+			resultCategory:        "budget",
+			want:                  configWriteAllow,
+		},
+		{
+			name:                  "registration.manage editing a grade range is allowed",
+			hasRegistrationManage: true,
+			originalCategory:      "session_availability",
+			resultCategory:        "session_availability",
+			want:                  configWriteAllow,
+		},
+		{
+			// Exact match, like the data: a near miss is an unknown category.
+			name:                  "registration.manage creating a config with a near-miss category is denied",
+			hasRegistrationManage: true,
+			resultCategory:        "Registration",
+			isCreate:              true,
+			want:                  configWriteDenyWrongCategory,
 		},
 		{
 			name:                  "registration.manage creating a registration config is allowed",
