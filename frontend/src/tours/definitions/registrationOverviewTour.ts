@@ -30,7 +30,7 @@ const registrationOverviewTour: TourDefinition = {
       popover: {
         title: 'Session Details',
         description:
-          'Per-session breakdown with utilization percentages. Green means 90%+ capacity, red means over-enrolled.',
+          "Each session's campers against its Max, the most we would enroll. Green is 90% or more of it, red is over it.",
         side: 'top',
         align: 'start',
       },

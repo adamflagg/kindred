@@ -10,6 +10,7 @@ import {
   type PickedCampers,
 } from './sessionDetailRows'
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
+import { maxGap } from '../../utils/sessionMax'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
@@ -107,8 +108,8 @@ export function SessionDetailsTable({
   const headers = [
     'Session',
     'Enrolled',
-    'Capacity',
-    'Utilization %',
+    'Max',
+    '% of Max',
     ...(comparing ? [`${String(compareYear)} Enrolled`, 'Delta'] : []),
   ]
   const exportRows = [
@@ -156,12 +157,12 @@ export function SessionDetailsTable({
                 onSort={() => sort.toggle('enrolled')}
               />
               <TableSortHeader
-                label="Capacity"
+                label="Max"
                 direction={sort.direction('capacity')}
                 onSort={() => sort.toggle('capacity')}
               />
               <TableSortHeader
-                label="Utilization"
+                label="% of Max"
                 direction={sort.direction('utilization')}
                 onSort={() => sort.toggle('utilization')}
               />
@@ -202,7 +203,13 @@ export function SessionDetailsTable({
                   )}
                 </td>
                 <td className={LOOK.tdNum}>{formatCount(row.enrolled)}</td>
-                <td className={LOOK.tdNum}>{formatCount(row.capacity)}</td>
+                <td className={LOOK.tdNum}>
+                  {row.noMax ? (
+                    <span className={KIT_SMALL}>{row.noMax}</span>
+                  ) : (
+                    formatCount(row.capacity)
+                  )}
+                </td>
                 <td className={LOOK.tdDelta}>
                   {row.utilization !== null ? (
                     <span className={utilizationClass(row.utilization)}>
@@ -211,6 +218,7 @@ export function SessionDetailsTable({
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
+                  {row.maxWith && <span className={TOGETHER_LINE}>with {row.maxWith}</span>}
                 </td>
                 {comparing && (
                   <>
@@ -236,7 +244,13 @@ export function SessionDetailsTable({
             <tr className={LOOK.totalRow}>
               <td className={LOOK.totalCell}>{TOTAL_LABEL}</td>
               <td className={LOOK.tdNum}>{formatCount(totals.enrolled)}</td>
-              <td className={LOOK.tdNum}>{formatCount(totals.capacity)}</td>
+              <td className={LOOK.tdNum}>
+                {totals.capacity === null ? (
+                  <span className={KIT_SMALL}>{maxGap(null)}</span>
+                ) : (
+                  formatCount(totals.capacity)
+                )}
+              </td>
               <td className={LOOK.tdDelta}>
                 {totals.utilization !== null ? (
                   <span className={utilizationClass(totals.utilization)}>
@@ -244,6 +258,9 @@ export function SessionDetailsTable({
                   </span>
                 ) : (
                   <span className="text-muted-foreground">—</span>
+                )}
+                {totals.inMax !== null && (
+                  <span className={TOGETHER_LINE}>{formatCount(totals.inMax)} compared</span>
                 )}
               </td>
               {comparing && (

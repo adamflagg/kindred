@@ -1,6 +1,7 @@
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
+import { maxGap } from '../../utils/sessionMax'
 import { sameSessionIn } from '../../utils/sessionLineage'
 import {
   pairSessions,
@@ -22,6 +23,12 @@ export interface SessionDetailRow {
   enrolled: number | null
   capacity: number | null
   utilization: number | null
+  /** Why there is no Max, in words; null when it has one or nobody is in it. */
+  noMax: string | null
+  /** The teen program's other sessions its Max and percent count. */
+  maxWith: string | null
+  /** Its campers count in the Max of a row that has one: its own, or its teen program's. */
+  inMax: boolean
   /** The prior year's name when one prior session matched under another name ("was: …"). */
   priorName: string | null
   /** Prior-year count; null outside compare mode or with no prior match. */
@@ -46,6 +53,16 @@ export interface SessionDetailRow {
 export interface PickedCampers {
   enrolled: number
   prior: number
+}
+
+function maxWords({ count, capacity, max_missing, max_with }: SessionBreakdown) {
+  const others = max_with?.join(', ') ?? null
+  const none = capacity === null && count > 0
+  return {
+    noMax: none ? (others === null ? maxGap(max_missing) : `counted with ${others}`) : null,
+    maxWith: capacity === null ? null : others,
+    inMax: capacity !== null || others !== null,
+  }
 }
 
 /** The first of `rows` by CampMinder id, as an index. */
@@ -179,6 +196,7 @@ export function buildSessionDetailRows(
       enrolled: session.count,
       capacity: session.capacity,
       utilization: session.utilization,
+      ...maxWords(session),
       priorName: only && only.session_name !== session.session_name ? only.session_name : null,
       priorEnrolled,
       delta: priorEnrolled != null ? session.count - priorEnrolled : null,
@@ -232,6 +250,9 @@ export function buildSessionDetailRows(
       enrolled: null,
       capacity: null,
       utilization: null,
+      noMax: null,
+      maxWith: null,
+      inMax: false,
       priorName: null,
       priorEnrolled: p.count,
       delta: -p.count,
@@ -251,7 +272,7 @@ export function buildSessionDetailRows(
  * would call "not offered", and last season's that match a row it would compare with nothing. For Session Details and
  * the Session Enrollment Comparison only: the charts and the length table show the sessions somebody is in. Rows that
  * already pair, last year's embedded sessions added to a row, and a split's other parts need none. An added row has
- * no capacity, so the Total row's capacity and utilization stay the same.
+ * no Max, so the Total row's Max and percent stay the same.
  */
 export function sessionsAtZero(
   currentRows: readonly SessionBreakdown[],
@@ -289,7 +310,8 @@ export function sessionsAtZero(
 }
 
 /**
- * The Total row: sums of the column; utilization is over the sessions that have a capacity. Delta is
+ * The Total row: sums of the column; the Max's percent is over the sessions that have one, and
+ * `inMax` says how many campers that is when it is not Total Enrolled. Delta is
  * Total Enrolled minus the prior total, so a session new this year (no prior, "—" in its own Delta)
  * still counts toward the change, as the PR 10 mock's total does. A picked split's delta is its campers together,
  * and `compared` says how many when that is not Total Enrolled.
@@ -298,14 +320,15 @@ export function sessionDetailTotals(rows: readonly SessionDetailRow[]) {
   const sum = (pick: (r: SessionDetailRow) => number | null) =>
     rows.reduce((acc, r) => acc + (pick(r) ?? 0), 0)
   const capacity = sum((r) => r.capacity)
-  const enrolledWithCapacity = sum((r) => (r.capacity ? r.enrolled : null))
+  const inMax = sum((r) => (r.inMax ? r.enrolled : null))
   const enrolled = sum((r) => r.enrolled)
   const priorEnrolled = sum((r) => r.priorEnrolled)
   const compared = sum((r) => (r.partOfLead ? null : (r.compared ?? r.enrolled)))
   return {
     enrolled,
-    capacity,
-    utilization: capacity > 0 ? (enrolledWithCapacity / capacity) * 100 : null,
+    capacity: capacity || null,
+    utilization: capacity > 0 ? (inMax / capacity) * 100 : null,
+    inMax: capacity > 0 && inMax !== enrolled ? inMax : null,
     priorEnrolled,
     delta: compared - priorEnrolled,
     compared: compared === enrolled ? null : compared,

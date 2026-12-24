@@ -296,3 +296,66 @@ describe('SessionDetailsTable', () => {
     })
   })
 })
+
+describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", () => {
+  const show = (current: SessionBreakdown[]) => {
+    render(
+      <SessionDetailsTable
+        current={current}
+        prior={null}
+        isComparing={false}
+        currentYear={2026}
+        compareYear={null}
+        lineages={LINEAGES}
+      />
+    )
+    return (name: string) =>
+      within(screen.getByText(name).closest('tr')!)
+        .getAllByRole('cell')
+        .slice(1)
+        .map((c) => c.textContent)
+  }
+  const unset = (name: string, count: number, over: Partial<SessionBreakdown> = {}) => ({
+    ...s(name, count),
+    capacity: null,
+    utilization: null,
+    ...over,
+  })
+
+  it('heads the columns with Max, not a capacity', () => {
+    show([s('Session A', 10)])
+    expect(
+      screen.getAllByRole('columnheader').map((h) => h.textContent.replace(/[↑↓↕]/g, ''))
+    ).toEqual(['Session', 'Enrolled', 'Max', '% of Max'])
+  })
+
+  it('says "Max not set" and gives no percent when none is typed, naming the cabin it waits on', () => {
+    const cells = show([
+      unset('Session A', 10),
+      unset('Session B', 5, { max_missing: ['Session C'] }),
+    ])
+    expect(cells('Session A')).toEqual(['10', 'Max not set', '—'])
+    expect(cells('Session B')).toEqual(['5', 'Max not set for Session C', '—'])
+    // No session has one, so the total has none either: not a 0
+    expect(cells('Total placements')).toEqual(['15', 'Max not set', '—'])
+  })
+
+  it("the total's percent counts only the sessions with a Max, and says how many campers that is", () => {
+    const cells = show([s('Session A', 30), unset('Session B', 5)])
+    expect(cells('Total placements')).toEqual(['35', '40', '75.0%30 compared'])
+  })
+
+  it('a teen program has one Max: its first session shows it, the others say whose row counts them', () => {
+    const cells = show([
+      { ...s('Session A', 30), utilization: 90, max_with: ['Session B'] },
+      unset('Session B', 6, { max_with: ['Session A'] }),
+    ])
+    expect(cells('Session A')).toEqual(['30', '40', '90.0%with Session B'])
+    expect(cells('Session B')).toEqual(['6', 'counted with Session A', '—'])
+    expect(cells('Total placements')).toEqual(['36', '40', '90.0%'])
+  })
+
+  it('says nothing of a Max on a session nobody is in', () => {
+    expect(show([unset('Session A', 0), s('Session B', 5)])('Session A')).toEqual(['0', '—', '—'])
+  })
+})
