@@ -382,6 +382,48 @@ func TestGeoOverrides_ANameCanBeRenamedToItsOwnCapitals(t *testing.T) {
 	s.expect("camper", camper, "normalized_school", "Oakwood Academy")
 }
 
+// Fixing a name's capitals leads to the name, not away from it, so it must not stop or hide a merge of that name.
+func TestGeoOverrides_AFixOfTheCapitalsAndAMergeBothHold(t *testing.T) {
+	t.Parallel()
+	const typed, name, target = "oakwood academy", "Oakwood Academy", "Riverside Elementary"
+	fixCapitals := func(s *geoSeason) {
+		s.override("canonical", categorySchool, map[string]any{"raw_value": typed, "canonical_name": name})
+	}
+	for title, tc := range map[string]struct {
+		save func(*geoSeason)
+		want string
+	}{
+		"merged after the fix": {func(s *geoSeason) {
+			fixCapitals(s)
+			s.merge(categorySchool, name, target)
+		}, target},
+		"merged before the fix": {func(s *geoSeason) {
+			s.merge(categorySchool, name, target)
+			fixCapitals(s)
+		}, target},
+		"merged away and back again": {func(s *geoSeason) {
+			fixCapitals(s)
+			s.merge(categorySchool, name, target)
+			s.merge(categorySchool, target, name)
+		}, name},
+	} {
+		t.Run(title, func(t *testing.T) {
+			t.Parallel()
+			s := newGeoSeason(t, nil)
+			lower := s.camper(map[string]any{"school": typed})
+			proper := s.camper(map[string]any{"school": name})
+			tc.save(s)
+
+			s.mustSync()
+
+			for who, person := range map[string]*core.Record{"typed in lower case": lower, "typed properly": proper} {
+				s.expect(who, person, "normalized_school", tc.want)
+				s.expectMapped(who, person, categorySchool, tc.want)
+			}
+		})
+	}
+}
+
 // Both names of a loop must agree, or a merge made both ways would swap the two schools' campers.
 func TestGeoOverrides_ALoopLeavesOneName(t *testing.T) {
 	t.Parallel()

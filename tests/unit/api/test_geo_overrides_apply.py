@@ -343,3 +343,34 @@ class TestResolvingAName:
         (row_id, body), _ = pb.overrides.update.call_args
         assert row_id == "ov7"
         assert body["canonical_name"] == "Oakwood Academy"
+
+
+class TestASavedDecisionIsNotReportedAsLost:
+    """The decision is one row; moving the page's own campers comes after it, and the next sync does that anyway.
+
+    An error there used to answer 500, so the page said "That wasn't saved" about a merge that would still happen.
+    """
+
+    @pytest.mark.parametrize("save", ["a mapping", "a merge", "a rejection"])
+    async def test_a_failure_after_the_row_is_saved_does_not_fail_the_save(self, save: str) -> None:
+        pb = FakePB(mappings=[mapping("oakwod", "Oakwod Academy", id="m1"), mapping("Oakwod Acad", "Oakwod Academy")])
+        pb.mappings.update.side_effect = pb.mappings.delete.side_effect = [None, TimeoutError("PocketBase is busy")]
+        geo = service(pb)
+
+        if save == "a mapping":
+            await geo.create_override(resolve("alias", "Oakwod Academy", "Riverside Elementary"))
+        elif save == "a merge":
+            assert await geo.merge_canonical("Oakwod Academy", "Riverside Elementary", "school", 2026) == 1
+        else:
+            assert await geo.reject_suggested("Oakwod Academy", "school", 2026) == 1
+
+        pb.overrides.create.assert_called_once()
+
+    async def test_a_refused_row_still_fails_the_save_and_moves_nobody(self) -> None:
+        pb = FakePB(mappings=[mapping("oakwod", "Oakwod Academy")])
+        pb.overrides.create.side_effect = RuntimeError("refused")
+
+        with pytest.raises(RuntimeError):
+            await service(pb).merge_canonical("Oakwod Academy", "Riverside Elementary", "school", 2026)
+
+        pb.mappings.update.assert_not_called()

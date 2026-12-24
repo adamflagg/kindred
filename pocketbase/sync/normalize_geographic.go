@@ -510,7 +510,10 @@ func (n *NormalizeGeographicSync) loadGeoOverrides(year int) (
 	}
 
 	forget := func(cat, name string) {
-		delete(aliasOverrides[cat], strings.ToLower(name))
+		// An alias that only fixed the name's capitals leads to it, not away from it, so it stays.
+		if key := strings.ToLower(name); aliasOverrides[cat][key] != name {
+			delete(aliasOverrides[cat], key)
+		}
 		delete(mergeOverrides[cat], name)
 	}
 	// redirect saves "from is now called to". Rows come oldest first, so this one is
@@ -1356,7 +1359,7 @@ func followOverrides(name, category string, aliasOverrides, mergeOverrides map[s
 	passed := map[string]bool{name: true}
 	for {
 		next, ok := aliasOverrides[category][strings.ToLower(name)]
-		if !ok {
+		if !ok || next == name { // the alias only fixed its capitals; a merge may still move it
 			next, ok = mergeOverrides[category][name]
 		}
 		if !ok || passed[next] {

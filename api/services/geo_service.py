@@ -12,6 +12,7 @@ import asyncio
 import json
 import threading
 import time
+from collections.abc import Callable
 from importlib.resources import files
 from typing import Any
 
@@ -857,22 +858,33 @@ class GeoService:
         return rows[0] if rows else None
 
     async def _move_mappings(self, category: str, year: int, which: str, target_name: str) -> int:
-        """Point one season's mappings that match `which` at `target_name`; returns how many.
+        """Point one season's mappings that match `which` at `target_name`; returns how many."""
+        mappings = self.pb.collection(NORMALIZED_MAPPINGS)
+        return await self._change_mappings(
+            category, year, which, lambda row_id: mappings.update(row_id, {"normalized_value": target_name})
+        )
+
+    async def _change_mappings(self, category: str, year: int, which: str, change: Callable[[str], Any]) -> int:
+        """Run `change` on each of one season's mappings that match `which`; returns how many it changed.
 
         For the Geographic Data page only, so a save shows there at once. The persons columns
         that Analytics reads have one writer, the Normalize Geo sync.
+
+        The decision is already saved by now, and the next sync applies it whatever happens here.
+        So a failure is logged, not raised: raising would tell staff their save was lost.
         """
-        mappings: list[Any] = await asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={"filter": f'category = "{pb_escape(category)}" && year = {year} && {which}'},
-        )
-        for m in mappings:
-            await asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).update,
-                m.id,
-                {"normalized_value": target_name},
+        changed = 0
+        try:
+            mappings: list[Any] = await asyncio.to_thread(
+                self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
+                query_params={"filter": f'category = "{pb_escape(category)}" && year = {year} && {which}'},
             )
-        return len(mappings)
+            for m in mappings:
+                await asyncio.to_thread(change, m.id)
+                changed += 1
+        except Exception:
+            logger.warning("Geo override saved, but the page's list stays old until the next sync", exc_info=True)
+        return changed
 
     async def update_override(self, override_id: str, data: dict[str, Any]) -> OverrideResponse:
         """Update an existing geo override record."""
@@ -959,22 +971,12 @@ class GeoService:
         )
 
         # Also delete existing mappings so suggestion disappears immediately
-        mappings: list[Any] = await asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={
-                "filter": f'category = "{pb_escape(category)}" && year = {year} && normalized_value = "{pb_escape(canonical_name)}"'
-            },
+        return await self._change_mappings(
+            category,
+            year,
+            f'normalized_value = "{pb_escape(canonical_name)}"',
+            self.pb.collection(NORMALIZED_MAPPINGS).delete,
         )
-
-        count = 0
-        for m in mappings:
-            await asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).delete,
-                m.id,
-            )
-            count += 1
-
-        return count
 
     def _check_name_ambiguity(self, category: str, canonical_name: str) -> bool:
         """Check if a canonical name exists in multiple locations in static data."""
