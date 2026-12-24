@@ -465,6 +465,10 @@ export function LodgingBoard({
   if (weekend !== lastWeekend) {
     setLastWeekend(weekend)
     closePanel()
+    // The write-in panel too: the same name can be linked in the same cabin
+    // on both weekends, so its own lookup would keep it open.
+    setWriteInPanel(null)
+    setWriteInClosing(false)
   }
 
   const { move } = useLodgingPlacement({ year, sessionCmId, scenario })

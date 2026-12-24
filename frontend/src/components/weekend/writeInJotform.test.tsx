@@ -181,6 +181,32 @@ describe('LodgingBoard — linked write-ins', () => {
     expect(panel).toHaveTextContent('Bunking request (Jotform)')
   })
 
+  // The same name linked in the same cabin both seasons still matches, so only
+  // the year says the weekend changed (CampMinder reuses the id).
+  it('closes the write-in panel when the season changes under the same weekend id', async () => {
+    const user = userEvent.setup()
+    const board = (year: number) => (
+      <LodgingBoard
+        parties={[]}
+        units={[writtenInto(REQUEST)]}
+        year={year}
+        sessionCmId={1000002}
+        canManage
+        sessionType="adult"
+      />
+    )
+    const { rerender } = render(board(2026), { wrapper })
+    await user.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
+    expect(await screen.findByRole('dialog', { name: 'Pat Doe details' })).toBeInTheDocument()
+
+    // A refetch of the same season keeps it.
+    rerender(board(2026))
+    expect(screen.getByRole('dialog', { name: 'Pat Doe details' })).toBeInTheDocument()
+
+    rerender(board(2025))
+    expect(screen.queryByRole('dialog', { name: 'Pat Doe details' })).not.toBeInTheDocument()
+  })
+
   it('draws no mark and no panel on a Family Camp weekend, even if a row carries a link', () => {
     render(
       <LodgingBoard
