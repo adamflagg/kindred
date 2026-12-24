@@ -222,6 +222,26 @@ def _own_groups(season: Season) -> Borrowed | None:
     return Borrowed(season.year, season.rules.document, tuple(season.sessions.values()))
 
 
+def _grouped(own: AidRules | None, sessions: Iterable[SessionRow], borrowed: Borrowed | None) -> Grouping:
+    """A season's groups: by its own approved rules, else by the season it follows (#53), linked to it (OD-15)."""
+    if own is not None or borrowed is None:
+        return grouping(own, sessions)
+    return grouping(borrowed.document, sessions, counterparts=borrowed.sessions)
+
+
+def _groups_note(year: int, borrowed: Borrowed | None, found: Grouping) -> list[NotBuiltOut]:
+    """The line under a table whose groups are another season's (#53); none when they are `year`'s own, or none."""
+    if borrowed is None or not found.groups:
+        return []
+    # A past season will never get rules of its own, so it never says "until ... approved".
+    reason = (
+        f"Groups follow {borrowed.year}'s rules ({year} has no rules of its own)"
+        if borrowed.year > year
+        else f"Groups follow {borrowed.year}'s rules until {year}'s are approved"
+    )
+    return [NotBuiltOut(figure=GROUPS_FROM, reason=reason)]
+
+
 type FunderLine = tuple[str, str]  # a money-by-source line: its source key (`_funder_key`) and its group
 type WhoPaid = Literal["the camp", "another funder"]
 
@@ -730,30 +750,40 @@ class FinancialAidDevelopmentService:
         return self._clock().astimezone(CAMP_TZ).date()
 
     async def season_grouping(self, year: int) -> Grouping:
-        """The season's groups without pricing it: the newest approved programs and budget, and its sessions. The
-        Funders tab turns a fund's reporting group into its program families through it (`pool_families`), and back
-        (`group_of`)."""
+        """The season's groups without pricing it: the newest approved programs and budget, and its sessions; with
+        none approved, the nearest approved season's (`_groups_from`), as the reports. The Funders tab turns a fund's
+        reporting group into its program families through it (`pool_families`), and back (`group_of`)."""
+        found, _ = await self._season_groups(year)
+        return found
+
+    async def _season_groups(self, year: int) -> tuple[Grouping, Borrowed | None]:
+        """`season_grouping`, and the season whose groups it follows when the year has no approved rules (owner
+        ruling 2026-12-23: Funders showed every outside fund as needing a group it offered no choice of)."""
         approved = await self._rules.latest_approved(year, ["programs", "budget"])
+        borrowed = await self._groups_from(year) if approved is None else None
         sessions = await self._store.fetch_sessions(year)
-        return grouping(approved.document if approved is not None else None, sessions)
+        return _grouped(approved.document if approved is not None else None, sessions, borrowed), borrowed
 
     # --- ZIP codes (§9.4's second screen, D90; Part C) ---------------------------------------------------------
 
     async def zip_codes(self, year: int, group: str | None = None) -> ZipResponse:
         """Every enrolled camper of `group` (the summer group when omitted; `all` counts each person and household
         once) by ZIP, and (once the season's decisions exist) development's recipients there with all their money. Small groups as they are; never a family's row (D90). Both tables
-        are built on `grouping`, so only attendees of aid-eligible sessions are counted (owner rule, item 28)."""
+        are built on `grouping`, so only attendees of aid-eligible sessions are counted (owner rule, item 28). A season
+        with no approved rules follows the nearest approved season's groups and says so, as Development does (owner
+        ruling 2026-12-23)."""
         today = self._today()
         season = await self._decisions.season(year)
+        borrowed = await self._groups_from(year) if season.rules is None else None
         priced = year >= FIRST_TICKED_SEASON or any(
             view.status == "posted" for p in season.priced.values() for view in p.rounds
         )
         if priced:
-            native = await self._native(season, await self._development.payer_index())
+            native = await self._native(season, await self._development.payer_index(), borrowed=borrowed)
             found, attended, column = native.grouping, native.attended, native.column
         else:
             document = season.rules.document if season.rules is not None else None
-            found = grouping(document, season.sessions.values())
+            found = _grouped(document, season.sessions.values(), borrowed)
             attended = attendance(await self._development.attendances(year), found)
             column = None
         chosen, group_key, group_label = _zip_groups(found.groups, group, year)
@@ -776,6 +806,16 @@ class FinancialAidDevelopmentService:
         household_of = dict(enrolled)
         homes = await self._development.households(year, {h for _, h in enrolled} | set(household_money))
         aid = with_aid(camper_money, household_of, household_money, homes) if built else None
+        no_aid = (
+            []
+            if aid is not None
+            else [
+                NotBuiltOut(
+                    figure="with_aid",
+                    reason=f"Campers who got aid by ZIP need {year}'s decisions; the published page stands in",
+                )
+            ]
+        )
         return ZipResponse(
             year=year,
             figures_on=today,
@@ -785,14 +825,7 @@ class FinancialAidDevelopmentService:
             + ([ZipGroupOut(key=ALL_GROUPS, label=ALL_GROUPS_LABEL)] if found.groups else []),
             every_camper=_zip_table(every_camper(sorted(enrolled), homes)),
             with_aid=_zip_table(aid) if aid is not None else None,
-            not_built=[]
-            if aid is not None
-            else [
-                NotBuiltOut(
-                    figure="with_aid",
-                    reason=f"Campers who got aid by ZIP need {year}'s decisions; the published page stands in",
-                )
-            ],
+            not_built=[*no_aid, *_groups_note(year, borrowed, found)],
         )
 
     # --- Funding sources (D88, D100; Part C) -----------------------------------------------------------------
@@ -804,7 +837,7 @@ class FinancialAidDevelopmentService:
         description decided never aid is no funding source and is not listed. One read scope (aid_build_reads),
         so the names, the funds and the who-pays index share one read of each table."""
         with build_scoped_reads():
-            found = await self.season_grouping(year)
+            found, borrowed = await self._season_groups(year)
             payers, every, grantor_rows, changed = await asyncio.gather(
                 self._development.payer_index(),
                 self._development.sources(),
@@ -847,6 +880,7 @@ class FinancialAidDevelopmentService:
                 *funder_rows(own, grantors, found, "camp", meanings, counted=counted, changed=changed),
             ],
             group_change_warning=GROUP_CHANGE_WARNING,
+            not_built=_groups_note(year, borrowed, found),
         )
 
     async def _native(
@@ -866,12 +900,9 @@ class FinancialAidDevelopmentService:
         season is its incentive fact (who-pays spec §5)."""
         # Development's money is all money (the camp's awards plus every live outside grant line) on campers who
         # attended (D29, ruled as built: R2b).
-        if season.rules is not None or borrowed is None:
-            document = season.rules.document if season.rules is not None else None
-            grouping_ = grouping(document, season.sessions.values())
-        else:
-            document = borrowed.document
-            grouping_ = grouping(document, season.sessions.values(), counterparts=borrowed.sessions)
+        own = season.rules.document if season.rules is not None else None
+        document = borrowed.document if own is None and borrowed is not None else own
+        grouping_ = _grouped(own, season.sessions.values(), borrowed)
         records = await self._development.attendances(season.year)
         attended = attendance(records, grouping_, as_of=as_of)
         lines = season.register if register is None else register
@@ -915,6 +946,8 @@ class FinancialAidDevelopmentService:
             match_funds=_match_funds(requests, payers, season.year),
         )
         built = development_column(inputs)
+        if as_of is not None:
+            built = replace(built, awards_not_placed=_awards_not_placed(season, requests))
         if budget is not None:  # the Budget row: this camp's first approved budget total (D96)
             built = replace(built, budget=budget)
         return _Native(built, grouping_, attended)
@@ -1120,10 +1153,7 @@ class FinancialAidDevelopmentService:
             if current.rules is None:
                 borrowed = await self._groups_from(year)
             own = current.rules.document if current.rules is not None else None
-            if own is not None or borrowed is None:
-                latest = grouping(own, current.sessions.values())
-            else:
-                latest = grouping(borrowed.document, current.sessions.values(), counterparts=borrowed.sessions)
+            latest = _grouped(own, current.sessions.values(), borrowed)
         # The season whose rules made the report's groups, which every past column follows.
         follows = _own_groups(current) or borrowed
         columns = _columns(typed, natives, today, dated, budgets, report_year=year)
@@ -1136,14 +1166,7 @@ class FinancialAidDevelopmentService:
             else:
                 ages[shown] = await self._sheet_ages(shown, payers)
         not_built = [NotBuiltOut(figure=k, reason=v) for k, v in NOT_BUILT.items()]
-        if borrowed is not None and latest.groups:
-            # A past season will never get rules of its own, so it never says "until ... approved".
-            reason = (
-                f"Groups follow {borrowed.year}'s rules ({year} has no rules of its own)"
-                if borrowed.year > year
-                else f"Groups follow {borrowed.year}'s rules until {year}'s are approved"
-            )
-            not_built.append(NotBuiltOut(figure=GROUPS_FROM, reason=reason))
+        not_built += _groups_note(year, borrowed, latest)
         if waiting := sorted(season for season, found in ages.items() if found is None):
             not_built.append(NotBuiltOut(figure="ages_need_sheet", reason=_ages_need_sheet(waiting)))
         rows = _rows(latest.groups, columns, ages, past)
@@ -1285,11 +1308,24 @@ def _columns(
                             label=f"{season} as of {as_of:%b} {as_of.day}",
                             not_rebuilt=list(DATED_NOT_REBUILT),
                             requests_capped=column.requests_capped,
+                            awards_not_placed=column.awards_not_placed,
                         ),
                         column,
                     )
                 )
     return out
+
+
+def _awards_not_placed(as_then: Season, requests: Iterable[ReportRequest]) -> int:
+    """Owner ruling 2026-12-23: how many requests held a posted award by then that a dated column's figures leave out,
+    so its note can say so (as Statistics names them, never a silent $0). Either the dashboard has no such request that
+    day (CampMinder posted before it was recorded here, or it was deleted since), or a live one's money can't be
+    replayed (`posted_unknown`)."""
+    live = {r.request_id for r in requests if r.live}
+    left_out = (as_then.rounds.keys() - as_then.requests.keys()) | (as_then.posted_unknown & live)
+    return sum(
+        any(state.posted and state.locked_amount for state in as_then.rounds.get(rid, {}).values()) for rid in left_out
+    )
 
 
 def _budget_passed_by(first: RulesVersion | None, day: date) -> bool:

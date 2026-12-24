@@ -436,6 +436,10 @@ class DevelopmentColumnOut(BaseModel):
     # Rule M (owner 10-08, per request): a P column's requests whose asks add up to more than their session's cost,
     # counted AT the cost in Total Requests and % of need met; 0 on an r column (typed: no demand computed there)
     requests_capped: int = 0
+    # A dated column: the requests CampMinder had posted an award on by that day which the dashboard can't place on it,
+    # so their money is in none of the column's figures (owner ruling 2026-12-23: the figures stand, with a note, as
+    # Statistics'). A count, never an id (D66).
+    awards_not_placed: int = 0
 
 
 class DevelopmentRowOut(BaseModel):
@@ -560,6 +564,7 @@ class FundingSourcesResponse(BaseModel):
     sources: list[FundingSourceOut]
     rows: list[FundingSourceRowOut] = Field(default_factory=list)
     group_change_warning: str = GROUP_CHANGE_WARNING
+    not_built: list[NotBuiltOut] = Field(default_factory=list)  # `groups_from`: a season with no approved rules
 
 
 # --- Development's dated columns and ZIP codes (§9.4, D90; Part C) -------------------------------------------------
