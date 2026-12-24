@@ -1665,7 +1665,7 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
       expect(await screen.findByText(/^Link to Someone Else · “Rachel Garcia”/)).toBeInTheDocument()
       expect(
-        screen.getByText('Pick one: they match equally, so no one is picked for you')
+        screen.getByText("Pick who it belongs to: until then it stays Rachel Garcia's")
       ).toBeInTheDocument()
       await userEvent.click(screen.getByRole('radio', { name: 'Link to Dana Okafor' }))
       expect(screen.getByText("Withdraws Rachel Garcia's WW request")).toBeInTheDocument()
@@ -1688,6 +1688,20 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
       const [url] = posts().find(([u]) => String(u).endsWith('/ignore'))!
       expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/ignore`)
+    })
+
+    it('off its person, the shorter row comes back into the list: it may have been scrolled off for the editor', async () => {
+      const row = await openRachel()
+      await userEvent.click(within(panelSets()[0]!).getByRole('button', { name: 'Ignore…' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Why/ }))
+      await userEvent.click(screen.getByRole('option', { name: 'Not asking for 2027 aid' }))
+      const scrolled = vi.mocked(Element.prototype.scrollIntoView)
+      scrolled.mockClear()
+      forms = { ...forms, form_responses: [{ ...RACHEL_GF, match_status: 'ignored', row_key: '' }] }
+      await userEvent.click(screen.getByRole('button', { name: 'Ignore Response' }))
+      await waitFor(() => expect(panelSets()).toHaveLength(0))
+      expect(scrolled.mock.contexts).toEqual([row])
+      expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
     })
 
     it("a refused link shows the server's own words, never the row's Ignore…", async () => {

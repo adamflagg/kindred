@@ -750,16 +750,24 @@ export function linkEffects(
       },
       LOGGED,
     ]
+  if (pick === null && held !== null)
+    return [
+      {
+        sym: 'hand',
+        lead: '',
+        rest: `Pick who it belongs to: until then it stays ${held.name}'s`,
+        then: '→ not listed? Search under Someone else',
+      },
+      ignoreInstead,
+      LOGGED,
+    ]
   if (pick === null && tied)
     return [
       {
         sym: 'hand',
         lead: '',
         rest: 'Pick one: they match equally, so no one is picked for you',
-        then:
-          held === null
-            ? '→ or leave it here until you know which'
-            : `→ until then it stays ${held.name}'s`,
+        then: '→ or leave it here until you know which',
       },
       ignoreInstead,
       LOGGED,
@@ -769,17 +777,12 @@ export function linkEffects(
       {
         sym: 'hand',
         lead: '',
-        ...(held !== null
-          ? {
-              rest: `Pick who it belongs to: until then it stays ${held.name}'s`,
-              then: '→ search for them under Someone else',
-            }
-          : weekendUnread(r)
-            ? { rest: 'No one to link yet', then: '→ search for them under Someone else' }
-            : {
-                rest: 'Nothing to link yet: leave it',
-                then: `→ the hourly read links it once ${typedName(r)} registers`,
-              }),
+        ...(weekendUnread(r)
+          ? { rest: 'No one to link yet', then: '→ search for them under Someone else' }
+          : {
+              rest: 'Nothing to link yet: leave it',
+              then: `→ the hourly read links it once ${typedName(r)} registers`,
+            }),
       },
       ignoreInstead,
       LOGGED,

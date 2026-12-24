@@ -84,7 +84,7 @@ function FormFixLine({
         )}
         <RowAction tone="quiet" label="Ignore…" onClick={() => onFix(response, 'ignore')} />
       </span>
-      <span className={`${MUTED} block`}>{unlinkLine(fix, names)}</span>
+      <span className={`${MUTED} mt-0.5 block`}>{unlinkLine(fix, names)}</span>
     </div>
   )
 }

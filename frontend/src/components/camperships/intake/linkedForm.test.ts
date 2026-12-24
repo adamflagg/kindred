@@ -200,26 +200,18 @@ describe('what Link to Someone Else… says', () => {
     ])
   })
 
-  it('no one picked: it stays where it is until someone is', () => {
-    expect(linkEffects(made('kept'), null, names, false, held)).toEqual([
-      {
-        sym: 'hand',
-        lead: '',
-        rest: "Pick who it belongs to: until then it stays Rachel Garcia's",
-        then: '→ search for them under Someone else',
-      },
-      { sym: 'hand', lead: '', rest: 'A test or junk response: Ignore… instead' },
-      { sym: 'info', lead: '', rest: 'Logged with your name' },
-    ])
-  })
-
-  it('others tie: pick one, or leave it', () => {
-    expect(linkEffects(made('kept'), null, names, true, held)[0]).toEqual({
-      sym: 'hand',
-      lead: '',
-      rest: 'Pick one: they match equally, so no one is picked for you',
-      then: "→ until then it stays Rachel Garcia's",
-    })
+  it('no one picked: it stays where it is until someone is, whether or not others tie', () => {
+    for (const tied of [false, true])
+      expect(linkEffects(made('kept'), null, names, tied, held)).toEqual([
+        {
+          sym: 'hand',
+          lead: '',
+          rest: "Pick who it belongs to: until then it stays Rachel Garcia's",
+          then: '→ not listed? Search under Someone else',
+        },
+        { sym: 'hand', lead: '', rest: 'A test or junk response: Ignore… instead' },
+        { sym: 'info', lead: '', rest: 'Logged with your name' },
+      ])
   })
 })
 

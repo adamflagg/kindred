@@ -121,7 +121,8 @@ export function LinkResponseEditor({
   )
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
   // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
-  const auto = useMemo(() => preselected(offered), [offered])
+  // On a form already linked, whoever else it matches it matched worse than that person, so staff always choose.
+  const auto = useMemo(() => (held === null ? preselected(offered) : null), [offered, held])
   const [chosen, setChosen] = useState<LinkCandidateOut | null>(null)
   const pick = chosen?.person_cm_id ?? auto
   const [error, setError] = useState<string | null>(null)

@@ -510,8 +510,19 @@ describe('Link to Someone Else… (a form already linked, owner 2026-12-23)', ()
     ).toBeInTheDocument()
   })
 
-  it('says what becomes of the request it made', () => {
+  it('picks no one for staff: whoever else it matches, it matched worse than the person it is on', async () => {
     renderEditor({ response: LINKED, held })
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+    expect(
+      screen.getByText("Pick who it belongs to: until then it stays Dana Okafor's")
+    ).toBeInTheDocument()
+    await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeEnabled()
+  })
+
+  it('says what becomes of the request it made', async () => {
+    renderEditor({ response: LINKED, held })
+    await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
     expect(screen.getByText("Keeps Dana Okafor's WW request as decided")).toBeInTheDocument()
   })
 

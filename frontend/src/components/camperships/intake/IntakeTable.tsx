@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, type ReactNode } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
@@ -411,11 +411,22 @@ function IntakeDetail({
                   : 'from the form'
     return `${becameSession(b, names)} (${source})`
   })
+  // A form taken off its person (Link to Someone Else…, Ignore…) leaves the row far shorter, and the list was often
+  // scrolled down to the editor: the row's own line comes back, so what it says now is in sight.
+  const detail = useRef<HTMLDivElement>(null)
+  const heldForms = useRef(forms.length)
+  useLayoutEffect(() => {
+    if (forms.length < heldForms.current)
+      detail.current
+        ?.closest('[data-aid-detail]')
+        ?.previousElementSibling?.scrollIntoView({ block: 'nearest' })
+    heldForms.current = forms.length
+  }, [forms.length])
   const editing = (form: RowForm) =>
     editedForm !== null &&
     [form.response.response_id, form.flagged?.response_id].includes(editedForm)
   return (
-    <div className="flex flex-col gap-1">
+    <div ref={detail} className="flex flex-col gap-1">
       <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${KIT_PANEL}`}>
         <span>
           {evidence.map((e, i) => (
