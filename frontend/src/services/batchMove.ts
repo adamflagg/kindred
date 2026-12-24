@@ -1,6 +1,6 @@
 /**
  * Saving several people's moves in one request: everyone moves or nobody does. Shared by the summer board's cabin
- * swap and lock-group drag and the weekend board's swap.
+ * swap, lock-group drag and solver results, and the weekend board's swap.
  */
 import { ApiError, readErrorDetail } from './apiError'
 
@@ -19,18 +19,18 @@ export class BatchMoveError extends ApiError {
   }
 }
 
-/** Send one all-or-nothing move. Resolves once it is saved, and rejects with a `BatchMoveError` otherwise. */
+/** Send one all-or-nothing move. Resolves with the reply once it is saved, else rejects with a `BatchMoveError`. */
 export async function sendBatchMove(
   send: () => Promise<Response>,
   fallback: string
-): Promise<void> {
+): Promise<Response> {
   let response: Response
   try {
     response = await send()
   } catch (error) {
     throw new BatchMoveError(`No answer to the move: ${String(error)}`, 0)
   }
-  if (response.ok) return
+  if (response.ok) return response
   const detail = await readErrorDetail(response)
   if (response.status >= 500 && detail === undefined) {
     // Not our server's answer but the proxy's, which can lose the server after the save committed.

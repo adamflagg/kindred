@@ -8,16 +8,6 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// categoryRegistration is the business category for registration-related configs.
-const categoryRegistration = "registration"
-
-// isRegistrationConfig returns true if the given category is "registration".
-// It gates the RBAC config-write guard (hooks.go), so it stays registration-only
-// even though the metrics-cache hook below now covers more categories.
-func isRegistrationConfig(category string) bool {
-	return category == categoryRegistration
-}
-
 // metricsCacheConfigCategories are the config categories a cached FastAPI
 // metrics response reads: registration dates (velocity, forecast, day-1),
 // budget goals (forecast) and session_availability grade ranges, capacity

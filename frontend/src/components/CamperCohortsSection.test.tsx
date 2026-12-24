@@ -55,9 +55,9 @@ describe('CamperCohortsSection accessibility', () => {
     await waitFor(() => {
       const section = screen.getByTestId('camper-cohorts-section')
       // WCAG 2.1 SC 4.1.2 — section must have aria-label or aria-labelledby
-      expect(
-        section.getAttribute('aria-label') || section.getAttribute('aria-labelledby')
-      ).toBeTruthy()
+      expect(['aria-label', 'aria-labelledby'].some((name) => section.getAttribute(name))).toBe(
+        true
+      )
     })
   })
 })

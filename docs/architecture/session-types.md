@@ -63,7 +63,9 @@ independently.
   - **Counts as Family Camp** for the household's Family Camp enrollment status (owner ruling 2026-10-14), the camper
     journey, the daily person custom-values cohort, and Camperships (aid is `family_camp`; an unclaimed one takes its
     weekend's rules program; a household's Family Camp aid request resolves to the paired weekend when Adult Reg is its
-    only enrollment, `api/services/financial_aid_session_resolver.py`).
+    only enrollment, `api/services/financial_aid_session_resolver.py`). `counted_session` there is the one rule every
+    aid read uses: cancelling the Adult Reg registration cancels the weekend's request, and CampMinder aid posted on the
+    Adult Reg session is on the weekend's request. An unpaired one counts as itself.
   - **Its fee is its weekend's** (owner, 2026-12-23): the weekend's fee per adult (`family_rate_standard`), wherever a
     session's fee is read for pricing, whatever price is stored on it. A weekend with no fee gives none. The prices
     endpoint refuses a fee on one, and Manage › Registration gives it no box. One that matches no weekend (no

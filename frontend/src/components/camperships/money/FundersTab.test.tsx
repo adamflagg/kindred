@@ -130,6 +130,7 @@ function renderTab(path = '/aid/money/funders') {
   )
 }
 
+/** The router moves the URL in a transition, so after an answered write it can trail the status words: wait for it. */
 const where = () => screen.getByTestId('where').textContent
 const rowKeys = () =>
   Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((r) =>
@@ -482,7 +483,7 @@ describe('Who pays for one line', () => {
       ])
     )
     expect(await screen.findByText('✓ New line X: Community Fund A.')).toBeInTheDocument()
-    expect(where()).toContain(`funder=${FUND_A.key}`)
+    await waitFor(() => expect(where()).toContain(`funder=${FUND_A.key}`))
     expect(where()).not.toContain('row=')
   })
 
@@ -728,7 +729,7 @@ describe('the fund editor', () => {
       ])
     )
     expect(await screen.findByText('✓ Community Fund F: new funder saved.')).toBeInTheDocument()
-    expect(where()).toContain('funder=community_fund_f')
+    await waitFor(() => expect(where()).toContain('funder=community_fund_f'))
   })
 
   it('creates an incentive funder from the Need-based | Incentive control, sending incentive true', async () => {

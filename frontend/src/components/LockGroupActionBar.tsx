@@ -2,6 +2,7 @@ import { Fragment, useState, useMemo, useCallback, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Users, AlertTriangle, Heart } from 'lucide-react'
 import clsx from 'clsx'
+import { toast } from '../kit/toast'
 import { pb, getCurrentUserEmail } from '../lib/pocketbase'
 import type { Camper } from '../types/app-types'
 import { isAgSession } from '../utils/sessionTypePredicates'
@@ -9,6 +10,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useGroupConflictConfirm } from '../hooks/useGroupConflictConfirm'
 import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
+import { queryKeys } from '../utils/queryKeys'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -224,18 +226,6 @@ function LockGroupActionBar({
       return group
     },
     onSuccess: (group) => {
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-groups', scenarioId, sessionPbId, year],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-groups-panel', scenarioId, sessionPbId, year],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-group-members', scenarioId, sessionPbId],
-      })
-      void queryClient.invalidateQueries({
-        queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
-      })
       onGroupCreated(group.id)
       onClearPending()
       // Advance to next color and clear name
@@ -248,6 +238,22 @@ function LockGroupActionBar({
       // it is not an error, so we suppress the toast.
       if (error instanceof Error && error.message === 'User cancelled') return
       console.error('Failed to create group:', error)
+      toast.error('Failed to create friend group')
+    },
+    // After a failure too: the group is saved one row at a time, so part of it may be there.
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, year),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['locked-groups-panel', scenarioId, sessionPbId, year],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['locked-group-members', scenarioId, sessionPbId],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
+      })
     },
   })
 

@@ -1437,7 +1437,7 @@ describe('HouseholdRosterTable — an adult weekend guest’s panel', () => {
       <HouseholdRosterTable
         year={2026}
         parties={parties}
-        units={[{ unit_id: 'u1', code: 'cedar-1', name: 'Cedar 1' } as LodgingUnitRow]}
+        units={[{ unit_id: 'u1', code: 'cedar-1', name: 'Cedar 1' }]}
         sessionType="adult"
       />,
       { wrapper }
@@ -1603,9 +1603,7 @@ describe('HouseholdRosterTable — the Requests column on an adult weekend (kind
 })
 
 describe('HouseholdRosterTable — "Did not request sharing" (kindred#2532)', () => {
-  const units = ['cabin-3', 'cabin-4'].map(
-    (code) => ({ unit_id: code, code, name: code }) as LodgingUnitRow
-  )
+  const units = ['cabin-3', 'cabin-4'].map((code) => ({ unit_id: code, code, name: code }))
   const inCabin = (name: string, id: number, code: string, share: RosterPartyRow['share']) =>
     party({
       display_name: name,

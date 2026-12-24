@@ -12,7 +12,7 @@ Patterns to detect:
 
 All patterns should be case-insensitive and match the ENTIRE field value."""
 
-from unittest.mock import Mock
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -26,7 +26,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("no bunk request") is True
@@ -37,7 +37,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("no bunk requests") is True
@@ -48,7 +48,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("no preference") is True
@@ -59,7 +59,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("none") is True
@@ -70,7 +70,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("na") is True
@@ -81,7 +81,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("n/a") is True
@@ -92,7 +92,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         # Test various case combinations
@@ -109,7 +109,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert orchestrator._is_no_preference("  none  ") is True
@@ -122,7 +122,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         # Real bunk request names
@@ -136,7 +136,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         # "none" appears but is not the entire value
@@ -150,7 +150,7 @@ class TestNoPreferenceDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         # Patterns that contain the keywords but are not exact matches
@@ -169,7 +169,7 @@ class TestNoPreferenceIntegration:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
 
         # Mock person_sessions to allow processing
@@ -206,7 +206,7 @@ class TestNoPreferenceIntegration:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
 
         # Mock person_sessions
@@ -249,7 +249,7 @@ class TestNoPreferenceIntegration:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
 
         # Mock person_sessions
@@ -367,7 +367,7 @@ class TestNaPrefixStrippingInPrepare:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
         orchestrator._person_sessions = {12345: [1234567]}
 
@@ -396,7 +396,7 @@ class TestNaPrefixStrippingInPrepare:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
         orchestrator._person_sessions = {12345: [1234567]}
 
@@ -425,7 +425,7 @@ class TestNaPrefixStrippingInPrepare:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
         orchestrator._person_sessions = {12345: [1234567]}
 
@@ -454,7 +454,7 @@ class TestNaPrefixStrippingInPrepare:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
         orchestrator._person_sessions = {12345: [1234567]}
 
@@ -487,7 +487,7 @@ class TestNaPrefixStrippingInPrepare:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[1234567])
         orchestrator._person_sessions = {12345: [1234567]}
 

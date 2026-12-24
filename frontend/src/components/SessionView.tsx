@@ -6,7 +6,6 @@ import { useAuth } from '../contexts/AuthContext'
 import { useYear } from '../hooks/useCurrentYear'
 import type { PersonsResponse } from '../types/pocketbase-types'
 import { useScenario } from '../hooks/useScenario'
-import { graphCacheService } from '../services/GraphCacheService'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { usePermissions } from '../hooks/usePermissions'
 import { Permission } from '../constants/permissions'
@@ -244,6 +243,7 @@ export default function SessionView() {
           assignments_changed: result.stats?.assignments_changed,
           new_assignments: result.stats?.new_assignments,
           request_validation: result.stats?.request_validation,
+          skipped_campers: result.skipped,
           // #1638 — resolve staff-separation yields to names for the advisory.
           staff_separation_yields: resolveYields(
             result.stats?.request_validation?.staff_nbw_yielded,
@@ -259,6 +259,8 @@ export default function SessionView() {
         // #1638 — persistent review surface replaces the transient red box.
         solverProgress.close()
         openDiagnostics(result.diagnostics)
+      } else if (result.saveFailed) {
+        solverProgress.fail(result.errorMessage ?? 'Could not save the results', 'save')
       } else {
         // Generic failure (no diagnostics, e.g. transport/PB error) — keep the
         // existing inline error box.
@@ -328,7 +330,9 @@ export default function SessionView() {
     fetchWithAuth,
   })
 
-  // Pre-warm graph cache on session load (only if session has bunk requests)
+  const openScenarioId = currentScenario?.id ?? null
+  // Ask for the session graph on load (only if the session has bunk requests). Nothing here reads the
+  // answer: the request fills the API's own cache, which a cabin's graph window is then built from.
   useEffect(() => {
     // Wait for auth to complete before fetching (prevents race condition)
     if (authLoading) return
@@ -336,29 +340,16 @@ export default function SessionView() {
 
     const sessionCmId = parseInt(selectedSession, 10)
     if (!isNaN(sessionCmId)) {
-      // Pre-fetch the session graph in the background
-      graphCacheService
-        .getSessionGraph(
-          sessionCmId,
-          async () => {
-            return socialGraphService.getSessionSocialGraph(
-              sessionCmId,
-              currentYear,
-              fetchWithAuth,
-              currentScenario?.id ?? null
-            )
-          },
-          currentYear,
-          currentScenario?.id ?? null
-        )
+      socialGraphService
+        .getSessionSocialGraph(sessionCmId, currentYear, fetchWithAuth, openScenarioId)
         .catch((error) => {
           // Only log actual errors, not empty graphs
           if (!error.message?.includes('no social graph data')) {
-            console.error('Failed to pre-warm graph cache:', error)
+            console.error('Failed to pre-warm the session graph:', error)
           }
         })
     }
-  }, [authLoading, selectedSession, currentYear, bunkRequestsCount, fetchWithAuth, currentScenario])
+  }, [authLoading, selectedSession, currentYear, bunkRequestsCount, fetchWithAuth, openScenarioId])
 
   // Handle clear dialog close after successful clear
   const onClearAssignments = async () => {

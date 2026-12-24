@@ -992,6 +992,26 @@ export type ApplicationsRowOut = {
 }
 
 /**
+ * ApplySolverResponse
+ *
+ * What applying a run saved. A failed save is an error status, never this.
+ */
+export type ApplySolverResponse = {
+  /**
+   * Message
+   */
+  message: string
+  /**
+   * Applied
+   */
+  applied: number
+  /**
+   * Skipped
+   */
+  skipped: Array<SkippedCamper>
+}
+
+/**
  * ApproveRequest
  *
  * Request body for approving a suggested canonical.
@@ -19921,6 +19941,26 @@ export type ShareRequestSummary = {
 }
 
 /**
+ * SkippedCamper
+ *
+ * A camper whose cabin from the solver could not be saved, and why, in words for staff.
+ */
+export type SkippedCamper = {
+  /**
+   * Person Cm Id
+   */
+  person_cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Reason
+   */
+  reason: string
+}
+
+/**
  * SlotMergeRequest
  *
  * Set one container's draw level, at a scenario or at the weekend.
@@ -24546,13 +24586,9 @@ export type ApplySolverResultsApiSolverApplyRunIdPostError =
 
 export type ApplySolverResultsApiSolverApplyRunIdPostResponses = {
   /**
-   * Response Apply Solver Results Api Solver Apply  Run Id  Post
-   *
    * Successful Response
    */
-  200: {
-    [key: string]: string
-  }
+  200: ApplySolverResponse
 }
 
 export type ApplySolverResultsApiSolverApplyRunIdPostResponse =
