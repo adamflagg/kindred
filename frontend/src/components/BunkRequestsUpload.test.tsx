@@ -110,7 +110,7 @@ describe('BunkRequestsUpload when the upload has to wait', () => {
     await uploadOnce({ sync_started: false, process_requests_started: false, queued: true })
     await waitFor(() => {
       expect(mockToast.success).toHaveBeenCalledWith(
-        "CSV saved and queued: another import is still running, and this one starts when it ends. The icon next to the Upload Bunk Notes button will update when it's done.",
+        "CSV saved. It will be read when the running import ends. The icon next to the Upload Bunk Notes button will update when it's done.",
         { duration: 6000 }
       )
     })

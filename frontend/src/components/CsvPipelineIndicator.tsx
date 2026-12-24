@@ -117,7 +117,7 @@ export default function CsvPipelineIndicator() {
         <MenuPanel variant="csv-pipeline" role="region" aria-label="Pipeline detail">
           {data.phase === 'queued' && (
             <p className="text-sm">
-              Another import is still running. This file is saved, and is read when it ends.
+              Another import is still running. This file is saved and will be read when it ends.
             </p>
           )}
           {data.phase === 'importing' && (

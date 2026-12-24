@@ -75,7 +75,7 @@ describe('CsvPipelineIndicator', () => {
     expect(screen.getByText('CSV queued…')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Another import is still running. This file is saved, and is read when it ends.'
+        'Another import is still running. This file is saved and will be read when it ends.'
       )
     ).toBeInTheDocument()
   })

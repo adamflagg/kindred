@@ -49,7 +49,7 @@ export default function BunkRequestsUpload({
     },
     onSuccess: (upload) => {
       const what = upload.queued
-        ? 'CSV saved and queued: another import is still running, and this one starts when it ends.'
+        ? 'CSV saved. It will be read when the running import ends.'
         : 'Importing CSV — this may take a few minutes.'
       toast.success(`${what} The icon next to the ${label} button will update when it's done.`, {
         duration: 6000,
