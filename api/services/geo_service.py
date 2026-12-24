@@ -838,13 +838,9 @@ class GeoService:
             record = await asyncio.to_thread(overrides.create, body)
 
         if data.raw_value and data.raw_value != data.canonical_name:
-            name = pb_escape(data.raw_value)
-            await self._move_mappings(
-                data.category,
-                data.year,
-                f'(normalized_value = "{name}" || original_value = "{name}")',
-                data.canonical_name,
-            )
+            listed_as = f'normalized_value = "{pb_escape(data.raw_value)}"'
+            typed_as = f'original_value = "{pb_escape(data.raw_value)}"'
+            await self._move_mappings(data.category, data.year, f"({listed_as} || {typed_as})", data.canonical_name)
         return _override_to_response(record)
 
     async def _find_alias(self, data: OverrideCreate) -> Any | None:
