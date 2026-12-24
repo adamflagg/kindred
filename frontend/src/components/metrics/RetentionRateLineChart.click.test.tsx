@@ -61,6 +61,23 @@ describe('a click on a point of RetentionRateLineChart', () => {
     expect(onDotClick).toHaveBeenCalledExactlyOnceWith(DATA.find((d) => d.name === name))
   })
 
+  it('keeps its line and rates when the page draws again, as opening and closing a list does', async () => {
+    const chart = () => (
+      <RetentionRateLineChart
+        data={DATA.map((d) => ({ ...d }))}
+        title="Retention by Grade"
+        onDotClick={() => undefined}
+      />
+    )
+    const { container, rerender } = render(chart())
+    const rates = () =>
+      [...container.querySelectorAll('.recharts-label-list text')].map((t) => t.textContent)
+    // Recharts writes the rates once the line has finished drawing itself
+    await vi.waitFor(() => expect(rates()).toEqual(['65.0%', '75.0%', '55.0%']), { timeout: 4000 })
+    rerender(chart())
+    expect(rates()).toEqual(['65.0%', '75.0%', '55.0%'])
+  })
+
   it('has no pointer on a chart that opens nothing', async () => {
     const { container } = render(<RetentionRateLineChart data={DATA} title="Retention by Grade" />)
     expect(await pointUnderMouse(container, 1)).not.toHaveStyle({ cursor: 'pointer' })

@@ -30,6 +30,7 @@ import {
   regionToBarData,
   computeRetentionOutliers,
 } from '../../../utils/retentionTransforms'
+import { summerYearsLabel } from '../../../utils/metricsTransforms'
 import { aggregateCityRetentionByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import {
   buildSessionDateLookup,
@@ -476,7 +477,12 @@ export default function RetentionOverview() {
               data={summerYearsBars}
               title="Retention by Summers at Camp"
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('summer_years', item))}
+              onDotClick={(item) =>
+                setFilter({
+                  ...makeRetentionFilter('summer_years', item),
+                  label: summerYearsLabel(Number(item.id)),
+                })
+              }
             />
           )}
           {firstSummerYearBars.length > 0 && (
@@ -484,7 +490,9 @@ export default function RetentionOverview() {
               data={firstSummerYearBars}
               title="Retention by First Summer Year"
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('first_summer_year', item))}
+              onDotClick={(item) =>
+                setFilter(makeRetentionFilter('first_summer_year', item, 'First Summer '))
+              }
             />
           )}
         </div>

@@ -6,6 +6,7 @@
  * Uses ChartCard for standardized HTML-rendered axes with Recharts SVG content.
  */
 
+import { useMemo } from 'react'
 import {
   LineChart,
   Line,
@@ -88,14 +89,19 @@ export function RetentionRateLineChart({
   // Always sort by name for line charts (x-axis must be ordered)
   const sorted = sortRetentionBarData(data, 'name')
 
-  const chartData: ChartItem[] = sorted.map((d) => ({
-    name: d.name,
-    rate: d.retentionRate * 100,
-    baseCount: d.baseCount,
-    returnedCount: d.returnedCount,
-    id: d.id,
-    prior: d.priorRate == null ? null : d.priorRate * 100,
-  }))
+  // The same rows stay the same array when the page draws again (it does when a list opens or closes): Recharts
+  // redraws the line from nothing, with no rates on it until it is done, for an array it has not seen.
+  const rowsKey = JSON.stringify(
+    sorted.map((d): ChartItem => ({
+      name: d.name,
+      rate: d.retentionRate * 100,
+      baseCount: d.baseCount,
+      returnedCount: d.returnedCount,
+      id: d.id,
+      prior: d.priorRate == null ? null : d.priorRate * 100,
+    }))
+  )
+  const chartData = useMemo(() => JSON.parse(rowsKey) as ChartItem[], [rowsKey])
 
   // Compute layout for ChartCard
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height)

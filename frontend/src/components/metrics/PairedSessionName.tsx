@@ -13,7 +13,11 @@ export function PairedSessionName({ row, year }: { row: PairedSessionRow<unknown
         <span className="text-muted-foreground ml-1 text-xs">(was: {row.prior.session_name})</span>
       )}
       {!row.offered && (
-        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark" className="ml-1.5">
+        <Chip
+          shape="full-2x0.5-xs-m"
+          tone="muted.muted-foreground.nodark"
+          className="ml-1.5 whitespace-nowrap"
+        >
           not offered in {year}
         </Chip>
       )}
