@@ -7,13 +7,16 @@ over its literals: this suite is full of path strings that are only data
 handed to `open()` / `Path()` and so relative to the repo root pytest runs from,
 is a read.
 
-It follows constants, loop variables, `parametrize` values, fixtures, helper
-arguments, helper return values and names imported from another test module.
+It follows constants, loop variables, `parametrize` values, fixtures, the arguments,
+defaults and return values of helpers and methods, dicts, `self` attributes,
+`os.path`, and names imported from another test module. Names are matched by
+spelling alone, so two helpers that share one are both followed.
 
 Static limits, deliberately accepted:
   * a scan driven by `git ls-files` or another subprocess, or over the whole
     repo root, is not seen;
   * a read made by the code under test is not seen;
+  * a list or dict imported from another test module is not looped over;
   * a path joined to a value it cannot follow counts as a read of the directory
     before it, and as nothing when that is the repo root.
 """
@@ -27,6 +30,7 @@ from typing import Literal
 
 _ROOT = "."
 _SAME_PATH = {"resolve", "absolute"}
+_SAME_OS_PATH = {"abspath", "realpath", "normpath"}
 # Where a path can start; or at a *ROOT constant imported from another test module.
 _PATH_START = re.compile(r"""\b__file__\b|\bopen\(\s*f?["']|\bPath\(\s*f?["'\w]""")
 
@@ -40,6 +44,20 @@ def may_read(source: str) -> bool:
 
 def _call_name(call: ast.Call) -> str:
     return call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", "")
+
+
+def _on_self(node: ast.expr) -> bool:
+    """`self.x` or `cls.x`."""
+    return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in {"self", "cls"}
+
+
+def _on_os_path(node: ast.expr) -> bool:
+    return isinstance(node, ast.Attribute) and ast.unparse(node.value) == "os.path"
+
+
+def _parameters(function: _Function) -> list[ast.arg]:
+    """The ones a caller fills by position."""
+    return [a for a in (*function.args.posonlyargs, *function.args.args) if a.arg not in {"self", "cls"}]
 
 
 def _pairs(target: ast.expr, value: ast.expr) -> Iterator[tuple[str, ast.expr]]:
@@ -92,12 +110,13 @@ class TestModule:
         self._module = _Scope(None)
         self._scopes: dict[ast.Name, _Scope] = {}
         self._imports: dict[str, tuple[str, str]] = {}
-        self._functions: dict[str, tuple[_Function, _Scope]] = {}
+        self._functions: dict[str, list[tuple[_Function, _Scope]]] = {}
         self._nodes: list[ast.AST] = []
         self._visit(ast.parse(source), self._module)
         for node in self._nodes:
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in self._functions:
-                self._bind_arguments(node, *self._functions[node.func.id])
+            if isinstance(node, ast.Call) and (isinstance(node.func, ast.Name) or _on_self(node.func)):
+                for function, scope in self._functions.get(_call_name(node), []):
+                    self._bind_arguments(node, function, scope)
 
     # --- Collecting what each name is given -----------------------------------
 
@@ -108,6 +127,8 @@ class TestModule:
             self._scopes[node] = scope
         elif isinstance(node, ast.Assign):
             for target in node.targets:
+                if isinstance(target, ast.Attribute) and _on_self(target):
+                    self._module.bind(ast.Name(target.attr), node.value)
                 scope.bind(target, node.value)
         elif isinstance(node, ast.AnnAssign | ast.NamedExpr) and node.value:
             scope.bind(node.target, node.value)
@@ -118,7 +139,8 @@ class TestModule:
                 self._imports[alias.asname or alias.name] = (node.module or "", alias.name)
         elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             inner = _Scope(scope)
-            self._functions[node.name] = (node, inner)
+            self._functions.setdefault(node.name, []).append((node, inner))
+            self._bind_defaults(node, inner)
             for decorator in node.decorator_list:
                 self._bind_parametrize(decorator, inner)
         for child in ast.iter_child_nodes(node):
@@ -138,8 +160,16 @@ class TestModule:
         scope.bind_each(names[0] if len(names) == 1 else ast.Tuple(names), cases)
 
     @staticmethod
+    def _bind_defaults(function: _Function, scope: _Scope) -> None:
+        for parameter, default in zip(reversed(_parameters(function)), reversed(function.args.defaults), strict=False):
+            scope.bind(ast.Name(parameter.arg), default)
+        for parameter, given in zip(function.args.kwonlyargs, function.args.kw_defaults, strict=True):
+            if given:
+                scope.bind(ast.Name(parameter.arg), given)
+
+    @staticmethod
     def _bind_arguments(call: ast.Call, function: _Function, scope: _Scope) -> None:
-        for parameter, argument in zip(function.args.args, call.args, strict=False):
+        for parameter, argument in zip(_parameters(function), call.args, strict=False):
             scope.bind(ast.Name(parameter.arg), argument)
         for keyword in call.keywords:
             if keyword.arg:
@@ -166,6 +196,33 @@ class TestModule:
         elif isinstance(iterable, ast.Call) and _call_name(iterable) in {"sorted", "list", "tuple", "set"}:
             for argument in iterable.args[:1]:
                 yield from self._items(argument, followed)
+        elif isinstance(iterable, ast.Call) and isinstance(iterable.func, ast.Attribute):
+            for key, value in self._entries(iterable.func.value):
+                if iterable.func.attr == "items":
+                    yield ast.Tuple([key, value])
+                elif iterable.func.attr in {"keys", "values"}:
+                    yield key if iterable.func.attr == "keys" else value
+
+    def _entries(self, node: ast.expr, followed: tuple[str, ...] = ()) -> Iterator[tuple[ast.expr, ast.expr]]:
+        """The keys and values of a literal dict, through the names that hold one."""
+        if isinstance(node, ast.Dict):
+            yield from ((key, value) for key, value in zip(node.keys, node.values, strict=True) if key)
+        elif isinstance(node, ast.Name) and node.id not in followed:
+            scope = self._scopes[node].holding(node.id)
+            for value in scope.values.get(node.id, []) if scope else []:
+                yield from self._entries(value, (*followed, node.id))
+
+    def _either(self, kind: Literal["strings", "paths"], node: ast.expr) -> set[str]:
+        """What `a if x else b`, `A_DICT[key]` and `self.a` may be."""
+        found: set[str] = set()
+        if isinstance(node, ast.IfExp):
+            found = self._evaluate(kind, node.body) | self._evaluate(kind, node.orelse)
+        elif isinstance(node, ast.Subscript):
+            for _, value in self._entries(node.value):
+                found |= self._evaluate(kind, value)
+        elif isinstance(node, ast.Attribute) and _on_self(node):
+            found = self._held(kind, node.attr, self._module)
+        return found
 
     def _evaluate(self, kind: Literal["strings", "paths"], node: ast.expr) -> set[str]:
         return self.strings(node) if kind == "strings" else self.paths(node)
@@ -199,11 +256,11 @@ class TestModule:
         return found
 
     def _returned(self, kind: Literal["strings", "paths"], name: str) -> set[str]:
-        function, _ = self._functions[name]
         found: set[str] = set()
-        for node in ast.walk(function):
-            if isinstance(node, ast.Return | ast.Yield) and node.value:
-                found |= self._evaluate(kind, node.value)
+        for function, _ in self._functions[name]:
+            for node in ast.walk(function):
+                if isinstance(node, ast.Return | ast.Yield) and node.value:
+                    found |= self._evaluate(kind, node.value)
         return found
 
     def strings(self, node: ast.expr) -> set[str]:
@@ -218,7 +275,9 @@ class TestModule:
                 value = part.value if isinstance(part, ast.FormattedValue) else part
                 built = {head + tail for head in built for tail in self.strings(value)}
             return built
-        return set()
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            return {head + tail for head in self.strings(node.left) for tail in self.strings(node.right)}
+        return self._either("strings", node)
 
     def paths(self, node: ast.expr) -> set[str]:
         """Every repo-relative path an expression may denote. A trailing `/` marks a
@@ -226,7 +285,7 @@ class TestModule:
         if isinstance(node, ast.Name):
             return {self.path} if node.id == "__file__" else self._held("paths", node.id, self._scopes[node])
         if isinstance(node, ast.Attribute):
-            return _parent(self.paths(node.value)) if node.attr == "parent" else set()
+            return _parent(self.paths(node.value)) if node.attr == "parent" else self._either("paths", node)
         if isinstance(node, ast.Subscript):
             if (
                 isinstance(node.value, ast.Attribute)
@@ -238,21 +297,40 @@ class TestModule:
                 for _ in range(node.slice.value + 1):
                     found = _parent(found)
                 return found
-            return set()
+            return self._either("paths", node)
         if isinstance(node, ast.BinOp):
             return self._join(self.paths(node.left), [node.right]) if isinstance(node.op, ast.Div) else set()
         if isinstance(node, ast.Call):
             name = _call_name(node)
             if isinstance(node.func, ast.Attribute):
-                if name in _SAME_PATH:
-                    return self.paths(node.func.value)
-                return self._join(self.paths(node.func.value), node.args) if name == "joinpath" else set()
+                return self._method(node, node.func)
             if name == "Path" and len(node.args) == 1:
                 return self.paths(node.args[0]) | self._from_repo_root(node.args[0])
             if name == "str" and len(node.args) == 1:
                 return self.paths(node.args[0])
             if name in self._functions or name in self._imports:
                 return self._held("paths", name, self._module)
+        return self._either("paths", node)
+
+    def _method(self, call: ast.Call, func: ast.Attribute) -> set[str]:
+        """The paths a call spelled `something.name(...)` may return."""
+        name, args = func.attr, call.args
+        if _on_self(func):
+            return self._held("paths", name, self._module)
+        if _on_os_path(func) and args:
+            if name == "join":
+                return self._join(self.paths(args[0]) | self._from_repo_root(args[0]), args[1:])
+            if name == "dirname":
+                return _parent(self.paths(args[0]))
+            return self.paths(args[0]) if name in _SAME_OS_PATH else set()
+        if name in _SAME_PATH:
+            return self.paths(func.value)
+        if name == "joinpath":
+            return self._join(self.paths(func.value), args)
+        if name == "with_name":
+            return self._join(_parent(self.paths(func.value)), args)
+        if name == "with_suffix" and args:
+            return {posixpath.splitext(p)[0] + s for p in self.paths(func.value) for s in self.strings(args[0])}
         return set()
 
     def _from_repo_root(self, node: ast.expr) -> set[str]:
@@ -281,10 +359,14 @@ class TestModule:
                     for base in self.paths(node.func.value):
                         for pattern in self.strings(node.args[0]):
                             walked.add(posixpath.normpath(posixpath.join(base, prefix + pattern)))
+                elif name == "iterdir" and isinstance(node.func, ast.Attribute):
+                    walked |= self.paths(node.func.value)
                 elif name == "open" and isinstance(node.func, ast.Name) and node.args:
                     named |= self._from_repo_root(node.args[0])
-                for argument in node.args:
-                    walked |= self.paths(argument)
+                # `os.path.exists(folder)` looks at the folder, not at what is in it.
+                if not _on_os_path(node.func):
+                    for argument in node.args:
+                        walked |= self.paths(argument)
             if isinstance(node, ast.expr):
                 named |= self.paths(node)
         walked |= {p for p in named if p.endswith("/")}

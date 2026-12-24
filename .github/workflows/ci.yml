@@ -214,6 +214,7 @@ jobs:
             - 'scripts/ci/shellcheck-all.sh'
             - 'scripts/colors.sh'
             - 'scripts/guide/build_guide.sh'
+            - 'scripts/guide/facts.json'
             - 'scripts/internal-secret.sh'
             - 'scripts/pre-push-verify.sh'
             - 'scripts/start_dev.sh'

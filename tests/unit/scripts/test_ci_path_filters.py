@@ -1415,6 +1415,7 @@ def test_tests_python_gate_covers_the_files_the_aid_adults_scan_names():
         "config/prompts/new_prompt.txt",
         "bunking/geo_normalizer/data/new_places.json",
         "config/branding.json",
+        "scripts/guide/facts.json",
     ],
 )
 def test_tests_python_gate_covers_a_new_migration_prompt_or_data_file(path):
@@ -1439,6 +1440,25 @@ def _reads_of(source: str, tracked: set[str]) -> set[str]:
         'def root():\n    return Path(__file__).parents[2]\ndef test_x(root):\n    (root / "a/b.ts").read_text()',
         'ROOT = Path(__file__).parents[2]\n@pytest.mark.parametrize(("n", "f"), [(1, "a/b.ts")])\n'
         "def test_x(n, f):\n    (ROOT / f).read_text()",
+        # Helpers: a method, a default, and two that share a name.
+        "ROOT = Path(__file__).parents[2]\nclass TestX:\n    def _read(self, n):\n        return (ROOT / n).read_text()\n"
+        '    def test_x(self):\n        self._read("a/b.ts")',
+        'ROOT = Path(__file__).parents[2]\ndef read(n="a/b.ts"):\n    return (ROOT / n).read_text()',
+        'ROOT = Path(__file__).parents[2]\ndef read(*, n="a/b.ts"):\n    return (ROOT / n).read_text()',
+        "ROOT = Path(__file__).parents[2]\nclass A:\n    def r(self, n):\n        return ROOT / n\n"
+        '    def test_x(self):\n        self.r("a/b.ts")\nclass B:\n    def r(self, n):\n        return n',
+        # Attributes, dicts and the other ways to build a path.
+        'class TestX:\n    DIR = Path(__file__).parents[2] / "a"\n    def test_x(self):\n        self.DIR / "b.ts"',
+        'class TestX:\n    def setup_method(self):\n        self.d = Path(__file__).parents[2] / "a"\n'
+        '    def test_x(self):\n        self.d / "b.ts"',
+        'ROOT = Path(__file__).parents[2]\nD = {"x": "a/b.ts"}\nX = ROOT / D["x"]',
+        'ROOT = Path(__file__).parents[2]\nD = {"x": "a/b.ts"}\nX = [ROOT / v for k, v in D.items()]',
+        'ROOT = Path(__file__).parents[2]\nD = {"x": "a/b.ts"}\nX = [ROOT / v for v in D.values()]',
+        'X = Path(__file__).parents[2] / ("a/b.ts" if CI else "a/gone.ts")',
+        'X = Path(__file__).parents[2] / ("a/" + "b.ts")',
+        'X = (Path(__file__).parents[2] / "a/z.ts").with_name("b.ts")',
+        'X = (Path(__file__).parents[2] / "a/b.py").with_suffix(".ts")',
+        'X = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "a", "b.ts")',
     ],
 )
 def test_the_python_read_scanner_follows_each_way_a_test_spells_a_path(source):
@@ -1462,3 +1482,19 @@ def test_the_python_read_scanner_ignores_a_path_that_is_only_data(source):
 def test_the_python_read_scanner_counts_an_unknown_file_name_as_its_whole_folder():
     source = 'A = Path(__file__).parents[2] / "a"\ndef read(name):\n    return (A / name).read_text()'
     assert _reads_of(source, {"a/b.ts", "a/c.ts", "d/e.ts"}) == {"a"}
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'for p in (Path(__file__).parents[2] / "a").iterdir():\n    p.read_text()',
+        'for name in os.listdir(os.path.join(os.path.dirname(__file__), "../../a")):\n    print(name)',
+    ],
+)
+def test_the_python_read_scanner_counts_a_listed_folder_as_its_files(source):
+    assert _reads_of(source, {"a/b.ts", "d/e.ts"}) == {"a"}
+
+
+def test_the_python_read_scanner_does_not_count_asking_whether_a_folder_exists():
+    source = 'A = os.path.join(os.path.dirname(__file__), "../../a")\nassert os.path.exists(A)'
+    assert _reads_of(source, {"a/b.ts"}) == set()
