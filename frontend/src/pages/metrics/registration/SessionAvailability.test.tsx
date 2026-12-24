@@ -380,6 +380,12 @@ describe('SessionAvailability', () => {
       expect(screen.getByText(label)).toBeInTheDocument()
   })
 
+  it('explains G and B only when a table splits girls and boys', async () => {
+    await show(answer({ sessions: [], ag_sessions: [agCabin()] }))
+    expect(screen.getByText('Waitlisted (grade)')).toBeInTheDocument()
+    expect(screen.queryByText(/G girls, B boys/)).not.toBeInTheDocument()
+  })
+
   it('passes session_types from metrics session context to API', async () => {
     mockUseMetricsSession.mockReturnValue(pick({ sessionTypesParam: 'main,embedded,ag' }))
     await show(mockAvailabilityResponse)

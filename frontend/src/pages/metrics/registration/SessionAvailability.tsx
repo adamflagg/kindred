@@ -365,7 +365,8 @@ function AvailabilityTable<T extends GroupAvailability>({
   )
 }
 
-function Legend() {
+/** `split`: a table on show marks its waiting campers by girls and boys (camp sessions only). */
+function Legend({ split }: { split: boolean }) {
   return (
     <KeyRow
       variant="availability"
@@ -390,8 +391,8 @@ function Legend() {
         { key: 'na', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.na} />, label: 'N/A' },
         {
           key: 'grade',
-          swatch: <span className={WAITING}>4 G</span>,
-          label: 'Waitlisted (grade): G girls, B boys',
+          swatch: <span className={WAITING}>{split ? '4 G' : '4'}</span>,
+          label: split ? 'Waitlisted (grade): G girls, B boys' : 'Waitlisted (grade)',
         },
         {
           key: 'total',
@@ -617,7 +618,7 @@ export default function SessionAvailability() {
                 )}
               </div>
 
-              <Legend />
+              <Legend split={campSessions.length > 0} />
             </Card>
 
             <WaitlistTooltip
