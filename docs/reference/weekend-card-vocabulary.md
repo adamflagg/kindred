@@ -253,11 +253,14 @@ resolved by an implementer without guessing.
   summer's"). Line 1: the name, `· 34` through `displayCampMinderAge` (months
   drop at 21+), and last year's cabin right-anchored. Line 2: the marks, then
   Returning / First-time bottom-right. When line 1 is tight the cabin is cut
-  short first, with its full name in a tooltip. Marks that do not fit wrap; none
-  is hidden. No headcount badge. A null age or an absent cabin draws nothing,
-  dot included. Deliberately neither summer's card nor the family's. The gate is
+  short first; it and a guest's name too long for the card each show whole when
+  pointed at. Marks that do not fit wrap; none is hidden. No headcount badge. A
+  null age or an absent cabin draws nothing, dot included. Deliberately neither
+  summer's card nor the family's. The gate is
   `isAdultSessionType(sessionType)`: a lone Adult Reg adult on a Family Camp
   board keeps `Age N` and last year's cabin on a line 2 of their own.
+- **A click anywhere on a card opens the party**, except on its marks and its
+  note corner, which answer for themselves. One rule for family and guest cards.
 - **An adult-weekend guest's need glyphs come from the guest's own answers**
   (kindred#2766, owner ruling 2026-09-23): Adult-Bathroom, Adult-CPAP, Housing
   Accomodation, Adult-Opt Out and Adult-Infant, read by an explicit allowlist and parsed by
