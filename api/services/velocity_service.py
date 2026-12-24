@@ -906,6 +906,7 @@ class VelocityService:
         last_day = min(ctx.today, ctx.season_end.date() - timedelta(days=1))
         live = synced_live(records, season_start)
         form_times = {} if live else await self.repo.fetch_application_times(ctx.year)
+        sent_in = await self.repo.fetch_sent_in_times(ctx.year) if live else {}
 
         def row_in_scope(record: Any) -> int | None:
             session = get_session_from_expand(record)
@@ -921,11 +922,13 @@ class VelocityService:
             if row is None or not is_applicant(record):
                 continue
             person_id = int(record.person_id)
+            place = (person_id, int(record.expand["session"].cm_id))
             day = applied_on(
                 record,
                 live=live,
                 form_times=form_times.get(person_id, []),
-                first_charge=first_charges.get((person_id, int(record.expand["session"].cm_id))),
+                first_charge=first_charges.get(place),
+                sent_in=sent_in.get(place),
             )
             if day is None:
                 continue

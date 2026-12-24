@@ -24,6 +24,8 @@ cancellations, or that compares one season with another.
 
 - Every applicant counts: enrolled, waitlisted, waiting for approval, or since cancelled. Only an unfinished registration
   (`incomplete`) does not.
+- **The day applied is the day the application was sent in**, not the day the family started the form (owner, 2026-12-23). A form
+  started on the opening day and sent in two weeks later counts two weeks later, on Day 1 and in Velocity's Applications view.
 - **Day 1** is the first 24 hours of each registration phase, 9am to 9am, each camper once per phase.
 - **Velocity has two views.** "Applications" (once called Gross) is everyone who applied, and the page opens on it. "Enrolled" (once
   called Net) is who had a spot on each day, so it belongs to the next section. Neither is ever taken from the other.
@@ -69,7 +71,7 @@ cancellations, or that compares one season with another.
   its own match, as with nothing picked. By program length shows that length's row, against every session of it last year. The two
   differ on purpose, and each table says what it compares. Today's headline and Pace compare the whole length.
 
-Follows it: Today, Forecast, Overview, Geographic, Registration > Cancellations, Velocity, Trends > Cancellations, and Trends >
+Follows it: Today, Forecast, Overview, Geographic, Registration > Cancellations, Day 1, Velocity, Trends > Cancellations, and Trends >
 Overview, in every season it shows (`scope_across_seasons`). A page sends the pick with the season it was picked in (`picked_in`)
 and never maps it itself; the answer's `added_in` names what was added.
 
@@ -88,7 +90,7 @@ Field behavior: [campminder-date-fields.md](campminder-date-fields.md).
 
 | Need | Read | Watch out |
 |---|---|---|
-| Day applied | `effective_date` | CampMinder's bulk approvals overwrote it on some 2023 and 2025 rows. The registration form's own time repairs those. The 2020-21 bulk cancellations did too: never later than the first charge for the session |
+| Day applied | `effective_date` | CampMinder's bulk approvals overwrote it on some 2023 and 2025 rows. The registration form's own time repairs those. The 2020-21 bulk cancellations did too: never later than the first charge for the session. In a season synced live, the sync's first sight of the record comes first; if it saw the form unfinished, its first sight of it sent in replaces both |
 | Day enrolled, still enrolled | `enrollment_date` (PostDate), or the first charge for the session if earlier | |
 | Day enrolled, since cancelled | The first charge for the session; else the day applied | Cancelling overwrites `enrollment_date` |
 | Day cancelled | `enrollment_date` of the cancelled record | |
@@ -101,7 +103,8 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 - `enrollment_date` as a sign-up date. It is the date of the current status, so it moves.
 - The nightly `enrollment_snapshots` as a sign-up or enrolled count for a day.
 - `attendee_status_history` to count sign-ups or enrollment. It starts in February 2026, so no earlier season can be counted that way. It
-  is right for what only it knows, such as the status before a cancellation.
+  is right for what only it knows, such as the status before a cancellation, or when an unfinished form was sent in: that dates an
+  application, it doesn't count one.
 
 ## Where each page stands
 

@@ -235,6 +235,7 @@ from api.services.financial_aid_reconciliation import (
     ledger_walk,
     live_net,
     locked_total,
+    lowered_on,
     override_placement,
     override_split,
     pending_text,
@@ -330,7 +331,7 @@ from bunking.financial_aid.decisions import (
     with_holds,
 )
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
-from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN
+from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN, only_a_match
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.money import ZERO, dollars
 from bunking.financial_aid.payer import PayerIndex
@@ -460,13 +461,15 @@ def grant_offers(
 ) -> list[Offer]:
     """What CS-30's hold reads of each request: its Round 1 as priced so far (without the hold), whether Round 1 is
     posted and when it locked, and whether the rules offset grants for its program. A match-only request carries no
-    calculator, so it is never held."""
+    calculator, so it is never held; and its Round 1, posted from CampMinder's match line alone, is no offer to the
+    family, so it is not the family's first post (`only_a_match`)."""
     offsets = frozenset(document.grants.offset_programs) if document is not None else frozenset()
     out: list[Offer] = []
     for request in requests:
         result = priced[request.id].result
         round1 = None if result is None or result.r1 is None else result.r1 + (result.r1_match or ZERO)
         state = rounds.get(request.id, {}).get(1)
+        offered = state if state is not None and state.posted and not only_a_match(state) else None
         session = sessions.get(request.session_cm_id)
         family = program_family_for_session_type(session.session_type) if session is not None else ""
         out.append(
@@ -478,8 +481,8 @@ def grant_offers(
                 live=request.status in _LIVE and request.id not in cancelled and not items[request.id].match_only,
                 offsets_grants=priced[request.id].program_key in offsets,
                 round1=round1,
-                posted=state is not None and state.posted,
-                posted_at=state.locked_at if state is not None else None,
+                posted=offered is not None,
+                posted_at=offered.locked_at if offered is not None else None,
             )
         )
     return out
@@ -2222,14 +2225,15 @@ def undo_to(
 ) -> Decimal | None:
     """What posted round n works out to on `rules` once its Posted tick is undone (UB-3020-0): the request priced again
     with round n unposted. None when there is nothing to name: no inputs or rules, a round Undo Posted refuses (a
-    loaded read-only one, one with Accepted ticked, or a later round posted, or one CampMinder added and still holds
-    (`campminder_holds_it`)), or one that would not price to an amount (a hold)."""
+    loaded read-only one, one with Accepted ticked or its late match posted, or a later round posted, or one CampMinder
+    added and still holds (`campminder_holds_it`)), or one that would not price to an amount (a hold)."""
     state = rounds.get(n, RoundState(round=n))
     if (
         item is None
         or rules is None
         or not state.posted
         or state.accepted
+        or state.late_match_posted
         or _reproduced_refusal(rounds, n) is not None
         or campminder_holds_it
     ):
@@ -2273,11 +2277,11 @@ def appeal_refusal(
     request: RequestRecord, rounds: Mapping[int, RoundState], cancellation: Cancellation | None
 ) -> str | None:
     """Why the request's Round 2 ask (an appeal) can't be keyed now, in key_ask's own words, or None (read 3): the
-    grid's editor row says it instead of opening. key_ask refuses the same ways in the same order (_live, then
-    _ask_refusal), so the row and the write never disagree."""
+    grid's editor row says it instead of opening. key_ask refuses the same ways in the same order (_live, whose
+    last refusal is a loaded request's, then _ask_refusal), so the row and the write never disagree."""
     if request.status not in _LIVE:
         return _not_live(request.status)
-    return _cancelled_refusal(cancellation) or _ask_refusal(rounds, 2)
+    return _cancelled_refusal(cancellation) or _reproduced_refusal(rounds) or _ask_refusal(rounds, 2)
 
 
 def _round3_refusal(rounds: Mapping[int, RoundState]) -> str | None:
@@ -2911,7 +2915,9 @@ class FinancialAidDecisionsService:
         session_map = {s.cm_id: s for s in sessions}
         own: dict[str, list[CorrectionRecord]] = defaultdict(list)
         for correction in _dated_by(corrections, at):
-            own[correction.application_id].append(correction)
+            # A move re-points a request's own corrections to its new application; read them where the request was then.
+            held_by = requests.get(correction.request_id)
+            own[held_by.application_id if held_by is not None else correction.application_id].append(correction)
         document = rules.document if rules is not None else None
         rules_known = not any(gap.figure == "rules_history" for gap in gaps)
         # D165, as the requests then stood: an unrebuilt request carries TODAY's record (3c-2), so its form's answers
@@ -4143,7 +4149,8 @@ class FinancialAidDecisionsService:
         is posted, or while CampMinder still holds the money of a round Add a Request… recorded from it (G21-B2). The history
         keeps both rows. When no request in the season is left with this round posted, the
         rules sections its first tick locked (ROUND_SECTIONS) go back to approved, on every version holding them,
-        in the same operation (CS-18): nothing has read them since. Any other posted request keeps them locked."""
+        in the same operation (CS-18): nothing has read them since. Any other posted request keeps them locked, except
+        one whose Round 1 is only the camp's match (`only_a_match`): no rules priced it, so it never locked them."""
         request = await self._store.fetch_request(body.request_id)
         if request is None or request.year != year:
             raise DecisionNotFoundError(f"request {body.request_id} is not in {year}")
@@ -4183,10 +4190,13 @@ class FinancialAidDecisionsService:
         return DecisionWriteOut(year=year, written=1, unchanged=0, operation_id=result.operation_id)
 
     async def _posted_elsewhere(self, year: int, request_id: str, n: int) -> bool:
-        """Whether any OTHER request of the season has round `n` posted (the season's events folded as they stand)."""
+        """Whether any OTHER request of the season has round `n` posted (the season's events folded as they stand). A
+        Round 1 that is only the camp's match read no rules section, so it does not count (`only_a_match`)."""
         rounds = fold_rounds(await self._store.fetch_decision_events(year))
         return any(
-            states.get(n) is not None and states[n].posted for other, states in rounds.items() if other != request_id
+            (state := states.get(n)) is not None and state.posted and not only_a_match(state)
+            for other, states in rounds.items()
+            if other != request_id
         )
 
     async def tick_writes(
@@ -4377,8 +4387,9 @@ class FinancialAidDecisionsService:
         """Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the `lower` rows that take CampMinder's
         lowered award as Posted. A request qualifies when it is live, not cancelled and not match-only (the to-do's own
         exclusions), a sync has read it, and CampMinder holds its posted aid lower than its locks by the amount the
-        over-cost to-do names, within a dollar (cost_lowering). Any other drop stays in Not reconciled for a person, and
-        so does one while the family holds camp aid at family level that no request takes (D81).
+        over-cost to-do names, within a dollar (cost_lowering), and CampMinder once held those locks (lowered_on, which
+        also dates it). Any other drop stays in Not reconciled for a person, and so does one while the family holds camp
+        aid at family level that no request takes (D81).
         The lowering comes off the latest posted round first, never below a round's decision money or match
         (_lowered_rounds); one that does not fit is left for a person too. Idempotent: once lowered, the locks equal
         what CampMinder holds, so nothing is short and the next run finds nothing. The note is the change log's reason,
@@ -4416,11 +4427,14 @@ class FinancialAidDecisionsService:
             plan = _lowered_rounds(priced, drop) if drop is not None else None
             if drop is None or plan is None:
                 continue
+            came_down = lowered_on(season.ledger.lines(rid), held.locked - LOWER_TOLERANCE)
+            if came_down is None:  # CampMinder never held it (lowered_on): a hand-ticked late match not there yet
+                continue
             note = (
                 f"Lowered by {dollars(drop)} for the cost: CampMinder holds "
                 f"{dollars(held.in_campminder)} on this request"
             )
-            day = min(held.on or self._today(), self._today())
+            day = min(came_down, self._today())
             writes.extend(
                 replace(
                     self._write(request, n, "lower", LEDGER_ACTOR, amount=amount, effective_on=day, note=note),

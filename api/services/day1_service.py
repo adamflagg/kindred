@@ -6,7 +6,7 @@ whatever happened next. ``applications.py`` says who that is and when they signe
 """
 
 import asyncio
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -22,12 +22,12 @@ from api.services.applications import is_applicant, midnight, signed_up_at, sync
 from api.services.camp_calendar import REGISTRATION_TIERS, day1_window
 from api.services.metrics_repository import MetricsRepository
 from api.services.reconstruction import parse_date_only
+from api.services.season_pairing import scope_across_seasons
 from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
     SessionPick,
     get_session_from_expand,
-    resolve_scope_ids,
 )
 from bunking.logging_config import get_logger
 
@@ -63,13 +63,14 @@ class _Tier:
     label: str
     opens: date
     window: tuple[datetime, datetime]
-    # The sync was already running when the tier opened, so when it first saw a camper is when they signed up.
+    # The sync was already running when the tier opened, so when it first saw an application sent in is when they
+    # signed up.
     synced_live: bool
 
-    def holds(self, attendee: Any, form_times: Sequence[str]) -> bool:
+    def holds(self, attendee: Any, form_times: Sequence[str], sent_in: str | None) -> bool:
         """Whether this camper signed up in the 24 hours. The hours before 9am on the opening date count too."""
         start, end = midnight(self.opens), self.window[1]
-        signed_up = signed_up_at(attendee, live=self.synced_live, form_times=form_times)
+        signed_up = signed_up_at(attendee, live=self.synced_live, form_times=form_times, sent_in=sent_in)
         if self.synced_live:
             return signed_up is not None and start <= signed_up < end
 
@@ -103,8 +104,9 @@ class Day1Service:
                 whenever the request is scoped (``session_types``, a single
                 session, or a duration).
             session_cm_id: Optional single session (with its AG cabins), picked from
-                ``year``'s list. Prior years find it by its session lineage, so a
-                renamed session lines up through its lineage row; no match counts 0.
+                ``year``'s list. Prior years count what every page compares it with
+                (``scope_across_seasons``): its match by session lineage, plus that year's
+                embedded sessions added to it, named in ``added_in``; no match counts 0.
             duration: Optional duration category ("1-week", ...).
 
         Each tier lists only the categories in scope: a program outside it has no entry, because a 0
@@ -114,12 +116,12 @@ class Day1Service:
         # The picker lists `year`'s sessions, so the pick is (year, session_cm_id).
         pick = await load_session_pick(self.repository, year, session_cm_id)
 
-        current, prior_1, prior_2 = await asyncio.gather(
-            self._count_year(year, session_types, pick, duration),
-            self._count_year(year - 1, session_types, pick, duration),
-            self._count_year(year - 2, session_types, pick, duration),
+        picked_season = await self.repository.fetch_sessions(year) if pick is not None else {}
+
+        current, *priors = await asyncio.gather(
+            *(self._count_year(y, session_types, pick, duration, picked_season) for y in (year, year - 1, year - 2))
         )
-        all_tiers = [*current, *prior_1, *prior_2]
+        all_tiers = [tier for season in (current, *priors) for tier in season.tiers]
         listed = {c.category for tier in all_tiers for c in tier.categories}
         for tier in all_tiers:
             count_of = {c.category: c.count for c in tier.categories}
@@ -128,11 +130,7 @@ class Day1Service:
                 for category, label, _types in CATEGORIES
                 if category in listed
             ]
-        prior_years = [
-            Day1YearData(year=year - 1, tiers=prior_1),
-            Day1YearData(year=year - 2, tiers=prior_2),
-        ]
-        return Day1Response(year=year, tiers=current, prior_years=prior_years)
+        return Day1Response(year=year, tiers=current.tiers, prior_years=priors)
 
     async def _count_year(
         self,
@@ -140,14 +138,16 @@ class Day1Service:
         session_types: list[str] | None = None,
         pick: SessionPick | None = None,
         duration: str | None = None,
-    ) -> list[Day1TierData]:
+        picked_season: Mapping[int, Any] | None = None,
+    ) -> Day1YearData:
         """Count Day 1 registrations for a single year, listing the categories that year has in scope.
 
         Single-pass: iterates attendees once, bucketing each into the tiers whose first 24 hours hold it.
+        ``picked_season`` is every session of the season ``pick`` was made in.
         """
         reg_dates = await self.repository.fetch_registration_dates(year)
         if not reg_dates:
-            return []
+            return Day1YearData(year=year, tiers=[])
 
         sessions = await self.repository.fetch_sessions(year)
         attendees = await self.repository.fetch_attendees_with_dates(year)
@@ -161,8 +161,8 @@ class Day1Service:
 
         # Scope through the shared session resolver whenever the caller narrows
         # anything (types, one session, a duration): summer types only, teen types
-        # gated to the summer window, a pick matched in THIS year and its AG cabins
-        # folded in. The param-less path keeps the historical At Camp + Quest scope.
+        # gated to the summer window, a pick matched in THIS year with its AG cabins
+        # and the sessions added to it. The param-less path keeps the historical At Camp + Quest scope.
         # Teens count whenever the resolver scopes the request, because its scope
         # includes them: only the param-less path keeps teens out.
         scoped = session_types is not None or pick is not None or bool(duration)
@@ -170,8 +170,10 @@ class Day1Service:
         # What the request asks for is in scope even in a year that ran none of it. One session or a
         # length asks for less than its types say, so there the sessions it resolves to decide.
         in_scope = _categories_of(session_types) if session_types is not None else {"at_camp", "quest"}
+        compared = None
         if scoped:
-            scope = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
+            seasons = {year: sessions} if pick is None else {pick.year: picked_season or {}, year: sessions}
+            scope, compared = scope_across_seasons(seasons, year, session_types, pick, duration)
             if pick is not None or duration:
                 in_scope = _categories_of(session_type_map[cm_id] for cm_id in scope)
             attendees = [
@@ -190,17 +192,21 @@ class Day1Service:
             tiers.append(_Tier(tier_key, tier_label, opens, window, synced_live(season, opens)))
 
         if not tiers:
-            return []
+            return Day1YearData(year=year, tiers=[])
 
         form_times: dict[int, list[str]] = {}
         if not all(tier.synced_live for tier in tiers):
             form_times = await self.repository.fetch_application_times(year)
+        sent_in: dict[tuple[int, int], str] = {}
+        if any(tier.synced_live for tier in tiers):
+            sent_in = await self.repository.fetch_sent_in_times(year)
 
         # Per tier and category, the campers who applied: a camper with two applications is one of them
         campers: dict[str, dict[str, set[int]]] = {
             tier.key: {category: set() for category, _label, _types in CATEGORIES} for tier in tiers
         }
         approximate_flags: dict[str, bool] = {tier.key: False for tier in tiers}
+        counted: list[Any] = []
 
         # Single pass over attendees
         for att in attendees:
@@ -208,12 +214,15 @@ class Day1Service:
                 continue
 
             session = get_session_from_expand(att)
-            stype = session_type_map.get(int(session.cm_id) if session else 0, "")
+            session_cm_id = int(session.cm_id) if session else 0
+            stype = session_type_map.get(session_cm_id, "")
             forms = form_times.get(att.person_id, [])
+            sent = sent_in.get((att.person_id, session_cm_id))
 
-            for tier in tiers:
-                if not tier.holds(att, forms):
-                    continue
+            holding = [tier for tier in tiers if tier.holds(att, forms, sent)]
+            if holding:
+                counted.append(att)
+            for tier in holding:
                 if not tier.synced_live and not forms:
                     approximate_flags[tier.key] = True
 
@@ -246,4 +255,5 @@ class Day1Service:
                 )
             )
 
-        return result
+        added_in = compared.named(sessions, counted) if compared else []
+        return Day1YearData(year=year, tiers=result, added_in=added_in)

@@ -59,7 +59,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 |--------|--------------|
 | Retention | `attendees` + `persons` + `bunk_assignments` + `camp_sessions` |
 | Registration | `attendees` + `persons` + `bunk_plans` |
-| Velocity, Day 1 | `attendees` for every season, with the day applied from `attendees.created` or the registration form's time (`applications.py`); never the nightly `enrollment_snapshots`. Velocity's Enrolled view: also each camper-session's first charge in `financial_transactions` (`day_enrolled.py`) |
+| Velocity, Day 1 | `attendees` for every season, with the day applied from `attendees.created`, the time an unfinished form was sent in (`attendee_status_history`) or the registration form's time (`applications.py`); never the nightly `enrollment_snapshots`. Velocity's Enrolled view: also each camper-session's first charge in `financial_transactions` (`day_enrolled.py`) |
 | Cancellation Velocity (Trends > Cancellations) | `attendees` for every season: a cancelled or withdrawn record's `enrollment_date`; never the snapshots or status history, which start in 2026 |
 | Waitlist/Cancellations | `attendee_status_history` + `attendees` |
 | Trends (yearly Cancelled, Cancel %) | `attendees` final status `cancelled`, the same count as Overview (decision 10, #3207); never status history, which starts in 2026 |
@@ -207,7 +207,10 @@ the season, prior seasons are compared at their final. Two questions, one place 
 - **When:** the day the family signed up, not the day the office got to it. `effective_date` cannot say alone: it has
   no time, and bulk approvals overwrote it in 2023 and 2025. A season the hourly sync was already running for (any
   attendee of it `created` before registration opened, `synced_live`) reads `attendees.created`, less the sync's hour.
-  An older one reads the registration form's `last_updated` (`fetch_application_times`), from up to four days before
+  An application counts from when it was sent in, not from when the form was started (owner, 2026-12-23), so one the sync
+  first saw `incomplete` reads the time it left that status instead (`attendee_status_history.detected_at`,
+  `fetch_sent_in_times`, less the same hour), and `effective_date`, which on some rows keeps the start day, is not asked.
+  An older season reads the registration form's `last_updated` (`fetch_application_times`), from up to four days before
   the application date to the end of that day. Velocity takes the earlier of that day and `effective_date`
   (`applied_on`), and `effective_date` alone when nothing on file has a time. The day is never later than the camper's
   first charge for that session (`fetch_first_charges`): the 2020-21 bulk cancellations wrote their own day over
@@ -215,7 +218,8 @@ the season, prior seasons are compared at their final. Two questions, one place 
 - **Day 1** counts the moments from midnight of a phase's opening date to 9am the next morning. For an older season the
   application date must also be the opening date or the next day; with no form time it must be the opening date. Each
   camper counts once per category and once in the total, in every phase they applied in. Nothing here waits for
-  approval.
+  approval. With one session picked, each earlier season counts its match plus the embedded sessions added to it
+  (`scope_across_seasons`), which `added_in` names.
 
 **Velocity has two counts, never one taken from the other** (owner, 2026-12-22). Both come from one read of the camper
 records, for every season, the current one included; neither reads `enrollment_snapshots` (the nightly job keeps writing
