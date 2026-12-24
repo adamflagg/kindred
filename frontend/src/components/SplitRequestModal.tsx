@@ -4,16 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
 import { Modal } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { LoadingBlock, Spinner, StateLine } from '../kit/States'
-import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { formatSourceField } from '../utils/formatSourceField'
+import { requestTypeLabel } from '../utils/requestTypeLabel'
 
 interface SourceLinkData {
   original_request_id: string
@@ -34,9 +33,8 @@ interface SplitRequestModalProps {
    * NOT nullable, and kindred#2538's ⛔ section is why it must stay that way.
    *
    * That section refutes widening this to `BunkRequestsResponse | null` plus
-   * an `if (!request) return null` guard: the effect dep array below
-   * dereferences `request.request_type` at RENDER time, before any guard line
-   * runs, and hoisting the guard above the hooks makes the hook count
+   * an `if (!request) return null` guard: the body below dereferences
+   * `request` at RENDER time, before any guard line runs, and hoisting the guard above the hooks makes the hook count
    * conditional ("Rendered more hooks than during the previous render").
    *
    * The conversion sidesteps the whole problem instead of solving it. The
@@ -62,8 +60,6 @@ interface SplitRequestModalProps {
 
 interface SplitSourceConfig {
   original_request_id: string
-  new_type: BunkRequestsRequestTypeOptions
-  new_target_id: number | null
 }
 
 interface SplitResponse {
@@ -111,7 +107,6 @@ function SplitRequestForm({
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
   const [selectedSources, setSelectedSources] = useState<Set<string>>(new Set())
-  const [sourceTypes, setSourceTypes] = useState<Record<string, BunkRequestsRequestTypeOptions>>({})
   const [error, setError] = useState<string | null>(null)
   const prevIsOpenRef = useRef(false)
 
@@ -128,14 +123,8 @@ function SplitRequestForm({
         .map((link) => link.original_request_id)
 
       setSelectedSources(new Set(nonPrimarySources))
-
-      const defaultTypes: Record<string, BunkRequestsRequestTypeOptions> = {}
-      nonPrimarySources.forEach((id) => {
-        defaultTypes[id] = request.request_type
-      })
-      setSourceTypes(defaultTypes)
     }
-  }, [isOpen, sourceLinks, request.request_type])
+  }, [isOpen, sourceLinks])
 
   // Get current source fields from request
   // source_fields may be an array if the request was merged
@@ -219,23 +208,8 @@ function SplitRequestForm({
       newSelected.delete(originalRequestId)
     } else {
       newSelected.add(originalRequestId)
-      // Set default type to the parent request's type (not hardcoded bunk_with)
-      if (!sourceTypes[originalRequestId]) {
-        setSourceTypes((prev) => ({
-          ...prev,
-          [originalRequestId]: request.request_type,
-        }))
-      }
     }
     setSelectedSources(newSelected)
-  }
-
-  // Update type for a selected source
-  const updateSourceType = (originalRequestId: string, type: BunkRequestsRequestTypeOptions) => {
-    setSourceTypes((prev) => ({
-      ...prev,
-      [originalRequestId]: type,
-    }))
   }
 
   // Split mutation
@@ -243,8 +217,6 @@ function SplitRequestForm({
     mutationFn: async () => {
       const splitSources: SplitSourceConfig[] = Array.from(selectedSources).map((origId) => ({
         original_request_id: origId,
-        new_type: sourceTypes[origId] ?? BunkRequestsRequestTypeOptions.bunk_with,
-        new_target_id: null,
       }))
 
       const response = await fetchWithAuth('/api/requests/split', {
@@ -307,13 +279,13 @@ function SplitRequestForm({
           </div>
           <div className="text-muted-foreground text-sm">
             <span className="text-foreground font-medium">Type:</span>{' '}
-            {request.request_type.replace('_', ' ')}
+            {requestTypeLabel(request.request_type)}
           </div>
           <div className="text-muted-foreground text-sm">
             <span className="text-foreground font-medium">Source Fields:</span>{' '}
             {Array.isArray(currentSourceFields)
-              ? currentSourceFields.join(', ')
-              : currentSourceFields}
+              ? currentSourceFields.map(formatSourceField).join(', ')
+              : formatSourceField(currentSourceFields)}
           </div>
           {request.original_text && (
             <div className="text-muted-foreground mt-1 text-sm">
@@ -361,11 +333,11 @@ function SplitRequestForm({
                               <User className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5" />
                               {link.requested_person_name}
                               <span className="text-muted-foreground text-xs">
-                                ({link.source_field})
+                                ({formatSourceField(link.source_field)})
                               </span>
                             </span>
                           ) : (
-                            link.source_field
+                            formatSourceField(link.source_field)
                           )}
                         </label>
                         {isPrimary && (
@@ -392,41 +364,6 @@ function SplitRequestForm({
                         <span className="text-muted-foreground mt-1 block text-xs">
                           Added: {formatDateLook(new Date(link.created), 'usMonthDayYear')}
                         </span>
-                      )}
-
-                      {/* Type selection - shown when source is selected */}
-                      {isSelected && (
-                        <div className="mt-3">
-                          <label
-                            htmlFor={`type-${link.original_request_id}`}
-                            className={`${KIT_CAPTION_LOOKS.stackXs} mb-1`}
-                          >
-                            New Request Type:
-                          </label>
-                          <NativeSelect
-                            look="requestTypeSm"
-                            id={`type-${link.original_request_id}`}
-                            aria-label="New request type"
-                            value={sourceTypes[link.original_request_id] ?? request.request_type}
-                            onChange={(e) =>
-                              updateSourceType(
-                                link.original_request_id,
-                                e.target.value as BunkRequestsRequestTypeOptions
-                              )
-                            }
-                            className="w-full"
-                          >
-                            <option value={BunkRequestsRequestTypeOptions.bunk_with}>
-                              Bunk With
-                            </option>
-                            <option value={BunkRequestsRequestTypeOptions.not_bunk_with}>
-                              Not Bunk With
-                            </option>
-                            <option value={BunkRequestsRequestTypeOptions.age_preference}>
-                              Age Preference
-                            </option>
-                          </NativeSelect>
-                        </div>
                       )}
                     </div>
                   </div>
@@ -455,7 +392,7 @@ function SplitRequestForm({
               Remaining sources:{' '}
               {sourceLinks
                 .filter((l) => !selectedSources.has(l.original_request_id))
-                .map((l) => l.source_field)
+                .map((l) => formatSourceField(l.source_field))
                 .join(', ') || 'None'}
             </p>
           </div>

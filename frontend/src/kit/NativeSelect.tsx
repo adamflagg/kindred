@@ -11,7 +11,6 @@ export type NativeSelectLook =
   | 'chartZoom'
   | 'lodgeInput'
   | 'requestType'
-  | 'requestTypeSm'
   | 'forecastWeek'
   | 'compareYear'
   | 'parseFilter'
@@ -43,9 +42,6 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevro
   },
   requestType: {
     select: 'border-border bg-background rounded-lg border px-3 py-2',
-  },
-  requestTypeSm: {
-    select: 'border-border bg-background rounded-lg border px-3 py-2 text-sm',
   },
   forecastWeek: {
     select:

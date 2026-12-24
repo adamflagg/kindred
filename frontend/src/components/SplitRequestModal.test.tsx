@@ -155,8 +155,35 @@ describe('SplitRequestModal', () => {
         />
       )
 
-      expect(screen.getAllByText(/share_bunk_with/i).length).toBeGreaterThan(0)
-      expect(screen.getAllByText(/bunking_notes/i).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/bunk request form/i).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/bunking notes/i).length).toBeGreaterThan(0)
+    })
+
+    it('names the type and the sources the way the Requests tab does', () => {
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest({
+            request_type: BunkRequestsRequestTypeOptions.not_bunk_with,
+          })}
+          sourceLinks={[
+            { original_request_id: 'orig_1', source_field: 'staff_not_bunk_with' },
+            {
+              original_request_id: 'orig_2',
+              source_field: 'bunking_notes',
+              requested_person_name: 'Olivia Chen',
+            },
+          ]}
+          onSplitComplete={() => {}}
+        />
+      )
+
+      const text = screen.getByRole('dialog').textContent
+      expect(text).toContain('Type: Not Bunk With')
+      expect(text).toContain('Source Fields: Bunk Request Form, Bunking Notes')
+      expect(text).toContain('Olivia Chen(Bunking Notes)')
+      expect(text).not.toMatch(/[a-z]_[a-z]/)
     })
   })
 
@@ -220,32 +247,29 @@ describe('SplitRequestModal', () => {
     })
   })
 
-  describe('request type selection for split sources', () => {
-    it('shows type dropdown for each selected source', async () => {
-      const sourceLinks: SourceLinkData[] = [
-        { original_request_id: 'orig_1', source_field: 'share_bunk_with' },
-        { original_request_id: 'orig_2', source_field: 'bunking_notes' },
-      ]
-
+  // A split puts each request back as it was, type included, so there is nothing to pick.
+  describe('request type', () => {
+    it('offers no type to pick, and sends none', async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({ ok: true, json: async () => ({}) })
       renderWithProviders(
         <SplitRequestModal
           isOpen={true}
           onClose={() => {}}
           request={createMergedMockRequest()}
-          sourceLinks={sourceLinks}
+          sourceLinks={[{ original_request_id: 'orig_1', source_field: 'bunking_notes' }]}
           onSplitComplete={() => {}}
         />
       )
 
-      // Select a source
-      const checkboxes = screen.getAllByRole('checkbox')
-      const firstCheckbox = checkboxes[0]
-      expect(firstCheckbox).toBeDefined()
-      if (firstCheckbox) fireEvent.click(firstCheckbox)
+      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(screen.queryByText(/request type/i)).toBeNull()
+      expect(screen.queryByRole('combobox')).toBeNull()
 
-      // Should now show a type dropdown
-      await waitFor(() => {
-        expect(screen.getByRole('combobox')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /split/i }))
+      await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalled())
+      expect(JSON.parse(mockFetchWithAuth.mock.calls[0]?.[1].body)).toEqual({
+        request_id: 'req_merged',
+        split_sources: [{ original_request_id: 'orig_1' }],
       })
     })
   })
@@ -710,10 +734,10 @@ describe('SplitRequestModal', () => {
         />
       )
       // The non-primary source is auto-selected; staff untick it.
-      const firstBox = screen.getByRole('checkbox', { name: /bunking_notes/i })
+      const firstBox = screen.getByRole('checkbox', { name: /bunking notes/i })
       expect(firstBox).toBeChecked()
       fireEvent.click(firstBox)
-      expect(screen.getByRole('checkbox', { name: /bunking_notes/i })).not.toBeChecked()
+      expect(screen.getByRole('checkbox', { name: /bunking notes/i })).not.toBeChecked()
 
       rerender(
         <QueryClientProvider client={new QueryClient()}>
@@ -742,7 +766,7 @@ describe('SplitRequestModal', () => {
 
       // Reopening must present the default selection again, not the abandoned
       // one — otherwise Split would act on a set the staffer had cleared.
-      expect(screen.getByRole('checkbox', { name: /bunking_notes/i })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: /bunking notes/i })).toBeChecked()
     })
   })
 })
