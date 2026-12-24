@@ -26,6 +26,7 @@ import {
   useSiblings,
   useOriginalBunkData,
   useAllBunkRequests,
+  useTypedCongregation,
 } from '../hooks/camper'
 import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
@@ -165,6 +166,10 @@ function CamperDetailBody({
   // Computed values - use discrete columns instead of JSON parsing
   const location = person ? personLocation(person) : null
   const congregation = person?.normalized_congregation ?? null
+  const typedCongregation = useTypedCongregation(
+    congregation ? camper.person_cm_id : null,
+    currentYear
+  )
   const pronouns = formatPronouns(camper)
   const sessionShortName = getSessionShortName(camper.expand?.session ?? undefined) ?? 'Unknown'
   const allSessionNames =
@@ -218,6 +223,7 @@ function CamperDetailBody({
             camper={camper}
             location={location}
             congregation={congregation}
+            typedCongregation={typedCongregation}
             pronouns={pronouns}
             defaultExpanded={true}
             hideSchool={isAdultProgram}

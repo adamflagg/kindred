@@ -57,6 +57,7 @@ vi.mock('../../hooks/camper', () => ({
     isLoading: false,
     error: pbState.enrollError,
   }),
+  useTypedCongregation: () => null,
   useCamperHistory: () => ({
     camperHistory: [],
     counts: EMPTY_JOURNEY_COUNTS,

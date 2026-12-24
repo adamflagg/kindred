@@ -23,6 +23,8 @@ let lastSiblingsViewerArg: unknown = undefined
 // to prove CamperDetail wires it through to CampJourneyTimeline the same
 // way it already wires isLoading.
 let mockJourneyError: Error | null = null
+// The camper and year CamperDetail asked useTypedCongregation for.
+let lastTypedCongregationArgs: unknown[] = []
 // The same, for useAllBunkRequests.
 let mockRequestsError: Error | null = null
 
@@ -80,6 +82,10 @@ vi.mock('../hooks/camper', () => ({
     isLoading: false,
     error: mockRequestsError,
   }),
+  useTypedCongregation: (...args: unknown[]) => {
+    lastTypedCongregationArgs = args
+    return 'Beth Shalom, Kol Two'
+  },
 }))
 
 vi.mock('../hooks/useCamperCohorts', () => ({
@@ -274,6 +280,12 @@ describe('CamperDetail cohort badges', () => {
   it('renders a cohort badge for congregation in the IdentityPanel', async () => {
     renderDetail()
     expect(await screen.findByTestId('cohort-badge-congregation')).toBeTruthy()
+  })
+
+  it('shows what the family typed under the tidied synagogue name, for the year on the page', async () => {
+    renderDetail('/camper/1000001?year=2019')
+    expect(await screen.findByText('Family wrote: Beth Shalom, Kol Two')).toBeInTheDocument()
+    expect(lastTypedCongregationArgs).toEqual([1000001, 2019])
   })
 
   it('does not render the standalone cohort section on the full page', async () => {

@@ -23100,6 +23100,18 @@ export type TrailRowOut = {
 }
 
 /**
+ * TypedCongregationResponse
+ *
+ * `typed` is the answer word for word; `None` when there is none for that year.
+ */
+export type TypedCongregationResponse = {
+  /**
+   * Typed
+   */
+  typed?: string | null
+}
+
+/**
  * UnclassifiedSource
  */
 export type UnclassifiedSource = {
@@ -33503,6 +33515,45 @@ export type GetCamperJourneyApiCampersPersonCmIdJourneyGetResponses = {
 
 export type GetCamperJourneyApiCampersPersonCmIdJourneyGetResponse =
   GetCamperJourneyApiCampersPersonCmIdJourneyGetResponses[keyof GetCamperJourneyApiCampersPersonCmIdJourneyGetResponses]
+
+export type GetTypedCongregationApiCampersPersonCmIdCongregationGetData = {
+  body?: never
+  path: {
+    /**
+     * Person Cm Id
+     */
+    person_cm_id: number
+  }
+  query: {
+    /**
+     * Year
+     *
+     * The viewed year. A family can answer differently each year.
+     */
+    year: number
+  }
+  url: '/api/campers/{person_cm_id}/congregation'
+}
+
+export type GetTypedCongregationApiCampersPersonCmIdCongregationGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetTypedCongregationApiCampersPersonCmIdCongregationGetError =
+  GetTypedCongregationApiCampersPersonCmIdCongregationGetErrors[keyof GetTypedCongregationApiCampersPersonCmIdCongregationGetErrors]
+
+export type GetTypedCongregationApiCampersPersonCmIdCongregationGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: TypedCongregationResponse
+}
+
+export type GetTypedCongregationApiCampersPersonCmIdCongregationGetResponse =
+  GetTypedCongregationApiCampersPersonCmIdCongregationGetResponses[keyof GetTypedCongregationApiCampersPersonCmIdCongregationGetResponses]
 
 export type GetGapsApiGeoGapsGetData = {
   body?: never

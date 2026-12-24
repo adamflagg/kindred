@@ -20,6 +20,7 @@ vi.mock('../../hooks/camper', () => ({
     isLoading: false,
     error: null,
   }),
+  useTypedCongregation: () => null,
   useCamperHistory: () => ({
     camperHistory: [],
     counts: EMPTY_JOURNEY_COUNTS,
