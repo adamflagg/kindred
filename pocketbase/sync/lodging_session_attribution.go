@@ -2,6 +2,7 @@ package sync
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -144,7 +145,8 @@ const allParties = 0
 // sessions that household is actively enrolled in: its ENROLMENT reading (see
 // sessionIndexes), which counts an Adult Reg member's paired weekend too.
 //
-// Path: attendees (status_id = 2) -> persons.household_id -> camp_sessions.
+// Path: attendees (status_id = 2) -> persons -> camp_sessions. A person whose two household
+// pointers differ counts for both (lodging_two_households.go).
 // Two enrolled siblings at one weekend are ONE household-weekend, so the result
 // is deduplicated by session.
 func BuildHouseholdSessionIndex(app core.App, year int, sessionTypes []string) (map[int][]SessionWindow, error) {
@@ -192,7 +194,8 @@ type sessionIndexes struct {
 	// cleanup and the mirror's orphan sweep read. It counts every window,
 	// Adult Reg paired weekends included, so an adults-only household's or a
 	// grandparent's placement at an Adult Reg weekend is never swept as
-	// not-enrolled.
+	// not-enrolled. A person whose two household pointers differ is at the
+	// weekend for both households.
 	Enrolment map[int][]SessionWindow
 
 	// Direct is enrolment in sessionTypes alone, without Adult Reg pairing.
@@ -201,10 +204,20 @@ type sessionIndexes struct {
 	// untrusted even while its Adult Reg rows are present, or one short
 	// CampMinder feed would sweep every family's placement there.
 	Direct map[int][]SessionWindow
+
+	// Lent holds, for a household whose people are drawn on another household's
+	// card, the weekends its cabin value is placed on that card
+	// (lodging_two_households.go). Household grain only, and empty in a season
+	// where nobody's two household pointers differ.
+	Lent map[int][]lentWindow
 }
 
 // buildSessionIndexes is the one place a party's weekends are derived, for the
 // whole-year sync pass and for a single-party replay alike.
+//
+// A household here is the one the board draws a card for, the persons.household
+// relation; see lodging_two_households.go for the people CampMinder lists in
+// another one.
 //
 // sessionTypes names the sessions a party is enrolled in DIRECTLY. It does not
 // bound the result: every Adult Reg enrolment also contributes its paired
@@ -234,9 +247,9 @@ func buildSessionIndexes(
 
 	// Only the household index needs the person -> household mapping, and
 	// building it is a full paged scan of persons for the year.
-	var personToHousehold map[int]int
+	var households map[int]personHouseholds
 	if byHousehold {
-		personToHousehold, err = loadPersonHouseholdCMIDs(app, year)
+		households, err = loadPersonHouseholds(app, year)
 		if err != nil {
 			return sessionIndexes{}, err
 		}
@@ -251,23 +264,37 @@ func buildSessionIndexes(
 
 	directByKey := newWindowSet()
 	pairedByKey := newWindowSet()
+	// The same people under the household CampMinder lists them in, where that is not the card's.
+	directByTyped := newWindowSet()
+	pairedByTyped := newWindowSet()
+	type lend struct {
+		typed  int
+		window lentWindow
+		direct bool
+	}
+	var lends []lend
 	for _, a := range attendees {
-		set := directByKey
-		window, ok := paired[a.GetString("session")]
-		if ok {
-			set = pairedByKey
-		} else if window, ok = direct[a.GetString("session")]; !ok {
-			continue // not a session of this grain
+		set, typedSet := directByKey, directByTyped
+		window, isPaired := paired[a.GetString("session")]
+		if isPaired {
+			set, typedSet = pairedByKey, pairedByTyped
+		} else {
+			var ok bool
+			if window, ok = direct[a.GetString("session")]; !ok {
+				continue // not a session of this grain
+			}
 		}
 
 		key := a.GetInt("person_id")
 		if byHousehold {
-			key = personToHousehold[key]
+			hh := households[key]
+			key = hh.Card
+			if hh.Typed != hh.Card {
+				typedSet.add(hh.Typed, &window)
+				lends = append(lends, lend{hh.Typed, lentWindow{hh.Card, window}, !isPaired})
+			}
 		}
 		if key == 0 {
-			continue
-		}
-		if onlyCMID != allParties && key != onlyCMID {
 			continue
 		}
 		set.add(key, &window)
@@ -277,30 +304,55 @@ func buildSessionIndexes(
 		Attribution: make(map[int][]SessionWindow),
 		Enrolment:   make(map[int][]SessionWindow),
 		Direct:      make(map[int][]SessionWindow),
+		Lent:        make(map[int][]lentWindow),
+	}
+	// Like for like: a household with a regular Family Camp enrolment, on its own
+	// card or another's, keeps its value to those weekends (see Attribution).
+	hasFamily := func(key int) bool {
+		return byHousehold && len(directByKey.windows[key])+len(directByTyped.windows[key]) > 0
 	}
 	for _, key := range directByKey.keys {
 		out.Direct[key] = slices.Clone(directByKey.windows[key])
-		out.Enrolment[key] = append(out.Enrolment[key], directByKey.windows[key]...)
 		out.Attribution[key] = append(out.Attribution[key], directByKey.windows[key]...)
 	}
 	for _, key := range pairedByKey.keys {
+		if hasFamily(key) {
+			continue
+		}
 		for _, w := range pairedByKey.windows[key] {
-			// A child and an Adult Reg grandparent at one weekend are one
-			// household-weekend: never a second window for the same session.
-			if !sessionIndexHasWindow(out.Enrolment[key], w.CMID) {
-				out.Enrolment[key] = append(out.Enrolment[key], w)
-			}
-			// Like for like: a household with a regular Family Camp
-			// enrolment keeps its value to those weekends (see Attribution).
-			if byHousehold && len(directByKey.windows[key]) > 0 {
-				continue
-			}
 			if !sessionIndexHasWindow(out.Attribution[key], w.CMID) {
 				out.Attribution[key] = append(out.Attribution[key], w)
 			}
 		}
 	}
+	// A child and an Adult Reg grandparent at one weekend are one
+	// household-weekend: never a second window for the same session.
+	for _, set := range []*windowSet{directByKey, pairedByKey, directByTyped, pairedByTyped} {
+		for _, key := range set.keys {
+			for _, w := range set.windows[key] {
+				if !sessionIndexHasWindow(out.Enrolment[key], w.CMID) {
+					out.Enrolment[key] = append(out.Enrolment[key], w)
+				}
+			}
+		}
+	}
+	for _, l := range lends {
+		if !l.direct && hasFamily(l.typed) {
+			continue
+		}
+		// The card has to be able to hold a cabin there: the mirror sweep judges its row by this.
+		if sessionIndexHasWindow(out.Attribution[l.window.Card], l.window.Window.CMID) &&
+			!slices.Contains(out.Lent[l.typed], l.window) {
+			out.Lent[l.typed] = append(out.Lent[l.typed], l.window)
+		}
+	}
 
+	if onlyCMID != allParties {
+		for _, index := range []map[int][]SessionWindow{out.Attribution, out.Enrolment, out.Direct} {
+			maps.DeleteFunc(index, func(key int, _ []SessionWindow) bool { return key != onlyCMID })
+		}
+		maps.DeleteFunc(out.Lent, func(key int, _ []lentWindow) bool { return key != onlyCMID })
+	}
 	for _, index := range []map[int][]SessionWindow{out.Attribution, out.Enrolment, out.Direct} {
 		for key := range index {
 			slices.SortFunc(index[key], func(a, b SessionWindow) int {
@@ -371,21 +423,6 @@ func loadAdultRegPairedWindows(app core.App, year int) (map[string]SessionWindow
 		if w, ok := byCMID[r.GetInt("parent_id")]; ok {
 			out[r.Id] = w
 		}
-	}
-	return out, nil
-}
-
-// loadPersonHouseholdCMIDs maps person CampMinder id -> household CampMinder id.
-// Both are CampMinder ids per the project-wide rule; persons.household is the PB
-// relation and persons.household_id the CampMinder one.
-func loadPersonHouseholdCMIDs(app core.App, year int) (map[int]int, error) {
-	records, err := findAllRecords(app, "persons", fmt.Sprintf("year = %d && household_id > 0", year))
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[int]int, len(records))
-	for _, r := range records {
-		out[r.GetInt("cm_id")] = r.GetInt("household_id")
 	}
 	return out, nil
 }

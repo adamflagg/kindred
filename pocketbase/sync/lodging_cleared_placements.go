@@ -170,38 +170,48 @@ func (s *LodgingAssignmentsSync) whyKeepUnvalued(
 		return "its party is not in this season's records"
 	case byHousehold && s.householdPointersDiffer(party):
 		return "its people point at two households"
-	case !read.blank[party] && !s.lastCapturedAsCleared(read.fieldCMID, party, byHousehold):
+	case !s.cabinCleared(read, party, byHousehold):
 		return "no recorded clear"
 	}
 	return ""
 }
 
-// householdPointersDiffer reports whether anyone in the household is linked to another one:
-// persons.household_id (the family a value and a placement are keyed by) and the
-// persons.household relation can disagree. Which household holds the cabin is then unclear.
+// householdPointersDiffer reports whether anyone listed in the household is drawn on another
+// one's card (lodging_two_households.go). A row under the listed household is then the orphan
+// sweep's to replace, not this sweep's to clear.
 func (s *LodgingAssignmentsSync) householdPointersDiffer(householdCMID int) bool {
-	for _, p := range s.personsByHouseholdCMID[householdCMID] {
-		if linked := p.GetString("household"); linked != "" && s.householdCMIDs[linked] != householdCMID {
-			return true
-		}
-	}
-	return false
+	return len(s.cardsOfTyped[householdCMID]) > 0
 }
 
-// lastCapturedAsCleared reports whether the newest captured write of the party's cabin is a
-// clear. A value row that is merely missing proves nothing: a household record that is recreated
-// takes its values with it.
-func (s *LodgingAssignmentsSync) lastCapturedAsCleared(fieldCMID, party int, byHousehold bool) bool {
-	key := valueHistoryKey{FieldCMID: fieldCMID, PersonCMID: party}
+// cabinCleared reports whether the party's cabin was positively cleared: its stored answer is
+// blank, or the newest captured write is a clear. A value row that is merely missing proves
+// nothing: a household record that is recreated takes its values with it.
+//
+// A card can take its cabin from another household its people are listed in. Then one of the
+// households must have cleared it, and none may have a cabin that is merely missing.
+func (s *LodgingAssignmentsSync) cabinCleared(read *cabinValueRead, party int, byHousehold bool) bool {
+	sources := []int{party}
 	if byHousehold {
-		key = valueHistoryKey{FieldCMID: fieldCMID, HouseholdCMID: party}
+		sources = append(sources, s.typedOfCard[party]...)
 	}
-	writes := s.valueHistory[key]
-	if len(writes) == 0 {
-		return false
+	cleared := false
+	for _, source := range sources {
+		key := valueHistoryKey{FieldCMID: read.fieldCMID, PersonCMID: source}
+		if byHousehold {
+			key = valueHistoryKey{FieldCMID: read.fieldCMID, HouseholdCMID: source}
+		}
+		writes := s.valueHistory[key]
+		switch {
+		case read.blank[source]:
+			cleared = true
+		case len(writes) == 0: // never held a cabin
+		case slices.MaxFunc(writes, func(a, b valueWrite) int { return a.At.Compare(b.At) }).Value == "":
+			cleared = true
+		default:
+			return false
+		}
 	}
-	last := slices.MaxFunc(writes, func(a, b valueWrite) int { return a.At.Compare(b.At) })
-	return last.Value == ""
+	return cleared
 }
 
 // cabinCoverage counts CampMinder placements, and how many of their parties still have a cabin
