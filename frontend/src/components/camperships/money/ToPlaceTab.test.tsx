@@ -76,6 +76,8 @@ let answers: Response[] = []
 // A write held open until the test lets it go (the in-flight traps), and reads that fail.
 let gate: Promise<Response> | null = null
 let failReads = false
+// What the server's own reads answer after a write lands.
+let afterWrite: (() => void) | null = null
 let fetchSpy: MockInstance<typeof fetch>
 // The grants read (the fourth group): none need a camper unless a test says so.
 const NO_GRANT_LINES: ApiAidGrants = { ...GRANTS, needs_camper: [] }
@@ -117,6 +119,7 @@ beforeEach(() => {
   answers = []
   gate = null
   failReads = false
+  afterWrite = null
   grantsRead = NO_GRANT_LINES
   failGrants = false
   downloadSpy.mockClear()
@@ -154,6 +157,7 @@ beforeEach(() => {
       return Promise.resolve(previewAnswer ? previewAnswer(txn) : echoPreview(lastRead, txn))
     }
     if (gate) return gate
+    afterWrite?.()
     return Promise.resolve(answers.shift() ?? json(PLACED))
   })
 })
@@ -1521,6 +1525,10 @@ describe('Money › To place › the outside-grant group (M5)', () => {
       },
     ],
   }
+  const CHEN_ONLY: ApiAidGrants = {
+    ...WITH_LINES,
+    needs_camper: WITH_LINES.needs_camper.filter((n) => n.grant === CHEN_GRANT),
+  }
   const GARCIA_GRANT = 'Apr 3 · to the household · Grantor B'
 
   it('adds the lines as a fourth group below the camp-aid table, and counts them in the open line', async () => {
@@ -1569,6 +1577,235 @@ describe('Money › To place › the outside-grant group (M5)', () => {
     expect(grantRows.some((l) => l.includes(',1000003,4000008,800.50,'))).toBe(true)
     expect(body.filter((l) => l.startsWith('Pat Garcia,')).length).toBe(1)
     expect(body.filter((l) => /,Camp aid: [^,]*$/.test(l))).toHaveLength(5)
+  })
+
+  // The grant rows of the last file, by their line id.
+  const grantIdsInFile = () => {
+    const [content] = downloadSpy.mock.calls.at(-1) as [string, string]
+    return content
+      .split('\n')
+      .filter((l) => l.endsWith(',Outside grant posted to the family'))
+      .map((l) => l.split(',').at(-3))
+  }
+
+  it('the CSV holds only the grant lines the search shows', async () => {
+    grantsRead = WITH_LINES
+    renderTab()
+    await screen.findByText('2 lines · $2,300.50')
+    await userEvent.type(screen.getByRole('searchbox'), 'Chen')
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(grantIdsInFile()).toEqual(['4000008'])
+  })
+
+  it.each([
+    ['casework staff', REGISTRAR],
+    ['view-only staff', ['financial_aid.view']],
+  ])('and does for %s with the group folded, its heading recounted too', async (_, permissions) => {
+    granted = permissions
+    grantsRead = WITH_LINES
+    renderTab()
+    await userEvent.click(await screen.findByText('Outside grant posted to the family'))
+    expect(screen.queryByText(GARCIA_GRANT)).toBeNull()
+    await userEvent.type(screen.getByRole('searchbox'), '4000008')
+    expect(screen.getByText('1 line · $800.50')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(grantIdsInFile()).toEqual(['4000008'])
+  })
+
+  it('says no camp-aid line matches when the search leaves only a grant line', async () => {
+    grantsRead = WITH_LINES
+    renderTab()
+    await screen.findByText('2 lines · $2,300.50')
+    await userEvent.type(screen.getByRole('searchbox'), '4000008')
+    expect(screen.getByText('No camp-aid line matches the search.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Nothing to place: every camp-aid line/)).toBeNull()
+  })
+
+  describe('the arrows walk one list, camp aid then outside grants', () => {
+    const opened = () =>
+      [...document.querySelectorAll('tr[data-highlighted]')].map((tr) =>
+        tr.getAttribute('data-row-key')
+      )
+    const press = async (key: string, times = 1) => {
+      for (let i = 0; i < times; i++) await userEvent.keyboard(`{${key}}`)
+    }
+    const campOrder = () =>
+      [...document.querySelectorAll('tr[data-row-key]')]
+        .map((tr) => tr.getAttribute('data-row-key') ?? '')
+        .filter((key) => key.startsWith('300'))
+
+    beforeEach(() => {
+      grantsRead = WITH_LINES
+    })
+
+    it('goes down every camp line, on to the grant lines and back, one row open at a time', async () => {
+      renderTab()
+      await screen.findByText('2 lines · $2,300.50')
+      const camp = campOrder().slice(0, 5)
+      const walked: Array<Array<string | null>> = []
+      for (let i = 0; i < 8; i++) {
+        await press('ArrowDown')
+        walked.push(opened())
+      }
+      // Five camp lines, the two grant lines, and the end holds.
+      expect(walked).toEqual([...camp.map((key) => [key]), ['4000002'], ['4000008'], ['4000008']])
+      await press('ArrowUp', 2)
+      expect(opened()).toEqual([camp[4]])
+    })
+
+    it('Esc closes the open row in either table', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText(CHEN_LINE))
+      expect(opened()).toEqual(['3000003'])
+      await press('Escape')
+      expect(opened()).toEqual([])
+      await userEvent.click(screen.getByText(GARCIA_GRANT))
+      expect(opened()).toEqual(['4000002'])
+      await press('Escape')
+      expect(opened()).toEqual([])
+    })
+
+    it('opening a line in one table closes the other’s', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText(CHEN_LINE))
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      expect(opened()).toEqual(['4000002'])
+      await userEvent.click(screen.getByText(CHEN_LINE))
+      expect(opened()).toEqual(['3000003'])
+    })
+
+    it('skips a folded grant group, and folding it closes its open line', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      const heading = screen.getByText('Outside grant posted to the family')
+      await userEvent.click(heading)
+      await userEvent.click(heading)
+      expect(screen.getByText(GARCIA_GRANT)).toBeInTheDocument()
+      expect(opened()).toEqual([])
+      await userEvent.click(heading)
+      await press('ArrowDown', 7)
+      expect(opened()).toEqual([campOrder()[4]])
+    })
+
+    it('walks only the lines the search leaves', async () => {
+      renderTab()
+      await screen.findByText('2 lines · $2,300.50')
+      await userEvent.type(screen.getByRole('searchbox'), 'Chen')
+      ;(document.activeElement as HTMLElement).blur()
+      await press('ArrowDown')
+      expect(opened()).toEqual(['3000003'])
+      await press('ArrowDown')
+      expect(opened()).toEqual(['4000008'])
+      await press('ArrowDown')
+      expect(opened()).toEqual(['4000008'])
+    })
+
+    // Confirms the Garcia grant line; the grants read then answers `left`.
+    const placeGarcia = async (left: ApiAidGrants) => {
+      answers = [json({ year: 2027, placed: 1, unchanged: 0, operation_id: 'op0000000000009' })]
+      afterWrite = () => {
+        grantsRead = left
+      }
+      renderTab()
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      const panel = await screen.findByTestId('needs-camper-panel')
+      await userEvent.click(within(panel).getByRole('button', { name: 'Confirm' }))
+      await waitFor(() => expect(screen.queryByText(GARCIA_GRANT)).toBeNull())
+      expect(opened()).toEqual([])
+    }
+
+    it('after a grant line is confirmed, ↓ opens the line that took its place', async () => {
+      await placeGarcia(CHEN_ONLY)
+      await press('ArrowDown')
+      expect(opened()).toEqual(['4000008'])
+    })
+
+    it('after a grant line is confirmed, ↑ opens the line above it', async () => {
+      await placeGarcia(CHEN_ONLY)
+      await press('ArrowUp')
+      expect(opened()).toEqual([campOrder()[4]])
+    })
+
+    it('after the last grant line is confirmed, ↓ holds at the end of the list', async () => {
+      grantsRead = GRANTS
+      await placeGarcia(NO_GRANT_LINES)
+      await press('ArrowDown')
+      expect(opened()).toEqual([campOrder()[4]])
+    })
+
+    it('after a camp line is confirmed, ↓ opens the line that took its place', async () => {
+      reads = [
+        TO_PLACE,
+        {
+          ...TO_PLACE,
+          groups: TO_PLACE.groups.map((g) => ({
+            ...g,
+            lines: g.lines.filter((l) => l.transaction_cm_id !== 3000003),
+          })),
+        },
+      ]
+      renderTab()
+      const panel = await openLine(CHEN_LINE)
+      const camp = campOrder()
+      const below = camp[camp.indexOf('3000003') + 1]
+      expect(camp.indexOf('3000003')).toBeGreaterThan(0)
+      await userEvent.click(within(panel).getByRole('button', { name: 'Confirm' }))
+      await waitFor(() => expect(screen.queryByText(CHEN_LINE)).toBeNull())
+      await press('ArrowDown')
+      expect(opened()).toEqual([below])
+    })
+  })
+
+  describe('a refusal on a grant line is never lost', () => {
+    beforeEach(() => {
+      grantsRead = WITH_LINES
+    })
+
+    // A refusal that lands after staff moved to another line: its own panel is gone, so the tab says it.
+    it.each([
+      ['Confirm', ['Confirm']],
+      ['Another Camper…', ['Another Camper…', 'Put It There']],
+    ])('says so when %s is refused after a camp-aid line was opened', async (_, buttons) => {
+      let release: (r: Response) => void = () => undefined
+      gate = new Promise((resolve) => {
+        release = resolve
+      })
+      renderTab()
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      const panel = await screen.findByTestId('needs-camper-panel')
+      for (const name of buttons) {
+        await userEvent.click(within(panel).getByRole('button', { name }))
+      }
+      await waitFor(() => expect(writes()).toHaveLength(1))
+      await userEvent.click(screen.getByText(CHEN_LINE))
+      expect(screen.queryByTestId('needs-camper-panel')).toBeNull()
+      release(json({ detail: 'line 4000002 is not a grant line' }, 422))
+      expect(
+        await screen.findByText('Nothing was written: line 4000002 is not a grant line')
+      ).toBeInTheDocument()
+    })
+
+    it.each([
+      ['Confirm', ['Confirm']],
+      ['Another Camper…', ['Another Camper…', 'Put It There']],
+    ])(
+      'still says %s found the line already placed once a camp-aid line is opened',
+      async (_, buttons) => {
+        renderTab()
+        await userEvent.click(await screen.findByText(GARCIA_GRANT))
+        const panel = await screen.findByTestId('needs-camper-panel')
+        // Someone placed it since the page loaded: the check before sending finds it gone.
+        grantsRead = CHEN_ONLY
+        for (const name of buttons) {
+          await userEvent.click(within(panel).getByRole('button', { name }))
+        }
+        expect(await within(panel).findByText(/^This line has its camper now/)).toBeInTheDocument()
+        await userEvent.click(screen.getByText(CHEN_LINE))
+        expect(screen.queryByTestId('needs-camper-panel')).toBeNull()
+        expect(screen.getByText(/^This line has its camper now/)).toBeInTheDocument()
+        expect(writes()).toEqual([])
+      }
+    )
   })
 
   it('a group-less read (no grant lines) still downloads only the camp-aid lines', async () => {

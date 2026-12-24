@@ -177,6 +177,11 @@ function columnsFor(
   ]
 }
 
+const emptyWords = (searching: boolean) =>
+  searching
+    ? 'No camp-aid line matches the search.'
+    : 'Nothing to place: every camp-aid line sits on a request.'
+
 /**
  * To place's open lines (§8.1; final UX ★14): six short columns, grouped by the server's reasons,
  * each group its own heading, callout and table (the approved mock), searchable by the page's one box,
@@ -196,6 +201,9 @@ export function ToPlaceTable({
   onMatchingChange,
   query,
   onQueryChange,
+  highlighted,
+  onHighlight,
+  arrowKeysAfter,
   toolbarLead,
   toolbarAfterGrouping,
   toolbarStatus,
@@ -214,6 +222,10 @@ export function ToPlaceTable({
   /** The page-held search, so the grant lines answer the same box. */
   query: string
   onQueryChange: (query: string) => void
+  /** The page's one opened row, a camp line's key or a grant line's; ↑/↓ go on into the grant lines. */
+  highlighted: string | null
+  onHighlight: (key: string | null) => void
+  arrowKeysAfter: readonly string[]
   toolbarLead: ReactNode
   toolbarAfterGrouping?: ReactNode
   toolbarStatus?: ReactNode
@@ -233,7 +245,10 @@ export function ToPlaceTable({
       defaultGrouping="reason"
       csvFilename={csvFilename}
       renderDetail={(line) => renderRow(line)}
+      highlighted={highlighted}
+      onHighlight={onHighlight}
       arrowKeys
+      arrowKeysAfter={arrowKeysAfter}
       nowrapHeaders
       searchPlaceholder="Names or CM IDs"
       searchWidth={170}
@@ -265,7 +280,7 @@ export function ToPlaceTable({
       onMatchingChange={onMatchingChange}
       csvExtra={csvExtra}
       csvAppend={csvAppend}
-      emptyText="Nothing to place: every camp-aid line sits on a request."
+      emptyText={emptyWords}
     />
   )
 }
