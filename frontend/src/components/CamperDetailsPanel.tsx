@@ -420,7 +420,6 @@ export default function CamperDetailsPanel({
       // PERSON-RETIRE (OD-08): the footer's CampMinder link becomes a label for a person CampMinder no longer returns.
       return { camper, enrollments: visibleEnrollments, retiredAt: person.retired_at }
     },
-    retry: false,
   })
 
   const camper = camperData?.camper

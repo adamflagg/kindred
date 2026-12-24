@@ -1339,7 +1339,7 @@ class TestFetchAdultNeedValues:
     STAFF_HISTORY_FIELD_CM_ID = 9100002
 
     @pytest.mark.asyncio
-    async def test_reads_only_the_four_allowlisted_need_fields_for_one_year(
+    async def test_reads_only_the_five_allowlisted_need_fields_for_one_year(
         self, repo: LodgingRepository, pb: MagicMock
     ) -> None:
         await repo.fetch_adult_need_values(2026)
@@ -1354,11 +1354,10 @@ class TestFetchAdultNeedValues:
             "256935",
             "274053",
             "274055",
+            "257248",
         ]
         assert str(self.RACE_FIELD_CM_ID) not in params["filter"]
         assert str(self.STAFF_HISTORY_FIELD_CM_ID) not in params["filter"]
-        # No free-text field, and no Adult-Infant (257248).
-        assert "257248" not in params["filter"]
         assert params["expand"] == "person,field_definition"
 
     @pytest.mark.asyncio

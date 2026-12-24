@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ApiVersion } from '../types/api-types'
 import { pb } from '../lib/pocketbase'
+import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import { newestVersion } from '../utils/versionParser'
 import { useApiWithAuth } from './useApiWithAuth'
@@ -47,7 +48,7 @@ export function useDeployedVersions(): DeployedVersions {
     queryKey: queryKeys.deployedVersion('api'),
     queryFn: async (): Promise<string | null> => {
       const res = await fetchWithAuth('/api/version')
-      if (!res.ok) throw new Error(`Version request failed (${res.status})`)
+      if (!res.ok) throw new ApiError(`Version request failed (${res.status})`, res.status)
       return versionField((await res.json()) as ApiVersion, 'api')
     },
     enabled,

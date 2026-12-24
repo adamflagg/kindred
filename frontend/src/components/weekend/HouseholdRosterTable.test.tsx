@@ -25,7 +25,7 @@ vi.mock('../../hooks/usePermissions', () => ({
   }),
 }))
 
-// A person-grain party's FamilyDetailsPanel now also mounts PersonJourneyCard
+// A person-grain party's FamilyDetailsPanel now also mounts AdultJourneySection
 // (the adult guest's camper journey), which reaches `useCamperJourneyWithCurrentYear` ->
 // `useAuth` and throws without a provider. Grain-blind, like
 // `FamilyDetailsPanel.test.tsx`'s own mock: this file's tests are not about
@@ -782,7 +782,7 @@ describe('HouseholdRosterTable — the row opens FamilyDetailsPanel (kindred#199
     render(<HouseholdRosterTable year={2026} parties={[party()]} />, { wrapper })
     await userEvent.click(screen.getByRole('button', { name: /The Johnson Family/ }))
     expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('family-panel-backdrop')).toBeInTheDocument()
+    expect(screen.getByTestId('panel-backdrop')).toBeInTheDocument()
   })
 
   it('opens the panel from the keyboard, not just a pointer click', async () => {
@@ -1277,12 +1277,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     expect(screen.getByText(/missing data/i)).toBeInTheDocument()
   })
 
-  it('warns that the infant chip has no historical data either, since it can only ever be empty (kindred#2251 D18)', async () => {
-    // D18: has_infant is 0 on all 3,923 family_camp_registrations rows across
-    // all ten years -- the chip is a permanent no-match, not a bathroom/power-
-    // style 2026-only gap. Folding it into the same caveat set means a pre-
-    // 2026 click explains itself instead of silently landing on the generic
-    // zero-match empty state with no context.
+  it('warns that the infant chip has no data before its question was asked', async () => {
     render(<HouseholdRosterTable sessionType="adult" year={2024} parties={[noNeedsFamily]} />, {
       wrapper,
     })
@@ -1291,11 +1286,8 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
   })
 
   it('names the infant question in that caveat, not the bathroom/power one it did not filter on', async () => {
-    // Routing infant through the banner is only worth anything if the banner
-    // says something true about infants. The bathroom/power sentence is both
-    // irrelevant to a click on this chip and wrong about it -- has_infant is
-    // 0 in 2026 as well, so "only recorded starting the 2026 season" does not
-    // describe this flag at any year.
+    // The infant question has its own first season, so the bathroom/power
+    // sentence is wrong about it.
     render(<HouseholdRosterTable sessionType="adult" year={2024} parties={[noNeedsFamily]} />, {
       wrapper,
     })

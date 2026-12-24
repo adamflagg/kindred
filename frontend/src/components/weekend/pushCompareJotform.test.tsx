@@ -6,7 +6,7 @@
  * Fictional names only.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PushBuildingReport, PushRowPayload } from '../../services/lodgingApi'
@@ -80,12 +80,12 @@ const REMOVED_LINKED: PushBuildingReport = {
   draft: [],
 }
 
-function deck(buildings: PushBuildingReport[], sessionType: string) {
+function deck(buildings: PushBuildingReport[], sessionType: string, onDecide = vi.fn()) {
   return (
     <PushDecisionDeck
       buildings={buildings}
       decisions={{}}
-      onDecide={vi.fn()}
+      onDecide={onDecide}
       onPush={vi.fn()}
       pushDisabled
       sessionType={sessionType}
@@ -102,6 +102,21 @@ describe('PushDecisionDeck — Jotform links', () => {
     expect(within(scenario).getByText('Jotform')).toBeInTheDocument()
     expect(within(scenario).getByLabelText('Jotform: Has a bunking request')).toBeInTheDocument()
     expect(within(live).queryByLabelText(/^Jotform:/)).not.toBeInTheDocument()
+  })
+
+  // A side is one button, and HTML allows no button inside a button.
+  it('draws the mark inside a side without nesting buttons', () => {
+    const { container } = render(deck([LINK_ONLY_CONFLICT], 'adult'))
+    expect(screen.getByLabelText('Jotform: Has a bunking request')).toBeInTheDocument()
+    expect(container.querySelectorAll('button button')).toHaveLength(0)
+  })
+
+  it('a click on the mark shows its words and picks that side, once', () => {
+    const onDecide = vi.fn()
+    render(deck([LINK_ONLY_CONFLICT], 'adult', onDecide))
+    fireEvent.click(screen.getByLabelText('Jotform: Has a bunking request'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Bunking request: Emma Johnson')
+    expect(onDecide.mock.calls).toEqual([['cedar-9', 'scenario']])
   })
 
   it('draws no Jotform field when both sides carry the same link', () => {

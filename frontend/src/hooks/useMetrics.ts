@@ -4,6 +4,7 @@
 
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type {
   RetentionMetrics,
@@ -133,7 +134,7 @@ export function useRetentionMetrics(
       const response = await fetchWithAuth(`/api/metrics/retention?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch retention metrics')
+        throw new ApiError(error.detail ?? 'Failed to fetch retention metrics', response.status)
       }
       return response.json()
     },
@@ -193,7 +194,7 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       const response = await fetchWithAuth(`/api/metrics/registration?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch registration metrics')
+        throw new ApiError(error.detail ?? 'Failed to fetch registration metrics', response.status)
       }
       return response.json()
     },
@@ -246,7 +247,7 @@ export function useHistoricalTrends(options?: HistoricalFilterOptions) {
       const response = await fetchWithAuth(url)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch historical trends')
+        throw new ApiError(error.detail ?? 'Failed to fetch historical trends', response.status)
       }
       return response.json()
     },
@@ -291,7 +292,7 @@ export function useWaitlistMetrics(year: number, options?: CompareFilterOptions)
       const response = await fetchWithAuth(`/api/metrics/waitlist?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch waitlist metrics')
+        throw new ApiError(error.detail ?? 'Failed to fetch waitlist metrics', response.status)
       }
       return response.json()
     },
@@ -340,7 +341,7 @@ export function useCancellationMetrics(year: number, options?: CompareFilterOpti
       const response = await fetchWithAuth(`/api/metrics/cancellations?${params}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch cancellation metrics')
+        throw new ApiError(error.detail ?? 'Failed to fetch cancellation metrics', response.status)
       }
       return response.json()
     },

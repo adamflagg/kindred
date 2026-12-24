@@ -36,7 +36,7 @@ function EditorBody({ scope }: { scope: ReturnType<typeof scopeValue> }) {
 function Section({ rows }: { rows: Array<ReturnType<typeof noteRow>> }) {
   return (
     <NotesScopeFixture value={scopeValue(rows, { scenarioId: 'scnA', scenarioName: 'Draft A' })}>
-      <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />
+      <SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />
     </NotesScopeFixture>
   )
 }

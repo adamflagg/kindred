@@ -174,6 +174,7 @@ var serialGroups = []struct {
 			"TestProcessEnrollment_MissingSessionID_IsRejected",
 			"TestProcessEnrollment_SaveFailure_IsInfraError",
 			"TestAnUncollectedQuestionIsSkippedAndItsStoredAnswersAreKept",
+			"TestCustomValuesSyncClearsOnlyWhatCampMinderAnswered",
 			"TestTheDefinitionSweepKeepsAnUncollectedQuestion",
 			"TestPersonCustomFieldValuesSync_CompletionLogUsesBoundedJobName",
 			"TestHouseholdCustomFieldValuesSync_CompletionLogUsesBoundedJobName",

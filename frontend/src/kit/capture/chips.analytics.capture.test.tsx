@@ -70,10 +70,11 @@ describe('chip capture 03b: analytics', () => {
   })
 
   it('components/velocity/VelocityPaceCard.tsx:89 pace chips', () => {
+    let nextCmId = 1000001
     function row(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
       const change = now - prior
       return {
-        cmId: name.length,
+        cmId: nextCmId++,
         name,
         now,
         prior,

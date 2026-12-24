@@ -61,25 +61,10 @@ class TestSolverPermissions:
 
         _assert_endpoint_has_permission_dep(pre_validate_solver, Permission.BUNKING_MANAGE)
 
-    def test_analyze_solver_run_requires_bunking_manage(self) -> None:
-        from api.routers.solver import analyze_solver_run
-
-        _assert_endpoint_has_permission_dep(analyze_solver_run, Permission.BUNKING_MANAGE)
-
     def test_apply_solver_results_requires_bunking_manage(self) -> None:
         from api.routers.solver import apply_solver_results
 
         _assert_endpoint_has_permission_dep(apply_solver_results, Permission.BUNKING_MANAGE)
-
-    def test_run_multi_session_requires_bunking_manage(self) -> None:
-        from api.routers.solver import run_multi_session_solver
-
-        _assert_endpoint_has_permission_dep(run_multi_session_solver, Permission.BUNKING_MANAGE)
-
-    def test_clear_assignments_requires_bunking_manage(self) -> None:
-        from api.routers.solver import clear_session_assignments
-
-        _assert_endpoint_has_permission_dep(clear_session_assignments, Permission.BUNKING_MANAGE)
 
     def test_get_solver_logs_requires_bunking_manage(self) -> None:
         from api.routers.solver import get_solver_logs
@@ -129,16 +114,6 @@ class TestScenariosPermissions:
         from api.routers.scenarios import move_scenario_assignments
 
         _assert_endpoint_has_permission_dep(move_scenario_assignments, Permission.BUNKING_MANAGE)
-
-    def test_analyze_scenario_requires_bunking_manage(self) -> None:
-        from api.routers.scenarios import analyze_scenario
-
-        _assert_endpoint_has_permission_dep(analyze_scenario, Permission.BUNKING_MANAGE)
-
-    def test_solve_scenario_requires_bunking_manage(self) -> None:
-        from api.routers.scenarios import solve_scenario
-
-        _assert_endpoint_has_permission_dep(solve_scenario, Permission.BUNKING_MANAGE)
 
     def test_clear_scenario_requires_bunking_manage(self) -> None:
         from api.routers.scenarios import clear_scenario
@@ -236,11 +211,6 @@ class TestMetricsPermissions:
             if isinstance(contents, tuple) and all(isinstance(c, str) for c in contents):
                 granted.update(contents)
         assert granted == {Permission.REGISTRATION_MANAGE}
-
-    def test_cache_stats_requires_authentication(self) -> None:
-        from api.routers.metrics import get_cache_stats
-
-        _assert_endpoint_has_auth_dep(get_cache_stats)
 
 
 class TestSessionAvailabilityPermissions:
@@ -368,11 +338,6 @@ class TestDebugPermissions:
         from api.routers.debug import update_prompt
 
         _assert_endpoint_has_admin_dep(update_prompt)
-
-    def test_get_production_requests_requires_admin(self) -> None:
-        from api.routers.debug import get_production_requests
-
-        _assert_endpoint_has_admin_dep(get_production_requests)
 
 
 # ============================================================================

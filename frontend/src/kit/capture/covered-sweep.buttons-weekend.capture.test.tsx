@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
-import { HouseholdJourneyCard } from '../../components/weekend/HouseholdJourneyCard'
+import { HouseholdHistorySection } from '../../components/weekend/HouseholdHistorySection'
 import type { MapUnit } from '../../components/weekend/mapModel'
 import { MapUnitPopover } from '../../components/weekend/MapUnitPopover'
 import { ScenarioCompareModal } from '../../components/weekend/ScenarioCompareModal'
@@ -360,7 +360,7 @@ describe('button faces, weekend (12d1, unmigrated)', () => {
     )
   })
 
-  it('household-journey-card:383 renders as captured', () => {
+  it('household-history-section renders as captured', () => {
     journey = {
       household_cm_id: 2000001,
       family_name: '',
@@ -384,12 +384,12 @@ describe('button faces, weekend (12d1, unmigrated)', () => {
     }
     render(
       <MemoryRouter>
-        <HouseholdJourneyCard householdCmId={2000001} currentYear={2026} />
+        <HouseholdHistorySection householdCmId={2000001} currentYear={2026} />
       </MemoryRouter>
     )
     expectFixture(
       'button',
-      'household-journey-card-383',
+      'household-history-section-see-members',
       normalisedOuterHtml(screen.getByRole('button', { name: 'See members for 2025' }))
     )
   })
