@@ -523,7 +523,9 @@ func NewTableExporter(writer SheetsWriter, resolver *FieldResolver, spreadsheetI
 	}
 }
 
-// Export exports records to a Google Sheet tab
+// Export writes records to a Google Sheet tab, over what the tab holds, then clears what is left
+// of a longer or wider earlier write. Never clear first: a write that then failed would leave the
+// tab blank.
 func (e *TableExporter) Export(ctx context.Context, config *ExportConfig, records []map[string]any) error {
 	// Get the resolved sheet name
 	sheetName := config.GetResolvedSheetName(e.year)
@@ -536,15 +538,11 @@ func (e *TableExporter) Export(ctx context.Context, config *ExportConfig, record
 	// Build the data matrix
 	data := BuildDataMatrix(records, config.Columns, e.resolver)
 
-	// Clear existing data
-	if err := e.writer.ClearSheet(ctx, e.spreadsheetID, sheetName); err != nil {
-		// Log but continue - might be a new sheet
-		_ = err
-	}
-
-	// Write the data
 	if err := e.writer.WriteToSheet(ctx, e.spreadsheetID, sheetName, data); err != nil {
 		return fmt.Errorf("writing to sheet %s: %w", sheetName, err)
+	}
+	if err := e.writer.ClearLeftover(ctx, e.spreadsheetID, sheetName, len(data), len(config.Columns)); err != nil {
+		return fmt.Errorf("clearing old rows of sheet %s: %w", sheetName, err)
 	}
 
 	return nil

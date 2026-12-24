@@ -59,13 +59,13 @@ describe('useSheetsWorkbooks', () => {
       )
     })
 
-    // The hook has always swallowed a failed load and rendered an empty tab
-    // rather than an error. Pinned so the filter change does not alter it.
-    it('returns an empty list when the query fails', async () => {
+    // An empty list renders "No workbooks yet" with a Create Workbooks button, which is wrong
+    // when the workbooks exist and could not be read.
+    it('passes a failed load on instead of answering with no workbooks', async () => {
       const { fetchSheetsWorkbooks } = await import('./useSheetsWorkbooks')
       mockGetFullList.mockRejectedValue(new Error('offline'))
 
-      await expect(fetchSheetsWorkbooks()).resolves.toEqual([])
+      await expect(fetchSheetsWorkbooks()).rejects.toThrow('offline')
     })
   })
 

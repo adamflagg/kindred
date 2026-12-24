@@ -2,7 +2,12 @@ package sync
 
 import (
 	"context"
+	"errors"
+	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/pocketbase/pocketbase/core"
 )
 
 // Test constants for workbook IDs to satisfy goconst
@@ -678,4 +683,331 @@ func TestSyncForYears_PassesChangedCollections(t *testing.T) {
 		// - changedCollections is passed to SyncYearData
 		// - If includeGlobals is true, changedCollections is also passed to SyncGlobalsOnly
 	})
+}
+
+// =============================================================================
+// Test: what a year or globals export leaves behind when a tab fails, or is skipped
+// =============================================================================
+
+// gridSheets is a SheetsWriter that holds what each tab shows, cell for cell, the way Google
+// does: a write replaces only the cells it covers, so a longer tab keeps its old rows below
+// until they are cleared. Tabs are keyed "<spreadsheet id>/<tab>".
+type gridSheets struct {
+	*MockSheetsWriter
+	tabs        map[string][][]any
+	failWrites  map[string]bool // tab names whose writes fail
+	failAll     bool
+	failClears  bool
+	failTabList bool
+}
+
+func newGridSheets() *gridSheets {
+	return &gridSheets{
+		MockSheetsWriter: NewMockSheetsWriter(),
+		tabs:             map[string][][]any{},
+		failWrites:       map[string]bool{},
+	}
+}
+
+func (g *gridSheets) WriteToSheet(_ context.Context, id, tab string, data [][]any) error {
+	if g.failAll || g.failWrites[tab] {
+		return errors.New("googleapi: Error 503: backend unavailable")
+	}
+	grid := g.tabs[id+"/"+tab]
+	for i, row := range data {
+		for len(grid) <= i {
+			grid = append(grid, nil)
+		}
+		for len(grid[i]) < len(row) {
+			grid[i] = append(grid[i], "")
+		}
+		copy(grid[i], row)
+	}
+	g.tabs[id+"/"+tab] = grid
+	return nil
+}
+
+func (g *gridSheets) ClearSheet(_ context.Context, id, tab string) error {
+	delete(g.tabs, id+"/"+tab)
+	return nil
+}
+
+func (g *gridSheets) ClearLeftover(_ context.Context, id, tab string, rows, cols int) error {
+	if g.failClears {
+		return errors.New("googleapi: Error 503: backend unavailable")
+	}
+	grid := g.tabs[id+"/"+tab]
+	grid = grid[:min(rows, len(grid))]
+	for i := range grid {
+		grid[i] = grid[i][:min(cols, len(grid[i]))]
+	}
+	g.tabs[id+"/"+tab] = grid
+	return nil
+}
+
+func (g *gridSheets) GetSheetMetadata(ctx context.Context, id string) ([]SheetInfo, error) {
+	if g.failTabList {
+		return nil, errors.New("googleapi: Error 503: backend unavailable")
+	}
+	return g.MockSheetsWriter.GetSheetMetadata(ctx, id)
+}
+
+func (g *gridSheets) wrote(id, tab string) bool {
+	_, ok := g.tabs[id+"/"+tab]
+	return ok
+}
+
+const (
+	testGlobalsSpreadsheetID = "globals-sheet"
+	// testExportYearRows is how many rows of its season newExportRowsApp gives each year tab.
+	testExportYearRows = 2
+)
+
+// newExportRowsApp carries sheets_workbooks, with a globals and a 2025 row already in it, and
+// every collection an export reads: testExportYearRows rows of 2025 and one of 2024 in each year
+// collection, one row in each global one.
+func newExportRowsApp(t *testing.T) core.App {
+	t.Helper()
+	app := newWorkbookTestApp(t)
+	addExportCollections(t, app)
+	for _, cfg := range GetReadableYearExports() {
+		for _, year := range []int{2025, 2025, 2024} {
+			saveTestRow(t, app, cfg.Collection, map[string]any{"year": year})
+		}
+	}
+	for _, cfg := range GetReadableGlobalExports() {
+		saveTestRow(t, app, cfg.Collection, nil)
+	}
+	saveTestRow(t, app, sheetsWorkbooksCollection, map[string]any{
+		"spreadsheet_id": testGlobalsSpreadsheetID, "workbook_type": workbookTypeGlobals, "status": "ok",
+	})
+	saveTestRow(t, app, sheetsWorkbooksCollection, map[string]any{
+		"spreadsheet_id": testYear2025SpreadsheetID, "workbook_type": "year", "year": 2025, "status": "ok",
+	})
+	return app
+}
+
+func saveTestRow(t *testing.T, app core.App, collection string, fields map[string]any) {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId(collection)
+	if err != nil {
+		t.Fatalf("find %s: %v", collection, err)
+	}
+	rec := core.NewRecord(col)
+	for k, v := range fields {
+		rec.Set(k, v)
+	}
+	if err := app.Save(rec); err != nil {
+		t.Fatalf("save %s: %v", collection, err)
+	}
+}
+
+// newWorkbookExport is an export with the real WorkbookManager over newExportRowsApp.
+func newWorkbookExport(t *testing.T, w SheetsWriter) (*MultiWorkbookExport, *WorkbookManager) {
+	t.Helper()
+	app := newExportRowsApp(t)
+	manager := NewWorkbookManager(app, w)
+	export, err := NewMultiWorkbookExport(app, w, manager, 2025)
+	if err != nil {
+		t.Fatalf("NewMultiWorkbookExport: %v", err)
+	}
+	return export, manager
+}
+
+func yearWorkbook(t *testing.T, manager *WorkbookManager, workbookType string, year int) *WorkbookRecord {
+	t.Helper()
+	wb, err := manager.GetWorkbookByType(context.Background(), workbookType, year)
+	if err != nil || wb == nil {
+		t.Fatalf("no %s workbook row for %d (err %v)", workbookType, year, err)
+	}
+	return wb
+}
+
+func TestFailedExportWriteLeavesTheOldRowsInTheTab(t *testing.T) {
+	t.Parallel()
+	w := newGridSheets()
+	exporter := NewTableExporter(w, NewFieldResolver(), "book", 2025)
+	config := ExportConfig{SheetName: "Bunks", Columns: []ColumnConfig{{Field: "name", Header: "Name"}}}
+	ctx := context.Background()
+	if err := exporter.Export(ctx, &config, []map[string]any{{"name": "B-1"}, {"name": "B-2"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	w.failWrites["Bunks"] = true
+	if err := exporter.Export(ctx, &config, []map[string]any{{"name": "B-3"}}); err == nil {
+		t.Error("a failed write must be returned")
+	}
+	want := [][]any{{"Name"}, {"B-1"}, {"B-2"}}
+	if got := w.tabs["book/Bunks"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("after a failed write the tab holds %v, want last run's rows %v", got, want)
+	}
+}
+
+func TestExportLeavesNothingOfALongerWiderTab(t *testing.T) {
+	t.Parallel()
+	w := newGridSheets()
+	w.tabs["book/Bunks"] = [][]any{{"Name", "Gone"}, {"B-1", "x"}, {"B-2", "x"}, {"B-3", "x"}}
+	exporter := NewTableExporter(w, NewFieldResolver(), "book", 2025)
+	config := ExportConfig{SheetName: "Bunks", Columns: []ColumnConfig{{Field: "name", Header: "Name"}}}
+	records := []map[string]any{{"name": nil}, {"name": "B-9"}}
+	if err := exporter.Export(context.Background(), &config, records); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]any{{"Name"}, {""}, {"B-9"}}
+	if got := w.tabs["book/Bunks"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("the tab holds %v, want %v", got, want)
+	}
+
+	// New rows above old ones is a wrong tab, so a clear that fails is a failed export.
+	w.failClears = true
+	if err := exporter.Export(context.Background(), &config, records[:1]); err == nil {
+		t.Error("a failed clear of the leftover rows must be returned")
+	}
+}
+
+func TestExportWithEveryTabFailingIsAFailedRun(t *testing.T) {
+	t.Parallel()
+	w := newGridSheets()
+	export, manager := newWorkbookExport(t, w)
+	w.failAll = true
+	w.failTabList = true
+	if err := manager.UpdateWorkbookStats(context.Background(),
+		yearWorkbook(t, manager, "year", 2025).ID, 11, 22, "ok", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	err := export.SyncYearData(context.Background(), 2025)
+	if err == nil {
+		t.Error("an export that wrote no tab returned no error")
+	}
+	if want := len(GetReadableYearExports()); export.Stats.Errors != want {
+		t.Errorf("Stats.Errors = %d, want one per tab (%d)", export.Stats.Errors, want)
+	}
+	wb := yearWorkbook(t, manager, "year", 2025)
+	if wb.Status != "error" || !strings.Contains(wb.ErrorMessage, "Attendees") {
+		t.Errorf("workbook row says %q %q, want error naming the failed tabs", wb.Status, wb.ErrorMessage)
+	}
+	if wb.TabCount != 11 {
+		t.Errorf("tab_count = %d, want the last known 11 when Google cannot be read", wb.TabCount)
+	}
+}
+
+func TestExportTabWhoseRowsCannotBeReadIsAnError(t *testing.T) {
+	t.Parallel()
+	w := newGridSheets()
+	export, manager := newWorkbookExport(t, w)
+	bunks, err := export.App.FindCollectionByNameOrId("bunks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := export.App.Delete(bunks); err != nil {
+		t.Fatal(err)
+	}
+	if err := export.SyncYearData(context.Background(), 2025); err == nil {
+		t.Error("a tab whose rows could not be read returned no error")
+	}
+	if export.Stats.Errors != 1 {
+		t.Errorf("Stats.Errors = %d, want 1", export.Stats.Errors)
+	}
+	if wb := yearWorkbook(t, manager, "year", 2025); wb.Status != "error" {
+		t.Errorf("status = %q, want error", wb.Status)
+	}
+	if !w.wrote(testYear2025SpreadsheetID, "Attendees") {
+		t.Error("one tab failing must not stop the others")
+	}
+}
+
+// A failed tab has to be written by the next run even though nothing changed since, and the row
+// says error until a run has written every tab.
+func TestFailedTabIsWrittenOnTheNextRunThoughNothingChanged(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	nothingChanged := map[string]bool{}
+	w := newGridSheets()
+	export, manager := newWorkbookExport(t, w)
+
+	w.failWrites["Bunks"] = true
+	if err := export.SyncYearData(ctx, 2025, map[string]bool{"bunks": true}); err == nil {
+		t.Error("a failed tab returned no error")
+	}
+	if err := export.SyncYearData(ctx, 2025, nothingChanged); err == nil {
+		t.Error("the tab failed again, and the run returned no error")
+	}
+	if wb := yearWorkbook(t, manager, "year", 2025); wb.Status != "error" {
+		t.Errorf("status = %q while a tab is still unwritten, want error", wb.Status)
+	}
+
+	w.failWrites = map[string]bool{}
+	if err := export.SyncYearData(ctx, 2025, nothingChanged); err != nil {
+		t.Fatal(err)
+	}
+	if !w.wrote(testYear2025SpreadsheetID, "Bunks") {
+		t.Error("the failed tab was not written on the next run")
+	}
+	if wb := yearWorkbook(t, manager, "year", 2025); wb.Status != "ok" || wb.ErrorMessage != "" {
+		t.Errorf("row says %q %q after every tab was written, want ok", wb.Status, wb.ErrorMessage)
+	}
+
+	w.tabs = map[string][][]any{}
+	if err := export.SyncYearData(ctx, 2025, nothingChanged); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.tabs) != 0 {
+		t.Errorf("a healthy workbook with no changes must write nothing, wrote %d tabs", len(w.tabs))
+	}
+}
+
+func TestFailedGlobalTabIsCountedAndRetried(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newGridSheets()
+	export, manager := newWorkbookExport(t, w)
+	w.failWrites["Divisions"] = true
+	if err := export.SyncGlobalsOnly(ctx); err == nil {
+		t.Error("a failed globals tab returned no error")
+	}
+	if export.Stats.Errors != 1 {
+		t.Errorf("Stats.Errors = %d, want 1", export.Stats.Errors)
+	}
+	if wb := yearWorkbook(t, manager, workbookTypeGlobals, 0); wb.Status != "error" {
+		t.Errorf("globals status = %q, want error", wb.Status)
+	}
+
+	w.failWrites = map[string]bool{}
+	if err := export.SyncGlobalsOnly(ctx, map[string]bool{}); err != nil {
+		t.Fatal(err)
+	}
+	if !w.wrote(testGlobalsSpreadsheetID, "Divisions") {
+		t.Error("the failed globals tab was not written on the next run")
+	}
+	if wb := yearWorkbook(t, manager, workbookTypeGlobals, 0); wb.Status != "ok" {
+		t.Errorf("globals status = %q, want ok", wb.Status)
+	}
+}
+
+// Records is the whole workbook, not the tabs this run rewrote.
+func TestWorkbookRecordsCountEveryTabNotOnlyTheOnesRewritten(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newGridSheets()
+	export, manager := newWorkbookExport(t, w)
+
+	if err := export.SyncYearData(ctx, 2025, map[string]bool{"bunks": true}); err != nil {
+		t.Fatal(err)
+	}
+	if export.Stats.Created != testExportYearRows {
+		t.Errorf("Stats.Created = %d, want the rows written this run (%d)", export.Stats.Created, testExportYearRows)
+	}
+	want := testExportYearRows * len(GetReadableYearExports())
+	if got := yearWorkbook(t, manager, "year", 2025).TotalRecords; got != want {
+		t.Errorf("total_records = %d after rewriting one tab, want every tab's rows (%d)", got, want)
+	}
+
+	if err := export.SyncGlobalsOnly(ctx, map[string]bool{}); err != nil {
+		t.Fatal(err)
+	}
+	want = len(GetReadableGlobalExports())
+	if got := yearWorkbook(t, manager, workbookTypeGlobals, 0).TotalRecords; got != want {
+		t.Errorf("globals total_records = %d after rewriting nothing, want %d", got, want)
+	}
 }
