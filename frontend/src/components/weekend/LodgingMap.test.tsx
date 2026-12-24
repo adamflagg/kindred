@@ -719,6 +719,14 @@ describe('LodgingMap', () => {
     expect(screen.getByTestId('map-mark')).toHaveTextContent('?')
   })
 
+  it('draws the ? of an empty room in its area colour, not white on white', () => {
+    render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
+    const face = screen.getByText('?', { selector: '[data-testid="map-mark"] *' })
+    expect(face.style.backgroundColor).toBe('white')
+    expect(face.style.color).not.toBe('')
+    expect(face.style.color).toBe(face.style.borderColor)
+  })
+
   it('does not put a ? on a room whose capacity is known', () => {
     render(<LodgingMap parties={[]} units={[unit({ sleeps: 4 })]} year={2026} />)
     expect(screen.getByTestId('map-mark')).not.toHaveTextContent('?')

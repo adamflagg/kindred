@@ -1121,13 +1121,14 @@ export function LodgingMap({
                     style={{
                       backgroundColor: many || isOccupied(first) ? hue : 'white',
                       borderColor: hue,
+                      color: many || isOccupied(first) ? 'white' : hue,
                       boxShadow: halo,
                       width: many ? Math.min(17 + cluster.members.length * 2.6, 38) : 16,
                       height: many ? Math.min(17 + cluster.members.length * 2.6, 38) : 16,
                       borderRadius: allStaff ? 4 : '50%',
                       borderStyle: anyStaff ? 'dashed' : 'solid',
                     }}
-                    className="grid place-items-center border-2 text-xs font-bold text-white"
+                    className="grid place-items-center border-2 text-xs font-bold"
                   >
                     {/* A cluster spends its face on the member count, so the
                         `?` is a lone room's glyph. An unmeasured room inside a
