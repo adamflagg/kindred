@@ -9,6 +9,8 @@ school. The other names are looked up like listed ones, so their case,
 punctuation, small typos and a trailing "School" need no entry of their own.
 """
 
+from typing import Any
+
 KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     # Written in ways that don't lead to the listed name.
     "Malcolm X Elementary": (
@@ -35,6 +37,8 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     # Labelled one way in one season and another way in the next.
     "San Francisco Friends School": ("SF Friends",),
     "San Francisco Day School": ("SF Day",),
+    # The same words as the college below, in another order.
+    "San Francisco University High School": ("San Francisco University",),
     "Ronald C. Wornick Jewish Day School": (
         "Ronald C Wornick Jewish Day School",
         "Ronald Wornick Jewish Day School",
@@ -54,3 +58,21 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     "Stafford Middle School": (),
     "University of San Francisco": (),
 }
+
+
+def rename_listed_schools(data: dict[str, Any]) -> None:
+    """In the loaded schools.json, give a listed school that is stored under another name that name.
+
+    Its place and coordinates come along. The schools the list lacks are left
+    out: their town isn't known, so looking one up on a map would be a guess.
+    """
+    lookup: dict[str, str] = data["lookup"]
+    for name, other_names in KNOWN_SCHOOLS.items():
+        for spelling in other_names:
+            listed = lookup.get(spelling.lower(), name)
+            if listed == name:
+                continue
+            lookup.update({spelling.lower(): name, name.lower(): name})
+            for table in (data["coords"], data["location"]):
+                if listed in table:
+                    table.setdefault(name, table[listed])

@@ -537,6 +537,13 @@ class TestSchoolsTheStateListGetsWrong:
     def test_the_name_does_not_change_with_the_season(self, one_season: list[str], another: list[str]) -> None:
         assert len({*_bulk(*one_season).values(), *_bulk(*another).values()}) == 1
 
+    def test_a_college_does_not_take_a_high_schools_answers(self) -> None:
+        """The two names share every word but "High", and word order doesn't count."""
+        assert _bulk("San Francisco University", "University of San Francisco") == {
+            "San Francisco University": "San Francisco University High School",
+            "University of San Francisco": "University of San Francisco",
+        }
+
     def test_every_alias_leads_to_its_own_school(self) -> None:
         """No alias takes a name another school on the state list already has, unless it says so on purpose."""
         import json

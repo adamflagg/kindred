@@ -52,6 +52,8 @@ describe('invalidateSyncData', () => {
       // it was never on this list, so a sync never refreshed what it had just
       // written here.
       'camper-current-year-rows',
+      // The synagogue answer shown under the tidied name, which the same sync writes.
+      'typed-congregation',
       'bunks',
       'bunk-assignments',
       'bunk-requests',

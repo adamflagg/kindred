@@ -3,7 +3,7 @@
  *
  * Wider Bay Area region schools from NCES EDGE geocode data
  * plus supplemental private/independent schools.
- * Coverage: 2590 schools within lat [36.5, 39.0], lng [-123.5, -121.0]
+ * Coverage: 2592 schools within lat [36.5, 39.0], lng [-123.5, -121.0]
  *
  * Data source: NCES EDGE Geocode Public School file (2024-25)
  * https://nces.ed.gov/programs/edge/geographic/schoollocations
@@ -1999,7 +1999,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Rolling Hills Middle': [38.6816, -121.0663],
   'Romero Elementary': [37.0971, -121.0204],
   'Ron Nunn Elementary': [37.9304, -121.7304],
-  'Ronald C. Wornick Jewish Day School': [37.3861, -122.0839],
+  'Ronald C. Wornick Jewish Day School': [37.5579, -122.2667],
   'Ronald E. Mcnair High': [38.0394, -121.2986],
   'Rooftop Elementary': [37.7549, -122.4435],
   'Roosevelt Junior High': [37.6633, -121.0063],
@@ -2061,7 +2061,8 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'San Carlos Student Services Preschool': [37.5017, -122.2472],
   'San Francisco Community Alternative': [37.726, -122.4323],
   'San Francisco County Rop': [37.7756, -122.4838],
-  'San Francisco Day School': [37.7505, -122.4337],
+  'San Francisco Day School': [37.778, -122.4463],
+  'San Francisco Friends School': [37.769, -122.4229],
   'San Francisco Public Montessori': [37.7928, -122.4334],
   'San Francisco University High School': [37.787, -122.449],
   'San Geronimo Valley Elementary': [38.0171, -122.6753],
@@ -2225,6 +2226,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Spruce Elementary': [37.6591, -122.4162],
   'St. Hope Public School 7': [38.5283, -121.467],
   'Stagg Senior High': [37.9835, -121.3252],
+  'Stanbridge Academy': [37.5753, -122.3303],
   'Stanislaus County West Campus': [37.6626, -121.0423],
   'Stanislaus Elementary': [37.7118, -121.0281],
   'Stanton Elementary': [37.7004, -122.0938],

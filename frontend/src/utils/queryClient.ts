@@ -102,6 +102,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   // The camper record's current-year rows (CR #4, kindred#2753) — reads live
   // attendees/bunks, so a completed sync must invalidate it too.
   'camper-current-year-rows',
+  // The synagogue answer the camper page prints under the tidied name: Normalize Geo writes both.
+  'typed-congregation',
   // Bunks (Tier 1)
   'bunks',
   'bunk-assignments',
