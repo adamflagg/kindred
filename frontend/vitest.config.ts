@@ -19,11 +19,12 @@ const pdfkitBrowserBuild = fileURLToPath(
 // Files that cannot run in a vm context (see frontend/CLAUDE.md "Vitest pools").
 // Keep this list short, and give each entry a reason.
 const vmIncompatible = [
-  // These four redefine window.location, which a vm-context jsdom forbids.
+  // These five redefine window.location, which a vm-context jsdom forbids.
   'src/components/ErrorBoundary.test.tsx',
   'src/utils/autoReload.test.ts',
   'src/components/ViewAsSwitcher.test.tsx',
   'src/hooks/useApiWithAuth.test.ts',
+  'src/utils/loginRedirect.test.ts',
   // Runs rolldown inside the test, which fails to bind in a vm context.
   'src/pages/WeekendRosterPage.chunkGraph.test.ts',
 ]
