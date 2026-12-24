@@ -77,7 +77,7 @@ BunkRequest → saved to PocketBase bunk_requests table
 
 ### 2a. Upload Handler
 
-**Function:** `handleBunkRequestsUpload` (`api.go:1104-1248`)
+**Function:** `handleBunkRequestsUpload` (`api.go:1196-1343`)
 
 ```text
 Multipart POST received
@@ -105,6 +105,7 @@ Multipart POST received
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
     │
     ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's own upload time)
+    │   └─ A failed write answers 500 and imports nothing: the file could be refused as older
     │
     └─ IF run_sync=true:
         └─ goroutine:
@@ -130,7 +131,7 @@ Multipart POST received
 
 ### 2c. Per-Row Processing and Delta Detection
 
-**Function:** `processRow` (`bunk_requests.go:261-393`)
+**Function:** `processRow` (`bunk_requests.go:264-397`)
 
 ```text
 For each CSV row:

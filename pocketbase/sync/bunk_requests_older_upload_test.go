@@ -207,8 +207,16 @@ func TestBunkRequestsSync_AnOlderExportStaffUploadAgainRuns(t *testing.T) {
 	f.want(t, "after staff sent the older export again", uploadYear, 1, 0)
 }
 
-// uploadThroughTheButton posts a CSV to the upload endpoint, without the import that follows.
+// uploadThroughTheButton uploads a CSV as staff do, without the import that follows.
 func (f *uploadFixture) uploadThroughTheButton(t *testing.T, year int, csv string) {
+	t.Helper()
+	if resp := f.postUpload(t, year, csv); resp.Code != http.StatusOK {
+		t.Fatalf("upload got %d: %s", resp.Code, resp.Body.String())
+	}
+}
+
+// postUpload posts a CSV to the upload endpoint and returns its answer.
+func (f *uploadFixture) postUpload(t *testing.T, year int, csv string) *httptest.ResponseRecorder {
 	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -228,9 +236,7 @@ func (f *uploadFixture) uploadThroughTheButton(t *testing.T, year int, csv strin
 	if err := handleBunkRequestsUpload(re, &Scheduler{app: f.app, orchestrator: f.o}); err != nil {
 		t.Fatal(err)
 	}
-	if resp.Code != http.StatusOK {
-		t.Fatalf("upload got %d: %s", resp.Code, resp.Body.String())
-	}
+	return resp
 }
 
 // storedUploadTime is when the season's file on this server's disk was uploaded.
@@ -319,6 +325,21 @@ func TestBunkRequestsSync_TheFileOnRecordRunsWhateverItsDate(t *testing.T) {
 	f.night(t, uploadYear)
 	// The import ran: the answer that is not in the file went, with that camper's request.
 	f.want(t, "after the same file, dated older", uploadYear, 3, 1)
+}
+
+// Importing that copy must not move the record back to the copy's date: a file uploaded in between
+// would no longer read as older, and would delete the notes.
+func TestBunkRequestsSync_ACopyOfTheFileOnRecordKeepsItsUploadTime(t *testing.T) {
+	t.Parallel()
+	f, older, _ := newCopiedDownFixture(t)
+	f.putFile(t, uploadYear, newerCSV, older)
+	f.night(t, uploadYear)
+	// The import ran, so the request with no answers behind it went.
+	f.want(t, "after the copy ran", uploadYear, 3, 1)
+
+	f.putFile(t, uploadYear, olderCSV, older)
+	f.night(t, uploadYear)
+	f.want(t, "after this machine's own file came back", uploadYear, 3, 1)
 }
 
 // seedOBRFor adds an answer for a stored person.
@@ -452,6 +473,23 @@ func TestUploadMetadataKeepsEachSeasonsUploadTime(t *testing.T) {
 	meta, err := readBunkRequestsUploadMetadata(f.app.DataDir())
 	if err != nil || meta == nil || meta.Filename != "requests.csv" {
 		t.Errorf("the status payload's metadata = %+v (%v), want the latest upload's", meta, err)
+	}
+}
+
+// An upload whose time can't be recorded would be judged by the last one's, and could be refused as
+// older while staff read that it went through.
+func TestBunkRequestsUpload_FailsWhenItsTimeCannotBeRecorded(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover)
+	f := newUploadFixture(t)
+	// A folder where the metadata file goes: it can be neither read nor written.
+	if err := os.Mkdir(filepath.Join(f.dir, "upload_metadata.json"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := f.postUpload(t, uploadYear, newerCSV)
+	if resp.Code != http.StatusInternalServerError || !strings.Contains(resp.Body.String(), "upload it again") {
+		t.Errorf("upload got %d: %s, want a 500 that says to upload it again", resp.Code, resp.Body.String())
 	}
 }
 

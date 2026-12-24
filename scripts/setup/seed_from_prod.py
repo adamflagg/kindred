@@ -125,6 +125,27 @@ def _upload_files(folder: Path) -> list[Path]:
     return sorted([*folder.glob("*_latest.csv"), *folder.glob("upload_metadata.json")])
 
 
+def _check_uploads_access(folder: Path, prod_uploads: Path | None) -> None:
+    """Stop before the database changes if the uploaded files can't be moved or copied after it.
+
+    Finding out later would leave prod's notes beside this machine's older file. A folder pulled
+    from the VPS can belong to the container's user, who alone may read it.
+    """
+    blocked = []
+    if folder.is_dir() and not os.access(folder, os.R_OK | os.W_OK | os.X_OK):
+        blocked.append(folder)
+    if prod_uploads is not None and prod_uploads.is_dir():
+        listable = os.access(prod_uploads, os.R_OK | os.X_OK)
+        if not listable or not all(os.access(f, os.R_OK) for f in _upload_files(prod_uploads)):
+            blocked.append(prod_uploads)
+    if not blocked:
+        return
+    for path in blocked:
+        print(f"ERROR: no permission to use the uploaded bunk notes files in {path}")
+        print(f"  Run: sudo chown -R {os.geteuid()}:{os.getegid()} {path}")
+    sys.exit(1)
+
+
 def _settle_uploads(folder: Path, prod_uploads: Path | None, *, dry_run: bool) -> dict[str, object]:
     """Move this machine's uploaded files into a dated folder, then copy prod's in when supplied.
 
@@ -191,11 +212,12 @@ def seed_from_prod(
     if not Path(prod_db).is_file():
         print(f"ERROR: Prod database not found: {prod_db}")
         sys.exit(1)
+    uploads_dir = Path(dev_db).parent / "bunk_requests"
     prod_uploads_dir = Path(prod_uploads) if prod_uploads else None
+    _check_uploads_access(uploads_dir, prod_uploads_dir)
     if prod_uploads_dir is not None and not any(prod_uploads_dir.glob("*_latest.csv")):
         print(f"ERROR: No uploaded bunk notes file (<year>_latest.csv) in {prod_uploads_dir}")
         sys.exit(1)
-    uploads_dir = Path(dev_db).parent / "bunk_requests"
 
     # Reset ownership on prod copy (VPS dumps land owned by the container uid),
     # then WAL-checkpoint the prod DB. Both mutate prod, so skip in dry-run.

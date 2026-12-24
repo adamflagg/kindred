@@ -488,6 +488,7 @@ var serialGroups = []struct {
 			"TestBunkRequestsUploadForThePriorSeasonSyncsThatSeason",
 			"TestBunkRequestsSync_AnOlderExportStaffUploadAgainRuns",
 			"TestUploadMetadataKeepsEachSeasonsUploadTime",
+			"TestBunkRequestsUpload_FailsWhenItsTimeCannotBeRecorded",
 			"TestProcessRequests_StandsDownWithARefusedFile",
 			"TestProcessRequestsRouteProcessesTheViewedSeason",
 			"TestForcedProcessRequestsRefusesANonAdmin",

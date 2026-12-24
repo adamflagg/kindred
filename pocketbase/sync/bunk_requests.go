@@ -107,6 +107,9 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 		s.SyncSuccessful = true
 		return nil
 	}
+	if held != nil && upload.UploadedAt.Before(held.UploadedAt) {
+		upload = held // the same file, copied without its upload time: the record keeps the real one
+	}
 
 	// Load valid person IDs
 	if err = s.loadValidPersonIDs(); err != nil {

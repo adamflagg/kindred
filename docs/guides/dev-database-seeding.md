@@ -38,7 +38,8 @@ cp /path/to/prod/data.db-shm pocketbase/pb_data/data-prod.db-shm
 Copy prod's `pb_data/bunk_requests/` folder too if you want the bunk requests to keep syncing here (see [The uploaded bunk notes files belong with the database](#the-uploaded-bunk-notes-files-belong-with-the-database)):
 
 ```bash
-cp -rp /path/to/prod/bunk_requests pocketbase/pb_data/bunk_requests-prod
+mkdir -p pocketbase/pb_data/bunk_requests-prod
+cp -rp /path/to/prod/bunk_requests/. pocketbase/pb_data/bunk_requests-prod/   # the /. replaces an earlier copy's files
 ```
 
 ### 3. Run the seed script
