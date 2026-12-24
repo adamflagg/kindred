@@ -31,7 +31,7 @@ marks, a 16px Returning/First-time icon beside the name, and four icons the
 card does not have: Accommodation, the staff's Bunking Notes, the adult form's
 Infant in party, and a pink `Cake` after the Returning/First-time icon for
 Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
-The family panel shows the same cake and the whole answer under **Party**.
+The family panel shows the same cake and the whole answer under **Family**.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.

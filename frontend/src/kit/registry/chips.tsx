@@ -1201,7 +1201,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
   {
     shape: 'full-2x0.5-xs-sb',
     export: 'ChipTip',
-    tones: ['muted.muted-foreground.nodark'],
+    tones: ['muted.muted-foreground.nodark', 'white_20.noink.nodark'],
     origin: [
       'frontend/src/components/weekend/HouseholdRosterRow.tsx',
       'frontend/src/components/weekend/FamilyDetailsPanel.tsx',

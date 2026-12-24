@@ -25,7 +25,7 @@ vi.mock('../../hooks/usePermissions', () => ({
   }),
 }))
 
-// A person-grain party's FamilyDetailsPanel now also mounts PersonJourneyCard
+// A person-grain party's FamilyDetailsPanel now also mounts AdultJourneySection
 // (the adult guest's camper journey), which reaches `useCamperJourneyWithCurrentYear` ->
 // `useAuth` and throws without a provider. Grain-blind, like
 // `FamilyDetailsPanel.test.tsx`'s own mock: this file's tests are not about
@@ -782,7 +782,7 @@ describe('HouseholdRosterTable — the row opens FamilyDetailsPanel (kindred#199
     render(<HouseholdRosterTable year={2026} parties={[party()]} />, { wrapper })
     await userEvent.click(screen.getByRole('button', { name: /The Johnson Family/ }))
     expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('family-panel-backdrop')).toBeInTheDocument()
+    expect(screen.getByTestId('panel-backdrop')).toBeInTheDocument()
   })
 
   it('opens the panel from the keyboard, not just a pointer click', async () => {
