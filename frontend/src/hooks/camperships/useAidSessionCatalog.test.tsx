@@ -30,6 +30,7 @@ vi.mock('../../lib/pocketbase', () => ({
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isLoading: false }) }))
 
 import { queryKeys } from '../../utils/queryKeys'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidSessionCatalog } from './useAidSessionCatalog'
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -64,14 +65,13 @@ describe('useAidSessionCatalog (spec §5.3)', () => {
   })
 })
 
-describe('useAidSessionCatalog: a direct PocketBase read under a shared prefix, so it names aidRetry itself', () => {
-  // A client that would retry three times at once: only the hook's own rule stops it.
-  const retrying = () =>
-    new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } })
+describe("useAidSessionCatalog: a direct PocketBase read under the app's retry rule", () => {
+  const appClient = () =>
+    new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
   const answered = (status: number) => Object.assign(new Error('x'), { status })
 
   it('reads a server fault once', async () => {
-    const client = retrying()
+    const client = appClient()
     getFullList.mockClear()
     getFullList.mockImplementation(() => Promise.reject(answered(500)))
     renderHook(() => useAidSessionCatalog(2031), {
@@ -86,7 +86,7 @@ describe('useAidSessionCatalog: a direct PocketBase read under a shared prefix, 
   })
 
   it("retries a dropped connection (PocketBase's status 0) once", async () => {
-    const client = retrying()
+    const client = appClient()
     getFullList.mockClear()
     getFullList.mockImplementation(() => Promise.reject(answered(0)))
     renderHook(() => useAidSessionCatalog(2031), {

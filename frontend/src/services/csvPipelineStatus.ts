@@ -1,4 +1,5 @@
 import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
+import { ApiError } from './apiError'
 
 export interface SyncJobStatus {
   name: string
@@ -197,7 +198,7 @@ export async function fetchSyncStatusPayload(
 ): Promise<SyncStatusPayload | null> {
   const res = await fetchWithAuth('/api/custom/sync/status')
   if (res.status === 401) return null
-  if (!res.ok) throw new Error(`sync status: ${res.status}`)
+  if (!res.ok) throw new ApiError(`sync status: ${res.status}`, res.status)
   return (await res.json()) as SyncStatusPayload
 }
 
@@ -282,7 +283,7 @@ export async function fetchLatestDebugRun(
   const res = await fetchWithAuth(
     '/api/collections/debug_pipeline_runs/records?sort=-created&perPage=1&fields=run_id,created,status_breakdown'
   )
-  if (!res.ok) throw new Error(`debug runs: ${res.status}`)
+  if (!res.ok) throw new ApiError(`debug runs: ${res.status}`, res.status)
   const data = (await res.json()) as RawDebugListResponse
   const first = data.items[0]
   if (!first) return null

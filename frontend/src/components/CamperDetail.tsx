@@ -334,7 +334,6 @@ export default function CamperDetail() {
       return persons.items[0]
     },
     enabled: isValidPersonId,
-    retry: false,
     staleTime: 0,
   })
 

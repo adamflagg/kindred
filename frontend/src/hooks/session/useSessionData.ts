@@ -226,26 +226,17 @@ export function useSessionCampers({
       if (!selectedSession) return []
 
       const getCampersForSession = async (sessionCmId: string | number): Promise<Camper[]> => {
-        try {
-          const targetSession = await findBoardSession(
-            queryClient,
-            currentYear,
-            Number(sessionCmId)
-          )
+        const targetSession = await findBoardSession(queryClient, currentYear, Number(sessionCmId))
 
-          if (!targetSession) {
-            throw new Error(`Session with CampMinder ID ${sessionCmId} not found`)
-          }
+        if (!targetSession) {
+          throw new Error(`Session with CampMinder ID ${sessionCmId} not found`)
+        }
 
-          if (!targetSession.cm_id) {
-            return []
-          }
-
-          return fetchCampersForSession(targetSession.id, currentYear, scenarioId)
-        } catch (error) {
-          console.error('Error fetching campers:', error)
+        if (!targetSession.cm_id) {
           return []
         }
+
+        return fetchCampersForSession(targetSession.id, currentYear, scenarioId)
       }
 
       // Get main session campers
