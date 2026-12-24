@@ -15,7 +15,7 @@
 import { BedDouble, MessageSquareQuote } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import type { RosterPartyRow } from '../../types/lodging'
+import type { BunkingRequest, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
@@ -51,6 +51,22 @@ const needsFold = (rows: ReactNode) => (
   </PanelFold>
 )
 
+/** What someone wrote on their Jotform, for a guest or for a write-in linked to a filing. */
+export function BunkingRequestFold({
+  subject,
+  request,
+}: {
+  /** Whose it is: the request opens expanded for each. */
+  subject: string
+  request: BunkingRequest
+}) {
+  return (
+    <PanelFold title="Bunking request (Jotform)" icon={MessageSquareQuote} tone="amber">
+      <BunkingRequestPanel key={subject} request={request} />
+    </PanelFold>
+  )
+}
+
 export function PartyRequestSections({
   party,
   year,
@@ -63,9 +79,7 @@ export function PartyRequestSections({
       <>
         {/* Absent when the payload withholds it (no bunking.manage): no empty heading. */}
         {request !== null && (
-          <PanelFold title="Bunking request (Jotform)" icon={MessageSquareQuote} tone="amber">
-            <BunkingRequestPanel key={party.person_cm_id ?? 0} request={request} />
-          </PanelFold>
+          <BunkingRequestFold subject={String(party.person_cm_id ?? 0)} request={request} />
         )}
         <HousingNeedDetails
           party={party}

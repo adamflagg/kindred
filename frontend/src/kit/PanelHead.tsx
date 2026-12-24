@@ -39,13 +39,13 @@ export function PanelHeadFrame({
   )
 }
 
-/** A family has no gender to colour its tile by. */
-const FAMILY_TILE = 'bg-forest-400 dark:bg-forest-500'
+/** A family or a write-in has no gender to colour its tile by. */
+const PLAIN_TILE = 'bg-forest-400 dark:bg-forest-500'
 
 /** Who a slide-in panel is about: the letter tile, the name, a line of facts and the X. */
 export function PanelHeadSubject({
   letter,
-  tileToneClass = FAMILY_TILE,
+  tileToneClass = PLAIN_TILE,
   name,
   badge,
   facts,
