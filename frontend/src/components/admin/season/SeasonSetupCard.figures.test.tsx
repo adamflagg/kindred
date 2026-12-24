@@ -125,7 +125,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
 
   it('lists the sessions, AG among the summer ones and quests under their own heading', async () => {
     renderSeasonSetup()
-    for (const name of ['Starter Camp', 'Session 2', 'Session 2a', 'AG Session 2', 'Quests'])
+    for (const name of ['Starter Camp', 'Session 2', 'Session 2a', 'AG 2', 'Quests'])
       expect(await screen.findByText(name)).toBeInTheDocument()
     expect(screen.getByText('Quest Adventure')).toBeInTheDocument()
   })
@@ -495,9 +495,9 @@ describe('SeasonSetupCard: fees', () => {
     it('has no fee box and names its parent; its grades and goal still edit', async () => {
       renderSeasonSetup()
       expect(await screen.findByText('as Session 2')).toBeInTheDocument()
-      expect(screen.queryByRole('textbox', { name: 'AG Session 2 Fee' })).toBeNull()
-      expect(gradePicker('AG Session 2 Min Grade')).toBeEnabled()
-      expect(box('AG Session 2 Goal')).toBeEnabled()
+      expect(screen.queryByRole('textbox', { name: 'AG 2 Fee' })).toBeNull()
+      expect(gradePicker('AG 2 Min Grade')).toBeEnabled()
+      expect(box('AG 2 Goal')).toBeEnabled()
     })
 
     it('a save never writes its fee, and still writes its goal', async () => {
@@ -505,7 +505,7 @@ describe('SeasonSetupCard: fees', () => {
       renderSeasonSetup()
       await findBox('Session 2 Fee')
       await retype(user, 'Session 2 Fee', '7400')
-      await user.type(box('AG Session 2 Goal'), '12')
+      await user.type(box('AG 2 Goal'), '12')
       await user.click(saveButton())
       await waitFor(() => expect(pricePuts()[0]?.map((p) => p.cm_id)).toEqual([1002]))
       await waitFor(() =>

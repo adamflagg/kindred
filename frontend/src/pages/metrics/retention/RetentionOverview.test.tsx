@@ -10,7 +10,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import RetentionOverview from './RetentionOverview'
-import type { RetentionMetrics } from '../../../types/metrics'
+import type { RetentionMetrics, RetentionRateBarItem } from '../../../types/metrics'
 
 // Minimal mock data that satisfies all fields RetentionOverview reads.
 const mockData: RetentionMetrics = {
@@ -114,11 +114,14 @@ vi.mock('../../../components/metrics/BreakdownChart', () => ({
   BreakdownChart: () => null,
 }))
 // Each chart's props, by title, so a test can read what the page hands a chart.
-const retentionChartProps = new Map<string, { shortenLabel?: (name: string) => string }>()
+const retentionChartProps = new Map<
+  string,
+  { axisNames?: (bar: Pick<RetentionRateBarItem, 'name' | 'sessionType'>) => string[] }
+>()
 vi.mock('../../../components/metrics/CssVerticalRetentionBarChart', () => ({
   CssVerticalRetentionBarChart: (props: {
     title: string
-    shortenLabel?: (name: string) => string
+    axisNames?: (bar: Pick<RetentionRateBarItem, 'name' | 'sessionType'>) => string[]
   }) => {
     retentionChartProps.set(props.title, props)
     return null
@@ -418,8 +421,10 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     useRetentionMetricsMock.mockReturnValue({
       data: {
         ...mockData,
-        by_session: [{ session_cm_id: 1001, session_name: 'Session 2', ...row }],
-        by_prior_session: [{ prior_session: 'Session 2', ...row }],
+        by_session: [
+          { session_cm_id: 1001, session_name: 'Session 2', session_type: 'main', ...row },
+        ],
+        by_prior_session: [{ prior_session: 'Session 2', session_type: 'main', ...row }],
         by_city: [{ city: 'Springfield', ...row }],
         by_school: [{ school: 'Harbor School', ...row }],
         by_synagogue: [{ synagogue: 'Temple Emet', ...row }],
@@ -431,22 +436,23 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
 
   it('shortens school names on the school chart', () => {
     render(<RetentionOverview />)
-    const shorten = retentionChartProps.get('Retention by School (Top 15)')?.shortenLabel
-    expect(shorten?.('Riverbend Community School')).toBe('Riverbend Comm.')
+    const names = retentionChartProps.get('Retention by School (Top 15)')?.axisNames
+    expect(names?.({ name: 'Riverbend Community School' })[0]).toBe('Riverbend Comm.')
   })
 
   it('shortens synagogue names on the synagogue chart', () => {
     render(<RetentionOverview />)
-    const shorten = retentionChartProps.get('Retention by Synagogue (Top 15)')?.shortenLabel
-    expect(shorten?.('Congregation Or Tikvah')).toBe('Or Tikvah')
+    const names = retentionChartProps.get('Retention by Synagogue (Top 15)')?.axisNames
+    expect(names?.({ name: 'Congregation Or Tikvah' })[0]).toBe('Or Tikvah')
   })
 
   it.each(['Retention by 2026 Session', 'Retention by 2025 Session'])(
     'gives %s the short session form',
     (title) => {
       render(<RetentionOverview />)
-      const shorten = retentionChartProps.get(title)?.shortenLabel
-      expect(shorten?.('All-Gender Cabin-Session 2 (7th & 8th grades)')).toBe('AG 2 (7-8)')
+      const names = retentionChartProps.get(title)?.axisNames
+      const cabin = { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', sessionType: 'ag' }
+      expect(names?.(cabin)[0]).toBe('AG 2 (7-8)')
     }
   )
 
@@ -454,15 +460,17 @@ describe('RetentionOverview chart labels (P-20 option B, shorter names)', () => 
     'gives %s the tiny form where the short name would clip (OD-51)',
     (title) => {
       render(<RetentionOverview />)
-      const shorten = retentionChartProps.get(title)?.shortenLabel
-      expect(shorten?.('Taste of Camp 2')).toBe('Taste 2')
+      const names = retentionChartProps.get(title)?.axisNames
+      expect(names?.({ name: 'Taste of Camp 2', sessionType: 'embedded' })[0]).toBe('Taste 2')
+      // By its type, not its first word, which read "Counselor" (#2790)
+      expect(names?.({ name: 'Counselor In-Training', sessionType: 'scit' })[0]).toBe('CIT')
     }
   )
 
   it('leaves the city and region charts as they are', () => {
     render(<RetentionOverview />)
     expect(retentionChartProps.get('Retention by City (Top 15)')).toBeDefined()
-    expect(retentionChartProps.get('Retention by City (Top 15)')?.shortenLabel).toBeUndefined()
-    expect(retentionChartProps.get('Retention by Region')?.shortenLabel).toBeUndefined()
+    expect(retentionChartProps.get('Retention by City (Top 15)')?.axisNames).toBeUndefined()
+    expect(retentionChartProps.get('Retention by Region')?.axisNames).toBeUndefined()
   })
 })

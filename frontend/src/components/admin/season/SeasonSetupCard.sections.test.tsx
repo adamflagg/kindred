@@ -166,9 +166,9 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(box('Family Weekend 5 Fee')).toHaveValue('400')
     // A not-running summer row is read-only whole: its grades, cap and goal too.
     expect(rowOf('session_2001').getByText('Not running')).toBeInTheDocument()
-    expect(gradePicker('AG Session 1 Min Grade')).toBeDisabled()
-    expect(box('AG Session 1 Goal')).toBeDisabled()
-    expect(box('AG Session 1 Cap')).toBeDisabled()
+    expect(gradePicker('AG 1 Min Grade')).toBeDisabled()
+    expect(box('AG 1 Goal')).toBeDisabled()
+    expect(box('AG 1 Cap')).toBeDisabled()
     expect(box('Family Weekend 1 Fee')).toBeEnabled()
   })
 
@@ -186,8 +186,8 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     renderSeasonSetup()
     await screen.findByText('Adult Weekend')
     expect(follows('Summer', 'Session 1')).toBe(true)
-    expect(follows('Session 1', 'AG Session 1')).toBe(true)
-    expect(follows('AG Session 1', 'Session 2')).toBe(true)
+    expect(follows('Session 1', 'AG 1')).toBe(true)
+    expect(follows('AG 1', 'Session 2')).toBe(true)
     expect(follows('Session 2', 'Quests')).toBe(true)
   })
 

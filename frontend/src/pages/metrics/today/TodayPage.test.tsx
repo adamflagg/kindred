@@ -750,7 +750,11 @@ describe('Today › Session fill', () => {
       r.session_cm_id === 1000200 ? { ...r, goal_missing: missing } : r
     )
     vi.mocked(useTodaySessions).mockReturnValue(
-      q({ ...SESSIONS, rows }) as unknown as ReturnType<typeof useTodaySessions>
+      q({
+        ...SESSIONS,
+        rows,
+        session_types: { 'All-Gender Cabin-Session 2 (7th & 8th grades)': 'ag' },
+      }) as unknown as ReturnType<typeof useTodaySessions>
     )
     renderPage('/analytics/today?fill=goal')
     expect(within(fill()).getAllByRole('row')[2]!).toHaveTextContent(

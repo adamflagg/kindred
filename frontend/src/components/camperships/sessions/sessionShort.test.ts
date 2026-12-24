@@ -60,7 +60,7 @@ describe('aidCellShortName', () => {
 
   it('leaves every other name to the app-wide short form', () => {
     expect(aidCellShortName('Family Camp 5: Labor Day Weekend', 'family')).toBe('Family Camp 5')
-    expect(aidCellShortName('Spring Family Camp', 'family')).toBe('Spring Family Camp')
+    expect(aidCellShortName('Spring Family Camp', 'family')).toBe('Family Camp 1')
     expect(aidCellShortName('All-Gender Cabin-Session 2 (7th & 8th grades)', 'ag')).toBe(
       'AG 2 (7-8)'
     )

@@ -84,6 +84,7 @@ vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => year }))
 let sessionNames: ReadonlyMap<number, string> | undefined
 vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => sessionNames,
+  useAidSessionRecords: () => undefined,
 }))
 
 // The Programs and costs card's two reads (RulesTab calls them beside useAidSessionNames).

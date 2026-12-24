@@ -77,6 +77,7 @@ describe('sessionToBarData', () => {
     const result = sessionToBarData(input)
     expect(result[0]).toEqual({
       name: 'Session 1',
+      sessionType: 'main',
       retentionRate: 0.75,
       baseCount: 80,
       returnedCount: 60,
