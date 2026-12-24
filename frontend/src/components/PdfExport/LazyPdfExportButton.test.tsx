@@ -21,7 +21,7 @@ vi.mock('@react-pdf/renderer', () => ({
 }))
 vi.mock('./BunkPlanReport', () => ({ BunkPlanReport: () => null }))
 
-const ROSTERS = { plan: 'Plan A', asOf: 'May 18, 2027, 2:20 PM', cabins: [] }
+const ROSTERS = { plan: 'Plan A', asOf: 'May 18 14:20', cabins: [] }
 const { fetchCabinRosters, fetchWithAuth } = vi.hoisted(() => ({
   fetchCabinRosters: vi.fn(),
   fetchWithAuth: vi.fn(),

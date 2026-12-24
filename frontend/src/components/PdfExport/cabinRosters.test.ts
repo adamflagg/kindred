@@ -291,6 +291,15 @@ describe('fetchCabinRosters', () => {
     expect(filter).toContain('request_type != "not_bunk_with"')
   })
 
+  it('says when the cabins were read, in camp time', async () => {
+    vi.useFakeTimers({ now: new Date('2027-05-18T21:20:00Z') })
+    try {
+      expect((await fetchCabinRosters(input)).asOf).toBe('May 18 14:20')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('names CampMinder when no scenario is open', async () => {
     expect((await fetchCabinRosters({ ...input, scenarioId: undefined })).plan).toBe('CampMinder')
     expect(reads.scenario).not.toHaveBeenCalled()

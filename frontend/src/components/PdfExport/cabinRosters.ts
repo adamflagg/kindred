@@ -1,7 +1,7 @@
 import { boardYearSessionsQuery } from '../../hooks/session/boardYearSessions'
 import { getAgSessions } from '../../hooks/session/useSessionHierarchy'
 import { fetchSessionSatisfaction } from '../../hooks/useSessionSatisfaction'
-import { formatDateLook } from '../../kit/dateFormats'
+import { formatCampDateTime } from '../../kit/dates'
 import { pb } from '../../lib/pocketbase'
 import type { Camper } from '../../types/app-types'
 import type { BunkRequestsResponse } from '../../types/pocketbase-types'
@@ -238,7 +238,7 @@ export async function fetchCabinRosters({
 
   return {
     plan: scenario?.name ?? 'CampMinder',
-    asOf: formatDateLook(new Date(), 'usMonthDayYearTime'),
+    asOf: formatCampDateTime(new Date().toISOString()),
     cabins: buildCabinRosters({
       campers: camperLists.flat(),
       requests,

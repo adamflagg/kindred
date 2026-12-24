@@ -1,4 +1,5 @@
 import { formatDateLook } from '../../kit/dateFormats'
+import { formatCampDateTime } from '../../kit/dates'
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer'
 import type {
   ImpossibilityReport,
@@ -240,8 +241,7 @@ export function BunkPlanReport({
               </Text>
               <Text style={styles.brandSubtitle}>
                 Generated {generatedAt} by {plannerName}
-                {checkedAt &&
-                  ` · Check Bunking ran ${formatDateLook(new Date(checkedAt), 'usMonthDayYearTime')}`}
+                {checkedAt && ` · Check Bunking ran ${formatCampDateTime(checkedAt)}`}
               </Text>
             </View>
           </View>
