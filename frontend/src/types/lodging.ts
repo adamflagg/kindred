@@ -128,7 +128,7 @@ export type ShareRequest = ShareRequestSummary
  * `REQUEST_TEXT_SOURCES` and the staff-notes permission gate all key on, so it
  * is never a caption. Three of the six now DISPLAY under a different name
  * after the owner's 2026-08-17 review; that mapping lives only in
- * `ShareRequestPanel`'s `DISPLAY_LABELS` and never reaches the wire.
+ * `NOTE_LABELS` (`components/weekend/noteLabels.ts`) and never reaches the wire.
  */
 export type RequestTextBlockRow = RequestTextBlock
 /** One distinct answer inside a block, with the child or children who wrote it. */

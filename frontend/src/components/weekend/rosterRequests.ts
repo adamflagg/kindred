@@ -7,13 +7,19 @@ import { Tent } from 'lucide-react'
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import type { MarkRunSpec } from './markSpec'
+import {
+  BUNK_FORM_SOURCE,
+  BUNKING_NOTES_SOURCE,
+  EARLIER_REG_SOURCE,
+  NOTE_LABELS,
+} from './noteLabels'
 import { NOTE_CHIP_CLASS } from './panelRows'
 import { NAMES_SOURCE, requestBlockText, SHARED_REQUEST_SOURCE } from './shareMarks'
 
 /** The staff-written note, as the side panel's row and the roster's icon both name it. */
 export const BUNKING_NOTES = {
-  sourceField: 'BunkingNotes Notes',
-  label: 'Bunking Notes',
+  sourceField: BUNKING_NOTES_SOURCE,
+  label: NOTE_LABELS[BUNKING_NOTES_SOURCE].panel,
   Icon: Tent,
 } as const
 
@@ -23,14 +29,11 @@ export interface RequestLine {
   text: string
 }
 
-/** A family's two form notes, in the side panel's order, under the owner's short names. */
-const FORM_NOTES = [
-  { source: SHARED_REQUEST_SOURCE, label: 'Reg Form' },
-  { source: NAMES_SOURCE, label: 'Fam Info' },
-] as const
+/** A family's two form notes, in the side panel's order. */
+const FORM_NOTES = [SHARED_REQUEST_SOURCE, NAMES_SOURCE] as const
 
-/** Older sources, by the name the side panel gives them: CampMinder's own. */
-const OLDER_SOURCES = ['FAM CAMP-Share Comments', 'Share Bunk With'] as const
+/** What stands in when both are blank: the first of these with text. */
+const OLDER_SOURCES = [EARLIER_REG_SOURCE, BUNK_FORM_SOURCE] as const
 
 /**
  * The party's own words, one line for each note, or none.
@@ -52,14 +55,14 @@ export function requestLines(
     return text === '' ? [] : [{ text }]
   }
   const share = party.share
-  const formNotes = FORM_NOTES.map(({ source, label }) => ({
-    label,
+  const formNotes = FORM_NOTES.map((source) => ({
+    label: NOTE_LABELS[source].roster,
     text: requestBlockText(share, source),
   })).filter(({ text }) => text !== '')
   if (formNotes.length > 0) return formNotes
-  for (const label of OLDER_SOURCES) {
-    const text = requestBlockText(share, label)
-    if (text !== '') return [{ label, text }]
+  for (const source of OLDER_SOURCES) {
+    const text = requestBlockText(share, source)
+    if (text !== '') return [{ label: NOTE_LABELS[source].roster, text }]
   }
   const joined = (share?.request_text ?? '').trim()
   return joined === '' ? [] : [{ text: joined }]

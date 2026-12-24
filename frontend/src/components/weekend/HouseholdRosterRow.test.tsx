@@ -372,13 +372,14 @@ describe('the Requests cell', () => {
   // them keeps a line. They never join the two form notes.
   it.each([
     [
-      'the older form’s comments',
+      'the registration form’s earlier comments box',
       [
         block('FAM CAMP-Share Comments', 'family', 'Near the bathhouse please'),
         block('Share Bunk With', 'family', 'Vikram Lomax'),
       ],
       'Near the bathhouse please',
-      'FAM CAMP-Share Comments',
+      'Reg Form',
+      'Reg Form Bunk Notes',
     ],
     [
       'Share Bunk With',
@@ -387,25 +388,30 @@ describe('the Requests cell', () => {
         block('Share Bunk With', 'family', 'Vikram Lomax'),
       ],
       'Vikram Lomax',
-      'Share Bunk With',
+      'Bunk Form',
+      'Bunk Request Form',
     ],
     [
       'the joined text, when only staff blocks arrived',
       [block('Internal Bunk Notes', 'staff', 'Seen by the office')],
       'Near the Lomaxes',
       undefined,
+      undefined,
     ],
-  ])('falls back to %s when neither form note has text', (_, request_blocks, words, label) => {
-    const fallback = party({
-      share: { preference: 'unknown', request_text: 'Near the Lomaxes', request_blocks },
-    })
-    expect(lines(draw(fallback).requests)).toEqual([[label, words]])
-    // The label is the side panel's own for that source.
-    if (label !== undefined) {
-      render(<ShareRequestPanel party={fallback} />)
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+  ])(
+    'falls back to %s when neither form note has text',
+    (_, request_blocks, words, label, long) => {
+      const fallback = party({
+        share: { preference: 'unknown', request_text: 'Near the Lomaxes', request_blocks },
+      })
+      expect(lines(draw(fallback).requests)).toEqual([[label, words]])
+      // The side panel gives the same note the long form of the same name.
+      if (long !== undefined) {
+        render(<ShareRequestPanel party={fallback} />)
+        expect(screen.getByRole('button', { name: long })).toBeInTheDocument()
+      }
     }
-  })
+  )
 
   it('never prints a staff block as the family’s words', () => {
     const { requests } = draw(

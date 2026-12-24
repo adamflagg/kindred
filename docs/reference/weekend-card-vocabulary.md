@@ -34,7 +34,11 @@ Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
 The family panel shows the same cake and the whole answer under **Family**. A
 family's two form notes each get their own cut line in Requests, labelled
 **Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
-first note hid the second.
+first note hid the second. When both are blank, the registration form's
+2024-2025 box (also **Reg Form**) or the bunk request form (**Bunk Form**)
+stands in. The side panel uses the long names: **Reg Form Bunk Notes**, **Fam
+Info Form Bunk Notes**, **Bunk Request Form**. Both come from one map,
+`noteLabels.ts`; a family's note never shows CampMinder's field name.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.
