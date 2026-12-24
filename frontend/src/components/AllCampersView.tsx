@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../utils/programUrls'
@@ -42,13 +42,14 @@ import {
   FILTER_TEENS,
 } from '../utils/allCampersUtils'
 import { liveOnly } from '../utils/retired'
-import { mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
-import type { MergedCamper } from '../utils/mergeMultiSessionCampers'
+import { enrollmentsOf, mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
+import type { Enrollment, MergedCamper } from '../utils/mergeMultiSessionCampers'
 import type { Camper, Session } from '../types/app-types'
 import type { BunksResponse } from '../types/pocketbase-types'
 import {
   SUMMER_CAMP_TYPES,
   TEEN_PROGRAM_TYPES,
+  isAtCampSession,
   isTeenProgram,
 } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
@@ -123,6 +124,22 @@ function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
   if (bunkName.startsWith('AG-'))
     return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
   return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
+}
+
+/**
+ * A camper with no cabin at all is unassigned, and so is one with no cabin in a session that has cabins this season
+ * (owner ruling 2026-12-23). `counts` limits the second half to a picked session.
+ */
+function isUnassigned(
+  camper: MergedCamper,
+  cabinSessionCmIds: ReadonlySet<number>,
+  counts: (enrollment: Enrollment) => boolean = () => true
+): boolean {
+  const withoutCabin = enrollmentsOf(camper).filter((e) => e.bunk_pb_id === undefined)
+  return (
+    withoutCabin.length === enrollmentsOf(camper).length ||
+    withoutCabin.some((e) => cabinSessionCmIds.has(e.session_cm_id) && counts(e))
+  )
 }
 
 export default function AllCampersView() {
@@ -214,7 +231,12 @@ export default function AllCampersView() {
         bunks: bunksFromAssignments,
       })
 
-      return buildCampersFromData(attendees, maps.assignments, maps.bunks)
+      return buildCampersFromData(
+        attendees,
+        maps.assignments,
+        maps.bunks,
+        maps.assignmentsByEnrollment
+      )
     },
   })
 
@@ -228,6 +250,17 @@ export default function AllCampersView() {
   const allBunks = useMemo(() => {
     if (!bunksData) return []
     return filterSummerCampBunks(bunksData.bunks, bunksData.bunkPlans, allSessions)
+  }, [bunksData, allSessions])
+
+  // By type as well as by plan: CampMinder also plans a Quest's trips and a teen program's group, which are not cabins.
+  // Until the plans load, or if they fail to, every camp session counts, so nobody who needs a cabin is left out.
+  const cabinSessionCmIds = useMemo(() => {
+    const planned = bunksData && new Set(bunksData.bunkPlans.map((plan) => plan.session))
+    return new Set(
+      allSessions
+        .filter((s) => isAtCampSession(s) && (planned?.has(s.id) ?? true))
+        .map((s) => s.cm_id)
+    )
   }, [bunksData, allSessions])
 
   const filterBunk =
@@ -285,16 +318,14 @@ export default function AllCampersView() {
   // A merged row has no single session in context, so a past year's age is
   // read at the camper's earliest session start that year (owner ruling
   // 2026-09-24) — see utils/displayAge.ts.
-  const ageSessionStart = useCallback(
-    (camper: MergedCamper): string | undefined => {
-      const cmIds = [
-        camper.session_cm_id,
-        ...(camper.additionalSessions ?? []).map((s) => s.session_cm_id),
-      ]
-      return earliestSessionStart(cmIds.map((cmId) => allSessions.find((s) => s.cm_id === cmId)))
-    },
-    [allSessions]
-  )
+  const ageOf = (camper: MergedCamper): number | null =>
+    getDisplayAgeForYear(
+      camper,
+      currentYear,
+      earliestSessionStart(
+        enrollmentsOf(camper).map((e) => allSessions.find((s) => s.cm_id === e.session_cm_id))
+      )
+    )
 
   // Drop per-attendee camper records tied to off-season (non-window-gated)
   // sessions — e.g. year-round teen interns — before merge, so they never leak
@@ -311,8 +342,9 @@ export default function AllCampersView() {
 
   // Merge multi-session campers into single entries
   const mergedCampers: MergedCamper[] = useMemo(
-    () => mergeMultiSessionCampers(summerCampers, allSessions),
-    [summerCampers, allSessions]
+    () =>
+      mergeMultiSessionCampers(summerCampers, allSessions, (cmId) => cabinSessionCmIds.has(cmId)),
+    [summerCampers, allSessions, cabinSessionCmIds]
   )
 
   const scopedSessions = useMemo(
@@ -323,6 +355,7 @@ export default function AllCampersView() {
   // Filter and sort campers
   const filteredCampers = useMemo(() => {
     let filtered: MergedCamper[] = mergedCampers
+    let inPickedSession = (_: Enrollment) => true
 
     if (searchTerm) {
       const term = searchTerm.toLowerCase()
@@ -354,28 +387,24 @@ export default function AllCampersView() {
         const ids = sessionRelationships.get(filterSession) ?? [filterSession]
         ids.forEach((id) => relatedSessionIds.add(id))
       }
-      filtered = filtered.filter((camper) => {
-        const primary = allSessions.find((s) => s.cm_id === camper.session_cm_id)
-        if (primary && relatedSessionIds.has(primary.id)) return true
-        return (
-          camper.additionalSessions?.some((as) => {
-            const session = allSessions.find((s) => s.cm_id === as.session_cm_id)
-            return session ? relatedSessionIds.has(session.id) : false
-          }) ?? false
-        )
-      })
+      inPickedSession = (e) => relatedSessionIds.has(sessionPbIdByCmId.get(e.session_cm_id) ?? '')
+      filtered = filtered.filter((camper) => enrollmentsOf(camper).some(inPickedSession))
     }
 
     if (filterSex !== 'all') {
       filtered = filtered.filter((camper) => camper.gender === filterSex)
     }
 
-    if (filterBunk !== 'all') {
-      if (filterBunk === 'unassigned') {
-        filtered = filtered.filter((camper) => !camper.assigned_bunk)
-      } else {
-        filtered = filtered.filter((camper) => camper.assigned_bunk === filterBunk)
-      }
+    // Any of a camper's sessions can match, but only the picked session's when one is picked: a camper
+    // with a cabin in Session 2 and none in Session 3 is not unassigned in Session 2.
+    if (filterBunk === 'unassigned') {
+      filtered = filtered.filter((camper) =>
+        isUnassigned(camper, cabinSessionCmIds, inPickedSession)
+      )
+    } else if (filterBunk !== 'all') {
+      filtered = filtered.filter((camper) =>
+        enrollmentsOf(camper).some((e) => inPickedSession(e) && e.bunk_pb_id === filterBunk)
+      )
     }
 
     // Sort by name
@@ -388,12 +417,18 @@ export default function AllCampersView() {
     filterSession,
     filterSex,
     filterBunk,
+    cabinSessionCmIds,
     sessionRelationships,
-    allSessions,
+    sessionPbIdByCmId,
     campSessions,
     questSessions,
     teenSessions,
   ])
+
+  // The same rule as the Unassigned pick, so the count and the list agree
+  const unassignedCount = mergedCampers.filter((camper) =>
+    isUnassigned(camper, cabinSessionCmIds)
+  ).length
 
   // Check if any filters are active
   const hasActiveFilters =
@@ -577,16 +612,16 @@ export default function AllCampersView() {
             {/* Quick stats */}
             {!hasActiveFilters && !searchTerm && (
               <div className="hidden items-center gap-4 text-sm text-stone-500 sm:flex dark:text-stone-400">
-                <span>{mergedCampers.filter((c) => c.assigned_bunk).length} assigned</span>
+                <span>{mergedCampers.length - unassignedCount} assigned</span>
                 <span className="text-stone-300 dark:text-stone-600">|</span>
-                <span>{mergedCampers.filter((c) => !c.assigned_bunk).length} unassigned</span>
+                <span>{unassignedCount} unassigned</span>
               </div>
             )}
             {/* CSV export — respects active filters */}
             {filteredCampers.length > 0 && (
               <CsvButton
                 onDownload={() => {
-                  const rows = buildCamperRows(filteredCampers, allSessions)
+                  const rows = buildCamperRows(filteredCampers, allSessions, { ageOf })
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                   const genderPart = filterSexCsvSegment(filterSex)
                   downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
@@ -680,11 +715,7 @@ export default function AllCampersView() {
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-sm text-stone-500 dark:text-stone-400">
                             {gradeLabel && `${gradeLabel} · `}
-                            {displayCampMinderAge(
-                              getDisplayAgeForYear(camper, currentYear, ageSessionStart(camper)) ??
-                                0
-                            )}{' '}
-                            yrs
+                            {displayCampMinderAge(ageOf(camper) ?? 0)} yrs
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
                             <Chip
