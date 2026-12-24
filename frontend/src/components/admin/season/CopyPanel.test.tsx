@@ -636,7 +636,9 @@ describe('matching sessions with last year', () => {
       refetch,
     } as unknown as Lineages)
     const { user } = await open()
-    expect(screen.getByText(/Failed to load session pairing data: timeout/)).toBeInTheDocument()
+    const failed = screen.getByText(/Failed to load session pairing data: timeout/)
+    // The panel's own card draws the box, so the failed panel inside it has none of its own.
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
     expect(screen.queryByRole('checkbox')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)

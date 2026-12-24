@@ -551,6 +551,7 @@ export default function PreValidationResultsModal({
       {/* Success state message */}
       {!hasIssues && (
         <EmptyPanel
+          frame={false}
           icon={Sparkles}
           title="No conflicts found. The optimizer should find a solution."
         />

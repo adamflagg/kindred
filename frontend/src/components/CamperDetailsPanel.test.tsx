@@ -1685,6 +1685,8 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => {
         expect(screen.getByText('Camper not found')).toBeInTheDocument()
       })
+      // The popout has no card round it, so the note is a box like the popout's other notes.
+      expect(screen.getByText('Camper not found').closest('[data-kit-state]')).toHaveClass('border')
 
       // Escape should not trigger close in embedded mode
       fireEvent.keyDown(document, { key: 'Escape' })

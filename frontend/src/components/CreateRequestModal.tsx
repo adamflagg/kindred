@@ -214,7 +214,11 @@ export default function CreateRequestModal({
         {campersLoading ? (
           <LoadingBlock />
         ) : campersError ? (
-          <ErrorPanel title="Failed to load campers." detail="Please close and try again." />
+          <ErrorPanel
+            frame={false}
+            title="Failed to load campers."
+            detail="Please close and try again."
+          />
         ) : (
           <div className="space-y-6">
             {/* Request Type */}

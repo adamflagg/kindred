@@ -247,6 +247,7 @@ function ReportScreen({
   if (preview.buildings.length === 0) {
     return (
       <EmptyPanel
+        frame={false}
         title={<>This scenario&rsquo;s write-ins already match CampMinder.</>}
         detail="Nothing to push."
       />
@@ -355,7 +356,7 @@ function PushSuccessScreen({
   driftBuildings: readonly string[] | null
 }) {
   if (result.no_op) {
-    return <EmptyPanel title="Nothing to push — every write-in already matches." />
+    return <EmptyPanel frame={false} title="Nothing to push — every write-in already matches." />
   }
 
   return (
@@ -580,6 +581,7 @@ export function PushWriteInsModal({
         error={query.error}
         data={query.data}
         label="push preview"
+        frame={false}
         emptyMessage="This scenario's write-ins already match CampMinder. Nothing to push."
       >
         {(preview) => {

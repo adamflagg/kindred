@@ -99,7 +99,7 @@ export function BurnUp({
 }) {
   const days = points.map((p) => dayNumber(p.week_of))
   if (points.length === 0 || days.some(Number.isNaN)) {
-    return <EmptyPanel title={words.empty} />
+    return <EmptyPanel frame={false} title={words.empty} />
   }
   const first = days[0] ?? 0
   const lastDay = days[days.length - 1] ?? first

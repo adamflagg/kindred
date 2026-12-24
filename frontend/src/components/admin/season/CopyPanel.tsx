@@ -118,6 +118,7 @@ export function CopyPanel({
           <LoadingBlock>Loading last year&apos;s values...</LoadingBlock>
         ) : (
           <LoadError
+            frame={false}
             label={failure.label}
             error={failure.error}
             onRetry={() => void failure.retry()}

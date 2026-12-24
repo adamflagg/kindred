@@ -335,8 +335,8 @@ export function AllCamperRequestsModal({
     >
       <div className="px-7 pt-5 pb-6">
         {isLoading && <LoadingBlock>Loading requests…</LoadingBlock>}
-        {isError && <ErrorPanel title="Failed to load requests." />}
-        {isEmpty && <EmptyPanel title="No other requests from this camper." />}
+        {isError && <ErrorPanel frame={false} title="Failed to load requests." />}
+        {isEmpty && <EmptyPanel frame={false} title="No other requests from this camper." />}
         {!isLoading && !isError && (nonAge.length > 0 || agePref) && (
           <div className="space-y-3">
             {nonAge.map((req) => (

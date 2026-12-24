@@ -93,11 +93,7 @@ describe('state capture: boundary and layout', () => {
   it('LoginPage failed', async () => {
     renderCapture(<LoginPage />, { auth: { user: null } })
     const el = await screen.findByText('Authentication Error', undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'login-page-failed',
-      stateOuterHtml(el.closest('.rounded-xl') as Element)
-    )
+    expectFixture('state', 'login-page-failed', stateOuterHtml(el))
   })
   it('LoginPage no providers', async () => {
     authMethods.empty = true

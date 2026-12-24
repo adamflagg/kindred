@@ -61,7 +61,7 @@ function PaceChart({
   const priorSeason = data.prior_years.find((p) => p.year === priorYear)
   const prior = [...(priorSeason?.daily ?? [])].sort((a, b) => a.day_offset - b.day_offset)
   const last = current.at(-1)
-  if (!last) return <EmptyPanel title="No sign-ups to draw yet." />
+  if (!last) return <EmptyPanel frame={false} title="No sign-ups to draw yet." />
 
   const nowDay = data.current_day_offset ?? last.day_offset
   const now = atDay(current, nowDay)?.enrolled ?? 0

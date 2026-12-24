@@ -179,6 +179,8 @@ describe('BurnUp', () => {
       <BurnUp words={WORDS} budget={null} committed={null} points={[]} />
     )
     expect(container.textContent).toContain('Nothing posted yet')
+    // Its card draws the box, so the empty panel inside it has none of its own.
+    expect(container.querySelector('[data-kit-state="empty"]')).not.toHaveClass('border')
     expect(container.querySelector('line[data-line="budget"]')).toBeNull()
   })
 

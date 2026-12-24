@@ -824,7 +824,7 @@ export default function CamperDetailsPanel({
   // Not found state
   if (!camper) {
     return embedded ? (
-      <EmptyPanel frame={false} title="Camper not found" />
+      <EmptyPanel className="m-4" title="Camper not found" />
     ) : (
       <SlideOverFrame
         layout="padded"

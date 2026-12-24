@@ -334,7 +334,10 @@ export function LodgingUnitsPanel() {
                 onCancel={editor.close}
               />
             ) : areasQuery.isError ? (
-              <ErrorPanel title="The areas could not be loaded, so a unit cannot be edited right now." />
+              <ErrorPanel
+                frame={false}
+                title="The areas could not be loaded, so a unit cannot be edited right now."
+              />
             ) : (
               <LoadingBlock>Loading areas…</LoadingBlock>
             )}

@@ -159,6 +159,7 @@ const LoginPage = () => {
           <div className="space-y-6">
             {error ? (
               <ErrorPanel
+                frame={false}
                 title="Authentication Error"
                 detail={error}
                 action={

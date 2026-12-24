@@ -234,7 +234,7 @@ function NoRulesYet({
                 : `Start ${String(year)} from ${String(year - 1)}'s Rules`}
             </button>
           )}
-          {error !== null && <p className={TEXT_LOOK.amberNote}>{error}</p>}
+          {error !== null && <p className={`${TEXT_LOOK.amberNote} mt-2`}>{error}</p>}
         </>
       }
     />

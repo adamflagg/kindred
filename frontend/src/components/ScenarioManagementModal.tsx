@@ -240,6 +240,7 @@ export default function ScenarioManagementModal({
               <LoadingBlock>Loading scenarios...</LoadingBlock>
             ) : scenarios.length === 0 ? (
               <EmptyPanel
+                frame={false}
                 icon={FlaskConical}
                 title="No draft scenarios yet"
                 detail="Create a scenario to experiment with different bunking arrangements"

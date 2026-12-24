@@ -1277,6 +1277,7 @@ export function PostCheckContents({
           {/* Success state message */}
           {issues.length === 0 && (
             <EmptyPanel
+              frame={false}
               icon={Sparkles}
               title="No issues detected. All bunking assignments look great!"
             />

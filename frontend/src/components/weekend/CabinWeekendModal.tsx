@@ -124,7 +124,7 @@ export function CabinWeekendModal({
         </p>
 
         {here.length === 0 ? (
-          <EmptyPanel title="Nothing waiting on this weekend." />
+          <EmptyPanel frame={false} title="Nothing waiting on this weekend." />
         ) : (
           <div className="flex flex-col gap-4">
             {here.map((item) => {
