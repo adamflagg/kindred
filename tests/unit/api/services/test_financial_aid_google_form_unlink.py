@@ -116,6 +116,30 @@ async def test_after_a_decision_the_request_is_kept_and_flagged(how: str) -> Non
 
 @HOW
 @pytest.mark.asyncio
+async def test_after_a_decision_the_earlier_form_coming_back_is_not_a_second_response(how: str) -> None:
+    # The job links the replaced one again, but it came before the decision: what happened is that the form the request
+    # was decided on left, which is what the editor said would be flagged.
+    store = _store(
+        form_response(FIRST, match_status="superseded", superseded_by=SECOND, ask=250.0),
+        form_response(SECOND, submitted=LATER, ask=900.0),
+    )
+    await _forms(store)
+    _award(store)
+    request = _response(await _forms(store), SECOND).request
+    assert request is not None
+    assert request.if_unlinked == "kept"
+    await _take_off(store, SECOND, how)
+    out = await _forms(store)
+    row = next(r for r in out.rows if r.person_cm_id == RACHEL)
+    (became,) = row.became
+    assert (became.request_id, became.status, became.ask) == (request.request_id, "active", 900.0)
+    assert became.form_change is not None
+    assert (became.form_change.kind, became.form_change.cause) == ("deleted", "unlinked")
+    assert row.look_reasons == ["form_response_unlinked"]
+
+
+@HOW
+@pytest.mark.asyncio
 async def test_with_an_earlier_form_the_request_goes_back_to_it(how: str) -> None:
     store = _store(
         form_response(FIRST, match_status="superseded", superseded_by=SECOND, ask=250.0),

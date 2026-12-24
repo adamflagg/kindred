@@ -682,11 +682,20 @@ export function ignoreEffects(r: FormResponseOut, held: Holder | null = null): F
       { sym: 'ok', lead: '', rest: `Never matched again, even if ${typedName(r)} registers later` },
       LOGGED,
     ]
-  // One deleted in Google keeps its person's row (the read marks it, never drops it).
+  // One deleted in Google keeps its person's row (the read marks it, never drops it), unless an earlier one of theirs
+  // for the weekend takes its place (rowForms). Linked again it would make no request, so nothing here undoes it.
   if (r.form_status === 'deleted')
     return [
       unlinkEffect(r, held),
-      { sym: 'info', lead: '', rest: `The form stays on ${held.name}'s row, marked Ignored` },
+      {
+        sym: 'info',
+        lead: '',
+        rest:
+          r.request?.if_unlinked === 'repriced'
+            ? 'The form no longer shows: their earlier one takes its place'
+            : `The form stays on ${held.name}'s row, marked Ignored`,
+      },
+      { sym: 'hand', lead: '', rest: "Can't be undone: Google no longer has the form" },
       LOGGED,
     ]
   return [

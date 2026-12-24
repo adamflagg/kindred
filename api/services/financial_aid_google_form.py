@@ -338,6 +338,13 @@ def form_response_specs(
             request.form_submitted_at,
         ):
             continue  # the response it was decided on, unchanged: built as usual
+        elif current is not None and (current.last_submitted_at, current.response_id) < (
+            request.form_submitted_at,
+            request.form_response_id,
+        ):
+            # Sent before the one it was decided on, which had replaced it: linked again because that one was ignored,
+            # re-linked or deleted. Not a second response, so the flag is what happened to the decided one.
+            current = None
         # Its own response, only while it is still this person's: staff may have linked it to someone else, whose
         # request it then makes.
         own = live_by_id.get(request.form_response_id)

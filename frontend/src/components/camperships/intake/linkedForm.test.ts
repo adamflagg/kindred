@@ -18,7 +18,8 @@ import {
   response,
   WW,
 } from './adultFormFixtures'
-import { ignoreEffects, linkEffects, type RowForm } from './adultFormModel'
+import { gridRows, ignoreEffects, linkEffects, type RowForm } from './adultFormModel'
+import { intakeRow } from './intakeFixtures'
 import { sessionIndex } from './intakeModel'
 import type { FormResponseOut } from './intakeTypes'
 import { formFixes, ignoredStatus, unlinkedWords, unlinkLine } from './linkedForm'
@@ -165,11 +166,47 @@ describe('what Ignore… says of a linked form', () => {
     })
   })
 
-  it('one deleted in Google stays on the row, marked Ignored', () => {
+  // Its row has no Link… for it, and linked again it would make no request: the one ignore the page can't take back.
+  const NO_UNDO = { sym: 'hand', lead: '', rest: "Can't be undone: Google no longer has the form" }
+
+  it("one deleted in Google stays on the row, marked Ignored, and that can't be undone", () => {
     expect(says(made('withdrawn', { form_status: 'deleted' }))).toEqual([
       { sym: 'ok', lead: "Withdraws Rachel Garcia's WW request", then: '→ no decision on it yet' },
       { sym: 'info', lead: '', rest: "The form stays on Rachel Garcia's row, marked Ignored" },
+      NO_UNDO,
       { sym: 'info', lead: '', rest: 'Logged with your name' },
+    ])
+  })
+
+  it('one deleted in Google with an earlier form for the weekend leaves the row: the earlier one shows', () => {
+    const deleted = made('repriced', {
+      form_status: 'deleted',
+      submitted_at: '2026-11-10T17:00:00Z',
+    })
+    expect(says(deleted)).toEqual([
+      {
+        sym: 'ok',
+        lead: "Puts Rachel Garcia's WW request back on their earlier form",
+        then: '→ no decision on it yet',
+      },
+      {
+        sym: 'info',
+        lead: '',
+        rest: 'The form no longer shows: their earlier one takes its place',
+      },
+      NO_UNDO,
+      { sym: 'info', lead: '', rest: 'Logged with your name' },
+    ])
+    // What the grid does once it is saved.
+    const key = '1000009:1000091'
+    const row = intakeRow({ key, became: [] })
+    const earlier = response({ response_id: 'resp-rachel-0', row_key: key })
+    const [shown] = gridRows(
+      [row],
+      [{ ...deleted, match_status: 'ignored', row_key: key }, earlier]
+    )
+    expect(shown?.kind === 'row' && shown.forms.map((f) => f.response.response_id)).toEqual([
+      'resp-rachel-0',
     ])
   })
 
