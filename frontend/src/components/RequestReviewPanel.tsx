@@ -77,6 +77,7 @@ import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
 import { Checkbox } from '../kit/Checkbox'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 /** How many requesters a partly failed bulk action names before "and N more". */
 const MAX_FAILED_NAMES = 5
@@ -325,7 +326,7 @@ export default function RequestReviewPanel({
       const allSessionIds = [sessionId, ...relatedSessionIds]
       const sessionFilter = allSessionIds.map((id) => `session_id = ${id}`).join(' || ')
       // Filter out absorbed requests (those that have been merged into another request)
-      let filterStr = `(${sessionFilter}) && year = ${year} && (merged_into = "" || merged_into = null)`
+      let filterStr = `(${sessionFilter}) && year = ${year} && ${NOT_MERGED_AWAY}`
 
       // Add status filter
       if (filters.statuses.length > 0) {

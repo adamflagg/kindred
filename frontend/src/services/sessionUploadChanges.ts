@@ -9,6 +9,7 @@
  */
 import { pb } from '../lib/pocketbase'
 import { safeSourceFromField } from '../utils/sourceFromField'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 /** One form answer the upload read. */
 export interface UploadAnswer {
@@ -104,7 +105,7 @@ export async function fetchUploadedRequests(
   const campers = [...new Set(answers.map((a) => a.requester_cm_id))]
   const named = campers.length <= MAX_NAMED_CAMPERS ? ` && ${anyOf('requester_id', campers)}` : ''
   return pb.collection('bunk_requests').getFullList<UploadedRequest>({
-    filter: `year = ${year} && ${anyOf('session_id', sessionCmIds)} && (merged_into = "" || merged_into = null)${named}`,
+    filter: `year = ${year} && ${anyOf('session_id', sessionCmIds)} && ${NOT_MERGED_AWAY}${named}`,
     fields: REQUEST_FIELDS.join(','),
     sort: '-is_first_requested,csv_position,id',
   })

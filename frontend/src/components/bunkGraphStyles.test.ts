@@ -264,6 +264,72 @@ describe('buildBunkGraphElements multi (mixed-type conflict pairs)', () => {
   })
 })
 
+describe('a camper with two requests about the same other camper', () => {
+  const line = (
+    source: number,
+    target: number,
+    request_type: 'bunk_with' | 'not_bunk_with',
+    reciprocal = false
+  ) => ({
+    source,
+    target,
+    weight: 1,
+    edge_type: 'request' as const,
+    reciprocal,
+    request_type,
+    confidence: 0.9,
+  })
+  const bows = (elements: ReturnType<typeof buildBunkGraphElements>) =>
+    elements
+      .filter((e) => e.group === 'edges')
+      .map((e) => [e.data['source'], e.data['request_type'], e.data['bow_left'] ?? false])
+  const nodes = [
+    { id: 1, name: 'Emma Johnson', grade: 4 },
+    { id: 2, name: 'Liam Garcia', grade: 4 },
+  ]
+
+  it('bows two lines the same way to opposite sides, so neither hides the other', () => {
+    const elements = buildBunkGraphElements(
+      { nodes, edges: [line(1, 2, 'bunk_with', true), line(1, 2, 'not_bunk_with')] },
+      false,
+      () => 0.5
+    )
+    expect(bows(elements)).toEqual([
+      ['node-1', 'bunk_with', false],
+      ['node-1', 'not_bunk_with', true],
+    ])
+  })
+
+  it('keeps both halves of a mutual wish on one side of a keep-apart, across cabins', () => {
+    const cross = [
+      line(1, 9, 'bunk_with', true),
+      line(1, 9, 'not_bunk_with'),
+      line(9, 1, 'bunk_with', true),
+    ].map((e) => ({ ...e, cross_scope: true as const }))
+    const elements = buildBunkGraphElements(
+      {
+        nodes: [nodes[0]!],
+        edges: [],
+        cross_scope_nodes: [{ id: 9, name: 'Olivia Chen', grade: 4 }],
+        cross_scope_edges: cross,
+      },
+      true,
+      () => 0.5
+    )
+    // The way back is measured from the other end, so bowing it left puts it on the same side.
+    expect(bows(elements)).toEqual([
+      ['node-1', 'bunk_with', false],
+      ['node-1', 'not_bunk_with', true],
+      ['node-9', 'bunk_with', true],
+    ])
+  })
+
+  it('has a style for a line marked bow_left', () => {
+    const style = findEdgeStyle(getBunkCytoscapeStyles(), 'edge[?bow_left]')
+    expect(style?.['control-point-distances']).toEqual([-40])
+  })
+})
+
 describe('getBunkCytoscapeStyles edge[?multi]', () => {
   it('splays multi-flagged edges onto unbundled-bezier curves (parity with session graph)', () => {
     const multiStyle = findEdgeStyle(getBunkCytoscapeStyles(), 'edge[?multi]')

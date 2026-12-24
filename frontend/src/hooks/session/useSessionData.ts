@@ -12,6 +12,7 @@ import { pb } from '../../lib/pocketbase'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
 import { queryKeys } from '../../utils/queryKeys'
 import { findBoardSession } from './boardYearSessions'
+import { NOT_MERGED_AWAY } from '../../utils/bunkRequestFilters'
 
 // Exported so tests can assert this key shares a prefix with ['bunk-requests']
 // mutations, ensuring React Query prefix-match invalidation covers the count.
@@ -94,7 +95,7 @@ export function buildBunkRequestsFilter(
   year: number,
   includeAll: boolean
 ): string {
-  let filter = `session_id = ${sessionCmId} && year = ${year}`
+  let filter = `session_id = ${sessionCmId} && year = ${year} && ${NOT_MERGED_AWAY}`
   if (!includeAll) {
     filter += ` && status = "pending"`
   }
