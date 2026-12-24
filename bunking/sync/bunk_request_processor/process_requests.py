@@ -31,6 +31,7 @@ from .debug.trace_collector import NoOpTraceCollector, TraceCollector
 from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
 from .orchestrator.orchestrator import EnrollmentLoadError
+from .orchestrator.target_enrollment_reconcile import reconcile_targets
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
 from .shared.own_thread import on_own_thread
 
@@ -170,9 +171,11 @@ async def process_bunk_requests(
         # Nothing to process: return before the model check, so an empty run never calls OpenAI
         if not raw_requests or (len(raw_requests) == 1 and raw_requests[0].get("_empty")):
             logger.info("No new requests to process (all already processed)")
+            # Campers cancel, move and get in between uploads too, so their friends' requests are still checked.
+            target_counts = {} if dry_run else reconcile_targets(pb, year)
             return {
                 "success": True,
-                "statistics": {"requests_created": 0},
+                "statistics": {"requests_created": 0, **target_counts},
                 "already_processed": already_processed_count,
             }
 
