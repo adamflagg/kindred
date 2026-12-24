@@ -176,6 +176,24 @@ class TestAStaffKeepApartIsNeverWeakened:
             "Leave that request on its own and reject the one you don't want."
         )
 
+    @pytest.mark.parametrize("status", ["pending", "declined"])
+    @pytest.mark.parametrize("not_approved", ["parent", "staff"])
+    def test_it_does_not_say_the_solver_decides_when_one_is_not_approved(
+        self, store: FakeRequestStore, client: TestClient, not_approved: str, status: str
+    ) -> None:
+        """The solver reads approved requests only, so it would never weigh the two against each other."""
+        statuses = {"parent": "resolved", "staff": "resolved", not_approved: status}
+        parent = store.request("parent", "bunk_request_form", status=statuses["parent"])
+        staff = store.request("staff", "staff_not_bunk_with", "not_bunk_with", status=statuses["staff"])
+        before = store.everything()
+
+        response = merge(client, parent, staff, final_type="bunk_with")
+
+        assert response.status_code == 400
+        assert "This merge would weaken a staff" in response.json()["detail"]
+        assert "solver" not in response.json()["detail"]
+        assert store.everything() == before
+
     def test_two_staff_ones_cannot_become_bunk_with(self, store: FakeRequestStore, client: TestClient) -> None:
         first = store.request("first", "staff_not_bunk_with", "not_bunk_with")
         second = store.request("second", "manual", "not_bunk_with", requestee_id=OTHER_TARGET)

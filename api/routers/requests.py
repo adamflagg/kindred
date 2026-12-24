@@ -167,13 +167,15 @@ def _merged_status(requests: list[BunkRequest], chosen: BunkRequest) -> str:
 def _solver_decides(requests: list[BunkRequest]) -> bool:
     """Whether this is only staff keeping a camper from someone the camper's own family asked for.
 
-    The solver settles that pair itself (parent paramount), so both requests stay (owner, 2026-12-23).
+    The solver settles that pair itself (parent paramount), so both requests stay (owner, 2026-12-23). It reads
+    approved requests only, so with one of them pending or declined there is nothing for it to settle.
     """
     separations = _staff_separations(requests)
     others = [r for r in requests if r not in separations]
     targets = {r.requested_cm_id or 0 for r in requests}
     return (
         bool(separations and others)
+        and all(r.status == RequestStatus.RESOLVED for r in requests)
         and len(targets) == 1
         and min(targets) > 0
         and all(
