@@ -6,10 +6,10 @@
  * unit-tested without mounting React components.
  *
  * Column spec (shared for bunk, session, and all-campers exports):
- *   cm_id | first_name | last_name | bunk | session | age | grade
+ *   cm_id | first_name | last_name | bunk | session | age_years | age_months | grade
  *
  * Moved export interleaves prior_bunk next to bunk:
- *   cm_id | first_name | last_name | bunk | prior_bunk | session | age | grade
+ *   cm_id | first_name | last_name | bunk | prior_bunk | session | age_years | age_months | grade
  * Changes export (every kind of change) adds which kind at the end:
  *   … | change
  *
@@ -30,7 +30,8 @@ export const CAMPER_CSV_HEADERS = [
   'last_name',
   'bunk',
   'session',
-  'age',
+  'age_years',
+  'age_months',
   'grade',
 ] as const
 
@@ -41,7 +42,8 @@ export const MOVED_CSV_HEADERS = [
   'bunk',
   'prior_bunk',
   'session',
-  'age',
+  'age_years',
+  'age_months',
   'grade',
 ] as const
 
@@ -60,11 +62,21 @@ function compareNames(aFirst: string, aLast: string, bFirst: string, bLast: stri
 /**
  * Coerce a numeric cell to a string, emitting '' for null/undefined instead of
  * the literal "null"/"undefined" that String() would produce. Runtime data from
- * CampMinder can have a missing age/grade even though the Camper type declares
- * them as `number`.
+ * CampMinder can have a missing grade even though the Camper type declares it as
+ * `number`.
  */
 function numCell(value: number | null | undefined): string {
   return value == null ? '' : String(value)
+}
+
+/**
+ * The age_years and age_months cells for an age in CampMinder's yy.mm. Never one cell: as a number,
+ * 9.10 (nine years ten months) becomes 9.1, which reads as nine years one month (that is 9.01).
+ */
+function ageCells(age: number | null | undefined): [years: string, months: string] {
+  if (age == null) return ['', '']
+  const yymm = Math.round(age * 100)
+  return [String(Math.trunc(yymm / 100)), String(yymm % 100)]
 }
 
 // ---------------------------------------------------------------------------
@@ -128,7 +140,7 @@ export function buildCamperRows<T extends MergedCamper>(
       c.last_name ?? '',
       bunks.some(Boolean) ? bunks.map((b) => b || 'no cabin').join('; ') : '',
       sessionNames.join('; '),
-      numCell(options.ageOf(c)),
+      ...ageCells(options.ageOf(c)),
       numCell(c.grade),
     ]
   })
@@ -169,7 +181,7 @@ function movedRow(m: MovedEntry): string[] {
     // MovedEntry age/grade are already defaulted to 0 upstream (`?? 0` at the
     // CamperAssignment build site), so they are always real numbers here
     // — no numCell guard needed, unlike the raw-Camper path in buildCamperRows.
-    String(m.age),
+    ...ageCells(m.age),
     String(m.grade),
   ]
 }

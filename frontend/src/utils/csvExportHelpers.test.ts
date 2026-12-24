@@ -6,7 +6,14 @@
  * TDD: Tests written before implementation.
  */
 import { describe, it, expect } from 'vitest'
-import { buildCamperRows as buildRows, buildMovedRows } from './csvExportHelpers'
+import {
+  buildCamperRows as buildRows,
+  buildChangeRows,
+  buildMovedRows,
+  CAMPER_CSV_HEADERS,
+  CHANGES_CSV_HEADERS,
+  MOVED_CSV_HEADERS,
+} from './csvExportHelpers'
 import type { Camper, Session, Bunk } from '../types/app-types'
 import { getDisplayAgeForYear } from './displayAge'
 
@@ -21,13 +28,21 @@ const buildCamperRows = (
 // Fixtures
 // ---------------------------------------------------------------------------
 
+/** CampMinder's yy.mm, and the years and months the file writes for it. */
+const AGES: [number, string, string][] = [
+  [9.01, '9', '1'],
+  [9.1, '9', '10'],
+  [9, '9', '0'],
+  [11.11, '11', '11'],
+]
+
 function makeCamper(overrides: Record<string, unknown> = {}): Camper {
   return {
     id: 'person-1:session-1',
     name: 'Emma Johnson',
     first_name: 'Emma',
     last_name: 'Johnson',
-    age: 12.5,
+    age: 12.05,
     grade: 7,
     gender: 'F',
     session_cm_id: 1000001,
@@ -171,15 +186,13 @@ describe('buildCamperRows', () => {
     const rows = buildRows([camper], [makeSession()], {
       ageOf: (c) => getDisplayAgeForYear(c, 2025, '2025-06-20'),
     })
-    expect(rows[0]![5]).toBe('11.08')
+    expect(rows[0]!.slice(5, 7)).toEqual(['11', '8'])
   })
 
-  it('includes age as string in row', () => {
-    const camper = makeCamper({ age: 12.5 })
-    const rows = buildCamperRows([camper], [makeSession()])
-    const row = rows[0]
-    expect(row).toBeDefined()
-    expect(row![5]).toBe('12.5') // age
+  // In one cell, 9.10 (nine years ten months) became 9.1, which reads as nine years one month.
+  it.each(AGES)('writes %f as %s years and %s months', (age, years, months) => {
+    const [row] = buildCamperRows([makeCamper({ age })], [makeSession()])
+    expect(row!.slice(5, 7)).toEqual([years, months])
   })
 
   it('includes grade as string in row', () => {
@@ -187,7 +200,7 @@ describe('buildCamperRows', () => {
     const rows = buildCamperRows([camper], [makeSession()])
     const row = rows[0]
     expect(row).toBeDefined()
-    expect(row![6]).toBe('7') // grade
+    expect(row![7]).toBe('7') // grade
   })
 
   // Runtime data from CampMinder can have a missing age/grade even though the
@@ -196,25 +209,25 @@ describe('buildCamperRows', () => {
   it('uses empty string for age when null', () => {
     const camper = makeCamper({ age: null })
     const rows = buildCamperRows([camper], [makeSession()])
-    expect(rows[0]![5]).toBe('') // age, not "null"
+    expect(rows[0]!.slice(5, 7)).toEqual(['', '']) // age, not "null"
   })
 
   it('uses empty string for age when undefined', () => {
     const camper = makeCamper({ age: undefined })
     const rows = buildCamperRows([camper], [makeSession()])
-    expect(rows[0]![5]).toBe('') // age, not "undefined"
+    expect(rows[0]!.slice(5, 7)).toEqual(['', '']) // age, not "undefined"
   })
 
   it('uses empty string for grade when null', () => {
     const camper = makeCamper({ grade: null })
     const rows = buildCamperRows([camper], [makeSession()])
-    expect(rows[0]![6]).toBe('') // grade, not "null"
+    expect(rows[0]![7]).toBe('') // grade, not "null"
   })
 
   it('uses empty string for grade when undefined', () => {
     const camper = makeCamper({ grade: undefined })
     const rows = buildCamperRows([camper], [makeSession()])
-    expect(rows[0]![6]).toBe('') // grade, not "undefined"
+    expect(rows[0]![7]).toBe('') // grade, not "undefined"
   })
 
   it('filters to only girls when filterGender is F', () => {
@@ -270,7 +283,7 @@ describe('buildMovedRows', () => {
     lastName: 'Johnson',
     bunkName: 'G-7',
     sessionName: 'Session 1A',
-    age: 12.5,
+    age: 12.05,
     grade: 7,
     priorBunkName: 'G-6',
     ...overrides,
@@ -285,14 +298,14 @@ describe('buildMovedRows', () => {
     expect(rows).toHaveLength(2)
   })
 
-  it('includes cm_id, first_name, last_name, bunk, prior_bunk, session, age, grade', () => {
+  it('includes cm_id, first_name, last_name, bunk, prior_bunk, session, age_years, age_months, grade', () => {
     const move = makeMove({
       personCmId: 2000001,
       firstName: 'Emma',
       lastName: 'Johnson',
       bunkName: 'G-7',
       sessionName: 'Session 1A',
-      age: 12.5,
+      age: 12.05,
       grade: 7,
       priorBunkName: 'G-6',
     })
@@ -305,8 +318,15 @@ describe('buildMovedRows', () => {
     expect(row![3]).toBe('G-7') // bunk (new)
     expect(row![4]).toBe('G-6') // prior_bunk (next to bunk)
     expect(row![5]).toBe('Session 1A') // session
-    expect(row![6]).toBe('12.5') // age
-    expect(row![7]).toBe('7') // grade
+    expect(row![6]).toBe('12') // age_years
+    expect(row![7]).toBe('5') // age_months
+    expect(row![8]).toBe('7') // grade
+  })
+
+  it.each(AGES)('writes %f as %s years and %s months, moved or changed', (age, years, months) => {
+    const move = makeMove({ age })
+    expect(buildMovedRows([move])[0]!.slice(6, 8)).toEqual([years, months])
+    expect(buildChangeRows([{ ...move, change: 'New' }])[0]!.slice(6, 8)).toEqual([years, months])
   })
 
   it('handles empty moved list', () => {
@@ -329,15 +349,25 @@ describe('buildMovedRows', () => {
 // ---------------------------------------------------------------------------
 // Column header constants
 // ---------------------------------------------------------------------------
-import { CAMPER_CSV_HEADERS, MOVED_CSV_HEADERS } from './csvExportHelpers'
 
 describe('CSV header constants', () => {
-  it('CAMPER_CSV_HEADERS has 7 columns', () => {
-    expect(CAMPER_CSV_HEADERS).toHaveLength(7)
+  it('CAMPER_CSV_HEADERS has 8 columns', () => {
+    expect(CAMPER_CSV_HEADERS).toHaveLength(8)
   })
 
-  it('MOVED_CSV_HEADERS has 8 columns (adds prior_bunk)', () => {
-    expect(MOVED_CSV_HEADERS).toHaveLength(8)
+  it('MOVED_CSV_HEADERS has 9 columns (adds prior_bunk)', () => {
+    expect(MOVED_CSV_HEADERS).toHaveLength(9)
+  })
+
+  it.each([
+    ['CAMPER', CAMPER_CSV_HEADERS],
+    ['MOVED', MOVED_CSV_HEADERS],
+    ['CHANGES', CHANGES_CSV_HEADERS],
+  ])('%s_CSV_HEADERS has the age as years then months, and no single age', (_, headers) => {
+    const names: readonly string[] = headers
+    const at = names.indexOf('session')
+    expect(names.slice(at, at + 4)).toEqual(['session', 'age_years', 'age_months', 'grade'])
+    expect(names).not.toContain('age')
   })
 
   it('CAMPER_CSV_HEADERS starts with cm_id', () => {

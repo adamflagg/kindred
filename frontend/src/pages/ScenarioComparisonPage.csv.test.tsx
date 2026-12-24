@@ -104,7 +104,7 @@ const lines = () => state.csv.split('\n')
 it('writes the age at the session start', async () => {
   await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
-  expect(lines()[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved')
+  expect(lines()[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved')
 })
 
 it('exports New and Gone campers with the moved ones, each marked, when all changes are on screen', async () => {
@@ -113,10 +113,10 @@ it('exports New and Gone campers with the moved ones, each marked, when all chan
   await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
   expect(lines()).toEqual([
-    'cm_id,first_name,last_name,bunk,prior_bunk,session,age,grade,change',
-    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved',
-    '1002,Quiana,Voss,G-2,,Session 2,11.08,5,New',
-    '1003,Tamsin,Fukunaga,,G-1,Session 2,11.08,5,Gone',
+    'cm_id,first_name,last_name,bunk,prior_bunk,session,age_years,age_months,grade,change',
+    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved',
+    '1002,Quiana,Voss,G-2,,Session 2,11,8,5,New',
+    '1003,Tamsin,Fukunaga,,G-1,Session 2,11,8,5,Gone',
   ])
   expect(state.filename).toMatch(/^scenario-changes-/)
 })
@@ -125,7 +125,7 @@ it('offers the export when nobody moved but some are New or Gone', async () => {
   data['bunk_assignments'] = []
   await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
-  expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,,Session 2,11.08,5,New'])
+  expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,,Session 2,11,8,5,New'])
 })
 
 it('keeps Export Moved as it was: the moved campers only', async () => {
@@ -134,8 +134,8 @@ it('keeps Export Moved as it was: the moved campers only', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Moved (1)' }))
   fireEvent.click(screen.getByRole('button', { name: 'Export Moved' }))
   expect(lines()).toEqual([
-    'cm_id,first_name,last_name,bunk,prior_bunk,session,age,grade',
-    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5',
+    'cm_id,first_name,last_name,bunk,prior_bunk,session,age_years,age_months,grade',
+    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5',
   ])
   expect(state.filename).toMatch(/^scenario-moved-/)
 })
@@ -171,6 +171,6 @@ it('keeps the file, and staff out of it, when a later refresh fails: what was re
     // The scores never answer here, so they are not asked again.
     await act(() => client.refetchQueries({ predicate: (q) => q.state.data !== undefined }))
     fireEvent.click(screen.getByRole('button', { name: 'Export All' }))
-    expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved'])
+    expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved'])
   }
 })
