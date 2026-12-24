@@ -462,6 +462,41 @@ describe('the notes', () => {
     expect(notes('weekend')).toContain("Prior Yr: last year's final. Family Camps match by number")
   })
 
+  it('says what Prior Yr is again under a table that compares with another day', async () => {
+    const over = { prior_as_of_date: null }
+    serve({
+      ...PROGRAMS,
+      bay_area: {
+        ...PROGRAMS.bay_area,
+        rows: [
+          { ...YEAR_ONE, ...over },
+          { ...HEBREW, ...over },
+        ],
+      },
+    })
+    show()
+    const bayArea = within(await table('Hebrew'))
+    expect(bayArea.getByRole('columnheader', { name: 'vs final' })).toBeInTheDocument()
+    expect(notes('weekend')).toContain('as many days after its own sign-ups opened')
+    expect(notes('bay_area')).toContain("Prior Yr: last year's final.")
+  })
+
+  it('says what Prior Yr is once when both tables compare with the same day', async () => {
+    show()
+    await screen.findByText('Family Camp 1')
+    expect(notes('bay_area')).not.toContain('Prior Yr:')
+  })
+
+  it("does not say a program beside last year's final counts from summer's opening", async () => {
+    serve(withWeekend([program({ prior_as_of_date: null }), WOMENS]))
+    show()
+    await screen.findByText('Family Camp 1')
+    const said = notes('weekend')
+    expect(said).toContain("Family Camp 1 has started, so it is beside last year's final.")
+    expect(said).toContain("Own opening day: Women's Weekend")
+    expect(said).not.toContain("counts from summer's opening")
+  })
+
   it("says which programs a total's goal leaves out, and which have no fee", async () => {
     serve(
       withWeekend([program({}), { ...WOMENS, ...NO_GOAL, actual_revenue: null }], {
@@ -539,6 +574,16 @@ describe('when they show', () => {
     expect(screen.queryByTestId('forecast-bay_area')).not.toBeInTheDocument()
   })
 
+  it('shows them in a season with no summer sessions yet', async () => {
+    serve(PROGRAMS, { ...SUMMER, sessions: [], section_totals: sectionTotals([]) })
+    show()
+    expect(await screen.findByText('Family Camp 1')).toBeInTheDocument()
+    expect(screen.getByText('All programs')).toBeInTheDocument()
+    expect(
+      screen.getByText('No forecast data available for the selected filters')
+    ).toBeInTheDocument()
+  })
+
   it('keeps summer on screen when they fail, with a way to try again', async () => {
     const user = userEvent.setup()
     serve('fails')
@@ -592,6 +637,19 @@ describe('the file', () => {
     await screen.findByText('Summer total')
     expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled()
+  })
+
+  it('stays shut when they fail, until they load', async () => {
+    const user = userEvent.setup()
+    serve('fails')
+    show()
+    await screen.findByText(/the programs broke/)
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled()
+    serve(PROGRAMS)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Family Camp 1')
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
   })
 
   it('is the same file as before without them', async () => {

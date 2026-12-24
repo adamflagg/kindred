@@ -151,8 +151,12 @@ function peopleNotes(rows: readonly ApiProgramForecast[]): Note[] {
   ]
 }
 
-/** What Prior Yr is beside each row. `first`: the words both sections share are said once. */
-function priorNotes(section: ProgramSectionInView, basis: PriorBasis, first: boolean): Note[] {
+/** What Prior Yr is beside each row. `above`: the basis of the section before, whose words are not said again. */
+function priorNotes(
+  section: ProgramSectionInView,
+  basis: PriorBasis,
+  above: PriorBasis | null
+): Note[] {
   const compared = section.rows.filter((r) => r.prior_year_count != null)
   const final = basis === 'final'
   const renamed = compared.flatMap((r) => {
@@ -166,9 +170,11 @@ function priorNotes(section: ProgramSectionInView, basis: PriorBasis, first: boo
       ? []
       : [`${programName(r)} is beside ${listed(names)}.`]
   })
-  const started = final ? [] : compared.filter((r) => r.prior_as_of_date == null).map(programName)
+  const readAtFinal = (r: ApiProgramForecast) =>
+    r.prior_year_count != null && r.prior_as_of_date == null
+  const started = final ? [] : section.rows.filter(readAtFinal).map(programName)
   const said = [
-    ...(first
+    ...(above === null || (basis !== above && compared.length > 0)
       ? [
           final
             ? "last year's final."
@@ -218,7 +224,7 @@ function priorNotes(section: ProgramSectionInView, basis: PriorBasis, first: boo
                 />
                 .
                 {others.length > 0 &&
-                  others.every((r) => !r.own_calendar) &&
+                  others.every((r) => !r.own_calendar && !readAtFinal(r)) &&
                   " Every other program counts from summer's opening."}
               </>
             ),
@@ -337,6 +343,8 @@ export function ForecastPrograms({
       {sections.map((section, i) => {
         const weekend = section.key === 'weekend'
         const basis = basisOf(section, summerBasis)
+        const before = sections[i - 1]
+        const above = before ? basisOf(before, summerBasis) : null
         const { rows, total, not_offered: gone } = section
         const notes = [
           ...peopleNotes(rows),
@@ -353,7 +361,7 @@ export function ForecastPrograms({
               ]
             : []),
           ...(showPrior
-            ? [...priorNotes(section, basis, i === 0), ...notOfferedNote(section, year)]
+            ? [...priorNotes(section, basis, above), ...notOfferedNote(section, year)]
             : []),
           ...moneyNotes(section, sections.findIndex(noGoals) === i),
         ]

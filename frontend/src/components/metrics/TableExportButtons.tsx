@@ -23,7 +23,7 @@ export function TableExportButtons({
   readonly filename: string
   readonly headers: readonly string[]
   readonly rows: ReadonlyArray<readonly ExportCell[]>
-  /** Part of the table still loading, in words: both wait for it, so no file is missing it. */
+  /** Part of the table not loaded, or failed, in words: both wait for it, so no file is missing it. */
   readonly waitingFor?: string | null
 }) {
   const [copied, setCopied] = useState(false)

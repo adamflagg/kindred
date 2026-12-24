@@ -144,13 +144,17 @@ export default function ForecastPage() {
   const lengthAlone =
     data.sessions.length === 0 && duration != null && (lengths?.rows.length ?? 0) > 0
 
-  if (data.sessions.length === 0 && !lengthAlone) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No forecast data available for the selected filters
-      </StateLine>
-    )
-  }
+  const shown = allSummer ? (programs.data ?? null) : null
+  const withPrograms = shown !== null && sectionsOf(shown).length > 0
+  // No summer session yet: the programs below still show, or say they are loading or failed
+  const noSummer = data.sessions.length === 0 && !lengthAlone
+  const nothing = noSummer && (
+    <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
+      No forecast data available for the selected filters
+    </StateLine>
+  )
+  if (noSummer && !withPrograms && !(allSummer && (programs.isLoading || programs.error)))
+    return nothing
 
   const { grand_total } = data
   // MG-8: a season whose registration dates can't be used has no comparison: the prior columns go.
@@ -208,9 +212,11 @@ export default function ForecastPage() {
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
   const grandGoalNote = showGrandTotal && countsLessThanEnrolled(grand_total)
-  const shown = allSummer ? (programs.data ?? null) : null
-  const withInfants = shown !== null && sectionsOf(shown).length > 0
-  const csvColumns = { withSection: showSectionHeadings || withInfants, showPrior, withInfants }
+  const csvColumns = {
+    withSection: showSectionHeadings || withPrograms,
+    showPrior,
+    withInfants: withPrograms,
+  }
 
   return (
     <Busy
@@ -242,7 +248,7 @@ export default function ForecastPage() {
                 headers={forecastCsvHeaders(
                   csvBasisOf(data.prior_basis, shown),
                   csvColumns.withSection,
-                  withInfants
+                  withPrograms
                 )}
                 rows={[
                   ...forecastCsvRows(sections, {
@@ -253,7 +259,7 @@ export default function ForecastPage() {
                   ...(shown ? programCsvRows(shown, csvColumns) : []),
                 ]}
                 waitingFor={
-                  allSummer && programs.isLoading ? 'the weekend and Bay Area programs' : null
+                  allSummer && shown === null ? 'the weekend and Bay Area programs' : null
                 }
               />
               <div data-app-chrome>
@@ -283,6 +289,7 @@ export default function ForecastPage() {
 
         {/* Section tables */}
         <div className="space-y-6" data-tour="reg-forecast-table">
+          {nothing}
           {lengthAlone && (
             <>
               <div>
