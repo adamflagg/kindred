@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { buildBoard } from './boardLayout'
 import { partyHeadcount } from './householdIdentity'
+import { NEED_GLYPHS, resolveNeedGlyphs } from './needGlyphs'
 import {
   attentionSections,
   countUnmeasuredSpaces,
@@ -176,17 +177,6 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
     expect(a.reason).toBe('No power')
   })
 
-  it('flags a building where only SOME rooms have power — the roster has no third band', () => {
-    // The board grades this `partial` and hatches it more loosely. The roster
-    // is binary and takes the conservative direction: everything short of
-    // `fits` stays flagged, so no case that used to flag has quietly stopped.
-    const a = partyAttention(
-      party({ flags: { needs_power: true } }),
-      unit({ is_confirmed: true, power_coverage: 'some' })
-    )
-    expect(a.level).toBe('unmet')
-  })
-
   /*
    * ⚠️ THIS VERDICT HAS MOVED TWICE, AND BOTH MOVES ARE KEPT HERE BECAUSE THE
    * SECOND ONE UNDOES THE FIRST.
@@ -308,26 +298,6 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
     const a = partyAttention(
       party({ flags: { needs_power: true } }),
       unit({ is_confirmed: false, has_power: true, power_coverage: 'all' })
-    )
-    expect(a.level).toBe('settled')
-  })
-
-  /*
-   * ⚠️ THE SCOPE, PINNED — the roster grades TWO of the four ruled needs.
-   *
-   * `needs_fridge` and `needs_step_free` draw a glyph on the family card
-   * (kindred#2072) and move the board's hatch, and `needGlyphs.ts` grades all
-   * four identically. They stay OUT of these sections deliberately: the
-   * sections are a staff-facing classification with counts on them, and
-   * folding two more needs in moves parties from `settled` into `unmet`.
-   * That is a ruling to take, not a side effect to inherit — so this pins the
-   * scope rather than leaving the next reader to guess whether the omission
-   * was deliberate.
-   */
-  it('does not grade fridge or step-free on the roster, though the card draws both', () => {
-    const a = partyAttention(
-      party({ flags: { needs_fridge: true, needs_step_free: true } }),
-      unit({ is_confirmed: true, fridge_coverage: 'none', ramp_coverage: 'none' })
     )
     expect(a.level).toBe('settled')
   })
@@ -491,6 +461,155 @@ describe('partyAttention — does the cabin provide what was asked for', () => {
     // removed for being true of 44 of 62 parties.
     const a = partyAttention(party({ share: { request_text: 'near the Garcia family' } }), unit())
     expect(a.level).toBe('settled')
+  })
+})
+
+/*
+ * ALL FOUR NEEDS, BY THE ICONS' OWN READING (owner ruling on kindred#2562): a
+ * party sits under "Cabin doesn't fit the request" exactly when one of its need
+ * icons is red.
+ */
+describe('partyAttention — the sections agree with the need icons', () => {
+  const featherstonehaugh = (overrides: Partial<RosterPartyRow> = {}): RosterPartyRow =>
+    party({ display_name: 'The Featherstonehaugh-Wickersham Family', ...overrides })
+  const everything = (overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow =>
+    unit({
+      power_coverage: 'all',
+      fridge_coverage: 'all',
+      ramp_coverage: 'all',
+      ...overrides,
+    })
+  const askingForAll = (overrides: Partial<RosterPartyRow> = {}): RosterPartyRow =>
+    featherstonehaugh({
+      flags: {
+        needs_private_bathroom: true,
+        needs_power: true,
+        needs_fridge: true,
+        needs_step_free: true,
+      },
+      effective_bathroom: 'private',
+      ...overrides,
+    })
+
+  it('flags a missing bathroom on its own', () => {
+    expect(partyAttention(askingForAll({ effective_bathroom: 'none' }), everything())).toEqual({
+      level: 'unmet',
+      reason: 'No bathroom in unit',
+    })
+  })
+
+  it('flags missing power on its own', () => {
+    expect(partyAttention(askingForAll(), everything({ power_coverage: 'none' }))).toEqual({
+      level: 'unmet',
+      reason: 'No power',
+    })
+  })
+
+  it('flags a missing fridge on its own', () => {
+    expect(partyAttention(askingForAll(), everything({ fridge_coverage: 'none' }))).toEqual({
+      level: 'unmet',
+      reason: 'No fridge',
+    })
+  })
+
+  it('flags missing step-free access on its own', () => {
+    expect(partyAttention(askingForAll(), everything({ ramp_coverage: 'none' }))).toEqual({
+      level: 'unmet',
+      reason: 'No step-free access',
+    })
+  })
+
+  it('names two unmet needs in the order the icons are drawn', () => {
+    expect(
+      partyAttention(askingForAll(), everything({ fridge_coverage: 'none', ramp_coverage: 'none' }))
+    ).toEqual({ level: 'unmet', reason: 'No fridge · No step-free access' })
+  })
+
+  it('does not count a house where only SOME rooms have a fridge', () => {
+    expect(partyAttention(askingForAll(), everything({ fridge_coverage: 'some' })).level).toBe(
+      'settled'
+    )
+  })
+
+  it('does not count a house where only SOME rooms have power', () => {
+    expect(partyAttention(askingForAll(), everything({ power_coverage: 'some' })).level).toBe(
+      'settled'
+    )
+  })
+
+  it('does count a house where only SOME rooms are step-free', () => {
+    expect(partyAttention(askingForAll(), everything({ ramp_coverage: 'some' }))).toEqual({
+      level: 'unmet',
+      reason: 'No step-free access',
+    })
+  })
+
+  it('counts an unrecorded fridge and unrecorded step-free access as unmet', () => {
+    expect(
+      partyAttention(
+        askingForAll(),
+        everything({ fridge_coverage: 'unknown', ramp_coverage: 'unknown' })
+      )
+    ).toEqual({ level: 'unmet', reason: 'No fridge · No step-free access' })
+  })
+
+  it('keeps an unplaced party under "Needs a cabin"', () => {
+    expect(partyAttention(askingForAll({ unit_name: '', unit_code: '' })).level).toBe('unplaced')
+  })
+
+  it('names what was asked for when the cabin cannot be resolved', () => {
+    expect(partyAttention(askingForAll(), undefined)).toEqual({
+      level: 'unverified',
+      reason: 'Bathroom in unit · Power · Fridge · Step-free',
+    })
+  })
+
+  it('leaves a generic accommodation unverified beside a met fridge', () => {
+    expect(
+      partyAttention(
+        featherstonehaugh({ flags: { needs_fridge: true, needs_accommodation: true } }),
+        everything()
+      )
+    ).toEqual({ level: 'unverified', reason: 'Accommodation' })
+  })
+
+  it('takes the worst room of a merged slot', () => {
+    const units = [
+      everything({ unit_id: 'c1', code: 'cabin-1', name: 'Cabin 1' }),
+      everything({ unit_id: 'c2', code: 'cabin-2', name: 'Cabin 2', fridge_coverage: 'none' }),
+    ]
+    const spanning = askingForAll({
+      unit_code: '',
+      unit_codes: ['cabin-1', 'cabin-2'],
+      unit_name: 'Cabin 1 + Cabin 2',
+      is_merged_slot: true,
+    })
+    const resolved = resolvePartyUnit(spanning, new Map(units.map((row) => [row.code, row])))
+    expect(partyAttention(spanning, resolved)).toEqual({ level: 'unmet', reason: 'No fridge' })
+  })
+
+  // Every need the board draws, at every grade its supply can report.
+  const cases = NEED_GLYPHS.flatMap((glyph) =>
+    (glyph.key === 'bathroom'
+      ? (['none', 'unknown', 'shared', 'private'] as const)
+      : (['none', 'unknown', 'some', 'all'] as const)
+    ).map((grade) => [glyph.key, grade, glyph.flag] as const)
+  )
+
+  it.each(cases)('says unmet for %s at "%s" exactly when its icon is red', (key, grade, flag) => {
+    const field = {
+      bathroom: 'bathroom',
+      power: 'power_coverage',
+      fridge: 'fridge_coverage',
+      step_free: 'ramp_coverage',
+    }[key]
+    const asking = featherstonehaugh({
+      flags: { [flag]: true },
+      ...(key === 'bathroom' ? { effective_bathroom: grade as 'none' } : {}),
+    })
+    const cabin = everything({ [field]: grade })
+    const red = resolveNeedGlyphs(asking, cabin).some((glyph) => glyph.isUnmet)
+    expect(partyAttention(asking, cabin).level).toBe(red ? 'unmet' : 'settled')
   })
 })
 
@@ -709,7 +828,7 @@ describe('resolvePartyUnit', () => {
     expect(forwards?.power_coverage).toBe('none')
   })
 
-  it('folds every resolved amenity, not only the two the roster grades', () => {
+  it('folds every resolved amenity, not only the ones this party asked for', () => {
     // The row is handed to `FamilyCard` and `FamilyDetailsPanel`, which draw
     // all four need glyphs off it. Folding only `power_coverage` would leave
     // the fridge and step-free glyphs reading the first card again.
