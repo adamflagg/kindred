@@ -6,7 +6,8 @@ import { KIT_TAB_ACTIVE, KIT_TAB_IDLE, KIT_TABBAR } from './tokens'
 
 /**
  * A page tab: a tab is a place, a route or a panel of the page. `pill` is the standard tab,
- * and `sub`, small in the grey well, is a row of tabs under it (owner, 2026-12-22).
+ * and `sub`, small in the grey well, is a row of tabs under it (owner, 2026-12-22). `jump` is the chip that
+ * scrolls to a chapter of the same page, bold only on the current one (owner, 2026-12-23).
  * The others are captured (C1) exactly as their call sites drew them and are not design choices yet (C2 merges them).
  */
 export type PageTabLook =
@@ -86,8 +87,9 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
     off: `${FOLD} border-transparent hover:bg-muted/50`,
   },
   jump: {
-    on: `${JUMP} bg-primary text-primary-foreground font-semibold`,
-    off: `${JUMP} text-muted-foreground hover:text-foreground font-medium`,
+    // Bold only on the current one (owner, 2026-12-23): the other chips are regular, so the bar fits.
+    on: `${JUMP} bg-primary text-primary-foreground font-bold`,
+    off: `${JUMP} text-muted-foreground hover:text-foreground font-normal`,
   },
   'tint-strip': {
     on: `${TINT_STRIP} ${TINT_ON}`,

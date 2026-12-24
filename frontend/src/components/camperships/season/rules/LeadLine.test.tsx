@@ -4,9 +4,11 @@
  */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+import { SeasonTabRowContext } from '../seasonTabRow'
 import { LeadLine, type LeadState } from './LeadLine'
 
 const RECEIPT: LeadState = {
@@ -26,10 +28,26 @@ const FINANCE: LeadState = {
   approvedHref: '/a',
 }
 
+/** The page's tab row, as AidSeasonPage draws it: the slot, then Approve…. */
+function TabRow({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <SeasonTabRowContext.Provider value={slot}>
+      <nav data-testid="tab-row">
+        <span ref={setSlot} className="contents" />
+        <button type="button">Approve…</button>
+      </nav>
+      <div data-testid="bar">{children}</div>
+    </SeasonTabRowContext.Provider>
+  )
+}
+
 function lead(state: LeadState, props: Partial<Parameters<typeof LeadLine>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <LeadLine state={state} onAll={vi.fn()} {...props} />
+      <TabRow>
+        <LeadLine state={state} onAll={vi.fn()} {...props} />
+      </TabRow>
     </MemoryRouter>
   )
 }
@@ -69,6 +87,36 @@ describe('the receipt line (owner item 13)', () => {
     const status = screen.getByText('The approved rules: v3, in effect.')
     expect(status.parentElement).not.toHaveClass('flex-wrap')
     expect(status).toHaveAttribute('title')
+  })
+})
+
+describe('the version note sits beside Approve…, off the jump bar (owner 2026-12-23)', () => {
+  const row = () => within(screen.getByTestId('tab-row'))
+  const bar = () => within(screen.getByTestId('bar'))
+
+  it.each([
+    ['the draft', FINANCE, 'v3 is approved · approving puts v4 in effect'],
+    ['the version in effect', { ...FINANCE, show: 'approved' }, 'Approved · edits go to draft v4'],
+    ['an edit in progress', { ...FINANCE, hold: 'edit' }, 'Save or cancel the edit first.'],
+    ['an open Approve panel', { ...FINANCE, hold: 'approve' }, 'Approve or cancel first.'],
+  ] as const)('for %s', (_, state, words) => {
+    lead(state)
+    expect(row().getByText(words)).toBeInTheDocument()
+    expect(bar().queryByText(words)).toBeNull()
+  })
+
+  it('keeps the discard question on the bar, beside its Discard and Keep, with no note meanwhile', () => {
+    lead(FINANCE, { asking: true })
+    expect(bar().getByText('Discard v4? Changes since v3 are lost.')).toBeInTheDocument()
+    expect(row().queryByText(/v3/)).toBeNull()
+  })
+
+  it("leaves the registrar's line and a receipt's line on the bar: neither has Approve… or Discard Draft…", () => {
+    const registrar = lead({ kind: 'registrar', version: 3 })
+    expect(bar().getByText('The approved rules: v3, in effect.')).toBeInTheDocument()
+    registrar.unmount()
+    lead(RECEIPT)
+    expect(bar().getByText('Rules v3 · approved Oct 8, 2026')).toBeInTheDocument()
   })
 })
 
@@ -114,8 +162,8 @@ describe('the finance row never draws over the chapter strips (owner 2026-10-14)
   // At 1100px the switch, Discard Draft… and the folds are wider than the room the strips leave. The row's least width
   // is those controls, never its sentence, so the chapter bar scrolls sideways (its designed fallback) rather than
   // the row spilling left over the Setup chips.
-  it('lays the row out with the sentence in a column that shrinks to nothing first, packed to the right', () => {
-    lead(FINANCE, { children: <button type="button">Discard Draft…</button> })
+  it('lays the row out with the question in a column that shrinks to nothing first, packed to the right', () => {
+    lead(FINANCE, { asking: true, children: <button type="button">Discard</button> })
     const row = screen.getByTestId('lead-switch').parentElement as HTMLElement
     expect(row).toHaveClass(
       'grid',

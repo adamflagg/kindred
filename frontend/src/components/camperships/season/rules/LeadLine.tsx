@@ -12,6 +12,7 @@ import {
 } from '../../../../kit/tokens'
 
 import { ToolbarStatus } from '../../../../kit/Toolbar'
+import { InSeasonTabRow } from '../SeasonTabRow'
 import { useSeasonChrome } from '../seasonChrome'
 import { HOLD_WORDS, frozenFact, receiptTitle } from './leadWords'
 
@@ -45,7 +46,7 @@ export function LeadLine({
 }: {
   state: LeadState
   onAll: (open: boolean) => void
-  /** The discard question is open: it takes the status slot, and Open All / Close All step aside (mock P.discardAsk). */
+  /** The discard question is open: it is on the bar beside Discard and Keep, and Open All / Close All step aside (mock P.discardAsk). */
   asking?: boolean
   children?: ReactNode
 }) {
@@ -85,23 +86,33 @@ export function LeadLine({
           {text}
         </Link>
       )
-    const fact =
-      holdWords ??
-      (asking && state.approvedVersion !== null
+    const question =
+      asking && state.approvedVersion !== null
         ? `Discard v${String(state.draftVersion)}? Changes since v${String(state.approvedVersion)} are lost.`
-        : frozenFact(state.show, state.draftVersion, state.approvedVersion, state.nextVersion))
-    // A grid, not a flex row, so the row's least width is its controls alone: the sentence's column is minmax(0, …)
-    // and shrinks to nothing first. A flex row's least width counted the sentence's full text, and its min-w-0 let the
-    // controls spill left over the chapter strips at 1100px instead (owner 2026-10-14).
+        : null
+    // The version note, or why the page is held: in the tab row beside Approve…, where it reads whole. On the bar it ran
+    // behind Discard Draft… (owner 2026-12-23).
+    const note =
+      holdWords ??
+      frozenFact(state.show, state.draftVersion, state.approvedVersion, state.nextVersion)
+    // A grid while the discard question is open, so the row's least width is its controls alone: the question's column
+    // is minmax(0, …) and shrinks to nothing first. A flex row's least width counted the sentence's full text, and its
+    // min-w-0 let the controls spill left over the chapter strips at 1100px instead (owner 2026-10-14).
+    const layout =
+      question === null ? 'flex' : 'grid grid-flow-col grid-cols-[auto_minmax(0,max-content)]'
     return (
-      <div className="grid min-w-0 grid-flow-col grid-cols-[auto_minmax(0,max-content)] items-center justify-end gap-2 whitespace-nowrap">
+      <div className={`${layout} min-w-0 items-center justify-end gap-2 whitespace-nowrap`}>
         <span data-testid="lead-switch" className={`${KIT_SEG} shrink-0`}>
           {seg(state.show === 'draft', draftWord, state.draftHref)}
           {seg(state.show === 'approved', inEffect, state.approvedHref)}
         </span>
-        <ToolbarStatus title={fact} tone={holdWords !== null || asking ? 'warn' : 'muted'}>
-          {fact}
-        </ToolbarStatus>
+        {question === null ? (
+          <InSeasonTabRow>
+            <ToolbarStatus tone={holdWords === null ? 'muted' : 'warn'}>{note}</ToolbarStatus>
+          </InSeasonTabRow>
+        ) : (
+          <ToolbarStatus tone="warn">{question}</ToolbarStatus>
+        )}
         {doneSeason}
         {children}
         {folds}

@@ -719,7 +719,7 @@ function ChaptersBody({
 
   const lead = leadFor(editing.size > 0 ? 'edit' : chrome.approving ? 'approve' : null)
   // Only a draft newer than the version in effect, and only where a card could be edited: live, not locked, not a
-  // receipt (scan #3093). Mid-edit or mid-approval it stays on the bar, greyed, and the lead line beside it says why
+  // receipt (scan #3093). Mid-edit or mid-approval it stays on the bar, greyed, and the note beside Approve… says why
   // (owner 2026-10-14): discarding under an open editor would leave its typing aimed at a version that is gone.
   const canDiscard =
     canEdit &&

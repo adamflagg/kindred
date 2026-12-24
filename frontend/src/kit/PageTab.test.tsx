@@ -50,8 +50,8 @@ const LOOKS: readonly LookRow[] = [
   {
     look: 'jump',
     base: 'inline-flex h-5 items-center gap-1 rounded-md px-2 text-xs leading-4 whitespace-nowrap no-underline',
-    on: 'bg-primary text-primary-foreground font-semibold',
-    off: 'text-muted-foreground hover:text-foreground font-medium',
+    on: 'bg-primary text-primary-foreground font-bold',
+    off: 'text-muted-foreground hover:text-foreground font-normal',
   },
   {
     look: 'tint-strip',

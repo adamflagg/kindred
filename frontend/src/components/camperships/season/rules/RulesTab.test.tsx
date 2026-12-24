@@ -4,6 +4,7 @@
  */
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState, type ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +13,7 @@ import type { ApiAidApprovedRules, ApiAidRulesDraft } from '../../../../types/ap
 import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
 import { APPROVED_RULES, rulesDraft } from './rulesFixtures'
 import { ApproveButton, SeasonChromeProvider, UnlockButton } from '../SeasonChrome'
+import { SeasonTabRowContext } from '../seasonTabRow'
 import { RulesTab } from './RulesTab'
 
 interface Read<T> {
@@ -110,13 +112,28 @@ function Where() {
   return <div data-testid="where">{search}</div>
 }
 
+/** The page's tab row, as AidSeasonPage draws it: the slot the version note goes in, then Approve… and Unlock…. */
+function TabRow({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <SeasonTabRowContext.Provider value={slot}>
+      <nav data-testid="tab-row">
+        <span ref={setSlot} className="contents" />
+        <ApproveButton />
+        <UnlockButton />
+      </nav>
+      {children}
+    </SeasonTabRowContext.Provider>
+  )
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <SeasonChromeProvider section="income" tab="rules">
-        <ApproveButton />
-        <UnlockButton />
-        <RulesTab />
+        <TabRow>
+          <RulesTab />
+        </TabRow>
       </SeasonChromeProvider>
       <Where />
     </MemoryRouter>
