@@ -93,8 +93,10 @@ from api.services.session_lineage_loader import load_session_lineages, load_sess
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
+    DISPLAY_SESSION_TYPES,
     LENGTH_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
+    SUMMER_TEEN_TYPES,
     SessionLength,
     SessionPick,
     get_person_from_expand,
@@ -611,8 +613,10 @@ class TodayService:
             self.repo.fetch_budget_config(year),
             same_day_point(self.repo, year, today),
         )
-        # The season's own goals, never the pick's: Today opens on the bunk plan only when there is none at all
-        season_has_goals = any(_set_goal(goals, key) for key in goals)
+        # Summer's goals (Forecast's weekend and Bay Area programs keep theirs in the same config), never the pick's: Today
+        # opens on the bunk plan only when there is none at all
+        summers = {sid for sid, s in current_sessions.items() if s.session_type in DISPLAY_SESSION_TYPES}
+        season_has_goals = any(_set_goal(goals, key) for key in [*summers, *map(teen_config_key, SUMMER_TEEN_TYPES)])
         picked_parts: list[str] | None = None
         picked: set[int] = set()
         if session_cm_id is not None:

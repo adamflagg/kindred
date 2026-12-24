@@ -906,7 +906,12 @@ class VelocityService:
         last_day = min(ctx.today, ctx.season_end.date() - timedelta(days=1))
         live = synced_live(records, season_start)
         form_times = {} if live else await self.repo.fetch_application_times(ctx.year)
-        sent_in = await self.repo.fetch_sent_in_times(ctx.year) if live else {}
+        sent_in: dict[tuple[int, int], str] = {}
+        cleared: set[tuple[int, int]] = set()
+        if live:
+            sent_in, cleared = await asyncio.gather(
+                self.repo.fetch_sent_in_times(ctx.year), self.repo.fetch_cleared_forms(ctx.year)
+            )
 
         def row_in_scope(record: Any) -> int | None:
             session = get_session_from_expand(record)
@@ -919,10 +924,12 @@ class VelocityService:
         applications: list[_Application] = []
         for record in records:
             row = row_in_scope(record)
-            if row is None or not is_applicant(record):
+            if row is None:
                 continue
             person_id = int(record.person_id)
             place = (person_id, int(record.expand["session"].cm_id))
+            if not is_applicant(record, form_cleared=place in cleared):
+                continue
             day = applied_on(
                 record,
                 live=live,

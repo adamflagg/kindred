@@ -131,7 +131,7 @@ def _day_one_date(reg_dates: dict[str, str], opening: Opening) -> date | None:
     return date.fromisoformat(parse_date_only(raw)) + timedelta(days=1) if raw else None
 
 
-def _read_day(
+def read_day(
     reg_dates: dict[str, str], offset: int | None, week0_window: bool, opening: Opening | None
 ) -> ReadDay | None:
     """The date Day 1 of ``opening``, else registration day ``offset``, falls on in the season with these dates; None
@@ -349,7 +349,7 @@ class ForecastService:
         as_of: date | None = None
         if opening is not None or day_offset is not None:
             reg_dates = await self.repository.fetch_registration_dates(year)
-            anchor, past = _anchor(reg_dates), _read_day(reg_dates, day_offset, True, opening)
+            anchor, past = _anchor(reg_dates), read_day(reg_dates, day_offset, True, opening)
             as_of = past.cutoff if past else None
             if anchor is None or as_of is None:
                 raise ValueError(f"No {opening or 'priority or early'} registration date configured for {year}")
@@ -644,12 +644,12 @@ class ForecastService:
     async def _prior_read_day(
         self, prior_year: int, offset: int | None, week0_window: bool, opening: Opening | None
     ) -> ReadDay | None:
-        """``_read_day`` in ``prior_year``; its final with neither an offset nor an opening. None too when its dates
+        """``read_day`` in ``prior_year``; its final with neither an offset nor an opening. None too when its dates
         cannot be read (logged)."""
         if offset is None and opening is None:
             return ReadDay()
         try:
-            return _read_day(await self.repository.fetch_registration_dates(prior_year), offset, week0_window, opening)
+            return read_day(await self.repository.fetch_registration_dates(prior_year), offset, week0_window, opening)
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
             return None

@@ -1,7 +1,7 @@
 /**
  * A board write-in linked to an adult-weekend Jotform filing (kindred#2759
- * follow-up): the adult card's Handshake mark on the write-in, a bare-bones
- * side panel on click, and making a write-in FROM a filing in the Assign
+ * follow-up): the adult card's Handshake mark on the write-in, a side
+ * panel on click, and making a write-in FROM a filing in the Assign
  * modal. Family Camp draws none of it. Fictional names only.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -15,7 +15,7 @@ import type { BunkingRequest, LodgingUnitRow } from '../../types/lodging'
 import { AssignFamilyModal } from './AssignFamilyModal'
 import { LodgingBoard } from './LodgingBoard'
 import { WriteInCard } from './WriteInCard'
-import { WriteInDetailsPanel } from './WriteInDetailsPanel'
+import { WriteInDetailsPanel, type WriteInDetailsPanelProps } from './WriteInDetailsPanel'
 import { writeInEntries } from './writeIn'
 
 vi.mock('../../hooks/usePermissions', () => ({
@@ -143,32 +143,85 @@ describe('WriteInCard — a linked write-in', () => {
 })
 
 describe('WriteInDetailsPanel', () => {
-  it('is bare-bones: the name, a Write-in tag, and the Jotform request', () => {
+  const show = (props: Partial<WriteInDetailsPanelProps> = {}) => {
     const onClose = vi.fn()
-    render(<WriteInDetailsPanel name="Pat Doe" request={REQUEST} onClose={onClose} />)
-    const panel = screen.getByRole('dialog', { name: 'Pat Doe details' })
-    expect(within(panel).getByRole('heading', { name: 'Pat Doe' })).toBeInTheDocument()
-    expect(panel).toHaveTextContent('Write-in')
-    expect(panel).toHaveTextContent('Bunking request (Jotform)')
-    expect(panel).toHaveTextContent('Emma Johnson')
-    expect(panel).not.toHaveTextContent('Housing needs')
-
-    fireEvent.click(within(panel).getByRole('button', { name: 'Close panel' }))
+    const element = (next: Partial<WriteInDetailsPanelProps> = {}) => (
+      <WriteInDetailsPanel
+        name="Pat Doe"
+        cabin="Cedar 1"
+        request={REQUEST}
+        onClose={onClose}
+        {...props}
+        {...next}
+      />
+    )
+    const { rerender } = render(element())
+    return {
+      onClose,
+      update: (next: Partial<WriteInDetailsPanelProps>) => {
+        rerender(element(next))
+      },
+    }
+  }
+  const panel = () => screen.getByTestId('write-in-details-panel')
+  const slidOut = () => {
     // Both spellings, as FamilyDetailsPanel.test.tsx does: jsdom has no
     // AnimationEvent, so React listens for the webkit-prefixed one.
-    fireEvent(panel, new Event('animationend', { bubbles: true, cancelable: true }))
-    fireEvent(panel, new Event('webkitAnimationEnd', { bubbles: true, cancelable: true }))
+    fireEvent(panel(), new Event('animationend', { bubbles: true, cancelable: true }))
+    fireEvent(panel(), new Event('webkitAnimationEnd', { bubbles: true, cancelable: true }))
+  }
+
+  it('wears the shared side-panel frame: a letter tile, the name, and what it is', () => {
+    show()
+    // The one slide-over every board's panel is, which the click-outside handler spares.
+    expect(panel()).toHaveAttribute('data-panel', 'camper-details')
+    expect(within(panel()).getByText('P')).toBeInTheDocument()
+    expect(within(panel()).getByRole('heading', { name: 'Pat Doe' })).toBeInTheDocument()
+    expect(within(panel()).getByText('Write-in')).toBeInTheDocument()
+  })
+
+  it('has the cabin in the strip, and nothing a write-in does not have', () => {
+    show()
+    expect(screen.getByTestId('write-in-strip').textContent).toBe('Cedar 1')
+    // No CampMinder record: no first-timer, no needs, no journey, no links out.
+    expect(panel()).not.toHaveTextContent(/First-time|Returning|Housing needs|Camp Journey/)
+    expect(within(panel()).queryAllByRole('link')).toEqual([])
+  })
+
+  it('folds and unfolds the Jotform request, under the heading a guest’s panel has', () => {
+    show()
+    const fold = within(panel()).getByRole('button', { name: 'Bunking request (Jotform)' })
+    expect(panel()).toHaveTextContent('Emma Johnson')
+    fireEvent.click(fold)
+    expect(panel()).not.toHaveTextContent('Emma Johnson')
+    fireEvent.click(fold)
+    expect(panel()).toHaveTextContent('Emma Johnson')
+  })
+
+  it.each(['Close', 'Close panel'])('slides out on %s, then tells the board', (button) => {
+    const { onClose } = show()
+    fireEvent.click(within(panel()).getByRole('button', { name: button }))
+    expect(panel()).toHaveClass('animate-slide-out-right')
+    expect(onClose).not.toHaveBeenCalled()
+    slidOut()
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('arrives open when a namesake in another cabin is picked mid-close', () => {
+    const { update } = show()
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Close' }))
+    expect(panel()).toHaveClass('animate-slide-out-right')
+    update({ cabin: 'Cedar 2' })
+    expect(panel()).toHaveClass('animate-slide-in-right')
   })
 })
 
 describe('LodgingBoard — linked write-ins', () => {
-  it('opens the write-in panel from its mark on an adult weekend', async () => {
-    const user = userEvent.setup()
+  const adultBoard = (units: LodgingUnitRow[]) =>
     render(
       <LodgingBoard
         parties={[]}
-        units={[writtenInto(REQUEST)]}
+        units={units}
         year={2026}
         sessionCmId={1000002}
         canManage
@@ -176,9 +229,45 @@ describe('LodgingBoard — linked write-ins', () => {
       />,
       { wrapper }
     )
-    await user.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
-    const panel = await screen.findByRole('dialog', { name: 'Pat Doe details' })
-    expect(panel).toHaveTextContent('Bunking request (Jotform)')
+
+  it('opens the write-in panel from its mark on an adult weekend', async () => {
+    adultBoard([writtenInto(REQUEST)])
+    await userEvent.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
+    expect(screen.getByTestId('write-in-details-panel')).toHaveTextContent(
+      'Bunking request (Jotform)'
+    )
+    expect(screen.getByTestId('write-in-strip')).toHaveTextContent('Cedar 1')
+  })
+
+  it('names the card the write-in is on: the whole house when it is drawn as one', async () => {
+    const written = writtenInto(REQUEST)
+    const room = {
+      ...unit({ unit_id: 'r1', code: 'juniper-1', name: 'Juniper 1' }),
+      parent_code: 'juniper',
+    }
+    const house = {
+      ...unit({ unit_id: 'h1', code: 'juniper', name: 'Juniper House' }),
+      is_container: true,
+      is_combined: true,
+      write_ins: (written.write_ins ?? []).map((row) => ({
+        ...row,
+        unit_id: 'r1',
+        unit_code: 'juniper-1',
+        unit_name: 'Juniper 1',
+        relation: 'descendant' as const,
+      })),
+    }
+    adultBoard([house, room])
+    await userEvent.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
+    expect(screen.getByTestId('write-in-strip').textContent).toBe('Juniper House')
+  })
+
+  it('moves the not-placed button off the panel, as a guest’s does', async () => {
+    adultBoard([writtenInto(REQUEST)])
+    const badge = () => document.querySelector<HTMLElement>('[data-floating-badge]')
+    expect(badge()?.style.transform).toBe('none')
+    await userEvent.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
+    expect(badge()?.style.transform).toBe('translateX(-28.5rem)')
   })
 
   // The same name linked in the same cabin both seasons still matches, so only
@@ -197,14 +286,14 @@ describe('LodgingBoard — linked write-ins', () => {
     )
     const { rerender } = render(board(2026), { wrapper })
     await user.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
-    expect(await screen.findByRole('dialog', { name: 'Pat Doe details' })).toBeInTheDocument()
+    expect(screen.getByTestId('write-in-details-panel')).toHaveTextContent('Pat Doe')
 
     // A refetch of the same season keeps it.
     rerender(board(2026))
-    expect(screen.getByRole('dialog', { name: 'Pat Doe details' })).toBeInTheDocument()
+    expect(screen.getByTestId('write-in-details-panel')).toHaveTextContent('Pat Doe')
 
     rerender(board(2025))
-    expect(screen.queryByRole('dialog', { name: 'Pat Doe details' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('write-in-details-panel')).not.toBeInTheDocument()
   })
 
   it('draws no mark and no panel on a Family Camp weekend, even if a row carries a link', () => {

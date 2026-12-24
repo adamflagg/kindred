@@ -34,6 +34,16 @@ export interface CabinWriteIn {
   people: number
 }
 
+/** The cabin these codes put someone in, as the board names it; `fallback` when it draws no card for them. */
+export function cabinOnBoard(
+  codes: readonly string[],
+  fallback: string,
+  units: LodgingUnitRow[]
+): string {
+  const boardName = boardPlacementNamer(units)(codes)
+  return boardName === '' ? fallback : boardName
+}
+
 /** `null` for a guest with no cabin: there is nobody to share with. */
 export function cabinMates(
   party: RosterPartyRow,
@@ -71,9 +81,8 @@ export function cabinMates(
     }
   }
 
-  const boardName = boardPlacementNamer(units)(occupiedCodes(party))
   return {
-    cabin: boardName === '' ? unitName : boardName,
+    cabin: cabinOnBoard(occupiedCodes(party), unitName, units),
     guests,
     writeIns: [...writeIns.values()],
     people: [...writeIns.values()].reduce((sum, entry) => sum + entry.people, guests.length),

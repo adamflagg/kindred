@@ -5806,6 +5806,48 @@ export type ForecastOutsideRow = {
 }
 
 /**
+ * ForecastProgramSection
+ */
+export type ForecastProgramSection = {
+  /**
+   * Rows
+   */
+  rows: Array<ProgramForecast>
+  not_offered?: ProgramsNotOffered | null
+  total: ProgramForecast
+}
+
+/**
+ * ForecastProgramsResponse
+ *
+ * Forecast's Weekend and Bay Area sections. None of it is in a summer number.
+ */
+export type ForecastProgramsResponse = {
+  /**
+   * Year
+   */
+  year: number
+  weekend: ForecastProgramSection
+  bay_area: ForecastProgramSection
+  /**
+   * Summer's grand total and the two sections', in a row of its own
+   */
+  all_programs: ProgramForecast
+  /**
+   * As Of Date
+   *
+   * A past read: the day whose end this season is counted at
+   */
+  as_of_date?: string | null
+  /**
+   * Prior Unavailable Reason
+   *
+   * Why no program is compared: the season's registration dates could not be read or are not set
+   */
+  prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+}
+
+/**
  * ForecastResponse
  */
 export type ForecastResponse = {
@@ -13243,8 +13285,16 @@ export type PastCampersChangedOut = {
   count: number
   /**
    * Added
+   *
+   * New since FIRST_SEASON: in no earlier season read
    */
   added: Array<string>
+  /**
+   * Back
+   *
+   * Not there that last season, but in an earlier one
+   */
+  back: Array<string>
   /**
    * Gone
    */
@@ -13426,6 +13476,12 @@ export type PastSessionOut = {
    */
   name: string
   /**
+   * Session Type
+   *
+   * camp_sessions.session_type, which the short names go by; empty: not known
+   */
+  session_type: string
+  /**
    * Nights
    *
    * None for a program that meets all year
@@ -13438,7 +13494,7 @@ export type PastSessionOut = {
   /**
    * Price Missing
    *
-   * Why there is no price: CampMinder's billing has no fee for it that season
+   * Why there is no price: no fee CampMinder billed that season could be told to be this session's
    */
   price_missing?: 'no_fee_billed' | null
   /**
@@ -15181,6 +15237,192 @@ export type ProcessRequestsResponse = {
 }
 
 /**
+ * ProgramForecast
+ *
+ * One program outside summer, or a total of them (#3696). A row can hold several CampMinder sessions.
+ */
+export type ProgramForecast = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Program Type
+   *
+   * family, family_adult (an Adult Reg with no weekend), adult, teen, bmitzvah, hebrew, or total
+   */
+  program_type: string
+  /**
+   * Session Cm Ids
+   *
+   * The sessions the row counts, by date; a Family Camp's Adult Reg is not listed
+   */
+  session_cm_ids?: Array<number>
+  /**
+   * Enrolled
+   *
+   * Family Camp: people (`family_camp_people.py`). Every other program: who is enrolled, once per program, and once in each Hebrew class
+   */
+  enrolled: number
+  /**
+   * Children
+   *
+   * Family Camp rows only: `enrolled` is children and adults
+   */
+  children?: number | null
+  /**
+   * Adults
+   */
+  adults?: number | null
+  /**
+   * Infants
+   *
+   * Family Camp: among the children, under 2 on the first day
+   */
+  infants?: number | null
+  /**
+   * Families Without Adults
+   *
+   * Family Camp: families counted by their children alone, as nothing on file counts their adults
+   */
+  families_without_adults?: number | null
+  /**
+   * Enrolled Boys
+   *
+   * None on Family Camp rows and on totals
+   */
+  enrolled_boys?: number | null
+  /**
+   * Enrolled Girls
+   */
+  enrolled_girls?: number | null
+  /**
+   * Waitlisted
+   *
+   * None on a past day (a past waitlist cannot be rebuilt)
+   */
+  waitlisted: number | null
+  /**
+   * Goal Key
+   *
+   * The budget config key that holds the goal; None on a total
+   */
+  goal_key?: string | null
+  /**
+   * Participant Goal
+   */
+  participant_goal?: number | null
+  /**
+   * Goal Enrolled
+   *
+   * On a total: the people in the programs with a goal, the figure `participant_goal` compares with
+   */
+  goal_enrolled?: number | null
+  /**
+   * Pct Of Goal
+   */
+  pct_of_goal?: number | null
+  /**
+   * Participants Vs Budget
+   */
+  participants_vs_budget?: number | null
+  /**
+   * Opened On
+   *
+   * The day this program's sign-ups opened: the season's registration day when its first application came by the season's last opening, else the day of that application. None until someone applies
+   */
+  opened_on?: string | null
+  /**
+   * Prior Opened On
+   */
+  prior_opened_on?: string | null
+  /**
+   * Own Calendar
+   *
+   * Its sign-ups opened after the season's own openings in either year, so it counts its days from there
+   */
+  own_calendar?: boolean
+  /**
+   * Prior Year Count
+   *
+   * The same program last year (session lineage), as many days after its own sign-ups opened; its final once this year's has started. None when nothing matches
+   */
+  prior_year_count?: number | null
+  /**
+   * Participants Vs Prior Year
+   */
+  participants_vs_prior_year?: number | null
+  /**
+   * Prior As Of Date
+   *
+   * The day last year is counted at; None at its final
+   */
+  prior_as_of_date?: string | null
+  /**
+   * Prior Names
+   *
+   * Last year's sessions beside this row
+   */
+  prior_names?: Array<string> | null
+  /**
+   * Two Year Prior Count
+   */
+  two_year_prior_count?: number | null
+  /**
+   * Two Year Names
+   */
+  two_year_names?: Array<string> | null
+  /**
+   * Price
+   *
+   * Per person; None when none is entered or the row's sessions differ
+   */
+  price?: number | null
+  /**
+   * Infant Price
+   */
+  infant_price?: number | null
+  /**
+   * Budget Revenue
+   */
+  budget_revenue?: number | null
+  /**
+   * Actual Revenue
+   *
+   * enrolled * price, infants at theirs, with or without a goal (unlike summer's). None when a fee it needs is not entered. A total adds up the rows that have one
+   */
+  actual_revenue?: number | null
+  /**
+   * Goal Revenue
+   *
+   * On a total: the actual revenue of the programs with a budget, which `revenue_delta` compares
+   */
+  goal_revenue?: number | null
+  /**
+   * Revenue Delta
+   */
+  revenue_delta?: number | null
+  /**
+   * Revenue Pct
+   */
+  revenue_pct?: number | null
+}
+
+/**
+ * ProgramNotOffered
+ */
+export type ProgramNotOffered = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Prior
+   */
+  prior: number
+}
+
+/**
  * ProgramProfile
  *
  * One program's settings. Its equity class picks both its row of equity weights and its award tables (owner
@@ -15308,6 +15550,30 @@ export type ProgramSplit = {
    * Households
    */
   households: number
+}
+
+/**
+ * ProgramsNotOffered
+ *
+ * The earlier programs that no row this year continues, so the rows add up to the total.
+ */
+export type ProgramsNotOffered = {
+  /**
+   * Prior Year Count
+   */
+  prior_year_count?: number | null
+  /**
+   * Prior Parts
+   */
+  prior_parts?: Array<ProgramNotOffered> | null
+  /**
+   * Two Year Prior Count
+   */
+  two_year_prior_count?: number | null
+  /**
+   * Two Year Parts
+   */
+  two_year_parts?: Array<ProgramNotOffered> | null
 }
 
 /**
@@ -22054,6 +22320,10 @@ export type TodayLineOut = {
    */
   next_up?: Array<TodayNextUpOut>
   /**
+   * Walk Order
+   */
+  walk_order?: Array<number>
+  /**
    * Names
    */
   names?: Array<string>
@@ -22067,8 +22337,9 @@ export type TodayLineOut = {
  * TodayNextUpOut
  *
  * One household Today's home page names on a queue line (spec 2026-10-10 §5.5): the household once, at its oldest
- * request on the line. `days` is on the line's own clock (Needs an offer: since asked; Waiting on the family: since
- * posted; Pending approval: since keyed for approval) and None on a line that has no clock. Casework and finance only:
+ * request on the line. `days` is on the line's own clock (Needs an offer: since asked, or for Round 1 since the later
+ * of the aid deadline and the day the request came in; Waiting on the family: since posted; Pending approval: since
+ * keyed for approval) and None on a line that has no clock, or before Round 1's starts. Casework and finance only:
  * the development section never carries one (§9.4).
  */
 export type TodayNextUpOut = {
@@ -27036,6 +27307,52 @@ export type GetForecastApiMetricsForecastGetResponses = {
 
 export type GetForecastApiMetricsForecastGetResponse =
   GetForecastApiMetricsForecastGetResponses[keyof GetForecastApiMetricsForecastGetResponses]
+
+export type GetForecastProgramsApiMetricsForecastProgramsGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Year to forecast
+     */
+    year: number
+    /**
+     * Day Offset
+     *
+     * As on /forecast
+     */
+    day_offset?: number | null
+    /**
+     * Opening
+     *
+     * As on /forecast
+     */
+    opening?: 'priority' | 'early' | 'open' | null
+  }
+  url: '/api/metrics/forecast/programs'
+}
+
+export type GetForecastProgramsApiMetricsForecastProgramsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetForecastProgramsApiMetricsForecastProgramsGetError =
+  GetForecastProgramsApiMetricsForecastProgramsGetErrors[keyof GetForecastProgramsApiMetricsForecastProgramsGetErrors]
+
+export type GetForecastProgramsApiMetricsForecastProgramsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: ForecastProgramsResponse
+}
+
+export type GetForecastProgramsApiMetricsForecastProgramsGetResponse =
+  GetForecastProgramsApiMetricsForecastProgramsGetResponses[keyof GetForecastProgramsApiMetricsForecastProgramsGetResponses]
 
 export type GetTodaySessionsApiMetricsTodaySessionsGetData = {
   body?: never
