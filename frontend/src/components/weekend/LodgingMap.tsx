@@ -192,6 +192,30 @@ export interface LodgingMapProps {
   weekendName?: string
 }
 
+/**
+ * The `?` on a room nobody has measured, drawn rather than typed. A letter sits
+ * where its font puts it, which on a 12px face was hard against the bottom of
+ * the ring. This shape's ink is 5 x 8 around the middle of its own 12px box, and
+ * the box fills the face exactly, so it is centred at any zoom and in any font.
+ */
+function UnknownCapacityGlyph() {
+  return (
+    <svg
+      data-testid="map-mark-unknown"
+      viewBox="0 0 12 12"
+      width={12}
+      height={12}
+      className="block"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+    >
+      <path d="M4.3 4.5a1.7 1.7 0 1 1 2.7 1.37c-.62.45-1 .83-1 1.73" />
+      <circle cx={6} cy={9.1} r={0.9} fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 export function LodgingMap({
   parties,
   units,
@@ -1133,7 +1157,7 @@ export function LodgingMap({
                     {/* A cluster spends its face on the member count, so the
                         `?` is a lone room's glyph. An unmeasured room inside a
                         cluster surfaces in the peek's grid instead. */}
-                    {many ? cluster.members.length : unmeasured ? '?' : ''}
+                    {many ? cluster.members.length : unmeasured && <UnknownCapacityGlyph />}
                   </span>
                   {bathhouse && (
                     <span
