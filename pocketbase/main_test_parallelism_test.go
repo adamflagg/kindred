@@ -229,6 +229,7 @@ var serialGroups = []struct {
 		reason: "captureSweepLogs swaps the process-global slog default",
 		tests: []string{
 			"TestBaseDeleteOrphansCountsOnlyCompletedDeletes",
+			"TestBunkRequestsSync_HeldCleanupSaysWhy",
 			"TestBaseDeleteOrphansFromPreloadedCountsOnlyCompletedDeletes",
 			"TestBaseDeleteOrphansWarnsWhenNothingCanBeKeyed",
 			"TestClosedSeasonDryRunRetiresNothingButLogsAndCountsIt",
