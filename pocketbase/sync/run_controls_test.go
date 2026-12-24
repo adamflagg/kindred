@@ -28,6 +28,7 @@ import (
 // row as the real services do.
 type rowJob struct {
 	minutes int
+	tail    time.Duration // after the last row, so the job does not end on its waiter's poll
 
 	mu     gosync.Mutex
 	dryRun bool
@@ -59,6 +60,7 @@ func (s *rowJob) Sync(_ context.Context) error {
 		}
 		s.mu.Unlock()
 	}
+	time.Sleep(s.tail)
 	return nil
 }
 
@@ -840,7 +842,8 @@ func TestTheSundayCustomValuesPassHoldsTheQueue(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	withNow(t, afterRollover)
 	runInBubble(t, func(t *testing.T) {
-		person, household := &rowJob{minutes: 70}, &rowJob{minutes: 30}
+		// The tail leaves a gap between the two jobs: the pass notices the first one's end later.
+		person, household := &rowJob{minutes: 70, tail: 200 * time.Millisecond}, &rowJob{minutes: 30}
 		next := &rowJob{minutes: 1}
 		o := newRowJobOrchestrator(t, map[string]*rowJob{
 			"person_custom_values": person, "household_custom_values": household, "sessions": next,
@@ -848,8 +851,8 @@ func TestTheSundayCustomValuesPassHoldsTheQueue(t *testing.T) {
 		go (&Scheduler{orchestrator: o}).runCustomValuesSync()
 		synctest.Wait()
 		enqueueCard(t, o, "sessions")
-		for range 100 * 60 { // the pass's 100 minutes, a try every second
-			time.Sleep(time.Second)
+		for range 100 * 600 { // the pass's 100 minutes, ten tries a second
+			time.Sleep(100 * time.Millisecond)
 			processQueuedSyncs(o)
 			if runs, _, _, _ := next.counts(); runs != 0 {
 				if _, _, wrote, _ := household.counts(); wrote < household.minutes {
