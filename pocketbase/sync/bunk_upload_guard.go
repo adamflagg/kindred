@@ -15,9 +15,10 @@ import (
 
 // The bunk-request CSV staff upload is kept on disk (pb_data/bunk_requests/<year>_latest.csv), and
 // every nightly import reads it as the season's whole truth: an answer it leaves out is deleted,
-// and so is every request of a camper it does not name. The answers it fills live in the database.
-// Copy a database down from another server, or restore a disk older than the database, and the two
-// part company: an old file beside newer notes, which the next import deletes.
+// and so are the requests of a camper it does not name (bar an enrolled camper's hand-made ones).
+// The answers it fills live in the database. Copy a database down from another server, or restore a
+// disk older than the database, and the two part company: an old file beside newer notes, which the
+// next import deletes.
 //
 // So each import records which upload it filled the season from, on its own sync_runs row, which
 // travels with the database (sub_stats.csv.upload; no column of its own). The next import compares

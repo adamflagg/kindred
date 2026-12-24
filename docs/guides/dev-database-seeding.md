@@ -82,7 +82,7 @@ When staff upload the bunk request CSV, the notes in it become rows in `data.db`
 | `upload_metadata.json` | When each season's file was uploaded |
 | `<year>_backup_*.csv` | Earlier uploads; nothing reads them |
 
-Every nightly sync reads `<year>_latest.csv` again and treats it as the season's whole truth: a note the file leaves out is deleted, and so are all the requests of a camper it does not name. So a copied database needs the folder it came with. With prod's rows beside this machine's older file, everything uploaded since would disappear at the next sync, not at the copy, which is why it used to happen only sometimes.
+Every nightly sync reads `<year>_latest.csv` again and treats it as the season's whole truth: a note the file leaves out is deleted, and so are the requests of a camper it does not name (all but the ones staff made by hand for an enrolled camper). So a copied database needs the folder it came with. With prod's rows beside this machine's older file, everything uploaded since would disappear at the next sync, not at the copy, which is why it used to happen only sometimes.
 
 Two things now prevent that:
 
