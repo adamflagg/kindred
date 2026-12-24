@@ -624,7 +624,7 @@ type Status struct {
 type QueuedSync struct {
 	ID                  string         `json:"id"`
 	Year                int            `json:"year"`
-	Type                string         `json:"type"`    // "unified", "phase", "individual"
+	Type                string         `json:"type"`    // "unified", "phase", "individual", queuedTypeUpload
 	Service             string         `json:"service"` // unified: "all"; phase: phase name; individual: job name
 	IncludeCustomValues bool           `json:"include_custom_values"`
 	Debug               bool           `json:"debug"`
@@ -964,6 +964,9 @@ type Orchestrator struct {
 	// starts, so without this the all-seasons re-sync could take its hold in that gap and run
 	// under the job, and the staff queue could start in it.
 	runSlots int
+	// uploadRunning is a CSV upload's two jobs, import and processing, the gaps around them included
+	// (startUpload). The next upload is queued behind it.
+	uploadRunning bool
 	// hourlySyncRunning is the hourly run (RunHourlySync), so the all-seasons re-sync and the
 	// API's admission checks wait for it rather than start a job id under it.
 	hourlySyncRunning bool
@@ -1910,7 +1913,7 @@ func (o *Orchestrator) startSingleSync(
 		o.mu.Unlock()
 		slog.Warn("Sync refused: already in progress", "syncType", syncType,
 			"year", origin.year, "trigger", origin.trigger)
-		return "", fmt.Errorf("sync already in progress: %s", syncType)
+		return "", fmt.Errorf("%w: %s", errSyncInProgress, syncType)
 	default:
 		status = &Status{
 			Type:      syncType,
@@ -2071,7 +2074,7 @@ func (o *Orchestrator) RunSingleSyncWithService(
 	// same lock as the mark below, so the atomicity #1881/#2105 rely on is unchanged.
 	if o.customValuesGroupRunningLocked(syncType) {
 		o.mu.Unlock()
-		return fmt.Errorf("sync already in progress: %s", syncType)
+		return fmt.Errorf("%w: %s", errSyncInProgress, syncType)
 	}
 
 	status := &Status{
@@ -2194,11 +2197,6 @@ func (o *Orchestrator) markSyncRunningOrigin(syncType string, origin runOrigin) 
 		return fmt.Errorf("sync service not found: %s", syncType)
 	}
 
-	// Check if already running
-	if o.IsRunning(syncType) {
-		return fmt.Errorf("sync already in progress: %s", syncType)
-	}
-
 	// Both production callers are the process_requests API handlers, which run the service
 	// themselves and finish through FinalizeSyncStatus: an operator's run, for the season the
 	// request named (year, 0 = the primary). Taking the year from o.currentSyncYear instead
@@ -2218,10 +2216,14 @@ func (o *Orchestrator) markSyncRunningOrigin(syncType string, origin runOrigin) 
 		BatchID:   origin.batchID,
 	}
 
+	// One critical section, so an upload's processing and a run that starts beside it cannot both
+	// take the slot.
 	o.mu.Lock()
+	defer o.mu.Unlock()
+	if running := o.runningJobs[syncType]; running != nil && running.Status == statusRunning {
+		return fmt.Errorf("%w: %s", errSyncInProgress, syncType)
+	}
 	o.runningJobs[syncType] = status
-	o.mu.Unlock()
-
 	return nil
 }
 
@@ -3925,6 +3927,7 @@ func (o *Orchestrator) ClearSyncFlags() {
 	o.weeklySyncQueue = nil
 	o.customValuesSyncRunning = false
 	o.customValuesSyncQueue = nil
+	o.uploadRunning = false
 	o.runSlots = 0 // a panicking phase or individual run never reached its release
 	o.activeCancels = nil
 

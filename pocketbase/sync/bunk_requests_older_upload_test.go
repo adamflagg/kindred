@@ -55,7 +55,8 @@ func newUploadFixture(t *testing.T) *uploadFixture {
 	if err != nil {
 		t.Fatalf("find original_bunk_requests: %v", err)
 	}
-	answers.Fields.Add(&core.TextField{Name: "content_hash"})
+	answers.Fields.Add(&core.TextField{Name: "content_hash"}, &core.TextField{Name: "processed"},
+		&core.BoolField{Name: "content_changed"})
 	if err := app.Save(answers); err != nil {
 		t.Fatalf("save original_bunk_requests: %v", err)
 	}

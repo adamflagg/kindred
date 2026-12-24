@@ -22,11 +22,11 @@ func setupStaffWritableRequests(t testing.TB, app core.App) {
 	for _, name := range []string{"requester_id", "requestee_id", "session_id", "year"} {
 		col.Fields.Add(&core.NumberField{Name: name})
 	}
-	for _, name := range []string{"request_type", "status", "disposition_reason"} {
+	for _, name := range []string{"request_type", "status", "disposition_reason", "source_field", "merged_into"} {
 		col.Fields.Add(&core.TextField{Name: name})
 	}
 	col.Fields.Add(&core.BoolField{Name: "is_reciprocal"}, &core.BoolField{Name: "staff_touched"})
-	col.Fields.Add(&core.JSONField{Name: "metadata", MaxSize: 2000000})
+	col.Fields.Add(&core.JSONField{Name: "metadata", MaxSize: 2000000}, &core.JSONField{Name: "source_fields"})
 	col.UpdateRule = types.Pointer(`@request.auth.id != ""`)
 	if err := app.Save(col); err != nil {
 		t.Fatalf("save bunk_requests: %v", err)

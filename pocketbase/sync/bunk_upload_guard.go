@@ -1,12 +1,17 @@
 package sync
 
 import (
+	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/dbx"
@@ -142,4 +147,74 @@ func requestProcessingHeld(app core.App, year int) bool {
 	slog.Info("process_requests: skipped, because the CSV import before it refused an older file",
 		append([]any{"year", year}, uploadTimes(file, held)...)...)
 	return true
+}
+
+// ── A file that leaves out most campers ────────────────────────────────────────────────────
+
+// An import deletes the answers and requests of a camper the file does not name, so a report
+// filtered to one session, or a file cut short, would empty the season. Owner, 2026-12-23: refuse a
+// file that covers fewer than half the campers who already have answers.
+func leavesOutMost(covered, stored int) bool {
+	return covered*2 < stored
+}
+
+// enrolledCampersWithAnswers is who a season's next file is expected to name: every camper with a
+// stored answer who is still enrolled. One who left is meant to be missing from it.
+func enrolledCampersWithAnswers(app core.App, year int) (map[int]bool, error) {
+	var ids []int
+	err := app.DB().NewQuery(`
+		SELECT DISTINCT p.cm_id
+		FROM original_bunk_requests o
+		JOIN persons p ON p.id = o.requester
+		JOIN attendees a ON a.person_id = p.cm_id AND a.year = o.year AND a.status_id = 2
+		WHERE o.year = {:year}`).Bind(dbx.Params{"year": year}).Column(&ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading which campers have answers: %w", err)
+	}
+	out := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// countCovered is how many of the wanted campers the file names.
+func countCovered(inFile, wanted map[int]bool) int {
+	covered := 0
+	for id := range wanted {
+		if inFile[id] {
+			covered++
+		}
+	}
+	return covered
+}
+
+// csvPersonIDsIn is every camper an uploaded file names.
+func csvPersonIDsIn(csvData []byte) map[int]bool {
+	reader := csv.NewReader(bytes.NewReader(csvData))
+	reader.LazyQuotes = true
+	reader.TrimLeadingSpace = true
+	reader.FieldsPerRecord = -1
+	ids := map[int]bool{}
+	column := -1
+	for {
+		row, err := reader.Read()
+		if err != nil {
+			return ids // the end, or a row the import stops at too
+		}
+		if column < 0 {
+			column = slices.IndexFunc(row, func(h string) bool {
+				return strings.EqualFold(strings.TrimSpace(h), "PersonID")
+			})
+			if column < 0 {
+				return ids
+			}
+			continue
+		}
+		if column < len(row) {
+			if id, err := strconv.Atoi(strings.TrimSpace(row[column])); err == nil {
+				ids[id] = true
+			}
+		}
+	}
 }

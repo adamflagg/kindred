@@ -62,9 +62,11 @@ func newRequestGateFixture(t *testing.T) *requestGateFixture {
 	saveRec(t, app, "persons", map[string]any{"cm_id": gateStayingCM})
 	saveRec(t, app, "persons", map[string]any{"cm_id": gateZombieCM})
 	seedOBR(t, app, gateMissingCM, gateYear)
-	for _, cmID := range []int{gateMissingCM, gateZombieCM} {
+	// The zombie's is from a question this file has no column for: a blank cell would withdraw it
+	// whatever the attendee sync says (withdrawAnswer).
+	for cmID, field := range map[int]string{gateMissingCM: "bunk_request_form", gateZombieCM: "internal_notes"} {
 		seedZombieBR(t, app, cmID, gateYear, "manual", []string{"manual"})
-		seedZombieBR(t, app, cmID, gateYear, "bunk_request_form", []string{"bunk_request_form"})
+		seedZombieBR(t, app, cmID, gateYear, field, []string{field})
 	}
 	f.enroll(t, gateStayingCM)
 

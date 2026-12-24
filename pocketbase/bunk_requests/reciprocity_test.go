@@ -74,6 +74,7 @@ func setupBunkRequestsCollection(t *testing.T, app core.App) {
 	col.Fields.Add(&core.NumberField{Name: "year", Required: true})
 	col.Fields.Add(&core.NumberField{Name: "session_id", Required: true})
 	col.Fields.Add(&core.BoolField{Name: "is_reciprocal"})
+	col.Fields.Add(&core.TextField{Name: "merged_into"})
 	if err := app.Save(col); err != nil {
 		t.Fatalf("setupBunkRequestsCollection: save: %v", err)
 	}

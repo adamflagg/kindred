@@ -1,0 +1,291 @@
+"""An answer whose text changed replaces the requests made from the old text, whichever run reads it, and an answer
+that changes again while a run is reading it is not marked read.
+
+The runs are the real ones over an in-memory PocketBase. The answers are dropdowns, which the pipeline maps without the
+AI, except where a test says so.
+"""
+
+import re
+from collections.abc import Iterator
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+from pocketbase.errors import ClientResponseError
+
+from bunking.sync.bunk_request_processor.data.data_access_context import DataAccessContext
+from bunking.sync.bunk_request_processor.data.repositories import RequestRepository
+from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
+from bunking.sync.bunk_request_processor.process_requests import process_bunk_requests
+
+YEAR, SESSION, OTHER_SESSION = 2026, 1000002, 1000003
+PILAR_BIRDSONG, TARIQ_CASTELLANOS = 1001, 1002
+OLDER = "Kids their own grade and one grade above"
+YOUNGER = "Kids their own grade and one grade below"
+MODULE = "bunking.sync.bunk_request_processor.process_requests"
+UNIQUE = ("requester_id", "requestee_id", "request_type", "year", "session_id", "source_field")
+
+
+class _Table:
+    def __init__(self, store: _Store, name: str) -> None:
+        self.store, self.name = store, name
+        self.rows = store.tables.setdefault(name, {})
+
+    def _found(self, query: dict[str, Any] | None) -> list[Any]:
+        """The filter terms these tests turn on; every row of the store is of the one season."""
+        text = (query or {}).get("filter", "")
+        rows = list(self.rows.values())
+        if self.name == "original_bunk_requests" and "processed = ''" in text:
+            rows = [r for r in rows if not r["processed"]]
+        if self.name == "bunk_requests":
+            if who := re.search(r"requester_id = (-?\d+)", text):
+                rows = [r for r in rows if r["requester_id"] == int(who[1])]
+            if fields := re.findall(r"source_field = '(\w+)'", text):
+                rows = [r for r in rows if r["source_field"] in fields]
+        return [SimpleNamespace(**r) for r in rows]
+
+    def get_full_list(self, *_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
+        return self._found(query_params)
+
+    def get_list(self, *_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> Any:
+        items = self._found(query_params)
+        return SimpleNamespace(items=items, total_items=len(items), total_pages=1)
+
+    def get_first_list_item(self, *_: Any, **__: Any) -> Any:
+        raise LookupError
+
+    def _row(self, row_id: str) -> dict[str, Any]:
+        if row_id not in self.rows:
+            raise ClientResponseError("not found", status=404, data={})
+        return self.rows[row_id]
+
+    def get_one(self, row_id: str, *_: Any, **__: Any) -> Any:
+        return SimpleNamespace(**self._row(row_id))
+
+    def create(self, data: dict[str, Any]) -> Any:
+        if self.name == "bunk_requests" and any(
+            all((r.get(f) or 0) == (data.get(f) or 0) for f in UNIQUE) for r in self.rows.values()
+        ):
+            not_unique = {f: {"code": "validation_not_unique", "message": "Value must be unique."} for f in UNIQUE}
+            raise ClientResponseError("not unique", status=400, data={"data": not_unique})
+        row = {**data, "id": f"new{len(self.rows)}"}
+        self.rows[row["id"]] = row
+        return SimpleNamespace(**row)
+
+    def update(self, row_id: str, data: dict[str, Any]) -> Any:
+        self._row(row_id).update(data)
+        return SimpleNamespace(**self.rows[row_id])
+
+    def delete(self, row_id: str) -> bool:
+        if self.name in self.store.undeletable:
+            raise ClientResponseError("busy", status=503, data={})
+        self._row(row_id)
+        del self.rows[row_id]
+        return True
+
+
+class _Store:
+    """One camper, enrolled in one session."""
+
+    def __init__(self) -> None:
+        self.tables: dict[str, dict[str, dict[str, Any]]] = {}
+        self.undeletable: set[str] = set()
+        session = SimpleNamespace(id="s1", cm_id=SESSION, session_type="main", year=YEAR, name="Session 2")
+        self.pilar = SimpleNamespace(
+            id="p1", cm_id=PILAR_BIRDSONG, first_name="Pilar", last_name="Birdsong", grade=5, year=YEAR
+        )
+        self.tables["camp_sessions"] = {"s1": vars(session)}
+        self.tables["attendees"] = {
+            "a1": {
+                "id": "a1",
+                "person_id": PILAR_BIRDSONG,
+                "status_id": 2,
+                "year": YEAR,
+                "expand": {"person": self.pilar, "session": session},
+            }
+        }
+
+    def collection(self, name: str) -> _Table:
+        return _Table(self, name)
+
+    def answer(self, field: str, content: str, *, changed: bool = False) -> None:
+        self.tables.setdefault("original_bunk_requests", {})[field] = {
+            "id": field,
+            "field": field,
+            "content": content,
+            "content_hash": f"hash of {content}",
+            "content_changed": changed,
+            "processed": "",
+            "requester": "p1",
+            "year": YEAR,
+            "created": "2026-03-01 10:00:00.000Z",
+            "updated": "2026-03-01 10:00:00.000Z",
+            "expand": {"requester": self.pilar},
+        }
+
+    def request(self, row_id: str, field: str, **extra: Any) -> None:
+        self.tables.setdefault("bunk_requests", {})[row_id] = {
+            "id": row_id,
+            "requester_id": PILAR_BIRDSONG,
+            "requestee_id": 0,
+            "session_id": SESSION,
+            "year": YEAR,
+            "request_type": "age_preference",
+            "age_preference_target": "",
+            "source_field": field,
+            "source_fields": [field],
+            "status": "resolved",
+            "disposition_reason": "",
+            "merged_into": "",
+            "staff_touched": False,
+            **extra,
+        }
+
+    def stored_answer(self, field: str) -> dict[str, Any]:
+        return self.tables["original_bunk_requests"][field]
+
+    def requests(self) -> dict[str, dict[str, Any]]:
+        return self.tables.get("bunk_requests", {})
+
+    def preferences(self) -> list[str]:
+        return [r["age_preference_target"] for r in self.requests().values() if r["request_type"] == "age_preference"]
+
+
+@pytest.fixture(autouse=True)
+def _no_ai() -> Iterator[None]:
+    config = {"provider": "openai", "api_key": "test-key", "model": "gpt-6-luna"}
+    with (
+        patch.object(RequestOrchestrator, "_load_ai_config", return_value=config),
+        patch.object(RequestOrchestrator, "close", AsyncMock()),
+    ):
+        yield
+
+
+async def _nightly(store: _Store, **kwargs: Any) -> dict[str, Any]:
+    context = Mock(spec=DataAccessContext)
+    context.pb_client = store
+    context.requests = RequestRepository(store)  # type: ignore[arg-type]
+    with patch(f"{MODULE}.DataAccessContext", return_value=context):
+        result: dict[str, Any] = await process_bunk_requests(
+            data_source="database",
+            year=YEAR,
+            session_cm_ids=[SESSION],
+            **{"clear_existing": False, "trigger": "scheduled", **kwargs},
+        )
+    return result
+
+
+@pytest.mark.asyncio
+async def test_a_nightly_run_replaces_a_changed_dropdown_answer() -> None:
+    store = _Store()
+    store.request("old", "socialize_with", age_preference_target="older", staff_touched=True)
+    store.answer("socialize_with", YOUNGER, changed=True)
+
+    await _nightly(store)
+
+    assert store.preferences() == ["younger"]
+    answer = store.stored_answer("socialize_with")
+    assert answer["processed"]
+    assert answer["content_changed"] is False, "the next run would clear the new request again"
+
+
+@pytest.mark.asyncio
+async def test_an_unchanged_answer_read_again_keeps_what_staff_did() -> None:
+    """reconcile_request_lifecycle has a moved camper's unchanged answers read again."""
+    store = _Store()
+    store.request("old", "socialize_with", age_preference_target="younger", staff_touched=True, status="declined")
+    store.answer("socialize_with", OLDER)
+
+    await _nightly(store)
+
+    assert list(store.requests()) == ["old"]
+    assert store.requests()["old"]["age_preference_target"] == "younger"
+
+
+@pytest.mark.asyncio
+async def test_only_the_changed_answers_requests_go() -> None:
+    """The friend named before goes, in any session. Another answer's request stays, and so does one staff made by hand,
+    here merged into the old one."""
+    store = _Store()
+    friend = {"requestee_id": TARIQ_CASTELLANOS, "request_type": "bunk_with"}
+    store.request("old friend", "bunk_request_form", **friend)
+    store.request("old friend, other session", "bunk_request_form", session_id=OTHER_SESSION, **friend)
+    store.request("holds a hand-made one", "bunk_request_form", **{**friend, "requestee_id": 1003})
+    store.requests()["holds a hand-made one"]["source_fields"] = ["bunk_request_form", "manual"]
+    store.request("from the notes", "bunking_notes", **friend)
+    store.answer("bunk_request_form", "Wants to bunk with Quiana Voss", changed=True)
+    store.answer("bunking_notes", "Do not change")
+
+    done = {"success": True, "statistics": {}}
+    with patch.object(RequestOrchestrator, "_execute_pipeline", AsyncMock(return_value=done)):
+        with patch(f"{MODULE}.check_ai_model", AsyncMock(return_value=None)):
+            await _nightly(store)
+
+    assert list(store.requests()) == ["holds a hand-made one", "from the notes"]
+
+
+@pytest.mark.asyncio
+async def test_a_dry_run_clears_nothing() -> None:
+    store = _Store()
+    store.request("old", "socialize_with", age_preference_target="older")
+    store.answer("socialize_with", YOUNGER, changed=True)
+
+    await _nightly(store, dry_run=True)
+
+    assert store.preferences() == ["older"]
+    assert store.stored_answer("socialize_with")["content_changed"] is True
+
+
+@pytest.mark.asyncio
+async def test_an_answer_whose_old_request_could_not_be_removed_is_tried_again() -> None:
+    """The new request would be refused as already there, and marking the answer read would leave the old one for good."""
+    store = _Store()
+    store.request("old", "socialize_with", age_preference_target="older")
+    store.answer("socialize_with", YOUNGER, changed=True)
+    store.undeletable.add("bunk_requests")
+
+    await _nightly(store)
+
+    answer = store.stored_answer("socialize_with")
+    assert not answer["processed"]
+    assert answer["content_changed"] is True
+
+
+async def _while_running(store: _Store, meanwhile: Any) -> dict[str, Any]:
+    """A nightly run during which ``meanwhile`` happens, after the answers were read."""
+    pipeline = RequestOrchestrator._execute_pipeline
+
+    async def slow(self: RequestOrchestrator, **kwargs: Any) -> dict[str, Any]:
+        meanwhile()
+        return await pipeline(self, **kwargs)
+
+    with patch.object(RequestOrchestrator, "_execute_pipeline", slow):
+        return await _nightly(store)
+
+
+@pytest.mark.asyncio
+async def test_an_answer_that_changed_during_the_run_is_read_by_the_next_one() -> None:
+    store = _Store()
+    store.answer("socialize_with", OLDER)
+
+    await _while_running(store, lambda: store.answer("socialize_with", YOUNGER, changed=True))
+
+    answer = store.stored_answer("socialize_with")
+    assert not answer["processed"], "only the old text was read"
+    assert answer["content_changed"] is True
+
+    await _nightly(store)
+    assert store.preferences() == ["younger"]
+    assert store.stored_answer("socialize_with")["processed"]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_deleted_during_the_run_is_no_error(caplog: pytest.LogCaptureFixture) -> None:
+    store = _Store()
+    store.answer("socialize_with", OLDER)
+
+    result = await _while_running(store, lambda: store.tables["original_bunk_requests"].clear())
+
+    assert result["success"] is True
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
