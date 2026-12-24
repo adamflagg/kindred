@@ -178,9 +178,13 @@ func (s *Scheduler) runDailySync() {
 	}
 
 	// Run full daily sync
-	if err := s.orchestrator.RunDailySync(ctx); err != nil {
+	switch err := s.orchestrator.RunDailySync(ctx); {
+	case errors.Is(err, context.Canceled):
+		// A staff member pressed Cancel: nothing went wrong. RunDailySync logged what never ran.
+		slog.Info("Daily sync canceled")
+	case err != nil:
 		slog.Error("Daily sync failed", "error", err)
-	} else {
+	default:
 		slog.Info("Daily sync completed successfully")
 	}
 	processQueuedSyncs(s.orchestrator) // a staff press during the run was queued
@@ -212,15 +216,19 @@ const (
 func (s *Scheduler) runCustomValuesSync() {
 	// Sunday 04:00 lands inside the nightly's N-1 pass; the nightly has priority at the
 	// CampMinder rate limit, so this pass starts when it ends (or after the bound). The wait is
-	// bounded by its own max, and the pass's hour starts after it: a ctx that the wait had
-	// spent would end runSyncAndWait's waits early and start the jobs side by side.
+	// bounded by its own max, and the pass's own limit starts after it: a ctx that the wait had
+	// spent would leave no time for the second job.
 	if err := s.orchestrator.waitWhile(context.Background(), "custom values", "the nightly",
 		customValuesWaitForNightlyMax, customValuesWaitForNightlyPoll,
 		func() bool { return s.orchestrator.dailySyncRunning }); err != nil {
 		slog.Error("Custom values sync abandoned while waiting for the nightly", "error", err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Minute)
+	// The pass sets no running flag, so it holds a queue slot: without one the staff queue could
+	// start between its two jobs.
+	releaseSlot := s.orchestrator.holdRunSlot()
+	defer releaseSlot()
+	ctx, cancel := context.WithTimeout(context.Background(), customValuesSyncTimeout)
 	defer cancel()
 
 	// The orchestrator's own RunCustomValuesSync is not used here (it runs the jobs in
@@ -232,15 +240,16 @@ func (s *Scheduler) runCustomValuesSync() {
 	slog.Info("Custom values sync starting (sequential)", "services", jobs)
 
 	for _, job := range jobs {
-		// Use runSyncAndWait to ensure each sync completes before starting the next.
+		// Use runJobToEnd to ensure each sync completes before starting the next.
 		// This prevents concurrent API calls that would double rate limiter pressure.
-		if err := s.orchestrator.runSyncAndWait(ctx, job, batch); err != nil {
+		if err := s.orchestrator.runJobToEnd(ctx, job, batch, nil); err != nil {
 			slog.Error("Custom values sync failed", "job", job, "error", err)
 		} else {
 			slog.Info("Custom values sync completed", "job", job)
 		}
 	}
 	slog.Info("Custom values sync sequence completed")
+	releaseSlot()
 	processQueuedSyncs(s.orchestrator) // a staff press during the run was queued
 }
 
