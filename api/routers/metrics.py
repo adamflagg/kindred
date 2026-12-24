@@ -6,6 +6,7 @@ retention rates, and historical trends.
 """
 
 import os
+from collections.abc import Coroutine
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -24,6 +25,7 @@ from api.services.geo_service import clear_person_id_cache
 from api.services.historical_service import HistoricalService
 from api.services.lodging_cache_warm import schedule_lodging_warm, sync_invalidates_lodging_cache
 from api.services.metrics_repository import METRICS_READ_TABLES, MetricsRepository
+from api.services.metrics_sql_connection import run_in_metrics_thread
 from api.services.metrics_sql_repository import MetricsSQLRepository
 from api.services.overview_pairs_service import overview_pairs
 from api.services.registration_service import RegistrationService
@@ -83,6 +85,17 @@ def _create_repository() -> Any:
     return MetricsRepository(pb)
 
 
+async def compute_off_loop[T](repository: Any, work: Coroutine[Any, Any, T]) -> T:
+    """Await `work`, a computation that reads through `repository`, without blocking the event loop.
+
+    The SQL repository's reads block, so its computations run on a metrics thread. The PocketBase one already sends
+    each read to a thread and awaits it here. A route calls this between its cache `get` and `set`, never around them.
+    """
+    if isinstance(repository, MetricsSQLRepository):
+        return await run_in_metrics_thread(work)
+    return await work
+
+
 # ============================================================================
 # Retention Endpoint
 # ============================================================================
@@ -139,15 +152,18 @@ async def get_retention_metrics(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = RetentionService(repository)
-    result = await service.calculate_retention(
-        base_year=base_year,
-        compare_year=compare_year,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        duration=duration,
-        include_teen_pipeline=include_teen_pipeline,
-        same_point_of=same_point_of,
-        today=camp_today,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_retention(
+            base_year=base_year,
+            compare_year=compare_year,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            duration=duration,
+            include_teen_pipeline=include_teen_pipeline,
+            same_point_of=same_point_of,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("retention", result, **cache_params)
     return result
@@ -249,17 +265,20 @@ async def get_registration_metrics(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = RegistrationService(repository)
-    result = await service.calculate_registration(
-        year,
-        type_filter,
-        status_filter,
-        session_cm_id,
-        duration=duration,
-        same_point_of=same_point_of,
-        today=camp_today,
-        all_year=same_point_all_year,
-        all_parts=all_parts,
-        picked_in=picked_in,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_registration(
+            year,
+            type_filter,
+            status_filter,
+            session_cm_id,
+            duration=duration,
+            same_point_of=same_point_of,
+            today=camp_today,
+            all_year=same_point_all_year,
+            all_parts=all_parts,
+            picked_in=picked_in,
+        ),
     )
     metrics_cache.set("registration", result, **cache_params)
     return result
@@ -309,11 +328,14 @@ async def get_historical_trends(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = HistoricalService(repository)
-    result = await service.calculate_historical_trends(
-        years=year_list,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        duration=duration,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_historical_trends(
+            years=year_list,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            duration=duration,
+        ),
     )
     metrics_cache.set("historical", result, **cache_params)
     return result
@@ -376,15 +398,18 @@ async def get_retention_trends(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = RetentionTrendsService(repository)
-    result = await service.calculate_retention_trends(
-        current_year=current_year,
-        num_years=num_years,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        duration=duration,
-        include_teen_pipeline=include_teen_pipeline,
-        same_point=True,
-        today=camp_today,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_retention_trends(
+            current_year=current_year,
+            num_years=num_years,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            duration=duration,
+            include_teen_pipeline=include_teen_pipeline,
+            same_point=True,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("retention_trends", result, **cache_params)
     return result
@@ -442,13 +467,16 @@ async def get_waitlist_metrics(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = WaitlistService(repository)
-    result = await service.calculate_waitlist(
-        year=year,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        duration=duration,
-        same_point_of=same_point_of,
-        today=camp_today,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_waitlist(
+            year=year,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            duration=duration,
+            same_point_of=same_point_of,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("waitlist", result, **cache_params)
     return result
@@ -516,14 +544,17 @@ async def get_cancellation_metrics(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = CancellationService(repository)
-    result = await service.calculate_cancellations(
-        year=year,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        duration=duration,
-        same_point_of=same_point_of,
-        picked_in=picked_in,
-        today=camp_today,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_cancellations(
+            year=year,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            duration=duration,
+            same_point_of=same_point_of,
+            picked_in=picked_in,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("cancellations", result, **cache_params)
     return result
@@ -595,17 +626,20 @@ async def get_drilldown_attendees(
     repository = _create_repository()
     service = DrilldownService(repository)
 
-    return await service.get_attendees_for_breakdown(
-        year=year,
-        breakdown_type=breakdown_type,
-        breakdown_value=breakdown_value,
-        session_cm_id=session_cm_id,
-        session_types=session_types_list,
-        status_filter=status_list,
-        compare_year=compare_year,
-        duration=duration,
-        include_teen_pipeline=include_teen_pipeline,
-        all_parts=all_parts,
+    return await compute_off_loop(
+        repository,
+        service.get_attendees_for_breakdown(
+            year=year,
+            breakdown_type=breakdown_type,
+            breakdown_value=breakdown_value,
+            session_cm_id=session_cm_id,
+            session_types=session_types_list,
+            status_filter=status_list,
+            compare_year=compare_year,
+            duration=duration,
+            include_teen_pipeline=include_teen_pipeline,
+            all_parts=all_parts,
+        ),
     )
 
 
@@ -657,16 +691,19 @@ async def get_velocity(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = VelocityService(repository)
-    result = await service.get_velocity(
-        year=year,
-        session_cm_id=session_cm_id,
-        compare_years=compare_year_list,
-        session_types=type_filter,
-        split_by_gender=split_by_gender,
-        metric=metric,
-        today=camp_today,
-        duration=duration,
-        gender_basis=gender_basis,
+    result = await compute_off_loop(
+        repository,
+        service.get_velocity(
+            year=year,
+            session_cm_id=session_cm_id,
+            compare_years=compare_year_list,
+            session_types=type_filter,
+            split_by_gender=split_by_gender,
+            metric=metric,
+            today=camp_today,
+            duration=duration,
+            gender_basis=gender_basis,
+        ),
     )
     metrics_cache.set("velocity", result, **cache_params)
     return result
@@ -685,7 +722,7 @@ async def get_forecast_week_options(
     """Return week options from Week 0 (priority reg) through today."""
     repository = _create_repository()
     service = ForecastService(repository)
-    return await service.get_week_options(year)
+    return await compute_off_loop(repository, service.get_week_options(year))
 
 
 @router.get("/forecast", response_model=ForecastResponse)
@@ -725,14 +762,17 @@ async def get_forecast(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = ForecastService(repository)
-    result = await service.calculate_forecast(
-        year=year,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        day_offset=day_offset,
-        opening=opening,
-        duration=duration,
-        today=camp_today,
+    result = await compute_off_loop(
+        repository,
+        service.calculate_forecast(
+            year=year,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            day_offset=day_offset,
+            opening=opening,
+            duration=duration,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("forecast", result, **cache_params)
     return result
@@ -767,13 +807,17 @@ async def get_today_sessions(
     cached: TodaySessionsResponse | None = metrics_cache.get("today_sessions", **cache_params)
     if cached is not None:
         return cached
-    service = TodayService(_create_repository())
-    result = await service.session_fill(
-        year,
-        parse_summer_session_types(session_types),
-        session_cm_id=session_cm_id,
-        duration=duration,
-        today=camp_today,
+    repository = _create_repository()
+    service = TodayService(repository)
+    result = await compute_off_loop(
+        repository,
+        service.session_fill(
+            year,
+            parse_summer_session_types(session_types),
+            session_cm_id=session_cm_id,
+            duration=duration,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("today_sessions", result, **cache_params)
     return result
@@ -792,7 +836,8 @@ async def get_session_pairs(
     cached: OverviewPairsResponse | None = metrics_cache.get("session_pairs", **cache_params)
     if cached is not None:
         return cached
-    result = await overview_pairs(_create_repository(), year, compare_year, today=camp_today)
+    repository = _create_repository()
+    result = await compute_off_loop(repository, overview_pairs(repository, year, compare_year, today=camp_today))
     metrics_cache.set("session_pairs", result, **cache_params)
     return result
 
@@ -819,13 +864,17 @@ async def get_today_recent(
     cached: RecentSignupsResponse | None = metrics_cache.get("today_recent", **cache_params)
     if cached is not None:
         return cached
-    service = TodayService(_create_repository())
-    result = await service.recent_signups(
-        year,
-        parse_summer_session_types(session_types),
-        session_cm_id=session_cm_id,
-        duration=duration,
-        today=camp_today,
+    repository = _create_repository()
+    service = TodayService(repository)
+    result = await compute_off_loop(
+        repository,
+        service.recent_signups(
+            year,
+            parse_summer_session_types(session_types),
+            session_cm_id=session_cm_id,
+            duration=duration,
+            today=camp_today,
+        ),
     )
     metrics_cache.set("today_recent", result, **cache_params)
     return result
@@ -859,7 +908,10 @@ async def get_day1(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = Day1Service(repository)
-    result = await service.get_day1(year, session_types=type_filter, session_cm_id=session_cm_id, duration=duration)
+    result = await compute_off_loop(
+        repository,
+        service.get_day1(year, session_types=type_filter, session_cm_id=session_cm_id, duration=duration),
+    )
 
     metrics_cache.set("day1", result, **cache_params)
     return result
@@ -999,7 +1051,12 @@ async def get_session_lineages(
     cached: SessionLineagesResponse | None = metrics_cache.get("session_lineages")
     if cached is not None:
         return cached
-    result = SessionLineagesResponse(entries=lineage_entries(await load_session_lineages(_create_repository())))
+    repository = _create_repository()
+
+    async def read_map() -> SessionLineagesResponse:
+        return SessionLineagesResponse(entries=lineage_entries(await load_session_lineages(repository)))
+
+    result = await compute_off_loop(repository, read_map())
     metrics_cache.set("session_lineages", result)
     return result
 
