@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../kit/toast'
-import { graphCacheService } from '../../services/GraphCacheService'
 import { solverService } from '../../services/solver'
 import { queryKeys } from '../../utils/queryKeys'
 import { useSolverOperations } from './useSolverOperations'
@@ -19,6 +18,7 @@ const UNCONFIRMED =
 const BOARD_KEYS = [
   ['campers', '1000001'],
   ['bunks', '1000001'],
+  queryKeys.bunkSocialGraph(7, 1000001, 2026, 'scn-1'),
   queryKeys.satisfactionPrefix(),
   queryKeys.postCheckPrefix(),
 ]
@@ -75,7 +75,6 @@ beforeEach(() => {
   for (const queryKey of BOARD_KEYS) client.setQueryData(queryKey, [])
   answer = () => Promise.resolve(saved())
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  vi.spyOn(graphCacheService, 'invalidate')
   vi.spyOn(solverService, 'runSolver').mockResolvedValue({
     id: 'run-1',
     status: 'completed',
@@ -106,7 +105,6 @@ describe.each([
       errorMessage: NOBODY_MOVED,
     })
     expect(staleKeys()).toEqual(BOARD_KEYS)
-    expect(graphCacheService.invalidate).toHaveBeenCalledWith(1000001)
     expect(result.current.isApplyingResults).toBe(false)
   })
 
@@ -128,7 +126,6 @@ describe.each([
   it('succeeds and refreshes the board when everyone was saved', async () => {
     expect(await run(solver({ autoApplyEnabled }))).toMatchObject({ success: true })
     expect(staleKeys()).toEqual(BOARD_KEYS)
-    expect(graphCacheService.invalidate).toHaveBeenCalledWith(1000001)
     expect(toast.error).not.toHaveBeenCalled()
   })
 
@@ -172,5 +169,17 @@ describe('a delayed save: the run has already reported, so only a toast is left'
   it('says nothing when everyone was saved', async () => {
     await runDelayed()
     expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+describe("clearing the scenario from the board's own button", () => {
+  it('refreshes the board after a failure too, because part of the clear may have landed', async () => {
+    answer = () => Promise.resolve(json(500, { detail: 'Internal error' }))
+    const result = solver()
+    await act(() => result.current.handleClearAssignments())
+
+    expect(toast.error).toHaveBeenCalledWith('Failed to clear assignments')
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(staleKeys()).toEqual(BOARD_KEYS)
   })
 })

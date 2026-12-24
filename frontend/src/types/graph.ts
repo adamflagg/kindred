@@ -1,7 +1,7 @@
 /**
  * Types for social network graph data
  *
- * These shapes are fetched once and cached in `GraphCacheService`, then read by
+ * These shapes are fetched once and cached in React Query, then read by
  * multiple subscribers (graph components, the layout worker, the bubble
  * renderer). `readonly` makes the shared-cache contract explicit at the type
  * level: a stray in-place mutation (`.push`/`.sort`/field reassignment) on the
@@ -72,7 +72,7 @@ export interface GraphData {
   readonly edges: readonly GraphEdge[]
   readonly metrics: GraphMetrics
   // Session-level only. The bunk-graph endpoint (BunkGraphResponse) does not
-  // emit this field, and the same GraphCacheService stores both shapes.
+  // emit this field, and one type covers both shapes.
   readonly communities?: Readonly<Record<number, readonly number[]>>
   readonly warnings?: readonly string[]
   readonly layout_positions?: Readonly<Record<number, readonly [number, number]>>

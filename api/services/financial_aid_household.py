@@ -234,7 +234,8 @@ class RequestSpec:
     # The request's own answers (an adult aid form response); None prices it from its household application.
     own: OwnAnswers | None = None
     # A form answer's, from 2027: the sessions CampMinder cancelled (32) or withdrew (256) the subject's registration in
-    # (the camper's; a Family Camp request's, the household's) and no one of them is enrolled in. With no enrolled
+    # (the camper's; a Family Camp request's, the household's) and no one of them is enrolled in, an Adult Reg one
+    # counted as its weekend (counted_enrollments). With no enrolled
     # candidate left, a request already on one keeps it (owner 2026-12-09, intake plan's _session_choice).
     cancelled_session_ids: frozenset[int] = frozenset()
     # An adult aid form request's (financial_aid_google_form): `decided` once it has a decision, and `gives_way` while
@@ -336,8 +337,9 @@ def build_request_specs(
     def sessions_of(match: Any, statuses: frozenset[int]) -> frozenset[int]:
         return frozenset(a.session_cm_id for a in attendees if match(a) and a.status_id in statuses)
 
-    def cancelled_of(match: Any, enrolled: frozenset[int]) -> frozenset[int]:
-        return frozenset(a.session_cm_id for a in cancelled if match(a)) - enrolled
+    def cancelled_of(match: Any, program_key: str, enrolled: frozenset[int]) -> frozenset[int]:
+        gone = frozenset(a.session_cm_id for a in cancelled if match(a))
+        return counted_enrollments(program_key, sessions, gone) - enrolled
 
     live = [a for a in additions if a.live and a.household_cm_id == household_cm_id]
 
@@ -370,7 +372,9 @@ def build_request_specs(
                     enrolled,
                     tuple(_ask_flags(ask)),
                     session_named_by(text, program_key, sessions),
-                    cancelled_session_ids=cancelled_of(lambda a, p=row.person_cm_id: a.person_cm_id == p, enrolled),
+                    cancelled_session_ids=cancelled_of(
+                        lambda a, p=row.person_cm_id: a.person_cm_id == p, program_key, enrolled
+                    ),
                 )
             )
         if row.fc_program.strip():
@@ -423,7 +427,9 @@ def build_request_specs(
                 household_enrolled,
                 tuple(flags),
                 session_named_by(text, PROGRAM_FAMILY_CAMP, sessions),
-                cancelled_session_ids=cancelled_of(lambda a: a.household_cm_id == household_cm_id, household_enrolled),
+                cancelled_session_ids=cancelled_of(
+                    lambda a: a.household_cm_id == household_cm_id, PROGRAM_FAMILY_CAMP, household_enrolled
+                ),
             )
         )
     specs.extend(addition_request_spec(a, sessions, attendees) for a in sorted(live, key=lambda a: a.request_key))

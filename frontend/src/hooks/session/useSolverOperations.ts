@@ -20,7 +20,6 @@ import {
   type ParentNbwYieldRaw,
 } from '../../services/solver'
 import { moveFailureMessage } from '../../services/batchMove'
-import { graphCacheService } from '../../services/GraphCacheService'
 import type { SkippedCamper } from '../../types/api-generated'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
@@ -148,10 +147,6 @@ export function useSolverOperations({
       }
 
       // After a failure too: a refusal can mean the board was out of date, and an unconfirmed save may have landed.
-      const sessionCmId = parseInt(selectedSession, 10)
-      if (!isNaN(sessionCmId)) {
-        graphCacheService.invalidate(sessionCmId)
-      }
       // Issue #1040 / #1041 — graph borders + satisfaction must refresh after re-assign.
       invalidateAssignmentDerivedQueries(queryClient)
       await Promise.all([
@@ -258,20 +253,7 @@ export function useSolverOperations({
   const handleClearAssignments = useCallback(async () => {
     if (!currentScenario) return
 
-    try {
-      const result = await solverService.clearScenarioAssignments(
-        currentScenario.id,
-        currentYear,
-        fetchWithAuth
-      )
-
-      // Invalidate graph cache for the session
-      const sessionCmId = parseInt(selectedSession, 10)
-      if (!isNaN(sessionCmId)) {
-        graphCacheService.invalidate(sessionCmId)
-      }
-
-      // Invalidate queries to refresh the UI
+    const refreshBoard = async () => {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['campers', selectedSession],
@@ -282,6 +264,13 @@ export function useSolverOperations({
       ])
       // Issue #1040 / #1041 — graph borders + satisfaction must refresh after clear.
       invalidateAssignmentDerivedQueries(queryClient)
+    }
+
+    try {
+      // After a failure too: rows go one at a time, so part of the clear may have landed.
+      const result = await solverService
+        .clearScenarioAssignments(currentScenario.id, currentYear, fetchWithAuth)
+        .finally(refreshBoard)
 
       const message = result.message || 'Assignments cleared successfully'
       toast.success(message)

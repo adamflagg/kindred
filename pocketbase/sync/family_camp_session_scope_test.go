@@ -385,6 +385,22 @@ func TestHandleRefreshFamilyCampRejectsNonFamilySession(t *testing.T) {
 			t.Errorf("session=%d (a real family weekend) got %d, want %d: %s",
 				familyWeekend, rec.Code, http.StatusOK, rec.Body.String())
 		}
+
+		// The handler answers while its jobs run on. They stop at the first weekend-scoped one, which has no
+		// CampMinder client here and panics: wait for that, or it logs its ERROR into whichever test runs next
+		// (TestADevCheckoutWithSheetsOnNeitherRegistersNorQueuesTheExport reads every log line).
+		o := scheduler.GetOrchestrator()
+		stopped := func() bool {
+			o.mu.RLock()
+			defer o.mu.RUnlock()
+			return o.lastCompletedStatus["person_custom_values_family_camp"] != nil
+		}
+		for deadline := time.Now().Add(10 * time.Second); !stopped(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("the refresh never reached its weekend-scoped job")
+			}
+		}
+		o.runs.Wait()
 	})
 }
 

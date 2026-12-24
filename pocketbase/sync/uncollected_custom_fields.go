@@ -14,6 +14,20 @@ package sync
 // financial aid intake reads it.
 var uncollectedFieldCMIDs = map[int]bool{
 	165529: true, // "Family Camp-Race" (owner, 2026-08-30)
+
+	// Twelve old staff fields, each a position and what it paid that summer (owner, 2026-12-23).
+	34183: true, // "2001 History"
+	34184: true, // "2002 History"
+	34141: true, // "2003 History"
+	34142: true, // "2004 History"
+	34143: true, // "2005 History"
+	34144: true, // "2006 History"
+	34145: true, // "2007 History"
+	34146: true, // "2008 History"
+	34147: true, // "2009 History"
+	34148: true, // "2010 History"
+	34149: true, // "2011 History"
+	34150: true, // "2012 History"
 }
 
 // uncollectedDefIDs returns the custom_field_defs ids behind uncollectedFieldCMIDs, from a value
