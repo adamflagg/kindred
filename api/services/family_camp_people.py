@@ -32,7 +32,8 @@ from bunking.financial_aid.headcount import is_infant, months_old
 _GROWN_UP_MONTHS: Final = 21 * 12
 
 _WORDS: Final = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
-_NUMBER: Final = re.compile(rf"\b(\d{{1,2}}|{'|'.join(_WORDS)})\b", re.IGNORECASE)
+# Not a weekend's own number ("for Family Camp 5")
+_NUMBER: Final = re.compile(rf"(?<!camp )(?<!fc )\b(\d{{1,2}}|{'|'.join(_WORDS)})\b", re.IGNORECASE)
 _MOST_ADULTS: Final = 12  # a larger number is an age or a date
 
 
@@ -116,8 +117,8 @@ def weekend_people(
     """The people on one weekend. ``enrolled``: on the weekend itself. ``alone``: by its Adult Reg. ``began``: everyone who
     ever began an Adult Reg for it.
 
-    ``already_in`` are households whose adults have a place, for counting who waits: a sibling on the waitlist brings no
-    adult to it.
+    ``already_in`` are households with someone on the weekend, for counting who waits: a sibling on the waitlist brings no
+    adult to it, and an adult waits only by their own sign-up.
     """
 
     def grown_up(person: int) -> bool:
@@ -137,9 +138,10 @@ def weekend_people(
     adults = without_adults = 0
     coming = {families.household(person) for person in enrolled}
     for household in coming | own_place.keys():
-        if household in already_in:
-            continue
         themselves = len(own_place.get(household, ()))
+        if household in already_in:
+            adults += themselves
+            continue
         said = 0
         if household in coming:
             given = families.given.get(household)

@@ -46,6 +46,8 @@ class TestTheAdultsAFamilyGives:
             ("0", 0),
             ("", None),
             ("Not sure yet", None),
+            ("Both of us, for Family Camp 5", None),  # the weekend's number
+            ("Family Camp 5: 2 adults, FC 7: 1", 2),
             ("None from our family", None),  # not the "one" inside it
             ("quiana.voss12@example.com", None),  # an email typed in the wrong box
             ("4155550123", None),  # and a phone number
@@ -109,6 +111,10 @@ class TestAWeekendsPeople:
         assert count({VOSS_1, VOSS_PARENT}).adults == 1
         assert count({VOSS_1, VOSS_PARENT}).without_adults == 0
 
+    def test_an_adult_on_the_weekend_itself_filled_in_its_form_so_their_familys_number_counts(self) -> None:
+        """Unlike an Adult Reg, which asks for no number."""
+        assert count({QUESADA}, given={QUESADA_HOME: 2}).adults == 2
+
     def test_an_18_year_old_a_family_enrolls_is_one_of_its_children(self) -> None:
         people = count({VOSS_1}, given={VOSS_HOME: 2}, born={VOSS_1: date(2009, 1, 1)})
 
@@ -143,3 +149,6 @@ class TestWaiting:
         people = count({VOSS_2, LOMAX}, given={VOSS_HOME: 2, LOMAX_HOME: 1}, already_in={VOSS_HOME})
 
         assert (people.children, people.adults) == (2, 1)
+
+    def test_one_who_waits_by_their_own_sign_up_is(self) -> None:
+        assert count(set(), {QUESADA}, already_in={QUESADA_HOME}).adults == 1

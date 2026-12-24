@@ -110,6 +110,9 @@ class Seasons:
     goals: Mapping[int | str, int] = field(default_factory=dict)
     prices: Mapping[int, int] = field(default_factory=dict)
     rates: Mapping[int, FamilyRate] = field(default_factory=dict)
+    sent_in: Mapping[int, dict[tuple[int, int], str]] = field(default_factory=dict)
+    retired: Iterable[int] = ()
+    """Sessions CampMinder stopped returning. As in production, only the lineage read says so."""
     broken: int | None = None
     """A season whose records can't be read."""
 
@@ -147,7 +150,11 @@ class Seasons:
         async def answers(year: int) -> dict[int, str]:
             return self.answers.get(year, {})
 
+        async def sent_in(year: int) -> dict[tuple[int, int], str]:
+            return self.sent_in.get(year, {})
+
         repo.fetch_sessions.side_effect = fetch_sessions
+        repo.fetch_sent_in_times.side_effect = sent_in
         repo.fetch_attendees.side_effect = live
         repo.fetch_attendees_with_dates.side_effect = dated
         repo.fetch_persons.side_effect = persons
@@ -161,6 +168,9 @@ class Seasons:
         repo.fetch_session_prices.return_value = {k: Decimal(v) for k, v in self.prices.items()}
         repo.fetch_family_rates.return_value = dict(self.rates)
         wire_session_lineages(repo, dict(self.sessions), self.lineages)
+        for session in repo.fetch_lineage_sessions.return_value:
+            if session.cm_id in self.retired:
+                session.retired_at = "2026-11-01 06:00:00.000Z"
         return repo
 
     async def programs(self, **kwargs: Any) -> ForecastProgramsResponse:
@@ -258,6 +268,12 @@ class TestTheTwoSections:
 
         assert [r.name for r in page.weekend.rows] == ["Family Camp 2"]
 
+    async def test_nor_has_an_empty_one_campminder_no_longer_returns(self) -> None:
+        sessions = {2027: _sessions(2027, FAMILY_1, FAMILY_2, FAMILY_7)}
+        page = await Seasons({2027: [app(1, FC2, "2026-11-03")]}, sessions=sessions, retired=(FC1, FC2)).programs()
+
+        assert [r.name for r in page.weekend.rows] == ["Family Camp 2", "Family Camp 7"]
+
     async def test_an_adult_reg_with_no_weekend_keeps_a_row_so_nobody_is_lost(self) -> None:
         page = await Seasons(
             {2027: [app(1, ALONE_1, "2026-11-03")]}, sessions={2027: _sessions(2027, FAMILY_2, ADULT_REG)}
@@ -280,6 +296,19 @@ class TestTheTwoSections:
 
         weekend = row(page.weekend, "Family Camp 1: Memorial Day")
         assert (weekend.enrolled, weekend.waitlisted) == (3, 4)  # a brother alone, and a child with two adults
+
+    async def test_an_adult_whose_partner_has_a_place_still_waits_for_their_own(self) -> None:
+        """No child of theirs is on the weekend, so no family's number holds them. A parent's is held by theirs."""
+        couple = [app(1, ALONE_1, "2026-11-03"), app(2, ALONE_1, "2026-11-10", status=WAITLISTED)]
+        family = [app(3, FC1, "2026-11-03"), app(4, ALONE_1, "2026-11-10", status=WAITLISTED)]
+        page = await Seasons(
+            {2027: [*couple, *family]},
+            homes={1: 10, 2: 10, 3: 30, 4: 30},
+            answers={2027: {3: "2"}},
+        ).programs()
+
+        weekend = row(page.weekend, "Family Camp 1: Memorial Day")
+        assert (weekend.enrolled, weekend.waitlisted) == (4, 1)
 
 
 @pytest.mark.asyncio
@@ -352,6 +381,16 @@ class TestLastYear:
         page = await Seasons({2027: [app(1, RETREAT, "2026-11-20", status=INCOMPLETE)]}).programs()
 
         assert row(page.weekend, "Teen Winter Retreat").opened_on is None
+
+    async def test_a_form_started_earlier_opens_it_the_day_it_was_sent_in(self) -> None:
+        """An application counts on the day it was sent in (owner, 2026-12-23). The sync was running, so it saw both."""
+        started, summers = app(1, RETREAT, "2026-11-19"), app(2, CAMP_SESSION, "2026-11-03")
+        started.created, summers.created = "2026-11-19 20:00:00.000Z", "2026-10-20 20:00:00.000Z"
+        page = await Seasons(
+            {2027: [started, summers]}, sent_in={2027: {(1, RETREAT): "2026-11-21 20:00:00.000Z"}}
+        ).programs()
+
+        assert row(page.weekend, "Teen Winter Retreat").opened_on == "2026-11-21"
 
     async def test_until_someone_applies_both_years_read_summers_registration_day(self) -> None:
         """Nobody has applied yet this year, so there is no opening to count from. Last year's early start still shows,
@@ -505,6 +544,17 @@ class TestGoalsAndRevenue:
 
         assert [r.actual_revenue for r in page.weekend.rows[:2]] == [None, 500]
 
+    async def test_an_adult_reg_with_no_weekend_has_its_own_fee(self) -> None:
+        page = await Seasons(
+            {2027: [app(1, ALONE_1, "2026-11-03")]},
+            sessions={2027: _sessions(2027, ADULT_REG)},
+            goals={ALONE_1: 3},
+            prices={ALONE_1: 500},
+        ).programs()
+
+        [alone] = page.weekend.rows
+        assert (alone.price, alone.budget_revenue, alone.actual_revenue) == (500, 1500, 500)
+
     async def test_classes_at_two_prices_are_each_priced_at_their_own(self) -> None:
         """And one with no price entered leaves the revenue blank only once someone is in it."""
         apps = [app(1, HEBREW_1, "2026-11-03"), app(2, HEBREW_1, "2026-11-03"), app(3, HEBREW_2, "2026-11-03")]
@@ -565,6 +615,19 @@ class TestAllPrograms:
         assert everyone.two_year_prior_count == 80
         assert (everyone.budget_revenue, everyone.actual_revenue, everyone.goal_revenue) == (4000, 1980, 1980)
         assert (page.weekend.total.enrolled, page.bay_area.total.enrolled) == (1, 1)
+
+    async def test_a_budget_whose_revenue_is_unknown_is_never_compared(self) -> None:
+        """An infant with no infant fee: the weekends' revenue is unknown, not 0 against their whole budget."""
+        page = await Seasons(
+            {2027: [app(1, FC1, "2026-11-03")]},
+            born={1: date(2026, 1, 1)},
+            goals={FC1: 10},
+            rates={FC1: FamilyRate(Decimal(500), None)},
+        ).programs(summer=summer(budget_revenue=2000.0, actual_revenue=980.0))
+
+        everyone = page.all_programs
+        assert (everyone.budget_revenue, everyone.goal_revenue) == (7000, None)
+        assert (everyone.revenue_delta, everyone.revenue_pct) == (None, None)
 
     async def test_no_comparison_when_summers_cannot_be_shown(self) -> None:
         """With no registration dates the summer figures still carry a number, which no page may show."""

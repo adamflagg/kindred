@@ -35,6 +35,7 @@ from api.services.camp_calendar import REGISTRATION_TIERS, get_camp_today
 from api.services.day_enrolled import by_day_enrolled, enrolled_on
 from api.services.family_camp_people import SeasonFamilies, WeekendPeople, families_of, weekend_people
 from api.services.forecast_service import ReadDay, read_day
+from api.services.metrics_repository import FamilyRate
 from api.services.reconstruction import parse_date_only, people_once
 from api.services.same_point import read_same_day_point, registration_anchor
 from api.services.season_pairing import as_int
@@ -43,10 +44,10 @@ from api.utils.retired import is_retired
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand, lineage_row_map
 from bunking.camp_time import pacific_day
 from bunking.logging_config import get_logger
-from bunking.session_lineage import TARGET_ROLES, SessionLineages
+from bunking.session_lineage import SCOPE_TYPES, TARGET_ROLES, SessionLineages
 
 if TYPE_CHECKING:
-    from api.services.metrics_repository import FamilyRate, MetricsRepository
+    from api.services.metrics_repository import MetricsRepository
 
 logger = get_logger(__name__)
 
@@ -186,7 +187,10 @@ class _Season:
         homes = {self.families.household(person) for person in inside}
         if program.kind == "family_adult":
             return self._people(program, set(), waits(program.sessions) - inside, homes).total
-        return self._people(program, waits(program.sessions) - inside, waits(program.alone) - inside, homes).total
+        # An adult whose family is on the weekend is in its number, whatever became of a sign-up of their own
+        with_family = {self.families.household(person) for person in enrolled}
+        own = {p for p in waits(program.alone) - inside if self.families.household(p) not in with_family}
+        return self._people(program, waits(program.sessions) - inside, own, homes).total
 
     def genders(self, program: _Program, day: ReadDay) -> tuple[int | None, int | None]:
         """(boys, girls) among the enrolled, each once per group; (None, None) when no one has a gender on file."""
@@ -320,8 +324,13 @@ def _shell(program: _Program, season: _Season, lineages: SessionLineages | None)
     """A session made in advance or by mistake, or one CampMinder no longer returns: no row while nobody is in it."""
 
     def empty(sid: int) -> bool:
-        lineage = lineages.lineage_of(season.year, sid) if lineages else None
-        return is_retired(season.sessions[sid]) or (lineage is not None and lineage.role not in TARGET_ROLES)
+        if is_retired(season.sessions[sid]):
+            return True
+        if lineages is None or season.sessions[sid].session_type not in SCOPE_TYPES:
+            return False
+        # None: CampMinder no longer returns it. The SQL read of a season's sessions doesn't say so; the lineages' does
+        lineage = lineages.lineage_of(season.year, sid)
+        return lineage is None or lineage.role not in TARGET_ROLES
 
     return all(map(empty, program.sessions))
 
@@ -410,6 +419,7 @@ class ForecastProgramsService:
         live = anchor is not None and synced_live(raw, anchor)
         records = [r for r in raw if session_of(r) in sessions]
         form_times = {} if live or not records else await repo.fetch_application_times(year)
+        sent_in = await repo.fetch_sent_in_times(year) if live and records else {}
         applicants: dict[int, set[int]] = {}
         first: dict[int, date] = {}
         for record in records:
@@ -418,7 +428,11 @@ class ForecastProgramsService:
             if not is_applicant(record):
                 continue
             day = applied_on(
-                record, live=live, form_times=form_times.get(person, []), first_charge=charges.get((person, sid))
+                record,
+                live=live,
+                form_times=form_times.get(person, []),
+                first_charge=charges.get((person, sid)),
+                sent_in=sent_in.get((person, sid)),
             )
             if day is not None:
                 first[sid] = min(first.get(sid, day), day)
@@ -507,6 +521,8 @@ class ForecastProgramsService:
             row.enrolled, row.children, row.adults = people.total, people.children, people.adults
             row.infants, row.families_without_adults = people.infants, people.without_adults
             rate = rates.get(program.sessions[0])
+            if program.kind == "family_adult":  # with no weekend to take a fee from, it keeps its own
+                rate = FamilyRate(prices.get(program.sessions[0]), None)
             standard, infant = (rate.standard, rate.infant) if rate else (None, None)
             row.price = float(standard) if standard is not None else None
             row.infant_price = float(infant) if infant is not None else None
@@ -691,6 +707,7 @@ def _everyone(summer: ForecastResponse, sections: Sequence[tuple[ProgramForecast
         prior(1, top.two_year_prior_count, "two_year_prior_count"),
     )
     enrolled = top.enrolled + sum(t.enrolled for t in totals)
+    budgeted = [(top.budget_revenue, top.actual_revenue), *((t.budget_revenue, t.goal_revenue) for t in totals)]
     everyone = ProgramForecast(
         name="All programs",
         program_type="total",
@@ -703,6 +720,6 @@ def _everyone(summer: ForecastResponse, sections: Sequence[tuple[ProgramForecast
         two_year_prior_count=older,
         budget_revenue=_known([top.budget_revenue, *(t.budget_revenue for t in totals)]),
         actual_revenue=_known([top.actual_revenue, *(t.actual_revenue for t in totals)]),
-        goal_revenue=_known([top.actual_revenue, *(t.goal_revenue for t in totals)]),
+        goal_revenue=_whole(revenue for budget, revenue in budgeted if budget is not None),
     )
     return _derived(everyone, everyone.goal_enrolled, everyone.goal_revenue)
