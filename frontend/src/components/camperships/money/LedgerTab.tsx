@@ -237,7 +237,6 @@ export function LedgerTab({ view }: { view: AidView }) {
   // the same row (the table's own toolbar, once the table is drawn).
   const heading = (
     <>
-      {/* A button, not an h3: bare headings are styled outside the cascade layers (tokens.ts). */}
       <button
         type="button"
         className={BUTTON_LOOK.labelFold}

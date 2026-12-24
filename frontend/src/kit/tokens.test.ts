@@ -293,9 +293,9 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
 })
 
 describe('KIT_HERO_TITLE (audit K2)', () => {
-  it('is DM Sans like every other title: the important modifier beats the unlayered heading rule (#2954)', () => {
-    expect(cs.KIT_HERO_TITLE).toContain('!font-sans')
-    expect(cs.KIT_HERO_TITLE.split(' ')).not.toContain('font-sans')
+  it('is DM Sans like every other title: at 16px it says so itself, no important modifier needed (#2954)', () => {
+    expect(cs.KIT_HERO_TITLE.split(' ')).toContain('font-sans')
+    expect(cs.KIT_HERO_TITLE).not.toContain('!')
   })
 })
 

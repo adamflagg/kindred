@@ -891,11 +891,11 @@ export default function ScenarioComparisonPage() {
         right={
           <>
             {/* View mode toggle — Changes Table first (default), then Split View (#1703) */}
-            <div className={PAGE_TAB_BAR['on-band-well']}>
+            <div className={PAGE_TAB_BAR['on-band']}>
               {VIEW_MODE_TABS.map(({ mode, icon: Icon, label }) => (
                 <PageTab
                   key={mode}
-                  look="on-band-icon"
+                  look="on-band"
                   active={viewMode === mode}
                   onClick={() => setViewMode(mode)}
                   icon={Icon}

@@ -340,7 +340,7 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ],
   [
     'reportTitleFold',
-    'font-bold !font-sans !text-[13.5px] !leading-normal !tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
+    'font-bold font-sans text-[13.5px] leading-normal tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
   ],
   ['labelLink', 'text-left hover:underline'],
   [

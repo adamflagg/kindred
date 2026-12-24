@@ -1,0 +1,134 @@
+import postcss, { type AtRule, type Declaration, type Rule } from 'postcss'
+import { describe, expect, it } from 'vitest'
+
+import { KIT_FORM_SECTION } from '../kit/captionLooks'
+import { KIT_CARD_HEADING, KIT_HERO_TITLE } from '../kit/tokens'
+
+/**
+ * Headings of 14px and under are set like the words around them; larger ones keep the serif
+ * (owner, 2026-12-23, #2954). jsdom has no cascade layers, so this reads the two sheets themselves.
+ */
+const SHEETS = import.meta.glob<string>(['../index.css', './fonts.css'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+const sheet = (path: string) => {
+  const text = SHEETS[path]
+  if (!text) throw new Error(`no ${path}`)
+  return postcss.parse(text)
+}
+const SOURCES = import.meta.glob<string>(
+  ['../**/*.tsx', '!../**/*.test.tsx', '!../kit/{registry,capture,gallery}/**'],
+  { query: '?raw', import: 'default', eager: true }
+)
+
+const layerOf = (rule: Rule): string | null => {
+  for (let up = rule.parent; up; up = up.parent as Rule['parent'])
+    if (up.type === 'atrule' && (up as AtRule).name === 'layer') return (up as AtRule).params
+  return null
+}
+const headingRules = (path: string): Rule[] => {
+  const out: Rule[] = []
+  sheet(path).walkRules(/(^|[\s,(])h[1-6]\b/, (r) => void out.push(r))
+  return out
+}
+const decl = (rule: Rule, prop: string) =>
+  rule.nodes.find((n): n is Declaration => n.type === 'decl' && n.prop === prop)?.value
+
+const smallRule = () =>
+  headingRules('../index.css').find((r) => decl(r, 'font-family') === 'inherit')
+const isSmall = (tag: string, className: string) => {
+  const el = document.createElement(tag)
+  el.className = className
+  const rule = smallRule()
+  return rule !== undefined && el.matches(rule.selector)
+}
+
+/** The size a class list sets at every width, in px; null when it leaves the heading's own size. */
+const REM: Readonly<Record<string, number>> = {
+  xs: 12,
+  sm: 14,
+  base: 16,
+  lg: 18,
+  xl: 20,
+  '2xl': 24,
+  '3xl': 30,
+}
+const sizeOf = (className: string): number | null => {
+  for (const c of className.split(/\s+/)) {
+    const named = /^text-(xs|sm|base|lg|xl|2xl|3xl)$/.exec(c)?.[1]
+    if (named !== undefined) return REM[named] ?? null
+    const px = /^text-\[([\d.]+)(px|rem|em)\]$/.exec(c)
+    if (px) return Number(px[1]) * (px[2] === 'px' ? 1 : 16)
+  }
+  return null
+}
+
+describe('heading styles', () => {
+  it('every heading rule sits in the base layer, so a class on the heading wins', () => {
+    const outside = ['../index.css', './fonts.css'].flatMap((path) =>
+      headingRules(path)
+        .filter((r) => layerOf(r) !== 'base')
+        .map((r) => `${path}: ${r.selector.replace(/\s+/g, ' ')}`)
+    )
+    expect(outside).toEqual([])
+  })
+
+  it.each(['text-sm', 'text-xs', 'text-[14px]', 'text-[13.5px]', 'text-[12.5px]', 'text-[11px]'])(
+    '%s takes the type of the words around it',
+    (size) => {
+      for (const tag of ['h1', 'h2', 'h3'])
+        expect(isSmall(tag, `mb-2 ${size} font-semibold`), tag).toBe(true)
+    }
+  )
+
+  it('sets the family, spacing and letterforms, not only the family', () => {
+    const rule = smallRule()
+    expect(rule).toBeDefined()
+    for (const prop of ['font-family', 'letter-spacing', 'font-feature-settings'])
+      expect(decl(rule!, prop), prop).toBe('inherit')
+  })
+
+  it.each([
+    '',
+    'text-base',
+    'text-lg',
+    'text-xl',
+    'text-[16px]',
+    'text-[14.5px]',
+    'text-stone-900',
+  ])('"%s" keeps the serif', (size) => {
+    expect(smallRule()).toBeDefined()
+    for (const tag of ['h1', 'h2', 'h3']) expect(isSmall(tag, size), tag).toBe(false)
+  })
+
+  it('a title that grows past 14px on a desktop asks for the serif by name and keeps it', () => {
+    expect(smallRule()).toBeDefined()
+    expect(isSmall('h3', 'font-display text-sm font-bold sm:text-base')).toBe(false)
+  })
+
+  it('every heading written in the app falls on the side its size says', () => {
+    const wrong: string[] = []
+    let small = 0
+    for (const [path, text] of Object.entries(SOURCES))
+      for (const [, tag = '', className = ''] of text.matchAll(
+        /<(h[1-3])\b[^>]*?className="([^"]*)"/g
+      )) {
+        const size = sizeOf(className)
+        const grows = /(^|\s)(sm|md|lg):text-(base|lg|xl|\dxl)/.test(className)
+        const want = size !== null && size <= 14 && !grows
+        if (want) small += 1
+        if (isSmall(tag, className) !== want) wrong.push(`${path}: ${className}`)
+      }
+    expect(wrong).toEqual([])
+    expect(small).toBeGreaterThan(20)
+  })
+
+  it("the kit's small headings need no important modifier, and its larger sans title says so itself", () => {
+    expect(isSmall('h2', KIT_CARD_HEADING)).toBe(true)
+    expect(isSmall('h3', KIT_FORM_SECTION)).toBe(true)
+    for (const look of [KIT_CARD_HEADING, KIT_HERO_TITLE]) expect(look).not.toContain('!')
+    expect(KIT_HERO_TITLE.split(' ')).toContain('font-sans')
+  })
+})

@@ -102,7 +102,7 @@ export function QueueSection({
 }) {
   return (
     <div className="mt-3.5">
-      <h4 className="text-bark-600 dark:text-bark-300 flex items-center gap-1.5 !font-sans !text-[12.5px] !leading-[18px] !font-bold !tracking-[inherit]">
+      <h4 className="text-bark-600 dark:text-bark-300 flex items-center gap-1.5 font-sans text-[12.5px] leading-[18px] font-bold tracking-[inherit]">
         <Icon className="h-3.5 w-3.5 flex-none" />
         {title}
       </h4>

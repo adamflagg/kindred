@@ -46,7 +46,12 @@ const CALL_SITES: CallSite[] = [
   {
     file: 'pages/ScenarioComparisonPage.tsx',
     uses: ['PageTab', 'PAGE_TAB_BAR', 'SwitchButton'],
-    gone: ['bg-white/10 p-1', "'bg-muted/50 text-muted-foreground hover:bg-muted'"],
+    gone: [
+      'bg-white/10 p-1',
+      'on-band-well',
+      'on-band-icon',
+      "'bg-muted/50 text-muted-foreground hover:bg-muted'",
+    ],
   },
   {
     file: 'components/session/AreaFilterBar.tsx',

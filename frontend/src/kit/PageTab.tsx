@@ -7,10 +7,11 @@ import { KIT_TAB_ACTIVE, KIT_TAB_IDLE, KIT_TABBAR } from './tokens'
 /**
  * A page tab: a tab is a place, a route or a panel of the page. `pill` is the standard tab,
  * and `sub`, small in the grey well, is a row of tabs under it (owner, 2026-12-22).
+ * `on-band` is the one white tab on the green band, for a page where vertical space matters, and `fold` is a
+ * household card's tab that folds its panel shut (owner, 2026-12-23).
  * The others are captured (C1) exactly as their call sites drew them and are not design choices yet (C2 merges them).
  */
-export type PageTabLook =
-  'pill' | 'sub' | 'on-band' | 'on-band-icon' | 'fold' | 'jump' | 'tint-strip' | 'tint-side'
+export type PageTabLook = 'pill' | 'sub' | 'on-band' | 'fold' | 'jump' | 'tint-strip' | 'tint-side'
 
 interface DataAttrs {
   [key: `data-${string}`]: string | boolean | undefined
@@ -55,10 +56,8 @@ const SUB =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200'
 const ON_BAND =
   'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors'
-const ON_BAND_ICON =
-  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all'
 const FOLD =
-  'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-bold text-foreground cursor-pointer'
+  'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border border-transparent px-2.5 py-[5px] text-[13.5px] font-semibold text-foreground cursor-pointer'
 const JUMP =
   'inline-flex h-5 items-center gap-1 rounded-md px-2 text-xs leading-4 whitespace-nowrap no-underline'
 const TINT_STRIP =
@@ -77,13 +76,9 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
     on: `${ON_BAND} bg-white text-forest-800 shadow-sm`,
     off: `${ON_BAND} text-forest-200 hover:bg-white/10`,
   },
-  'on-band-icon': {
-    on: `${ON_BAND_ICON} text-forest-800 bg-white`,
-    off: `${ON_BAND_ICON} text-white/70 hover:bg-white/10 hover:text-white`,
-  },
   fold: {
-    on: `${FOLD} bg-forest-100 border-forest-700/25 dark:bg-forest-900/40 dark:border-forest-300/30`,
-    off: `${FOLD} border-transparent hover:bg-muted/50`,
+    on: `${FOLD} bg-forest-100 dark:bg-forest-900/40`,
+    off: `${FOLD} hover:bg-muted/50`,
   },
   jump: {
     on: `${JUMP} bg-primary text-primary-foreground font-semibold`,
@@ -104,7 +99,6 @@ const ICON_SIZE: Partial<Record<PageTabLook, string>> = {
   pill: 'h-4 w-4',
   sub: 'h-3.5 w-3.5',
   'on-band': 'h-4 w-4',
-  'on-band-icon': 'h-4 w-4',
   'tint-strip': 'h-4 w-4',
   'tint-side': 'h-5 w-5',
 }
@@ -115,7 +109,6 @@ export type PageTabBarLook =
   | 'sub-rule'
   | 'sub-well'
   | 'on-band'
-  | 'on-band-well'
   | 'fold'
   | 'jump-bar'
   | 'jump'
@@ -131,7 +124,6 @@ export const PAGE_TAB_BAR: Readonly<Record<PageTabBarLook, string>> = {
   'sub-well':
     'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit flex-wrap items-center gap-1 rounded-xl border p-1',
   'on-band': 'flex flex-wrap gap-1',
-  'on-band-well': 'flex items-center gap-2 rounded-xl bg-white/10 p-1',
   fold: '-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1',
   'jump-bar':
     'bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]',
@@ -213,14 +205,6 @@ function Inner({
       <>
         {icon}
         <span>{children}</span>
-      </>
-    )
-  }
-  if (look === 'on-band-icon') {
-    return (
-      <>
-        {icon}
-        <span className="hidden sm:inline">{children}</span>
       </>
     )
   }

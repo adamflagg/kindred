@@ -97,10 +97,7 @@ body {
   font-optical-sizing: auto;
 }
 
-/* Display headings use Fraunces */
-h1,
-h2,
-h3,
+/* Bare headings are styled in index.css, inside its base layer, so a class on a heading wins (#2954). */
 .font-display,
 .title-decorated {
   font-family: 'Fraunces', 'Fraunces-fallback', Georgia, serif;
@@ -162,22 +159,6 @@ h3,
   opacity: 0.2;
 }
 
-/* Letter spacing adjustments for headers */
-h1,
-h2 {
-  letter-spacing: -0.025em;
-}
-
-h3,
-h4 {
-  letter-spacing: -0.015em;
-}
-
-h5,
-h6 {
-  letter-spacing: -0.01em;
-}
-
 /* Numeric styling for data displays */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -193,43 +174,12 @@ h6 {
   letter-spacing: 0.05em;
 }
 
-/* Responsive typography adjustments */
-@media (max-width: 768px) {
-  h1 {
-    font-size: 2.25rem;
-    line-height: 1.15;
-  }
-
-  h2 {
-    font-size: 1.875rem;
-    line-height: 1.2;
-  }
-
-  h3 {
-    font-size: 1.5rem;
-    line-height: 1.25;
-  }
-}
-
 /* The post-check surface (modal + popout) renders desktop-style content. In a
-   narrow popout window it falls below the app's mobile breakpoints, so the
-   global mobile heading scale (<=768px) and touch-target button min-heights
-   (<=640px) would make its header/footer taller than the in-app modal. Pin
-   those back for this surface only — higher specificity than the bare h2/h3/
-   button rules above, and a no-op in the desktop modal where these media
-   queries never fire. Mobile support for this surface is not a goal. */
-@media (max-width: 768px) {
-  .postcheck-surface h2 {
-    font-size: 1.125rem; /* text-lg */
-    line-height: 1.25; /* leading-tight */
-  }
-
-  .postcheck-surface h3 {
-    font-size: 0.875rem; /* text-sm */
-    line-height: 1.25rem;
-  }
-}
-
+   narrow popout window it falls below the app's mobile breakpoint, so the
+   touch-target button min-heights (<=640px) would make its header/footer
+   taller than the in-app modal. Pin those back for this surface only, a no-op
+   in the desktop modal where this media query never fires. Mobile support for
+   this surface is not a goal. */
 @media (max-width: 640px) {
   .postcheck-surface button {
     min-height: 0;
@@ -240,12 +190,6 @@ h6 {
 /* Print typography */
 @media print {
   body {
-    font-family: Georgia, 'Times New Roman', serif;
-  }
-
-  h1,
-  h2,
-  h3 {
     font-family: Georgia, 'Times New Roman', serif;
   }
 }

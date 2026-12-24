@@ -21,7 +21,6 @@ const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
   pill: 'rule-row',
   sub: 'sub-well',
   'on-band': 'on-band',
-  'on-band-icon': 'on-band-well',
   fold: 'fold',
   jump: 'jump',
   'tint-strip': 'tint-strip',
@@ -29,14 +28,7 @@ const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
 }
 
 const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band', 'tint-strip']
-const WITH_ICON: readonly PageTabLook[] = [
-  'pill',
-  'sub',
-  'on-band',
-  'on-band-icon',
-  'tint-strip',
-  'tint-side',
-]
+const WITH_ICON: readonly PageTabLook[] = ['pill', 'sub', 'on-band', 'tint-strip', 'tint-side']
 
 /** Three tabs, the second on, in the bar its call sites use. */
 function tabs(look: PageTabLook): ReactNode {
@@ -79,8 +71,15 @@ function look(
   }
 }
 
-/** The bars of the two settled rows (C2). */
-const SETTLED_BARS: readonly PageTabBarLook[] = ['row', 'rule-row', 'sub-rule', 'sub-well']
+/** The bars of the settled rows (C2). */
+const SETTLED_BARS: readonly PageTabBarLook[] = [
+  'row',
+  'rule-row',
+  'sub-rule',
+  'sub-well',
+  'on-band',
+  'fold',
+]
 
 function bar(key: PageTabBarLook, origin: string[], nearest: string[], note: string): KitEntry {
   return {
@@ -106,6 +105,7 @@ function bar(key: PageTabBarLook, origin: string[], nearest: string[], note: str
 function part(
   key: keyof typeof PAGE_TAB_PART,
   slug: string,
+  status: KitEntry['status'],
   origin: string[],
   nearest: string[],
   note: string
@@ -115,7 +115,7 @@ function part(
     family: 'page-tabs',
     export: 'PAGE_TAB_PART',
     variant: key,
-    status: 'provisional',
+    status,
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -154,24 +154,17 @@ export const entries: KitEntry[] = [
   ),
   look(
     'on-band',
-    'provisional',
-    ['components/Users.tsx'],
-    ['page-tabs.on-band-icon'],
-    'white on a forest band, count at 500'
-  ),
-  look(
-    'on-band-icon',
-    'provisional',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['page-tabs.on-band'],
-    'label hidden below sm'
+    'final',
+    ['components/Users.tsx', 'pages/ScenarioComparisonPage.tsx'],
+    ['page-tabs.pill'],
+    'one white tab on the green band, for a page where vertical space matters (owner, 2026-12-23)'
   ),
   look(
     'fold',
-    'provisional',
+    'final',
     ['components/camperships/household/HouseholdTabs.tsx'],
     ['page-tabs.tint-side'],
-    'toggles closed; draws its own caret; 13.5px bold'
+    'toggles closed; draws its own caret; 13.5px at 600 (owner, 2026-12-23)'
   ),
   look(
     'jump',
@@ -231,15 +224,9 @@ export const entries: KitEntry[] = [
   ),
   bar(
     'on-band',
-    ['components/Users.tsx'],
-    ['page-tabs.bar-on-band-well'],
+    ['components/Users.tsx', 'pages/ScenarioComparisonPage.tsx'],
+    ['page-tabs.bar-row'],
     'row of tabs on the forest band'
-  ),
-  bar(
-    'on-band-well',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['page-tabs.bar-on-band'],
-    'translucent white well on the forest band'
   ),
   bar(
     'fold',
@@ -274,6 +261,7 @@ export const entries: KitEntry[] = [
   part(
     'foldMeta',
     'fold-meta',
+    'final',
     ['components/camperships/household/HouseholdTabs.tsx'],
     ['page-tabs.part-fold-meta-pills'],
     'meta text beside a fold tab label'
@@ -281,6 +269,7 @@ export const entries: KitEntry[] = [
   part(
     'foldMetaPills',
     'fold-meta-pills',
+    'final',
     ['components/camperships/household/HouseholdTabs.tsx'],
     ['page-tabs.part-fold-meta'],
     'small pill spans inside a fold tab'
@@ -288,6 +277,7 @@ export const entries: KitEntry[] = [
   part(
     'jumpLabel',
     'jump-label',
+    'provisional',
     ['components/camperships/season/rules/ChapterBar.tsx'],
     ['page-tabs.part-fold-meta'],
     'group label before a jump strip'
