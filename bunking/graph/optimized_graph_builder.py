@@ -88,7 +88,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             pid = getattr(a, "person_id", None)
             if pid is not None:
                 person_cm_ids.append(pid)
-        persons_map = self._batch_fetch_persons(person_cm_ids)
+        persons_map = self._batch_fetch_persons(person_cm_ids, year)
 
         # Get all bunk requests for these people
         requests = self._batch_fetch_requests(person_cm_ids, session_cm_id, year)
@@ -148,7 +148,10 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         # requests _not_ with A, the asymmetry shows as two distinct curves.
         # Collapsing would force a double-headed arrow on a single line that
         # can't represent that asymmetry.
-        edge_data = []
+        #
+        # Several requests one way (a family's wish and a staff keep-apart, or the
+        # form and a note asking the same) share that one edge, in `request_rows`.
+        rows_by_edge: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
 
         # Process all requests (using requestee_id field for target person)
         for person_id, person_requests in requests_by_person.items():
@@ -182,11 +185,13 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
                     confidence=round(request.confidence_score, 2) if request.confidence_score else None,
                 )
 
-                edge_data.append((person_id, requestee, edge_attrs))
+                rows_by_edge[person_id, requestee].append(edge_attrs)
 
         # Batch add all edges at once
-        self.graph.add_edges_from(edge_data)
-        logger.debug(f"Added {len(edge_data)} edges to graph")
+        self.graph.add_edges_from(
+            (source, target, {**rows[-1], "request_rows": rows}) for (source, target), rows in rows_by_edge.items()
+        )
+        logger.debug(f"Added {len(rows_by_edge)} edges to graph")
 
         # Calculate metrics
         self._calculate_node_metrics()
@@ -237,8 +242,8 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             bunk_by_person[person_cm_id] = bunk_data.cm_id if bunk_data and hasattr(bunk_data, "cm_id") else None
         return bunk_by_person
 
-    def _batch_fetch_persons(self, person_cm_ids: list[int]) -> dict[int, Any]:
-        """Fetch all persons in batches for efficiency."""
+    def _batch_fetch_persons(self, person_cm_ids: list[int], year: int) -> dict[int, Any]:
+        """The ``year`` row of each person, in batches. Persons has a row per season, each with that season's grade."""
         persons_map = {}
 
         # PocketBase has a limit on filter size, so batch the requests
@@ -248,7 +253,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
 
             try:
                 persons = self.pb.collection(PERSONS).get_full_list(
-                    batch=PB_PAGE_SIZE, query_params={"filter": filter_str}
+                    batch=PB_PAGE_SIZE, query_params={"filter": f"({filter_str}) && year = {year}"}
                 )
                 for person in persons:
                     cm_id = getattr(person, "cm_id", None)
