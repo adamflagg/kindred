@@ -128,6 +128,30 @@ describe('BunkRequestProvider read shape', () => {
     expect(hasRequests?.(1000002)).toBe(false)
   })
 
+  it('reports a failed read, instead of "nobody has requests"', async () => {
+    mockAuth.user = { id: '1' }
+    mockAuth.isLoading = false
+    fetchSpy.mockResolvedValueOnce(new Response('{"campers":{}}'))
+    getFullListSpy.mockRejectedValueOnce(new Error('read timed out'))
+
+    let context: BunkRequestContextValue | undefined
+    function Probe() {
+      context = useBunkRequestContext()
+      return null
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <BunkRequestProvider sessionCmId={5}>
+          <Probe />
+        </BunkRequestProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => expect(context?.isLoading).toBe(false))
+    expect(context?.error?.message).toBe('read timed out')
+  })
+
   it('types its rows as the fielded shape, so tsc rejects a reader of a dropped column', () => {
     expectTypeOf<BunkRequestContextValue['allRequests']>().toEqualTypeOf<BoardBunkRequest[]>()
     expectTypeOf<ReturnType<BunkRequestContextValue['getRequestsForCamper']>>().toEqualTypeOf<

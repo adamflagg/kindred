@@ -60,6 +60,8 @@ interface BunkingStatusPanelProps {
   enrolledCampers?: Camper[]
   sessionShortName: string
   allBunkRequests: EnhancedBunkRequest[]
+  /** The requests could not be read: say so, never "none on file". */
+  requestsFailed?: boolean
   agePreferenceRequests: EnhancedBunkRequest[]
   /**
    * Lookup function returning {satisfied, detail} for a given request id.
@@ -81,6 +83,7 @@ export function BunkingStatusPanel({
   enrolledCampers,
   sessionShortName,
   allBunkRequests,
+  requestsFailed = false,
   agePreferenceRequests,
   getRequestSatisfaction,
   camperSatisfaction,
@@ -368,7 +371,11 @@ export function BunkingStatusPanel({
           </div>
         ) : (
           <div className="py-4 text-center">
-            <StateLine tone="mutedSm">No bunk requests on file</StateLine>
+            {requestsFailed ? (
+              <StateLine tone="red500Sm">Couldn't load bunk requests</StateLine>
+            ) : (
+              <StateLine tone="mutedSm">No bunk requests on file</StateLine>
+            )}
           </div>
         )}
       </div>
