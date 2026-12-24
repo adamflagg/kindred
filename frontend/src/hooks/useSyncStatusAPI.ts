@@ -350,11 +350,12 @@ export function useSyncStatusAPI(
       // The one read that goes on asking after the app's retry rule (utils/queryRetry.ts) gives up. It carries the
       // season, and every page waits for the season, so a page opened while the server restarts would otherwise stay
       // empty until a reload. Any other read fails inside a page that has its own error and Try again.
-      // - Only until the first answer, and never after a refusal.
+      // - Only until the first answer, and never after a refusal. `null` (a 401) is no answer either: the server can go
+      //   away just after a sign-in.
       // - Every other failure counts. An outer proxy can answer 404 while a container is down.
       // - A poll, not `retry`: useCsvPipelineStatus fills this same cache entry with retries off, and its failure would
       //   end the asking.
-      if (data === undefined && year === undefined) {
+      if (!data && year === undefined) {
         const { error } = query.state
         return error && !isRefusal(error) ? SEASON_AGAIN_MS : false
       }

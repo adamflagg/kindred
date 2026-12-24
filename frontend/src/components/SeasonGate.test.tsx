@@ -2,6 +2,7 @@
  * Every page waits for the season, and the server that knows it is away for a few seconds in each deploy. These run the
  * real provider, the real season read and the app's own retry rule; only the wire is made up.
  */
+import { useEffect } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -23,26 +24,28 @@ const answer = { _configured_year: 2027 }
 const refuse = (status: number) => Object.assign(new Error('sync status'), { status })
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 
+const pageDrawnAfresh = vi.fn()
+
 /** What a page without a season says: a zero that is not the answer. */
 function Page() {
   const year = useYear()
+  useEffect(() => void pageDrawnAfresh(), [])
   return <p>{year === 0 ? '0 family & adult weekends' : `The ${year} season`}</p>
 }
 
 let client: QueryClient
-function open() {
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <CurrentYearProvider>
-          <SeasonGate>
-            <Page />
-          </SeasonGate>
-        </CurrentYearProvider>
-      </MemoryRouter>
-    </QueryClientProvider>
-  )
-}
+const tree = () => (
+  <QueryClientProvider client={client}>
+    <MemoryRouter>
+      <CurrentYearProvider>
+        <SeasonGate>
+          <Page />
+        </SeasonGate>
+      </CurrentYearProvider>
+    </MemoryRouter>
+  </QueryClientProvider>
+)
+const open = () => render(tree())
 const failed = () => screen.queryByText(/Failed to load season data/)
 const tryAgain = () => screen.getByRole('button', { name: 'Try again' })
 
@@ -57,6 +60,7 @@ function awayFor(seconds: number) {
 beforeEach(() => {
   vi.useFakeTimers()
   send.mockReset()
+  pageDrawnAfresh.mockClear()
   client = new QueryClient({
     defaultOptions: { queries: { retry: retryRead, retryDelay: 1000, staleTime: 30 * 60 * 1000 } },
   })
@@ -142,6 +146,55 @@ describe('SeasonGate', () => {
       expect(failed()).toBeNull()
       await pass(500)
     }
+    expect(screen.getByText('The 2027 season')).toBeInTheDocument()
+  })
+
+  describe('a request that hangs: no answer and no failure either', () => {
+    const hang = () => new Promise(() => undefined)
+
+    it('Try again sends a new one', async () => {
+      send.mockImplementationOnce(hang)
+      open()
+      await pass(8000)
+      send.mockResolvedValue(answer)
+      fireEvent.click(tryAgain())
+      await pass(0)
+      expect(screen.getByText('The 2027 season')).toBeInTheDocument()
+    })
+
+    it('is given up on, and the page fills in by itself', async () => {
+      send.mockImplementationOnce(hang).mockImplementationOnce(hang).mockResolvedValue(answer)
+      open()
+      await pass(15_000)
+      expect(failed()).toHaveTextContent(/keeps asking/)
+      await pass(10_000)
+      expect(screen.getByText('The 2027 season')).toBeInTheDocument()
+    })
+  })
+
+  it('keeps an open page when Refresh Cache empties the cache and the server is away', async () => {
+    send.mockResolvedValue(answer)
+    const view = open()
+    await pass(0)
+    client.clear()
+    awayFor(12)
+    view.rerender(tree())
+    await pass(14_000)
+    expect(screen.getByText('The 2027 season')).toBeInTheDocument()
+    expect(pageDrawnAfresh).toHaveBeenCalledTimes(1) // so nothing typed or opened on it is lost
+    expect(send.mock.calls.length).toBeGreaterThan(3) // it was away, and was asked again
+    expect(send.mock.calls.length).toBeLessThan(14)
+  })
+
+  it('comes good when the server goes away just after a sign-in', async () => {
+    send.mockRejectedValue(refuse(401)) // not signed in yet
+    open()
+    await pass(0)
+    awayFor(8)
+    void client.invalidateQueries({ queryKey: queryKeys.syncStatus() }) // what the sign-in does
+    await pass(7000)
+    expect(failed()).toHaveTextContent(/isn't answering/)
+    await pass(5000)
     expect(screen.getByText('The 2027 season')).toBeInTheDocument()
   })
 })
