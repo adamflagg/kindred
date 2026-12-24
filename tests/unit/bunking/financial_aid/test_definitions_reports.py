@@ -26,14 +26,15 @@ def test_the_three_finance_report_surfaces_have_their_notes_in_order() -> None:
         "as_reported",
         "round1_phases",
         "committee_appeals",
-        # The prices table's own seven, after the page's first six (approved mock 2026-12-23, kindred#3668).
+    )
+    # The prices table's own (approved mock 2026-12-23, kindred#3668), folded under the page's six: at most six show.
+    assert SURFACES["reports-prices"] == (
         "prices_per_day",
         "prices_fees",
         "prices_aid",
         "prices_cover",
         "prices_who",
         "prices_waitlist",
-        "prices_reading",
     )
 
 
@@ -46,9 +47,6 @@ def test_the_prices_notes_say_what_each_figure_counts_and_never_that_a_price_was
     assert "blank until its Round 1 is posted" in BY_KEY["prices_cover"].text
     assert "each camper once" in BY_KEY["prices_who"].text
     assert "as CampMinder holds it now" in BY_KEY["prices_waitlist"].text
-    assert BY_KEY["prices_reading"].text == (
-        "Reading it: the seasons show what moved together. They can't show that a price changed who came."
-    )
 
 
 def test_awarded_is_posted_on_live_requests_the_camps_own_aid_unlike_developments_grants_awards() -> None:

@@ -32,6 +32,7 @@ let fetchSpy: MockInstance<typeof fetch>
 let committee = COMMITTEE
 let committeeFor = null as ((url: string) => Response) | null
 let pricesFor: () => Response
+let notesFor: (surface: string) => unknown[]
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const committeeCalls = () =>
   fetchSpy.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/committee'))
@@ -41,12 +42,13 @@ beforeEach(() => {
   committee = COMMITTEE
   committeeFor = null
   pricesFor = () => json(PRICES)
+  notesFor = () => []
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation((url) =>
       Promise.resolve(
         String(url).includes('/definitions')
-          ? json({ surface: 'reports-committee', notes: [] })
+          ? json({ surface: 'any', notes: notesFor(String(url)) })
           : String(url).includes('/prices')
             ? pricesFor()
             : (committeeFor?.(String(url)) ?? json(committee))
@@ -441,5 +443,49 @@ describe('YearOverYear: prices beside aid (kindred#3668; approved mock 2026-12-2
       json({ ...PRICES, rows: [{ ...first, fees: null, unpriced: ['Session 2'] }, ...rest] })
     renderView()
     expect(await screen.findByText(/^Blank for want of a price: 2025/)).toBeInTheDocument()
+  })
+
+  const twoSurfaces = (url: string) =>
+    url.includes('reports-prices')
+      ? [
+          {
+            n: 1,
+            key: 'prices_per_day',
+            term: 'Average a day',
+            text: 'Average a day: by the day.',
+          },
+          { n: 2, key: 'prices_fees', term: 'Fees', text: 'Fees: full prices.' },
+        ]
+      : [
+          { n: 1, key: 'finance_budget', term: 'Budget', text: 'Budget: the total.' },
+          { n: 2, key: 'committee_awarded', term: 'Awarded', text: 'Awarded: Posted.' },
+        ]
+
+  it("numbers its notes after the page's own, and folds them, so six at most show at once", async () => {
+    notesFor = twoSurfaces
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    await waitFor(() =>
+      expect(within(table).getByRole('columnheader', { name: /Average a day/ })).toHaveTextContent(
+        'Average a day3'
+      )
+    )
+    expect(within(table).getByRole('columnheader', { name: /^Fees\s?4?$/ })).toHaveTextContent(
+      'Fees4'
+    )
+    expect(screen.queryByText(/by the day\./)).toBeNull()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Notes on prices beside aid (3 to 4)' })
+    )
+    expect(screen.getAllByRole('listitem').at(-1)).toHaveTextContent('4. Fees: full prices.')
+  })
+
+  it('always says what the seasons cannot show, folded notes or not', async () => {
+    renderView()
+    expect(
+      await screen.findByText(
+        "The seasons show what moved together. They can't show that a price changed who came."
+      )
+    ).toBeInTheDocument()
   })
 })

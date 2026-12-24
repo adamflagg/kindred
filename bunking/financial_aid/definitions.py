@@ -513,13 +513,6 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         rulings=("kindred#3668",),
     ),
     Definition(
-        key="prices_reading",
-        term="Reading it",
-        text=("Reading it: the seasons show what moved together. They can't show that a price changed who came."),
-        spec="§9.7",
-        rulings=("kindred#3668",),
-    ),
-    Definition(
         key="appeals",
         term="Appeals",
         text=(
@@ -1075,13 +1068,15 @@ SURFACES: Final[Mapping[str, tuple[str, ...]]] = {
         "as_reported",
         "round1_phases",
         "committee_appeals",
+    ),
+    # Year over year's prices table, numbered on from the page's own six and folded under them.
+    "reports-prices": (
         "prices_per_day",
         "prices_fees",
         "prices_aid",
         "prices_cover",
         "prices_who",
         "prices_waitlist",
-        "prices_reading",
     ),
     "reports-development-zip": ("zip_who_counts", "zip_dollars", "zip_zip", "zip_families", "zip_geography"),
     "reports-funding-sources": ("source_facts",),

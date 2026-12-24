@@ -32,7 +32,7 @@ import {
   phaseRows,
   reconciliationWords,
 } from './committeeModel'
-import { PricesBesideAid } from './PricesBesideAid'
+import { PricesBesideAid, PricesNotes } from './PricesBesideAid'
 import { useReportParam } from './useReportParam'
 
 const PATH = '/aid/reports/year-over-year'
@@ -55,7 +55,7 @@ export function YearOverYear({ view }: { view: AidView }) {
   const throughRaw = params.get('through')
   const requestSet = useMemo(() => parseRequestSet(throughRaw), [throughRaw])
   const committee = useAidCommitteeReport(requestSet)
-  const { numberOf } = useAidDefinitions('reports-committee')
+  const { notes, numberOf } = useAidDefinitions('reports-committee')
   const setParam = useReportParam()
   const refusal =
     committee.error !== null && hasStatus(committee.error, 422) ? committee.error.message : null
@@ -229,8 +229,9 @@ export function YearOverYear({ view }: { view: AidView }) {
           )
         }}
       </QueryGuard>
-      <PricesBesideAid view={view} link={link} noteOf={numberOf} />
+      <PricesBesideAid view={view} link={link} notesBefore={notes.length} />
       <AidDefinitionNotes surface="reports-committee" />
+      <PricesNotes notesBefore={notes.length} />
     </div>
   )
 }

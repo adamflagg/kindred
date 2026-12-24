@@ -23,6 +23,10 @@ import type { NoteOf } from './statisticsModel'
 export const PRICES_DESCRIPTION =
   'summer programs · what camp costs, and how much of the fees aid covers'
 
+/** Always on screen under the table, so nobody reads the table without it. */
+export const PRICES_READING =
+  "The seasons show what moved together. They can't show that a price changed who came."
+
 export function pricesColumns(noteOf: NoteOf): ReportColumn[] {
   const price = 'Price'
   const money = 'Fees and aid'

@@ -92,9 +92,6 @@ async def test_a_season_with_no_approved_rules_follows_the_groups_the_developmen
         async def latest_approved(self, year: int, sections: Any = None) -> Any:
             return await super().latest_approved(year, sections) if year == YEAR - 1 else None
 
-        async def in_effect(self, year: int, *args: Any, **kwargs: Any) -> Any:
-            return await super().in_effect(year, *args, **kwargs) if year == YEAR - 1 else None
-
     from tests.unit.api.services.decisions_fakes import approved
     from tests.unit.api.services.financial_aid_fakes import intake_rules
 
