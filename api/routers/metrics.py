@@ -7,6 +7,7 @@ retention rates, and historical trends.
 
 import os
 from collections.abc import Coroutine
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -20,6 +21,7 @@ from api.services.day1_service import Day1Service
 from api.services.drilldown_service import DrilldownService
 from api.services.financial_aid_development_repository import DEVELOPMENT_HISTORY_TABLES
 from api.services.financial_aid_form_intake_cache import sync_changes_form_intake
+from api.services.forecast_programs import ForecastProgramsService
 from api.services.forecast_service import ForecastService
 from api.services.geo_service import clear_person_id_cache
 from api.services.historical_service import HistoricalService
@@ -37,7 +39,7 @@ from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
-from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
+from api.utils.session_metrics import DISPLAY_SESSION_TYPES, DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.social_graph_builder import SocialGraphBuilder
@@ -56,7 +58,7 @@ from ..dependencies import (
     pb,
 )
 from ..schemas.day1 import Day1Response
-from ..schemas.forecast import ForecastResponse, Opening, WeekOption
+from ..schemas.forecast import ForecastProgramsResponse, ForecastResponse, Opening, WeekOption
 from ..schemas.metrics import (
     CancellationMetricsResponse,
     DrilldownAttendee,
@@ -741,11 +743,56 @@ async def get_forecast(
 ) -> ForecastResponse:
     """Get registration forecast with budget goals and revenue projections."""
     check_duration_session_exclusive(duration, session_cm_id)
+    _check_one_day(day_offset, opening)
+    return await _forecast(
+        year, get_camp_today(), session_types, session_cm_id, day_offset=day_offset, opening=opening, duration=duration
+    )
+
+
+@router.get("/forecast/programs", response_model=ForecastProgramsResponse)
+async def get_forecast_programs(
+    year: int = Query(..., description="Year to forecast", ge=2000, le=2100),
+    day_offset: int | None = Query(None, ge=-1, description="As on /forecast"),
+    opening: Opening | None = Query(None, description="As on /forecast"),
+    user: AuthUser = Depends(get_current_user),
+) -> ForecastProgramsResponse:
+    """Forecast's Weekend and Bay Area sections (#3696). Nothing in them is in a summer number."""
+    _check_one_day(day_offset, opening)
+    camp_today = get_camp_today()
+    cache_params = {"year": year, "camp_today": camp_today, "day_offset": day_offset, "opening": opening}
+    cached: ForecastProgramsResponse | None = metrics_cache.get("forecast_programs", **cache_params)
+    if cached is not None:
+        return cached
+
+    # All of summer, as the page asks /forecast for it, so the two share one cache entry
+    summer = await _forecast(year, camp_today, ",".join(DISPLAY_SESSION_TYPES), day_offset=day_offset, opening=opening)
+    repository = _create_repository()
+    service = ForecastProgramsService(repository)
+    result = await compute_off_loop(
+        repository,
+        service.calculate_programs(year, summer=summer, day_offset=day_offset, opening=opening, today=camp_today),
+    )
+    metrics_cache.set("forecast_programs", result, **cache_params)
+    return result
+
+
+def _check_one_day(day_offset: int | None, opening: Opening | None) -> None:
     if opening is not None and day_offset is not None:
         raise HTTPException(status_code=422, detail="opening and day_offset are mutually exclusive")
 
+
+async def _forecast(
+    year: int,
+    camp_today: date,
+    session_types: str | None,
+    session_cm_id: int | None = None,
+    *,
+    day_offset: int | None,
+    opening: Opening | None,
+    duration: SessionLength | None = None,
+) -> ForecastResponse:
+    """The summer forecast, from the cache when it holds it."""
     # The camp day is in the key: the forecast's current point moves with it (see get_velocity).
-    camp_today = get_camp_today()
     cache_params = {
         "year": year,
         "camp_today": camp_today,

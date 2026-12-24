@@ -504,7 +504,11 @@ class TestAllPrograms:
             prices={WEEKEND: 700, YEAR_ONE: 300},
         ).programs(
             summer=summer(
-                participant_goal=200, goal_enrolled=98, budget_revenue=2000.0, actual_revenue=980.0, revenue_delta=-1020.0
+                participant_goal=200,
+                goal_enrolled=98,
+                budget_revenue=2000.0,
+                actual_revenue=980.0,
+                revenue_delta=-1020.0,
             )
         )
 
