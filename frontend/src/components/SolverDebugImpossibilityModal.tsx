@@ -348,7 +348,8 @@ export default function SolverDebugImpossibilityModal({
               ))}
             </div>
             <div className={LOOK.frame}>
-              <table className={LOOK.table}>
+              {/* 12px, and the two camper columns wrap: Detail's "k=v, k=v" stays on one line and in view. */}
+              <table className={`${LOOK.table} !text-xs`}>
                 <thead>
                   <tr>
                     <th className={LOOK.th}>Bucket</th>
@@ -416,7 +417,7 @@ export default function SolverDebugImpossibilityModal({
                             {item.reason_code}
                           </Chip>
                         </td>
-                        <td className={LOOK.td}>
+                        <td className={`${LOOK.td} !whitespace-normal`}>
                           <CamperNameButton
                             cmId={item.requester.cm_id}
                             // Off-roster requester (kindred#2689): name is absent.
@@ -434,7 +435,7 @@ export default function SolverDebugImpossibilityModal({
                             {item.requester.gender ?? '?'})
                           </span>
                         </td>
-                        <td className={LOOK.td}>
+                        <td className={`${LOOK.td} !whitespace-normal`}>
                           {item.requestee ? (
                             <>
                               <CamperNameButton

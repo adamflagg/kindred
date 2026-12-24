@@ -432,7 +432,7 @@ export function NewTraceModal({
                         <td className={LOOK.td}>{req.requester_name}</td>
                         <td className={LOOK.tdMuted}>{req.source_field}</td>
                         <td
-                          className={`${LOOK.td} max-w-[260px]`}
+                          className={`${LOOK.td} w-full max-w-0`}
                           title={req.original_text || undefined}
                         >
                           {req.original_text || <em className="text-muted-foreground">empty</em>}
