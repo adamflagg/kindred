@@ -190,6 +190,29 @@ export const ROW_RILEY = gridRow({
   queues: ['to_reverse', 'cancel_reason'],
 })
 
+/** Round 1 posted Mar 9 and waiting on the family; the camp's match came after, so it still needs its own offer. */
+export const ROW_AVERY = gridRow({
+  stage: { round: 1, code: 'posted', label: 'R1 · Posted' },
+  appeal_refusal: null,
+  request_id: 'reqavery0000006',
+  household_cm_id: 1000031,
+  person_cm_id: 1000032,
+  camper_name: 'Avery Testcamper',
+  rounds: [
+    roundOut(1, 'posted', {
+      ask: 2500,
+      decided: 800,
+      posted: 800,
+      posted_on: '2027-03-09',
+      late_match: { amount: 500, fund_name: 'Riverbend Match', status: 'needs_offer' },
+    }),
+  ],
+  total_decided: 800,
+  total_posted: 800,
+  confirmation: confirmationOut({ locked: 800, in_campminder: 800 }),
+  queues: ['needs_offer', 'waiting_on_family'],
+})
+
 export const GRID_ROWS: readonly ApiAidGridRow[] = [
   ROW_EMMA,
   ROW_SAMUEL,

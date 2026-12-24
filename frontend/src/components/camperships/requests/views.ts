@@ -18,6 +18,7 @@ import type { CellValue, FitContent } from '../../../kit/table'
 import { camperLabel } from './cells'
 import { attentionFor, daysBetween, waitingSince } from './attention'
 import { LIVE_REQUEST_STATUSES } from './gridEditor'
+import { lateMatchOwed } from './matchWords'
 import { figureCsvWords, matchesFigure, type SeasonFigure } from './seasonFigure'
 import { currentRound, latestRound, requestStage, roundOf } from './stage'
 
@@ -225,15 +226,18 @@ function lowest(rounds: readonly ApiAidRound[]): ApiAidRound | undefined {
  * The round a per-round view is about (§13; Decision 15): Needs an offer's lowest round to offer,
  * Waiting's oldest round awaiting the family. As the server's queues (#2996): a round CampMinder
  * covers in full (C1, `cm_pending`) waits on the family at once and is no round to offer, nor is
- * one the overnight tick refused (`unticked`, Q1).
+ * one the overnight tick refused (`unticked`, Q1). With no such round, Needs an offer is about the
+ * posted Round 1 whose late match is still owed (lateMatchOwed).
  */
 export function viewRound(row: ApiAidGridRow, view: RequestViewKey): ApiAidRound | undefined {
   if (view === 'needs_offer') {
     const refused = new Set((row.unticked ?? []).map((u) => u.round))
-    return lowest(
-      row.rounds.filter(
-        (r) => r.status === 'needs_offer' && r.cm_pending !== true && !refused.has(r.round)
-      )
+    return (
+      lowest(
+        row.rounds.filter(
+          (r) => r.status === 'needs_offer' && r.cm_pending !== true && !refused.has(r.round)
+        )
+      ) ?? lateMatchOwed(row)?.round
     )
   }
   if (view === 'waiting_on_family') {
@@ -470,7 +474,13 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
     align: 'right',
     money: true,
     noteKey: 'decided',
-    value: (r, { view }) => viewRound(r, view)?.decided ?? null,
+    value: (r, { view }) => {
+      const round = viewRound(r, view)
+      // A late match's row: the match is what is left to offer; the round's own amount is already posted.
+      return view === 'needs_offer' && round?.status === 'posted'
+        ? (lateMatchOwed(r)?.amount ?? null)
+        : (round?.decided ?? null)
+    },
   },
   // ⚠ Decision 40 (owner approved): under reverse-and-repost, what is typed into CampMinder for an
   // appeal is the request's new total, so it sits beside the round's own amount on Round 2/3 rows.
@@ -600,8 +610,8 @@ export const NO_FILTERS: GridFilters = {
 /**
  * Round= in the Needs an offer and Pending approval views reads the round in that status (what the
  * Season figure counts, whatever pays for it: R10), so a request pending in Round 2 and needing an
- * offer in Round 3 is Round 2's pending and Round 3's needs-an-offer. Every other view matches the
- * round a request is in now.
+ * offer in Round 3 is Round 2's pending and Round 3's needs-an-offer. A late match is Round 1's (the
+ * budget counts its money there). Every other view matches the round a request is in now.
  */
 function matchesRound(
   row: ApiAidGridRow,
@@ -610,7 +620,10 @@ function matchesRound(
 ): boolean {
   if (round === null) return true
   if (view === 'needs_offer' || view === 'pending_approval')
-    return row.rounds.some((r) => r.status === view && r.round === round)
+    return (
+      row.rounds.some((r) => r.status === view && r.round === round) ||
+      (view === 'needs_offer' && round === 1 && lateMatchOwed(row) !== null)
+    )
   return currentRound(row) === round
 }
 
