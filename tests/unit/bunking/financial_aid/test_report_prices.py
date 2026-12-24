@@ -63,6 +63,17 @@ def test_the_change_is_against_the_season_before_and_the_first_one_shown_has_non
     assert third.price_change_pct == Decimal("-6.7")
 
 
+def test_the_average_a_day_reads_camp_sessions_wherever_a_quest_comes_in_the_list() -> None:
+    (row,) = prices_rows([replace(SEASON, stays=tuple(reversed(STAYS)))])
+    assert row.price_per_day == Decimal("260.00")
+
+
+def test_half_a_cent_of_the_average_rounds_up() -> None:
+    priced = SESSIONS | {TWO_WEEKS: replace(SESSIONS[TWO_WEEKS], price=Decimal("3000.25"))}
+    (row,) = prices_rows([replace(SEASON, sessions=priced, stays=STAYS[:1])])
+    assert row.price_per_day == Decimal("300.03")  # 300.025; rounding half to even would read 300.02
+
+
 def test_a_season_after_one_with_no_price_shows_no_change() -> None:
     unknown = {k: replace(s, price=None) for k, s in SESSIONS.items()}
     _, second = prices_rows([replace(SEASON, sessions=unknown), replace(SEASON, year=2026)])
@@ -157,6 +168,7 @@ def test_a_season_with_nobody_enrolled_is_dashes_throughout_never_zeros() -> Non
         [
             replace(
                 SEASON,
+                to_date=True,
                 stays=(),
                 enrolled=0,
                 new=0,
@@ -166,7 +178,7 @@ def test_a_season_with_nobody_enrolled_is_dashes_throughout_never_zeros() -> Non
             )
         ]
     )
-    assert row.year == 2025
+    assert (row.year, row.to_date) == (2025, True)
     assert {
         row.price_per_day,
         row.price_change_pct,

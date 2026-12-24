@@ -89,6 +89,10 @@ class PricesRow:
 _CENT: Final = Decimal("0.01")
 
 
+def _sum(amounts: Iterable[Decimal]) -> Decimal:
+    return sum(amounts, ZERO)  # pragma: no mutate  # an int 0 start sums to the same Decimal
+
+
 def _per_day(season: SeasonFigures) -> Decimal | None:
     """The average a day, unrounded; None when a camp session somebody is enrolled in has no price or no dates."""
     fees, days = ZERO, 0
@@ -140,7 +144,7 @@ def _row(season: SeasonFigures, per_day: Decimal | None, before: Decimal | None)
         to_date=season.to_date,
         price_per_day=per_day.quantize(_CENT, rounding=ROUND_HALF_UP) if per_day is not None else None,
         price_change_pct=pct(per_day - before, before) if per_day is not None and before is not None else None,
-        fees=sum(fees.values(), ZERO) if fees is not None else None,
+        fees=_sum(fees.values()) if fees is not None else None,
         aid=aid.total if aid is not None else None,
         enrolled=season.enrolled,
         new=season.new,
@@ -158,9 +162,7 @@ def _row(season: SeasonFigures, per_day: Decimal | None, before: Decimal | None)
     row = replace(row, pct_of_campers=pct(Decimal(len(named) + len(families)), Decimal(season.enrolled)))
     if fees is None:
         return row
-    theirs = sum((fees[p] for p in named), ZERO) + sum(
-        (sum((fees[p] for p in family), ZERO) / len(family) for family in families), ZERO
-    )
+    theirs = _sum(fees[p] for p in named) + _sum(_sum(fees[p] for p in family) / len(family) for family in families)
     return replace(row, aid_pct_of_recipient_fees=pct(aid.total, theirs))
 
 
