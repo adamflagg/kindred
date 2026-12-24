@@ -97,27 +97,38 @@ func sortRosterAdultReg(adults []rosterAdultReg) {
 // it has none. A typed name answers for one adult, so a Sr and a Jr are both
 // listed.
 //
-// Exact names only, preferred or legal. The board also matches nicknames; a miss
-// here lists someone twice, which staff can see, where a wrong match hides them.
+// Exact names only: the preferred one for everybody first, then the legal one
+// against the rows still free, so nobody takes a row that is somebody else's
+// preferred name. The board also matches nicknames; a miss here lists someone
+// twice, which staff can see, where a wrong match hides them.
 func joinRosterAdultReg(typed []rosterAdult, adultReg []rosterAdultReg) []rosterAdult {
 	joined := slices.Clone(typed)
 	claimed := make([]bool, len(typed))
-	for _, adult := range adultReg {
-		slot := -1
-		for i := range typed {
-			key := rosterNameKey(typed[i].Name)
-			if !claimed[i] && (key == rosterNameKey(adult.Name) || key == rosterNameKey(adult.LegalName)) {
-				slot = i
+	matched := make([]bool, len(adultReg))
+	for _, nameOf := range []func(*rosterAdultReg) string{
+		func(a *rosterAdultReg) string { return a.Name },
+		func(a *rosterAdultReg) string { return a.LegalName },
+	} {
+		for i := range adultReg {
+			if matched[i] {
+				continue
+			}
+			key := rosterNameKey(nameOf(&adultReg[i]))
+			for slot := range typed {
+				if claimed[slot] || rosterNameKey(typed[slot].Name) != key {
+					continue
+				}
+				claimed[slot], matched[i] = true, true
+				if joined[slot].Email == "" {
+					joined[slot].Email = adultReg[i].Email
+				}
 				break
 			}
 		}
-		if slot < 0 {
-			joined = append(joined, rosterAdult{Name: adult.Name, Email: adult.Email})
-			continue
-		}
-		claimed[slot] = true
-		if joined[slot].Email == "" {
-			joined[slot].Email = adult.Email
+	}
+	for i := range adultReg {
+		if !matched[i] {
+			joined = append(joined, rosterAdult{Name: adultReg[i].Name, Email: adultReg[i].Email})
 		}
 	}
 	return joined

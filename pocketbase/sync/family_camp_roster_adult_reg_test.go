@@ -118,6 +118,30 @@ func TestBuildFamilyCampRosterMatchesATypedNameToOneAdult(t *testing.T) {
 	})
 }
 
+// The name someone goes by beats the legal one, whoever sorts first: Sam, whose
+// legal name is also Samuel, must not take the other Samuel's row.
+func TestBuildFamilyCampRosterMatchesPreferredNamesBeforeLegalOnes(t *testing.T) {
+	t.Parallel()
+	f := newRosterFixture(t)
+	adultReg := f.addAdultRegSession(cmIDFamilyCamp2, cmIDFamilyCamp1)
+	household := f.addHousehold(9001)
+	f.addCamper(household, &rosterTestPerson{CMID: 1, First: "Emma", Last: "Johnson", Birthdate: "2014-03-02"})
+	f.addAdult(household, &rosterTestAdult{Number: 1, Name: "Samuel Johnson"})
+	f.addAdult(household, &rosterTestAdult{Number: 2, Name: "Sam Johnson"})
+	f.addAdultReg(household, adultReg, &rosterTestPerson{
+		CMID: 2, First: "Samuel", Preferred: "Sam", Last: "Johnson", Email: "sam@example.com",
+	})
+	f.addAdultReg(household, adultReg, &rosterTestPerson{
+		CMID: 3, First: "Samuel", Last: "Johnson", Email: "samuel@example.com",
+	})
+
+	assertRows(t, f.mustBuild().Blocks[0], []string{
+		"Emma Johnson|Camper|12|",
+		"Samuel Johnson|Adult 1||samuel@example.com",
+		"Sam Johnson|Adult 2||sam@example.com",
+	})
+}
+
 // Anyone else is a block of their own, one per household, sorted among the
 // families by surname. The typed adults of a household that is not at this
 // weekend are not coming, so they stay off it.
