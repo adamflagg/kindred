@@ -118,6 +118,15 @@ describe('the Session column with a mark in it', () => {
     expect(sessionWidth()).toBe('214px')
   })
 
+  it('widens no further than the marks on the list need, however long another name is', () => {
+    drawText(100)
+    renderGrid([
+      gridRow({ came_from: cameFrom({}) }),
+      gridRow({ request_id: 'reqolder0000001', camper_name: 'Olivia Chen' }),
+    ])
+    expect(sessionWidth()).toBe('148px')
+  })
+
   it('stays at its cap for a long name when no row has a mark', () => {
     drawText(100)
     renderGrid([gridRow()])
