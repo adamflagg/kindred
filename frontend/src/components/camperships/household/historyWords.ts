@@ -24,6 +24,7 @@ import {
   answerWords,
   holdWords,
   householdName,
+  joinNames,
   multiHousehold,
 } from './householdModel'
 
@@ -294,6 +295,29 @@ function moveParts(
   }
 }
 
+/** An edited commitment's fields as its form names them; its program is worked out from the camper and session. */
+const GRANT_FIELD_WORDS: ReadonlyArray<readonly [string, string]> = [
+  ['grantor_key', 'grantor'],
+  ['person_cm_id', 'camper'],
+  ['session_cm_id', 'session'],
+  ['committed_on', 'date'],
+  ['note', 'note'],
+]
+
+/** "changed a grant, $500 to $600", "changed a grant's date": the log holds only the fields an edit changed. */
+function grantEditParts(entry: ApiAidHistoryEntry): LinePart[] {
+  const others = joinNames(
+    GRANT_FIELD_WORDS.filter(([key]) => field(entry.after, key) !== undefined).map(([, w]) => w)
+  )
+  const from = money(field(entry.before, 'amount'))
+  const to = money(field(entry.after, 'amount'))
+  if (from === null || to === null) {
+    return [plain(others === '' ? 'changed a grant' : `changed a grant's ${others}`)]
+  }
+  const amounts = [plain('changed a grant, '), from, plain(' to '), to]
+  return others === '' ? amounts : [...amounts, plain(`, and its ${others}`)]
+}
+
 /** An entry's "did what", after the who; null when it has no words here (it reads plainly). */
 function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePart[] | null {
   const camper = camperOf(page, entry.request_id)
@@ -362,6 +386,7 @@ function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePa
           ? [plain('recorded a grant')]
           : [plain('recorded a '), amount, plain(' grant')]
       }
+      if (entry.action === 'update') return grantEditParts(entry)
       if (entry.action === 'withdraw') return [plain('withdrew a grant')]
       return null
     }

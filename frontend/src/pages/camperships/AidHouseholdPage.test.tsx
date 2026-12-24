@@ -831,44 +831,96 @@ describe('Correct… and the open editor (one open editor per page)', () => {
   })
 })
 
-describe('Correct… and a season switch', () => {
-  it("closes an open correction when the other season's page is already loaded", async () => {
+describe('a season change', () => {
+  const at = (year: number, over: Partial<ApiAidHouseholdPage> = {}): PageResult => ({
+    data: householdPage({ year, ...over }),
+    isLoading: false,
+    error: null,
+  })
+  const LOADING: PageResult = { data: undefined, isLoading: true, error: null }
+  const tree = (path = '/aid/households/1000001') => (
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
+  const tab = (name: RegExp) => screen.getByRole('button', { name })
+  const panel = () => screen.queryByTestId('tab-panel')
+
+  it('closes an open correction and keeps Income open', async () => {
     granted = ['financial_aid.view', 'financial_aid.casework']
-    const at = (year: number) => ({ data: householdPage({ year }), isLoading: false, error: null })
-    const tree = (
-      <MemoryRouter initialEntries={['/aid/households/1000001']}>
-        <Routes>
-          <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
-        </Routes>
-      </MemoryRouter>
-    )
     result = at(2027)
-    const { rerender } = render(tree)
-    await userEvent.click(screen.getByRole('button', { name: /^Income/ }))
+    const { rerender } = render(tree())
+    await userEvent.click(tab(/^Income/))
     const answerRow = screen.getByText('Children').closest('tr') as HTMLElement
     await userEvent.click(within(answerRow).getByRole('button', { name: 'Correct…' }))
     await userEvent.type(screen.getByLabelText('Reason'), 'Confirmed by phone')
 
     // A refetch of the same season keeps what is typed.
     result = at(2027)
-    rerender(
-      <MemoryRouter initialEntries={['/aid/households/1000001']}>
-        <Routes>
-          <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
-        </Routes>
-      </MemoryRouter>
-    )
+    rerender(tree())
     expect(screen.getByLabelText('Reason')).toHaveValue('Confirmed by phone')
 
     result = at(2026)
-    rerender(
-      <MemoryRouter initialEntries={['/aid/households/1000001']}>
-        <Routes>
-          <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
-        </Routes>
-      </MemoryRouter>
-    )
+    rerender(tree())
     expect(screen.queryByLabelText('Reason')).toBeNull()
+    expect(within(panel()!).getByText('Children')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['already loaded', false],
+    ['loading for the first time', true],
+  ])('keeps History open over a season %s', async (_when, loads) => {
+    result = at(2027)
+    const { rerender } = render(tree())
+    await userEvent.click(tab(/^History/))
+    if (loads) {
+      result = LOADING
+      rerender(tree())
+      expect(panel()).toBeNull()
+    }
+    result = at(2026)
+    rerender(tree())
+    expect(within(panel()!).getByText('oldest first')).toBeInTheDocument()
+  })
+
+  it('keeps the tab staff turned to, not the one the link opened', async () => {
+    result = at(2027)
+    const { rerender } = render(tree('/aid/households/1000001#income'))
+    await userEvent.click(tab(/^History/))
+    result = at(2026)
+    rerender(tree('/aid/households/1000001#income'))
+    expect(within(panel()!).getByText('oldest first')).toBeInTheDocument()
+  })
+
+  it("starts another family at its own default, not at the last family's tab", async () => {
+    result = at(2027)
+    const { rerender } = render(tree())
+    await userEvent.click(tab(/^History/))
+    result = at(2027, { household_cm_id: 1000005 })
+    rerender(tree())
+    expect(panel()).toBeNull()
+  })
+
+  it("drops the reason typed beside Use X's Form and what it said", async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    const flagged = (year: number): PageResult => ({
+      data: { ...FLAGGED_PAGE, year },
+      isLoading: false,
+      error: null,
+    })
+    result = flagged(2027)
+    const { rerender } = render(tree())
+    const reason = () => within(panel()!).getByRole('textbox')
+    idle.mutateAsync.mockRejectedValueOnce(new Error('Choose another form'))
+    await userEvent.click(screen.getByRole('button', { name: "Use Emma's Form" }))
+    expect(await screen.findByText('Choose another form')).toBeInTheDocument()
+    await userEvent.type(reason(), 'Their mother filed first')
+    result = flagged(2026)
+    rerender(tree())
+    expect(reason()).toHaveValue('')
+    expect(screen.queryByText('Choose another form')).toBeNull()
   })
 })
 

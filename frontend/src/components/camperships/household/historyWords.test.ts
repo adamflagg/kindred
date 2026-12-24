@@ -202,6 +202,54 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     ).toBe("Intake set Samuel's number of people")
   })
 
+  it('says what an edited grant commitment changed, the amount before and after', () => {
+    // The log keeps only the fields that changed (change_log.py change_row).
+    const edit = (before: Record<string, unknown>, after: Record<string, unknown>) => ({
+      entity: 'aid_grants',
+      entity_id: 'grant0000000001',
+      request_id: null,
+      actor: 'test@example.com',
+      action: 'update',
+      before,
+      after,
+    })
+    const amount = edit({ amount: 500 }, { amount: 600 })
+    expect(one(amount)).toBe('Test changed a grant, $500 to $600')
+    const line = historyLines({ ...HISTORY_PAGE, history: [{ ...HISTORY[0]!, ...amount }] })[0]!
+    expect(line.parts.filter((p) => p.strong).map((p) => p.text)).toEqual(['$500', '$600'])
+    expect(one(edit({ committed_on: '2026-12-09' }, { committed_on: '2026-12-11' }))).toBe(
+      "Test changed a grant's date"
+    )
+    expect(
+      one(
+        edit(
+          { grantor_key: 'fund_a', person_cm_id: 1000011, note: '' },
+          { grantor_key: 'fund_b', person_cm_id: 1000012, note: 'New letter' }
+        )
+      )
+    ).toBe("Test changed a grant's grantor, camper and note")
+    expect(
+      one(
+        edit(
+          { amount: 500, committed_on: '2026-12-09' },
+          { amount: 600, committed_on: '2026-12-11' }
+        )
+      )
+    ).toBe('Test changed a grant, $500 to $600, and its date')
+    // A session's change alone can move the program with it: said once, as the session.
+    expect(
+      one(
+        edit(
+          { session_cm_id: 0, program_family: 'summer' },
+          { session_cm_id: 1000201, program_family: 'quest' }
+        )
+      )
+    ).toBe("Test changed a grant's session")
+    expect(one(edit({ program_family: 'summer' }, { program_family: 'quest' }))).toBe(
+      'Test changed a grant'
+    )
+  })
+
   it("merges one operation's payer-share rows into one line", () => {
     const share = (household: number, pct: string): ApiAidHistoryEntry => ({
       ...HISTORY[0]!,
