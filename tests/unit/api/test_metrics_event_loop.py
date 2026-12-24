@@ -44,6 +44,7 @@ READS = {
     "/api/metrics/velocity": "year=2026",
     "/api/metrics/forecast/week-options": "year=2026",
     "/api/metrics/forecast": "year=2026",
+    "/api/metrics/forecast/programs": "year=2026",
     "/api/metrics/today/sessions": "year=2026",
     "/api/metrics/session-pairs": "year=2026&compare_year=2025",
     "/api/metrics/today/recent": "year=2026",
