@@ -235,6 +235,8 @@ function SplitRequestForm({
     },
     onError: (err: Error) => {
       setError(err.message)
+      // It may be refused because someone else split or merged since this list was read.
+      invalidateRequestQueries(queryClient, { includeSourceLinks: true })
     },
   })
 

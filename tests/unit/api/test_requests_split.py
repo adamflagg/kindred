@@ -189,6 +189,33 @@ class TestSplitEndpointSuccess:
         assert body["restored_request_ids"] == [note, internal]
         assert "created_request_ids" not in body
 
+    def test_the_kept_request_never_holds_the_others_session_note(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """The note says what the nightly job puts back. Left on the kept one, it would approve it after a split."""
+        note = {"status": "resolved", "disposition_reason": "auto_resolved"}
+        kept = store.request("kept", "bunk_request_form", status="pending")
+        set_aside = store.request(
+            "aside", "bunking_notes", status="declined", metadata={"before_session_move": note, "text": "kept"}
+        )
+
+        assert merge(client, kept, set_aside).status_code == 200
+        assert store.row(kept)["metadata"]["text"] == "kept"
+        assert "before_session_move" not in store.row(kept)["metadata"]
+
+        assert split(client, kept, set_aside).status_code == 200
+        assert "before_session_move" not in store.row(kept)["metadata"]
+        assert store.row(set_aside)["metadata"]["before_session_move"] == note
+
+    def test_the_kept_request_keeps_its_own_session_note(self, store: FakeRequestStore, client: TestClient) -> None:
+        own = {"status": "pending", "disposition_reason": "needs_review"}
+        others = {"status": "resolved", "disposition_reason": "auto_resolved"}
+        kept = store.request("kept", "bunk_request_form", status="declined", metadata={"before_session_move": own})
+        other = store.request("other", "bunking_notes", status="declined", metadata={"before_session_move": others})
+
+        assert merge(client, kept, other).status_code == 200
+        assert store.row(kept)["metadata"]["before_session_move"] == own
+
     def test_split_updates_merged_from_metadata(
         self, store: FakeRequestStore, client: TestClient, merged: list[str]
     ) -> None:

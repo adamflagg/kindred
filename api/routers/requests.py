@@ -45,6 +45,10 @@ from ..dependencies import pb
 
 logger = get_logger(__name__)
 
+# What a request was before the nightly job set it aside because its camper changed session (`SessionMoveKey` in
+# pocketbase/bunk_requests/hooks.go). It is about that request alone: on another one, the job could later approve it.
+SESSION_MOVE_KEY = "before_session_move"
+
 router = APIRouter(prefix="/api", tags=["requests"])
 
 
@@ -406,6 +410,8 @@ async def merge_requests(
     for req in [kept, *absorbed]:
         metadata = req.metadata or {}
         for key, value in metadata.items():
+            if key == SESSION_MOVE_KEY and req is not kept:
+                continue
             if key not in combined_metadata:
                 combined_metadata[key] = value
 

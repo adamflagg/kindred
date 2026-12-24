@@ -69,10 +69,15 @@ function serve() {
       }
       return ok({})
     }
-    for (const source of body.split_sources) {
-      const r = stored.find((s) => s.id === source.original_request_id)
-      if (r) r.merged_into = ''
+    const leaving = stored.filter((r) =>
+      body.split_sources.some(
+        (s: { original_request_id: string }) => s.original_request_id === r.id
+      )
+    )
+    if (leaving.some((r) => r.merged_into !== body.request_id)) {
+      return { ok: false, json: async () => ({ detail: 'not a merged request' }) }
     }
+    for (const r of leaving) r.merged_into = ''
     return ok({})
   })
   // The app's own cache time: with the test default of 0 every reopening would read again.
@@ -167,6 +172,20 @@ describe("the Split window's list", () => {
 
     await openSplit()
     await waitFor(() => expect(ticks()).toEqual({ first: true, second: true, third: true }))
+  })
+
+  it('is read again when the server refuses a split, because someone else split one off', async () => {
+    serve()
+    const dialog = await openSplit()
+    await waitFor(() => expect(ticks()).toEqual({ first: true, second: true }))
+    for (const r of stored) if (r.id === 'second') r.merged_into = ''
+    await userEvent.click(within(dialog).getByRole('button', { name: /split request/i }))
+
+    expect(await within(dialog).findByText(/not a merged request/)).toBeInTheDocument()
+    await waitFor(() => expect(ticks()).toEqual({ first: true }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /split request/i }))
+    await dialogGone()
+    expect(stored.map((r) => r.merged_into)).toEqual(['', '', ''])
   })
 
   it('keeps a tick staff removed off when the new list arrives', async () => {
