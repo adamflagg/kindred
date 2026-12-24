@@ -76,7 +76,7 @@ def test_a_token_nobody_could_check_is_503(client: TestClient, outcome: dict[str
 def test_the_same_token_works_once_pocketbase_is_back(client: TestClient) -> None:
     with patch(PB_POST, side_effect=httpx.ConnectError("refused")):
         assert client.get("/api/probe", headers=SIGNED_IN).status_code == 503
-    record = {"id": "user-123", "email": "riley@example.com"}
+    record = {"id": "user-123", "email": "pilar.birdsong@example.com"}
     with patch(PB_POST, return_value=httpx.Response(200, json={"record": record})):
         assert client.get("/api/probe", headers=SIGNED_IN).status_code == 200
 
