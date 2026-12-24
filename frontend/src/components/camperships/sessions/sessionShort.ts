@@ -42,7 +42,7 @@ const NAMED_WEEKENDS = ['Winter Family Camp', 'Ready, Set, Camp'] as const
  * short form, except that an SCIT session (or the shared SCIT row) is "SCIT", and that a family name
  * ENDING in a named weekend ("JFAM Winter Family Camp") is that weekend, as the final mock's sessForm
  * draws it, so it fits a one-line cell. Camperships only (coordinator 10-10): the app-wide `short`
- * keeps #2790's rule that an un-numbered family name stays whole.
+ * drops the words in front of a weekend only for the names in `weekendNames.ts`.
  */
 export function aidCellShortName(name: string, sessionType: string): string {
   if (sessionType === 'scit') return SCIT

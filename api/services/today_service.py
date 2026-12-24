@@ -616,6 +616,7 @@ class TodayService:
         # Summer's goals (Forecast's weekend and Bay Area programs keep theirs in the same config), never the pick's: Today
         # opens on the bunk plan only when there is none at all
         summers = {sid for sid, s in current_sessions.items() if s.session_type in DISPLAY_SESSION_TYPES}
+        named_types = types_by_name(prior_sessions, current_sessions, only=DISPLAY_SESSION_TYPES)
         season_has_goals = any(_set_goal(goals, key) for key in [*summers, *map(teen_config_key, SUMMER_TEEN_TYPES)])
         picked_parts: list[str] | None = None
         picked: set[int] = set()
@@ -670,7 +671,7 @@ class TodayService:
             return TodaySessionsResponse(
                 year=year,
                 prior_year=prior_year,
-                session_types=types_by_name(prior_sessions, current_sessions),
+                session_types=named_types,
                 rows=rows,
                 limited_threshold=availability.limited_threshold,
                 season_has_goals=season_has_goals,
@@ -737,7 +738,7 @@ class TodayService:
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
-            session_types=types_by_name(prior_sessions, current_sessions),
+            session_types=named_types,
             rows=rows,
             total=total,
             limited_threshold=availability.limited_threshold,

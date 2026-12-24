@@ -23,7 +23,7 @@ under its own length, whatever its lineage: nothing is matched and nothing is ad
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal
@@ -288,9 +288,14 @@ def prior_breakdown(
     return parts
 
 
-def types_by_name(*seasons: Mapping[int, Any]) -> dict[str, str]:
+def types_by_name(*seasons: Mapping[int, Any], only: Container[str] | None = None) -> dict[str, str]:
     """Each session's type by its name, a later season's where two use one name: what a list of bare names needs."""
-    return {str(s.name): str(s.session_type) for season in seasons for s in season.values()}
+    return {
+        str(s.name): str(s.session_type)
+        for season in seasons
+        for s in season.values()
+        if only is None or s.session_type in only
+    }
 
 
 def with_ag(prior_sessions: Mapping[int, Any], ids: Iterable[int]) -> set[int]:

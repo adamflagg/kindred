@@ -67,7 +67,7 @@ export function getFormattedSessionName(
 /**
  * Like `getFormattedSessionName`, differing only in its empty-name fallbacks
  * (an unnamed Quest reads "Quest"; an AG whose parent is unnamed reads
- * "Unknown Session"). Both are pinned; reconciling them is #2790's.
+ * "Unknown Session"). Both are pinned.
  * @param session The session to get display name for
  * @param allSessions Optional array of all sessions for parent lookup
  * @returns The transformed display name

@@ -288,7 +288,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## 14. Sessions and programs
 
-**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (#2790 governs any change to it):
+**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (ruled in #2790; there is no fourth, and every call gives the session's type):
 
 | Form | Example | Use |
 |------|---------|-----|
@@ -296,6 +296,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 | Short | Session 2, AG 2 (7-8), Family Camp 2 (no subtitle) | Other one-line cells (`aidSessionName`: tiny for Family Camp, short for the rest) |
 | Full | As that year's `camp_sessions` record stores it | Every cell's title, and household headings |
 
+- **Two sessions of one season that would print the same both use the next longer form**, tiny then short then full (`utils/namesApart.ts`; `seasonNamer`, and `aidTinyNamer` in Camperships). Never write that check again on a page.
 - **Statistics › Session rows** show the full name when it fits on one line, and the short form otherwise (`aidCellShortName`, `reports/SessionNameCell.tsx`).
 - **Counselor and Specialist In-Training show as one "SCIT"** in Camperships only (`SCIT`, `components/camperships/sessions/sessionShort.ts`). The app-wide vocabulary is untouched.
 - **A Family Camp short form never carries a subtitle**, because themes move between numbers year to year.
