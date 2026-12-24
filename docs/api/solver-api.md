@@ -490,7 +490,6 @@ The API uses standard HTTP status codes:
 - **404 Not Found**: Resource not found
 - **409 Conflict**: A solver run for this session is already in progress
 - **422 Unprocessable Entity**: Validation error, or a missing scenario
-- **501 Not Implemented**: The `analyze` endpoints
 - **500 Internal Server Error**: Server error
 - **503 Service Unavailable**: PocketBase could not be reached to check the session token. The token is still good, so retry; only a 401 means sign in again
 
