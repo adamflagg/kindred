@@ -936,6 +936,7 @@ type Orchestrator struct {
 	currentSyncYear       int                // Year being synced (0 = current year from env)
 	dailySyncRunning      bool               // Track if daily sync sequence is in progress
 	dailySyncQueue        []string           // Services queued for daily sync
+	dailyRuns             []*dailyRun        // The runs behind those two, oldest first (startDailyRunLocked)
 	historicalSyncRunning bool               // Track if historical sync sequence is in progress
 	historicalSyncQueue   []string           // Services queued for historical sync
 	historicalSyncYear    int                // Year being synced in historical sync
@@ -2537,11 +2538,8 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 
 	// Set daily sync flag and queue. The queue spans every season's pass, so the progress
 	// readout keeps counting through the prior season instead of ending at the primary's.
-	if err := o.claimQueue(ctx, "the nightly", func() {
-		o.dailySyncRunning = true
-		o.dailySyncQueue = progressQueue
-		o.currentRunIndex = 0 // Reset index at start
-	}); err != nil {
+	var run *dailyRun
+	if err := o.claimQueue(ctx, "the nightly", func() { run = o.startDailyRunLocked(progressQueue) }); err != nil {
 		o.dropBatch(batch.batchID)
 		return err
 	}
@@ -2554,9 +2552,7 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 	defer func() {
 		clearCancel()
 		o.mu.Lock()
-		o.dailySyncRunning = false
-		o.dailySyncQueue = nil
-		o.currentRunIndex = 0
+		o.endDailyRunLocked(run)
 		delete(o.batchChanged, batch.batchID)
 		o.mu.Unlock()
 	}()
@@ -3547,20 +3543,15 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		}
 
 		// Current year sync - use daily sync tracking so UI shows progress
-		if err := o.claimQueue(ctx, "a staff full run", func() {
-			o.dailySyncRunning = true
-			o.dailySyncQueue = servicesToRun
-			o.currentRunIndex = 0 // Reset index at start
-		}); err != nil {
+		var run *dailyRun
+		if err := o.claimQueue(ctx, "a staff full run", func() { run = o.startDailyRunLocked(servicesToRun) }); err != nil {
 			o.dropBatch(batch.batchID)
 			return err
 		}
 
 		defer func() {
 			o.mu.Lock()
-			o.dailySyncRunning = false
-			o.dailySyncQueue = nil
-			o.currentRunIndex = 0
+			o.endDailyRunLocked(run)
 			delete(o.batchChanged, batch.batchID)
 			o.mu.Unlock()
 		}()
@@ -3913,6 +3904,7 @@ func (o *Orchestrator) ClearSyncFlags() {
 
 	o.dailySyncRunning = false
 	o.dailySyncQueue = nil
+	o.dailyRuns = nil
 	o.historicalSyncRunning = false
 	o.historicalSyncQueue = nil
 	o.historicalSyncYear = 0

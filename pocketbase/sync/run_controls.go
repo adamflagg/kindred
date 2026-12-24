@@ -90,6 +90,39 @@ func switchRunOptionsOn(origin runOrigin, service Service) (off func()) {
 	}
 }
 
+// ── The nightly beside a staff run ─────────────────────────────────────────────────────────
+
+// dailyRun is one run that reads as the season's full run (dailySyncRunning): the nightly, or a
+// staff full run of the primary. Its address is its identity.
+type dailyRun struct {
+	queue []string
+}
+
+// startDailyRunLocked marks a full run of the primary as running. Two can be in flight, as
+// activeCancels says, so each has its own entry. The page shows the newest. The caller holds o.mu.
+func (o *Orchestrator) startDailyRunLocked(queue []string) *dailyRun {
+	run := &dailyRun{queue: queue}
+	o.dailyRuns = append(o.dailyRuns, run)
+	o.dailySyncRunning = true
+	o.dailySyncQueue = queue
+	o.currentRunIndex = 0
+	return run
+}
+
+// endDailyRunLocked takes back run's entry. While another is still going, the flag stays up and
+// the queue is that run's: dropping the flag would hide its Cancel button and let the staff queue
+// start between two of its jobs. The caller holds o.mu.
+func (o *Orchestrator) endDailyRunLocked(run *dailyRun) {
+	o.dailyRuns = slices.DeleteFunc(o.dailyRuns, func(r *dailyRun) bool { return r == run })
+	o.currentRunIndex = 0
+	if n := len(o.dailyRuns); n > 0 {
+		o.dailySyncQueue = o.dailyRuns[n-1].queue
+		return
+	}
+	o.dailySyncRunning = false
+	o.dailySyncQueue = nil
+}
+
 // ── Cancel ─────────────────────────────────────────────────────────────────────────────────
 
 // activeCancel is one cancelable run's entry. Its address is its identity: a func has none.
@@ -137,6 +170,9 @@ func (o *Orchestrator) CancelRunningSync() bool {
 	// and their cards stop reading as pending while the current job finishes.
 	if n := o.currentRunIndex + 1; n < len(o.dailySyncQueue) {
 		o.dailySyncQueue = o.dailySyncQueue[:n]
+	}
+	for _, run := range o.dailyRuns {
+		run.queue = nil // nor may they come back when one of two cancelled runs ends first
 	}
 	if n := o.currentRunIndex + 1; n < len(o.historicalSyncQueue) {
 		o.historicalSyncQueue = o.historicalSyncQueue[:n]

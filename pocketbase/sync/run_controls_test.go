@@ -536,6 +536,61 @@ func TestARunClearsOnlyItsOwnCancel(t *testing.T) {
 	}
 }
 
+// TestARunThatEndsBesideAnotherLeavesItRunning: the nightly can start beside a staff full run, and
+// both read as the season's full run. Whichever ends first must leave the other reading as
+// running: Cancel shows only then, and the staff queue must not start in the gap between two of
+// its jobs.
+func TestARunThatEndsBesideAnotherLeavesItRunning(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover)
+	for name, staffFirst := range map[string]bool{"the staff run ends first": true, "the nightly ends first": false} {
+		t.Run(name, func(t *testing.T) {
+			runInBubble(t, func(t *testing.T) {
+				o, rec := newRunControls(t, "sessions", "attendees", "bunks")
+				releaseStaff, releaseNightly := make(chan struct{}), make(chan struct{})
+				rec.blockDuring("bunks", 2027, releaseStaff)
+				rec.blockDuring("attendees", 2027, releaseNightly)
+				staff, nightly := make(chan error, 1), make(chan error, 1)
+				go func() {
+					staff <- o.RunSyncWithOptions(context.Background(), Options{Services: []string{"sessions", "bunks"}})
+				}()
+				rec.waitUntilBlocked(t)
+				go func() { nightly <- o.RunDailySync(context.Background()) }()
+				rec.waitUntilBlocked(t)
+
+				first, second := staff, nightly
+				releaseFirst, releaseSecond := releaseStaff, releaseNightly
+				if !staffFirst {
+					first, second = nightly, staff
+					releaseFirst, releaseSecond = releaseNightly, releaseStaff
+				}
+				close(releaseFirst)
+				if err := <-first; err != nil {
+					t.Fatal(err)
+				}
+				if !o.IsDailySyncRunning() {
+					t.Error("the run that ended took the other's running flag with it")
+				}
+				o.mu.RLock()
+				queue := slices.Clone(o.dailySyncQueue)
+				o.mu.RUnlock()
+				// Only the nightly's queue has attendees in it.
+				if len(queue) == 0 || slices.Contains(queue, "attendees") != staffFirst {
+					t.Errorf("the page lists %v, want the jobs of the run still going", queue)
+				}
+
+				close(releaseSecond)
+				if err := <-second; err != nil {
+					t.Fatal(err)
+				}
+				if o.IsDailySyncRunning() || o.IsAnyQueueBusy() {
+					t.Error("both runs ended, but one still reads as running")
+				}
+			})
+		})
+	}
+}
+
 // TestSyncStatusCarriesCancelAndTheStoppedRuns: Manage > Sync draws its Cancel button and its
 // "never ran" line from the status payload.
 func TestSyncStatusCarriesCancelAndTheStoppedRuns(t *testing.T) {

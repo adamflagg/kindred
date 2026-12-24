@@ -147,7 +147,7 @@ func inNightlyWindow(t time.Time) bool {
 // runHourlySync runs the hourly sync (sessions, attendees, persons, bunk assignments, for both
 // synced seasons), except in the nightly's window, where the nightly syncs the same jobs. A staff
 // run that arrived meanwhile was queued (the API's admission checks count the hourly run), so it
-// starts here once the hourly run ends: nothing else drains the queue but an API-started run.
+// starts here once the hourly run ends (every run starts the queue when it ends).
 func (s *Scheduler) runHourlySync() {
 	if inNightlyWindow(nowFn()) {
 		slog.Info("Hourly sync skipped: the nightly sync runs the same jobs in this window")

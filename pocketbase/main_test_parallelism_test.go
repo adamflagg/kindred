@@ -444,6 +444,7 @@ var serialGroups = []struct {
 			"TestAfterCancelTheJobsThatWillNotRunStopReadingAsNext",
 			"TestCancelDuringLastSeasonsPassLeavesThisSeasonComplete",
 			"TestCancelledStaffRunHoldsTheQueueUntilItsJobEnds",
+			"TestARunThatEndsBesideAnotherLeavesItRunning",
 			"TestSyncStatusCarriesCancelAndTheStoppedRuns",
 			"TestAQueuedSyncStartsWhenTheCardAheadOfItEnds",
 			"TestACardsDebugLastsForItsRun",
