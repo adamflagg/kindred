@@ -12,7 +12,7 @@ from api.routers.validation import calculate_age
 
 
 @pytest.mark.parametrize("birthdate", ["", "not-a-date-2014"])
-def test_no_readable_birthdate_is_no_age(birthdate: str):
+def test_no_readable_birthdate_is_no_age(birthdate: str) -> None:
     """Not age 0, which the age checks would read as a baby in the cabin (owner, 2026-12-23)."""
     assert calculate_age(birthdate) is None
 
