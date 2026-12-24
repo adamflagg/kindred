@@ -719,7 +719,8 @@ class TestRetentionServiceCalculateRetention:
         # session lineage map rather than by name (session lineages PR3); AG folds into its parent's id.
         assert [(s.session_cm_id, s.prior_session) for s in result.by_prior_session] == [(1000, "Session 1")]
         # Both charts print a name by its type (#2790)
-        assert [s.session_type for s in (*result.by_session, *result.by_prior_session)] == ["main", "main"]
+        assert result.by_session[0].session_type == "main"
+        assert result.by_prior_session[0].session_type == "main"
 
 
 def _attendee(person_id: int, year: int, cm_id: int, name: str, session_type: str = "main") -> MockAttendee:
