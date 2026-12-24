@@ -59,7 +59,7 @@ func (f *adultAnswersFixture) register(person, session string, statusID int) {
 	f.t.Helper()
 	status := "none"
 	if statusID == statusIDActiveEnrolled {
-		status = enrollmentStatusEnrolled
+		status = "enrolled"
 	}
 	seedAttendee(f.t, f.app, person, session, status, statusID, 2027)
 }
@@ -183,7 +183,7 @@ func TestARetiredAdultWeekendRowDropsNothing(t *testing.T) {
 	f := newAdultAnswersFixture(t)
 	parent := f.parent()
 	seedRow(t, f.app, "attendees", map[string]any{
-		"person": parent, "session": f.womens, "status": enrollmentStatusEnrolled,
+		"person": parent, "session": f.womens, "status": "enrolled",
 		"status_id": statusIDActiveEnrolled, "year": 2027, retiredAtField: "2027-01-05 07:00:00.000Z",
 	})
 	f.sync()
@@ -240,4 +240,30 @@ func TestAnAdultWeekendOnlyHouseholdKeepsItsRows(t *testing.T) {
 			t.Errorf("%s has no %s for the adult-weekend household", collection, column)
 		}
 	}
+}
+
+// seedWeekendSession writes one camp_sessions row and returns its PB id.
+func seedWeekendSession(t *testing.T, app core.App, cmID int, name, sessionType string, year int) string {
+	t.Helper()
+	return seedRow(t, app, "camp_sessions", map[string]any{
+		"cm_id": cmID, "name": name, "session_type": sessionType, "year": year,
+		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
+	}).Id
+}
+
+// seedHouseholdMember writes one persons row bound to a household PB id and
+// returns the person's PB id. The replay scaffolding stores `household` as
+// text, exactly as loadPersonHouseholdMapping reads it.
+func seedHouseholdMember(t *testing.T, app core.App, householdPBID string, year int) string {
+	t.Helper()
+	return seedRow(t, app, "persons", map[string]any{"household": householdPBID, "year": year}).Id
+}
+
+// seedAttendee writes one attendees row.
+func seedAttendee(t *testing.T, app core.App, personPBID, sessionPBID, status string, statusID, year int) {
+	t.Helper()
+	seedRow(t, app, "attendees", map[string]any{
+		"person": personPBID, "session": sessionPBID,
+		"status": status, "status_id": statusID, "year": year,
+	})
 }

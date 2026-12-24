@@ -44,8 +44,8 @@ import (
 //	and so does the Adult-Infant "No".
 //
 //	DROPPED ROWS. processRegistrations' has-some-data predicate does not test
-//	enrollmentStatus, requestSourceField, requestLastUpdated, shareEligibility
-//	or shareEligibilitySource, so an arm writing ONLY one of those yields no
+//	requestSourceField, requestLastUpdated, shareEligibility or
+//	shareEligibilitySource, so an arm writing ONLY one of those yields no
 //	registration row and the loop below has nothing to compare. The guard sees
 //	a field that writes nothing, not a field whose row was dropped.
 //
@@ -278,16 +278,9 @@ func TestLodgingRequestFieldsDeclareEveryColumnTheTransformWrites(t *testing.T) 
 	}
 }
 
-// setCallColumnConstants resolves the non-literal column keys the production
-// writer passes to record.Set. Anything not in here fails the scan loudly
-// rather than being skipped -- a column named by an unknown constant is
-// exactly the write this guard must not miss.
-var setCallColumnConstants = map[string]string{
-	"enrollmentStatusColumn": enrollmentStatusColumn,
-}
-
 // setCallPattern matches one `record.Set(key, …)` key: a string literal, or an
-// identifier resolved through setCallColumnConstants.
+// identifier. An identifier fails the scan loudly rather than being skipped -- a
+// column named by a constant is exactly the write this guard must not miss.
 var setCallPattern = regexp.MustCompile(`\.Set\(\s*(?:"([^"]*)"|([A-Za-z_][A-Za-z0-9_]*))\s*,`)
 
 // setCallColumns reads family_camp_derived.go and returns the column key of
@@ -299,12 +292,10 @@ var setCallPattern = regexp.MustCompile(`\.Set\(\s*(?:"([^"]*)"|([A-Za-z_][A-Za-
 // was checking, so both sides were the same author's belief. Adding a column to
 // setRegistrationRequestFields and nothing else left it green, on precisely the
 // write the fan-out guard exists to catch. Reading the writer's source means
-// that edit fails here. Same shape as the other source scans in this package:
-// the one pinning the Go status ordering against the TypeScript map it
-// duplicates, and the one asserting that nothing in the sync layer writes the
-// staff-owned weekend cancellation flag. (Named by description rather than by
-// file, because that second guard fails any file in this package that contains
-// its collection name.)
+// that edit fails here. Same shape as the source scan in this package that asserts
+// nothing in the sync layer writes the staff-owned weekend cancellation flag.
+// (Named by description rather than by file, because that guard fails any file
+// in this package that contains its collection name.)
 func setCallColumns(t *testing.T, funcName string) []string {
 	t.Helper()
 
@@ -330,16 +321,11 @@ func setCallColumns(t *testing.T, funcName string) []string {
 
 	var columns []string
 	for _, m := range setCallPattern.FindAllStringSubmatch(body, -1) {
-		if m[1] != "" {
-			columns = append(columns, m[1])
-			continue
+		if m[1] == "" {
+			t.Fatalf("%s calls Set with the constant %s; name the column as a literal, or "+
+				"teach this guard to resolve it, so it can see the column", funcName, m[2])
 		}
-		resolved, ok := setCallColumnConstants[m[2]]
-		if !ok {
-			t.Fatalf("%s calls Set with the unresolved constant %s; add it to "+
-				"setCallColumnConstants so this guard can see the column it names", funcName, m[2])
-		}
-		columns = append(columns, resolved)
+		columns = append(columns, m[1])
 	}
 	return columns
 }

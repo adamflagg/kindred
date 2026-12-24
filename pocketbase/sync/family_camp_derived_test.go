@@ -888,7 +888,6 @@ func TestMedicalNeedsUpdateSeesAGateOnlyChange(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "additional_info"})
 	col.Fields.Add(&core.TextField{Name: "bathroom_explain"})
 	col.Fields.Add(&core.TextField{Name: "accommodation_explain"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "allergy_gate"})
 	col.Fields.Add(&core.TextField{Name: "dietary_gate"})
 	col.Fields.Add(&core.TextField{Name: "special_needs_gate"})
@@ -952,7 +951,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "additional_info"})
 	col.Fields.Add(&core.TextField{Name: "bathroom_explain"})
 	col.Fields.Add(&core.TextField{Name: "accommodation_explain"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "allergy_gate"})
 	col.Fields.Add(&core.TextField{Name: "dietary_gate"})
 	col.Fields.Add(&core.TextField{Name: "special_needs_gate"})
@@ -969,7 +967,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		additionalInfo:       "Family requested a ground-floor cabin if one is available.",
 		bathroomExplain:      "Camper needs a private bathroom for a mobility aid.",
 		accommodationExplain: "Camper needs a step-free path to the cabin door.",
-		enrollmentStatus:     enrollmentStatusEnrolled,
 		allergyGate:          gateYes,
 		dietaryGate:          gateYes,
 		specialNeedsGate:     gateYes,
@@ -992,7 +989,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	updated.Set("additional_info", "stale")
 	updated.Set("bathroom_explain", "stale")
 	updated.Set("accommodation_explain", "stale")
-	updated.Set(enrollmentStatusColumn, "waitlisted")
 	updated.Set("allergy_gate", gateNo)
 	updated.Set("dietary_gate", gateNo)
 	updated.Set("special_needs_gate", gateNo)
@@ -1012,7 +1008,6 @@ func TestSetMedicalFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		{"additional_info", med.additionalInfo},
 		{"bathroom_explain", med.bathroomExplain},
 		{"accommodation_explain", med.accommodationExplain},
-		{enrollmentStatusColumn, med.enrollmentStatus},
 		{"allergy_gate", med.allergyGate},
 		{"dietary_gate", med.dietaryGate},
 		{"special_needs_gate", med.specialNeedsGate},
@@ -1060,7 +1055,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "notes"})
 	col.Fields.Add(&core.TextField{Name: "additional_adults"})
 	col.Fields.Add(&core.BoolField{Name: "needs_accommodation"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "share_cabin_gate"})
 	col.Fields.Add(&core.BoolField{Name: "wants_near"})
 	col.Fields.Add(&core.BoolField{Name: "wants_with_named"})
@@ -1089,7 +1083,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		notes:                    "Prefers ground floor",
 		additionalAdults:         "Ava Martinez",
 		needsAccommodation:       true,
-		enrollmentStatus:         enrollmentStatusEnrolled,
 		shareCabinGate:           gateYes,
 		wantsNear:                true,
 		wantsWithNamed:           true,
@@ -1118,8 +1111,8 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	// own contract: every one of the eight columns is written, on a fresh record
 	// and over a stale one alike.
 	//
-	// The branch-level coverage lives in TestFamilyCampEnrollmentStatusReachesAllThreeTables
-	// (family_camp_enrollment_status_test.go), which drives upsertRegistrations
+	// The branch-level coverage lives in TestAdditionalAdultsSyncWritesUpdatesAndForecasts
+	// (family_camp_additional_adults_test.go), which drives upsertRegistrations
 	// for real and DOES fail under that mutation. If that test is ever narrowed
 	// or deleted, this file stops being enough -- drive upsertRegistrations here
 	// instead of standing in for it.
@@ -1138,7 +1131,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	updated.Set("notes", "stale")
 	updated.Set("additional_adults", "stale")
 	updated.Set("needs_accommodation", false)
-	updated.Set(enrollmentStatusColumn, "waitlisted")
 	updated.Set("share_cabin_gate", gateNo)
 	updated.Set("wants_near", false)
 	updated.Set("wants_with_named", false)
@@ -1168,7 +1160,6 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		{"goals", reg.goals},
 		{"notes", reg.notes},
 		{"additional_adults", reg.additionalAdults},
-		{enrollmentStatusColumn, reg.enrollmentStatus},
 		{"share_cabin_gate", reg.shareCabinGate},
 		{"request_text", reg.requestText},
 		{"request_source_field", reg.requestSourceField},
@@ -1246,7 +1237,6 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "notes"})
 	col.Fields.Add(&core.TextField{Name: "additional_adults"})
 	col.Fields.Add(&core.BoolField{Name: "needs_accommodation"})
-	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "share_cabin_gate"})
 	col.Fields.Add(&core.BoolField{Name: "wants_near"})
 	col.Fields.Add(&core.BoolField{Name: "wants_with_named"})
@@ -1275,7 +1265,6 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 		notes:                    "Prefers ground floor",
 		additionalAdults:         "Ava Martinez",
 		needsAccommodation:       true,
-		enrollmentStatus:         enrollmentStatusEnrolled,
 		shareCabinGate:           gateYes,
 		wantsNear:                true,
 		wantsWithNamed:           true,
@@ -1294,8 +1283,8 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 	}
 
 	values := registrationColumnValues(reg)
-	if len(values) != 25 {
-		t.Fatalf("registrationColumnValues returned %d columns, want 25 -- "+
+	if len(values) != 24 {
+		t.Fatalf("registrationColumnValues returned %d columns, want 24 -- "+
 			"a shorter list would make every check below vacuous for the "+
 			"missing columns", len(values))
 	}
@@ -4956,10 +4945,6 @@ func TestMedicalColumnValuesAreSchemaBacked(t *testing.T) {
 // family_camp_medical but absent from guardedColumns() is a column that
 // reaches an export unguarded; one on guardedColumns() but never written is a
 // dead entry that makes the export ban look wider than it is.
-//
-// enrollment_status is the deliberate exception and the only one: it is
-// written here (stamped in Step 7b) but is NOT medical content, so it is
-// correctly outside the export ban.
 func TestMedicalColumnValuesMatchesTheGuardedVocabulary(t *testing.T) {
 	t.Parallel()
 
@@ -4968,7 +4953,7 @@ func TestMedicalColumnValuesMatchesTheGuardedVocabulary(t *testing.T) {
 		written[cv.column] = true
 	}
 
-	expected := append(guardedColumns(), enrollmentStatusColumn)
+	expected := guardedColumns()
 	for _, column := range expected {
 		if !written[column] {
 			t.Errorf("%s is in the guarded vocabulary but setMedicalFields never "+
@@ -4982,9 +4967,9 @@ func TestMedicalColumnValuesMatchesTheGuardedVocabulary(t *testing.T) {
 	}
 	for column := range written {
 		if !allowed[column] {
-			t.Errorf("setMedicalFields writes family_camp_medical.%s but it is on "+
-				"neither guardedColumns() nor the enrollment_status exception -- a "+
-				"medical column outside the export ban reaches Google Sheets", column)
+			t.Errorf("setMedicalFields writes family_camp_medical.%s but it is "+
+				"not in guardedColumns() -- a medical column outside the export ban "+
+				"reaches Google Sheets", column)
 		}
 	}
 }

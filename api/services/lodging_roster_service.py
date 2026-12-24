@@ -3425,8 +3425,9 @@ class LodgingRosterService:
         # all, a child had to register, which means a family-session attendee
         # row. #2516 proposed reading adult weekends on the measurement that
         # 34 of 2026's 425 "enrolled" registrations have no enrolled child but
-        # do have an adult-weekend row -- circular, because `enrollment_status`
-        # is itself derived from `session_type IN ("family", "adult")`. All 34
+        # do have an adult-weekend row -- circular, because the
+        # `enrollment_status` those rows then carried (dropped, kindred#2561)
+        # was derived from `session_type IN ("family", "adult")`. All 34
         # turn out to have no family-session row in any state.
         #
         # THE PAPER EXCEPTION, and it is the one thing a cabin can prove. A

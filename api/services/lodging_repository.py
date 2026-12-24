@@ -821,9 +821,9 @@ class LodgingRepository:
         proposed reading them, on the measurement that 34 of 2026's 425
         "enrolled" family-camp registrations have no enrolled child and an
         adult-weekend row. That reasoning is CIRCULAR and the number is an
-        artefact: `enrollment_status` is itself derived from
-        `session_type IN ("family", "adult")`, so those 34 are "enrolled"
-        BECAUSE of the adult weekend. Checked against the snapshot, all 34
+        artefact: the `enrollment_status` those rows then carried (dropped,
+        kindred#2561) was derived from `session_type IN ("family", "adult")`,
+        so those 34 were "enrolled" BECAUSE of the adult weekend. Checked against the snapshot, all 34
         have no family-session attendee row in any state -- they never
         registered for a family weekend at all.
 
