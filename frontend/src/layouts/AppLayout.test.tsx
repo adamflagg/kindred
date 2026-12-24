@@ -1436,3 +1436,31 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
     )
   })
 })
+
+// A CSV is uploaded from this bar on any page, so the bar is what notices when its requests have been read.
+describe('when an uploaded CSV has been read', () => {
+  it('counts the pending requests again, whatever page is open', () => {
+    mockPerms = { hasPermission: () => true, isAdmin: false }
+    const processing = (status: string) =>
+      syncStatusSpy.mockImplementation(() => ({
+        data: { process_requests: { status } } as unknown as SyncStatusResponse,
+      }))
+    const client = new QueryClient()
+    const count = queryKeys.bunkRequestsCount('1000002', 2026, 'pending', [1000002])
+    client.setQueryData(count, 3)
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/summer/sessions']}>
+          <AppLayout />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    processing('running')
+    const { rerender } = render(page())
+    expect(client.getQueryState(count)?.isInvalidated).toBe(false)
+
+    processing('success')
+    rerender(page())
+    expect(client.getQueryState(count)?.isInvalidated).toBe(true)
+  })
+})

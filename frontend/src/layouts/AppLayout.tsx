@@ -45,6 +45,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { usePermissions } from '../hooks/usePermissions'
 import { Permission } from '../constants/permissions'
 import { useSyncStatusAPI } from '../hooks/useSyncStatusAPI'
+import { useRefreshWhenRequestsRead } from '../hooks/session/useRefreshWhenRequestsRead'
 import { useWeekendShellSession } from '../hooks/useWeekendShellSession'
 import { useSyncSequenceRun, BUNKING_REFRESH_CHAIN } from '../hooks/useSyncSequenceRun'
 import { RefreshHousingButton } from '../components/weekend/RefreshHousingButton'
@@ -195,6 +196,7 @@ export const AppLayout = () => {
   const helpMenuRef = useRef<HTMLDivElement>(null)
   const canSeeSync = hasPermission(Permission.BUNKING_MANAGE)
   const { data: syncStatus } = useSyncStatusAPI({ enabled: canSeeSync })
+  useRefreshWhenRequestsRead(syncStatus?.process_requests)
   // The run "Assignments synced" dates by. A dry run dates nothing: freshnessRun answers it with
   // the job's last real run, or nothing, and the line's time and hover then name that one run.
   const assignmentsRun = freshnessRun(syncStatus?.bunk_assignments)

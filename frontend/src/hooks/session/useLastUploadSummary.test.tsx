@@ -53,7 +53,9 @@ import {
   type UploadedRequest,
 } from '../../services/sessionUploadChanges'
 import { queryKeys } from '../../utils/queryKeys'
+import { useSyncStatusAPI } from '../useSyncStatusAPI'
 import { useLastUploadSummary } from './useLastUploadSummary'
+import { useRefreshWhenRequestsRead } from './useRefreshWhenRequestsRead'
 
 let client: QueryClient
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -89,8 +91,15 @@ const request = (id: string, status = 'resolved', requester_id = 1): UploadedReq
   age_preference_target: '',
   disposition_reason: '',
 })
+// The top bar is on every page, and it is what reads a board again after an upload.
 const render = (session: number | undefined, ag: number[] = []) =>
-  renderHook(() => useLastUploadSummary(session, ag), { wrapper })
+  renderHook(
+    () => {
+      useRefreshWhenRequestsRead(useSyncStatusAPI().data?.process_requests)
+      return useLastUploadSummary(session, ag)
+    },
+    { wrapper }
+  )
 
 beforeEach(() => {
   vi.clearAllMocks()
