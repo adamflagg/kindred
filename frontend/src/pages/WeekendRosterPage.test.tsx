@@ -29,7 +29,7 @@ vi.mock('../hooks/useWeekendRoster', () => ({
   useHouseholdMedical: () => ({ data: undefined, isLoading: false, error: null }),
   usePersonNeedNarrative: () => ({ data: undefined, isLoading: false, error: null }),
   // Opening `FamilyDetailsPanel` for real (kindred#2650's family-name click)
-  // mounts `HouseholdJourneyCard`, which calls this unconditionally.
+  // mounts `HouseholdHistorySection`, which calls this unconditionally.
   useHouseholdJourney: () => ({ data: undefined, isLoading: false, error: null }),
 }))
 
@@ -1253,7 +1253,45 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
       // The other half of `backdropInteractive` — the click-based tests
       // below can't distinguish it (jsdom's `fireEvent.click` bypasses
       // `pointer-events` entirely), so pin the wiring directly instead.
-      expect(screen.getByTestId('family-panel-backdrop')).toHaveClass('pointer-events-auto')
+      expect(screen.getByTestId('panel-backdrop')).toHaveClass('pointer-events-auto')
+    })
+
+    it('closes the panel when the season changes under the same weekend id', async () => {
+      // The page's own panel, not a tab's: CampMinder reuses the weekend's id,
+      // the family is enrolled in both seasons, and the other season's roster
+      // is already cached, so nothing unmounts on the way across.
+      const user = userEvent.setup()
+      attributionQuery.mockReturnValue({
+        isLoading: false,
+        error: null,
+        data: [itemFor(2000001)],
+        items: [],
+        confirm: vi.fn(),
+        isConfirming: false,
+      })
+      const roster = (year: number) => ({
+        year,
+        session_cm_id: 1000001,
+        parties: [HOUSEHOLD_PARTY],
+        units: [],
+        counts: {},
+      })
+      rosterQuery.data = roster(2026)
+      const page = renderPage('1000001')
+      await user.click(screen.getByRole('button', { name: /1 cabin needs a weekend/i }))
+      await user.click(screen.getByRole('button', { name: 'The Johnson Family' }))
+      expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+      // A refetch of the same season keeps it.
+      rosterQuery.data = roster(2026)
+      page.rerender(pageAt('1000001'))
+      expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+      currentYear = 2025
+      sessionsQuery.data = { year: 2025, sessions: [FAMILY_CAMP_1] }
+      rosterQuery.data = roster(2025)
+      page.rerender(pageAt('1000001'))
+      expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
     })
 
     /**
@@ -1261,7 +1299,7 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
      * the real `CabinWeekendModal`, the real `FamilyDetailsPanel` — nothing
      * stubbed.
      *
-     * Clicks `[data-testid="family-panel-backdrop"]` directly, not some
+     * Clicks `[data-testid="panel-backdrop"]` directly, not some
      * point "outside both": once portaled and `backdropInteractive`, that
      * backdrop IS the element a real click outside both surfaces lands on —
      * it now covers the full viewport and paints above the modal, so it
@@ -1293,7 +1331,7 @@ describe('cabin-weekend attribution chip (kindred#2648 UI half)', () => {
       await user.click(screen.getByRole('button', { name: 'The Johnson Family' }))
       expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
 
-      fireEvent.click(screen.getByTestId('family-panel-backdrop'))
+      fireEvent.click(screen.getByTestId('panel-backdrop'))
 
       expect(screen.getByTestId('family-details-panel')).toHaveClass('animate-slide-out-right')
       expect(

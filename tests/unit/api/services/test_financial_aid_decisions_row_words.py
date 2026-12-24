@@ -15,6 +15,7 @@ from api.services.financial_aid_cancellations import EnrollmentState
 from api.services.financial_aid_decisions_service import (
     CANCELLED_IN_CAMPMINDER,
     CANCELLED_IN_KINDRED,
+    REPRODUCED_READ_ONLY,
     DecisionRefusedError,
 )
 from bunking.financial_aid.rules.schema import AidRules
@@ -224,3 +225,20 @@ def test_a_whitespace_only_description_reads_as_empty() -> None:
     assert AidRules.model_validate(doc).programs["summer"].campminder_description == ""
     doc["programs"]["summer"]["campminder_description"] = "  Summer aid "
     assert AidRules.model_validate(doc).programs["summer"].campminder_description == "Summer aid"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lock_source", ["reproduced", "campminder_only"])
+@pytest.mark.parametrize("rounds", [(1,), (1, 2)])
+async def test_a_loaded_request_offers_no_appeal_in_the_writes_words(lock_source: str, rounds: tuple[int, ...]) -> None:
+    """2026's decisions are loaded and read-only, so the row says that sentence, with Round 2 posted too."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    for n in rounds:
+        _posted(store, EMMA, n, "1500")
+        store.events[-1] = replace(store.events[-1], lock_source=lock_source)
+    service = _service(store)
+    (row,) = (await service.grid(YEAR)).rows
+    with pytest.raises(DecisionRefusedError) as refused:
+        await service.key_ask(EMMA, _appeal(), ACTOR)
+    assert row.appeal_refusal == str(refused.value) == REPRODUCED_READ_ONLY

@@ -70,7 +70,6 @@ import type {
 } from '../../types/lodging'
 import { shortDate } from './bunkingRequest'
 import { askedNeedGlyphs, needExplainTexts } from './needGlyphs'
-import { Section } from './PanelSection'
 import { ProvenanceTag } from './panelRows'
 
 export interface HousingNeedDetailsProps {
@@ -92,12 +91,9 @@ export interface HousingNeedDetailsProps {
   /** OD-52: Adult Reg adults whose own words print, named, under the
    *  Accommodation row. Each is read by person, one request per adult. */
   adultRegWords?: readonly AdultRegWordsSource[] | undefined
-  /** Draw a titled section around the rows -- and nothing, heading included,
-   *  when there are none (owner ruling 2026-10-07: no empty headings). */
-  title?: string | undefined
   /**
-   * Draws the section around the rows instead of the `title` heading, under the
-   * same rule: nothing to say, nothing drawn (the adult guest panel's fold).
+   * Draws the section around the rows -- and nothing, heading included, when
+   * there are none (owner ruling 2026-10-07: no empty headings).
    */
   frame?: ((rows: ReactNode) => ReactNode) | undefined
 }
@@ -216,7 +212,6 @@ export function HousingNeedDetails({
   jotformAccommodation,
   sourceTag,
   adultRegWords,
-  title,
   frame,
 }: HousingNeedDetailsProps) {
   const { hasPermission } = usePermissions()
@@ -427,13 +422,10 @@ export function HousingNeedDetails({
   ].flatMap(({ line, ...entry }) =>
     line !== undefined && !entry.covered ? [{ ...entry, line }] : []
   )
-  const titled = (node: ReactNode) => {
-    if (frame !== undefined) return frame(node)
-    return title === undefined ? node : <Section title={title}>{node}</Section>
-  }
+  const framed = (rows: ReactNode) => (frame === undefined ? rows : frame(rows))
 
   if (rows.length === 0 && orphans.length === 0 && error === null && canRead && isLoading) {
-    return titled(
+    return framed(
       <StateLine tone="mutedSm" testId="housing-need-loading">
         Loading housing needs…
       </StateLine>
@@ -445,7 +437,7 @@ export function HousingNeedDetails({
   // roster booleans rather than predicted by a flag.
   if (rows.length === 0 && orphans.length === 0 && error === null) return null
 
-  return titled(
+  return framed(
     <ul className="flex flex-col gap-2.5">
       {error !== null && (
         // NO SPINNER, deliberately asymmetric with the rows below: every row

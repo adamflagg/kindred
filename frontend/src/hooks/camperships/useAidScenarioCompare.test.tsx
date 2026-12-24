@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { compareOut } from '../../components/camperships/season/scenarios/scenarioFixtures'
 import type { AidRequestSet, CompareQuery } from '../../services/camperships/aidApi'
+import { retryRead } from '../../utils/queryRetry'
 import { useAidScenarioCompare } from './useAidScenarioCompare'
 
 vi.mock('../../lib/pocketbase', () => ({
@@ -125,7 +126,7 @@ describe('the gates and the refusals', () => {
     )
 
   it.each([404, 422])('answers a %i at once, without the client retrying it', async (status) => {
-    client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+    client = new QueryClient({ defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } } })
     refuse(status)
     const compare = renderHook(() => useAidScenarioCompare(ask([], { kind: 'deadline' }, false)), {
       wrapper,

@@ -30,7 +30,15 @@ import {
 } from '../AppNav'
 
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
-import { ModalHead, PanelHeadFrame, UnitHead } from '../PanelHead'
+import {
+  ModalHead,
+  PanelFact,
+  PanelFactStrip,
+  PanelFoot,
+  PanelHeadFrame,
+  PanelHeadSubject,
+  UnitHead,
+} from '../PanelHead'
 import { PageTitle, TitleTrees } from '../PageTitle'
 import { PrintFrame } from '../PrintFrame'
 import { RecordCardHead, RecordHero, RecordHeroFact, RecordHeroLine } from '../RecordHero'
@@ -354,6 +362,61 @@ export const entries: KitEntry[] = [
         <span>Ada Fern</span>
       </PanelHeadFrame>
     ),
+  },
+  {
+    id: 'page-head.panel-head-subject',
+    family: 'page-head',
+    export: 'PanelHeadSubject',
+    status: 'final',
+    origin: ['frontend/src/components/camper/PersonPanelParts.tsx'],
+    nearest: ['page-head.panel-head-slide-in'],
+    note: 'who a slide-in panel is about: letter tile, name, facts with dots between, X',
+    specimen: () => (
+      <PanelHeadSubject
+        letter="J"
+        name="The Johnson Family"
+        facts={['2 adults', '1 child']}
+        onClose={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'page-head.panel-fact-strip',
+    family: 'page-head',
+    export: 'PanelFactStrip',
+    status: 'final',
+    origin: ['frontend/src/components/weekend/GuestDetailsPanel.tsx'],
+    nearest: ['page-head.panel-head-subject'],
+    note: 'dark strip of quick facts under the head',
+    specimen: () => (
+      <PanelFactStrip>
+        <PanelFact icon={Home}>Cabin 1</PanelFact>
+      </PanelFactStrip>
+    ),
+  },
+  {
+    id: 'page-head.panel-fact',
+    family: 'page-head',
+    export: 'PanelFact',
+    status: 'final',
+    origin: ['frontend/src/components/weekend/GuestDetailsPanel.tsx'],
+    nearest: ['page-head.panel-fact-strip', 'page-head.record-hero-fact'],
+    note: 'one quick fact; amber for something staff should notice',
+    specimen: () => (
+      <PanelFact icon={Home} amber>
+        No cabin yet
+      </PanelFact>
+    ),
+  },
+  {
+    id: 'page-head.panel-foot',
+    family: 'page-head',
+    export: 'PanelFoot',
+    status: 'final',
+    origin: ['frontend/src/components/camper/PersonPanelParts.tsx'],
+    nearest: ['page-head.panel-head-subject'],
+    note: 'the bar at the foot of a slide-in panel: its links, then Close',
+    specimen: () => <PanelFoot onClose={() => {}} />,
   },
   {
     id: 'page-head.modal-head',

@@ -7,6 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import type { DrilldownAttendee, DrilldownFilter } from '../types/metrics'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useMetricsSession } from './useMetricsSession'
@@ -89,7 +90,10 @@ export function useDrilldownAttendees({
       const res = await fetchWithAuth(`/api/metrics/drilldown?${params}`)
       if (!res.ok) {
         const error = await res.json().catch(() => ({}))
-        throw new Error(error.detail ?? `Failed to fetch drilldown data: ${res.statusText}`)
+        throw new ApiError(
+          error.detail ?? `Failed to fetch drilldown data: ${res.statusText}`,
+          res.status
+        )
       }
       return res.json()
     },

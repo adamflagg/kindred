@@ -7,8 +7,7 @@ import { KIT_SMALL } from './tokens'
 import { Tooltip } from './Tooltip'
 
 /**
- * Timeline. PROVISIONAL (kit capture 13): captured as-is from camper/JourneyRows.tsx (the grid, its
- * rail and dot) and weekend/HouseholdJourneyCard.tsx (the gradient rail and its dot). The row model
+ * Timeline. PROVISIONAL (kit capture 13): captured as-is from camper/JourneyRows.tsx. The row model
  * stays in the module (camper/journeyRowModel.ts); the kit takes plain rows.
  */
 
@@ -26,6 +25,10 @@ export interface TimelineRow {
   readonly session: string
   readonly subtitle: string | undefined
   readonly cabin: string | undefined
+  /** What to say where there is no `cabin` ("No cabin on file"): quiet words, no house icon. */
+  readonly noCabin?: string | undefined
+  /** The name wraps rather than ending in an ellipsis: a lodging name says the room last. */
+  readonly wrapCabin?: boolean
   readonly cabinRecorded: string | undefined
   readonly status: TimelineRowStatus | undefined
   readonly showNow: boolean
@@ -35,6 +38,8 @@ export interface TimelineRow {
    * give it only to a row with no badge.
    */
   readonly action?: ReactNode
+  /** A control at the end of the row's own line, in the badge column. A row has this, `action` or neither. */
+  readonly endAction?: ReactNode
 }
 
 export type TimelineGridVariant = 'full' | 'compact'
@@ -107,26 +112,22 @@ export function TimelineRail({
 export function TimelineDot({
   tone,
   dimmed,
-  className,
   col,
 }: {
   readonly tone: TimelineDotTone
   /**
    * The journey grid's past-row dim. Given (true or false), it takes a slot after
-   * `rounded-full`, as JourneyRows wrote it; omitted, there is no slot (the household rail).
+   * `rounded-full`, as JourneyRows wrote it; omitted, there is no slot.
    */
   readonly dimmed?: boolean
-  /** Placement only (the household rail's `flex-shrink-0`), before `rounded-full`. */
-  readonly className?: string
   /** Rendered as `data-col` (a test query handle). */
   readonly col?: string
 }) {
-  const place = className !== undefined ? `${className} ` : ''
   const dim = dimmed === undefined ? '' : `${dimmed ? 'opacity-75' : ''} `
   return (
     <div
       {...(col !== undefined ? { 'data-col': col } : {})}
-      className={`relative z-10 h-3 w-3 ${place}rounded-full ${dim}${DOT_TONE[tone]}`}
+      className={`relative z-10 h-3 w-3 rounded-full ${dim}${DOT_TONE[tone]}`}
     />
   )
 }
@@ -146,7 +147,8 @@ export function TimelineGrid({
           // A past row is dimmed as a whole; with no row wrapper, every cell carries it.
           const dim = row.isCurrentYear ? '' : 'opacity-75'
           // A row with an action wraps its cabin: an ellipsis would lose its suffix.
-          const wrap = row.action === undefined ? 'truncate' : 'break-words'
+          const wrap =
+            row.action === undefined && row.wrapCabin !== true ? 'truncate' : 'break-words'
           return (
             <Fragment key={row.key}>
               <TimelineDot
@@ -206,11 +208,18 @@ export function TimelineGrid({
                     )}
                   </span>
                 )}
+                {row.cabin === undefined && row.noCabin !== undefined && (
+                  <span className={`text-muted-foreground block min-w-0 italic ${sz.cabin}`}>
+                    {row.noCabin}
+                  </span>
+                )}
               </div>
 
               {row.action === undefined ? (
                 <div data-col="badge" className={dim}>
-                  {row.status ? (
+                  {row.endAction !== undefined ? (
+                    row.endAction
+                  ) : row.status ? (
                     <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
                       {row.status.letter}
                     </Chip>

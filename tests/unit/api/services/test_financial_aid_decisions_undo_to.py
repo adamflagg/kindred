@@ -104,3 +104,17 @@ async def test_the_grid_leaves_undo_to_out_because_it_re_prices_a_request_per_po
     assert [r.undo_to for r in row.rounds] == [None]
     assert [r.undo_to for r in (await _row(store, EMMA, with_undo_to=False)).rounds] == [None]
     assert [r.undo_to for r in (await _row(store, EMMA)).rounds] == [1500.0]
+
+
+@pytest.mark.asyncio
+async def test_a_round_1_with_its_late_match_posted_has_no_undo_to_because_its_undo_is_refused() -> None:
+    """`undo_posted` refuses ("Undo the match's Posted first, then undo Round 1's Posted"), so no figure is named until
+    the match's own tick is undone."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _posted(store, EMMA, 1, "1300")
+    _event(store, EMMA, 1, "match", amount=Decimal(200), snapshot={"fund": "camp_match"})
+    _event(store, EMMA, 1, "match_post", amount=Decimal(200), lock_source="tick")
+    assert [r.undo_to for r in (await _row(store, EMMA)).rounds] == [None]
+    _event(store, EMMA, 1, "match_unpost")
+    assert [r.undo_to for r in (await _row(store, EMMA)).rounds] != [None]

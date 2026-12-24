@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RosterPartyRow } from '../../types/lodging'
@@ -582,28 +583,27 @@ describe('the guest’s own words (2026-10-07)', () => {
   })
 })
 
-describe('the section heading (owner ruling 2026-10-07)', () => {
-  it('draws its titled section when it has rows', () => {
+describe('the section around the rows (owner ruling 2026-10-07)', () => {
+  const frame = (rows: ReactNode) => <section aria-label="Housing needs">{rows}</section>
+
+  it('is drawn when it has rows', () => {
     render(
       <HousingNeedDetails
         party={party({ needs_private_bathroom: true })}
         householdCmId={1000001}
         year={2026}
-        title="Housing needs"
+        frame={frame}
       />
     )
-    expect(screen.getByRole('heading', { level: 3, name: 'Housing needs' })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Housing needs' })).getByTestId('need-row-bathroom')
+    ).toBeInTheDocument()
   })
 
-  it('draws no heading at all when it has no rows', () => {
+  it('is not drawn at all when it has no rows', () => {
     medical = { ...DEFAULT_MEDICAL, bathroom_explain: '', special_needs_info: '' }
     const { container } = render(
-      <HousingNeedDetails
-        party={party({})}
-        householdCmId={1000001}
-        year={2026}
-        title="Housing needs"
-      />
+      <HousingNeedDetails party={party({})} householdCmId={1000001} year={2026} frame={frame} />
     )
     expect(container).toBeEmptyDOMElement()
   })

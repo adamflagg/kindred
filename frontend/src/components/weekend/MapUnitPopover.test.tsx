@@ -74,10 +74,10 @@ function row(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
   }
 }
 
-function party(name: string): RosterPartyRow {
+function party(name: string, householdCmId = 9001): RosterPartyRow {
   return {
     grain: 'household',
-    household_cm_id: 9001,
+    household_cm_id: householdCmId,
     person_cm_id: 0,
     display_name: name,
     adults: [],
@@ -393,7 +393,7 @@ describe('MapUnitPopover — one room', () => {
     // same thing rather than showing an ordinary shared room.
     render(
       <MapUnitPopover
-        units={[flagged(row(), [party('Johnson'), party('Garcia')])]}
+        units={[flagged(row(), [party('Johnson'), party('Garcia', 9002)])]}
         hue={HUE}
         onOpenParty={vi.fn()}
       />
@@ -707,7 +707,7 @@ describe('MapUnitPopover — shareability (kindred#2026)', () => {
     render(
       <MapUnitPopover
         units={[
-          mapUnit(row({ shareability: 'single_party' }), [party('Johnson'), party('Garcia')]),
+          mapUnit(row({ shareability: 'single_party' }), [party('Johnson'), party('Garcia', 9002)]),
         ]}
         hue={HUE}
         onOpenParty={vi.fn()}

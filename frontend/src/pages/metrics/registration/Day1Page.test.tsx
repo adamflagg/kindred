@@ -28,6 +28,10 @@ vi.mock('../../../hooks/useDay1', () => ({
   useDay1: (...args: unknown[]) => mockUseDay1(...args),
 }))
 
+vi.mock('../../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => ({ data: undefined }),
+}))
+
 type Category = Day1Response['tiers'][number]['categories'][number]
 
 /**
@@ -241,7 +245,7 @@ describe('Day1Page', () => {
       renderPage()
 
       const note = screen.getByText(
-        'Counts each camper who applied from the opening day until 9am the next morning, by when the family signed up. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
+        'Counts each camper who applied from the opening day until 9am the next morning, by when the family sent the application in, not when they started the form. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
       )
       expect(note.closest('li')).toHaveTextContent(/^1\./)
     })
@@ -271,5 +275,42 @@ describe('Day1Page', () => {
 
     expect(screen.getByText(/vs 2025/)).toHaveTextContent('\u221228 vs 2025')
     expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
+  })
+
+  describe('the sessions an earlier season adds to the picked one', () => {
+    const LINE = /To compare fairly/
+    type Added = NonNullable<Day1Response['prior_years'][number]['added_in']>
+
+    function withPriors(...priors: Array<[number, Added]>) {
+      setSession('main,embedded,ag', { sessionCmId: 1002 })
+      mockUseMetricsSession.mockReturnValue({
+        ...mockUseMetricsSession(),
+        sessions: [{ cm_id: 1002, name: 'Session 2' }],
+      })
+      const data = makeData(0, ['at_camp'])
+      data.prior_years = priors.map(([year, added_in]) => ({ year, tiers: data.tiers, added_in }))
+      mockUseDay1.mockReturnValue({ data, isLoading: false, error: null })
+      renderPage()
+    }
+
+    it('names each one above the cards, with its own count', () => {
+      withPriors(
+        [2025, [{ name: 'Session 2a', prior: 30, folded: true }]],
+        [2024, [{ name: 'Session 2a', prior: 25, folded: true }]]
+      )
+      const line = screen.getByText(LINE)
+      expect(line).toHaveTextContent(
+        'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2026: Session 2a (30) in 2025, and Session 2a (25) in 2024.'
+      )
+      expect(
+        line.compareDocumentPosition(screen.getByText('First 24 hours')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    })
+
+    it('says nothing when no season added any', () => {
+      withPriors([2025, []], [2024, []])
+      expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    })
   })
 })

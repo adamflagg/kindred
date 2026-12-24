@@ -27,7 +27,7 @@ vi.mock('../../hooks/usePermissions', () => ({
   }),
 }))
 
-// A person-grain party's FamilyDetailsPanel now also mounts PersonJourneyCard
+// A person-grain party's FamilyDetailsPanel now also mounts AdultJourneySection
 // (the adult guest's camper journey), which reaches `useCamperJourneyWithCurrentYear` ->
 // `useAuth` and throws without a provider. Grain-blind, like
 // `FamilyDetailsPanel.test.tsx`'s own mock: this file's tests are not about
@@ -932,6 +932,22 @@ describe('LodgingBoard — clears the selection on a SESSION change (kindred#213
     expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
   })
 
+  // CampMinder reuses a weekend's id from one season to the next, so the id
+  // alone does not say the weekend changed. The other season's roster is
+  // already cached here: nothing loads in between, so nothing remounts.
+  it('closes the panel when the season changes under the same weekend id', async () => {
+    const parties = [party({ unit_code: 'cedar-1', unit_name: 'Cedar 1' })]
+    const { rerender } = render(
+      <LodgingBoard parties={parties} units={[unit()]} year={2026} sessionCmId={101} />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Johnson/ }))
+    expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+    rerender(<LodgingBoard parties={parties} units={[unit()]} year={2025} sessionCmId={101} />)
+    expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
+  })
+
   // The companion trap to #2062's own: a rerender that keeps the SAME
   // session must not close a panel out from under whoever has it open, even
   // when `parties` is a fresh array identity from a refetch.
@@ -1167,7 +1183,7 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
     expect(chip).toBeDisabled()
   })
 
-  it('hands the weekend name to the panel, which subtitles an own card by its form', async () => {
+  it('hands the weekend name to the panel, whose head names an own card by its form', async () => {
     const ownCard = party({
       grain: 'person',
       household_cm_id: 0,
@@ -1191,9 +1207,8 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
       { wrapper }
     )
     await userEvent.click(screen.getByRole('button', { name: /Riley Johnson/ }))
-    // The subtitle and the Party row's session tag both carry the form's label
-    // (owner ruling 2026-12-08: the panel explains nothing more).
-    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(2)
+    // Said once, in the head (owner ruling 2026-12-08: the panel explains nothing more).
+    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(1)
   })
 })
 

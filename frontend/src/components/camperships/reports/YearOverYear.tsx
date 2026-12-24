@@ -9,7 +9,8 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { parseRequestSet, requestSetParam } from '../season/scenarios/controlsModel'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { aidHref, type AidView } from '../view/asOf'
-import { KIT_DATE, KIT_FLABEL } from '../../../kit/tokens'
+import { DayInput } from '../view/DayInput'
+import { KIT_FLABEL } from '../../../kit/tokens'
 import { formatLongDate, formatShortDate } from '../../../kit/dates'
 import { ReportTable } from '../../../kit/ReportTable'
 import { Segmented } from '../../../kit/Segmented'
@@ -137,13 +138,12 @@ export function YearOverYear({ view }: { view: AidView }) {
             Through the R1 deadline
           </label>
           <ToolbarLabel text="Received through">
-            <input
-              type="date"
-              className={KIT_DATE}
+            {/* No onEmpty: no date means the deadline here, and only the checkbox goes back to it. */}
+            <DayInput
               title={onDeadline ? DATE_OFF : DATE_ON}
               value={typed ?? deadline ?? ''}
               disabled={onDeadline}
-              onChange={(event) => setParam('through', event.target.value || null)}
+              onDay={(day) => setParam('through', day)}
             />
           </ToolbarLabel>
         </>

@@ -4354,6 +4354,7 @@ class LodgingRosterService:
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),
                     flags=flags_by_person.get(person_cm_id, AccessibilityFlagSummary()),
+                    guest=_guest_identity(person),
                 )
             )
         return own
