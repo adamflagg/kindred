@@ -18774,6 +18774,10 @@ export type RoundOut = {
    */
   match_posted?: number
   /**
+   * Match Posted On
+   */
+  match_posted_on?: string | null
+  /**
    * Match In Campminder
    */
   match_in_campminder?: number
