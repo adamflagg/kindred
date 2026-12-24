@@ -45,7 +45,9 @@ function weekendLabels(weekends: readonly CabinConflictWeekend[]): string[] {
     weekends.map((w) => ({ name: w.name, session_type: w.sessionType })),
     'short'
   )
-  return weekends.map((w, i) => names[i] || `session ${String(w.sessionCmId)}`)
+  return weekends.map((w, i) =>
+    w.name === '' ? `session ${String(w.sessionCmId)}` : (names[i] ?? w.name)
+  )
 }
 
 /** The row's one sentence, in the owner's plain wording. */

@@ -68,9 +68,11 @@ async function panelNames(
   } catch (err) {
     console.error('Error resolving AG parent sessions:', err)
   }
-  return (s) =>
-    (s.session_type === 'ag' && parents.get(`${String(year)}:${String(s.parent_id)}`)?.name) ||
-    s.name
+  return (s) => {
+    const parent =
+      s.session_type === 'ag' ? parents.get(`${String(year)}:${String(s.parent_id)}`) : undefined
+    return parent?.name ?? s.name
+  }
 }
 
 export function useSiblings(

@@ -99,7 +99,7 @@ export function transformSessionData(
     : sortSessionDataByDate(data, sessionDateLookup)
   const names = seasonSessionNames(sorted.map(namedRow), 'short')
   return sorted.map((s, i) => ({
-    name: names[i] || 'Unknown',
+    name: s.session_name === '' ? 'Unknown' : (names[i] ?? s.session_name),
     value: s.count,
     percentage: s.utilization ?? 0,
     id: String(s.session_cm_id),
