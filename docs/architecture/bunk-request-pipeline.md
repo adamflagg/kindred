@@ -565,6 +565,26 @@ The system has **two layers of delta detection**:
 4. Python only fetches records where `processed=""` — only changed/new records
 5. After processing, Python sets `processed` to current UTC timestamp
 
+### When a Camper Switches Session
+
+**File:** `pocketbase/sync/reconcile_request_lifecycle.go` (nightly, before `process_requests`)
+
+A request belongs to one session, and the solver reads only the session it is solving. A switch changes no form answer, so neither delta layer above sees it. This job does. For each requester it compares the sessions on their stored requests with **every** session they are enrolled in that season (`status_id = 2`, any session type), so a camper in two sessions, or in a summer session and a family weekend, has not moved.
+
+| What it finds | What it does |
+|---|---|
+| A request in a session the camper is no longer in | Declines it as `session_mismatch`; never deletes it. What it was is kept in `metadata.before_session_move` |
+| An answer with such a request (declined already or not) and no request in any session the camper is in | Clears `processed`, so the answer is read again for the new session |
+| The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming a friend waits until the friend is in the session too |
+| A request staff edited, made by hand or merged | Never writes it. The answer behind it is still read again, and the run logs how many stand in a session their camper has left (`staff_requests_left`) |
+| No summer session left, or an enrollment whose session cannot be read | Skips the camper; the upload's purge handles campers who left |
+
+An answer is always read again on the night one of its requests is declined here. After that, an answer already read since the camper's enrollment last changed is not read again, whatever that read produced. That is what stops a declined leftover sending the same answer to the AI every night.
+
+Each camper is handled in one transaction that reads their requests afresh, so a staff edit made while the job runs is kept, and a request is never declined without its answer being cleared.
+
+The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`): it declines requests whose *requestee* left the session and reopens them if the requestee returns, but only while the requester is still in that session.
+
 ---
 
 ## Field Classification
@@ -788,6 +808,7 @@ Input: original_bunk_requests rows
 | `pocketbase/sync/api.go` | Upload handler, CSV validation, save with backup |
 | `pocketbase/sync/bunk_requests.go` | CSV→original_bunk_requests sync with MD5 delta |
 | `pocketbase/sync/process_requests.go` | Thin Go wrapper calling Python API |
+| `pocketbase/sync/reconcile_request_lifecycle.go` | Makes requests follow a camper who switched session |
 
 ### Python (Stage 3)
 

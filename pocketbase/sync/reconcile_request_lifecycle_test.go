@@ -2,7 +2,6 @@ package sync
 
 import (
 	"context"
-	"sort"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -14,112 +13,6 @@ const (
 	fixtureProcessed2024 = "processed_at_2024-01-01"
 	fixtureProcessed2025 = "processed_at_2025-01-01"
 )
-
-// TestFindMovedRequesters tests the pure-function detection of requesters
-// whose current attendees.session differs from the session_id stored on any
-// of their existing bunk_requests rows.
-func TestFindMovedRequesters(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name             string
-		currentSessions  map[int]int
-		storedBRSessions map[int][]int
-		expectMovedCMIDs []int
-	}{
-		{
-			name: "no moves — all sessions match",
-			currentSessions: map[int]int{
-				1001: 100,
-				1002: 100,
-			},
-			storedBRSessions: map[int][]int{
-				1001: {100},
-				1002: {100},
-			},
-			expectMovedCMIDs: []int{},
-		},
-		{
-			name: "one moved requester",
-			currentSessions: map[int]int{
-				1001: 200, // moved from 100 to 200
-				1002: 100,
-			},
-			storedBRSessions: map[int][]int{
-				1001: {100},
-				1002: {100},
-			},
-			expectMovedCMIDs: []int{1001},
-		},
-		{
-			name: "multiple moved requesters",
-			currentSessions: map[int]int{
-				1001: 200,
-				1002: 200,
-				1003: 100,
-			},
-			storedBRSessions: map[int][]int{
-				1001: {100},
-				1002: {100},
-				1003: {100},
-			},
-			expectMovedCMIDs: []int{1001, 1002},
-		},
-		{
-			name: "requester with stale rows in MULTIPLE old sessions still flagged once",
-			currentSessions: map[int]int{
-				1001: 300,
-			},
-			storedBRSessions: map[int][]int{
-				1001: {100, 200, 300}, // some stale, some matching
-			},
-			expectMovedCMIDs: []int{1001},
-		},
-		{
-			name: "requester not currently enrolled — skipped (handled by orphan purge)",
-			currentSessions: map[int]int{
-				1002: 100,
-			},
-			storedBRSessions: map[int][]int{
-				1001: {100}, // 1001 not in currentSessions (cancelled)
-				1002: {100},
-			},
-			expectMovedCMIDs: []int{},
-		},
-		{
-			name: "no stored bunk_requests for requester — nothing to reconcile",
-			currentSessions: map[int]int{
-				1001: 200,
-			},
-			storedBRSessions: map[int][]int{},
-			expectMovedCMIDs: []int{},
-		},
-		{
-			name:             "empty inputs",
-			currentSessions:  map[int]int{},
-			storedBRSessions: map[int][]int{},
-			expectMovedCMIDs: []int{},
-		},
-	}
-
-	for _, tt := range cases {
-		t.Run(tt.name, func(t *testing.T) {
-			got := findMovedRequesters(tt.currentSessions, tt.storedBRSessions)
-			sort.Ints(got)
-			want := append([]int{}, tt.expectMovedCMIDs...)
-			sort.Ints(want)
-
-			if len(got) != len(want) {
-				t.Fatalf("got %d moved cm_ids, want %d: got=%v want=%v",
-					len(got), len(want), got, want)
-			}
-			for i := range got {
-				if got[i] != want[i] {
-					t.Errorf("got[%d]=%d, want %d", i, got[i], want[i])
-				}
-			}
-		})
-	}
-}
 
 // setupReconcileCollections seeds minimal schema for an end-to-end test of
 // reconcileRequestLifecycle against a real PocketBase test app.
@@ -134,6 +27,7 @@ func setupReconcileCollections(t *testing.T, app core.App) {
 
 	sessionsCol := core.NewBaseCollection("camp_sessions")
 	sessionsCol.Fields.Add(&core.NumberField{Name: "cm_id", Required: true})
+	sessionsCol.Fields.Add(&core.TextField{Name: "session_type"})
 	if err := app.Save(sessionsCol); err != nil {
 		t.Fatalf("create camp_sessions: %v", err)
 	}
@@ -143,6 +37,8 @@ func setupReconcileCollections(t *testing.T, app core.App) {
 	attendeesCol.Fields.Add(&core.NumberField{Name: "person_id", Required: true})
 	attendeesCol.Fields.Add(&core.NumberField{Name: "status_id", Required: true})
 	attendeesCol.Fields.Add(&core.NumberField{Name: "year", Required: true})
+	// An autodate in production. A plain date here so a test can say when an enrollment changed.
+	attendeesCol.Fields.Add(&core.DateField{Name: "updated"})
 	attendeesCol.Fields.Add(&core.RelationField{
 		Name:         "session",
 		CollectionId: sessionsCol.Id,
@@ -178,6 +74,12 @@ func setupReconcileCollections(t *testing.T, app core.App) {
 		Values:    []string{"pending", "resolved", "declined"},
 		MaxSelect: 1,
 	})
+	brCol.Fields.Add(&core.TextField{Name: "disposition_reason"})
+	brCol.Fields.Add(&core.TextField{Name: "source_field"})
+	brCol.Fields.Add(&core.JSONField{Name: "source_fields"})
+	brCol.Fields.Add(&core.BoolField{Name: "staff_touched"})
+	brCol.Fields.Add(&core.TextField{Name: "merged_into"})
+	brCol.Fields.Add(&core.JSONField{Name: "metadata"})
 	if err := app.Save(brCol); err != nil {
 		t.Fatalf("create bunk_requests: %v", err)
 	}
@@ -199,12 +101,18 @@ func savePerson(t *testing.T, app core.App, cmID int) *core.Record {
 
 func saveSession(t *testing.T, app core.App, cmID int) *core.Record {
 	t.Helper()
+	return saveTypedSession(t, app, cmID, sessionTypeMain)
+}
+
+func saveTypedSession(t *testing.T, app core.App, cmID int, sessionType string) *core.Record {
+	t.Helper()
 	col, err := app.FindCollectionByNameOrId("camp_sessions")
 	if err != nil {
 		t.Fatalf("find camp_sessions: %v", err)
 	}
 	r := core.NewRecord(col)
 	r.Set("cm_id", cmID)
+	r.Set("session_type", sessionType)
 	if err := app.Save(r); err != nil {
 		t.Fatalf("save session %d: %v", cmID, err)
 	}
@@ -259,6 +167,7 @@ func saveBR(t *testing.T, app core.App, requesterCMID, requesteeCMID, sessionCMI
 	r.Set("session_id", sessionCMID)
 	r.Set("year", year)
 	r.Set("status", status)
+	r.Set("source_field", "bunk_with") // the answer these tests save it from
 	if err := app.Save(r); err != nil {
 		t.Fatalf("save BR: %v", err)
 	}
@@ -523,5 +432,531 @@ func TestReconcileLifecycleSync_ResetsStatsBetweenRunsOnSameInstance(t *testing.
 	}
 	if !s.WasSuccessful() {
 		t.Error("run 2: WasSuccessful() = false, want true -- a clean run must not inherit run 1's error")
+	}
+}
+
+// The session-move fixtures below share one season and one clock: the answer was read in
+// January, the enrollment changed in March, and "read again" is April.
+const (
+	moveYear       = 2025
+	moveReadBefore = "2025-01-10 08:00:00.000Z"
+	moveEnrolledAt = "2025-03-10 08:00:00.000Z"
+	moveReadAfter  = "2025-04-10 08:00:00.000Z"
+
+	moveForm      = "bunk_request_form"
+	moveNotes     = "bunking_notes"
+	moveSocialize = "socialize_with"
+)
+
+// saveEnrollment saves an attendee row carrying the time CampMinder's change reached Kindred.
+func saveEnrollment(
+	t *testing.T, app core.App, personCMID, statusID int, session *core.Record, changed string,
+) *core.Record {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId("attendees")
+	if err != nil {
+		t.Fatalf("find attendees: %v", err)
+	}
+	r := core.NewRecord(col)
+	r.Set("person_id", personCMID)
+	r.Set("status_id", statusID)
+	r.Set("year", moveYear)
+	r.Set("updated", changed)
+	if session != nil {
+		r.Set("session", session.Id)
+	}
+	if err := app.Save(r); err != nil {
+		t.Fatalf("save attendee %d: %v", personCMID, err)
+	}
+	return r
+}
+
+// saveRequest saves a resolved bunk request read from the parent form; fields overrides.
+func saveRequest(t *testing.T, app core.App, requesterCMID, sessionCMID int, fields map[string]any) *core.Record {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId("bunk_requests")
+	if err != nil {
+		t.Fatalf("find bunk_requests: %v", err)
+	}
+	r := core.NewRecord(col)
+	r.Set("requester_id", requesterCMID)
+	r.Set("requestee_id", 1002)
+	r.Set("session_id", sessionCMID)
+	r.Set("year", moveYear)
+	r.Set("status", "resolved")
+	r.Set("disposition_reason", "exact_match")
+	r.Set("source_field", moveForm)
+	for k, v := range fields {
+		r.Set(k, v)
+	}
+	if err := app.Save(r); err != nil {
+		t.Fatalf("save bunk request: %v", err)
+	}
+	return r
+}
+
+func runReconcile(t *testing.T, app core.App) {
+	t.Helper()
+	markErrors, err := reconcileRequestLifecycle(app, moveYear)
+	if err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if markErrors != 0 {
+		t.Fatalf("markErrors = %d, want 0", markErrors)
+	}
+}
+
+func reloadMoved(t *testing.T, app core.App, r *core.Record) *core.Record {
+	t.Helper()
+	got, err := app.FindRecordById(r.Collection().Name, r.Id)
+	if err != nil {
+		t.Fatalf("reload %s %s: %v", r.Collection().Name, r.Id, err)
+	}
+	return got
+}
+
+func assertRequest(t *testing.T, app core.App, r *core.Record, status, reason string) {
+	t.Helper()
+	got := reloadMoved(t, app, r)
+	if got.GetString("status") != status || got.GetString("disposition_reason") != reason {
+		t.Errorf("request in session %d = %q/%q, want %q/%q", got.GetInt("session_id"),
+			got.GetString("status"), got.GetString("disposition_reason"), status, reason)
+	}
+}
+
+func assertProcessed(t *testing.T, app core.App, obr *core.Record, want string) {
+	t.Helper()
+	if got := reloadMoved(t, app, obr).GetString("processed"); got != want {
+		t.Errorf("answer %q processed = %q, want %q", obr.GetString("field"), got, want)
+	}
+}
+
+func setProcessed(t *testing.T, app core.App, obr *core.Record, processed string) {
+	t.Helper()
+	r := reloadMoved(t, app, obr)
+	r.Set("processed", processed)
+	if err := app.Save(r); err != nil {
+		t.Fatalf("set processed: %v", err)
+	}
+}
+
+// A camper in a summer session and a family weekend has moved nowhere: every session they are
+// enrolled in counts, whichever attendee row is read last.
+func TestReconcileRequestLifecycle_ComparesAgainstEveryEnrolledSession(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	summer := saveSession(t, app, 100)
+	weekend := saveTypedSession(t, app, 900, sessionTypeFamily)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, summer, moveEnrolledAt)
+	saveEnrollment(t, app, 1001, 2, weekend, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+
+	assertProcessed(t, app, obr, moveReadBefore)
+	assertRequest(t, app, br, "resolved", "exact_match")
+}
+
+// persons holds one row per season, all with the same cm_id. The answers hang off this season's
+// row, so the lookup must not settle for whichever row comes first.
+func TestReconcileRequestLifecycle_FindsAnswersOfACamperWithEarlierSeasons(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	lastSeason := savePerson(t, app, 1001)
+	thisSeason := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	lastSeasonOBR := saveOBR(t, app, lastSeason, moveYear-1, moveForm, moveReadBefore)
+	obr := saveOBR(t, app, thisSeason, moveYear, moveForm, moveReadBefore)
+	saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+
+	assertProcessed(t, app, obr, "")
+	assertProcessed(t, app, lastSeasonOBR, moveReadBefore)
+}
+
+// The old session's request is declined as a session mismatch and kept, never deleted.
+func TestReconcileRequestLifecycle_DeclinesTheOldSessionsRequests(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	oldSession := saveSession(t, app, 100)
+	newSession := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 32, oldSession, moveEnrolledAt)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	approved := saveRequest(t, app, 1001, 100, map[string]any{"metadata": map[string]any{"original_text": "stub"}})
+	pending := saveRequest(t, app, 1001, 100, map[string]any{"status": "pending", "disposition_reason": "needs_review"})
+	declined := saveRequest(t, app, 1001, 100, map[string]any{
+		"status": "declined", "disposition_reason": "self_referential"})
+
+	runReconcile(t, app)
+
+	assertRequest(t, app, approved, "declined", "session_mismatch")
+	assertRequest(t, app, pending, "declined", "session_mismatch")
+	assertRequest(t, app, declined, "declined", "self_referential")
+	var metadata map[string]any
+	if err := reloadMoved(t, app, approved).UnmarshalJSONField("metadata", &metadata); err != nil {
+		t.Fatalf("metadata: %v", err)
+	}
+	if metadata["original_text"] != "stub" {
+		t.Errorf("metadata = %v, want the pipeline's own keys kept", metadata)
+	}
+}
+
+// A declined leftover must not send its camper round again every night, whatever the re-read
+// produced: here it produced nothing at all.
+func TestReconcileRequestLifecycle_RereadsAnAnswerOncePerMove(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, "")
+
+	setProcessed(t, app, obr, moveReadAfter) // process_requests read it again
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, moveReadAfter)
+}
+
+// Following a friend is the commonest reason to switch: the request was declined because the
+// friend was in the other session, and only reading it again in that session can approve it.
+func TestReconcileRequestLifecycle_RereadsAnAnswerDeclinedBeforeTheMove(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	saveRequest(t, app, 1001, 100, map[string]any{"status": "declined", "disposition_reason": "session_mismatch"})
+
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, "")
+
+	setProcessed(t, app, obr, moveReadAfter)
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, moveReadAfter)
+}
+
+// Leaving one of two sessions changes only the attendee row being left. That still dates the move.
+func TestReconcileRequestLifecycle_DroppingOneOfTwoSessionsIsAMove(t *testing.T) {
+	t.Parallel()
+	for name, retired := range map[string]bool{"cancelled": false, "gone from CampMinder": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+			defer app.Cleanup()
+
+			dropped := saveSession(t, app, 100)
+			kept := saveSession(t, app, 200)
+			person := savePerson(t, app, 1001)
+			saveEnrollment(t, app, 1001, 2, kept, "2025-01-01 08:00:00.000Z")
+			left := saveEnrollment(t, app, 1001, 32, dropped, moveEnrolledAt)
+			if retired {
+				left.Set("status_id", 2)
+				left.Set(retiredAtField, moveEnrolledAt)
+				if err := app.Save(left); err != nil {
+					t.Fatalf("retire: %v", err)
+				}
+			}
+			obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+			br := saveRequest(t, app, 1001, 100, nil)
+
+			runReconcile(t, app)
+
+			assertProcessed(t, app, obr, "")
+			assertRequest(t, app, br, "declined", "session_mismatch")
+		})
+	}
+}
+
+// Only the answers with nothing in the new session are read again; each read is a paid AI call.
+func TestReconcileRequestLifecycle_RereadsOnlyAnswersMissingFromTheNewSession(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	form := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	notes := saveOBR(t, app, person, moveYear, moveNotes, moveReadBefore)
+	socialize := saveOBR(t, app, person, moveYear, moveSocialize, moveReadBefore)
+	saveRequest(t, app, 1001, 100, map[string]any{"source_field": moveForm})
+	oldNotes := saveRequest(t, app, 1001, 100, map[string]any{"source_field": moveNotes})
+	newNotes := saveRequest(t, app, 1001, 200, map[string]any{"source_field": moveNotes})
+
+	runReconcile(t, app)
+
+	assertProcessed(t, app, form, "")
+	assertProcessed(t, app, notes, moveReadBefore)
+	assertProcessed(t, app, socialize, moveReadBefore)
+	assertRequest(t, app, oldNotes, "declined", "session_mismatch")
+	assertRequest(t, app, newNotes, "resolved", "exact_match")
+}
+
+// Staff work is never rewritten here: an edited, hand-made or merged request keeps its status in
+// the old session. The family's answer behind it is still read again for the new one, once.
+func TestReconcileRequestLifecycle_LeavesStaffWorkAlone(t *testing.T) {
+	t.Parallel()
+	for name, fields := range map[string]map[string]any{
+		"edited":                    {"staff_touched": true},
+		"hand-made":                 {"source_field": "manual"},
+		"absorbed a hand-made one":  {"source_fields": []string{moveForm, "manual"}},
+		"kept by a staff merge":     {"metadata": map[string]any{"merged_from": []string{"abc"}}},
+		"absorbed by a staff merge": {"merged_into": "abc"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+			defer app.Cleanup()
+
+			newSession := saveSession(t, app, 200)
+			person := savePerson(t, app, 1001)
+			saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+			obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+			staff := saveRequest(t, app, 1001, 100, fields)
+			metadata := reloadMoved(t, app, staff).GetString("metadata")
+			machine := saveRequest(t, app, 1001, 100, nil)
+
+			runReconcile(t, app)
+
+			assertRequest(t, app, staff, "resolved", "exact_match")
+			if got := reloadMoved(t, app, staff).GetString("metadata"); got != metadata {
+				t.Errorf("staff request metadata = %s, want untouched %s", got, metadata)
+			}
+			assertRequest(t, app, machine, "declined", "session_mismatch")
+			assertProcessed(t, app, obr, "")
+
+			setProcessed(t, app, obr, moveReadAfter)
+			runReconcile(t, app)
+			assertProcessed(t, app, obr, moveReadAfter)
+		})
+	}
+}
+
+// A camper who switches back (or whose enrollment blinked for one night) gets their requests back
+// as they were. Reading the answer again could not do it: the old row still holds its unique key.
+func TestReconcileRequestLifecycle_SwitchingBackRestoresTheRequests(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	first := saveSession(t, app, 100)
+	second := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	attendee := saveEnrollment(t, app, 1001, 2, second, moveEnrolledAt)
+	saveOBR(t, app, person, moveYear, moveSocialize, moveReadBefore)
+	approved := saveRequest(t, app, 1001, 100, map[string]any{
+		"requestee_id": 0, "source_field": moveSocialize, "disposition_reason": "directional_preference"})
+	mismatched := saveRequest(t, app, 1001, 100, map[string]any{
+		"status": "declined", "disposition_reason": "session_mismatch"})
+	editedSince := saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+	runReconcile(t, app) // a second night must not forget what the request was before the move
+	assertRequest(t, app, approved, "declined", "session_mismatch")
+	edited := reloadMoved(t, app, editedSince)
+	edited.Set("staff_touched", true)
+	if err := app.Save(edited); err != nil {
+		t.Fatalf("staff edit: %v", err)
+	}
+
+	attendee.Set("session", first.Id)
+	if err := app.Save(attendee); err != nil {
+		t.Fatalf("switch back: %v", err)
+	}
+	runReconcile(t, app)
+
+	assertRequest(t, app, approved, "resolved", "directional_preference")
+	assertRequest(t, app, mismatched, "declined", "session_mismatch")
+	assertRequest(t, app, editedSince, "declined", "session_mismatch")
+
+	// Restored for good: a staff decline afterwards is not undone the next night.
+	declined := reloadMoved(t, app, approved)
+	declined.Set("status", "declined")
+	if err := app.Save(declined); err != nil {
+		t.Fatalf("decline: %v", err)
+	}
+	runReconcile(t, app)
+	assertRequest(t, app, approved, "declined", "directional_preference")
+}
+
+// With no summer session left there is no move to make. The camper is treated like any other who
+// left the summer: the upload's purge owns them.
+func TestReconcileRequestLifecycle_LeavesACamperWithOnlyAWeekendAlone(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	weekend := saveTypedSession(t, app, 900, sessionTypeFamily)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, weekend, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+
+	assertProcessed(t, app, obr, moveReadBefore)
+	assertRequest(t, app, br, "resolved", "exact_match")
+}
+
+// An enrollment whose session cannot be read may be the very one the requests belong to.
+func TestReconcileRequestLifecycle_SkipsACamperWithAnUnreadableEnrollment(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	other := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, nil, moveEnrolledAt)
+	saveEnrollment(t, app, 1001, 2, other, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+
+	assertProcessed(t, app, obr, moveReadBefore)
+	assertRequest(t, app, br, "resolved", "exact_match")
+}
+
+// A live season's attendee row is deleted, not retired, when CampMinder stops returning it
+// (AttendeesSync.deleteOrphans), so nothing is left to date the move. Declining the request is
+// proof enough of one.
+func TestReconcileRequestLifecycle_RereadsWhenTheDroppedEnrollmentRowIsDeleted(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	kept := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, kept, "2025-01-01 08:00:00.000Z")
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+	assertRequest(t, app, br, "declined", "session_mismatch")
+	assertProcessed(t, app, obr, "")
+
+	setProcessed(t, app, obr, moveReadAfter)
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, moveReadAfter)
+}
+
+// `processed` is stamped when an AI run ends, but the run read enrollments when it began. A switch
+// that lands in between dates before the read, though the read saved the request in the old session.
+func TestReconcileRequestLifecycle_RereadsAnAnswerSavedInTheOldSessionAfterTheMove(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadAfter)
+	saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, "")
+}
+
+// The friend may have left while the camper was away. Phase C would decline the restored request,
+// but it runs only on nights with an answer to read, so the solver could see it approved until then.
+func TestReconcileRequestLifecycle_SwitchingBackWaitsForTheFriend(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	first := saveSession(t, app, 100)
+	second := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	attendee := saveEnrollment(t, app, 1001, 2, second, moveEnrolledAt)
+	friend := saveEnrollment(t, app, 1002, 2, first, moveEnrolledAt)
+	saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+	// An unresolved name has a made-up negative id, so there is nobody to wait for.
+	unresolved := saveRequest(t, app, 1001, 100, map[string]any{
+		"requestee_id": -7, "status": "pending", "disposition_reason": "needs_review"})
+	runReconcile(t, app)
+
+	for _, move := range []struct {
+		attendee, session *core.Record
+	}{{friend, second}, {attendee, first}} {
+		move.attendee.Set("session", move.session.Id)
+		if err := app.Save(move.attendee); err != nil {
+			t.Fatalf("switch: %v", err)
+		}
+	}
+	runReconcile(t, app)
+	assertRequest(t, app, br, "declined", "session_mismatch")
+	assertRequest(t, app, unresolved, "pending", "needs_review")
+
+	friend.Set("session", first.Id)
+	if err := app.Save(friend); err != nil {
+		t.Fatalf("friend returns: %v", err)
+	}
+	runReconcile(t, app)
+	assertRequest(t, app, br, "resolved", "exact_match")
+}
+
+// Staff can edit a request while the job is running. The job saves whole rows, so it must decide
+// on the row as it stands, not on the copy it loaded at the start.
+func TestReconcileRequestLifecycle_KeepsAStaffEditMadeDuringTheRun(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	requests := map[string]*core.Record{}
+	for _, cmID := range []int{1001, 1003} {
+		savePerson(t, app, cmID)
+		saveEnrollment(t, app, cmID, 2, newSession, moveEnrolledAt)
+		r := saveRequest(t, app, cmID, 100, nil)
+		requests[r.Id] = r
+	}
+
+	// Whichever camper is handled first, staff edit the other one's request right after.
+	var edited *core.Record
+	app.OnRecordAfterUpdateSuccess("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
+		if edited == nil {
+			for id := range requests {
+				if id != e.Record.Id {
+					edited = reloadMoved(t, app, requests[id])
+				}
+			}
+			edited.Set("disposition_reason", "staff_choice")
+			edited.Set("staff_touched", true)
+			if err := app.Save(edited); err != nil {
+				t.Errorf("staff edit: %v", err)
+			}
+		}
+		return e.Next()
+	})
+
+	runReconcile(t, app)
+
+	if edited == nil {
+		t.Fatal("no request was declined, so nothing was edited mid-run")
+	}
+	assertRequest(t, app, edited, "resolved", "staff_choice")
+	if !reloadMoved(t, app, edited).GetBool("staff_touched") {
+		t.Error("staff_touched was cleared")
 	}
 }
