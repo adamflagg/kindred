@@ -72,7 +72,7 @@ import {
 } from './camper/PersonPanelParts'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { useYear } from '../hooks/useCurrentYear'
-import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText, earliestSessionStart } from '../utils/displayAge'
 import { getAvatarColor, getInitial } from '../utils/avatarUtils'
 import { personLocation } from '../utils/addressUtils'
 import { sortEnrolledFirst } from '../utils/enrollmentSort'
@@ -1123,13 +1123,7 @@ export default function CamperDetailsPanel({
                       </div>
                       <div className="text-muted-foreground mt-0.5 flex items-center gap-2 text-[10px]">
                         <span>
-                          {formatAge(
-                            getDisplayAgeForYear(
-                              sibling,
-                              currentYear,
-                              sibling.earliestSessionStart
-                            ) ?? 0
-                          )}
+                          {ageText(sibling, currentYear, sibling.earliestSessionStart, formatAge)}
                         </span>
                         {/* The grade in the short style, as in the camper
                             record's sibling rows; none without a grade name
@@ -1354,9 +1348,7 @@ export default function CamperDetailsPanel({
                 <span>•</span>
                 <span>{camper.pronouns ?? 'No Preference'}</span>
                 <span>•</span>
-                <span>
-                  {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
-                </span>
+                <span>{ageText(camper, currentYear, ageSessionStart, formatAge)}</span>
                 <Chip
                   shape="full-1.5x0.5-10-m"
                   tone={
@@ -1404,7 +1396,7 @@ export default function CamperDetailsPanel({
           facts={[
             camper.gender === 'M' ? 'Male' : camper.gender === 'F' ? 'Female' : 'Non-Binary',
             camper.pronouns ?? 'No Preference',
-            formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0),
+            ageText(camper, currentYear, ageSessionStart, formatAge),
           ]}
           genderIdentity={getGenderIdentityDisplay(camper)}
           onClose={handleClose}

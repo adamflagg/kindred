@@ -18,7 +18,7 @@
  * Fictional data throughout.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { earliestSessionStart, getDisplayAge, getDisplayAgeForYear } from './displayAge'
+import { ageText, earliestSessionStart, getDisplayAge, getDisplayAgeForYear } from './displayAge'
 
 // Local noon, so the "today" these tests reason about is the same calendar
 // day in every runner time zone.
@@ -209,5 +209,34 @@ describe('earliestSessionStart', () => {
         { start_date: '2025-05-23', session_type: 'family' },
       ])
     ).toBe('2025-05-23')
+  })
+})
+
+describe('ageText', () => {
+  const inYears = (age: number) => `${age.toFixed(2)} yrs`
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 8, 24, 12, 0, 0))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("writes the age the caller's way", () => {
+    expect(ageText({ birthdate: '2013-03-15' }, 2025, '2025-07-06', inYears)).toBe('12.03 yrs')
+  })
+
+  it('says No birthdate when CampMinder sent neither a birthdate nor an age', () => {
+    expect(ageText({ age: 0, birthdate: '' }, 2026, null, inYears)).toBe('No birthdate')
+    expect(ageText({ age: 0, birthdate: '' }, 2025, null, inYears)).toBe('No birthdate')
+  })
+
+  it('keeps the age CampMinder sent when only the birthdate is missing', () => {
+    expect(ageText({ age: 12.05, birthdate: '' }, 2026, null, inYears)).toBe('12.05 yrs')
+  })
+
+  it('never says No birthdate of a birthdate after the day shown', () => {
+    expect(ageText({ birthdate: '2026-01-10' }, 2025, '2025-07-06', inYears)).toBe('0.00 yrs')
   })
 })

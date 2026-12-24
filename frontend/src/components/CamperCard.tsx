@@ -11,8 +11,8 @@ import {
 } from '../utils/genderUtils'
 import { sessionName } from '../utils/sessionName'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
-import { getDisplayAgeForYear } from '../utils/displayAge'
-import { displayCampMinderAge, NO_BIRTHDATE } from '../utils/age'
+import { ageText } from '../utils/displayAge'
+import { displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import type { Camper } from '../types/app-types'
 import { useBunkRequestContext, useCamperHistoryContext } from '../hooks'
@@ -233,7 +233,12 @@ function CamperCard({
     ? `${sessionName(lastYearHistory.sessionName, lastYearHistory.sessionType, 'tiny')} ${lastYearHistory.bunkName}`
     : ''
 
-  const age = getDisplayAgeForYear(camper, viewingYear, camper.expand?.session?.start_date)
+  const age = ageText(
+    camper,
+    viewingYear,
+    camper.expand?.session?.start_date,
+    (years) => `Age ${displayCampMinderAge(years)}`
+  )
 
   const hasNoteSlots = noteSlots !== undefined
   const dragging = isSortableDragging || isDragging
@@ -334,8 +339,7 @@ function CamperCard({
         {/* Line 2: Age/Grade (left) and History (right) */}
         <span className="flex items-center justify-between gap-2">
           <span className="block text-xs text-gray-600 dark:text-gray-400">
-            {age === null ? NO_BIRTHDATE : `Age ${displayCampMinderAge(age)}`} •{' '}
-            {formatGradeOrdinal(camper.grade)}
+            {age} • {formatGradeOrdinal(camper.grade)}
           </span>
           {historyDisplay && (
             <span className="text-muted-foreground block text-xs whitespace-nowrap">

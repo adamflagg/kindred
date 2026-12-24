@@ -29,6 +29,7 @@ import {
   todayCalendarDay,
   type CalendarDay,
 } from './ageCalculator'
+import { NO_BIRTHDATE } from './age'
 import { isSummerCampSessionType } from './sessionTypePredicates'
 
 export interface PersonWithAge {
@@ -88,6 +89,24 @@ export function getDisplayAgeForYear(
   sessionStart?: string | null
 ): number | null {
   return getDisplayAge(person, viewingYear, sessionStart)
+}
+
+/**
+ * A camper's age as the page writes it, or "No birthdate" when CampMinder sent neither a birthdate nor an age.
+ * Files leave that age blank instead: they read `getDisplayAgeForYear`.
+ *
+ * @param format - How this page writes an age, its word included ("11.06 yrs", "Age 11.06")
+ */
+export function ageText(
+  person: PersonWithAge,
+  viewingYear: number,
+  sessionStart: string | null | undefined,
+  format: (age: number) => string
+): string {
+  const age = getDisplayAge(person, viewingYear, sessionStart)
+  if (age === null && !parseCalendarDay(person.birthdate)) return NO_BIRTHDATE
+  // Null here is a birthdate after the day shown: a wrong birthdate, not a missing one.
+  return format(age ?? 0)
 }
 
 interface SessionStart {

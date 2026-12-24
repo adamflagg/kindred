@@ -6,9 +6,9 @@ import { pb } from '../../lib/pocketbase'
 import type { Camper } from '../../types/app-types'
 import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import { SourceField, type SourceFieldValue } from '../../types/sourceField'
-import { displayCampMinderAge, NO_BIRTHDATE } from '../../utils/age'
+import { displayCampMinderAge } from '../../utils/age'
 import { DEFAULT_BUNK_CAPACITY } from '../../utils/capacityConstants'
-import { getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText, getDisplayAgeForYear } from '../../utils/displayAge'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
 
@@ -142,8 +142,9 @@ export function buildCabinRosters({
     .sort(([a], [b]) => byName(a, b))
     .map(([name, inCabin]) => {
       // A camper with no birthdate has no age, so the range leaves them out, as the board's does.
-      const ageOf = (c: Camper) => getDisplayAgeForYear(c, year, c.expand?.session?.start_date)
-      const ages = inCabin.map(ageOf).filter((age) => age !== null)
+      const ages = inCabin
+        .map((c) => getDisplayAgeForYear(c, year, c.expand?.session?.start_date))
+        .filter((age) => age !== null)
       const [youngest, oldest] = [Math.min(...ages), Math.max(...ages)].map(displayCampMinderAge)
       const grades = [...new Set(inCabin.map((c) => c.grade))].sort((a, b) => a - b)
 
@@ -154,7 +155,6 @@ export function buildCabinRosters({
             byName(a.first_name ?? '', b.first_name ?? '')
         )
         .map((camper) => {
-          const age = ageOf(camper)
           const theirs = (requestsOf.get(camper.person_cm_id) ?? []).toSorted(
             (a, b) =>
               Number(isAgePreference(a)) - Number(isAgePreference(b)) ||
@@ -172,7 +172,7 @@ export function buildCabinRosters({
           const counted = theirs.filter(
             (r) => r.status === 'resolved' && met.has(r.id) && !uncounted.includes(r)
           )
-          return { camper, age, theirs, uncounted, counted }
+          return { camper, theirs, uncounted, counted }
         })
       const asked = people.filter((p) => p.counted.length > 0)
       const gotOne = asked.filter((p) => p.counted.some((r) => met.get(r.id)))
@@ -190,12 +190,12 @@ export function buildCabinRosters({
         ]
           .filter(Boolean)
           .join(' · '),
-        campers: people.map(({ camper, age, theirs, uncounted }) => ({
+        campers: people.map(({ camper, theirs, uncounted }) => ({
           id: camper.id,
           firstName: camper.first_name ?? '',
           lastName: camper.last_name ?? '',
           grade: formatGradeOrdinal(camper.grade),
-          age: age === null ? NO_BIRTHDATE : displayCampMinderAge(age),
+          age: ageText(camper, year, camper.expand?.session?.start_date, displayCampMinderAge),
           requests: theirs.map((r) => ({
             text: textOf(r),
             ...resultOf(r),

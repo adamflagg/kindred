@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ csv: '' }))
-const assignment = (bunkId: string, bunkName: string) => ({
+const assignment = (bunkId: string, bunkName: string, person: object = {}) => ({
   expand: {
     person: {
       id: 'p1',
@@ -17,10 +17,12 @@ const assignment = (bunkId: string, bunkName: string) => ({
       birthdate: '2013-10-01',
       grade: 5,
       gender: 'F',
+      ...person,
     },
     bunk: { id: bunkId, name: bunkName },
   },
 })
+const shiloh = { id: 'p2', cm_id: 1002, first_name: 'Shiloh', age: 0, birthdate: '' }
 const data: Record<string, unknown[]> = {
   camp_sessions: [
     {
@@ -35,8 +37,8 @@ const data: Record<string, unknown[]> = {
     },
   ],
   saved_scenarios: [{ id: 'sc1', name: 'Draft A' }],
-  bunk_assignments: [assignment('b1', 'G-1')],
-  bunk_assignments_draft: [assignment('b2', 'G-2')],
+  bunk_assignments: [assignment('b1', 'G-1'), assignment('b1', 'G-1', shiloh)],
+  bunk_assignments_draft: [assignment('b2', 'G-2'), assignment('b2', 'G-2', shiloh)],
 }
 
 vi.mock('../lib/pocketbase', () => ({
@@ -62,7 +64,7 @@ vi.mock('../utils/csvExport', async (original) => ({
 
 import ScenarioComparisonPage from './ScenarioComparisonPage'
 
-it('writes the age at the session start', async () => {
+it('writes the age at the session start, and none for a camper with no birthdate', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/summer/session/1000002/compare']}>
@@ -76,4 +78,5 @@ it('writes the age at the session start', async () => {
   fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
   expect(state.csv.split('\n')[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5')
+  expect(state.csv.split('\n')[2]).toBe('1002,Shiloh,Birdsong,G-2,G-1,Session 2,,5')
 })
