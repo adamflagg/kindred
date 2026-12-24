@@ -5,7 +5,7 @@ Verifies:
 - SCIT (CIT + SIT merged) and TLI appear as exactly two teen_sessions rows
 - Teens are excluded from result.sessions and result.ag_sessions
 - Off-season teen sessions are window-gated out
-- No-config case: null grade + null capacity + status open
+- No-config case: null grades + no Max + status not_set
 """
 
 from unittest.mock import AsyncMock, Mock
@@ -35,15 +35,6 @@ def create_mock_config(
     return config
 
 
-def create_mock_bunk_plan(session_pb_id: str, bunk_gender: str = "M") -> Mock:
-    bp = Mock()
-    bp.session = session_pb_id
-    bunk = Mock()
-    bunk.gender = bunk_gender
-    bp.expand = {"bunk": bunk}
-    return bp
-
-
 # ============================================================================
 # Fixtures
 # ============================================================================
@@ -55,8 +46,6 @@ def mock_repository():
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_attendees_with_persons = AsyncMock(return_value=[])
     repo.fetch_sessions = AsyncMock(return_value={})
-    repo.fetch_bunk_plans = AsyncMock(return_value=[])
-    repo.fetch_capacity_config = AsyncMock(return_value=12)
     repo.fetch_availability_config = AsyncMock(return_value=[])
     return repo
 
@@ -136,14 +125,14 @@ class TestTeenAggregation:
         assert scit.enrolled == 3  # CIT(2) + SIT(1)
         assert scit.min_grade == 12
         assert scit.max_grade == 12
-        assert scit.capacity == 50
+        assert scit.max == 50
 
         assert tli.session_type == "tli"
         assert tli.session_name == "TLI"
         assert tli.enrolled == 3
         assert tli.min_grade == 11
         assert tli.max_grade == 11
-        assert tli.capacity == 40
+        assert tli.max == 40
 
     @pytest.mark.asyncio
     async def test_teens_not_in_sessions_or_ag_sessions(self, service, mock_repository):
@@ -370,11 +359,11 @@ class TestTeenWindowGate:
 
 
 class TestTeenNoConfig:
-    """When no type_ grade config exists, teen rows have null grade/capacity + open status."""
+    """When no type_ grade config exists, teen rows have null grades, no Max and no status."""
 
     @pytest.mark.asyncio
-    async def test_no_type_config_yields_null_grade_and_capacity(self, service, mock_repository):
-        """Without type_scit/type_tli config, grade and capacity are None; status is open."""
+    async def test_no_type_config_yields_null_grades_and_no_max(self, service, mock_repository):
+        """Without type_scit/type_tli config, the grades and Max are None and the status is not_set."""
         main_session = create_mock_session(
             1001, "Session 1", session_type="main", start_date="2026-06-15", end_date="2026-07-05"
         )
@@ -413,10 +402,10 @@ class TestTeenNoConfig:
 
         assert scit.min_grade is None
         assert scit.max_grade is None
-        assert scit.capacity is None
-        assert scit.status == "open"
+        assert scit.max is None
+        assert scit.status == "not_set"
 
         assert tli.min_grade is None
         assert tli.max_grade is None
-        assert tli.capacity is None
-        assert tli.status == "open"
+        assert tli.max is None
+        assert tli.status == "not_set"
