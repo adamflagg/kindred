@@ -94,7 +94,6 @@ function PostCheckPopoutPage() {
     },
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: false,
   })
 
   const { session, rewriteTo, missing } = useSessionForSeason({
@@ -233,7 +232,6 @@ function PostCheckPopoutContents({
       ) as unknown as Promise<ValidationResults>,
     staleTime: 5 * 60 * 1000, // 5 min — results don't change unless solver reruns
     refetchOnWindowFocus: false,
-    retry: false,
   })
 
   // Pre-check report — shares the same cache key as ValidateBunkingButton and
@@ -243,7 +241,6 @@ function PostCheckPopoutContents({
     queryFn: () => solverService.preValidateRequests(sessionCmId, year, fetchWithAuth),
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: false,
   })
 
   if (postCheckQuery.isLoading) {

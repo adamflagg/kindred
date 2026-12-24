@@ -223,9 +223,10 @@ function PairwiseConflictCard({
       liveValue: live.occupant_name,
       scenarioValue: draft.occupant_name,
       differs: live.occupant_name !== draft.occupant_name,
-      liveMark: liveRequest === null ? undefined : <BunkingRequestMark request={liveRequest} />,
+      liveMark:
+        liveRequest === null ? undefined : <BunkingRequestMark request={liveRequest} inButton />,
       scenarioMark:
-        draftRequest === null ? undefined : <BunkingRequestMark request={draftRequest} />,
+        draftRequest === null ? undefined : <BunkingRequestMark request={draftRequest} inButton />,
     },
     {
       label: 'Note',

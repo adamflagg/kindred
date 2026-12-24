@@ -18,6 +18,7 @@ import { PullTabDrawer } from '../PullTabDrawer'
 import { SideSheet, SideSheetTitle } from '../SideSheet'
 import { SlideInPanel } from '../SlideInPanel'
 import { SlideOverFrame } from '../SlideOverFrame'
+import { SlideOverPanel } from '../SlideOverPanel'
 import { SwapDialog } from '../SwapDialog'
 import { toast } from '../toast'
 import { KitToaster } from '../Toaster'
@@ -609,6 +610,28 @@ export const entries: KitEntry[] = [
         </SlideOverFrame>
       ),
   })),
+  {
+    id: 'drawer.slide-over-panel',
+    family: 'drawer',
+    export: 'SlideOverPanel',
+    status: 'final',
+    origin: [`${COMPONENTS}/weekend/GuestDetailsPanel.tsx`],
+    nearest: ['drawer.slide-over-content', 'drawer.slide-in'],
+    note: 'the slide-over with its close handling: head and foot stay put, sections scroll',
+    specimen: () =>
+      box(
+        <SlideOverPanel
+          identity="a"
+          testId="specimen-slide-over"
+          onClose={() => {}}
+          head={() => <p>Head</p>}
+          strip={null}
+          foot={() => <p>Foot</p>}
+        >
+          <p>Olivia Chen</p>
+        </SlideOverPanel>
+      ),
+  },
   {
     id: 'drawer.side-sheet',
     family: 'drawer',

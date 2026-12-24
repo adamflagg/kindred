@@ -63,6 +63,7 @@ The user base is **about ten staff** (a few per area), on laptops and desktop mo
 - **Page-level `<ErrorBoundary>`** — every lazy-loaded route in `App.tsx` is wrapped with `<ErrorBoundary>` around `<Suspense>`. Isolates crashes to the affected page. New routes MUST follow this pattern.
 - **`<QueryGuard>`** (`kit/QueryGuard.tsx`) — render-prop component for loading/error/empty/success states on React Query data. Use it in new data-fetching pages. Existing pages use inline patterns — don't refactor unless already touching them.
 - **All 4 states must be handled** — loading, error, empty, success. Never render a data-dependent component without checking query state first.
+- **One retry rule, `utils/queryRetry.ts`** — a failed read shows its error right away, with one quiet second try only when the connection drops or the server is briefly away (502, 503, 504). Never set `retry` on a read. On a failed response throw `new ApiError(message, response.status)` (`services/apiError.ts`), never a plain `Error`: without the status the read loses that second try.
 
 ## Auth — easy to get wrong
 

@@ -2,7 +2,7 @@
  * A person's whole camper journey — the current year AND the prior years —
  * for a journey surface that has no live enrollment read of its own: the
  * summer board's sidebar (`CamperDetailsPanel`) and the Women's/Men's Weekend
- * sidebar (`weekend/PersonJourneyCard`).
+ * sidebar (`weekend/AdultJourneySections`).
  *
  * Owner rulings 2026-09-24 (kindred#2812): "we should simply always show
  * current year enrollment data across family/adult/camper sidebars and full

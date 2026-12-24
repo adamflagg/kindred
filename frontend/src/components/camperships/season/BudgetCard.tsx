@@ -23,6 +23,9 @@ export const MOVED =
 export const NO_RULES_TITLE =
   'No approved rules: nothing is allocated until a budget section is approved'
 
+/** Remaining on a past date the server can't price, though the rules allocate it. */
+const NOT_REBUILT_TITLE = 'Not rebuilt for that date'
+
 /** Allocated's link into the Rules budget section (the kit card's link ink). */
 export const FIGURE_LINK_INK = 'text-primary border-primary/60 border-b border-dotted font-medium'
 
@@ -115,7 +118,12 @@ export function cardFigures({
       label: 'Remaining',
       note: noteMark(numberOf, 'remaining'),
       testId: remainingId,
-      title: remaining === null ? NO_RULES_TITLE : remainingTitle,
+      title:
+        remaining !== null
+          ? remainingTitle
+          : allocated === null
+            ? NO_RULES_TITLE
+            : NOT_REBUILT_TITLE,
       value: (
         <b>
           <Figure

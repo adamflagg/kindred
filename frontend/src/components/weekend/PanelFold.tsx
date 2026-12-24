@@ -1,6 +1,6 @@
 /**
- * A folding section of the adult guest panel (kindred#2754): the summer panel's coloured band, open to
- * start with. `PanelSection`'s `Section` is the Family Camp panel's plain heading.
+ * A folding section of a weekend side panel (kindred#2754, kindred#2756): the summer panel's coloured
+ * band, open to start with.
  */
 import type { LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
