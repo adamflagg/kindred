@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from bunking.financial_aid.decisions import DecisionEvent, EventKind, RoundState, fold_rounds, needs_finance
-from bunking.financial_aid.decisions.rounds import late_match_due
+from bunking.financial_aid.decisions.rounds import late_match_due, only_a_match
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, with_lever
 
 T0 = datetime(2031, 3, 1, 17, 0, tzinfo=UTC)
@@ -801,3 +801,23 @@ def test_a_mark_never_changes_a_posted_round() -> None:
 def test_a_mark_before_the_post_stands_on_the_posted_round() -> None:
     state = fold_rounds([_typed(), ev("post", 1, hour=1, amount=Decimal(5000))])["req-emma"][1]
     assert (state.posted, state.discretionary_type) == (True, "full_cost_program")
+
+
+def _round_1(amount: str, snapshot: dict[str, Any] | None) -> RoundState:
+    return fold_rounds([ev("post", 1, amount=Decimal(amount), snapshot=snapshot)])["req-emma"][1]
+
+
+def test_a_round_1_nothing_priced_that_is_all_match_is_only_a_match() -> None:
+    assert only_a_match(_round_1("500", {"result": None, "match": "500"}))
+    assert only_a_match(_round_1("0.75", {"result": None, "match": "0.75"}))
+
+
+def test_a_round_1_with_the_camps_own_part_in_it_is_not_only_a_match() -> None:
+    assert not only_a_match(_round_1("500", {"result": {"r1": "0"}, "match": "500"}))  # priced, the match covers it all
+    assert not only_a_match(_round_1("800", {"result": None, "match": "500"}))
+    assert not only_a_match(_round_1("500", {"result": None}))
+
+
+def test_a_zero_round_1_with_no_match_is_not_only_a_match() -> None:
+    assert not only_a_match(_round_1("0", {"result": None}))
+    assert not only_a_match(_round_1("0", None))

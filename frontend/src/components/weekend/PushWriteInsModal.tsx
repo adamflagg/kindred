@@ -447,7 +447,7 @@ export function PushWriteInsModal({
   // every push attempt, so it never survives to describe a LATER report.
   const [staleNotice, setStaleNotice] = useState(false)
 
-  // Render-time reset, the same idiom `LodgingBoard`'s own `lastSessionCmId`
+  // Render-time reset, the same idiom `LodgingBoard`'s own `lastWeekend`
   // uses: the modal stays mounted across opens (`ui/Modal`'s exit fade needs
   // that), so without this a staff member who reached the deck reviewing one
   // scenario would reopen the modal on a DIFFERENT scenario still sitting in

@@ -180,9 +180,9 @@ func (m *MultiWorkbookExport) Sync(ctx context.Context) error {
 	// 2. Export year-specific tables to this run's year workbook.
 	yearErr := m.SyncYearData(ctx, m.year, m.changed)
 
-	// 3. Older seasons' workbooks lose the retired tabs too, once a night like the globals.
+	// 3. Older seasons' workbooks lose the retired tabs and columns too, once a night like the globals.
 	if m.year == currentSeason {
-		m.deleteRetiredTabsFromOtherSeasons(ctx)
+		m.deleteRetiredFromOtherSeasons(ctx)
 	}
 
 	// 4. Update master index in globals workbook, after a failure too: it shows each workbook's
@@ -306,6 +306,7 @@ func (m *MultiWorkbookExport) SyncYearData(ctx context.Context, year int, change
 
 	// Remove tabs this exporter no longer writes (it never deletes on its own)
 	deleteRetiredTabs(ctx, m.sheetsWriter, yearID)
+	deleteRetiredColumns(ctx, m.sheetsWriter, yearID)
 
 	// Reorder tabs alphabetically with colors
 	if err := ReorderYearWorkbookTabs(ctx, m.sheetsWriter, yearID); err != nil {
@@ -812,6 +813,26 @@ var retiredExportTabs = []string{
 	"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
 }
 
+// retiredExportColumn is one column of one tab, by exact name.
+type retiredExportColumn struct{ Tab, Header string }
+
+// retiredExportColumns are columns a season's tab once had and no longer may. An export drops one
+// only when it writes that tab again: a season whose rows did not change skips it, and an older
+// season is not exported at all. So each is deleted from existing workbooks too (owner ruling
+// 2026-12-23: what staff are paid goes, in every season).
+var retiredExportColumns = []retiredExportColumn{{Tab: "Staff", Header: "Salary"}}
+
+// deleteRetiredColumns deletes each retired column from a year workbook. DeleteColumn is
+// idempotent. Failures are logged, do not stop the export, and are tried again by the next run.
+func deleteRetiredColumns(ctx context.Context, w SheetsWriter, spreadsheetID string) {
+	for _, col := range retiredExportColumns {
+		if err := w.DeleteColumn(ctx, spreadsheetID, col.Tab, col.Header); err != nil {
+			slog.Warn("Failed to delete retired export column",
+				"tab", col.Tab, "column", col.Header, "spreadsheet", spreadsheetID, "error", err)
+		}
+	}
+}
+
 // deleteRetiredTabs deletes each retired tab from a year workbook. DeleteSheet is
 // idempotent, so a workbook without them is a no-op. Failures are logged and do
 // not stop the export or the remaining tabs.
@@ -825,11 +846,11 @@ func deleteRetiredTabs(ctx context.Context, w SheetsWriter, spreadsheetID string
 	}
 }
 
-// deleteRetiredTabsFromOtherSeasons deletes the retired tabs from every season workbook but this
-// run's, whose own export does it. A nightly run exports two seasons, so an older one would keep a
-// retired tab until somebody exported that season again. A workbook with none costs one read. A
+// deleteRetiredFromOtherSeasons deletes the retired tabs and columns from every season workbook but
+// this run's, whose own export does it. A nightly run exports two seasons, so an older one would
+// keep them until somebody exported that season again. A workbook with none costs a few reads. A
 // failure is logged and tried again by the next run.
-func (m *MultiWorkbookExport) deleteRetiredTabsFromOtherSeasons(ctx context.Context) {
+func (m *MultiWorkbookExport) deleteRetiredFromOtherSeasons(ctx context.Context) {
 	wm, ok := m.workbookManager.(*WorkbookManager)
 	if !ok {
 		return
@@ -850,6 +871,7 @@ func (m *MultiWorkbookExport) deleteRetiredTabsFromOtherSeasons(ctx context.Cont
 			slog.Warn("Failed to look for retired tabs", "year", wb.Year, "error", err)
 			continue
 		}
+		deleteRetiredColumns(ctx, m.sheetsWriter, wb.SpreadsheetID)
 		if !slices.ContainsFunc(tabs, isRetired) {
 			continue
 		}

@@ -175,6 +175,55 @@ async def test_undoing_a_round_that_was_never_posted_still_writes_nothing() -> N
     assert world.store.committed == []
 
 
+def _post_round_one(
+    world: _World, request_id: str, amount: str, snapshot: dict[str, Any], *, lock_source: str = "campminder_added"
+) -> None:
+    world.store.events.append(
+        DecisionEvent(
+            id=f"ev{len(world.store.events):013d}",
+            request_id=request_id,
+            round=1,
+            kind="post",
+            created=T0,
+            amount=Decimal(amount),
+            effective_on=date(2027, 1, 5),
+            lock_source=lock_source,
+            snapshot=snapshot,
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_round_one_that_is_only_the_camps_match_does_not_keep_the_locks() -> None:
+    """The ledger sync posted Liam's Round 1 from CampMinder's match line: nothing priced it, so it took no lock, and
+    it keeps none on."""
+    world = await _started()
+    _post_round_one(world, LIAM, "500", {"round": 1, "result": None, "match": "500", "match_fund": "camp_match"})
+    assert _locked(await world.states()) == set()
+    await world.service.tick_posted(YEAR, tick((EMMA, 1, "1500")), ACTOR)
+    assert _locked(await world.states()) == set(ROUND_SECTIONS[1])
+    await world.undo(EMMA, 1)
+    assert _locked(await world.states()) == set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("snapshot", "lock_source"),
+    [
+        # priced by the rules, and the match covers all of it
+        ({"round": 1, "result": {"r1": "0"}, "match": "500", "match_fund": "camp_match"}, "tick"),
+        # the camp's own aid, recorded from CampMinder by Add a Request…
+        ({"round": 1, "result": None, "campminder": "500"}, "campminder_added"),
+    ],
+)
+async def test_the_camps_own_round_one_still_keeps_the_locks(snapshot: dict[str, Any], lock_source: str) -> None:
+    world = await _started()
+    _post_round_one(world, LIAM, "500", snapshot, lock_source=lock_source)
+    await world.service.tick_posted(YEAR, tick((EMMA, 1, "1500")), ACTOR)
+    await world.undo(EMMA, 1)
+    assert _locked(await world.states()) == set(ROUND_SECTIONS[1])
+
+
 async def _started() -> _World:
     world = _World()
     await world.start()

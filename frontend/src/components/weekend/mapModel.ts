@@ -15,6 +15,7 @@ import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { buildBoard, slotOccupancy, type ConsentFlag } from './boardLayout'
 import { effectiveSleeps } from './rosterAttention'
 import { coveredCodes, indexUnitsByCode, mapBuildingChain } from './unitLevel'
+import { hasWriteIn } from './writeIn'
 
 /** Why the map cannot draw a party the board can. */
 export type OffMapReason =
@@ -97,6 +98,16 @@ export interface MapUnit {
    */
   x: number
   y: number
+}
+
+/**
+ * Whether anybody is in this room: a placed party or a write-in (owner ruling on
+ * kindred#2499). Asked once here, because the mark's fill, a building's
+ * "N occupied" and the Empty rooms filter each used to test `parties` alone and
+ * drew a written-into cabin as empty while its own peek named who was in it.
+ */
+export function isOccupied(entry: Pick<MapUnit, 'unit' | 'parties'>): boolean {
+  return entry.parties.length > 0 || hasWriteIn(entry.unit)
 }
 
 export interface OffMapEntry {

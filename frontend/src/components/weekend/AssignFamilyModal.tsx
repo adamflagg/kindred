@@ -100,8 +100,8 @@ import { resolveNeedGlyphs } from './needGlyphs'
 import { partyKey } from './partyKey'
 import { partyNoun } from './partyNoun'
 import {
-  UNPLACED_FILTER_GROUPS,
   unplacedFilterGroup,
+  unplacedFilterGroupsFor,
   type UnplacedFilterKey,
 } from './unplacedFilters'
 import {
@@ -112,7 +112,7 @@ import {
 import { NativeSelect } from '../../kit/NativeSelect'
 import { SwitchButton } from '../../kit/SwitchButton'
 import { effectiveBeds, partySpots } from './rosterAttention'
-import { PARTY_SIZE_CHOICES } from './writeIn'
+import { PARTY_SIZE_CHOICES, writeInEntries } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -213,6 +213,8 @@ export interface AssignFamilyModalProps {
    * is a family weekend, unchanged.
    */
   sessionType?: string
+  /** The session is male-only (Men's): the chips drop "Child under 2", as the board's do (kindred#2859). */
+  maleOnly?: boolean
 }
 
 /**
@@ -440,6 +442,7 @@ export function AssignFamilyModal({
   onWriteIn,
   isSaving = false,
   sessionType = '',
+  maleOnly = false,
   jotformFilings,
 }: AssignFamilyModalProps) {
   const isAdult = isAdultSessionType(sessionType)
@@ -568,17 +571,20 @@ export function AssignFamilyModal({
    * two groups never needs a tie-break — is the same one here.
    */
   const [group, setGroup] = useState<UnplacedFilterKey | null>(null)
+  // The Unplaced popout's own list, so this dialog never offers a chip for a
+  // question the weekend's guests are not asked.
+  const groups = useMemo(() => unplacedFilterGroupsFor(isAdult, maleOnly), [isAdult, maleOnly])
 
   // Over every party the card offered, never the typed subset: the number
   // answers "is this group worth pinning" before the click, and one that moved
   // while you typed would stop answering it. Same rule as the popout's chips.
   const groupCounts = useMemo(() => {
     const tally = {} as Record<UnplacedFilterKey, number>
-    for (const spec of UNPLACED_FILTER_GROUPS) {
+    for (const spec of groups) {
       tally[spec.key] = parties.filter((party) => spec.matches(party)).length
     }
     return tally
-  }, [parties])
+  }, [groups, parties])
 
   /**
    * PINNED, NOT FILTERED. Both halves render, one after the other — see
@@ -643,6 +649,20 @@ export function AssignFamilyModal({
    * `!writtenInto` refusal gate kindred#2432 struck stays struck.
    */
 
+  /**
+   * THE SAME NAME AGAIN is the one write that still lands on a sitting row: the
+   * server addresses a write-in by cabin and exact occupant name, and an update
+   * always carries the note and the headcount. This form opens blank, so sending
+   * it would wipe both. Only that row is matched: this cabin's OWN, by the exact
+   * trimmed name. A building's write-in of the same name is another row, and any
+   * other name goes in beside this one with no notice, per the ruling above.
+   */
+  const heldOccupant = writeInEntries(unit).find(
+    ({ occupant, source }) => source.isOwn && trimmed !== '' && occupant.name === trimmed
+  )?.occupant
+  // With a filing there is something to save: the server links it to that row.
+  const alreadyHere = heldOccupant !== undefined && chosenFiling === ''
+
   const choose = (party: RosterPartyRow) => {
     onSelect(party)
     setQuery('')
@@ -658,13 +678,15 @@ export function AssignFamilyModal({
     // typed, and no family still matches. The two count guards that stood
     // beside it (`peopleCountValid` and a live `validity.badInput` re-read)
     // are gone with the number input -- see the `people` state's doc.
-    if (!offersWriteIn) return
+    if (!offersWriteIn || alreadyHere) return
     // The TRIMMED text, which is what the offer shows. Staff type into a search
     // box and a trailing space is a typing artefact, not a name.
+    // On a held row, a field left blank keeps what that row already says.
+    const typedNote = note.trim()
     onWriteIn({
       occupantName: trimmed,
-      note: note.trim(),
-      partySize,
+      note: typedNote === '' ? (heldOccupant?.note ?? '') : typedNote,
+      partySize: partySize ?? heldOccupant?.partySize ?? null,
       ...(chosenFiling !== '' ? { jotformSubmissionId: chosenFiling } : {}),
     })
     setQuery('')
@@ -767,11 +789,13 @@ export function AssignFamilyModal({
           to the field it commits; this line is all the footer ever holds, so
           there is nothing left that can change its height. */}
       <span className="flex-1">
-        {offersWriteIn
-          ? '↵ in a field saves · backspace to a match to go back'
-          : parties.length === 0
-            ? ''
-            : `${String(candidates.length)} of ${String(parties.length)} · click a ${noun}, or keep typing`}
+        {offersWriteIn && alreadyHere
+          ? 'keep typing to write in somebody else'
+          : offersWriteIn
+            ? '↵ in a field saves · backspace to a match to go back'
+            : parties.length === 0
+              ? ''
+              : `${String(candidates.length)} of ${String(parties.length)} · click a ${noun}, or keep typing`}
       </span>
     </div>
   )
@@ -939,7 +963,7 @@ export function AssignFamilyModal({
             // reference for this row, aligns the box and not the glyph.
             className="flex flex-wrap items-center gap-1"
           >
-            {UNPLACED_FILTER_GROUPS.map((spec) => {
+            {groups.map((spec) => {
               const Icon = spec.Icon
               const isActive = group === spec.key
               const count = groupCounts[spec.key]
@@ -1075,9 +1099,13 @@ export function AssignFamilyModal({
                   on the flip; inside a region whose height is fixed it costs
                   nothing, and all three measure 0px of travel. */}
               <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
-                {chosenFiling !== ''
-                  ? `“${trimmed}” from Jotform will be written in.`
-                  : `No ${noun} matches “${trimmed}” — this will be written in.`}
+                {heldOccupant !== undefined
+                  ? alreadyHere
+                    ? `“${trimmed}” is already written in here. Use the pencil on their card to change the note or people.`
+                    : `“${trimmed}” is already written in here. The form will be linked to them; blanks below keep their note and people.`
+                  : chosenFiling !== ''
+                    ? `“${trimmed}” from Jotform will be written in.`
+                    : `No ${noun} matches “${trimmed}” — this will be written in.`}
               </p>
               {/* ONE ROW, People then Note (owner ruling 2026-08-23). They
                   were stacked; a select needs ~5.5rem and the note wants the
@@ -1186,10 +1214,10 @@ export function AssignFamilyModal({
                 <button
                   type="button"
                   onClick={writeIn}
-                  disabled={isSaving}
+                  disabled={isSaving || alreadyHere}
                   className={BUTTON_LOOK.solidSmDim40}
                 >
-                  Write in
+                  {heldOccupant !== undefined && !alreadyHere ? `Link to ${trimmed}` : 'Write in'}
                 </button>
               </div>
             </div>

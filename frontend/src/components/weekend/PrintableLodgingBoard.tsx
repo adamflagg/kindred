@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/lodging'
 import { displayTruncatedAge } from '../../utils/age'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
-import { occupancyClaim } from './adultCapacity'
+import { guestsAndBeds, occupancyClaim } from './adultCapacity'
 import { adultRegLabel } from './adultReg'
 import { buildBoard, slotOccupancy } from './boardLayout'
 import { attendingAdults } from './householdIdentity'
@@ -191,24 +191,34 @@ export function PrintableLodgingBoard({
               // `sized`, and the em dash where a write-in holds the room with
               // no recorded size on a family weekend.
               const writeIns = writeInEntries(slot.unit)
+              const claim = occupancyClaim(slot.unit, beds, isAdult)
               const { sized: writeInPeople } = writeInDemand(
-                occupancyClaim(slot.unit, beds, isAdult).limit,
+                claim.limit,
                 coveringWriteIns(slot.unit),
                 isAdult
               )
               const wholesaleWriteIn =
                 !isAdult && writeIns.length > 0 && occupants + writeInPeople === 0
-              const figure = wholesaleWriteIn ? '—' : String(occupants + writeInPeople)
+              const people = occupants + writeInPeople
+              const figure = wholesaleWriteIn ? '—' : String(people)
+              // The card's corner figure, against the same claim (kindred#2765):
+              // an adult weekend's shared cabin reads against its 8 guests, and
+              // its other lodging has no limit, so guests and beds side by side
+              // rather than a fraction that would read as over-full.
+              const fullness =
+                claim.kind === 'none'
+                  ? guestsAndBeds(people, beds)
+                  : `${figure}/${claim.limit === null ? '—' : String(claim.limit)}`
               return (
                 <div
                   key={slot.unit.code}
                   data-print-unit={slot.unit.code}
                   className="min-h-[70px] break-inside-avoid rounded-[3px] border border-[#d6d3d1] px-2 py-1.5 text-[11.5px]"
                 >
-                  <div className="mb-1 flex justify-between border-b border-[#e7e5e4] pb-[3px] text-[12px] font-bold">
+                  <div className="mb-1 flex justify-between gap-2 border-b border-[#e7e5e4] pb-[3px] text-[12px] font-bold">
                     <span>{slot.unit.name}</span>
-                    <span className="font-normal text-[#57534e] tabular-nums">
-                      {`${figure}/${beds === null ? '—' : String(beds)}`}
+                    <span className="font-normal whitespace-nowrap text-[#57534e] tabular-nums">
+                      {fullness}
                     </span>
                   </div>
                   {slot.parties.length === 0 && writeIns.length === 0 && (
