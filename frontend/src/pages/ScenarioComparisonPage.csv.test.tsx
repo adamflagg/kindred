@@ -1,17 +1,21 @@
-/** Compare's moved-campers CSV carries each camper's age at the session's start, not the stored snapshot. */
+/** Compare's CSV: every kind of change on screen, with each camper's age at the session's start, not the stored snapshot. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ csv: '' }))
-const assignment = (bunkId: string, bunkName: string) => ({
+const state = vi.hoisted(() => ({ csv: '', filename: '', failing: '' }))
+const assignment = (
+  bunkId: string,
+  bunkName: string,
+  [cm_id, first_name, last_name]: [number, string, string] = [1001, 'Pilar', 'Birdsong']
+) => ({
   expand: {
     person: {
-      id: 'p1',
-      cm_id: 1001,
-      first_name: 'Pilar',
-      last_name: 'Birdsong',
+      id: `p${cm_id}`,
+      cm_id,
+      first_name,
+      last_name,
       preferred_name: '',
       age: 13.02,
       birthdate: '2013-10-01',
@@ -41,7 +45,12 @@ const data: Record<string, unknown[]> = {
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
-    collection: (name: string) => ({ getFullList: () => Promise.resolve(data[name] ?? []) }),
+    collection: (name: string) => ({
+      getFullList: () =>
+        name === state.failing
+          ? Promise.reject(new Error('read timed out'))
+          : Promise.resolve(data[name] ?? []),
+    }),
     filter: (raw: string) => raw,
   },
 }))
@@ -55,14 +64,26 @@ vi.mock('../services/solver', () => ({
 }))
 vi.mock('../utils/csvExport', async (original) => ({
   ...(await original<object>()),
-  downloadCsv: (csv: string) => {
+  downloadCsv: (csv: string, filename: string) => {
     state.csv = csv
+    state.filename = filename
   },
 }))
 
 import ScenarioComparisonPage from './ScenarioComparisonPage'
 
-it('writes the age at the session start', async () => {
+const quiana: [number, string, string] = [1002, 'Quiana', 'Voss']
+const tamsin: [number, string, string] = [1003, 'Tamsin', 'Fukunaga']
+
+beforeEach(() => {
+  state.csv = ''
+  state.filename = ''
+  state.failing = ''
+  data['bunk_assignments'] = [assignment('b1', 'G-1')]
+  data['bunk_assignments_draft'] = [assignment('b2', 'G-2')]
+})
+
+async function compare() {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/summer/session/1000002/compare']}>
@@ -74,6 +95,53 @@ it('writes the age at the session start', async () => {
   )
   fireEvent.click((await screen.findByText('Select a scenario...')).closest('button')!)
   fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+}
+const lines = () => state.csv.split('\n')
+
+it('writes the age at the session start', async () => {
+  await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
-  expect(state.csv.split('\n')[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5')
+  expect(lines()[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved')
+})
+
+it('exports New and Gone campers with the moved ones, each marked, when all changes are on screen', async () => {
+  data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
+  data['bunk_assignments_draft']!.push(assignment('b2', 'G-2', quiana))
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
+  expect(lines()).toEqual([
+    'cm_id,first_name,last_name,bunk,prior_bunk,session,age,grade,change',
+    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved',
+    '1002,Quiana,Voss,G-2,,Session 2,11.08,5,New',
+    '1003,Tamsin,Fukunaga,,G-1,Session 2,11.08,5,Gone',
+  ])
+  expect(state.filename).toMatch(/^scenario-changes-/)
+})
+
+it('offers the export when nobody moved but some are New or Gone', async () => {
+  data['bunk_assignments'] = []
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
+  expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,,Session 2,11.08,5,New'])
+})
+
+it('keeps Export Moved as it was: the moved campers only', async () => {
+  data['bunk_assignments_draft']!.push(assignment('b2', 'G-2', quiana))
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Moved (1)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Export Moved' }))
+  expect(lines()).toEqual([
+    'cm_id,first_name,last_name,bunk,prior_bunk,session,age,grade',
+    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5',
+  ])
+  expect(state.filename).toMatch(/^scenario-moved-/)
+})
+
+it('offers no file when one side could not be read, since everyone would be in it as Gone', async () => {
+  state.failing = 'bunk_assignments_draft'
+  await compare()
+  expect(await screen.findByRole('button', { name: 'Gone (1)' })).toBeInTheDocument()
+  // Settled, and still no file.
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(screen.queryByRole('button', { name: /^Export/ })).not.toBeInTheDocument()
 })

@@ -124,6 +124,38 @@ describe('buildCamperRows', () => {
     expect(row![4]).toBe('') // session
   })
 
+  // All Campers keeps one row per camper, so a camper in two sessions has both on it.
+  describe('a camper in two sessions', () => {
+    const sessions = [
+      makeSession({ cm_id: 1000002, name: 'Session 2a' }),
+      makeSession({ cm_id: 1000003, name: 'Session 3a' }),
+    ]
+    const inBoth = (first: string | undefined, second: string | undefined) => ({
+      ...makeCamper({
+        session_cm_id: 1000002,
+        expand: first === undefined ? {} : { assigned_bunk: { name: first } },
+      }),
+      additionalSessions: [
+        { session_cm_id: 1000003, session_name: 'Session 3a', bunk_name: second },
+      ],
+    })
+
+    it.each([
+      ['names every session with its cabin, in the same order', 'G-1', 'G-2', 'G-1; G-2'],
+      ['says which session gave no cabin', 'G-1', undefined, 'G-1; no cabin'],
+      ['says so for the first session too', undefined, 'G-2', 'no cabin; G-2'],
+      ['leaves the cabin blank when no session gave one', undefined, undefined, ''],
+    ])('%s', (_, first, second, bunks) => {
+      const [row] = buildCamperRows([inBoth(first, second)], sessions)
+      expect(row!.slice(3, 5)).toEqual([bunks, 'Session 2a; Session 3a'])
+    })
+
+    it("falls back to the other session's own name when the list lacks it", () => {
+      const [row] = buildCamperRows([inBoth('G-1', 'G-2')], sessions.slice(0, 1))
+      expect(row![4]).toBe('Session 2a; Session 3a')
+    })
+  })
+
   // An all-gender camper's session is not in a main session's own list.
   it("falls back to the camper's own session record when the list lacks it", () => {
     const camper = makeCamper({

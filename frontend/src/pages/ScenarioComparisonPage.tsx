@@ -67,7 +67,13 @@ import { QueryGuard } from '../kit/QueryGuard'
 import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
-import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
+import {
+  buildChangeRows,
+  buildMovedRows,
+  CHANGES_CSV_HEADERS,
+  MOVED_CSV_HEADERS,
+  type ChangeEntry,
+} from '../utils/csvExportHelpers'
 import { getDisplayAgeForYear } from '../utils/displayAge'
 import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
@@ -385,7 +391,7 @@ export default function ScenarioComparisonPage() {
   })
 
   // Fetch production assignments (bunk_assignments)
-  const { data: productionAssignments = [] } = useQuery({
+  const { data: productionAssignments = [], isSuccess: isProductionRead } = useQuery({
     queryKey: ['production-assignments', sessionCmId, currentYear],
     queryFn: async () => {
       const result = await pb.collection('bunk_assignments').getFullList<
@@ -429,7 +435,7 @@ export default function ScenarioComparisonPage() {
   })
 
   // Fetch draft assignments for selected scenario
-  const { data: leftDraftAssignments = [] } = useQuery({
+  const { data: leftDraftAssignments = [], isSuccess: isLeftDraftRead } = useQuery({
     queryKey: ['draft-assignments', leftScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (leftScenarioId === 'production') return []
@@ -452,7 +458,7 @@ export default function ScenarioComparisonPage() {
     enabled: !!user && leftScenarioId !== 'production' && leftScenarioId !== '',
   })
 
-  const { data: rightDraftAssignments = [] } = useQuery({
+  const { data: rightDraftAssignments = [], isSuccess: isRightDraftRead } = useQuery({
     queryKey: ['draft-assignments', rightScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (rightScenarioId === 'production') return []
@@ -807,6 +813,36 @@ export default function ScenarioComparisonPage() {
     }
   }, [comparison, changeFilter])
 
+  // A side still being read, or that failed, is empty here: everyone would go into the file as New or Gone.
+  const bothSidesRead =
+    (leftScenarioId === 'production' ? isProductionRead : isLeftDraftRead) &&
+    (rightScenarioId === 'production' ? isProductionRead : isRightDraftRead)
+
+  // The changes on screen as file rows. A New camper has no prior cabin, a Gone one no cabin now.
+  const listedChanges = useMemo((): ChangeEntry[] => {
+    const entry = (
+      change: ChangeEntry['change'],
+      camper: CamperAssignment,
+      priorBunkName: string,
+      bunkName: string
+    ): ChangeEntry => ({
+      personCmId: camper.personCmId,
+      firstName: camper.firstName,
+      lastName: camper.lastName,
+      bunkName,
+      sessionName: session?.name ?? '',
+      age: camper.age,
+      grade: camper.grade,
+      priorBunkName,
+      change,
+    })
+    return [
+      ...filteredChanges.moved.map((c) => entry('Moved', c.camper, c.fromBunk.name, c.toBunk.name)),
+      ...filteredChanges.newlyAssigned.map((c) => entry('New', c.camper, '', c.toBunk.name)),
+      ...filteredChanges.newlyUnassigned.map((c) => entry('Gone', c.camper, c.fromBunk.name, '')),
+    ]
+  }, [filteredChanges, session?.name])
+
   const leftScenarioName =
     leftScenarioId === 'production'
       ? 'CampMinder (Production)'
@@ -1079,30 +1115,35 @@ export default function ScenarioComparisonPage() {
                     {filter.label}
                   </SwitchButton>
                 ))}
-                {/* Export moved campers when on Moved filter */}
+                {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
                 {(changeFilter === 'moved' || changeFilter === 'all') &&
-                  filteredChanges.moved.length > 0 && (
+                  bothSidesRead &&
+                  listedChanges.length > 0 && (
                     <CsvButton
                       className="ml-auto"
                       label={getExportButtonLabel(changeFilter)}
                       title={getExportButtonTitle(changeFilter)}
                       onDownload={() => {
-                        const movedEntries = filteredChanges.moved.map((change) => ({
-                          personCmId: change.camper.personCmId,
-                          firstName: change.camper.firstName,
-                          lastName: change.camper.lastName,
-                          bunkName: change.toBunk.name,
-                          sessionName: session?.name ?? '',
-                          age: change.camper.age,
-                          grade: change.camper.grade,
-                          priorBunkName: change.fromBunk.name,
-                        }))
-                        const rows = buildMovedRows(movedEntries)
-                        const csv = buildCsvContent([...MOVED_CSV_HEADERS], rows)
+                        const [kind, csv] =
+                          changeFilter === 'all'
+                            ? ([
+                                'changes',
+                                buildCsvContent(
+                                  [...CHANGES_CSV_HEADERS],
+                                  buildChangeRows(listedChanges)
+                                ),
+                              ] as const)
+                            : ([
+                                'moved',
+                                buildCsvContent(
+                                  [...MOVED_CSV_HEADERS],
+                                  buildMovedRows(listedChanges)
+                                ),
+                              ] as const)
                         const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
                         downloadCsv(
                           csv,
-                          `scenario-moved-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
+                          `scenario-${kind}-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
                         )
                       }}
                     />

@@ -10,12 +10,15 @@
  *
  * Moved export interleaves prior_bunk next to bunk:
  *   cm_id | first_name | last_name | bunk | prior_bunk | session | age | grade
+ * Changes export (every kind of change) adds which kind at the end:
+ *   … | change
  *
  * Rows are always sorted by first_name (case-insensitive), then last_name as
  * tiebreak, so spreadsheet output is human-readable without re-sorting.
  */
 
 import type { Camper, Session } from '../types/app-types'
+import type { MergedCamper } from './mergeMultiSessionCampers'
 
 // ---------------------------------------------------------------------------
 // Column header constants
@@ -42,6 +45,8 @@ export const MOVED_CSV_HEADERS = [
   'grade',
 ] as const
 
+export const CHANGES_CSV_HEADERS = [...MOVED_CSV_HEADERS, 'change'] as const
+
 // ---------------------------------------------------------------------------
 // Sort helpers
 // ---------------------------------------------------------------------------
@@ -66,7 +71,7 @@ function numCell(value: number | null | undefined): string {
 // buildCamperRows
 // ---------------------------------------------------------------------------
 
-export interface BuildCamperRowsOptions<T extends Camper = Camper> {
+export interface BuildCamperRowsOptions<T extends MergedCamper = Camper> {
   /**
    * The age the caller's page shows on this camper's row. Required, because the stored `age` is a
    * sync-date snapshot (utils/displayAge.ts) and each page reads the age at its own session start.
@@ -79,12 +84,16 @@ export interface BuildCamperRowsOptions<T extends Camper = Camper> {
 /**
  * Convert an array of Camper objects into CSV row arrays.
  *
+ * A camper in several sessions (All Campers merges them) stays one row: `session` names them all and
+ * `bunk` their cabins in the same order, "no cabin" where a session gave none. With no cabin
+ * anywhere `bunk` is blank, as it is for anyone else.
+ *
  * @param campers  - Camper records (already filtered to the desired set)
  * @param sessions - All sessions for the current year (used to look up session name)
  * @param options  - The page's age for a camper, and optional filter overrides
  * @returns        - Array of string[] where each inner array is one CSV data row
  */
-export function buildCamperRows<T extends Camper>(
+export function buildCamperRows<T extends MergedCamper>(
   campers: readonly T[],
   sessions: Session[],
   options: BuildCamperRowsOptions<T>
@@ -107,12 +116,18 @@ export function buildCamperRows<T extends Camper>(
     const bunkName = c.expand?.assigned_bunk?.name ?? ''
     // An all-gender camper's session is not in a main session's own list; their record names it.
     const sessionName = sessionMap.get(c.session_cm_id) ?? c.expand?.session?.name ?? ''
+    const others = c.additionalSessions ?? []
+    const bunks = [bunkName, ...others.map((s) => s.bunk_name ?? '')]
+    const sessionNames = [
+      sessionName,
+      ...others.map((s) => sessionMap.get(s.session_cm_id) ?? s.session_name),
+    ]
     return [
       String(c.person_cm_id),
       c.first_name ?? '',
       c.last_name ?? '',
-      bunkName,
-      sessionName,
+      bunks.some(Boolean) ? bunks.map((b) => b || 'no cabin').join('; ') : '',
+      sessionNames.join('; '),
       numCell(options.ageOf(c)),
       numCell(c.grade),
     ]
@@ -120,7 +135,7 @@ export function buildCamperRows<T extends Camper>(
 }
 
 // ---------------------------------------------------------------------------
-// buildMovedRows  (#28)
+// buildMovedRows  (#28), buildChangeRows
 // ---------------------------------------------------------------------------
 
 export interface MovedEntry {
@@ -134,18 +149,17 @@ export interface MovedEntry {
   priorBunkName: string
 }
 
-/**
- * Convert an array of MovedEntry objects into CSV row arrays for the
- * Scenario Comparison "Moved" tab export.
- *
- * @param moves - Moved camper entries
- * @returns     - Array of string[] where each inner array is one CSV data row
- */
-export function buildMovedRows(moves: MovedEntry[]): string[][] {
-  const sorted = moves.toSorted((a, b) =>
-    compareNames(a.firstName, a.lastName, b.firstName, b.lastName)
-  )
-  return sorted.map((m) => [
+export interface ChangeEntry extends MovedEntry {
+  /** The page's own words for the three kinds (its Show buttons). */
+  change: 'Moved' | 'New' | 'Gone'
+}
+
+function byCamperName(a: MovedEntry, b: MovedEntry): number {
+  return compareNames(a.firstName, a.lastName, b.firstName, b.lastName)
+}
+
+function movedRow(m: MovedEntry): string[] {
+  return [
     String(m.personCmId),
     m.firstName,
     m.lastName,
@@ -157,5 +171,15 @@ export function buildMovedRows(moves: MovedEntry[]): string[][] {
     // — no numCell guard needed, unlike the raw-Camper path in buildCamperRows.
     String(m.age),
     String(m.grade),
-  ])
+  ]
+}
+
+/** CSV rows for Scenario Comparison's "Export Moved": the moved campers. */
+export function buildMovedRows(moves: MovedEntry[]): string[][] {
+  return moves.toSorted(byCamperName).map(movedRow)
+}
+
+/** CSV rows for Scenario Comparison's "Export All": moved, New and Gone campers, each marked. */
+export function buildChangeRows(changes: ChangeEntry[]): string[][] {
+  return changes.toSorted(byCamperName).map((c) => [...movedRow(c), c.change])
 }
