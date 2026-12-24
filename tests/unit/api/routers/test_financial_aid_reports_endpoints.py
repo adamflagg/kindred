@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from api.schemas.financial_aid_prices import PricesResponse
 from api.schemas.financial_aid_reports import (
     CancelledRowOut,
     CommitteeResponse,
@@ -68,6 +69,16 @@ def test_the_finance_reads_need_view_never_summary_alone(persona: str, url: str)
         getattr(service, name).side_effect = ReportsRefusedError("stub")  # any non-403 proves the gate let it in
     expected = 422 if VIEW in PERSONAS[persona] else 403
     assert _client(persona).get(url).status_code == expected, persona
+
+
+@pytest.mark.parametrize("persona", sorted(PERSONAS))
+def test_prices_beside_aid_needs_what_the_page_needs_and_opens_nothing_else(persona: str) -> None:
+    """kindred#3668: attendance and waitlist totals on a Camperships page, for whoever may read that page."""
+    service = patch("api.routers.financial_aid.FinancialAidPricesService").start().return_value
+    service.prices = AsyncMock(return_value=PricesResponse(year=2027, figures_on=date(2027, 4, 1), rows=[]))
+    response = _client(persona).get("/api/financial-aid/reports/2027/prices")
+    assert response.status_code == (200 if VIEW in PERSONAS[persona] else 403), persona
+    assert service.prices.await_count == (1 if VIEW in PERSONAS[persona] else 0)
 
 
 @pytest.mark.parametrize("persona", sorted(PERSONAS))
