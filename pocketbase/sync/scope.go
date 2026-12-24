@@ -25,8 +25,8 @@ const (
 	// ScopeFamilyCamp is the bounded daily cohort (kindred#2482), at ANY attendee status. It is
 	// NOT the same population on both sides: the PERSON pass covers family-camp weekends AND
 	// adult programs (SessionResolver.GetWeekendPersonIDsAnyStatus -- an adult weekend's cabin
-	// is a person custom field), while the HOUSEHOLD pass covers family-camp weekends only
-	// (GetFamilyCampHouseholdIDsAnyStatus). The name predates the adult half and is kept so the
+	// is a person custom field), while the HOUSEHOLD pass covers family-camp weekends and their
+	// Adult Reg guests, not adult programs (GetFamilyCampHouseholdIDsAnyStatus). The name predates the adult half and is kept so the
 	// registered job IDs, sync_runs history and the admin UI stay continuous.
 	//
 	// Since campership SP1 the no-session (daily cron) cohort on both sides also includes
