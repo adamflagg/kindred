@@ -16,6 +16,7 @@ import { SUMMER_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 import {
   buildPreview,
   figureWrites,
+  leftOutPairs,
   matchSessions,
   type ConfigRecordLike,
   type PopulatePreview,
@@ -68,15 +69,19 @@ const withGrades = (sessions: readonly SessionData[]) =>
 
 const isBlank = (item: { existingValue: unknown }) => item.existingValue === null
 
-/** How many values each group would write. */
-export function copyCounts(preview: PopulatePreview): Record<CopyGroup, number> {
+/** How many values each group would write, with these groups ticked: a Max is checked against a goal copied too. */
+export function copyCounts(
+  preview: PopulatePreview,
+  ticked: ReadonlySet<CopyGroup>
+): Record<CopyGroup, number> {
+  const leftOut = leftOutPairs(preview, ticked)
   return {
     dates: preview.registrationDates.filter(isBlank).length,
     grades:
       preview.gradeItems.filter(isBlank).length +
       (preview.threshold?.existingValue === null ? 1 : 0),
-    caps: preview.capItems.filter(isBlank).length,
-    goals: preview.budgetItems.filter(isBlank).length,
+    caps: preview.capItems.filter(isBlank).length - leftOut.caps.size,
+    goals: preview.budgetItems.filter(isBlank).length - leftOut.goals.size,
     fees: preview.priceItems.filter((p) => !p.existing).length,
   }
 }
@@ -267,7 +272,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
             description: `Registration date for ${item.key}`,
           })
         )
-      // Grades and a cap share a row, so ticking both makes one write.
+      // Grades and a Max share a row, so ticking both makes one write.
       for (const row of figureWrites(from, groups))
         await write(
           writeRow('session_availability', row.configKey, row.recordId, row.value),
@@ -277,7 +282,9 @@ export function useCopyFromLastYear(year: number, open: boolean) {
         await write(
           writeRow('session_availability', 'limited_threshold', null, from.threshold.newValue)
         )
-      for (const item of groups.has('goals') ? from.budgetItems.filter(isBlank) : [])
+      const { goals: refused } = leftOutPairs(from, groups)
+      const goals = from.budgetItems.filter((i) => isBlank(i) && !refused.has(i))
+      for (const item of groups.has('goals') ? goals : [])
         await write(writeRow('budget', item.newConfigKey, item.existingRecordId, item.writeValue))
     } finally {
       if (written.any) await refreshConfigReads(queryClient, year, groups.has('dates'))

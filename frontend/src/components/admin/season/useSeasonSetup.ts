@@ -170,6 +170,7 @@ export function useSeasonSetup(year: number) {
         },
       ],
       ['registration dates', writes.dates.length > 0, writeRows(writes.dates)],
+      ['goals', writes.loweredGoals.length > 0, writeRows(writes.loweredGoals)],
       ['grades', writes.grades.length > 0, writeRows(writes.grades)],
       ['limited at', writes.threshold.length > 0, writeRows(writes.threshold)],
       ['goals', writes.goals.length > 0, writeRows(writes.goals)],
@@ -178,7 +179,7 @@ export function useSeasonSetup(year: number) {
       if (!changed) continue
       try {
         await write()
-        outcome.saved.push(part)
+        if (!outcome.saved.includes(part)) outcome.saved.push(part)
       } catch (error) {
         outcome.failed = { part, message: error instanceof Error ? error.message : 'Unknown error' }
         break

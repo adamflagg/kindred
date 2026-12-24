@@ -195,7 +195,7 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'availability',
     'w-full border-separate border-spacing-0 text-xs',
-    'text-muted-foreground border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
+    'text-muted-foreground border-border border-b px-2 py-2 text-center font-medium',
     'border-border/50 min-w-[2.5rem] border px-2 py-2 text-center',
   ],
   [

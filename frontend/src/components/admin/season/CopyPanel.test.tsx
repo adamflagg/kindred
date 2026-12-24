@@ -398,8 +398,8 @@ describe('the Copy panel', () => {
 })
 
 // Adam, 2026-12-23: "set all the costs and grades, but aren't sure yet on capacity or the aid deadline".
-describe('caps', () => {
-  const CAPS = /^Caps/
+describe('Max', () => {
+  const CAPS = /^Max/
   const lastYear = (cap: number | null) =>
     configRow('session_availability', 2025, '1001', range(3, 6, cap))
   beforeEach(() => {
@@ -410,11 +410,11 @@ describe('caps', () => {
     const { user } = await open()
     expect(await copyButton()).toHaveTextContent('Copy 2 Values')
     expect(tick(CAPS)).not.toBeChecked()
-    expect(tick(CAPS).closest('label')).toHaveTextContent('Caps1 session')
+    expect(tick(CAPS).closest('label')).toHaveTextContent('Max1 session')
     await user.click(await copyButton())
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 2 values from 2025'))
     expect(configWrites().map((w) => w['value'])).toEqual([range(3, 6), range(4, 8)])
-    expect(box('Session 1 Cap')).toHaveValue('')
+    expect(box('Session 1 Max')).toHaveValue('')
   })
 
   it('ticked with the grades, go in the same row and count as a value each', async () => {
@@ -425,7 +425,7 @@ describe('caps', () => {
     await user.click(await copyButton())
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 3 values from 2025'))
     expect(configWrites().map((w) => w['value'])).toEqual([range(3, 6, 90), range(4, 8)])
-    await waitFor(() => expect(box('Session 1 Cap')).toHaveValue('90'))
+    await waitFor(() => expect(box('Session 1 Max')).toHaveValue('90'))
   })
 
   it('can come later, into a row that already has its grades', async () => {
@@ -452,9 +452,55 @@ describe('caps', () => {
 
   it('have their own part of See each value', async () => {
     await openDetails()
-    expect(screen.getByRole('heading', { name: 'Caps' })).toBeInTheDocument()
-    expect(screen.getByText('Cap: 90')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Max' })).toBeInTheDocument()
+    expect(screen.getByText('Max: 90')).toBeInTheDocument()
     expect(screen.getByText('Grades 3–6')).toBeInTheDocument()
+  })
+})
+
+// The save refuses a Max below its goal (#2942), so a copy leaves such a pair out and says which.
+describe('a Max below the goal', () => {
+  const max = (year: number, n: number, id?: string) =>
+    configRow('session_availability', year, '1001', range(null, null, n), id)
+  const goal = (year: number, n: number, id?: string) =>
+    configRow('budget', year, 'session_1001', { participant_goal: n }, id)
+
+  it("last year's Max under this year's goal is left out, and named", async () => {
+    backend.config = [max(2025, 90), goal(2026, 100, 'now')]
+    await open()
+    await copyButton()
+    expect(tick(/^Max/)).toBeDisabled()
+    expect(screen.getByText("Session 1: Max 90 is below this year's goal, 100")).toBeInTheDocument()
+  })
+
+  it("last year's goal over this year's Max is left out, and the rest still copies", async () => {
+    backend.config = [
+      max(2026, 120, 'now'),
+      goal(2025, 150),
+      configRow('budget', 2025, 'session_1002', { participant_goal: 40 }),
+    ]
+    const { user } = await open()
+    await copyButton()
+    expect(
+      screen.getByText("Session 1: goal 150 is above this year's Max, 120")
+    ).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 1 value from 2025'))
+    expect(written()).toEqual(['session_1002'])
+  })
+
+  it('a pair last year held that way copies its goal and leaves the Max', async () => {
+    backend.config = [max(2025, 90), goal(2025, 100)]
+    const { user } = await open()
+    await copyButton()
+    await user.click(tick(/^Goals/))
+    await user.click(tick(/^Max/))
+    // Without the goal the Max is fine
+    expect(await copyButton()).toHaveTextContent('Copy 1 Value')
+    await user.click(tick(/^Goals/))
+    expect(tick(/^Max/)).toBeDisabled()
+    await user.click(await copyButton())
+    await waitFor(() => expect(written()).toEqual(['session_1001']))
   })
 })
 
@@ -465,8 +511,8 @@ describe('what someone else saves while the panel is open', () => {
       configRow('session_availability', 2026, '1001', range(2, 5), 'cur'),
     ]
     const { user } = await open()
-    await waitFor(() => expect(tick(/^Caps/)).toBeEnabled())
-    await user.click(tick(/^Caps/))
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    await user.click(tick(/^Max/))
     backend.config = backend.config.map((c) =>
       c['id'] === 'cur' ? { ...c, value: range(3, 6) } : c
     )

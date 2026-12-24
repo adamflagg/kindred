@@ -15,7 +15,12 @@ import {
   KIT_LINK_SM,
   KIT_SMALL,
 } from '../../../kit/tokens'
-import type { PopulatePreview, PreviewPriceItem, PreviewSessionItem } from '../populateUtils'
+import {
+  leftOutPairs,
+  type PopulatePreview,
+  type PreviewPriceItem,
+  type PreviewSessionItem,
+} from '../populateUtils'
 import {
   COPY_GROUPS,
   copyCounts,
@@ -28,12 +33,12 @@ const LOOK = TABLE_LOOK.populate
 const GROUP_WORDS: Record<CopyGroup, string> = {
   dates: 'Registration dates',
   grades: 'Grades',
-  caps: 'Caps',
+  caps: 'Max',
   goals: 'Goals',
   fees: "Last year's fees",
 }
 /**
- * Owner: the fees (2026-12-21) and the caps (2026-12-23) start unticked. Both are often decided later than the rest,
+ * Owner: the fees (2026-12-21) and the Maxes (2026-12-23) start unticked. Both are often decided later than the rest,
  * and an old one passes for a new one.
  */
 const TICKED: ReadonlySet<CopyGroup> = new Set(['dates', 'grades', 'goals'])
@@ -44,15 +49,17 @@ const sessionsWord = (n: number) => `${String(n)} ${n === 1 ? 'session' : 'sessi
 function caption(
   group: CopyGroup,
   preview: PopulatePreview,
+  ticked: ReadonlySet<CopyGroup>,
   lastYear: number,
   leavesDeadline: boolean
 ): string {
   if (group === 'dates' && leavesDeadline)
-    return `${caption(group, preview, lastYear, false)} · aid deadline not copied`
+    return `${caption(group, preview, ticked, lastYear, false)} · aid deadline not copied`
   if (group === 'fees' && preview.pricesLocked) return 'locked: Round 1 has posted'
-  const blank = copyCounts(preview)[group]
+  const blank = copyCounts(preview, ticked)[group]
   const threshold = group === 'grades' && preview.threshold !== undefined ? 1 : 0
-  const all =
+  const leftOut = leftOutPairs(preview, ticked)
+  const items =
     {
       dates: preview.registrationDates,
       grades: preview.gradeItems,
@@ -60,8 +67,9 @@ function caption(
       goals: preview.budgetItems,
       fees: preview.priceItems,
     }[group].length + threshold
+  const all = items - (group === 'caps' || group === 'goals' ? leftOut[group].size : 0)
   if (all === 0)
-    return group === 'fees' && preview.priceSkipped.length > 0
+    return items > 0 || (group === 'fees' && preview.priceSkipped.length > 0)
       ? 'none to copy'
       : `nothing in ${String(lastYear)}`
   if (blank === 0) return 'already set'
@@ -126,11 +134,12 @@ export function CopyPanel({
       </EditorForm>
     )
 
-  const counts = copyCounts(preview)
+  const counts = copyCounts(preview, ticked)
+  const leftOut = leftOutPairs(preview, ticked)
   const groups = new Set(COPY_GROUPS.filter((g) => ticked.has(g) && counts[g] > 0))
   const count = [...groups].reduce((n, g) => n + counts[g], 0)
   const { unmatchedSessionNames } = preview.summary
-  // Most seasons type no cap, so a line for them would say nothing.
+  // Most seasons type no Max, so a line for them would say nothing.
   const offered = COPY_GROUPS.filter((g) => g !== 'caps' || preview.capItems.length > 0)
 
   return (
@@ -180,7 +189,7 @@ export function CopyPanel({
             />
             {GROUP_WORDS[group]}
             <span className={KIT_SMALL}>
-              {caption(group, preview, lastYear, source.leavesDeadline)}
+              {caption(group, preview, ticked, lastYear, source.leavesDeadline)}
             </span>
           </label>
         ))}
@@ -198,6 +207,24 @@ export function CopyPanel({
             {preview.priceSkipped.map((s) => (
               <li key={s.sessionName}>
                 {s.sessionName}: {s.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* The save refuses a Max below its goal (#2942). Shown as the fees' list is. */}
+      {[...leftOut.goals.keys(), ...leftOut.caps.keys()].length > 0 && (
+        <div className={`${KIT_AMBER_NOTE} mt-1`}>
+          Not copied:
+          <ul className={`${KIT_SMALL} ml-5 list-disc`}>
+            {[...leftOut.goals].map(([item, max]) => (
+              <li key={item.newConfigKey}>
+                {`${item.sessionName}: goal ${held(item.previousValue, 'participant_goal')} is above this year's Max, ${String(max)}`}
+              </li>
+            ))}
+            {[...leftOut.caps].map(([item, goal]) => (
+              <li key={item.newConfigKey}>
+                {`${item.sessionName}: Max ${held(item.previousValue, 'capacity_override')} is below this year's goal, ${String(goal)}`}
               </li>
             ))}
           </ul>
@@ -370,7 +397,7 @@ const held = (value: unknown, key: string) =>
   String((value as Record<string, number | null> | null)?.[key] ?? '?')
 const gradeWords = (value: unknown) =>
   `Grades ${held(value, 'min_grade')}–${held(value, 'max_grade')}`
-const capWords = (value: unknown) => `Cap: ${held(value, 'capacity_override')}`
+const capWords = (value: unknown) => `Max: ${held(value, 'capacity_override')}`
 const goalWords = (value: unknown) => `Goal: ${held(value, 'participant_goal')}`
 function feeWords({ previous: p }: PreviewPriceItem): string {
   const dollars = (n: number | null) => `$${n?.toLocaleString('en-US') ?? '?'}`

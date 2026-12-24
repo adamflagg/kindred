@@ -246,7 +246,6 @@ function AvailabilityTable<T extends GroupAvailability>({
                   <button
                     key={key}
                     type="button"
-                    className={WAITING}
                     onMouseEnter={(e) => {
                       hover.onHover(e, { count, gender: key, persons: [], grade })
                     }}
@@ -256,7 +255,7 @@ function AvailabilityTable<T extends GroupAvailability>({
                       onOpen(row, key, grade)
                     }}
                   >
-                    {`${formatCount(count)} ${letter}`}
+                    <span className={WAITING}>{`${formatCount(count)} ${letter}`}</span>
                   </button>
                 )
               )
