@@ -485,6 +485,7 @@ var serialGroups = []struct {
 			"TestDetermineUploadYearRejectsAnInvalidYear",
 			"TestDetermineUploadYearKeepsThePriorSeason",
 			"TestBunkRequestsUploadForThePriorSeasonSyncsThatSeason",
+			"TestSyncStatusNamesEachSeasonsUpload",
 			"TestProcessRequestsRouteProcessesTheViewedSeason",
 			"TestForcedProcessRequestsRefusesANonAdmin",
 			"TestPlainProcessRequestsStillOpenToANonAdmin",
