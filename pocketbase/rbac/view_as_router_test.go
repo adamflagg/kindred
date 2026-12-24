@@ -42,6 +42,7 @@ func newViewAsTestApp(t testing.TB) *tests.TestApp {
 
 	config := core.NewBaseCollection("config")
 	config.Fields.Add(&core.TextField{Name: "category"}, &core.TextField{Name: "config_key"})
+	config.Fields.Add(&core.TextField{Name: "subcategory"}, &core.JSONField{Name: "value", MaxSize: 2000000})
 	config.Fields.Add(&core.JSONField{Name: "metadata", MaxSize: 2000000})
 	config.CreateRule = types.Pointer(authedRule)
 	config.UpdateRule = types.Pointer(authedRule)
