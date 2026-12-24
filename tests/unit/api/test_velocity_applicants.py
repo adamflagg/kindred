@@ -56,6 +56,7 @@ def _repo(
     records: dict[int, list[Any]],
     forms: dict[int, dict[int, list[str]]] | None = None,
     sent_in: dict[tuple[int, int], str] | None = None,
+    cleared: set[tuple[int, int]] | None = None,
 ) -> AsyncMock:
     repo = AsyncMock()
     sessions = {
@@ -83,6 +84,7 @@ def _repo(
     repo.fetch_first_charges.return_value = {}
     repo.fetch_application_times.side_effect = lambda year: (forms or {}).get(year, {})
     repo.fetch_sent_in_times.return_value = sent_in or {}
+    repo.fetch_cleared_forms.return_value = cleared or set()
     return repo
 
 
@@ -105,6 +107,24 @@ class TestWhoCounts:
     @pytest.mark.asyncio
     async def test_an_unfinished_registration_was_never_sent_in(self) -> None:
         assert _applied((await _velocity([_app(1, 0, status_id=512)], on=1)).daily) == {0: 0, 1: 0}
+
+    @pytest.mark.asyncio
+    async def test_a_form_cleared_without_being_sent_in_is_nobody_in_that_session(self) -> None:
+        """Owner, 2026-12-23. The same camper still counts in the session they did apply to; the third camper's date
+        moved to the day the form was cleared, so it had been sent in."""
+        started, seen_cleared = "2025-11-12 20:00:03.000Z", "2025-11-15 20:00:03.000Z"
+        records = [
+            _app(9, 0, status_id=512, created="2025-11-01 20:00:03.000Z"),  # the sync was already running
+            _app(1, 0, created=started),
+            _app(1, 0, session=S2, status_id=1, left=3, created=started),
+            _app(2, 0, status_id=1, left=3, created=started),
+            _app(3, 3, status_id=1, left=3, created=started),
+        ]
+        cleared = {(1, S2), (2, S1), (3, S1)}
+        repo = _repo({2026: records}, sent_in=dict.fromkeys(cleared, seen_cleared), cleared=cleared)
+        result = await _velocity([], on=4, repo=repo)
+        assert _applied(result.daily) == {0: 1, 1: 1, 2: 1, 3: 2, 4: 2}
+        assert {c.session_cm_id: c.weekly[-1].gross_enrolled for c in result.by_session if c.weekly} == {S1: 2}
 
     @pytest.mark.asyncio
     async def test_a_camper_in_two_sessions_counts_once_in_the_total_and_once_in_each_session(self) -> None:

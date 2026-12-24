@@ -707,6 +707,21 @@ class MetricsSQLRepository:
         )
         return {(int(r["person_id"]), int(r["session_cm_id"])): r["sent_in"] for r in rows}
 
+    async def fetch_cleared_forms(self, year: int) -> set[tuple[int, int]]:
+        """(person, session) CampMinder ids of the forms the sync saw go from unfinished straight to none
+        (``applications.py``). One with any other status on record was sent in at some point, so it isn't here."""
+        rows = self._query(
+            """SELECT h.person_id, cs.cm_id AS session_cm_id
+               FROM attendee_status_history h
+               JOIN camp_sessions cs ON h.session = cs.id
+               WHERE h.year = ?
+               GROUP BY h.person_id, cs.cm_id
+               HAVING SUM(h.old_status = 'incomplete' AND h.new_status = 'none') > 0
+                  AND SUM(h.old_status NOT IN ('incomplete', 'none') OR h.new_status NOT IN ('incomplete', 'none')) = 0""",
+            (year,),
+        )
+        return {(int(r["person_id"]), int(r["session_cm_id"])) for r in rows}
+
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
         rows = self._query(

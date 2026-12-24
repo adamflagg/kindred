@@ -498,6 +498,34 @@ class MetricsRepository:
             times[key] = min(times.get(key, seen), seen)
         return times
 
+    async def fetch_cleared_forms(self, year: int) -> set[tuple[int, int]]:
+        """(person, session) CampMinder ids of the forms the sync saw go from unfinished straight to none
+        (``applications.py``). One with any other status on record was sent in at some point, so it isn't here."""
+        unsent = {"incomplete", "none"}
+        # Every change into or out of those two: enough to see any other status such a form ever had
+        near = 'old_status = "incomplete" || old_status = "none" || new_status = "incomplete" || new_status = "none"'
+        rows = await asyncio.to_thread(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
+            query_params={
+                "filter": f"year = {year} && ({near})",
+                "expand": "session",
+                "fields": "id,person_id,old_status,new_status,expand.session.cm_id",
+            },
+        )
+        cleared: set[tuple[int, int]] = set()
+        sent: set[tuple[int, int]] = set()
+        for row in rows:
+            session = (getattr(row, "expand", None) or {}).get("session")
+            if session is None:
+                continue
+            key = (int(getattr(row, "person_id", 0)), int(session.cm_id))
+            change = (getattr(row, "old_status", ""), getattr(row, "new_status", ""))
+            if not unsent.issuperset(change):
+                sent.add(key)
+            elif change == ("incomplete", "none"):
+                cleared.add(key)
+        return cleared - sent
+
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
         rows = await asyncio.to_thread(

@@ -746,6 +746,33 @@ class TestFetchSentInTimes:
         }
 
 
+class TestFetchClearedForms:
+    """The forms the sync saw go from unfinished straight to none, and never saw sent in."""
+
+    @pytest.mark.asyncio
+    async def test_a_form_with_any_other_status_on_record_was_sent_in(self, sql_db: sqlite3.Connection) -> None:
+        steps = [
+            (1001, 2025, "incomplete", "none", "ses_s1"),
+            (1001, 2025, "incomplete", "applied", "ses_s2"),
+            (1001, 2025, "applied", "none", "ses_s2"),
+            (1002, 2025, "incomplete", "none", "ses_s1"),
+            (1002, 2025, "none", "applied", "ses_s1"),  # cleared, then sent in after all
+            (1002, 2025, "applied", "none", "ses_s1"),
+            (1003, 2025, "applied", "incomplete", "ses_s1"),  # sent in, then opened again
+            (1003, 2025, "incomplete", "none", "ses_s1"),
+            (1004, 2025, "applied", "none", "ses_s1"),
+            (1005, 2024, "incomplete", "none", "ses_s1"),
+        ]
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                (f"c{n}", pid, year, old, new, f"2025-01-{n + 1:02d} 18:00:03.000Z", session, "")
+                for n, (pid, year, old, new, session) in enumerate(steps)
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_cleared_forms(2025) == {(1001, 1000001)}
+
+
 class TestFetchFirstCharges:
     """The first positive charge of each camper's session: the day they were given a spot (Forecast's past days)."""
 

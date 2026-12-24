@@ -202,7 +202,10 @@ the season, prior seasons are compared at their final. Two questions, one place 
 2026-12-22), and both read `api/services/applications.py`, so they can't drift:
 
 - **Who:** everyone who sent an application in, whatever happened next: enrolled, waitlisted, waiting for approval,
-  cancelled, withdrawn, dismissed or none. Only `incomplete` is left out (`is_applicant`).
+  cancelled, withdrawn, dismissed or none. Only `incomplete` is left out (`is_applicant`), and, in a
+  season synced live, a form the sync saw go from `incomplete` straight to `none` (`fetch_cleared_forms`): nobody sent it
+  in (owner, 2026-12-23). It still counts if its `effective_date` moved to the day it was cleared, because CampMinder
+  moves that date when a form is sent in.
 - **When:** the day the family signed up, not the day the office got to it. `effective_date` cannot say alone: it has
   no time, and bulk approvals overwrote it in 2023 and 2025. A season the hourly sync was already running for (any
   attendee of it `created` before registration opened, `synced_live`) reads `attendees.created`, less the sync's hour.
