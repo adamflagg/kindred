@@ -1,5 +1,5 @@
 import { ListChecks } from 'lucide-react'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { QueryGuard } from '../../kit/QueryGuard'
@@ -512,7 +512,16 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
   const editorOf = useCallback(
     (g: IntakeGridRow): ReactNode => {
       if (editing?.key !== g.key || !canWork) return null
-      if (g.kind === 'row') return rowEditor(g.row, editing)
+      if (g.kind === 'row')
+        // Keyed by what it works on: one fix can replace another in the same row, and an editor kept from the last
+        // one would save that one's amount onto this request.
+        return (
+          <Fragment
+            key={`${editing.kind}:${editing.requestId ?? ''}:${String(editing.sessionCmId ?? '')}`}
+          >
+            {rowEditor(g.row, editing)}
+          </Fragment>
+        )
       const r = g.response
       const typed = `“${r.name_typed ?? ''}”`
       if (editing.kind === 'link')

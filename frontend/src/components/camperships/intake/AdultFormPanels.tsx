@@ -64,6 +64,7 @@ export function AdultFormPanels({
   names,
   change = null,
   flagged = null,
+  weekend = '',
 }: {
   response: FormResponseOut
   year: number
@@ -72,14 +73,16 @@ export function AdultFormPanels({
   change?: FormChangeOut | null
   /** A second response after a decision, flagged and not applied: its figures sit beside this one's. */
   flagged?: FormResponseOut | null
+  /** The weekend it is for, when the row shows more than one form: it tells them apart. */
+  weekend?: string
 }) {
-  const evidence = matchEvidence(response, names)
+  const evidence = matchEvidence(response, names, year)
   return (
     <div data-adult-form-panels="" className={PANELS}>
       <div className={LEFT}>
         <span
           className={KIT_PHEAD}
-        >{`Adult aid form · ${response.submitted_at ? campDayOf(response.submitted_at) : ''}`}</span>
+        >{`Adult aid form · ${response.submitted_at ? campDayOf(response.submitted_at) : ''}${weekend === '' ? '' : ` · ${weekend}`}`}</span>
         <div className={FIGS}>
           {figureRows(response, year, flagged).map((f, i) => (
             <div key={f.label} data-figure={PRICED_FIELDS[i]} className="contents">
@@ -113,7 +116,7 @@ export function AdultFormPanels({
         </span>
         <span className={`${KIT_PHEAD} mt-[7px]`}>Responses</span>
         <ul className="m-0 list-none p-0">
-          {responseLines(response, change, flagged).map((line, i) => (
+          {responseLines(response, year, change, flagged).map((line, i) => (
             // Two earlier responses can read alike (same day, same figures): the place keeps keys apart.
             <li
               key={`${String(i)}:${line.text}`}

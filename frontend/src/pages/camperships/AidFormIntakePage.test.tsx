@@ -739,6 +739,75 @@ describe('B4: a button that does it, right here', () => {
     ).toBeInTheDocument()
   })
 
+  /** One camper, a request on Session 3 and one on TWR: two chips in the same row. */
+  const TWO_REQUESTS = intakeRow({
+    ...EMMA_CHANGED,
+    enrolled_session_cm_ids: [S3_, TWR],
+    became: [
+      became({ request_id: 'reqemmags30001', session_cm_id: S3_, ask: 2000 }),
+      became({ request_id: 'reqemmagtwr001', program_key: 'twr', session_cm_id: TWR, ask: 600 }),
+    ],
+    look_reasons: ['campminder_aid'],
+  })
+  const chipOf = (session: string) =>
+    within(
+      within(rowOf('Emma Garcia'))
+        .getByText(session)
+        .closest<HTMLElement>('[data-session-line]') as HTMLElement
+    ).getByRole('button')
+
+  it("a second session's chip opens on that session's own amount, never the first one's", async () => {
+    forms = formsRead([TWO_REQUESTS])
+    renderAt()
+    await screen.findByText('Emma Garcia')
+    await userEvent.click(chipOf('S3'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct…' }))
+    expect(screen.getByLabelText('Amount')).toHaveValue('2000')
+    await userEvent.click(chipOf('TWR'))
+    expect(screen.queryByDisplayValue('2000')).toBeNull()
+    // The other request opens as any plain chip does: to read. Correct… starts from its own amount.
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct…' }))
+    expect(screen.getByLabelText('Amount')).toHaveValue('600')
+    await userEvent.clear(screen.getByLabelText('Amount'))
+    await userEvent.type(screen.getByLabelText('Amount'), '650')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(JSON.parse(posts()[0]![1]?.body as string)).toMatchObject({
+      request_id: 'reqemmagtwr001',
+      new_value: '650',
+    })
+  })
+
+  it("from Check Request… to another session's Update Amount…: it opens on the family's new amount", async () => {
+    const [changed] = EMMA_CHANGED.became ?? []
+    const fresh = became({
+      request_id: 'reqemmags30001',
+      session_cm_id: S3_,
+      origin: 'registration_ask',
+      ask: 2000,
+      addition_id: 'addemmags3001',
+      reviewed: false,
+    })
+    forms = formsRead([
+      {
+        ...TWO_REQUESTS,
+        became: [fresh, changed!],
+        look_reasons: ['registration_ask_unreviewed', 'registration_ask_changed'],
+      },
+    ])
+    renderAt()
+    await screen.findByText('Emma Garcia')
+    await userEvent.click(
+      within(rowOf('Emma Garcia')).getByRole('button', { name: /Check Request…/ })
+    )
+    expect(await screen.findByRole('button', { name: 'Looks Right' })).toBeInTheDocument()
+    await userEvent.click(
+      within(rowOf('Emma Garcia')).getByRole('button', { name: /Update Amount…/ })
+    )
+    expect(await screen.findByLabelText('Amount')).toHaveValue('600')
+    expect(screen.queryByRole('button', { name: 'Looks Right' })).toBeNull()
+  })
+
   it('a view-only person gets plain session words, no chips', async () => {
     granted = ['financial_aid.view']
     renderAt()
@@ -1335,6 +1404,87 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(
       screen.getByText('the Nov 10 response says $58,000: flagged, not applied', { exact: false })
     ).toBeInTheDocument()
+  })
+
+  describe('an adult with a form for each of two weekends', () => {
+    const jordanWW = {
+      ...JORDAN_2,
+      id: 'rec000000000020',
+      response_id: 'resp-jordan-ww',
+      program_key: 'adult_weekend',
+      program_choice: "Women's Weekend (Oct 14-17)",
+      weekend_session_cm_id: WW,
+      ask: 250,
+      submitted_at: '2026-11-12T18:00:00Z',
+      figures: (JORDAN_2.figures ?? []).map((f) => (f.field === 'ask' ? { ...f, value: 250 } : f)),
+      superseded: [],
+    }
+    const panelSets = () => [...document.querySelectorAll<HTMLElement>('[data-adult-form-panels]')]
+    const withForms = (row: FormIntakeRowOut, extra: NonNullable<typeof forms.form_responses>) => {
+      forms = {
+        ...formsRead([row]),
+        sessions: [...SESSIONS, ...ADULT_SESSIONS],
+        form_responses: extra,
+        google_form: LAST_READ,
+      }
+    }
+
+    it('opens onto both, each headed with its weekend, the flagged change on the form it came from', async () => {
+      withForms(
+        {
+          ...jordan,
+          answers: [
+            ...(jordan.answers ?? []),
+            {
+              program_key: 'adult_weekend',
+              option_text: "Women's Weekend (Oct 14-17)",
+              ask: 250,
+              named_session_cm_id: WW,
+              form_source: 'google_form',
+            },
+          ],
+        },
+        [jordanWW, JORDAN_2, JORDAN_REPLACED]
+      )
+      renderAt()
+      await screen.findByText('Jordan Sam')
+      await userEvent.click(
+        within(rowOf('Jordan Sam')).getByText(/sent the adult aid form again after the decision/)
+      )
+      await waitFor(() => expect(panelSets()).toHaveLength(2))
+      const [women, family] = panelSets()
+      expect(
+        within(women!).getByText("Adult aid form · Nov 12 · Women's Weekend")
+      ).toBeInTheDocument()
+      expect(within(women!).getByText('This response, Nov 12')).toBeInTheDocument()
+      expect(within(women!).queryByText(/flagged|prices the request/)).toBeNull()
+      expect(
+        within(family!).getByText('Adult aid form · Nov 4 · Family Camp 4')
+      ).toBeInTheDocument()
+      expect(
+        within(family!).getByText('This response, Nov 4 · prices the request')
+      ).toBeInTheDocument()
+      expect(
+        within(family!).getByText(/^Second response, Nov 10, after a decision/)
+      ).toBeInTheDocument()
+      expect(screen.getByText(/^Adult aid forms filed Nov 4 and Nov 12/)).toBeInTheDocument()
+    })
+
+    it('with no answers left on the row, On the aid form and the opened row still name both', async () => {
+      withForms({ ...ana, key: JORDAN_2.row_key ?? '', camper_name: 'Jordan Sam' }, [
+        { ...jordanWW, form_status: 'deleted' as const },
+        { ...JORDAN_2, form_status: 'deleted' as const, superseded: [] },
+      ])
+      renderAt()
+      await screen.findByText('Jordan Sam')
+      const row = rowOf('Jordan Sam')
+      expect(within(row).getByText(/Women's Weekend · \$250/)).toBeInTheDocument()
+      expect(within(row).getByText(/Family Camp 4 · \$600/)).toBeInTheDocument()
+      await userEvent.click(within(row).getByText(/Women's Weekend · \$250/))
+      await waitFor(() => expect(panelSets()).toHaveLength(2))
+      expect(screen.getByText(/Adult aid form filed Nov 12/)).toBeInTheDocument()
+      expect(screen.getByText(/Adult aid form filed Nov 10/)).toBeInTheDocument()
+    })
   })
 
   it('Link… refused (422, no program choice): says so, and offers Ignore… to clear it', async () => {

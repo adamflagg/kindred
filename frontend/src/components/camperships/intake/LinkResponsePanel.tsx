@@ -62,6 +62,7 @@ export function LinkResponsePanel({
     <LinkResponseEditor
       response={response}
       link={read.data}
+      year={year}
       names={known}
       onLink={onLink}
       onCancel={onCancel}
