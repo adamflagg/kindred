@@ -221,7 +221,7 @@ function AvailabilityTable<T extends GroupAvailability>({
         bare
         label={label}
         align={field === 'name' ? 'left' : 'center'}
-        title={title}
+        {...(title && { title })}
         direction={sort.direction(field)}
         onSort={() => {
           sort.toggle(field)
@@ -627,7 +627,9 @@ export default function SessionAvailability() {
               totalCount={tooltipData?.count ?? 0}
               genderLabel={tooltipData?.gender ?? ''}
               persons={tooltipData?.persons ?? []}
-              gradeSuffix={tooltipData?.grade && `(${gradeLabel(tooltipData.grade)})`}
+              gradeSuffix={
+                tooltipData?.grade == null ? undefined : `(${gradeLabel(tooltipData.grade)})`
+              }
             />
 
             <DrilldownModal />

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SessionForecast, ForecastResponse, WeekOption } from '../../../types/forecast'
 import { sectionTotals } from '../../../test/forecastTotals'
-import { forecastCsvRows } from './forecastRows'
+import { forecastCsvHeaders, forecastCsvRows, forecastSortValue } from './forecastRows'
 
 // Mock fetch for API call
 const mockFetch = vi.fn()
@@ -253,6 +253,7 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
     expect(rows.at(-1)).toEqual([
       'Total',
       100,
+      null,
       90,
       null,
       null,
@@ -263,6 +264,71 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
       null,
       null,
       null,
+      null,
     ])
+  })
+})
+
+describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
+  })
+
+  const WITH_MAX = { ...S1, max: 110, places_left: 50 }
+  const FULL = { ...S2, session_cm_id: 1003, session_name: 'Session 3', max: 28, places_left: -2 }
+  const cellsOf = async (name: string) => {
+    const at = (await screen.findAllByRole('columnheader')).map((h) =>
+      h.textContent.replace(/[↑↓↕]/g, '')
+    )
+    const row = within(screen.getByText(name, { selector: 'td' }).closest('tr')!).getAllByRole(
+      'cell'
+    )
+    return (head: string) => row[at.indexOf(head)]?.textContent
+  }
+  const show = (sessions: SessionForecast[], total: SessionForecast = CAMP_TOTAL) => {
+    setupMockFetch(mockResponse(sessions, total, { section_totals: { camp: total } }))
+    renderWithProviders(<ForecastPage />)
+  }
+
+  it('shows the Max and the places left, or how far over it a session is', async () => {
+    show([WITH_MAX, FULL])
+    const one = await cellsOf('Session 1')
+    expect([one('Goal'), one('Max'), one('Places left')]).toEqual(['100', '110', '50'])
+    const three = await cellsOf('Session 3')
+    expect([three('Max'), three('Places left')]).toEqual(['28', '2 over'])
+  })
+
+  it('says "Max not set" when none is typed, naming the cabin it waits on', async () => {
+    show([S1, { ...S2, max: null, max_missing: ['Session 2a'] }])
+    const one = await cellsOf('Session 1')
+    expect([one('Max'), one('Places left')]).toEqual(['Max not set', '---'])
+    expect((await cellsOf('Session 2'))('Max')).toBe('Max not set for Session 2a')
+  })
+
+  it("the total's Max counts only the sessions that have one, and names the rest", async () => {
+    show([WITH_MAX, S2], { ...CAMP_TOTAL, max: 110, max_enrolled: 60, places_left: 50 })
+    const total = await cellsOf('At Camp')
+    expect([total('Max'), total('Enrolled'), total('Places left')]).toEqual(['110', '90', '50'])
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
+      "Total's Max and Places left count only sessions whose Max is set: 60 of 90 campers. Left out: Session 2 30."
+    )
+  })
+
+  it('sorts and exports both', async () => {
+    expect(forecastSortValue(WITH_MAX, 'max')).toBe(110)
+    expect(forecastSortValue(FULL, 'placesLeft')).toBe(-2)
+    expect(forecastCsvHeaders('unavailable', false).slice(0, 9)).toEqual([
+      'Session',
+      'Goal',
+      'Max',
+      'Enrolled',
+      'Boys',
+      'Girls',
+      'Waitlisted',
+      '% Goal',
+      'vs Budget',
+    ])
+    expect(forecastCsvHeaders('unavailable', false)[9]).toBe('Places left')
   })
 })

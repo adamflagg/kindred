@@ -34,6 +34,7 @@ import { pctColor } from './forecastFormat'
 import {
   PRIOR_FIELDS,
   countsLessThanEnrolled,
+  maxCountsLessThanEnrolled,
   forecastCsvHeaders,
   forecastCsvRows,
   forecastSortValue,
@@ -42,7 +43,7 @@ import {
 } from './forecastRows'
 import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
-import { ForecastSessionNotes, GoalCountNote } from './ForecastSessionNotes'
+import { ForecastSessionNotes, GoalCountNote, MaxCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
 export default function ForecastPage() {
@@ -194,7 +195,17 @@ export default function ForecastPage() {
   )
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
-  const grandGoalNote = showGrandTotal && countsLessThanEnrolled(grand_total)
+  const everySession = sections.flatMap((s) => s.groups.map((g) => g.session))
+  const grandNotes = showGrandTotal
+    ? [
+        ...(countsLessThanEnrolled(grand_total)
+          ? [{ key: 'goal-total', text: <GoalCountNote total={grand_total} rows={everySession} /> }]
+          : []),
+        ...(maxCountsLessThanEnrolled(grand_total)
+          ? [{ key: 'max-total', text: <MaxCountNote total={grand_total} rows={everySession} /> }]
+          : []),
+      ]
+    : []
 
   return (
     <Busy busy={isPlaceholderData} what={String(currentYear)}>
@@ -293,22 +304,7 @@ export default function ForecastPage() {
               </tbody>
             </ForecastFrame>
           )}
-          {grandGoalNote && (
-            <ForecastNotes
-              testId="forecast-total-notes"
-              notes={[
-                {
-                  key: 'goal-total',
-                  text: (
-                    <GoalCountNote
-                      total={grand_total}
-                      rows={sections.flatMap((s) => s.groups.map((g) => g.session))}
-                    />
-                  ),
-                },
-              ]}
-            />
-          )}
+          <ForecastNotes testId="forecast-total-notes" notes={grandNotes} />
         </div>
       </WaitingScope>
     </Busy>

@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
+import { maxGap } from '../../../utils/sessionMax'
 
 const LOOK = TABLE_LOOK.forecast
 
@@ -109,6 +110,11 @@ export function Joined({ items, mark }: { items: readonly ReactNode[]; mark: str
     </Fragment>
   ))
 }
+
+/** No Max typed: said in words, in no colour, never as open space (#2942). */
+export const NoMax = ({ missing }: { missing?: readonly string[] | null | undefined }) => (
+  <span className="text-muted-foreground text-xs font-normal">{maxGap(missing)}</span>
+)
 
 /** A note's lead term. */
 export const Term = ({ children }: { children: ReactNode }) => (

@@ -115,8 +115,10 @@ function length(over: Partial<ForecastLengthRow>): ForecastLengthRow {
     two_year_prior_count: null,
     participant_goal: null,
     pct_of_goal: null,
-    beds: null,
-    prior_beds: null,
+    max: null,
+    max_enrolled: null,
+    places_left: null,
+    prior_max: null,
     by_session: null,
     ...over,
   }
@@ -138,8 +140,9 @@ const LENGTHS: NonNullable<ForecastResponse['lengths']> = {
       two_year_prior_count: 25,
       participant_goal: 100,
       pct_of_goal: 90,
-      beds: 120,
-      prior_beds: 100,
+      max: 120,
+      places_left: 30,
+      prior_max: 100,
     }),
     length({
       length: '2.5-week',
@@ -151,7 +154,7 @@ const LENGTHS: NonNullable<ForecastResponse['lengths']> = {
           enrolled: 30,
           prior_year_count: 50,
           prior_sessions: ['Session 4'],
-          prior_beds: 100,
+          prior_max: 100,
           split_with: null,
         },
       ],
@@ -358,7 +361,7 @@ describe('Forecast by session', () => {
       'Second place, same camper: a camper in two linked sessions is compared once on their row and counts twice in At Camp.'
     )
     fireEvent.click(screen.getAllByRole('button', { name: /CSV/ })[0]!)
-    expect(vi.mocked(downloadCsv).mock.calls[0]![0]).toMatch(/same camper"?,,,,,,,,2,4,/)
+    expect(vi.mocked(downloadCsv).mock.calls[0]![0]).toMatch(/same camper"?,,,,,,,,,,2,4,/)
   })
 
   it("says whose campers only the total's change counts, when a session has no match", async () => {
@@ -407,8 +410,9 @@ describe('Forecast by program length', () => {
       '2yr Prior',
       'Goal',
       '% Goal',
-      'Beds filled',
-      'Prior Yr beds',
+      'Max filled',
+      'Places left',
+      'Prior Yr Max filled',
     ])
     const two = cells(within(table).getAllByRole('row')[1]!)
     expect(two[0]).toBe('2 weeks')
@@ -423,8 +427,39 @@ describe('Forecast by program length', () => {
       '100',
       '90.0%',
       '75% of 120',
+      '30',
       '90% of 100',
     ])
+  })
+
+  it('says "Max not set" for a length with a session that has none, and never a percent (#2942)', async () => {
+    show()
+    const half = cells(within(await lengthTable()).getAllByRole('row')[2]!)
+    expect(half.slice(-3)).toEqual(['Max not set', '---', '---'])
+  })
+
+  it('leaves the prior column out when last year had no Max at all', async () => {
+    const [two] = LENGTHS.rows
+    show({ lengths: { rows: [{ ...two!, prior_max: null }], total: null } })
+    expect(await lengthTable()).not.toHaveTextContent('Prior Yr Max filled')
+  })
+
+  it("the total's Max counts only the sessions that have one, and says how many campers that is", async () => {
+    show({
+      lengths: {
+        rows: LENGTHS.rows,
+        total: { ...LENGTHS.total!, max: 120, max_enrolled: 90, places_left: 30 },
+      },
+    })
+    const total = cells(
+      within(await lengthTable())
+        .getAllByRole('row')
+        .at(-1)!
+    )
+    expect(total.slice(-3, -1)).toEqual(['75% of 120', '30'])
+    expect(screen.getByTestId('forecast-length-notes')).toHaveTextContent(
+      "Total's Max and Places left count only sessions whose Max is set: 90 of 120 campers."
+    )
   })
 
   it("a length last year did not run has no gain or loss, and shows its session's own comparison", async () => {
@@ -434,7 +469,7 @@ describe('Forecast by program length', () => {
     expect(c[0]).toBe('2.5 weeks')
     expect(c[1]).toContain('no 2.5-week program')
     expect(c[1]).toContain("By session: 30 vs 50 in 2026's Session 4, −20 · it was 50% full")
-    expect(c.slice(2)).toEqual(['30', '---', 'no match', '---', '---', '---', '---', '---'])
+    expect(c.slice(2, 8)).toEqual(['30', '---', 'no match', '---', '---', '---'])
   })
 
   it('never starts a wrapped line with the dot between two sessions', async () => {
@@ -488,7 +523,6 @@ describe('Forecast by program length', () => {
     expect(notes).toHaveTextContent(
       "At Camp: 0, plus 2.5 weeks' 30 with no match, less 3 weeks' 92 that 2027 doesn't run, make −62."
     )
-    expect(notes).toHaveTextContent('Beds')
   })
 
   it('has its own Copy and CSV', async () => {
@@ -540,11 +574,11 @@ describe('Forecast by program length', () => {
     expect(cells(within(await lengthTable()).getAllByRole('row')[1]!)[4]).toBe('0')
   })
 
-  it("a past week says the beds are today's plan", async () => {
+  it("a past week says goals and Maxes are today's", async () => {
     show({ day_offset: 13, week_number: 2 })
     await lengthTable()
     expect(screen.getByTestId('forecast-length-notes')).toHaveTextContent(
-      'the plan as it stands now'
+      "Goals and Max are as they stand now, not that week's."
     )
   })
 })
@@ -687,7 +721,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
 
     show(PICKED)
     expect(await texts(sessionTable())).toEqual([two, cabin])
-    expect(two!.slice(7, 10)).toEqual(['130', '−40', '105'])
+    expect(two!.slice(9, 12)).toEqual(['130', '−40', '105'])
     expect(await texts(lengthTable())).toEqual([row2])
   })
 
@@ -734,7 +768,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     })
     const rows = await texts(sessionTable())
     expect(rows.at(-1)![0]).toBe('Total')
-    expect(rows.at(-1)!.slice(7, 9)).toEqual(['180', '−60'])
+    expect(rows.at(-1)!.slice(9, 11)).toEqual(['180', '−60'])
     expect(await texts(lengthTable())).toHaveLength(1)
   })
 
@@ -774,7 +808,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     // North runs one week, so it is not on screen
     expect(rows[1]).toContain('counted with Session 3 North (1 week)')
     expect(rows.at(-1)![0]).toBe('Total90 compared')
-    expect(rows.at(-1)!.slice(7, 9)).toEqual(['130', '−40'])
+    expect(rows.at(-1)!.slice(9, 11)).toEqual(['130', '−40'])
   })
 
   it('a length last year did not run keeps "no match", and its session its own', async () => {
@@ -786,7 +820,7 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
       section_totals: { camp: { ...TOTAL, enrolled: 30 } },
       lengths: { rows: [half!], total: null },
     })
-    expect((await texts(sessionTable()))[0]!.slice(7, 9)).toEqual(['50', '−20'])
+    expect((await texts(sessionTable()))[0]!.slice(9, 11)).toEqual(['50', '−20'])
     expect((await texts(lengthTable()))[0]!.slice(2, 5)).toEqual(['30', '---', 'no match'])
   })
 

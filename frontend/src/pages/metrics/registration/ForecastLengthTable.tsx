@@ -18,6 +18,7 @@ import type {
 } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
+import { placesLeft } from '../../../utils/sessionMax'
 import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
 import {
@@ -37,10 +38,11 @@ import {
   ForecastNotes,
   ForecastSortHead,
   Joined,
+  NoMax,
   Term,
   type ForecastRead,
 } from './forecastParts'
-import { PRIOR_FIELDS } from './forecastRows'
+import { PRIOR_FIELDS, maxCountsLessThanEnrolled } from './forecastRows'
 
 const LOOK = TABLE_LOOK.forecast
 const MUTED = 'text-muted-foreground'
@@ -55,12 +57,15 @@ type LengthField =
   | 'twoYear'
   | 'goal'
   | 'pctGoal'
-  | 'beds'
-  | 'priorBeds'
+  | 'max'
+  | 'placesLeft'
+  | 'priorMax'
 
 const short = (name: string) => sessionName(name, undefined, 'short')
-const share = (campers: number | null | undefined, beds: number | null | undefined) =>
-  campers == null || !beds ? null : Math.round((campers / beds) * 100)
+const share = (campers: number | null | undefined, max: number | null | undefined) =>
+  campers == null || !max ? null : Math.round((campers / max) * 100)
+/** This year's percent of Max; the total's counts the campers of the sessions with a Max. */
+const filled = (row: ForecastLengthRow) => share(row.max_enrolled ?? row.enrolled, row.max)
 
 function sortValue(row: ForecastLengthRow, field: LengthField, at: number): SortValue {
   switch (field) {
@@ -78,26 +83,20 @@ function sortValue(row: ForecastLengthRow, field: LengthField, at: number): Sort
       return row.participant_goal ?? null
     case 'pctGoal':
       return row.pct_of_goal ?? null
-    case 'beds':
-      return share(row.enrolled, row.beds)
-    case 'priorBeds':
-      return share(row.prior_year_count, row.prior_beds)
+    case 'max':
+      return filled(row)
+    case 'placesLeft':
+      return row.places_left ?? null
+    case 'priorMax':
+      return share(row.prior_year_count, row.prior_max)
   }
 }
 
-function Beds({
-  campers,
-  beds,
-}: {
-  campers: number | null | undefined
-  beds: number | null | undefined
-}) {
-  const filled = share(campers, beds)
-  if (filled === null) return NO_FIGURE
+function OfMax({ pct, max }: { pct: number | null; max: number | null | undefined }) {
+  if (pct === null) return <NoMax />
   return (
     <>
-      {String(filled)}%{' '}
-      <span className={`${MUTED} text-xs font-normal`}>of {formatCount(beds)}</span>
+      {String(pct)}% <span className={`${MUTED} text-xs font-normal`}>of {formatCount(max)}</span>
     </>
   )
 }
@@ -128,7 +127,7 @@ function OwnComparison({
     )
   }
   const change = own.enrolled - own.prior_year_count
-  const filled = share(own.prior_year_count, own.prior_beds)
+  const full = share(own.prior_year_count, own.prior_max)
   return (
     <>
       {named && `${name} `}
@@ -137,7 +136,7 @@ function OwnComparison({
       {formatCount(own.prior_year_count)} in {priorYear}&apos;s{' '}
       {own.prior_sessions.map(short).join(' and ')},{' '}
       <span className={`font-medium ${deltaColor(change, waiting)}`}>{fmtSigned(change)}</span>
-      {filled !== null && <span className={MUTED}> · it was {String(filled)}% full</span>}
+      {full !== null && <span className={MUTED}> · it was {String(full)}% full</span>}
     </>
   )
 }
@@ -180,7 +179,15 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
   )
 }
 
-function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) {
+function LengthRow({
+  row,
+  read,
+  showPriorMax,
+}: {
+  row: ForecastLengthRow
+  read: ForecastRead
+  showPriorMax: boolean
+}) {
   const waiting = useWaiting()
   const total = row.length === null
   const num = `${LOOK.tdNum} ${TOP}`
@@ -208,12 +215,15 @@ function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }
       )}
       <td className={num}>{fmt(row.participant_goal)}</td>
       <td className={`${strong} ${pctColor(row.pct_of_goal)}`}>{fmtPct(row.pct_of_goal)}</td>
-      <td className={num}>
-        <Beds campers={row.enrolled} beds={row.beds} />
-      </td>
-      {read.showPrior && (
+      <td className={num}>{ran ? <OfMax pct={filled(row)} max={row.max} /> : NO_FIGURE}</td>
+      <td className={num}>{row.places_left == null ? NO_FIGURE : placesLeft(row.places_left)}</td>
+      {showPriorMax && (
         <td className={num}>
-          <Beds campers={row.prior_year_count} beds={row.prior_beds} />
+          {row.prior_year_count == null ? (
+            NO_FIGURE
+          ) : (
+            <OfMax pct={share(row.prior_year_count, row.prior_max)} max={row.prior_max} />
+          )}
         </td>
       )}
     </tr>
@@ -274,7 +284,7 @@ export function ForecastLengthTable({
   compares?: string | null
   /** Some session here has all-gender cabins, so the note says where they count. */
   hasCabins: boolean
-  /** A week of this season is picked: goals and beds are today's all the same. */
+  /** A week of this season is picked: goals and Maxes are today's all the same. */
   pastWeek: boolean
 }) {
   const { year, showPrior } = read
@@ -290,9 +300,11 @@ export function ForecastLengthTable({
 
   const lines = total ? [...rows, total] : rows
   const made = showPrior && total ? totalNote(lengths.rows, total, year) : null
-  const bedsShown = lines.some((r) => r.beds != null || (showPrior && r.prior_beds != null))
+  const maxShown = lines.some((r) => r.max != null)
+  // Seasons from before staff typed a Max have none to show, so the column goes rather than say so on every line
+  const showPriorMax = showPrior && lines.some((r) => r.prior_max != null)
   const goalsShown = rows.some((r) => r.participant_goal != null)
-  const plans = [...(goalsShown ? ['Goals'] : []), ...(bedsShown ? ['beds'] : [])].join(' and ')
+  const plans = [...(goalsShown ? ['Goals'] : []), ...(maxShown ? ['Max'] : [])].join(' and ')
   const notes = [
     ...(made ? [{ key: 'total', text: made }] : []),
     ...(total?.goal_enrolled != null && total.goal_enrolled !== total.enrolled
@@ -303,6 +315,19 @@ export function ForecastLengthTable({
               <>
                 <Term>Total</Term>&apos;s Goal and % Goal count only sessions whose goal is set:{' '}
                 {formatCount(total.goal_enrolled)} of {formatCount(total.enrolled)} campers.
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(total && maxCountsLessThanEnrolled(total)
+      ? [
+          {
+            key: 'max-total',
+            text: (
+              <>
+                <Term>Total</Term>&apos;s Max and Places left count only sessions whose Max is set:{' '}
+                {formatCount(total.max_enrolled)} of {formatCount(total.enrolled)} campers.
               </>
             ),
           },
@@ -320,23 +345,11 @@ export function ForecastLengthTable({
           },
         ]
       : []),
-    ...(bedsShown
-      ? [
-          {
-            key: 'beds',
-            text: (
-              <>
-                <Term>Beds</Term>: cabins that one session uses after another count once for each.
-              </>
-            ),
-          },
-        ]
-      : []),
     ...(pastWeek && plans
       ? [
           {
             key: 'past',
-            text: `${plans.charAt(0).toUpperCase()}${plans.slice(1)} are the plan as it stands now, not that week's.`,
+            text: `${plans} ${goalsShown ? 'are as they stand' : 'is as it stands'} now, not that week's.`,
           },
         ]
       : []),
@@ -350,9 +363,10 @@ export function ForecastLengthTable({
     ...(showPrior ? ['Prior Yr', vsPriorLabel(read.priorBasis), '2yr Prior'] : []),
     'Goal',
     '% Goal',
-    'Beds',
-    '% of beds',
-    ...(showPrior ? ['Prior Yr beds', 'Prior Yr % of beds'] : []),
+    'Max',
+    '% of Max',
+    'Places left',
+    ...(showPriorMax ? ['Prior Yr Max', 'Prior Yr % of Max'] : []),
   ]
   const csvRows = lines.map((r) => [
     lengthWords(r.length),
@@ -364,9 +378,10 @@ export function ForecastLengthTable({
       : []),
     r.participant_goal,
     r.pct_of_goal,
-    r.beds,
-    share(r.enrolled, r.beds),
-    ...(showPrior ? [r.prior_beds, share(r.prior_year_count, r.prior_beds)] : []),
+    r.max,
+    filled(r),
+    r.places_left,
+    ...(showPriorMax ? [r.prior_max, share(r.prior_year_count, r.prior_max)] : []),
   ])
 
   return (
@@ -400,18 +415,24 @@ export function ForecastLengthTable({
             )}
             {head('Goal', 'goal')}
             {head('% Goal', 'pctGoal')}
-            {head('Beds filled', 'beds')}
-            {showPrior && head('Prior Yr beds', 'priorBeds')}
+            {head('Max filled', 'max')}
+            {head('Places left', 'placesLeft')}
+            {showPriorMax && head('Prior Yr Max filled', 'priorMax')}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <LengthRow key={row.length ?? 'total'} row={row} read={read} />
+            <LengthRow
+              key={row.length ?? 'total'}
+              row={row}
+              read={read}
+              showPriorMax={showPriorMax}
+            />
           ))}
         </tbody>
         {total && (
           <tfoot>
-            <LengthRow row={total} read={read} />
+            <LengthRow row={total} read={read} showPriorMax={showPriorMax} />
           </tfoot>
         )}
       </ForecastFrame>

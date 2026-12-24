@@ -9,10 +9,12 @@ import { vsPriorLabel, type PriorBasis } from './forecastFormat'
 export type ForecastField =
   | 'name'
   | 'goal'
+  | 'max'
   | 'enrolled'
   | 'waitlisted'
   | 'pctGoal'
   | 'vsBudget'
+  | 'placesLeft'
   | 'prior'
   | 'vsPrior'
   | 'twoYear'
@@ -35,6 +37,8 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
       return sessionName(s.session_name, undefined, 'short')
     case 'goal':
       return s.participant_goal
+    case 'max':
+      return s.max ?? null
     case 'enrolled':
       return s.enrolled
     case 'waitlisted':
@@ -43,6 +47,8 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
       return s.pct_of_goal
     case 'vsBudget':
       return s.participants_vs_budget
+    case 'placesLeft':
+      return s.places_left ?? null
     case 'prior':
       return s.prior_year_count
     case 'vsPrior':
@@ -64,6 +70,11 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
 export const countsLessThanEnrolled = (total: SessionForecast | null | undefined): boolean =>
   total?.goal_enrolled != null && total.goal_enrolled !== total.enrolled
 
+/** The same for its Max: only the sessions whose Max is set (#2942). */
+export const maxCountsLessThanEnrolled = (
+  total: Pick<SessionForecast, 'enrolled' | 'max_enrolled'> | null | undefined
+): boolean => total?.max_enrolled != null && total.max_enrolled !== total.enrolled
+
 export const cabinLabel = (cabin: SessionForecast) =>
   `incl. ${sessionName(cabin.session_name, undefined, 'short')}`
 
@@ -84,12 +95,14 @@ export function forecastCsvHeaders(priorBasis: PriorBasis, withSection: boolean)
     ...(withSection ? ['Section'] : []),
     'Session',
     'Goal',
+    'Max',
     'Enrolled',
     'Boys',
     'Girls',
     'Waitlisted',
     '% Goal',
     'vs Budget',
+    'Places left',
     ...(priorBasis === 'unavailable' ? [] : ['Prior Yr', vsPriorLabel(priorBasis), '2yr Prior']),
     'Budget Rev',
     'Actual Rev',
@@ -117,12 +130,14 @@ export function forecastCsvRows(
     ...(withSection ? [section] : []),
     name,
     s.participant_goal,
+    s.max ?? null,
     s.enrolled,
     s.enrolled_boys,
     s.enrolled_girls,
     s.waitlisted,
     s.pct_of_goal,
     s.participants_vs_budget,
+    s.places_left ?? null,
     ...(showPrior
       ? [s.prior_year_count, s.participants_vs_prior_year, s.two_year_prior_count]
       : []),
@@ -141,7 +156,7 @@ export function forecastCsvRows(
       out.push([
         ...(withSection ? [section.label] : []),
         outsideLabel(row.kind, year),
-        ...Array.from({ length: 7 }, () => null),
+        ...Array.from({ length: 9 }, () => null),
         row.prior_year_count ?? null,
         outsideChange(row),
         row.two_year_prior_count ?? null,

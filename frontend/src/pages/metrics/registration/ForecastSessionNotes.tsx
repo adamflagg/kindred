@@ -9,7 +9,12 @@ import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { fmtSigned } from './forecastFormat'
 import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
-import { countsLessThanEnrolled, outsideLabel, type SectionInView } from './forecastRows'
+import {
+  countsLessThanEnrolled,
+  maxCountsLessThanEnrolled,
+  outsideLabel,
+  type SectionInView,
+} from './forecastRows'
 
 const short = (name: string) => sessionName(name, undefined, 'short')
 
@@ -101,13 +106,54 @@ export function GoalCountNote({
   total: SessionForecast
   rows: readonly SessionForecast[]
 }) {
-  const { enrolled, goal_enrolled: counted } = total
+  return (
+    <CountNote
+      figures="Goal, % Goal, vs Budget and revenue"
+      set="goal"
+      counted={total.goal_enrolled}
+      enrolled={total.enrolled}
+      left={rows.filter((r) => r.enrolled > 0 && !r.participant_goal)}
+    />
+  )
+}
+
+/** The same for the total's Max and Places left. */
+export function MaxCountNote({
+  total,
+  rows,
+}: {
+  total: SessionForecast
+  rows: readonly SessionForecast[]
+}) {
+  return (
+    <CountNote
+      figures="Max and Places left"
+      set="Max"
+      counted={total.max_enrolled}
+      enrolled={total.enrolled}
+      left={rows.filter((r) => r.enrolled > 0 && r.max == null)}
+    />
+  )
+}
+
+function CountNote({
+  figures,
+  set,
+  counted,
+  enrolled,
+  left,
+}: {
+  figures: string
+  set: 'goal' | 'Max'
+  counted: number | null | undefined
+  enrolled: number
+  left: readonly SessionForecast[]
+}) {
   if (counted == null) return null
-  const left = rows.filter((r) => r.enrolled > 0 && !r.participant_goal)
   return (
     <>
-      <Term>Total</Term>&apos;s Goal, % Goal, vs Budget and revenue count only sessions whose goal
-      is set: <Figure>{formatCount(counted)}</Figure> of {formatCount(enrolled)} campers.
+      <Term>Total</Term>&apos;s {figures} count only sessions whose {set} is set:{' '}
+      <Figure>{formatCount(counted)}</Figure> of {formatCount(enrolled)} campers.
       {left.length > 0 && (
         <>
           {' '}
@@ -224,6 +270,9 @@ export function ForecastSessionNotes({
     ),
     ...(section.withTotal && section.total && countsLessThanEnrolled(section.total)
       ? [{ key: 'goal-total', text: <GoalCountNote total={section.total} rows={rows} /> }]
+      : []),
+    ...(section.withTotal && section.total && maxCountsLessThanEnrolled(section.total)
+      ? [{ key: 'max-total', text: <MaxCountNote total={section.total} rows={rows} /> }]
       : []),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, year) })),
     ...(showPrior ? unmatchedNote(section, read) : []),
