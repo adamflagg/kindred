@@ -92,7 +92,7 @@ vi.mock('../components/YearSelector', () => ({
 }))
 
 vi.mock('../components/CacheStatus', () => ({
-  default: () => null,
+  default: () => <div data-testid="loading-pill" />,
 }))
 
 vi.mock('../components/BunkRequestsUpload', () => ({
@@ -236,8 +236,15 @@ describe('the page body waits for the season', () => {
     expect(screen.getByTestId('year-selector')).toBeInTheDocument()
   })
 
+  it('leaves the floating "Loading..." pill out: it would blink with every ask', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByTestId('loading-pill')).toBeNull()
+  })
+
   it('shows the page once it is known', () => {
     renderPage()
+    expect(screen.getByTestId('loading-pill')).toBeInTheDocument()
     expect(screen.getByText('0 family weekends')).toBeInTheDocument()
   })
 })

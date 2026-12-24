@@ -251,7 +251,7 @@ export interface SyncStatusResponse {
 }
 
 /** How long after a failed season read the next one goes out. */
-const SEASON_AGAIN_MS = 3000
+const SEASON_AGAIN_MS = 2000
 
 // On 401 the hook returns null instead of a fake `{}` cast to SyncStatusResponse.
 // The previous empty-object sentinel lied to TypeScript — every field looked

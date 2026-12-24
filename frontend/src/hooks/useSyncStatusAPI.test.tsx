@@ -170,7 +170,7 @@ describe('useSyncStatusAPI', () => {
       expect(result.current.data).toBeUndefined()
       const asked = (pb.send as Mock).mock.calls.length
       expect(asked).toBeGreaterThanOrEqual(4)
-      expect(asked).toBeLessThanOrEqual(8) // a calm pace, not a flood
+      expect(asked).toBeLessThan(12) // slower than one a second
 
       ;(pb.send as Mock).mockReset().mockResolvedValue(answer)
       await pass(4000)

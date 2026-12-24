@@ -27,18 +27,19 @@ function SeasonWait() {
     return () => clearTimeout(timer)
   }, [presses])
 
-  const refusal = error && isRefusal(error) ? error : null
-  if (!refusal && !isLate) return <PageSkeleton />
+  const isRefused = Boolean(error && isRefusal(error))
+  if (!isRefused && !isLate) return <PageSkeleton />
 
   // `null` is a 401: the read is not repeated, and the page is on its way to sign in.
-  const why =
-    data === null
+  const why = isRefused
+    ? 'the server refused the request.'
+    : data === null
       ? 'you may need to sign in again.'
       : "the server isn't answering yet. This page keeps asking and fills in by itself."
   return (
     <LoadError
       label="season"
-      error={refusal ?? new Error(why)}
+      error={new Error(why)}
       onRetry={() => {
         setIsLate(false)
         setPresses((n) => n + 1)

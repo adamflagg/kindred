@@ -20,7 +20,7 @@ vi.mock('../lib/pocketbase', () => ({
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isLoading: false }) }))
 
 const answer = { _configured_year: 2027 }
-const refuse = (status: number) => Object.assign(new Error('Not for you.'), { status })
+const refuse = (status: number) => Object.assign(new Error('sync status'), { status })
 const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 
 /** What a page without a season says: a zero that is not the answer. */
@@ -97,7 +97,7 @@ describe('SeasonGate', () => {
   it('Try again asks for the season at once', async () => {
     send.mockRejectedValue(refuse(502))
     open()
-    await pass(9500) // between two asks
+    await pass(8000) // between two asks
     send.mockReset().mockResolvedValue(answer)
     fireEvent.click(tryAgain())
     await pass(0)
@@ -118,7 +118,7 @@ describe('SeasonGate', () => {
     send.mockRejectedValue(refuse(403))
     open()
     await pass(0)
-    expect(failed()).toHaveTextContent('Not for you.')
+    expect(failed()).toHaveTextContent('season data: the server refused the request.')
     expect(failed()).not.toHaveTextContent(/keeps asking/)
     await pass(60_000)
     expect(send).toHaveBeenCalledTimes(1)
@@ -128,14 +128,20 @@ describe('SeasonGate', () => {
     expect(failed()).toBeInTheDocument()
   })
 
-  it('comes good when another reader of the same cache entry failed first, with its retries off', async () => {
-    // The header's CSV indicator reads the season's cache entry through fetchQuery, which never retries.
+  it('comes good, with no error, when another reader of the same cache entry keeps failing beside it', async () => {
+    // The header's CSV indicator reads the season's cache entry through fetchQuery, which never retries, and asks again.
+    const reader = () =>
+      void client
+        .fetchQuery({ queryKey: queryKeys.syncStatus(), queryFn: () => send() })
+        .catch(() => undefined)
     awayFor(4)
-    void client
-      .fetchQuery({ queryKey: queryKeys.syncStatus(), queryFn: () => send() })
-      .catch(() => undefined)
+    reader()
     open()
-    await pass(9000)
+    for (let t = 0; t < 8; t += 0.5) {
+      if (t > 0 && t < 4) reader()
+      expect(failed()).toBeNull()
+      await pass(500)
+    }
     expect(screen.getByText('The 2027 season')).toBeInTheDocument()
   })
 })
