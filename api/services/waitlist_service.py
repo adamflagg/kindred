@@ -231,21 +231,21 @@ class WaitlistService:
 
         # --- Waitlist duration tracking ---
         # Fetch cancelled attendees so declined persons appear in duration lookup
-        cancelled_attendees = await self.repository.fetch_attendees(
-            year, status_filter=["cancelled", "withdrawn", "dismissed"]
+        cancelled_attendees = await self.repository.fetch_attendees(year, status_filter=DECLINED_STATUSES)
+
+        # Each camper's record in each session: a wait is read from the session the offer was for, never from
+        # another one the camper also holds
+        record_of = {
+            (int(att.person_id), int(getattr(get_session_from_expand(att), "cm_id", 0))): att
+            for att in waitlisted_attendees + enrolled_attendees + cancelled_attendees
+            if getattr(att, "person_id", None) is not None
+        }
+        acceptance_duration = self._compute_waitlist_duration(
+            self._filter_to_sessions(accepted_history, valid_session_ids), record_of
         )
-        cancelled_attendees = self._filter_to_sessions(cancelled_attendees, set(all_sessions.keys()))
-
-        # Build attendee lookup by person_id for date access
-        all_fetched_attendees = waitlisted_attendees + enrolled_attendees + cancelled_attendees
-        attendee_by_person: dict[int, Any] = {}
-        for att in all_fetched_attendees:
-            pid = getattr(att, "person_id", None)
-            if pid is not None:
-                attendee_by_person[int(pid)] = att
-
-        acceptance_duration = self._compute_waitlist_duration(accepted_persons, attendee_by_person)
-        decline_duration = self._compute_waitlist_duration(declined_persons, attendee_by_person)
+        decline_duration = self._compute_waitlist_duration(
+            self._filter_to_sessions(declined_history, valid_session_ids), record_of
+        )
 
         # --- Build per-session breakdown ---
         by_session: list[WaitlistSessionBreakdown] = []
@@ -255,7 +255,7 @@ class WaitlistService:
                 # Build enrolled_in list for this waitlist session
                 enrolled_in_list: list[WaitlistEnrolledSessionCount] = []
                 for enrolled_sid, enrolled_count in sorted(enrolled_in_counts.get(sid, {}).items()):
-                    enrolled_session = all_sessions.get(enrolled_sid)
+                    enrolled_session = year_sessions.get(enrolled_sid)
                     enrolled_name = (
                         getattr(enrolled_session, "name", f"Session {enrolled_sid}")
                         if enrolled_session
@@ -414,29 +414,38 @@ class WaitlistService:
     @classmethod
     def _compute_waitlist_duration(
         cls,
-        person_ids: set[int],
-        attendee_by_person: dict[int, Any],
+        offers: list[Any],
+        record_of: dict[tuple[int, int], Any],
     ) -> dict[str, float | None]:
-        """Compute avg/median days between effective_date and enrollment_date for a set of persons.
+        """Compute avg/median days waited, from applying to the offer's answer.
+
+        ``offers`` are the status changes off the waitlist, ``record_of`` a camper's record by (person, session). The
+        wait ends on the record's enrollment_date, the day of its current status, or on the day the change was seen
+        when the status has moved on since. A camper with several offers counts once, by the first answered.
 
         Returns dict with 'avg' and 'median' keys, both None if no valid records found.
         """
-        days_list: list[int] = []
+        waits: dict[int, tuple[date, int]] = {}
 
-        for pid in person_ids:
-            att = attendee_by_person.get(pid)
+        for offer in offers:
+            pid = int(getattr(offer, "person_id", 0))
+            att = record_of.get((pid, int(getattr(get_session_from_expand(offer), "cm_id", 0))))
             if att is None:
                 continue
 
-            eff_date = cls._plain_day(getattr(att, "effective_date", None))
-            enr_date = pacific_day(getattr(att, "enrollment_date", None))
-            if not eff_date or not enr_date:
+            unchanged = getattr(att, "status", None) == getattr(offer, "new_status", None)
+            applied = cls._plain_day(getattr(att, "effective_date", None))
+            answered = pacific_day(
+                getattr(att, "enrollment_date", None) if unchanged else getattr(offer, "detected_at", None)
+            )
+            if not applied or not answered:
                 continue
 
-            days = (enr_date - eff_date).days
+            days = (answered - applied).days
             if days >= 0:
-                days_list.append(days)
+                waits[pid] = min((answered, days), waits.get(pid, (answered, days)))
 
+        days_list = [days for _answered, days in waits.values()]
         if not days_list:
             return {"avg": None, "median": None}
 

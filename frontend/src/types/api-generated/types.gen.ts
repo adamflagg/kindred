@@ -26726,6 +26726,12 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      * Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
      */
     all_parts?: boolean
+    /**
+     * Returned Only
+     *
+     * Retention's Returning Campers by Gender: only the campers who returned to compare_year, which it needs. False: the whole group, with is_returning saying who did
+     */
+    returned_only?: boolean
   }
   url: '/api/metrics/drilldown'
 }

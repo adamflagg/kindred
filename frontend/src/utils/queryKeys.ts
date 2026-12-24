@@ -339,7 +339,8 @@ export const queryKeys = {
     compareYear?: number,
     duration?: string,
     includeTeenPipeline?: boolean,
-    allParts?: boolean
+    allParts?: boolean,
+    returnedOnly?: boolean
   ) =>
     [
       'metrics',
@@ -353,6 +354,7 @@ export const queryKeys = {
       compareYear,
       duration,
       allParts,
+      returnedOnly,
       includeTeenPipeline,
     ] as const,
 

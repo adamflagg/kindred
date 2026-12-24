@@ -611,6 +611,11 @@ async def get_drilldown_attendees(
             "once. False: the picked session alone. Needs session_cm_id"
         ),
     ),
+    returned_only: bool = Query(
+        False,
+        description="Retention's Returning Campers by Gender: only the campers who returned to compare_year, which it "
+        "needs. False: the whole group, with is_returning saying who did",
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> list[DrilldownAttendee]:
     """Get attendee list for a specific breakdown value.
@@ -639,6 +644,7 @@ async def get_drilldown_attendees(
             duration=duration,
             include_teen_pipeline=include_teen_pipeline,
             all_parts=all_parts,
+            returned_only=returned_only,
         ),
     )
 
