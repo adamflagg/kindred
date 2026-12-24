@@ -90,7 +90,7 @@ const TOOLBAR_SEARCHES: Record<ToolbarSearchVariant, SearchLook> = {
     input:
       'border-border focus:border-forest-400 focus:ring-forest-400 dark:focus:border-forest-500 dark:focus:ring-forest-500 w-full rounded-lg border bg-white py-2 pr-4 pl-10 text-sm placeholder:text-stone-400 focus:ring-1 focus:outline-none dark:bg-stone-900/30 dark:placeholder:text-stone-500',
   },
-  // the kit restates lodgingStyles' FIELD_INLINE resolved, with the call site's own width and padding
+  // the lodging forms' field as it was before KIT_FIELD (#3799), with the call site's own width and padding
   aliases: {
     wrap: 'relative w-full max-w-xs',
     icon: 'text-muted-foreground absolute top-2 left-2.5 h-4 w-4',
