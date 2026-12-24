@@ -233,6 +233,9 @@ const UNITS = [
 /** One party in cedar-1, so a mark has an occupant to open. */
 const PLACED = party({ display_name: 'Johnson', unit_code: 'cedar-1', unit_name: 'Cedar 1' })
 
+/** The drawn `?` on the one mark on screen, or null. */
+const unknownGlyph = () => within(screen.getByTestId('map-mark')).queryByTestId('map-mark-unknown')
+
 describe('LodgingMap', () => {
   it('draws a mark for every positioned room', () => {
     render(<LodgingMap parties={[]} units={UNITS} year={2026} />)
@@ -716,12 +719,38 @@ describe('LodgingMap', () => {
 
   it('marks an unmeasured room with a ?, so it is findable without clicking', () => {
     render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
-    expect(screen.getByTestId('map-mark')).toHaveTextContent('?')
+    expect(unknownGlyph()).toBeInTheDocument()
+  })
+
+  it('draws the ? of an empty room in its area colour, not white on white', () => {
+    render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
+    const face = screen.getByTestId('map-mark').querySelector('span')
+    expect(face?.style.backgroundColor).toBe('white')
+    expect(face?.style.color).not.toBe('')
+    expect(face?.style.color).toBe(face?.style.borderColor)
+  })
+
+  it('keeps the ? white on an occupied room, where the area colour fills the pin', () => {
+    render(<LodgingMap parties={[PLACED]} units={[unit({ sleeps: null })]} year={2026} />)
+    const face = screen.getByTestId('map-mark').querySelector('span')
+    expect(unknownGlyph()).toBeInTheDocument()
+    expect(face?.style.backgroundColor).toBe(face?.style.borderColor)
+    expect(face?.style.color).toBe('white')
+  })
+
+  it('draws the ? as a shape filling the face, so no font can push it off centre', () => {
+    // A letter sits where its font's metrics put it, nearly 2px low in a
+    // 12px face. A shape in a square box is centred by the box.
+    render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
+    const glyph = unknownGlyph()
+    expect(glyph?.tagName).toBe('svg')
+    expect(glyph).toHaveAttribute('viewBox', '0 0 12 12')
+    expect(screen.getByTestId('map-mark')).toHaveTextContent(/^$/)
   })
 
   it('does not put a ? on a room whose capacity is known', () => {
     render(<LodgingMap parties={[]} units={[unit({ sleeps: 4 })]} year={2026} />)
-    expect(screen.getByTestId('map-mark')).not.toHaveTextContent('?')
+    expect(unknownGlyph()).not.toBeInTheDocument()
   })
 
   it('fits the map when the bare canvas is double-clicked', () => {
@@ -1324,14 +1353,14 @@ describe('LodgingMap — a combined house and its capacity', () => {
     render(<LodgingMap parties={[]} units={house(4)} year={2026} />)
     const mark = screen.getByTestId('map-mark')
     expect(mark.title).toBe('Oak House')
-    expect(mark).not.toHaveTextContent('?')
+    expect(unknownGlyph()).not.toBeInTheDocument()
   })
 
   it.each([null, 0])('still says capacity unknown when its rooms record %s', (sleeps) => {
     render(<LodgingMap parties={[]} units={house(sleeps)} year={2026} />)
     const mark = screen.getByTestId('map-mark')
     expect(mark.title).toBe('Oak House · capacity unknown')
-    expect(mark).toHaveTextContent('?')
+    expect(unknownGlyph()).toBeInTheDocument()
   })
 })
 
