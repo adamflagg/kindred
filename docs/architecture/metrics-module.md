@@ -21,6 +21,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 | `registration_service.py` | `/registration` | Single-year enrollment by gender, grade, session, demographics |
 | `velocity_service.py` | `/velocity` | Week-over-week enrollment curves with prior year overlay |
 | `forecast_service.py` | `/forecast`, `/forecast/week-options` | Budget goals, revenue projections, by session and by program length |
+| `forecast_programs.py`, `family_camp_people.py` | `/forecast/programs` | Forecast's weekend and Bay Area programs, apart from every summer number |
 | `day1_service.py` | `/registration/day1` | Enrollments signed up for in the first 24 hours of each registration tier (opening day to 9am the next morning) |
 | `cancellation_service.py` | `/cancellations` | Prior status + re-enrollment analysis |
 | `waitlist_service.py` | `/waitlist` | Four-category waitlist analysis |
@@ -64,6 +65,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 | Waitlist/Cancellations | `attendee_status_history` + `attendees` |
 | Trends (yearly Cancelled, Cancel %) | `attendees` final status `cancelled`, the same count as Overview (decision 10, #3207); never status history, which starts in 2026 |
 | Forecast | `attendees` + `financial_transactions` (the day a camper was enrolled) + `bunk_plans` + `config` (budget goals, session fees) |
+| Forecast's weekend and Bay Area programs | `attendees` + `financial_transactions` (the day enrolled, and who was billed an infant's fee) + `persons` + `person_custom_values` (the adults a family says are coming) + `family_camp_adults` + `camp_sessions` (prices) + `config` (goals) |
 
 ## Metrics-Specific Patterns
 
@@ -156,6 +158,11 @@ the season, prior seasons are compared at their final. Two questions, one place 
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
   one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows
   its sessions' own comparisons. Not shown with a session picked. A past week reads every table on that day; goals and beds stay today's plan.
+- **Forecast's weekend and Bay Area programs** (`forecast_programs.py`, #3696): a row is a session lineage, a weekend with
+  its Adult Reg, or every Hebrew class. Last year is as many days after the program's own opening (`_opening`), and its
+  final once this year's has started; each row says its own `prior_as_of_date`. Earlier programs no row continues are in
+  `not_offered` and in the total. Goals are the `budget` config's `session_<id>` rows, and `type_hebrew`. `all_programs`
+  adds the cached `/forecast` total for all of summer to the two sections.
 - **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
   of them has none, the session has none and says which is missing, never a partial total.
 - **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day record by

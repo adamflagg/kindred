@@ -387,6 +387,41 @@ class TestLastYear:
         assert (page.as_of_date, weekend.prior_as_of_date) == ("2026-11-18", "2025-12-05")
         assert (weekend.enrolled, weekend.prior_year_count) == (1, 1)
 
+    async def test_once_a_program_has_started_it_is_beside_last_years_final(self) -> None:
+        """Each on its own start, as summer is once its last session starts: on Oct 15 the autumn weekend has begun and
+        December's retreat has not."""
+        page = await Seasons(
+            {
+                2027: [app(1, WEEKEND, "2026-11-03"), app(1, RETREAT, "2027-08-02")],
+                2026: [
+                    app(1, WEEKEND, "2025-11-12"),
+                    app(2, WEEKEND, "2025-11-12", "2026-11-30"),
+                    app(3, WEEKEND, "2025-11-12", "2026-11-30", status=CANCELLED),
+                    app(1, RETREAT, "2026-08-02"),
+                    app(2, RETREAT, "2026-11-30"),
+                ],
+            }
+        ).programs(today=date(2027, 10, 15))
+
+        weekend, retreat = (row(page.weekend, name) for name in ("Autumn Adult Weekend", "Teen Winter Retreat"))
+        assert (weekend.prior_year_count, weekend.prior_as_of_date) == (2, None)
+        assert (retreat.prior_year_count, retreat.prior_as_of_date) == (1, "2026-10-15")
+
+    async def test_week_0_reads_the_week_before_registration_in_both_years(self) -> None:
+        page = await Seasons(
+            {
+                2027: [app(1, WEEKEND, "2026-10-20"), app(2, WEEKEND, "2026-10-30")],
+                2026: [app(1, WEEKEND, "2025-10-20"), app(2, WEEKEND, "2025-11-05"), app(3, WEEKEND, "2025-11-11")],
+            }
+        ).programs(day_offset=-1)
+
+        weekend = row(page.weekend, "Autumn Adult Weekend")
+        assert (weekend.enrolled, weekend.prior_year_count, weekend.prior_as_of_date) == (1, 2, "2025-11-11")
+
+    async def test_a_past_day_with_no_registration_date_is_refused_as_on_the_summer_forecast(self) -> None:
+        with pytest.raises(ValueError, match="2027"):
+            await Seasons({}, openings={}).programs(day_offset=7)
+
     async def test_what_is_not_offered_this_year_is_named_and_in_the_total(self) -> None:
         page = await Seasons(
             {
@@ -469,6 +504,16 @@ class TestGoalsAndRevenue:
         page = await seasons.programs()
 
         assert [r.actual_revenue for r in page.weekend.rows[:2]] == [None, 500]
+
+    async def test_classes_at_two_prices_are_each_priced_at_their_own(self) -> None:
+        """And one with no price entered leaves the revenue blank only once someone is in it."""
+        apps = [app(1, HEBREW_1, "2026-11-03"), app(2, HEBREW_1, "2026-11-03"), app(3, HEBREW_2, "2026-11-03")]
+        both = await Seasons({2027: apps}, prices={HEBREW_1: 400, HEBREW_2: 300}).programs()
+        one = await Seasons({2027: apps[:2]}, prices={HEBREW_1: 400}).programs()
+        unpriced = await Seasons({2027: apps}, prices={HEBREW_1: 400}).programs()
+
+        found = [row(page.bay_area, "Hebrew") for page in (both, one, unpriced)]
+        assert [(hebrew.price, hebrew.actual_revenue) for hebrew in found] == [(None, 1100), (400, 800), (400, None)]
 
     async def test_with_no_goal_yet_a_priced_program_still_shows_what_it_has_brought_in(self) -> None:
         """How these programs start: the page has no goal for them until staff type one."""

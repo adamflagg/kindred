@@ -89,6 +89,10 @@ def _pct(part: float | None, whole: float | None) -> float | None:
     return round(part / whole * 100, 1) if part is not None and whole else None
 
 
+def _times(people: int, price: float | None) -> float | None:
+    return None if price is None else people * price
+
+
 def _less(a: Any, b: Any) -> Any:
     return None if a is None or b is None else a - b
 
@@ -498,7 +502,6 @@ class ForecastProgramsService:
             goal_key=program.goal_key,
             participant_goal=goal,
         )
-        actual: float | None
         if program.kind in _FAMILY_CAMP:
             people = season.weekend(program, read.now)
             row.enrolled, row.children, row.adults = people.total, people.children, people.adults
@@ -507,23 +510,17 @@ class ForecastProgramsService:
             standard, infant = (rate.standard, rate.infant) if rate else (None, None)
             row.price = float(standard) if standard is not None else None
             row.infant_price = float(infant) if infant is not None else None
-            at_infant_price = _whole([people.infants * row.infant_price]) if row.infant_price is not None else None
-            if not people.infants:
-                at_infant_price = 0
-            actual = (
-                None
-                if row.price is None or at_infant_price is None
-                else (people.total - people.infants) * row.price + at_infant_price
-            )
+            infants = 0 if not people.infants else _times(people.infants, row.infant_price)
+            actual = _whole([_times(people.total - people.infants, row.price), infants])
         else:
             row.enrolled = season.count(program, read.now)
             row.enrolled_boys, row.enrolled_girls = season.genders(program, read.now)
             row.price = _shared(prices, program.sessions)
             counted = [(len(season.held(group, read.now)), _shared(prices, group)) for group in program.groups]
             priced = [(n, price) for n, price in counted if n or price is not None]
-            actual = _whole(None if price is None else n * price for n, price in priced)
+            actual = _whole(_times(n, price) for n, price in priced)
         row.actual_revenue = actual
-        row.budget_revenue = None if goal is None or row.price is None else goal * row.price
+        row.budget_revenue = None if goal is None else _times(goal, row.price)
         return _derived(row, row.enrolled, row.actual_revenue)
 
     # -- the comparison ----------------------------------------------------------------------------------------------
