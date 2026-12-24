@@ -257,7 +257,7 @@ export function GrantLinesGroup({
   canWork: boolean
   /** The page's search box: the grant lines answer it too. */
   query?: string
-  /** The page's one opened row and its ↑/↓ (ToPlaceTable owns the keys); without it the table keeps its own. */
+  /** The page's one opened row and its ↑/↓ (ToPlaceTable owns the keys); without it a click opens a row, with no keys. */
   walk?: GrantWalk | undefined
   onDone: (words: string) => void
 }) {

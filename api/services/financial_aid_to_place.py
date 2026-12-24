@@ -650,7 +650,8 @@ _PERSON_FIELDS: Final = frozenset({"gender_identity", "pronouns"})  # camper equ
 _NOT_PRICING: Final = frozenset({"accept", "unaccept"})  # Accepted is recorded, never priced (pricing.py)
 # A correction row written before the owner removed the Include override: no reader reads it, so it refuses nothing.
 _LEGACY_INCLUDE_OVERRIDE: Final = "include_override"
-_NOT_MOVING: Final = frozenset({"note", "source"})  # an override's words and who entered it: they move no grant
+# A placement's or a commitment's words, and who entered a placement: they move no grant.
+_NOT_MOVING: Final = frozenset({"note", "source"})
 _TEXT: Final[Mapping[ChangedCode, str]] = {
     "rules": "the pricing rules changed",
     "rules_history": "the dashboard can't replay the pricing rules' history to that day",
@@ -738,9 +739,14 @@ def _names_grant(
     def named(field: str) -> set[int]:
         return _named(before, field) | _named(after, field) | _named(today, field)
 
+    if (
+        log.entity in ("aid_attribution_overrides", "aid_grants")
+        and before
+        and after
+        and {*before, *after} <= _NOT_MOVING
+    ):
+        return False
     if log.entity == "aid_attribution_overrides":
-        if before and after and {*before, *after} <= _NOT_MOVING:
-            return False
         txns = named("transaction_cm_id")
         moved = named("attributed_person_cm_id") | named("person_cm_id")
         was, now = ((record or {}).get("source_key_override") or "" for record in (before, after))

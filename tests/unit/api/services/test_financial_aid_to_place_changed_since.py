@@ -389,6 +389,18 @@ async def test_a_note_on_a_grants_placement_does_not_refuse() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_note_on_a_commitment_does_not_refuse() -> None:
+    """The same for a commitment's note; its amount does move the price."""
+    fields: dict[str, Any] = {"household_cm_id": 1000001, "person_cm_id": 1000011, "amount": 300.0, "note": ""}
+    noted = {**fields, "note": "Called the family"}
+    tables = _tables(_logged("aid_grants", "grt000000000001", "update", fields, noted), noted)
+    assert await _reasons_from(tables) == []
+    raised = {**fields, "amount": 400.0}
+    tables = _tables(_logged("aid_grants", "grt000000000001", "update", fields, raised), raised)
+    assert await _reasons_from(tables) == ["grant"]
+
+
+@pytest.mark.asyncio
 async def test_a_grant_split_onto_the_camper_refuses() -> None:
     season = await _season()
     split = SinceLog(

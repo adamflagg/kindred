@@ -231,7 +231,8 @@ export interface DataTableProps<Row> {
   /**
    * Row keys of a second table under this one: ↑/↓ go on into them past this table's last row, as one
    * list. Hold the one highlight on the page and pass it to both tables (`highlighted`, `onHighlight`);
-   * the second reports its rows through `onRowOrderChange` and sets no `arrowKeys`. Memoised or state.
+   * the second reports its rows through `onRowOrderChange` and sets no `arrowKeys`. A key must name one
+   * row across both tables: prefix the second's if both use the same kind of id. Memoised or state.
    */
   readonly arrowKeysAfter?: readonly string[] | undefined
   /** The keys of the rows on screen, in screen order, fired when they change and as [] when the table goes. Stable. */
