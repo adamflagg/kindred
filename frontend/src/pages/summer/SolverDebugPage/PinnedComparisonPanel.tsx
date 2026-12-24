@@ -7,12 +7,16 @@ import { copyText } from '../../../utils/copyText'
 
 import { buildComparisonSummary, type DeltaDirection } from './buildComparisonSummary'
 import { COMPARABLE_METRICS, formatMetric, getMetric, type MetricGroup } from './metricRegistry'
+import { PIN_DOT } from './pinDots'
 import { pickStat } from './pickStat'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
-import { KIT_BTN2 } from '../../../kit/tokens'
+import { KIT_BTN2, KIT_CARD_HEADING } from '../../../kit/tokens'
 
-const LOOK = TABLE_LOOK.solverPinned
+const LOOK = TABLE_LOOK.grid
+
+/** A row worth a second look; its cells are opaque, so the tint goes on them. */
+const HIGHLIGHT_ROW = '[&>td]:bg-yellow-50 dark:[&>td]:bg-yellow-950'
 
 interface Props {
   runA: SolverRun | null
@@ -21,11 +25,11 @@ interface Props {
 }
 
 const DIRECTION_CLASS: Record<DeltaDirection, string> = {
-  improved: 'text-green-700 font-semibold',
-  regressed: 'text-red-700 font-semibold',
-  context: 'text-gray-500 font-semibold',
-  unchanged: 'text-gray-500',
-  missing: 'text-gray-400',
+  improved: 'text-forest-700 dark:text-forest-300 font-semibold',
+  regressed: 'text-red-700 dark:text-red-400 font-semibold',
+  context: 'text-muted-foreground font-semibold',
+  unchanged: 'text-muted-foreground',
+  missing: 'text-muted-foreground',
 }
 
 function shouldHighlight(
@@ -94,9 +98,9 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
   }
 
   return (
-    <div className="shadow-lodge border-forest-200 rounded-xl border-2 bg-white">
-      <div className="sticky top-0 z-10 flex items-center gap-3 rounded-t-xl border-b border-gray-100 bg-white/95 px-5 py-3 backdrop-blur">
-        <span className="text-forest-700 text-sm font-semibold">📌 Comparing 2 pinned runs</span>
+    <div className={LOOK.frame}>
+      <div className="flex items-center gap-3 px-3 py-2">
+        <span className={KIT_CARD_HEADING}>📌 Comparing 2 pinned runs</span>
         {drift ? (
           <Chip shape="r-2x0.5-xs+border" tone="amber-50.amber-700.b-amber-200.nodark">
             ⚠ attendee count differs ({aCount} vs {bCount}) — comparisons may not be
@@ -111,28 +115,28 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
           </button>
         </div>
       </div>
-      <table className={LOOK.table} style={{ fontVariantNumeric: 'tabular-nums' }}>
-        <thead className={LOOK.thead}>
+      <table className={LOOK.table}>
+        <thead className="[&_th]:border-t">
           <tr>
             <th className={LOOK.th}>Metric</th>
             <th className={LOOK.thNum}>
-              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-600" />
+              <span className={`mr-1 inline-block h-2 w-2 rounded-full ${PIN_DOT.A}`} />
               Run A · {runA.details?.git_sha?.slice(0, 7) ?? '—'}
             </th>
             <th className={LOOK.thNum}>
-              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-orange-700" />
+              <span className={`mr-1 inline-block h-2 w-2 rounded-full ${PIN_DOT.B}`} />
               Run B · {runB.details?.git_sha?.slice(0, 7) ?? '—'}
             </th>
-            <th className={LOOK.thEnd}>Δ</th>
+            <th className={LOOK.thNum}>Δ</th>
           </tr>
         </thead>
-        <tbody className={LOOK.tbody}>
+        <tbody>
           {GROUP_ORDER.map((group) => {
             const keys = byGroup[group]
             if (keys.length === 0) return null
             return (
               <React.Fragment key={group}>
-                <tr className={LOOK.groupRow}>
+                <tr>
                   <td colSpan={4} className={LOOK.groupCell}>
                     {GROUP_LABELS[group]}
                   </td>
@@ -143,12 +147,12 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
                   const va = pickStat(runA.stats, key)
                   const vb = pickStat(runB.stats, key)
                   const isChild = meta.parent != null
-                  const rowBg = shouldHighlight(meta, runA, runB) ? 'bg-yellow-50' : ''
+                  const rowBg = shouldHighlight(meta, runA, runB) ? HIGHLIGHT_ROW : ''
                   const directionClass = delta
                     ? DIRECTION_CLASS[delta.direction]
                     : DIRECTION_CLASS['missing']
                   return (
-                    <tr key={key} className={`${LOOK.row} ${rowBg}`}>
+                    <tr key={key} className={rowBg}>
                       <td
                         className={`${LOOK.td} ${isChild ? 'pl-10' : ''} ${meta.description ? 'cursor-help' : ''}`}
                         title={meta.description || undefined}
@@ -157,7 +161,7 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
                       </td>
                       <td className={LOOK.tdNum}>{formatMetric(key, va)}</td>
                       <td className={LOOK.tdNum}>{formatMetric(key, vb)}</td>
-                      <td className={`${LOOK.tdEnd} ${directionClass}`}>
+                      <td className={`${LOOK.tdNum} ${directionClass}`}>
                         {delta?.delta_formatted ?? '—'}
                       </td>
                     </tr>
@@ -200,7 +204,7 @@ function CopyComparisonJsonButton({ runA, runB }: { runA: SolverRun; runB: Solve
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5 text-green-600" />
+          <Check className="text-forest-700 dark:text-forest-300 h-3.5 w-3.5" />
           Copied!
         </>
       ) : (

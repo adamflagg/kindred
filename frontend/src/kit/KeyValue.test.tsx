@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { KIT_PANEL_HEAD } from './tokens'
 import { KeyValueBlock, KeyValueGroup, KeyValueList, KeyValueRow } from './KeyValue'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
@@ -102,10 +103,7 @@ describe('KeyValue', () => {
     const root = container.firstElementChild!
     expectClasses(root, 'space-y-2')
     expect(root.children[0]!.tagName).toBe('P')
-    expectClasses(
-      root.children[0]!,
-      'text-muted-foreground text-[10px] font-semibold tracking-widest uppercase'
-    )
+    expectClasses(root.children[0]!, KIT_PANEL_HEAD)
     expect(root.children[0]!.textContent).toBe('Input')
     expectClasses(root.children[1]!, 'space-y-1')
   })

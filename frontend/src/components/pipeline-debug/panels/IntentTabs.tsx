@@ -23,7 +23,7 @@ export function IntentTabs<T extends { target_name: string; tab_label?: string }
   return (
     <div>
       <p className="text-muted-foreground text-xs font-medium">Requests in this text</p>
-      <div className={PAGE_TAB_BAR['rule-row']}>
+      <div className={PAGE_TAB_BAR['sub-well']}>
         {items.map((item, idx) => {
           // A trace can record no name; the panels say "unnamed", and the number tells two such tabs apart.
           const name = item.tab_label ?? item.target_name
@@ -31,7 +31,7 @@ export function IntentTabs<T extends { target_name: string; tab_label?: string }
           return (
             <PageTab
               key={idx}
-              look="pill"
+              look="sub"
               active={activeTab === idx}
               onClick={() => onTabChange(idx)}
               role="tab"

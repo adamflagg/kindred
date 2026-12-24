@@ -1,3 +1,4 @@
+import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import type { DedupSaveTrace, DispositionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
 import { Badge } from './DataRow'
@@ -22,8 +23,8 @@ export function DedupDetail({
 
   return (
     <div className="space-y-5">
-      <div className="border-border border-b pb-4">
-        <h3 className="text-foreground text-base font-semibold">Dedup + Save</h3>
+      <div className="border-border border-b pb-3">
+        <h3 className={KIT_CARD_HEADING}>Dedup + Save</h3>
         <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
           Removes duplicate requests, checks self-references, saves final bunk requests
         </p>

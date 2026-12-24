@@ -17,6 +17,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest'
 import { PipelineBatchList } from './PipelineBatchList'
 import type { PipelineSummaryItem, PipelineSummaryFilters } from './types'
+import { chooseAid } from '../../test/aidPicker'
+import { formatSourceField } from '../../utils/formatSourceField'
 
 // jsdom returns 0 for getBoundingClientRect / offsetHeight / clientHeight,
 // which starves @tanstack/react-virtual's viewport size and leaves it
@@ -183,10 +185,10 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const bunkWithBadges = screen.getAllByText('Bunk Request Form')
-      // 2 table badges + 1 dropdown option = 3 matches
-      expect(bunkWithBadges.length).toBe(3)
-      // 'Do NOT Share Bunk With' appears as 1 badge + 1 dropdown option
-      expect(screen.getAllByText('Do NOT Share Bunk With').length).toBe(2)
+      // 2 table badges; the closed Source picker draws no options
+      expect(bunkWithBadges.length).toBe(2)
+      // 'Do NOT Share Bunk With' appears as 1 badge
+      expect(screen.getAllByText('Do NOT Share Bunk With').length).toBe(1)
     })
 
     it('shows resolution method', () => {
@@ -303,11 +305,9 @@ describe('PipelineBatchList', () => {
     })
 
     it('calls onFiltersChange when status filter changes', async () => {
-      const user = userEvent.setup()
       render(<PipelineBatchList {...defaultProps} />)
 
-      const statusFilter = screen.getByLabelText(/status/i)
-      await user.selectOptions(statusFilter, 'RESOLVED')
+      await chooseAid('Status', 'Resolved')
 
       expect(defaultProps.onFiltersChange).toHaveBeenCalledWith(
         expect.objectContaining({ final_status: 'RESOLVED' })
@@ -315,11 +315,9 @@ describe('PipelineBatchList', () => {
     })
 
     it('calls onFiltersChange when source field filter changes', async () => {
-      const user = userEvent.setup()
       render(<PipelineBatchList {...defaultProps} />)
 
-      const sourceFilter = screen.getByLabelText(/source/i)
-      await user.selectOptions(sourceFilter, 'bunk_request_form')
+      await chooseAid('Source', formatSourceField('bunk_request_form'))
 
       expect(defaultProps.onFiltersChange).toHaveBeenCalledWith(
         expect.objectContaining({ source_field: 'bunk_request_form' })

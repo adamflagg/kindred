@@ -318,7 +318,7 @@ describe('Conditional highlighting (PR1)', () => {
       <PinnedComparisonPanel runA={runA} runB={runB} onClear={() => {}} />
     )
     const row = within(container).getByText('bool_or constraints').closest('tr')
-    expect(row).toHaveClass('bg-yellow-50')
+    expect(row).toHaveClass('[&>td]:bg-yellow-50')
   })
 
   it('does NOT highlight num_bool_or when pinned runs match', () => {
@@ -332,7 +332,7 @@ describe('Conditional highlighting (PR1)', () => {
       <PinnedComparisonPanel runA={runA} runB={runB} onClear={() => {}} />
     )
     const row = within(container).getByText('bool_or constraints').closest('tr')
-    expect(row).not.toHaveClass('bg-yellow-50')
+    expect(row).not.toHaveClass('[&>td]:bg-yellow-50')
   })
 
   it('highlights unsatisfied_no_possible when it diverges from affected_campers', () => {
@@ -350,7 +350,7 @@ describe('Conditional highlighting (PR1)', () => {
       <PinnedComparisonPanel runA={runA} runB={runB} onClear={() => {}} />
     )
     const row = within(container).getByText('No-possible').closest('tr')
-    expect(row).toHaveClass('bg-yellow-50')
+    expect(row).toHaveClass('[&>td]:bg-yellow-50')
   })
 
   it('shows objective_value as higher-better when config_snapshots match', () => {
@@ -367,7 +367,7 @@ describe('Conditional highlighting (PR1)', () => {
     )
     const row = within(container).getByText('Objective').closest('tr')
     const deltaCell = row?.querySelector('td:last-child')
-    expect(deltaCell).toHaveClass('text-green-700')
+    expect(deltaCell).toHaveClass('text-forest-700')
   })
 
   it('shows objective_value as context (gray) when config_snapshots differ', () => {
@@ -384,6 +384,6 @@ describe('Conditional highlighting (PR1)', () => {
     )
     const row = within(container).getByText('Objective').closest('tr')
     const deltaCell = row?.querySelector('td:last-child')
-    expect(deltaCell).toHaveClass('text-gray-500')
+    expect(deltaCell).toHaveClass('text-muted-foreground')
   })
 })

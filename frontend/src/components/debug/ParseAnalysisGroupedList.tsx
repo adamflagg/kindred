@@ -3,7 +3,7 @@
  *
  * Shows campers as clickable rows. Clicking selects a camper to show
  * all their fields in the right panel. No accordion - just selection.
- * Sierra Lodge aesthetic with warm, nature-inspired styling.
+ * One white card of ruled rows; the picked one wears the green tint.
  */
 
 import { useMemo } from 'react'
@@ -97,8 +97,8 @@ export function ParseAnalysisGroupedList({
   }
 
   return (
-    <Card tint="parchment" pad="2">
-      <div className="custom-scrollbar max-h-[700px] space-y-2 overflow-y-auto pr-1">
+    <Card surface="kit" className="overflow-hidden">
+      <div className="custom-scrollbar max-h-[700px] overflow-y-auto">
         {filteredItems.map((camper) => {
           const isSelected = selectedCamperCmId === camper.requester_cm_id
           const isReparsing = reparsingCmIds.has(camper.requester_cm_id)
@@ -108,14 +108,10 @@ export function ParseAnalysisGroupedList({
           return (
             <div
               key={camper.requester_cm_id}
-              className={`rounded-xl border-2 transition-all duration-200 ${
-                isSelected
-                  ? 'dark:bg-bark-800 border-forest-300 dark:border-forest-600 ring-forest-500/20 bg-white shadow-sm ring-2'
-                  : 'dark:bg-bark-800 hover:border-bark-200 dark:hover:border-bark-600 border-transparent bg-white'
-              } `}
+              className={`border-border border-b last:border-b-0 ${isSelected ? 'bg-forest-50 dark:bg-forest-900/40' : 'hover:bg-muted/60'}`}
             >
               {/* Camper row: name + refresh button on top, badges below */}
-              <div className="p-3">
+              <div className="px-3 py-2">
                 {/* Top row: name and action buttons. Selection lives on a real
                     <button> around the name (kindred#2063 pattern) rather than
                     a click handler on the card `<div>` — the Clear/Reparse
@@ -154,7 +150,7 @@ export function ParseAnalysisGroupedList({
                 </div>
 
                 {/* Bottom row: field badges */}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {camper.fields.map((field) => (
                     <FieldBadge key={field.original_request_id} field={field} />
                   ))}

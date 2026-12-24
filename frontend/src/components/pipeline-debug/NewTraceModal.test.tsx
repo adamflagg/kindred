@@ -14,6 +14,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider, QueryClient } from '@tanstack/react-query'
 import { NewTraceModal } from './NewTraceModal'
+import { aidPicked } from '../../test/aidPicker'
 
 // Mock the hooks
 vi.mock('../../hooks/useSearchPersons', () => ({
@@ -85,8 +86,7 @@ describe('NewTraceModal', () => {
 
   it('renders session dropdown in run controls', () => {
     renderModal()
-    expect(screen.getByLabelText(/session/i)).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /all sessions/i })).toBeInTheDocument()
+    expect(aidPicked('Session')).toMatch(/all sessions/i)
   })
 
   it('renders browse tab with filter dropdowns when selected', async () => {

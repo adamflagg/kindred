@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { SolverFiltersBar } from './SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from './solverColumns'
+import { aidOptions, chooseAid } from '../../../test/aidPicker'
 
 const fakeSessions = [
   { cm_id: 1000001, name: 'Session 1', year: 2026 },
@@ -58,7 +59,7 @@ describe('SolverFiltersBar', () => {
     expect(onExport).toHaveBeenCalledTimes(1)
   })
 
-  it('renders session options dynamically from the sessions prop', () => {
+  it('renders session options dynamically from the sessions prop', async () => {
     render(
       <SolverFiltersBar
         filters={{}}
@@ -69,13 +70,14 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>(/filter by session/i)
-    const values = Array.from(select.options).map((o) => o.value)
-    // The first option is the empty "All sessions" sentinel; the rest must be real cm_ids.
-    expect(values).toEqual(['', '1000001', '1000002'])
+    expect(await aidOptions('Filter by session')).toEqual([
+      'All sessions',
+      'Session 1 — 2026',
+      'Session 2 — 2026',
+    ])
   })
 
-  it('emits real cm_id when a session is selected', () => {
+  it('emits real cm_id when a session is selected', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -87,13 +89,11 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by session/i), {
-      target: { value: '1000002' },
-    })
+    await chooseAid('Filter by session', 'Session 2 — 2026')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 1000002 }))
   })
 
-  it('emits sourceKind when source dropdown changes', () => {
+  it('emits sourceKind when source dropdown changes', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -105,13 +105,11 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by source/i), {
-      target: { value: 'production' },
-    })
+    await chooseAid('Filter by source', 'CM only')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sourceKind: 'production' }))
   })
 
-  it('drops sourceKind when source dropdown reset to All', () => {
+  it('drops sourceKind when source dropdown reset to All', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -123,13 +121,13 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by source/i), { target: { value: '' } })
+    await chooseAid('Filter by source', 'All sources')
     const arg = onChange.mock.calls[0]?.[0]
     expect(arg).toBeDefined()
     expect(arg.sourceKind).toBeUndefined()
   })
 
-  it('renders sweep options derived from availableSweeps', () => {
+  it('renders sweep options derived from availableSweeps', async () => {
     render(
       <SolverFiltersBar
         filters={{}}
@@ -144,13 +142,15 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    const select = screen.getByLabelText<HTMLSelectElement>(/filter by sweep/i)
-    const values = Array.from(select.options).map((o) => o.value)
-    // '' = All, '__manual__' = Manual runs only, then real sweep ids.
-    expect(values).toEqual(['', '__manual__', 'sw_abc1234', 'sw_def5678'])
+    expect(await aidOptions('Filter by sweep')).toEqual([
+      'All sweeps',
+      'Manual runs only',
+      'post-cleanup (4)',
+      'baseline (4)',
+    ])
   })
 
-  it('emits sweepId when sweep dropdown changes to a specific sweep', () => {
+  it('emits sweepId when sweep dropdown changes to a specific sweep', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -163,13 +163,11 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by sweep/i), {
-      target: { value: 'sw_abc1234' },
-    })
+    await chooseAid('Filter by sweep', 'post-cleanup (4)')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sweepId: 'sw_abc1234' }))
   })
 
-  it('emits manualOnly when sweep dropdown picks Manual', () => {
+  it('emits manualOnly when sweep dropdown picks Manual', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -182,13 +180,11 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by sweep/i), {
-      target: { value: '__manual__' },
-    })
+    await chooseAid('Filter by sweep', 'Manual runs only')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ manualOnly: true }))
   })
 
-  it('emits since when date dropdown changes', () => {
+  it('emits since when date dropdown changes', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -200,7 +196,7 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by date/i), { target: { value: '7d' } })
+    await chooseAid('Filter by date', 'Last 7 days')
     const arg = onChange.mock.calls[0]?.[0]
     expect(arg).toBeDefined()
     expect(arg.since).toBeDefined()
@@ -211,7 +207,7 @@ describe('SolverFiltersBar', () => {
     expect(Math.abs(sinceDate.getTime() - expected)).toBeLessThan(60_000)
   })
 
-  it('drops since when date dropdown picks All time', () => {
+  it('drops since when date dropdown picks All time', async () => {
     const onChange = vi.fn()
     render(
       <SolverFiltersBar
@@ -223,7 +219,7 @@ describe('SolverFiltersBar', () => {
         onExport={vi.fn()}
       />
     )
-    fireEvent.change(screen.getByLabelText(/filter by date/i), { target: { value: 'all' } })
+    await chooseAid('Filter by date', 'All time')
     const arg = onChange.mock.calls[0]?.[0]
     expect(arg).toBeDefined()
     expect(arg.since).toBeUndefined()

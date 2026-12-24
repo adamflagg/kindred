@@ -1,11 +1,21 @@
 import { Zap } from 'lucide-react'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import { DisclosureButton } from '../../../kit/Disclosure'
-import { useEffect, useId, useRef, useState } from 'react'
-import { NativeSelect } from '../../../kit/NativeSelect'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
-import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2 } from '../../../kit/tokens'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Card } from '../../../kit/CardSurface'
+import { Picker } from '../../../kit/Picker'
+import { KIT_BAND_BORDER } from '../../../kit/kitStyles'
+import {
+  KIT_BAND,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_BTN_DANGER2,
+  KIT_CARD_HEADING,
+  KIT_FIELD,
+  KIT_NUM,
+  KIT_SMALL,
+  KIT_SUBHEAD,
+} from '../../../kit/tokens'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
 
@@ -121,8 +131,6 @@ export function SweepPanel({
       ? pickedSourceValue
       : 'production'
 
-  const sessionId = useId()
-  const sourceId = useId()
   const labelId = useId()
 
   const isSubmittable = sessionCmId > 0 && budgets.length > 0 && !inFlightSweep
@@ -156,14 +164,14 @@ export function SweepPanel({
   }
 
   return (
-    <div className="shadow-lodge rounded-xl border border-gray-200 bg-white">
+    <Card surface="kit">
       {/* Header row — always visible */}
-      <div className="flex items-center justify-between border-b border-gray-200 px-4 py-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+      <div className="flex items-center justify-between px-3 py-2">
+        <h3 className={`${KIT_CARD_HEADING} flex items-center gap-2`}>
           <Zap className="h-4 w-4 text-amber-500" />
           Run benchmark sweep
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="mr-2 ml-auto flex items-center gap-2">
           {preCheckIsLoading && typeof preCheckImpossibilityCount !== 'number' ? (
             <ChipButton
               disabled
@@ -226,24 +234,24 @@ export function SweepPanel({
 
       {/* In-flight banner — always visible (status info, not config) */}
       {inFlightSweep ? (
-        <div className="bg-forest-50 border-forest-200 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
+        <div
+          className={`${KIT_BAND} ${KIT_BAND_BORDER} flex flex-wrap items-center gap-3 border-y px-3 py-2 text-sm`}
+        >
           <Chip
             as="div"
             shape="full-0x0-inherit+animate-pulse+h-2+w-2"
             tone="amber-500.noink.nodark"
           />
-          <span className="text-forest-700 font-medium">
-            Sweep {inFlightSweep.sweep_id} in progress
-          </span>
+          <span className="font-medium">Sweep {inFlightSweep.sweep_id} in progress</span>
           {inFlightSweep.total > 0 ? (
-            <span className="text-gray-600">
+            <span className="text-muted-foreground">
               — {inFlightSweep.completed} of {inFlightSweep.total} complete
             </span>
           ) : (
-            <span className="text-gray-600">— spinning up…</span>
+            <span className="text-muted-foreground">— spinning up…</span>
           )}
           {inFlightSweep.budgets && inFlightSweep.budgets.length > 0 ? (
-            <span className="text-xs text-gray-500">
+            <span className={KIT_SMALL}>
               ({inFlightSweep.budgets.map(formatBudget).join(', ')})
             </span>
           ) : null}
@@ -258,111 +266,101 @@ export function SweepPanel({
 
       {/* Collapsible body */}
       {expanded && (
-        <div className="p-5">
-          <p className="mb-4 text-xs text-gray-500">
-            Sequential runs at each time budget. Inputs frozen at kickoff.
-          </p>
-
-          <div className="mb-4 grid grid-cols-12 items-end gap-4">
-            <div className="col-span-3">
-              <label htmlFor={sessionId} className={KIT_CAPTION_LOOKS.upper}>
-                Session
-              </label>
-              <NativeSelect
-                look="solverField"
-                id={sessionId}
-                className="mt-1.5 w-full"
+        <div className="border-border space-y-3 border-t px-3 py-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <SweepField label="Session">
+              <Picker
+                label="Session"
+                size="field"
                 value={sessionCmId}
-                onChange={(e) => setPickedSessionCmId(Number(e.target.value))}
-              >
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.cm_id}>
-                    {s.name} — {s.year}
-                    {s.attendee_count != null ? ` (${s.attendee_count})` : ''}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="col-span-4">
-              <label htmlFor={sourceId} className={KIT_CAPTION_LOOKS.upper}>
-                Source
-              </label>
-              <NativeSelect
-                look="solverField"
-                id={sourceId}
-                className="mt-1.5 w-full"
+                options={sessions.map((s) => ({
+                  value: s.cm_id,
+                  label: `${s.name} — ${String(s.year)}${s.attendee_count != null ? ` (${String(s.attendee_count)})` : ''}`,
+                }))}
+                placeholder="No sessions"
+                onChange={setPickedSessionCmId}
+              />
+            </SweepField>
+            <SweepField label="Source">
+              <Picker
+                label="Source"
+                size="field"
                 value={sourceValue}
-                onChange={(e) => setPickedSourceValue(e.target.value)}
-              >
-                <optgroup label="CampMinder">
-                  <option value="production">CM</option>
-                </optgroup>
-                {sessionScenarios.length > 0 ? (
-                  <optgroup label="Scenarios">
-                    {sessionScenarios.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : null}
-              </NativeSelect>
-            </div>
-            <div className="col-span-3">
-              <span className="text-xs font-medium tracking-wide text-gray-600 uppercase">
-                Time budgets
-              </span>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {budgets.map((b) => (
-                  <button
-                    key={b}
-                    onClick={() => removeBudget(b)}
-                    className={KIT_BTN2}
-                    title="click to remove"
-                  >
-                    {b}s ×
-                  </button>
-                ))}
-                <input
-                  type="number"
-                  min={1}
-                  aria-label="Add budget in seconds"
-                  value={budgetDraft}
-                  onChange={(e) => setBudgetDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addBudget()
-                    }
-                  }}
-                  placeholder="90"
-                  className={`${KIT_FIELD_LOOKS.sweep} w-16`}
-                />
-                <button type="button" onClick={addBudget} className={KIT_BTN2}>
-                  + add
-                </button>
-              </div>
-            </div>
-            <div className="col-span-2">
-              <button onClick={handleRun} disabled={!isSubmittable} className={`${KIT_BTN} w-full`}>
-                ▶ Run sweep
-              </button>
-            </div>
-            <div className="col-span-12">
-              <label htmlFor={labelId} className={KIT_CAPTION_LOOKS.upper}>
+                options={[
+                  { value: 'production', label: 'CM', group: 'CampMinder' },
+                  ...sessionScenarios.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                    group: 'Scenarios',
+                  })),
+                ]}
+                onChange={setPickedSourceValue}
+              />
+            </SweepField>
+            <div className="min-w-[220px] flex-1">
+              <label htmlFor={labelId} className={`${KIT_SUBHEAD} mb-1 block`}>
                 Label (optional)
               </label>
               <input
                 id={labelId}
-                className={`${KIT_FIELD_LOOKS.sweepWide} mt-1.5 w-full`}
+                className={`${KIT_FIELD} w-full`}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. post-grade-spread-cleanup"
               />
             </div>
+            <button onClick={handleRun} disabled={!isSubmittable} className={`${KIT_BTN} mb-0.5`}>
+              ▶ Run sweep
+            </button>
           </div>
+
+          <SweepField label="Time budgets">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {budgets.map((b) => (
+                <button
+                  key={b}
+                  onClick={() => removeBudget(b)}
+                  className={KIT_BTN2}
+                  title="click to remove"
+                >
+                  {b}s ×
+                </button>
+              ))}
+              <input
+                type="number"
+                min={1}
+                aria-label="Add budget in seconds"
+                value={budgetDraft}
+                onChange={(e) => setBudgetDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addBudget()
+                  }
+                }}
+                placeholder="90"
+                className={`${KIT_NUM} w-16`}
+              />
+              <button type="button" onClick={addBudget} className={KIT_BTN2}>
+                + add
+              </button>
+              <span className={`${KIT_SMALL} ml-2`}>
+                Sequential runs at each time budget. Inputs frozen at kickoff.
+              </span>
+            </div>
+          </SweepField>
         </div>
       )}
+    </Card>
+  )
+}
+
+/** A field under its small label. The kit picker names itself, so the words are not a label element. */
+function SweepField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <span className={`${KIT_SUBHEAD} mb-1 block`}>{label}</span>
+      {children}
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SweepPanel, type SweepPanelSession } from './SweepPanel'
+import userEvent from '@testing-library/user-event'
+import { aidOptions, aidPicked, chooseAid } from '../../../test/aidPicker'
 
 const fakeSessions = [
   { id: '1', cm_id: 1, name: 'Session 1', year: 2026 },
@@ -14,7 +15,7 @@ const fakeScenarios = [
 ]
 
 describe('SweepPanel', () => {
-  it('renders Session and Source dropdowns with scenarios filtered to chosen session', () => {
+  it('renders Session and Source dropdowns with scenarios filtered to chosen session', async () => {
     render(
       <SweepPanel
         sessions={fakeSessions}
@@ -24,10 +25,12 @@ describe('SweepPanel', () => {
         inFlightSweep={null}
       />
     )
-    expect(screen.getAllByRole('option', { name: /Session 1/i }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('option', { name: /Session 2/i }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('option', { name: /^CM$/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /what-if-strict-grades/i })).toBeInTheDocument()
+    const sessions = await aidOptions('Session')
+    expect(sessions.some((s) => s.includes('Session 1'))).toBe(true)
+    expect(sessions.some((s) => s.includes('Session 2'))).toBe(true)
+    expect(await aidOptions('Source')).toEqual(
+      expect.arrayContaining(['CM', 'what-if-strict-grades'])
+    )
   })
 
   it('associates form labels with their controls', () => {
@@ -41,8 +44,8 @@ describe('SweepPanel', () => {
       />
     )
     // Each label resolves to a real form control via htmlFor/id linkage.
-    expect(screen.getByLabelText(/^Session$/i).tagName).toBe('SELECT')
-    expect(screen.getByLabelText(/^Source$/i).tagName).toBe('SELECT')
+    expect(aidPicked('Session')).not.toBe('')
+    expect(aidPicked('Source')).toBe('CM')
     expect(screen.getByLabelText(/Label \(optional\)/i).tagName).toBe('INPUT')
   })
 
@@ -101,7 +104,7 @@ describe('SweepPanel', () => {
     expect(onRunSweep).not.toHaveBeenCalled()
   })
 
-  it('resets source to production when session changes away from the scenarios session', () => {
+  it('resets source to production when session changes away from the scenarios session', async () => {
     const onRunSweep = vi.fn()
     render(
       <SweepPanel
@@ -113,11 +116,12 @@ describe('SweepPanel', () => {
       />
     )
     // Default session is Session 2 (cm_id 2). Pick scenario s1 (also session 2).
-    fireEvent.change(screen.getByLabelText(/^Source$/i), { target: { value: 's1' } })
-    expect(screen.getByLabelText<HTMLSelectElement>(/^Source$/i).value).toBe('s1')
+    await chooseAid('Source', 'what-if-strict-grades')
+    expect(aidPicked('Source')).toBe('what-if-strict-grades')
     // Switch to Session 1 — scenario s1 belongs to session 2, so source must reset.
-    fireEvent.change(screen.getByLabelText(/^Session$/i), { target: { value: '1' } })
-    expect(screen.getByLabelText<HTMLSelectElement>(/^Source$/i).value).toBe('production')
+    const first = (await aidOptions('Session')).find((s) => s.includes('Session 1')) ?? ''
+    await chooseAid('Session', first)
+    expect(aidPicked('Source')).toBe('CM')
 
     fireEvent.click(screen.getByRole('button', { name: /run sweep/i }))
     expect(onRunSweep).toHaveBeenCalledWith(expect.objectContaining({ session_id: 1 }))
@@ -328,7 +332,7 @@ describe('SweepPanel', () => {
     // No count parenthetical should appear when attendee_count is absent.
     expect(screen.queryByText(/\(\d+\)/)).not.toBeInTheDocument()
     // The option itself still renders correctly.
-    expect(screen.getByRole('option', { name: /Session 2/i })).toBeInTheDocument()
+    expect(aidPicked('Session')).toBe('Session 2 — 2026')
   })
 })
 

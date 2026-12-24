@@ -1,3 +1,4 @@
+import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import type { BatchSignalsTrace, DispositionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
 import { Badge } from './DataRow'
@@ -22,8 +23,8 @@ export function BatchSignalsDetail({
 
   return (
     <div className="space-y-5">
-      <div className="border-border border-b pb-4">
-        <h3 className="text-foreground text-base font-semibold">Batch Signals</h3>
+      <div className="border-border border-b pb-3">
+        <h3 className={KIT_CARD_HEADING}>Batch Signals</h3>
         <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
           Detects reciprocal pairs and household co-requests across all BRs in the batch
         </p>
