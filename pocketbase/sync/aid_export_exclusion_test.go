@@ -177,11 +177,40 @@ func TestDeleteRetiredTabs_NeverTouchesTheDefaultTab(t *testing.T) {
 	}
 }
 
+// TestNoTabCarriesStaffPay: what staff are paid reaches no Google Sheet, under any header (owner
+// ruling 2026-12-23), and nothing the export still writes is on the list of columns it deletes.
+func TestNoTabCarriesStaffPay(t *testing.T) {
+	t.Parallel()
+	want := []retiredExportColumn{{Tab: "Staff", Header: "Salary"}}
+	if !slices.Equal(retiredExportColumns, want) {
+		t.Errorf("retiredExportColumns = %v, want %v", retiredExportColumns, want)
+	}
+	staffTabs := 0
+	for _, cfg := range GetReadableYearExports() {
+		if cfg.Collection == "staff" {
+			staffTabs++
+		}
+		for _, col := range cfg.Columns {
+			if col.Field == "salary" || col.NestedField == "salary" || col.RelatedField == "salary" {
+				t.Errorf("the %s tab exports pay as %q", cfg.SheetName, col.Header)
+			}
+			if slices.Contains(retiredExportColumns, retiredExportColumn{Tab: cfg.SheetName, Header: col.Header}) {
+				t.Errorf("the %s tab still writes %q, which every export then deletes", cfg.SheetName, col.Header)
+			}
+		}
+	}
+	if staffTabs != 1 {
+		t.Errorf("found %d staff tabs, want 1: this test would prove nothing", staffTabs)
+	}
+}
+
 // bookShelf is a SheetsWriter that keeps each workbook's tabs apart, by spreadsheet id.
 type bookShelf struct {
 	*MockSheetsWriter
 	tabs       map[string][]string
-	unreadable string // a workbook whose tabs cannot be listed
+	staff      map[string][]string // the Staff tab's header row
+	unreadable string              // a workbook whose tabs cannot be listed
+	lockedCols string              // a workbook whose columns cannot be deleted
 	onDelete   func(id string)
 }
 
@@ -204,13 +233,24 @@ func (b *bookShelf) DeleteSheet(_ context.Context, id, tab string) error {
 	return nil
 }
 
+func (b *bookShelf) DeleteColumn(_ context.Context, id, tab, header string) error {
+	if id == b.lockedCols {
+		return errors.New("googleapi: Error 503: backend unavailable")
+	}
+	if tab != "Staff" {
+		return errors.New("no such tab in this fixture: " + tab)
+	}
+	b.staff[id] = slices.DeleteFunc(b.staff[id], func(have string) bool { return have == header })
+	return nil
+}
+
 // newRetiredTabsExport is a current-season (2025) export whose batch changed nothing, over a
 // globals workbook, one for 2025, 2022, 2021 and 2020, and one weekend's roster. Each holds two
-// tabs that stay and every retired one.
+// tabs that stay, every retired one, and a Staff header row that still has Salary.
 func newRetiredTabsExport(t *testing.T) (*MultiWorkbookExport, *WorkbookManager, *bookShelf) {
 	t.Helper()
 	t.Setenv("CAMPMINDER_SEASON_ID", "2025")
-	shelf := &bookShelf{MockSheetsWriter: NewMockSheetsWriter(), tabs: map[string][]string{}}
+	shelf := &bookShelf{MockSheetsWriter: NewMockSheetsWriter(), tabs: map[string][]string{}, staff: map[string][]string{}}
 	export, manager := newWorkbookExport(t, shelf)
 	for id, row := range map[string]map[string]any{
 		"book-2022":   {"workbook_type": workbookTypeYear, "year": 2022},
@@ -234,6 +274,7 @@ func newRetiredTabsExport(t *testing.T) (*MultiWorkbookExport, *WorkbookManager,
 		testGlobalsSpreadsheetID, testYear2025SpreadsheetID, "book-2022", "book-2021", "book-2020", "book-roster",
 	} {
 		shelf.tabs[id] = append([]string{"Attendees", "FA Applications 2"}, retiredExportTabs...)
+		shelf.staff[id] = []string{"Person ID", "Salary", "Hire Date"}
 	}
 	export.SetChangedCollections(map[string]bool{})
 	return export, manager, shelf
@@ -324,5 +365,58 @@ func TestAnOldSeasonsExportLeavesTheOtherSeasonsWorkbooksAlone(t *testing.T) {
 	}
 	if want := len(tabsThatStay) + len(retiredExportTabs); len(shelf.tabs["book-2020"]) != want {
 		t.Errorf("2022's export changed 2020's workbook: %v", shelf.tabs["book-2020"])
+	}
+}
+
+// Pay sits only in seasons the nightly no longer exports, and a season whose staff did not change
+// skips its Staff tab, so leaving the column out of the export alone would leave the pay in Google.
+//
+// Not parallel: t.Setenv.
+func TestAnExportThatChangedNothingDeletesTheRetiredColumnsFromEverySeason(t *testing.T) {
+	export, manager, shelf := newRetiredTabsExport(t)
+	shelf.lockedCols = "book-2021"
+	// The retired tabs went on an earlier night: a workbook without one still has the column.
+	shelf.tabs["book-2022"] = slices.Clone(tabsThatStay)
+	if err := export.Sync(context.Background()); err != nil {
+		t.Fatalf("a column that cannot be deleted must not fail the export: %v", err)
+	}
+	without := []string{"Person ID", "Hire Date"}
+	for _, id := range []string{testYear2025SpreadsheetID, "book-2022", "book-2020"} {
+		if !slices.Equal(shelf.staff[id], without) {
+			t.Errorf("%s's Staff tab has %v, want %v", id, shelf.staff[id], without)
+		}
+	}
+	for _, id := range []string{testGlobalsSpreadsheetID, "book-roster"} {
+		if len(shelf.staff[id]) != 3 {
+			t.Errorf("%s has %v; only season workbooks may lose a column", id, shelf.staff[id])
+		}
+	}
+	if wb := yearWorkbook(t, manager, workbookTypeYear, 2022); wb.LastSync != longAgo || wb.TabCount != 6 {
+		t.Errorf("2022's row says %d tabs, last sync %s; deleting a column must not touch it", wb.TabCount, wb.LastSync)
+	}
+	// The next night tries again.
+	shelf.lockedCols = ""
+	if err := export.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(shelf.staff["book-2021"], without) {
+		t.Errorf("2021's Staff tab has %v after a second run, want %v", shelf.staff["book-2021"], without)
+	}
+}
+
+// An old season exported by hand clears its own workbook at once, and only its own.
+//
+// Not parallel: t.Setenv.
+func TestAnOldSeasonsExportDeletesTheRetiredColumnsFromItsOwnWorkbookOnly(t *testing.T) {
+	export, _, shelf := newRetiredTabsExport(t)
+	export.SetYear(2022)
+	if err := export.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(shelf.staff["book-2022"], "Salary") {
+		t.Errorf("its own Staff tab still has %v", shelf.staff["book-2022"])
+	}
+	if !slices.Contains(shelf.staff["book-2020"], "Salary") {
+		t.Errorf("2022's export changed 2020's workbook: %v", shelf.staff["book-2020"])
 	}
 }

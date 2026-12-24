@@ -69,7 +69,7 @@ import { indexUnitsByCode, resolvePartyUnit } from './rosterAttention'
 import { MapBaseLayer } from './MapBaseLayer'
 import { clusterByProximity, type Cluster } from './mapClustering'
 import { BATHHOUSE_BLUE } from './mapColors'
-import { buildMapModel, pinSite, type MapUnit } from './mapModel'
+import { buildMapModel, isOccupied, pinSite, type MapUnit } from './mapModel'
 import { CONSENT_AMBER, CONSENT_PHRASE, MapUnitPopover } from './MapUnitPopover'
 import { partyKey } from './partyKey'
 import {
@@ -477,9 +477,12 @@ export function LodgingMap({
   // add a paint the way an Effect would — React discards this render's
   // output and re-renders synchronously with the corrected state before
   // anything commits, so nobody ever sees the stale mid-render frame.
-  const [lastSessionCmId, setLastSessionCmId] = useState(sessionCmId)
-  if (sessionCmId !== lastSessionCmId) {
-    setLastSessionCmId(sessionCmId)
+  //
+  // THE YEAR AND THE ID: CampMinder reuses a weekend's id across seasons.
+  const weekend = `${String(year)}:${String(sessionCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (weekend !== lastWeekend) {
+    setLastWeekend(weekend)
     closePanel()
   }
 
@@ -575,9 +578,7 @@ export function LodgingMap({
   // FILTERED BEFORE CLUSTERING, and that ordering is the point: hiding empty
   // rooms also dissolves the clusters they were padding, so what is left is a
   // map of the occupied site rather than the same blobs with holes in them.
-  const drawn = showEmpty
-    ? model.units
-    : model.units.filter((mapUnit) => mapUnit.parties.length > 0)
+  const drawn = showEmpty ? model.units : model.units.filter(isOccupied)
   const placed = drawn.map((mapUnit) => {
     // A PENDING DRAG WINS OVER THE MODEL'S OWN POSITION (kindred#2396). The
     // draft is normalized 0-1 map space, same as `mapUnit.x`/`y`, so it goes
@@ -611,7 +612,12 @@ export function LodgingMap({
   // are the next figure along, and unpositioned rooms have their own line
   // above the map. Three numbers, because they answer three questions.
   const roomCount = model.units.length
-  const containerCount = units.filter((unit) => unit.is_container).length
+  // Off the codes the map holds, not `is_combined`: a combined house IS one of
+  // the rooms above, and a combined half under one has no mark of its own.
+  const mappedCodes = new Set(model.units.map((mapUnit) => mapUnit.unit.code))
+  const containerCount = units.filter(
+    (unit) => unit.is_container && !mappedCodes.has(unit.code)
+  ).length
 
   // SORTED: cluster membership is order-invariant but the member ARRAY order is
   // not, and an unsorted key would change identity across renders, remounting
@@ -842,7 +848,7 @@ export function LodgingMap({
               const first = cluster.members[0]?.item
               if (!first) return null
               const many = cluster.members.length > 1
-              const occupied = cluster.members.filter((m) => m.item.parties.length > 0).length
+              const occupied = cluster.members.filter((m) => isOccupied(m.item)).length
               // ORDER-INVARIANT, mirroring MapUnitPopover's own semantics. A
               // cluster is only "a staff building" — SHAPE: a dashed square —
               // if EVERY member is one, but ANY staff member still HIGHLIGHTS
@@ -883,13 +889,13 @@ export function LodgingMap({
               const bathhouse = cluster.members.some(
                 (member) => member.item.unit.near_bathhouse === true
               )
-              // A room nobody has measured, findable at a glance. `sleeps: 0`
-              // is treated as unknown alongside null — the API maps 0 to None
+              // A room nobody has measured, findable at a glance. A 0 is
+              // treated as unknown alongside null — the API maps 0 to None
               // today, but a 0 arriving here must never render as a capacity.
-              const unmeasured =
-                first.unit.sleeps === null ||
-                first.unit.sleeps === undefined ||
-                first.unit.sleeps === 0
+              // `capacity`, NOT `unit.sleeps`, as the peek reads: a combined
+              // house's own `sleeps` is a delta over its rooms (kindred#2041),
+              // null on a house whose every room is measured.
+              const unmeasured = first.capacity === null || first.capacity === 0
               // NAME THE BUILDING when the whole mark is one (kindred#2440).
               // `many` used to mean "these happen to overlap, zoom to
               // separate", so dropping the name cost nothing you could not
@@ -1113,7 +1119,7 @@ export function LodgingMap({
                 >
                   <span
                     style={{
-                      backgroundColor: many || first.parties.length > 0 ? hue : 'white',
+                      backgroundColor: many || isOccupied(first) ? hue : 'white',
                       borderColor: hue,
                       boxShadow: halo,
                       width: many ? Math.min(17 + cluster.members.length * 2.6, 38) : 16,

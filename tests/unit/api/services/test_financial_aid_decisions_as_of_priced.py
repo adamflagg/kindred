@@ -17,7 +17,7 @@ from api.services.financial_aid_cancellations import CancelEvent, EnrollmentStat
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService, _applications_as_of
 from api.services.financial_aid_grant_placements import PlacementRecord, grant_key, placement_json
 from api.services.financial_aid_grants_register import Placement, RegisterRow
-from api.services.financial_aid_intake_types import UNKNOWN_EQUITY, EquityAnswers
+from api.services.financial_aid_intake_types import UNKNOWN_EQUITY, CorrectionRecord, EquityAnswers
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions import BUDGET_GAPS, GRID_GAPS, REMAINING_GAPS, DecisionEvent
 from tests.unit.api.services.decisions_fakes import (
@@ -524,3 +524,69 @@ async def test_a_past_budget_of_a_season_that_never_ticked_does_not_name_it() ->
     service = _service(_two_families())
     past = await service.budget(YEAR - 1, as_of=date(2026, 3, 9))
     assert "needs_offer" not in [g.figure for g in past.not_rebuilt]
+
+
+# --- a request's own corrections, across a move to another application --------------------------------------------
+
+
+def _own_correction(store: FakeDecisionsStore, request_id: str, field: str, value: str) -> None:
+    """A staff correction on one request, made before the date read, as it stands today (on the request's application
+    now: a move re-points it)."""
+    store.corrections.append(
+        CorrectionRecord(
+            id=f"cor{len(store.corrections):012d}",
+            year=YEAR,
+            application_id=store.requests[request_id].application_id,
+            request_id=request_id,
+            field=field,
+            original_value="",
+            new_value=value,
+            reason="Checked with the family",
+            actor="registrar@example.com",
+            created="2027-03-01 12:00:00.000Z",
+        )
+    )
+
+
+def _moved(store: FakeDecisionsStore, request_id: str) -> None:
+    """On Mar 20 the camper's request moved to another household's application; a sibling stayed behind."""
+    request = store.requests[request_id]
+    to = {"household_cm_id": 1000009, "application": "app000001000009"}
+    was = {"household_cm_id": request.household_cm_id, "application": request.application_id}
+    log_update(store, AID_REQUESTS, request_id, was, to, _day(3, 20))
+    store.requests[request_id] = replace(request, household_cm_id=1000009, application_id="app000001000009")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("moves", [False, True])
+async def test_a_past_date_keeps_a_requests_ask_and_cost_across_its_move(moves: bool) -> None:
+    store = _two_families()
+    if moves:
+        _moved(store, EMMA)
+    _own_correction(store, EMMA, "ask", "700.00")
+    _own_correction(store, EMMA, "cost_override", "other:1000.00")
+    grid = await _service(store).grid(YEAR, as_of=MAR_9)
+    emma = _row(grid, EMMA)
+    assert (emma.cost_override.amount, emma.cost) == (1000.0, 1000.0)
+    assert (emma.rounds[0].ask, emma.rounds[0].decided) == (700.0, 700.0)
+    liam = _row(grid, LIAM)
+    assert (liam.cost, liam.rounds[0].ask, liam.rounds[0].decided) == (2000.0, 4000.0, 1500.0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("moves", [False, True])
+async def test_a_past_date_keeps_the_corrections_to_a_requests_own_form_across_its_move(moves: bool) -> None:
+    """An adult aid form's request carries its own answers; staff corrected its income from 60,000 to 30,000."""
+    store = FakeDecisionsStore()
+    answers = {"total_gross_income": 60000.0, "expected_gross_income": 60000.0}
+    seed_request(store, EMMA)
+    store.requests[EMMA] = replace(
+        store.requests[EMMA], answers=answers, answers_source="google_form", equity=UNKNOWN_EQUITY
+    )
+    log_seeded(store, SEEDED)
+    if moves:
+        _moved(store, EMMA)
+    _own_correction(store, EMMA, "total_gross_income", "30000.00")
+    _own_correction(store, EMMA, "expected_gross_income", "30000.00")
+    emma = _row(await _service(store).grid(YEAR, as_of=MAR_9), EMMA)
+    assert (emma.tier, emma.rounds[0].decided) == (1, 1800.0)

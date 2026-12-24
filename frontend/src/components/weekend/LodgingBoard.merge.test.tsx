@@ -564,6 +564,25 @@ describe('LodgingBoard — the overlay cannot outlive its weekend or lie about a
     expect(card('r1')).not.toBeNull()
   })
 
+  it('drops an in-flight override on a season change under the same weekend id', () => {
+    const props = {
+      parties: [],
+      sessionCmId: 1000001,
+      scenario: SCENARIO,
+      canManage: true,
+    }
+    const { rerender } = render(<LodgingBoard {...props} units={wingUnits()} year={2026} />, {
+      wrapper,
+    })
+    act(() => {
+      drop(mergeDragId('r1'), mergeDragId('r2'))
+    })
+    expect(card('wing')).not.toBeNull()
+    rerender(<LodgingBoard {...props} units={wingUnits()} year={2025} />)
+    expect(card('wing')).toBeNull()
+    expect(card('r1')).not.toBeNull()
+  })
+
   it('drops an in-flight override on a scenario switch, for the same reason', () => {
     const { rerender } = render(
       <LodgingBoard

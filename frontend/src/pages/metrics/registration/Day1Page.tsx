@@ -2,14 +2,16 @@
  * Day1Page - First-24-hour registration analysis per tier opening.
  *
  * Each phase counts the campers who applied from its opening date until 9am the next
- * morning (owner, 2026-12-22), by when the family signed up: everyone who applied, each
- * once, whatever happened to the application since. A numbered note under the table says so.
+ * morning (owner, 2026-12-22), by when the family sent the application in, not when they
+ * started it (owner, 2026-12-23): everyone who applied, each once, whatever happened to the
+ * application since. A numbered note under the table says so.
  *
  * Honors the shared metrics session picker (like every other registration
  * page): the picker's session_types, single session and duration flow into the
  * Day 1 query, so "All Summer" includes teens, "Teens" scopes to SCIT/TLI, and a
  * single session shows its own first-24-hour sign-ups against the matching
- * session in prior years (renames matched server-side).
+ * session in prior years (renames matched server-side), plus the embedded
+ * sessions added to it, which a line above the cards names.
  *
  * Shows:
  * - Loud cards (one per tier: priority/early/open) with current year totals
@@ -30,6 +32,8 @@ import { LoudCard, type LoudTone } from '../../../kit/Tiles'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { usePickedName } from '../../../hooks/useAddedIn'
+import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/day1'
@@ -37,7 +41,7 @@ import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/da
 const LOOK = TABLE_LOOK.yearGrid
 
 const DAY1_NOTE =
-  'Counts each camper who applied from the opening day until 9am the next morning, by when the family signed up. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
+  'Counts each camper who applied from the opening day until 9am the next morning, by when the family sent the application in, not when they started the form. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
 const DAY1_NOTES: readonly DefinitionNote[] = [{ n: 1, text: DAY1_NOTE }]
 
 /** Each phase's colour on the kit's loud card. */
@@ -287,6 +291,14 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
   )
 }
 
+/** With one session picked: names what each earlier season added to it. */
+function AddedInBySeason({ data }: { data: Day1Response }) {
+  const name = usePickedName()
+  if (name === null) return null
+  const seasons = data.prior_years.map((py) => ({ year: py.year, added: py.added_in ?? [] }))
+  return <AddedInSeasonsLine name={name} year={data.year} seasons={seasons} />
+}
+
 export default function Day1Page() {
   const { currentYear } = useCurrentYear()
   const { sessionTypesParam, selectedSessionCmId, durationParam } = useMetricsSession()
@@ -321,6 +333,10 @@ export default function Day1Page() {
       >
         {(day1Data) => (
           <div className="space-y-6">
+            {day1Data.prior_years.some((py) => (py.added_in?.length ?? 0) > 0) && (
+              <AddedInBySeason data={day1Data} />
+            )}
+
             {/* Loud cards: this page's alone (rule 31) */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-tour="reg-day1-summary">
               {day1Data.tiers.map((tier) => (

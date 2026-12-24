@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from api.schemas.financial_aid_decisions import GridRowOut
+from api.services.financial_aid_decisions_service import TODO_LOWER_AWARD
 from api.services.financial_aid_today import build_today
 from bunking.financial_aid.decisions import DecisionEvent
 from tests.unit.api.services.decisions_fakes import T0, FakeDecisionsStore, seed_line, seed_request, share_row
@@ -214,3 +215,108 @@ async def test_a_past_read_rebuilds_no_pending_round() -> None:
     (row,) = out.rows
     assert [(r.cm_pending, r.cm_pending_message) for r in row.rounds] == [(None, None)]
     assert {"cm_pending", "cm_pending_message"} <= {g.figure for g in out.not_rebuilt}
+
+
+# --- a late match's own tick (Round 1 confirmed by an earlier sync, the match ticked since) ----------------------
+
+
+def _late_match(store: FakeDecisionsStore, amount: str, *, source: str = "tick") -> None:
+    """A match recorded after Round 1 posted, and its own Posted tick by `source`, both after last night's sync."""
+    recorded = NIGHT_AFTER + timedelta(hours=1)
+    ticked = NIGHT_AFTER + timedelta(hours=2)
+    for kind, at, lock_source in (("match", recorded, ""), ("match_post", ticked, source)):
+        store.events.append(
+            DecisionEvent(
+                id=f"ev{len(store.events):013d}",
+                request_id=EMMA,
+                round=1,
+                kind=kind,  # type: ignore[arg-type]
+                created=at,
+                amount=Decimal(amount),
+                effective_on=date(2027, 3, 10) if kind == "match_post" else None,
+                lock_source=lock_source,
+                snapshot={"fund": "camp_match"},
+            )
+        )
+
+
+def _round_1_confirmed(source: str) -> FakeDecisionsStore:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    _tick(store, 1, "1500", source=source)
+    seed_line(store, 9001, "1500", posted=T0)
+    store.synced_at = NIGHT_AFTER
+    return store
+
+
+@pytest.mark.parametrize("source", ["ledger", "tick"])
+@pytest.mark.asyncio
+async def test_a_late_match_ticked_by_hand_is_pending_until_the_next_sync(source: str) -> None:
+    store = _round_1_confirmed(source)
+    _late_match(store, "300")
+    row = await _emma(store)
+    assert row.confirmation is not None
+    assert (row.confirmation.status, row.confirmation.reconciled) == ("awaiting_sync", True)
+    assert "not_reconciled" not in (row.queues or [])
+    assert (row.rounds[0].cm_pending, row.rounds[0].cm_pending_message) == (True, PENDING)
+    assert _not_reconciled(row) == (0, [])
+
+    store.synced_at = NIGHT_AFTER + timedelta(days=1)  # a sync has run and found no match line
+    after = await _emma(store)
+    assert after.confirmation is not None
+    assert (after.confirmation.status, after.confirmation.gap) == ("short", -300.0)
+    assert "not_reconciled" in (after.queues or [])
+    assert (after.rounds[0].cm_pending, after.rounds[0].cm_pending_message) == (False, None)
+
+    seed_line(store, 9002, "300", posted=NIGHT_AFTER, fund="camp_match")
+    found = await _emma(store)
+    assert found.confirmation is not None
+    assert (found.confirmation.status, found.confirmation.reconciled) == ("confirmed", True)
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_the_ledger_ticked_never_waits_for_the_sync() -> None:
+    store = _round_1_confirmed("ledger")
+    _late_match(store, "300", source="ledger")
+    row = await _emma(store)
+    assert row.confirmation is not None
+    assert row.confirmation.status == "short"
+    assert (row.rounds[0].cm_pending, row.rounds[0].cm_pending_message) == (False, None)
+
+
+@pytest.mark.asyncio
+async def test_an_undone_late_match_leaves_nothing_waiting_for_the_sync() -> None:
+    store = _round_1_confirmed("ledger")
+    _late_match(store, "300")
+    store.events.append(
+        DecisionEvent(
+            id=f"ev{len(store.events):013d}",
+            request_id=EMMA,
+            round=1,
+            kind="match_unpost",
+            created=NIGHT_AFTER + timedelta(hours=3),
+        )
+    )
+    row = await _emma(store)
+    assert row.confirmation is not None
+    assert row.confirmation.status == "confirmed"
+
+
+@pytest.mark.asyncio
+async def test_rounds_and_budget_counts_the_late_match_as_awaiting_the_sync() -> None:
+    store = _round_1_confirmed("ledger")
+    _late_match(store, "300")
+    out = await _service(store).budget(YEAR)
+    strip = next(s for s in out.strip if s.round == 1)
+    assert strip.awaiting_sync is not None
+    assert strip.not_reconciled is not None
+    assert (strip.awaiting_sync.requests, strip.not_reconciled.requests) == (1, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_late_match_that_passes_the_cost_asks_for_the_lowering_at_once() -> None:
+    """The to-do ignores CampMinder while the tick awaits the sync: Session 2 costs 2,000 and 1,500 + 600 passes it."""
+    store = _round_1_confirmed("ledger")
+    _late_match(store, "600")
+    row = await _emma(store)
+    assert [(t.code, t.amount) for t in row.todos or []] == [(TODO_LOWER_AWARD, 100.0)]
