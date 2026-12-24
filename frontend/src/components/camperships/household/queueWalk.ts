@@ -3,7 +3,7 @@
  * (grouped by reason for a queue, flat for All), one stop per household at its first appearance. A
  * family with two held requests is one stop.
  */
-import type { ApiAidGridRow } from '../../../types/api-types'
+import type { ApiAidGridRow, ApiAidToday } from '../../../types/api-types'
 import { groupRows, parseSort, sortRows } from '../../../kit/table'
 import { attentionFor } from '../requests/attention'
 import { figureParam, parseSeasonFigure } from '../requests/seasonFigure'
@@ -39,6 +39,16 @@ export interface WalkOrder {
 }
 
 export const DEFAULT_ORDER: WalkOrder = { sort: null, group: null, showIds: false }
+
+/** On a walk's links when Start Queue Walk (Today) began it: it steps in Today's order, oldest first (owner 2026-12-23). */
+export const OLDEST_FIRST = { walk: 'oldest' } as const
+
+/** A queue's families as Today lists them, longest waiting first; null when Today has none for it (the grid's order then). */
+export function todayOrder(today: ApiAidToday, view: RequestView): readonly number[] | null {
+  const lines = [...(today.casework ?? []), ...(today.finance ?? [])]
+  const listed = lines.find((line) => line.key === view.key)?.walk_order ?? []
+  return listed.length > 0 ? listed : null
+}
 
 /**
  * The grid's filters and Show IDs as the household link carried them (M5), so the walk steps through
@@ -82,7 +92,9 @@ export function walkStops(
   view: RequestView,
   today: string,
   filters: GridFilters = NO_FILTERS,
-  order: WalkOrder = DEFAULT_ORDER
+  order: WalkOrder = DEFAULT_ORDER,
+  /** Today's order (todayOrder), in place of the grid's: a stop is a family in it that is still in the view. */
+  households: readonly number[] | null = null
 ): WalkStop[] {
   const inView = filterRows(rows, view.key, filters)
   const reason = reasonGroup(view, today)
@@ -116,7 +128,8 @@ export function walkStops(
       firstRequestId: row.request_id,
     })
   }
-  return [...stops.values()]
+  if (households === null) return [...stops.values()]
+  return households.flatMap((id) => stops.get(id) ?? [])
 }
 
 export interface WalkPosition {

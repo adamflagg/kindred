@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 
 import { useAidGrid } from '../../../hooks/camperships/useAidGrid'
 import { usePrefetchHousehold } from '../../../hooks/camperships/useAidHouseholdPage'
+import { useAidToday } from '../../../hooks/camperships/useAidToday'
 import { aidHref, type AidView } from '../view/asOf'
 import { campToday } from '../../../kit/dates'
 import { isPageKey } from '../../../kit/keyboard'
@@ -10,6 +11,8 @@ import { lensRows, resolveStrip, shownView } from '../requests/strip'
 import type { RequestView } from '../requests/views'
 import {
   gridFiltersFrom,
+  OLDEST_FIRST,
+  todayOrder,
   walkPosition,
   walkStops,
   type WalkPosition,
@@ -23,7 +26,7 @@ export interface Neighbours {
 
 export interface QueueWalk {
   readonly view: RequestView
-  /** Null while the grid read is loading or failed, or when the family is not among the view's stops. */
+  /** Null while the grid read (or, on a walk from Today, Today's) is loading or failed, or when the family is not among the view's stops. */
   readonly position: WalkPosition | null
   /** True only once the grid has loaded and the family is not in the view (I2): the strip says so. */
   readonly absent: boolean
@@ -73,8 +76,11 @@ export function useQueueWalk(
   )
   // The household page is live only (Decision 36), so the walk reads the live grid.
   const grid = useAidGrid({ enabled: walkView !== null, live: true })
+  const oldestFirst = walkView !== null && params.get('walk') === OLDEST_FIRST.walk
+  const todayData = useAidToday({ enabled: oldestFirst }).data
   const today = campToday()
-  const allRows = grid.data?.rows
+  // A walk from Today has no place to show until Today says the order.
+  const allRows = oldestFirst && todayData === undefined ? undefined : grid.data?.rows
   const rows = useMemo(
     () => (allRows ? lensRows(allRows, strip.lens) : undefined),
     [allRows, strip.lens]
@@ -86,8 +92,18 @@ export function useQueueWalk(
     [search]
   )
   const stops = useMemo(
-    () => (rows && walkView ? walkStops(rows, walkView, today, filters, order) : []),
-    [rows, walkView, today, filters, order]
+    () =>
+      rows && walkView
+        ? walkStops(
+            rows,
+            walkView,
+            today,
+            filters,
+            order,
+            oldestFirst && todayData ? todayOrder(todayData, walkView) : null
+          )
+        : [],
+    [rows, walkView, today, filters, order, oldestFirst, todayData]
   )
   const position = useMemo(() => walkPosition(stops, householdCmId), [stops, householdCmId])
   const slug = walkView === null ? null : (strip.stage?.slug ?? 'all')
@@ -128,9 +144,9 @@ export function useQueueWalk(
       aidHref(
         `/aid/households/${String(stop.householdCmId)}`,
         view,
-        slug === null ? {} : { from: slug, ...keep }
+        slug === null ? {} : { from: slug, ...keep, ...(oldestFirst ? OLDEST_FIRST : {}) }
       ),
-    [view, slug, keep]
+    [view, slug, keep, oldestFirst]
   )
   usePrefetchHousehold((position ?? remembered)?.next?.householdCmId ?? null)
 

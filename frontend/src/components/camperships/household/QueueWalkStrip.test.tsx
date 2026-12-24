@@ -4,7 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AidView } from '../view/asOf'
-import { GRID_ROWS } from '../requests/gridFixtures'
+import type { ApiAidToday } from '../../../types/api-types'
+import { gridRow, GRID_ROWS } from '../requests/gridFixtures'
+import { line, REGISTRAR_TODAY } from '../today/todayFixtures'
 import { QueueWalkStrip } from './QueueWalkStrip'
 import { useQueueWalk } from './useQueueWalk'
 
@@ -12,6 +14,15 @@ let rows: typeof GRID_ROWS
 const prefetched: Array<number | null> = []
 vi.mock('../../../hooks/camperships/useAidGrid', () => ({
   useAidGrid: () => ({ data: { year: 2027, rules_version: 1, rows } }),
+}))
+// Today's read, whose lines carry the order Start Queue Walk steps through.
+let todayData: ApiAidToday | undefined
+const todayAsked: Array<boolean | undefined> = []
+vi.mock('../../../hooks/camperships/useAidToday', () => ({
+  useAidToday: ({ enabled }: { enabled?: boolean } = {}) => {
+    todayAsked.push(enabled)
+    return { data: enabled === false ? undefined : todayData }
+  },
 }))
 vi.mock('../../../hooks/camperships/useAidHouseholdPage', () => ({
   usePrefetchHousehold: (id: number | null) => {
@@ -59,6 +70,80 @@ const without = (id: number) => GRID_ROWS.filter((row) => row.household_cm_id !=
 beforeEach(() => {
   rows = GRID_ROWS
   prefetched.length = 0
+  todayData = undefined
+  todayAsked.length = 0
+})
+
+describe("a walk started from Today steps in Today's order, oldest first (owner 2026-12-23)", () => {
+  // Needs an offer as the grid lists it: Adams, Baker, Chen. Waiting longest first: Chen, Adams, Baker.
+  const family = (id: number, name: string) =>
+    gridRow({
+      request_id: `req${String(id)}`,
+      household_cm_id: id,
+      family_name: `The ${name} Family`,
+    })
+  const [ADAMS, BAKER, CHEN] = [1000011, 1000012, 1000013] as const
+  const START = `/aid/households/${String(CHEN)}?from=needs-offer&walk=oldest`
+  const today = (...order: number[]): ApiAidToday => ({
+    ...REGISTRAR_TODAY,
+    casework: [line('needs_offer', order.length, { walk_order: order })],
+  })
+  beforeEach(() => {
+    rows = [family(ADAMS, 'Adams'), family(BAKER, 'Baker'), family(CHEN, 'Chen')]
+    todayData = today(CHEN, ADAMS, BAKER)
+  })
+
+  it('reaches every family in the queue from the one that has waited longest', async () => {
+    render(tree(START))
+    expect(screen.getByText('start of the list')).toBeInTheDocument()
+    expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent(
+      `/aid/households/${String(ADAMS)}?from=needs-offer&walk=oldest&year=2027`
+    )
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(BAKER)}?`)
+    expect(screen.getByText(/3 of 3 families/)).toBeInTheDocument()
+    expect(screen.getByText('end of the list')).toBeInTheDocument()
+  })
+
+  it("goes Back to the grid with no trace of Today's order, which the grid does not show", () => {
+    render(tree(START))
+    expect(screen.getByRole('link', { name: '← Back to Needs an offer' })).toHaveAttribute(
+      'href',
+      `/aid/requests?view=needs-offer&row=req${String(CHEN)}&year=2027`
+    )
+  })
+
+  it('claims no place until Today has loaded, rather than the place in another order', () => {
+    todayData = undefined
+    render(tree(START))
+    expect(screen.queryByText(/families/)).toBeNull()
+    expect(screen.queryByText(/not in Needs an offer now/)).toBeNull()
+  })
+
+  it('goes on to the next longest waiting after the family is dealt with, whichever read refreshes first', () => {
+    const next = () => screen.getByRole('link', { name: /›$/ })
+    const { rerender } = render(tree(START))
+    todayData = today(ADAMS, BAKER)
+    rerender(tree(START))
+    expect(next()).toHaveTextContent('The Adams Family')
+    rows = rows.filter((row) => row.household_cm_id !== CHEN)
+    rerender(tree(START))
+    expect(next()).toHaveTextContent('The Adams Family')
+  })
+
+  it("walks the grid's order for someone whose Today has no such line", () => {
+    todayData = { ...REGISTRAR_TODAY, casework: null }
+    render(tree(START))
+    expect(screen.getByText(/3 of 3 families/)).toBeInTheDocument()
+  })
+
+  it('never reads Today for a walk started from the grid', () => {
+    render(tree(`/aid/households/${String(CHEN)}?from=needs-offer`))
+    expect(screen.getByText(/3 of 3 families/)).toBeInTheDocument()
+    expect(todayAsked.every((enabled) => enabled === false)).toBe(true)
+  })
 })
 
 describe('the walk after the family leaves the view (PR 7 I2)', () => {

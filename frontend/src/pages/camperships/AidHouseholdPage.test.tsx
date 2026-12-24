@@ -47,6 +47,10 @@ vi.mock('../../hooks/camperships/useAidGrid', () => ({
     }
   },
 }))
+// Read only by a walk started from Today, which this page's own tests do not start.
+vi.mock('../../hooks/camperships/useAidToday', () => ({
+  useAidToday: () => ({ data: undefined }),
+}))
 const NOTES: Record<string, number> = { cost: 1, decided: 2, grants: 3, family_share: 4, posted: 5 }
 vi.mock('../../hooks/camperships/useAidDefinitions', () => ({
   useAidDefinitions: () => ({

@@ -22006,6 +22006,10 @@ export type TodayLineOut = {
    */
   next_up?: Array<TodayNextUpOut>
   /**
+   * Walk Order
+   */
+  walk_order?: Array<number>
+  /**
    * Names
    */
   names?: Array<string>
@@ -22019,8 +22023,9 @@ export type TodayLineOut = {
  * TodayNextUpOut
  *
  * One household Today's home page names on a queue line (spec 2026-10-10 §5.5): the household once, at its oldest
- * request on the line. `days` is on the line's own clock (Needs an offer: since asked; Waiting on the family: since
- * posted; Pending approval: since keyed for approval) and None on a line that has no clock. Casework and finance only:
+ * request on the line. `days` is on the line's own clock (Needs an offer: since asked, or for Round 1 since the later
+ * of the aid deadline and the day the request came in; Waiting on the family: since posted; Pending approval: since
+ * keyed for approval) and None on a line that has no clock, or before Round 1's starts. Casework and finance only:
  * the development section never carries one (§9.4).
  */
 export type TodayNextUpOut = {
