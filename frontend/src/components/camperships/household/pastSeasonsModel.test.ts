@@ -85,10 +85,24 @@ describe('pastSections: which seasons show', () => {
     expect(nothingToCompare(IGWE)).toBe(
       'Nothing to compare yet: this family has no season with the camp from 2022 to 2026.'
     )
-    expect(nothingToCompare({ ...pastSeasons(), year: 2023 })).toBe(
-      'Nothing to compare yet: this family has no season with the camp in 2022.'
-    )
+    expect(
+      nothingToCompare({
+        ...IGWE,
+        year: 2023,
+        programs: IGWE.programs.map((p) => ({
+          ...p,
+          seasons: p.seasons.map((s) => ({ ...s, year: 2023 })),
+        })),
+      })
+    ).toBe('Nothing to compare yet: this family has no season with the camp in 2022.')
     expect(nothingToCompare(THORNQUIST)).toBeNull()
+  })
+
+  it('never says a family was not at camp when it only had no aid', () => {
+    // The server lists programs with an ask, a request or aid, so a family that always paid in full has none.
+    expect(nothingToCompare(pastSeasons())).toBe(
+      'Nothing to compare yet: no aid figures for this family from 2022 to 2026.'
+    )
   })
 })
 
@@ -181,22 +195,30 @@ describe('what changed, and what is not known', () => {
 
   it.each([
     [
-      { year: 2025, count: 1, added: ['Barnaby'], gone: [] },
+      { year: 2025, count: 1, added: ['Barnaby'], back: [], gone: [] },
       '2 campers, up from 1 in 2025: Barnaby is new.',
     ],
     [
-      { year: 2025, count: 3, added: [], gone: ['Noah'] },
+      { year: 2025, count: 3, added: [], back: [], gone: ['Noah'] },
       '2 campers, down from 3 in 2025: without Noah.',
     ],
     [
-      { year: 2024, count: 2, added: ['Liam'], gone: ['Noah'] },
+      { year: 2024, count: 2, added: ['Liam'], back: [], gone: ['Noah'] },
       '2 campers, as in 2024: Liam is new, without Noah.',
     ],
     [
-      { year: 2025, count: 0, added: ['Emma', 'Liam'], gone: [] },
+      { year: 2025, count: 0, added: ['Emma', 'Liam'], back: [], gone: [] },
       '2 campers, up from 0 in 2025: Emma and Liam are new.',
     ],
-  ])('notes who is new or gone', (campers_before, words) => {
+    [
+      { year: 2025, count: 1, added: [], back: ['Liam'], gone: [] },
+      '2 campers, up from 1 in 2025: Liam is back.',
+    ],
+    [
+      { year: 2025, count: 1, added: ['Emma'], back: ['Liam'], gone: ['Noah'] },
+      '2 campers, up from 1 in 2025: Emma is new, Liam is back, without Noah.',
+    ],
+  ])('notes who is new, back or gone', (campers_before, words) => {
     expect(only(season(2026, [EMMA, LIAM], BOTH, { campers_before })).notes).toEqual([words])
   })
 
@@ -235,7 +257,8 @@ describe('what changed, and what is not known', () => {
     ])
   })
 
-  it('notes a price CampMinder has no fee for', () => {
+  // The server also leaves out a price when two fees could each be the session's.
+  it('notes a price no fee gives, without saying nothing was billed', () => {
     const unpriced = camper(
       1000001,
       'Emma',
@@ -243,7 +266,7 @@ describe('what changed, and what is not known', () => {
       figures(null, 900, 700, 0, null)
     )
     expect(only(season(2022, [unpriced], unpriced)).notes).toEqual([
-      'No price: CampMinder has no fee billed for Session 2 that season.',
+      'No price: no CampMinder fee could be matched to Session 2.',
     ])
   })
 

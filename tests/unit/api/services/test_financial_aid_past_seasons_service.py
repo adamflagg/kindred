@@ -527,6 +527,16 @@ async def test_a_new_and_a_missing_camper_are_named_against_the_last_season_here
     assert season_of(got, 2023).campers_before is None
 
 
+@pytest.mark.asyncio
+async def test_a_camper_who_skipped_a_season_is_back_not_new() -> None:
+    people = [*PILAR_ALWAYS, *(person(y, JASPER) for y in range(2022, 2028))]
+    rows = FamilyRows([*here(2023, 2025, 2026), *here(2023, 2026, cm_id=JASPER)])
+    got = await read(FakeReads([posting(2023, 900)], people, rows))
+    returned = season_of(got, 2026).campers_before
+    assert returned is not None
+    assert (returned.year, returned.added, returned.back, returned.gone) == (2025, [], ["Jasper"], [])
+
+
 # --- seasons with rounds -----------------------------------------------------------------------------
 
 

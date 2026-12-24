@@ -266,7 +266,7 @@ export function PastSeasonsPanel({
   return (
     <QueryGuard
       isLoading={query.isLoading}
-      error={query.error}
+      error={query.data ? null : query.error}
       data={query.data}
       label="past seasons"
       onRetry={() => void query.refetch()}

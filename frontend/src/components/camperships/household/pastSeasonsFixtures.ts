@@ -163,7 +163,7 @@ export const THORNQUIST = pastSeasons({
             ),
           ],
           figures(8870, 4600, 4050, 500, [46, 6, 48], [3250, 500, 300]),
-          { campers_before: { year: 2025, count: 1, added: ['Barnaby'], gone: [] } }
+          { campers_before: { year: 2025, count: 1, added: ['Barnaby'], back: [], gone: [] } }
         ),
         alone(
           2025,
@@ -299,7 +299,7 @@ export const MARCHETTI = pastSeasons({
           ],
           figures(6325, 2900, 2400, 0, [38, 0, 62]),
           {
-            campers_before: { year: 2023, count: 1, added: ['Tamsin'], gone: [] },
+            campers_before: { year: 2023, count: 1, added: ['Tamsin'], back: [], gone: [] },
             camp_not_split: 2400,
           }
         ),

@@ -38,6 +38,13 @@ describe('PastSeasonsPanel', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the table it had when a background refresh fails', () => {
+    answer({ data: THORNQUIST, error: new Error('busy') })
+    draw()
+    expect(screen.getByRole('table', { name: 'Past seasons' })).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+  })
+
   it('has one line, and no table, for a first season', () => {
     answer({ data: IGWE })
     draw()

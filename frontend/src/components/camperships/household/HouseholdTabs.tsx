@@ -93,7 +93,7 @@ function Tabs({
 }) {
   // Frozen at the family's first render: a correction that resolves the flag does not shut the
   // panel under the hand that made it.
-  const [open, setOpen] = useState<TabKey | null>(() => defaultTab(page, hash))
+  const [picked, setOpen] = useState<TabKey | null>(() => defaultTab(page, hash))
   const card = useRef<HTMLElement>(null)
 
   // A hash that turns to #income after load (a router navigation to this same page) opens Income;
@@ -182,6 +182,8 @@ function Tabs({
       meta: <span className={PAGE_TAB_PART.foldMeta}>{historyMeta(lines)}</span>,
     },
   ]
+  // A tab this season does not have is shut: the page can turn to another season with it open.
+  const open = tabs.some((t) => t.key === picked) ? picked : null
 
   return (
     <section id="income" ref={card} className={HH_CARD}>

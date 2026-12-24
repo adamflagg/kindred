@@ -53,7 +53,8 @@ class PastSessionOut(BaseModel):
     nights: int | None = Field(description="None for a program that meets all year")
     price: float | None
     price_missing: Literal["no_fee_billed"] | None = Field(
-        default=None, description="Why there is no price: CampMinder's billing has no fee for it that season"
+        default=None,
+        description="Why there is no price: no fee CampMinder billed that season could be told to be this session's",
     )
     people: int | None = Field(default=None, description="Family Camp: how many people the price is for")
     nights_before: int | None = Field(
@@ -79,7 +80,8 @@ class PastCampersChangedOut(BaseModel):
 
     year: int
     count: int
-    added: list[str]
+    added: list[str] = Field(description="New since FIRST_SEASON: in no earlier season read")
+    back: list[str] = Field(description="Not there that last season, but in an earlier one")
     gone: list[str]
 
 

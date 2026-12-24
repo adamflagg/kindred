@@ -13211,8 +13211,16 @@ export type PastCampersChangedOut = {
   count: number
   /**
    * Added
+   *
+   * New since FIRST_SEASON: in no earlier season read
    */
   added: Array<string>
+  /**
+   * Back
+   *
+   * Not there that last season, but in an earlier one
+   */
+  back: Array<string>
   /**
    * Gone
    */
@@ -13412,7 +13420,7 @@ export type PastSessionOut = {
   /**
    * Price Missing
    *
-   * Why there is no price: CampMinder's billing has no fee for it that season
+   * Why there is no price: no fee CampMinder billed that season could be told to be this session's
    */
   price_missing?: 'no_fee_billed' | null
   /**

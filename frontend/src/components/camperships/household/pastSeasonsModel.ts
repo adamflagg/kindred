@@ -137,9 +137,11 @@ function camperNote(program: ProgramKey, season: ApiAidPastSeason): string[] {
       ? `as in ${year}`
       : `${now > before.count ? 'up' : 'down'} from ${then} in ${year}`
   const named = (names: readonly string[]) => and(names.map((n) => n || 'someone'))
+  const are = (names: readonly string[], what: string) =>
+    names.length > 0 && `${named(names)} ${names.length === 1 ? 'is' : 'are'} ${what}`
   const who = [
-    before.added.length > 0 &&
-      `${named(before.added)} ${before.added.length === 1 ? 'is' : 'are'} new`,
+    are(before.added, 'new'),
+    are(before.back, 'back'),
     before.gone.length > 0 && `without ${named(before.gone)}`,
   ].filter((w) => w !== false)
   return [`${count(program, now)}, ${compared}: ${who.join(', ')}.`]
@@ -189,7 +191,7 @@ function priceNote(season: ApiAidPastSeason): string[] {
   )
   return missing.length === 0
     ? []
-    : [`No price: CampMinder has no fee billed for ${and([...new Set(missing)])} that season.`]
+    : [`No price: no CampMinder fee could be matched to ${and([...new Set(missing)])}.`]
 }
 
 function seasonNotes(program: ProgramKey, season: ApiAidPastSeason): string[] {
@@ -323,7 +325,12 @@ export function nothingToCompare(read: ApiAidPastSeasons): string | null {
   const first = String(read.first_season)
   const last = String(read.year - 1)
   const span = first === last ? `in ${first}` : `from ${first} to ${last}`
-  return `Nothing to compare yet: this family has no season with the camp ${span}.`
+  // The server lists a program only for an ask, a request or aid: with none, the family may still have been at camp.
+  const none =
+    read.programs.length === 0 && read.across.length === 0
+      ? 'no aid figures for this family'
+      : 'this family has no season with the camp'
+  return `Nothing to compare yet: ${none} ${span}.`
 }
 
 export function undecidedWords(read: ApiAidPastSeasons): string | null {

@@ -42,9 +42,10 @@ afterEach(() => {
   Element.prototype.scrollIntoView = original
 })
 
-function renderTabs(page: ApiAidHouseholdPage, hash = '') {
-  return render(<HouseholdTabs page={page} programNames={{}} hash={hash} />)
-}
+const tabsOf = (page: ApiAidHouseholdPage, hash = '') => (
+  <HouseholdTabs page={page} programNames={{}} hash={hash} />
+)
+const renderTabs = (page: ApiAidHouseholdPage, hash = '') => render(tabsOf(page, hash))
 
 const tab = (name: RegExp) => screen.getByRole('button', { name })
 const INCOME = /^Income/
@@ -161,6 +162,15 @@ describe('the Past seasons tab (#3526)', () => {
   it('is absent on the first season kept, which has none before it', () => {
     renderTabs({ ...PLAIN_PAGE, year: 2022 })
     expect(screen.queryByRole('button', { name: PAST })).toBeNull()
+  })
+
+  it('shuts with its tab when the page turns to the first season kept', async () => {
+    const { rerender } = renderTabs(PLAIN_PAGE)
+    await userEvent.click(tab(PAST))
+    rerender(tabsOf({ ...PLAIN_PAGE, year: 2022 }))
+    expect(screen.queryByRole('button', { name: PAST })).toBeNull()
+    expect(panel()).toBeNull()
+    expect(screen.queryByRole('button', DOWNLOAD)).toBeNull()
   })
 })
 
