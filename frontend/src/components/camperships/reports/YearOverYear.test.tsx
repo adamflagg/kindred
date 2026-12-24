@@ -399,6 +399,24 @@ describe('YearOverYear: the one controls row', () => {
     expect(date).toHaveValue('2027-02-01')
   })
 
+  // The press leaves the box, which already goes back to the deadline: the click must not then untick it.
+  it('goes to the deadline when the emptied box is left by pressing its checkbox', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    const box = within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    await userEvent.click(box)
+    const date = within(toolbar()).getByLabelText('Received through')
+    typeDay(date, '')
+    fireEvent.mouseDown(box)
+    fireEvent.blur(date)
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    expect(screen.getByTestId('where').textContent).toBe('')
+    // A later press unticks it as ever.
+    await userEvent.click(box)
+    expect(box).not.toBeChecked()
+  })
+
   describe('while the figures for a new date load', () => {
     let answer: (response: Response) => void
     const typeADate = async () => {

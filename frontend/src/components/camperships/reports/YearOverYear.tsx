@@ -1,5 +1,5 @@
 import { Checkbox } from '../../../kit/Checkbox'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useAidCommitteeReport } from '../../../hooks/camperships/useAidCommitteeReport'
@@ -90,6 +90,9 @@ export function YearOverYear({ view }: { view: AidView }) {
     }
     return undefined
   })()
+  // Pressing the checkbox leaves the date box first, and an emptied one then goes back to the deadline: the click acts
+  // on the checkbox as it was pressed, so it never unticks what the press itself ticked.
+  const pressed = useRef<boolean | null>(null)
   const onThroughDeadline = useCallback(
     (checked: boolean) => {
       // Unchecking keeps the deadline as the typed date: the user edits from where the figures are.
@@ -128,11 +131,17 @@ export function YearOverYear({ view }: { view: AidView }) {
           </ToolbarLabel>
           <label
             className={`${CHECK} ${KIT_FLABEL} text-foreground`}
+            onMouseDown={() => {
+              pressed.current = onDeadline
+            }}
             title={`Count applications received by the Round 1 deadline${deadline === null ? '' : `, ${formatLongDate(deadline)}`} (the default)`}
           >
             <Checkbox
               checked={onDeadline}
-              onChange={(event) => onThroughDeadline(event.target.checked)}
+              onChange={() => {
+                onThroughDeadline(!(pressed.current ?? onDeadline))
+                pressed.current = null
+              }}
             />
             Through the R1 deadline
           </label>
