@@ -73,6 +73,7 @@ import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnH
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
 import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
+import { LoadError } from '../kit/QueryGuard'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
@@ -338,7 +339,13 @@ export default function RequestReviewPanel({
   // status = "resolved". RequestReviewPanel exists to surface pending
   // and declined rows for staff approval; the status filter is dynamic,
   // driven by `filters.statuses` below.
-  const { data: requests = [], isLoading } = useQuery({
+  const {
+    data: requests = [],
+    isLoading,
+    error: requestsError,
+    isLoadingError: requestsFailed,
+    refetch: refetchRequests,
+  } = useQuery({
     queryKey: ['bunk-requests', sessionId, relatedSessionIds, year, queryKeyFilters],
     queryFn: async () => {
       let filterStr = liveRequestsFilter([sessionId, ...relatedSessionIds], year)
@@ -424,7 +431,11 @@ export default function RequestReviewPanel({
   // Staff-review exemption: absorbed-request lookup for the split modal.
   // Merged-away rows scoped by merged_into, used by staff to undo a merge.
   // These never feed satisfaction views, alerts, badges, or dots.
-  const { data: absorbedRequestsData = [], isLoading: isLoadingAbsorbedRequests } = useQuery({
+  const {
+    data: absorbedRequestsData = [],
+    isLoading: isLoadingAbsorbedRequests,
+    isLoadingError: absorbedRequestsFailed,
+  } = useQuery({
     queryKey: ['absorbed-requests', requestToSplit?.id],
     queryFn: async () => {
       if (!requestToSplit) return []
@@ -493,7 +504,11 @@ export default function RequestReviewPanel({
   const [expandedMergedRequestId, setExpandedMergedRequestId] = useState<string | null>(null)
 
   // Lazy load source links for expanded merged request dropdown
-  const { data: expandedSourceLinksData = [], isLoading: isLoadingExpandedSourceLinks } = useQuery({
+  const {
+    data: expandedSourceLinksData = [],
+    isLoading: isLoadingExpandedSourceLinks,
+    isLoadingError: expandedSourceLinksFailed,
+  } = useQuery({
     queryKey: ['expanded-source-links', expandedMergedRequestId],
     queryFn: async () => {
       if (!expandedMergedRequestId) return []
@@ -1101,8 +1116,10 @@ export default function RequestReviewPanel({
             </button>
           )}
 
-          {/* Total count */}
-          <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+          {/* Total count: none when the list could not be read, never "0 total" */}
+          {!requestsFailed && (
+            <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+          )}
         </ToolbarRow>
 
         {/* Filter Bar — always visible, single row */}
@@ -1254,6 +1271,13 @@ export default function RequestReviewPanel({
           >
             {isLoading ? (
               <LoadingBlock>Loading requests...</LoadingBlock>
+            ) : requestsFailed ? (
+              <LoadError
+                label="request"
+                error={requestsError}
+                onRetry={() => void refetchRequests()}
+                frame={false}
+              />
             ) : sortedRequests.length === 0 ? (
               <EmptyPanel frame={false} title="No requests match the current filters" />
             ) : (
@@ -1311,6 +1335,10 @@ export default function RequestReviewPanel({
                                       {isLoadingExpandedSourceLinks ? (
                                         <StateLine loading as="div">
                                           Loading source details...
+                                        </StateLine>
+                                      ) : expandedSourceLinksFailed ? (
+                                        <StateLine tone="error" as="div">
+                                          Couldn&apos;t load the source details.
                                         </StateLine>
                                       ) : expandedSourceLinks.length > 0 ? (
                                         <div className="space-y-3">
@@ -1614,6 +1642,7 @@ export default function RequestReviewPanel({
             request={splitDialog.data}
             sourceLinks={sourceLinks}
             isLoadingSourceLinks={isLoadingSourceLinks}
+            sourceLinksFailed={absorbedRequestsFailed}
             onSplitComplete={() => {
               splitDialog.close()
               toast.success('Request split successfully')

@@ -51,7 +51,8 @@ import type {
   OriginalBunkData,
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
-import { ErrorPanel, LoadingBlock } from '../kit/States'
+import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { KIT_BTN } from '../kit/tokens'
 import { Card } from '../kit/CardSurface'
 
 /**
@@ -89,9 +90,12 @@ interface CamperDetailBodyProps {
   /** The read failed and there are no rows to show in its place. */
   requestsFailed: boolean
   originalBunkData: OriginalBunkData | null | undefined
+  /** The read failed and there is nothing to show in its place. */
+  originalBunkDataFailed: boolean
   siblings: SiblingWithEnrollment[]
   siblingsLoading: boolean
   siblingsError: Error | null
+  onRetrySiblings: () => void
   camperHistory: HistoricalRecord[]
   journeyCounts: JourneyCounts
   journeyLoading: boolean
@@ -114,9 +118,11 @@ function CamperDetailBody({
   allBunkRequests,
   requestsFailed,
   originalBunkData,
+  originalBunkDataFailed,
   siblings,
   siblingsLoading,
   siblingsError,
+  onRetrySiblings,
   camperHistory,
   journeyCounts,
   journeyLoading,
@@ -262,6 +268,12 @@ function CamperDetailBody({
                 <RawDataPanel data={originalBunkData} year={currentYear} defaultExpanded={false} />
               )}
 
+              {canManageBunking && originalBunkDataFailed && (
+                <StateLine tone="error" as="div" role="alert" className="px-3 py-2">
+                  Couldn&apos;t load parent input. Try refreshing.
+                </StateLine>
+              )}
+
               {/* Parsed Bunk Requests (admin only) */}
               {isAdmin && !requestsFailed && <ParsedRequestsPanel requests={allBunkRequests} />}
             </>
@@ -284,6 +296,7 @@ function CamperDetailBody({
             siblings={siblings}
             isLoading={siblingsLoading}
             error={siblingsError}
+            onRetry={onRetrySiblings}
             title={isAdultProgram ? 'Household' : 'Siblings'}
             viewingYear={currentYear}
           />
@@ -319,10 +332,17 @@ export default function CamperDetail() {
     allAttendees,
     isLoading: camperLoading,
     error: camperError,
+    refetch: refetchCamper,
   } = useCamperEnrollment(personCmId, currentYear)
 
   // Get the person data separately for displaying even if no enrollments
-  const { data: person, error: personError } = useQuery({
+  const {
+    data: person,
+    isLoading: personLoading,
+    error: personError,
+    isLoadingError: personFailed,
+    refetch: refetchPerson,
+  } = useQuery({
     queryKey: ['person', personCmId, currentYear],
     queryFn: async () => {
       if (!personCmId) throw new Error('Invalid person ID')
@@ -367,7 +387,10 @@ export default function CamperDetail() {
   } = useCamperHistory(personCmId, currentYear, camper, allAttendees)
 
   // Fetch original CSV data using extracted hook
-  const { originalBunkData } = useOriginalBunkData(camper?.person_cm_id, currentYear)
+  const { originalBunkData, error: originalBunkDataError } = useOriginalBunkData(
+    camper?.person_cm_id,
+    currentYear
+  )
 
   // Fetch all bunk requests using extracted hook
   const { allBunkRequests, error: requestsError } = useAllBunkRequests(
@@ -380,6 +403,7 @@ export default function CamperDetail() {
     siblings,
     isLoading: siblingsLoading,
     error: siblingsError,
+    refetch: refetchSiblings,
   } = useSiblings(person?.household_id, personCmId, currentYear, isAdultProgram ? 'adult' : 'child')
 
   // Loading state
@@ -393,6 +417,11 @@ export default function CamperDetail() {
       <ErrorPanel
         title="Error loading person details"
         detail={camperError.message || 'Unable to load person information.'}
+        action={
+          <button type="button" className={KIT_BTN} onClick={() => void refetchCamper()}>
+            Try again
+          </button>
+        }
       />
     )
   }
@@ -454,9 +483,12 @@ export default function CamperDetail() {
       allBunkRequests={allBunkRequests}
       requestsFailed={requestsError !== null && allBunkRequests.length === 0}
       originalBunkData={originalBunkData}
+      originalBunkDataFailed={originalBunkDataError !== null && !originalBunkData}
       siblings={siblings}
-      siblingsLoading={siblingsLoading}
-      siblingsError={siblingsError}
+      // The household comes from the person, so siblings wait for that read and fail with it.
+      siblingsLoading={siblingsLoading || personLoading}
+      siblingsError={siblingsError ?? (personFailed ? personError : null)}
+      onRetrySiblings={() => void (personFailed ? refetchPerson() : refetchSiblings())}
       camperHistory={camperHistory}
       journeyCounts={journeyCounts}
       journeyLoading={journeyLoading}

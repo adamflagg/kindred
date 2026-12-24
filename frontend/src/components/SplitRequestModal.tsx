@@ -49,6 +49,8 @@ interface SplitRequestModalProps {
   request: BunkRequestsResponse
   sourceLinks: SourceLinkData[]
   isLoadingSourceLinks?: boolean
+  /** The merged requests could not be read, so `sourceLinks` holds only the one being split. */
+  sourceLinksFailed?: boolean
   onSplitComplete: () => void
   /**
    * Per-open nonce from kindred#2541's useRetainedDialog (kindred#2538). The
@@ -106,6 +108,7 @@ function SplitRequestForm({
   request,
   sourceLinks,
   isLoadingSourceLinks = false,
+  sourceLinksFailed = false,
   onSplitComplete,
 }: SplitRequestFormProps) {
   const queryClient = useQueryClient()
@@ -441,7 +444,11 @@ function SplitRequestForm({
             </StateLine>
           )}
 
-          {!isLoadingSourceLinks && sourceLinks.length === 0 && (
+          {sourceLinksFailed && (
+            <StateLine tone="error">Couldn&apos;t load the merged requests.</StateLine>
+          )}
+
+          {!isLoadingSourceLinks && !sourceLinksFailed && sourceLinks.length === 0 && (
             <StateLine>No sources available to split.</StateLine>
           )}
         </div>

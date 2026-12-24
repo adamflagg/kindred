@@ -4,7 +4,7 @@
  * adults included; children never see a parent; no grade filter.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -194,6 +194,32 @@ describe('useSiblings', () => {
     const { result } = renderHook(() => useSiblings(555, 3000001, 2026, 'child'), { wrapper })
     await waitFor(() => expect(result.current.siblings).toHaveLength(1))
     expect(result.current.siblings[0]?.bunkName).toBe('B-3')
+  })
+
+  // Shown as "No siblings found", a failed read is a wrong answer.
+  it.each([
+    ['the household', mockPersons],
+    ["a member's enrollment", mockAttendees],
+    ["a member's cabin", mockAssignments],
+  ])('reports a failed read of %s', async (_what, read) => {
+    mockPersons.mockResolvedValue([member(3000002)])
+    mockAttendees.mockResolvedValue([enrolment('Session 2', 'main')])
+    read.mockRejectedValue(new Error('read timed out'))
+    const { result } = renderHook(() => useSiblings(555, 3000001, 2026, 'child'), { wrapper })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.error?.message).toBe('read timed out')
+  })
+
+  it('keeps the list, with no error, when only a later refresh fails', async () => {
+    mockPersons.mockResolvedValue([member(3000002)])
+    mockAttendees.mockResolvedValue([enrolment('Session 2', 'main')])
+    const { result } = renderHook(() => useSiblings(555, 3000001, 2026, 'child'), { wrapper })
+    await waitFor(() => expect(result.current.siblings).toHaveLength(1))
+    mockPersons.mockRejectedValue(new Error('read timed out'))
+    await act(() => result.current.refetch())
+    expect(mockPersons).toHaveBeenCalledTimes(2)
+    expect(result.current.siblings).toHaveLength(1)
+    expect(result.current.error).toBeNull()
   })
 
   describe('primary program among non-summer types is deterministic', () => {

@@ -1,0 +1,117 @@
+/** The camper list says a failed read failed: never "No campers found", and no count of 0. */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import AllCampersView from './AllCampersView'
+
+const SESSION = {
+  id: 'pb-1',
+  year: 2026,
+  cm_id: 1001,
+  name: 'Session 2',
+  session_type: 'main',
+  parent_id: 0,
+  start_date: '2026-07-01',
+  end_date: '2026-07-14',
+  retired_at: '',
+}
+const reads = vi.hoisted(() => ({
+  sessions: vi.fn<() => Promise<unknown[]>>(),
+  attendees: vi.fn<() => Promise<unknown[]>>(),
+}))
+vi.mock('../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
+}))
+vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
+vi.mock('../lib/pocketbase', () => ({
+  pb: { collection: () => ({ getFullList: () => reads.sessions() }) },
+}))
+vi.mock('../utils/pocketbaseDataFetchers', () => ({
+  fetchAttendeesWithPersons: () => reads.attendees(),
+  fetchAssignmentsWithBunks: () => Promise.resolve([]),
+  fetchBunksWithPlansForYear: () =>
+    Promise.resolve({ bunks: [], bunkPlans: [{ bunk: 'b1', session: 'pb-1' }] }),
+}))
+vi.mock('../utils/transforms', () => ({
+  buildCampersFromData: () => [
+    {
+      id: '1:1001',
+      name: 'Emma Johnson',
+      first_name: 'Emma',
+      last_name: 'Johnson',
+      gender: 'F',
+      person_cm_id: 1,
+      session_cm_id: 1001,
+      assigned_bunk: '',
+    },
+  ],
+  createLookupMaps: () => ({ assignments: new Map(), bunks: new Map() }),
+}))
+
+const EMPTY = 'No campers found'
+const FAILED = 'Failed to load camper data: read timed out'
+const failing = () => Promise.reject(new Error('read timed out'))
+
+let client: QueryClient
+const open = () =>
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AllCampersView />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  reads.sessions.mockReset().mockResolvedValue([SESSION])
+  reads.attendees.mockReset().mockResolvedValue([{ id: 'att-1' }])
+})
+
+describe('AllCampersView when a read fails', () => {
+  it('says the campers could not be read, with no counts, and lists them once Try again works', async () => {
+    reads.attendees.mockImplementationOnce(failing)
+    open()
+
+    expect(await screen.findByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+    expect(screen.queryByText('0 assigned')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('1 assigned')).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
+
+  it('says so when the sessions could not be read: without them every camper is filtered out', async () => {
+    reads.sessions.mockImplementation(failing)
+    open()
+
+    expect(await screen.findByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+
+    reads.sessions.mockResolvedValue([SESSION])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('1 assigned')).toBeInTheDocument()
+  })
+
+  it('still says no campers were found when the read worked and brought none', async () => {
+    reads.attendees.mockResolvedValue([])
+    open()
+
+    expect(await screen.findByText(EMPTY)).toBeInTheDocument()
+    expect(screen.getByText('0 assigned')).toBeInTheDocument()
+  })
+
+  it('keeps the list when only a later refresh fails', async () => {
+    open()
+    await screen.findByText('1 assigned')
+    reads.attendees.mockImplementation(failing)
+    await act(() => client.invalidateQueries({ queryKey: ['all-campers'] }))
+
+    expect(reads.attendees).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('1 assigned')).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
+})

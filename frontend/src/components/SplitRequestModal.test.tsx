@@ -139,6 +139,23 @@ describe('SplitRequestModal', () => {
       expect(screen.getByRole('heading', { name: /split request/i })).toBeTruthy()
     })
 
+    it('says the merged requests could not be read, not that there is nothing to split', () => {
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest()}
+          sourceLinks={[
+            { original_request_id: 'kept', source_field: 'share_bunk_with', is_primary: true },
+          ]}
+          sourceLinksFailed
+          onSplitComplete={() => {}}
+        />
+      )
+
+      expect(screen.getByText("Couldn't load the merged requests.")).toBeInTheDocument()
+    })
+
     it('shows all contributing sources', () => {
       const sourceLinks: SourceLinkData[] = [
         { original_request_id: 'orig_1', source_field: 'share_bunk_with' },

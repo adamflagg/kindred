@@ -19,6 +19,7 @@ import { usePromptsList, usePrompt, useUpdatePrompt } from '../../hooks/useParse
 import { useTheme } from '../../hooks/useTheme'
 import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
+import { LoadError } from '../../kit/QueryGuard'
 import { LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { askConfirm } from '../../kit/confirm'
@@ -90,7 +91,13 @@ export function PromptEditorTab() {
   const [lastLoadedPromptName, setLastLoadedPromptName] = useState<string | null>(null)
 
   // Queries and mutations
-  const { data: promptsData, isLoading: isLoadingList, error: listError } = usePromptsList()
+  const {
+    data: promptsData,
+    isLoading: isLoadingList,
+    error: listError,
+    isLoadingError: listFailed,
+    refetch: refetchList,
+  } = usePromptsList()
 
   // Derive the effective selected prompt (user selection or first from list)
   const selectedPrompt = useMemo(() => {
@@ -102,11 +109,17 @@ export function PromptEditorTab() {
     data: promptContent,
     isLoading: isLoadingContent,
     error: contentError,
+    isLoadingError: contentFailed,
+    refetch: refetchContent,
   } = usePrompt(selectedPrompt)
   const updatePromptMutation = useUpdatePrompt()
 
-  // Combined error for display
-  const queryError = listError ?? contentError
+  // Nothing to edit because a read failed. A later refresh that fails keeps the text on screen.
+  const loadError = (listFailed ? listError : null) ?? (contentFailed ? contentError : null)
+  const retryLoad = () => {
+    if (listFailed) void refetchList()
+    if (contentFailed) void refetchContent()
+  }
 
   // Update editor content when prompt loads
   useEffect(() => {
@@ -338,56 +351,43 @@ export function PromptEditorTab() {
       </div>
 
       {/* Editor container */}
-      <Card className="overflow-hidden">
-        {/* Status bar */}
-        <div className="border-bark-200/70 dark:border-bark-700/70 bg-parchment-100/50 dark:bg-bark-900/30 flex items-center justify-between gap-4 border-b-2 px-4 py-2.5">
-          <div className="flex items-center gap-3 text-sm">
-            {selectedPromptMeta && (
-              <>
-                <Chip shape="md-2x0.5-xs+mono" tone="bark-100.bark-600.d-bark-700.bark-300">
-                  {selectedPromptMeta.filename}
-                </Chip>
-                <span className="text-muted-foreground flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" />
-                  {formatDate(promptContent?.modified_at ?? selectedPromptMeta.modified_at)}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {hasUnsavedChanges && (
-              <span className="flex items-center gap-1.5 text-sm font-medium text-amber-600 dark:text-amber-400">
-                <AlertCircle className="h-3.5 w-3.5" />
-                Unsaved changes
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* CodeMirror editor */}
-        <div className="relative" style={{ height: '500px' }}>
-          {isLoading ? (
-            <LoadingBlock cover>Loading prompt...</LoadingBlock>
-          ) : (
-            <div ref={editorRef} className="h-full overflow-hidden" />
-          )}
-        </div>
-      </Card>
-
-      {/* Query error display */}
-      {queryError && (
-        <Card tint="rose" pad="4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600" />
-            <div>
-              <p className="font-semibold text-rose-800 dark:text-rose-300">
-                Failed to Load Prompts
-              </p>
-              <p className="mt-1 text-sm text-rose-700 dark:text-rose-400">
-                {queryError instanceof Error ? queryError.message : 'An unknown error occurred'}
-              </p>
+      {loadError ? (
+        <LoadError label="prompt" error={loadError} onRetry={retryLoad} />
+      ) : (
+        <Card className="overflow-hidden">
+          {/* Status bar */}
+          <div className="border-bark-200/70 dark:border-bark-700/70 bg-parchment-100/50 dark:bg-bark-900/30 flex items-center justify-between gap-4 border-b-2 px-4 py-2.5">
+            <div className="flex items-center gap-3 text-sm">
+              {selectedPromptMeta && (
+                <>
+                  <Chip shape="md-2x0.5-xs+mono" tone="bark-100.bark-600.d-bark-700.bark-300">
+                    {selectedPromptMeta.filename}
+                  </Chip>
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" />
+                    {formatDate(promptContent?.modified_at ?? selectedPromptMeta.modified_at)}
+                  </span>
+                </>
+              )}
             </div>
+
+            <div className="flex items-center gap-2">
+              {hasUnsavedChanges && (
+                <span className="flex items-center gap-1.5 text-sm font-medium text-amber-600 dark:text-amber-400">
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  Unsaved changes
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* CodeMirror editor */}
+          <div className="relative" style={{ height: '500px' }}>
+            {isLoading ? (
+              <LoadingBlock cover>Loading prompt...</LoadingBlock>
+            ) : (
+              <div ref={editorRef} className="h-full overflow-hidden" />
+            )}
           </div>
         </Card>
       )}
