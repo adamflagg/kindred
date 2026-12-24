@@ -16,7 +16,7 @@ function ManageLayoutInner() {
   // layout hosts tabs with mixed access requirements (some permission-gated,
   // some admin-only), so each tab route guards itself in App.tsx instead
   // (RequirePermission or AdminRoute). A blanket isAdmin check here would
-  // lock every non-admin out of Geo/Sheets/Registration/Lodging too — the
+  // lock every non-admin out of Geo/Sheets/Registration too — the
   // exact regression #450 fixed. Do not add one back.
   const visibleTabs = MANAGE_TABS.filter((tab) => canSeeTab(tab.access, { hasPermission, isAdmin }))
 

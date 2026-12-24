@@ -4,7 +4,6 @@ import {
   CalendarDays,
   FileSpreadsheet,
   GitBranch,
-  Home,
   RefreshCw,
   Sliders,
   Workflow,
@@ -38,7 +37,7 @@ export function canSeeTab(
 }
 
 export interface ManageTabConfig {
-  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'lodging' | 'sync' | 'config' | 'audit'
+  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'sync' | 'config' | 'audit'
   label: string
   path: string
   icon: LucideIcon
@@ -73,17 +72,6 @@ export const MANAGE_TABS: ManageTabConfig[] = [
     path: '/manage/sheets',
     icon: FileSpreadsheet,
     access: { kind: 'permission', codename: Permission.SHEETS_EXPORT },
-  },
-  {
-    // Confirming cabins, correcting the unit registry and resolving ingest
-    // names are bunking staff's work, so this sits behind bunking.manage
-    // rather than admin — matching the write rules on every lodging_*
-    // collection (pb_migrations/1500000130).
-    id: 'lodging',
-    label: 'Family Camp Lodging',
-    path: '/manage/lodging',
-    icon: Home,
-    access: { kind: 'permission', codename: Permission.BUNKING_MANAGE },
   },
   {
     id: 'sync',

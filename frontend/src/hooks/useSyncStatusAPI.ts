@@ -44,6 +44,19 @@ export interface CurrentRunProgress {
   remaining_jobs: string[] | null
 }
 
+/**
+ * A season's full run that ended before its last job (`StoppedRun`, pocketbase/sync/run_controls.go).
+ * The server keeps it until that season's next full run finishes, or until it restarts.
+ */
+export interface StoppedRun {
+  year: number
+  /** Someone pressed Cancel, or the run reached its time limit. */
+  reason: 'cancelled' | 'time_limit'
+  /** Job ids, in the order they would have run. */
+  never_ran: string[]
+  stopped_at: string
+}
+
 export interface SyncStatus {
   status: 'idle' | 'running' | 'success' | 'failed' | 'pending'
   start_time?: string
@@ -153,6 +166,12 @@ export function totalRejected(summary: SyncStatus['summary']): number {
 
 // Note: "persons" is a combined sync that populates persons and households tables
 // from a single API call (tags are stored as multi-select relation on persons)
+/** One season's newest bunk-request CSV upload. */
+export interface SeasonUpload {
+  filename: string
+  uploaded_at: string
+}
+
 export interface SyncStatusResponse {
   session_groups: SyncStatus
   sessions: SyncStatus
@@ -211,6 +230,10 @@ export interface SyncStatusResponse {
   _historical_sync_running?: boolean
   _historical_sync_year?: number
   _weekly_sync_running?: boolean
+  // Whether Cancel would stop anything. Also true for a queued phase or card, which show no button.
+  _cancelable?: boolean
+  // Seasons whose last full run stopped early, newest season first
+  _stopped_runs?: StoppedRun[]
   // Configured year from backend (CAMPMINDER_SEASON_ID)
   _configured_year?: number
   // Seasons the scheduled runs cover, primary first, and what picked the primary (older backends omit both)
@@ -221,12 +244,9 @@ export interface SyncStatusResponse {
   _queue_length?: number
   // Current run progress (remaining jobs in active sequence)
   _current_run?: CurrentRunProgress
-  // Most recent bunk_requests CSV upload (filename + RFC3339 timestamp).
-  // Absent if no CSV has been uploaded for the current data dir.
-  _bunk_requests_upload?: {
-    filename: string
-    uploaded_at: string
-  }
+  // Each season's newest bunk_requests CSV upload (filename + RFC3339 timestamp), by season year.
+  // A season that never had one is absent; so is the whole field when none has.
+  _bunk_requests_uploads?: Record<number, SeasonUpload | undefined>
 }
 
 // On 401 the hook returns null instead of a fake `{}` cast to SyncStatusResponse.

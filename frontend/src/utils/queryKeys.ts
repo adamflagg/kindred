@@ -971,7 +971,8 @@ export const queryKeys = {
 }
 
 /** The Reports reads that are per season (slice 4). */
-export type AidReportKey = 'statistics' | 'programs' | 'committee' | 'development' | 'zip'
+export type AidReportKey =
+  'statistics' | 'programs' | 'committee' | 'prices' | 'development' | 'zip'
 
 /**
  * Invalidate every React Query key consumed by request-derived UI
@@ -1047,7 +1048,7 @@ const SCENARIO_REFRESH: ScenarioRefresh = {
  * (`api/services/lodging_roster_service.py:350-419`) projects `name`,
  * `area_name`, `sleeps`, `is_confirmed`, `is_active`, `inventory_class` and
  * `map_x`/`map_y` into the roster payload — every field these admin forms
- * edit. `WeekendRosterPage` links straight to `/manage/lodging/units`, so
+ * edit. Weekend's own bar links straight to Setup › Units, so
  * edit-then-go-back is the designed round trip, not an edge case.
  *
  * This became load-bearing when the weekend queries moved from a 30 second
@@ -1233,7 +1234,8 @@ export function invalidateAidMoneyQueries(
 /**
  * Every rules write calls this on settle (spec §10; slice 2): the Rules tab's reads, and Today, whose
  * Finance line counts the sections awaiting approval. An approval (`priced`) re-prices every request
- * not yet posted (a posted amount is history and never moves), so it refreshes every money read too.
+ * not yet posted (a posted amount is history and never moves), so it refreshes every money read too, and the
+ * sources and funds (Money › Funders groups them by the approved rules).
  * A draft save or a new season's start prices nothing: no version prices the season until approved.
  * It logs a rules row though (D49), so History refreshes too: directly here, through the money helper
  * on an approval.
@@ -1247,7 +1249,8 @@ export function invalidateAidRulesQueries(
 ): Promise<void> {
   // An approval's money refresh already covers the rules, Today and scenario reads, so it stands
   // alone: invalidating them twice would cancel and restart each active read's refetch.
-  if (options.priced === true) return invalidateAidMoneyQueries(queryClient)
+  // `registry` too: Money › Funders' groups, and its line naming whose rules they follow, are the approved rules'.
+  if (options.priced === true) return invalidateAidMoneyQueries(queryClient, { registry: true })
   // The scenario workspace names the rules draft's version and the version pricing the season.
   return Promise.all([
     ...[queryKeys.aidRulesPrefix(), queryKeys.aidTodayPrefix(), queryKeys.aidHistoryPrefix()].map(

@@ -45,12 +45,14 @@ import { useYear } from '../hooks/useCurrentYear'
 import { usePermissions } from '../hooks/usePermissions'
 import { Permission } from '../constants/permissions'
 import { useSyncStatusAPI } from '../hooks/useSyncStatusAPI'
+import { useRefreshWhenRequestsRead } from '../hooks/session/useRefreshWhenRequestsRead'
 import { useWeekendShellSession } from '../hooks/useWeekendShellSession'
 import { useSyncSequenceRun, BUNKING_REFRESH_CHAIN } from '../hooks/useSyncSequenceRun'
 import { RefreshHousingButton } from '../components/weekend/RefreshHousingButton'
 import { RefreshJotformButton } from '../components/weekend/RefreshJotformButton'
 import { weekendHousingSyncedAt } from '../components/weekend/weekendFreshness'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
+import { seasonToSync } from '../utils/syncSeason'
 import { queryKeys } from '../utils/queryKeys'
 import { type Program, useProgram } from '../contexts/ProgramContext'
 import { canOpenProgram } from '../config/programAccess'
@@ -61,13 +63,14 @@ import { VersionMenuRow } from '../components/VersionInfo'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
+import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../config/weekendSetup'
 import { AidNavLinks } from '../components/camperships/shell/AidNavLinks'
 import { PROGRAM_BUTTONS } from '../config/programButtons'
 import { useTour } from '../hooks/useTour'
 import { FeedbackModal } from '../components/FeedbackModal'
 import { ViewAsSwitcher } from '../components/ViewAsSwitcher'
 import { useCanViewAs } from '../hooks/useCanViewAs'
-import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
+import type { SeasonUpload } from '../hooks/useSyncStatusAPI'
 import { buildSyncTooltip } from '../utils/syncTooltip'
 import { AidFreshness } from '../components/camperships/shell/AidFreshness'
 import { AnalyticsFreshness } from '../components/metrics/AnalyticsFreshness'
@@ -92,10 +95,11 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
  * wrong first.
  */
 function WeekendFreshness({
-  syncStatus,
+  upload,
   session,
 }: {
-  syncStatus: SyncStatusResponse
+  /** The viewed season's newest CSV upload; undefined when it never had one. */
+  upload: SeasonUpload | undefined
   /**
    * The weekend on screen. Freshness is per-weekend (kindred#2601) and rides on
    * the weekend's own payload, resolved server-side from `sync_runs` history
@@ -121,10 +125,9 @@ function WeekendFreshness({
   // An unresolved `session` (the loading window) has no timestamp to read, so
   // it renders nothing here without a guard of its own.
   const housingSyncedAt = weekendHousingSyncedAt(session)
-  const upload = syncStatus._bunk_requests_upload
 
   // No empty row: with neither half to show there is nothing to lay out.
-  if (housingSyncedAt === undefined && upload?.uploaded_at === undefined) return null
+  if (housingSyncedAt === undefined && upload === undefined) return null
 
   return (
     <SubBarGroup variant="freshness">
@@ -142,7 +145,7 @@ function WeekendFreshness({
       {/*
         "Bunk notes uploaded", NOT summer's "Requests uploaded", and the
         difference is DELIBERATE (kindred#2570). One CSV, one
-        `_bunk_requests_upload` timestamp; each program reads a different
+        `_bunk_requests_uploads` timestamp; each program reads a different
         COLUMN of it, so each names what it reads. Do not tidy the two labels
         into one string.
 
@@ -156,7 +159,7 @@ function WeekendFreshness({
         2026-08-28); it used to carry the fallback, and the reasoning that
         removed it is written out at that site.
       */}
-      {upload?.uploaded_at !== undefined && (
+      {upload !== undefined && (
         <FreshnessChip
           noun="Bunk notes"
           verb="uploaded"
@@ -193,9 +196,12 @@ export const AppLayout = () => {
   const helpMenuRef = useRef<HTMLDivElement>(null)
   const canSeeSync = hasPermission(Permission.BUNKING_MANAGE)
   const { data: syncStatus } = useSyncStatusAPI({ enabled: canSeeSync })
+  useRefreshWhenRequestsRead(syncStatus?.process_requests)
   // The run "Assignments synced" dates by. A dry run dates nothing: freshnessRun answers it with
   // the job's last real run, or nothing, and the line's time and hover then name that one run.
   const assignmentsRun = freshnessRun(syncStatus?.bunk_assignments)
+  // The viewed season's own upload: a season that never had one says nothing, whatever another had.
+  const requestsUpload = syncStatus?._bunk_requests_uploads?.[currentYear]
   const { tourId, replay } = useTour()
   // Which weekend the shell is on, and whether it is an ADULT one — the shell
   // is the parent route, so `useParams` gives it nothing and this reads the
@@ -306,7 +312,9 @@ export const AppLayout = () => {
 
   // Refresh bunking mutation
   const refreshBunkingMutation = useMutation({
-    mutationFn: () => syncService.refreshBunking(fetchWithAuth),
+    // The season on screen: the one the press names, and the one the board reloads.
+    mutationFn: () =>
+      syncService.refreshBunking(fetchWithAuth, seasonToSync(queryClient, currentYear)),
     onError: (error: Error) => {
       // Nothing started, so the detector must not sit armed waiting for a
       // cutover that will never come.
@@ -437,6 +445,15 @@ export const AppLayout = () => {
                     Campers
                   </NavLinkItem>
                 )}
+                {activeProgram === 'weekend' &&
+                  canSeeTab(WEEKEND_SETUP_ACCESS, { hasPermission, isAdmin }) && (
+                    <NavLinkItem
+                      to={keepSeason(WEEKEND_SETUP_PATH, location.search)}
+                      active={isActiveRoute(WEEKEND_SETUP_PATH)}
+                    >
+                      Setup
+                    </NavLinkItem>
+                  )}
                 {activeProgram === 'summer' && isAdmin && (
                   <NavLinkItem to="/summer/debug" active={isActiveRoute('/debug')}>
                     Debug
@@ -620,7 +637,7 @@ export const AppLayout = () => {
                 the small divergence worth having.
               */}
             {activeProgram === 'weekend' && canSeeSync && syncStatus && (
-              <WeekendFreshness syncStatus={syncStatus} session={weekendSession} />
+              <WeekendFreshness upload={requestsUpload} session={weekendSession} />
             )}
             {activeProgram === 'aid' && <AidFreshness />}
             {/* "Enrollments synced 7h ago": the viewed season's attendees run (PR 4, pick 3A). */}
@@ -643,7 +660,7 @@ export const AppLayout = () => {
               */}
             {activeProgram === 'summer' &&
               syncStatus &&
-              (assignmentsRun?.end_time ?? syncStatus._bunk_requests_upload?.uploaded_at) && (
+              (assignmentsRun?.end_time ?? requestsUpload) && (
                 <SubBarGroup variant="freshness">
                   {assignmentsRun?.end_time && (
                     <FreshnessChip
@@ -679,15 +696,15 @@ export const AppLayout = () => {
 
                       Render the upload branch or NOTHING.
                     */}
-                  {syncStatus._bunk_requests_upload?.uploaded_at && (
+                  {requestsUpload && (
                     <FreshnessChip
                       noun="Requests"
                       verb="uploaded"
-                      at={syncStatus._bunk_requests_upload.uploaded_at}
+                      at={requestsUpload.uploaded_at}
                       title={`Uploaded ${formatDateLook(
-                        new Date(syncStatus._bunk_requests_upload.uploaded_at),
+                        new Date(requestsUpload.uploaded_at),
                         'usMonthDayTime'
-                      )} • ${syncStatus._bunk_requests_upload.filename} • ${buildSyncTooltip(
+                      )} • ${requestsUpload.filename} • ${buildSyncTooltip(
                         'bunk requests',
                         syncStatus.bunk_requests ?? { status: 'idle' }
                       )}`}

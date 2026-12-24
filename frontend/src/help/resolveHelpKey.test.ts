@@ -30,6 +30,11 @@ describe('resolveHelpKey', () => {
   it('keeps the literal weekend sessions route above the param route', () => {
     expect(resolveHelpKey('/weekend/sessions', '')).toBe('weekend.sessions')
   })
+  it('maps Weekend › Setup to its own key, not to a weekend named "setup" (#3511)', () => {
+    expect(resolveHelpKey('/weekend/setup', '')).toBe('weekend.setup')
+    expect(resolveHelpKey('/weekend/setup/units', '')).toBe('weekend.setup')
+    expect(resolveHelpKey('/weekend/setup/jotform', '?session=1000002')).toBe('weekend.setup')
+  })
   it('maps Analytics › Today to its own key (#3207 PR 8)', () => {
     expect(resolveHelpKey('/analytics/today', '')).toBe('analytics.today')
   })

@@ -21,6 +21,34 @@ export function boardYearSessionsQuery(year: number) {
   }
 }
 
+/**
+ * How many cabins are planned in each session under a parent, by PocketBase session id; empty when it has none under it.
+ * The board leaves out an all-gender or embedded session with no cabins.
+ */
+export function childPlanCountsQuery(
+  year: number,
+  parent: Session | null,
+  yearSessions: readonly Session[]
+) {
+  return {
+    queryKey: ['session-bunk-plan-counts', year, parent?.cm_id],
+    queryFn: async (): Promise<Record<string, number>> => {
+      const children = parent ? yearSessions.filter((s) => s.parent_id === parent.cm_id) : []
+      if (children.length === 0) return {}
+
+      const filter = `(${children.map((s) => `session = "${s.id}"`).join(' || ')}) && year = ${year}`
+      const bunkPlans = await pb
+        .collection('bunk_plans')
+        .getFullList<{ session: string }>({ filter })
+      const counts: Record<string, number> = {}
+      for (const bp of bunkPlans) {
+        counts[bp.session] = (counts[bp.session] ?? 0) + 1
+      }
+      return counts
+    },
+  }
+}
+
 /** Find one session by CampMinder id in the shared year list; undefined when the year has none. */
 export async function findBoardSession(
   queryClient: QueryClient,

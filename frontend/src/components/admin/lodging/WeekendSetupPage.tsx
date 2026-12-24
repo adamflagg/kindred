@@ -1,5 +1,5 @@
 /**
- * Family Camp lodging settings.
+ * Weekend › Setup: the settings only Weekend uses (#3511). Was Manage › Family Camp Lodging.
  *
  * The lodging registry is seeded from the camp map, but every row is editable
  * here: a seed nobody can correct is worthless (spec §3.8). Nothing in it lives
@@ -13,23 +13,27 @@ import {
   CalendarCheck,
   CalendarPlus,
   ClipboardList,
+  Home,
   Link2,
   Users,
 } from 'lucide-react'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 
 import { CabinConflictQueue } from './CabinConflictQueue'
 import { CabinWeekendsQueue } from './CabinWeekendsQueue'
 import { JotformPanel } from './JotformPanel'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
+import { WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
+import { PageBand } from '../../../kit/PageBand'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
+import { keepSeason } from '../../../utils/programUrls'
 import { SeasonRollForwardPanel } from './SeasonRollForwardPanel'
 import { UnresolvedAliasQueue } from './UnresolvedAliasQueue'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
 
-// The summer session view's tab grammar (`SessionTabs`), not a second one.
-// An icon per section for the same reason it has them: eight pills of similar
+// The standard page tabs, as Manage's own row draws them.
+// An icon per section for the same reason they have them: eight pills of similar
 // length are hard to reacquire after looking away at a 93-row table.
 //
 // `status` is here rather than on the weekend lander because every other
@@ -60,32 +64,38 @@ function isSectionId(value: string | undefined): value is SectionId {
   return SECTIONS.some((section) => section.id === value)
 }
 
-export function LodgingSettingsTab() {
+export function WeekendSetupPage() {
   const { section } = useParams<{ section?: string }>()
+  const { search } = useLocation()
   // An unknown section falls back to units rather than rendering an empty
   // page — a mistyped URL should not look like a broken feature.
   const active: SectionId = isSectionId(section) ? section : 'units'
 
   return (
-    <div className="flex flex-col gap-4">
-      <nav className={PAGE_TAB_BAR['sub-rule']} aria-label="Lodging settings sections">
-        <div className={PAGE_TAB_BAR['sub-well']}>
-          {SECTIONS.map((entry) => {
-            const isActive = entry.id === active
-            return (
-              <PageTab
-                key={entry.id}
-                look="sub"
-                to={`/manage/lodging/${entry.id}`}
-                active={isActive}
-                aria-current={isActive ? 'page' : undefined}
-                icon={entry.icon}
-              >
-                {entry.label}
-              </PageTab>
-            )
-          })}
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageBand
+        variant="lander"
+        icon={Home}
+        title="Weekend Setup"
+        subtitle="Cabins, their CampMinder names, the season and Jotform"
+      />
+
+      <nav className={PAGE_TAB_BAR['rule-row']} aria-label="Weekend setup sections">
+        {SECTIONS.map((entry) => {
+          const isActive = entry.id === active
+          return (
+            <PageTab
+              key={entry.id}
+              look="pill"
+              to={keepSeason(`${WEEKEND_SETUP_PATH}/${entry.id}`, search)}
+              active={isActive}
+              aria-current={isActive ? 'page' : undefined}
+              icon={entry.icon}
+            >
+              {entry.label}
+            </PageTab>
+          )
+        })}
       </nav>
 
       {active === 'units' && <LodgingUnitsPanel />}

@@ -235,6 +235,8 @@ class DevelopmentColumn:
     not_in_group: NotInGroup = NotInGroup(ZERO, ZERO, 0, 0)
     requests_capped: int = 0  # Rule M: the groups' requests counted at their session's cost in Total Requests
     budget: Decimal | None = None  # the Budget row: this camp's first approved budget total; the service's
+    # A dated column: requests whose posted award that day's read can't place, so none of these figures; the service's.
+    awards_not_placed: int = 0
     # Every group's awards, and the not-in-a-group ones, with the day each first stood: `awards` is their count, and
     # Today's This week › Awards counts them by day, so the card can never use another filter than the headline.
     award_ledgers: tuple[Awards, ...] = ()

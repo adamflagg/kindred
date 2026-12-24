@@ -72,8 +72,8 @@ independently.
     `parent_id`, or a weekend that is retired or a holder) keeps its own stored price and its own box. The rule, and
     the AG one it follows (an AG session's fee is its main session's), is `bunking/session_fees.py`; the season-facts
     answer names the paying session as `inherits_from`.
-  - **Takes Jotform intake** (owner re-ruling 2026-10-14): each Adult Reg session gets its own tab on Manage › Family Camp Lodging ›
-    Jotform beside the adult weekends (`JOTFORM_SESSION_TYPES`, `api/services/jotform_repository.py`), and its filings
+  - **Takes Jotform intake** (owner re-ruling 2026-10-14): each Adult Reg session gets its own tab on Weekend › Setup › Jotform,
+    beside the adult weekends (`JOTFORM_SESSION_TYPES`, `api/services/jotform_repository.py`), and its filings
     are matched against that session's registrations as an adult weekend's are. With no weekend board to hold a Requests
     tab, its queue is reviewed on the Jotform tab itself. A regular `family` weekend takes no Jotform.
   - **Shares its paired weekend's lodging board** (owner ruling 2026-10-14, OD-52): Adult Reg has no board of its own,

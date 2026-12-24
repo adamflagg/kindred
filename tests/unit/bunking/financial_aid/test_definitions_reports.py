@@ -27,6 +27,26 @@ def test_the_three_finance_report_surfaces_have_their_notes_in_order() -> None:
         "round1_phases",
         "committee_appeals",
     )
+    # The prices table's own (approved mock 2026-12-23, kindred#3668), folded under the page's six: at most six show.
+    assert SURFACES["reports-prices"] == (
+        "prices_per_day",
+        "prices_fees",
+        "prices_aid",
+        "prices_cover",
+        "prices_who",
+        "prices_waitlist",
+    )
+
+
+def test_the_prices_notes_say_what_each_figure_counts_and_never_that_a_price_was_the_reason() -> None:
+    """kindred#3668: the seasons moved together; the page never says one thing caused another."""
+    assert "Session lengths change between seasons" in BY_KEY["prices_per_day"].text
+    assert "before aid or any discount" in BY_KEY["prices_fees"].text
+    assert "every outside grant" in BY_KEY["prices_aid"].text
+    assert "as on Development" in BY_KEY["prices_aid"].text
+    assert "blank until its Round 1 is posted" in BY_KEY["prices_cover"].text
+    assert "each camper once" in BY_KEY["prices_who"].text
+    assert "as CampMinder holds it now" in BY_KEY["prices_waitlist"].text
 
 
 def test_awarded_is_posted_on_live_requests_the_camps_own_aid_unlike_developments_grants_awards() -> None:
@@ -194,7 +214,8 @@ def test_the_year_over_year_note_texts_are_the_approved_mock() -> None:
     )
     assert BY_KEY["committee_apps"].text == (
         "Applications: camper × session (household × session for Family Camp), cancelled ones included. "
-        "Asks are Round 1 asks only, as they stood at the cutoff."
+        "Asks are Round 1 asks only, as they stood at the cutoff, each counted at no more than its session's cost, as "
+        "Statistics does. An r season's asks are as typed."
     )
     assert BY_KEY["as_reported"].text == (
         "P and r: P = the dashboard's Posted; r = as reported, typed once from finance's committee decks or that "

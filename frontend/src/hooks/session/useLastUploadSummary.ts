@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
-import { useSyncStatusAPI, type SyncStatus } from '../useSyncStatusAPI'
+import { useSyncStatusAPI } from '../useSyncStatusAPI'
 import { fetchLatestUploadRun } from '../../services/csvPipelineStatus'
 import {
   buildUploadChanges,
@@ -13,7 +13,7 @@ import {
   type UploadChange,
   type UploadChangeCounts,
 } from '../../services/sessionUploadChanges'
-import { invalidateRequestQueries, queryKeys } from '../../utils/queryKeys'
+import { queryKeys } from '../../utils/queryKeys'
 
 export interface LastUploadSummary {
   runId: string | null
@@ -31,7 +31,8 @@ export interface LastUploadSummary {
  * The bunks page aggregates a session WITH its related AG (all-gender) sessions, which have
  * distinct `session_cm_id`s, so this reads the viewed session's cm_id and its AG cm_ids together.
  *
- * The button and the window both take this one result, so their counts cannot differ.
+ * The button and the window both take this one result, so their counts cannot differ. A newer
+ * upload reaches an open board through `useRefreshWhenRequestsRead`, in the top bar.
  */
 export function useLastUploadSummary(
   sessionCmId: number | undefined,
@@ -39,23 +40,7 @@ export function useLastUploadSummary(
 ): LastUploadSummary {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   const year = useYear()
-  const queryClient = useQueryClient()
   const { data: syncStatus } = useSyncStatusAPI()
-
-  // A CSV can be uploaded from the header with a board open, and nothing else tells the board when
-  // its answers have been read. The job's end is the signal, not the run's record: that is written
-  // first, and its rows after it.
-  const job: SyncStatus | undefined = syncStatus?.process_requests
-  const processing = job?.status === 'running'
-  const wasProcessing = useRef(false)
-  useEffect(() => {
-    if (wasProcessing.current && !processing) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.lastUploadSummaryPrefix() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionUploadChangesPrefix() })
-      invalidateRequestQueries(queryClient)
-    }
-    wasProcessing.current = processing
-  }, [processing, queryClient])
 
   const { data: run } = useQuery({
     queryKey: queryKeys.lastUploadSummary(year),
@@ -86,7 +71,7 @@ export function useLastUploadSummary(
   const uploadedAt =
     finishedAt === null
       ? null
-      : uploadTime(finishedAt, syncStatus?._bunk_requests_upload?.uploaded_at)
+      : uploadTime(finishedAt, syncStatus?._bunk_requests_uploads?.[year]?.uploaded_at)
   const changes = useMemo(
     () => buildUploadChanges(answers ?? [], requests ?? [], uploadedAt),
     [answers, requests, uploadedAt]

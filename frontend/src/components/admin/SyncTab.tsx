@@ -11,7 +11,12 @@ import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-re
 import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
-import { totalRejected, type SyncStatus, type QueuedSyncItem } from '../../hooks/useSyncStatusAPI'
+import {
+  totalRejected,
+  type StoppedRun,
+  type SyncStatus,
+  type QueuedSyncItem,
+} from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
 import { SessionLineageAuditLine } from './SessionLineageAuditLine'
 import { useSyncFinishInvalidation } from '../../hooks/useSyncFinishInvalidation'
@@ -52,9 +57,15 @@ import {
 } from './syncTypes'
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
+import { FoldToggle } from '../../kit/FoldRow'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
+
+/** A job's card name; a job this build has no card for reads as its id, in words. */
+function jobName(jobId: string): string {
+  return ALL_SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
+}
 
 /** Gradient arrow connecting pipeline stages */
 function PipelineConnector({ gradient }: { gradient: string }) {
@@ -62,6 +73,64 @@ function PipelineConnector({ gradient }: { gradient: string }) {
     <div className="text-bark-400 dark:text-bark-600 flex flex-shrink-0 items-center gap-1 px-1">
       <div className={`h-px w-6 bg-gradient-to-r ${gradient}`} />
       <ChevronRight className="h-3 w-3" />
+    </div>
+  )
+}
+
+const stoppedWhy = (run: StoppedRun) =>
+  run.reason === 'cancelled' ? 'canceled' : 'ran out of time'
+const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at), 'usMonthDayTime')
+const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
+
+/**
+ * One row for every season whose last full run stopped early, closed to start (owner, 2026-12-23): a
+ * canceled nightly stops two seasons, and two lists of names filled the page. The row says when and
+ * why only where the seasons agree; the fold names each season's jobs, which are the cards still
+ * showing older results, and its own time and reason where they don't.
+ */
+function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
+  const [open, setOpen] = useState(false)
+  const seasons = [...runs].sort((a, b) => a.year - b.year)
+  const [first] = seasons
+  if (!first) return null
+
+  const several = seasons.length > 1
+  const sameWhy = seasons.every((run) => run.reason === first.reason)
+  const sameWhen = seasons.every((run) => stoppedWhen(run) === stoppedWhen(first))
+  const years = seasons.map((run) => String(run.year))
+  const named = several
+    ? `${years.slice(0, -1).join(', ')} and ${years.slice(-1).join('')} syncs`
+    : `${years.join('')} sync`
+  const canceled = several ? 'were canceled' : 'was canceled'
+  const happened = !sameWhy
+    ? 'stopped early'
+    : first.reason === 'cancelled'
+      ? canceled
+      : stoppedWhy(first)
+  const total = seasons.reduce((sum, run) => sum + run.never_ran.length, 0)
+
+  return (
+    <div>
+      <ToolbarText variant="mutedSm">
+        <FoldToggle open={open} onToggle={() => setOpen(!open)}>
+          <ToolbarText variant="selectedCountSemibold">
+            The {named} {happened}
+            {sameWhen && ` ${stoppedWhen(first)}`}. {jobCount(total)} never ran.
+          </ToolbarText>
+        </FoldToggle>
+      </ToolbarText>
+      {open &&
+        seasons.map((run) => (
+          <p key={run.year} className="mt-1 pl-3">
+            <ToolbarText variant="mutedSm">
+              <ToolbarText variant="selectedCountSemibold">
+                {run.year}
+                {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
+              </ToolbarText>{' '}
+              {run.never_ran.map(jobName).join(', ')}
+            </ToolbarText>
+          </p>
+        ))}
     </div>
   )
 }
@@ -164,6 +233,13 @@ export function SyncTab() {
   const queue: QueuedSyncItem[] = syncStatus?._queue ?? []
   const hasQueuedItems = queue.length > 0
   const remainingJobs = syncStatus?._current_run?.remaining_jobs ?? []
+
+  // A full run is on (the nightly, or a season's) and the server can still cancel it. A phase or a
+  // single card sets neither flag and gets no button.
+  const canCancel =
+    syncStatus?._cancelable === true &&
+    (syncStatus._daily_sync_running === true || syncStatus._historical_sync_running === true)
+  const stoppedRuns = syncStatus?._stopped_runs ?? []
 
   // Find the currently running job(s) with their status (includes year)
   const runningJobs = useMemo(() => {
@@ -632,7 +708,7 @@ export function SyncTab() {
 
             {/* Action Group */}
             <div className="flex gap-2 lg:ml-auto">
-              {(syncStatus._daily_sync_running ?? syncStatus._historical_sync_running) && (
+              {canCancel && (
                 <button
                   onClick={() => cancelRunningSync.mutate()}
                   disabled={cancelRunningSync.isPending}
@@ -777,7 +853,6 @@ export function SyncTab() {
 
                   {/* Job chips - show first 4, then "+N more" */}
                   {remainingJobs.slice(0, 4).map((jobId) => {
-                    const syncType = ALL_SYNC_TYPES.find((t) => t.id === jobId)
                     return (
                       <Chip
                         as="div"
@@ -786,9 +861,7 @@ export function SyncTab() {
                         tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
                         className="flex-shrink-0"
                       >
-                        <span className="text-xs font-medium">
-                          {syncType?.name ?? jobId.replace(/_/g, ' ')}
-                        </span>
+                        <span className="text-xs font-medium">{jobName(jobId)}</span>
                       </Chip>
                     )
                   })}
@@ -883,6 +956,8 @@ export function SyncTab() {
             </button>
           </div>
         </ToolbarRow>
+
+        <StoppedRunsRow runs={stoppedRuns} />
       </div>
 
       {/* Phase-based Sync Types Sections */}
