@@ -2,7 +2,7 @@
  * Overview, Cancellations and Waitlist comparing two seasons: a session both seasons ran is one row, 0 on the side
  * where nobody is on it, and only a session one season did not run reads NEW, GONE or "not offered".
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import CancellationAnalysis from './CancellationAnalysis'
@@ -93,6 +93,31 @@ const cells = (title: string, name: string) =>
     .getAllByRole('cell')
     .map((c) => c.textContent)
 
+/** The compare season's own session list is still loading, or failed. */
+const listsNotIn = (state: { sessionsRunLoading?: boolean; sessionsRunError?: Error }) => {
+  const retrySessionsRun = vi.fn()
+  vi.mocked(useMetricsSession).mockReturnValue({
+    ...vi.mocked(useMetricsSession)(),
+    sessionsRun: undefined,
+    sessionsRunLoading: false,
+    sessionsRunError: null,
+    retrySessionsRun,
+    ...state,
+  })
+  return retrySessionsRun
+}
+/** False labels are never shown as final: the busy cue covers them, or the error stands in for them. */
+const expectBusy = () => {
+  expect(screen.getByText('Loading 2026…')).toBeInTheDocument()
+  expect(card('Session Details').closest('[inert]')).not.toBeNull()
+}
+const expectPairingError = (retry: () => void) => {
+  expect(screen.getByText(/Failed to load session pairing data: no list/)).toBeInTheDocument()
+  expect(screen.queryByText('Session Details')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(retry).toHaveBeenCalledOnce()
+}
+
 beforeEach(() => scope())
 
 describe('Registration › Overview', () => {
@@ -167,13 +192,16 @@ describe('Registration › Overview', () => {
     )
   })
 
-  it('reads as before until both seasons have listed their sessions', () => {
-    vi.mocked(useMetricsSession).mockReturnValue({
-      ...vi.mocked(useMetricsSession)(),
-      sessionsRun: undefined,
-    })
+  it('is busy until both seasons have listed their sessions', () => {
+    listsNotIn({ sessionsRunLoading: true })
     show([enrolled(9100001, 50)], [enrolled(9100005, 6)])
-    expect(rowOf('Session Details', 'Counselors')).toHaveTextContent('not offered in 2027')
+    expectBusy()
+  })
+
+  it('says a session list failed, with Try again', () => {
+    const retry = listsNotIn({ sessionsRunError: new Error('no list') })
+    show([enrolled(9100001, 50)], [enrolled(9100005, 6)])
+    expectPairingError(retry)
   })
 })
 
@@ -230,6 +258,18 @@ describe('Registration › Cancellations', () => {
     // Its own list holds this season's cancellations only
     expect(rowOf('Session Details', 'Session 3')).toBeUndefined()
   })
+
+  it('is busy until both seasons have listed their sessions', () => {
+    listsNotIn({ sessionsRunLoading: true })
+    show([cancelled(9100001, 4)], [cancelled(9100002, 6)])
+    expectBusy()
+  })
+
+  it('says a session list failed, with Try again', () => {
+    const retry = listsNotIn({ sessionsRunError: new Error('no list') })
+    show([cancelled(9100001, 4)], [cancelled(9100002, 6)])
+    expectPairingError(retry)
+  })
 })
 
 describe('Registration › Waitlist', () => {
@@ -255,14 +295,25 @@ describe('Registration › Waitlist', () => {
   })
   const TABLE = 'Waitlist by Session Comparison'
 
-  it('pairs a session with no waitlist in one season, and still says NEW for a real one', () => {
-    vi.mocked(useComparisonWaitlistData).mockReturnValue(
-      loaded(
-        metrics([waitlisted(9100001, 4), waitlisted(9100003, 2)]),
-        metrics([waitlisted(9100002, 6)])
-      )
-    )
+  const show = (current: object[], prior: object[]) => {
+    vi.mocked(useComparisonWaitlistData).mockReturnValue(loaded(metrics(current), metrics(prior)))
     render(<WaitlistAnalysis />)
+  }
+
+  it('is busy until both seasons have listed their sessions', () => {
+    listsNotIn({ sessionsRunLoading: true })
+    show([waitlisted(9100001, 4)], [waitlisted(9100002, 6)])
+    expectBusy()
+  })
+
+  it('says a session list failed, with Try again', () => {
+    const retry = listsNotIn({ sessionsRunError: new Error('no list') })
+    show([waitlisted(9100001, 4)], [waitlisted(9100002, 6)])
+    expectPairingError(retry)
+  })
+
+  it('pairs a session with no waitlist in one season, and still says NEW for a real one', () => {
+    show([waitlisted(9100001, 4), waitlisted(9100003, 2)], [waitlisted(9100002, 6)])
     expect(cells(TABLE, 'Session 2').slice(1)).toEqual(['4', '0', '+4'])
     expect(cells(TABLE, 'Session 3').slice(1)).toEqual(['0', '6', '−6(−100.0%)'])
     expect(cells(TABLE, 'Session 7').at(-1)).toBe('NEW')

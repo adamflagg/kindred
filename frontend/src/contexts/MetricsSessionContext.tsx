@@ -97,7 +97,13 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
   const [expandedRetention, setExpandedRetention] = useState(false)
 
   // Fetch sessions for the current year
-  const { data: loadedSessions, isLoading, isPlaceholderData } = useMetricsSessions(currentYear)
+  const {
+    data: loadedSessions,
+    isLoading,
+    isPlaceholderData,
+    error: listError,
+    refetch: refetchList,
+  } = useMetricsSessions(currentYear)
   const sessions = useMemo(() => loadedSessions ?? [], [loadedSessions])
 
   // Get session from URL param
@@ -233,9 +239,12 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
 
   // The sessions each season ran in this scope. keepPreviousData can hand back another season's list while one
   // loads: neither is used until both are their own.
-  const { data: compareSessions, isPlaceholderData: compareIsPlaceholder } = useMetricsSessions(
-    compareYear ?? 0
-  )
+  const {
+    data: compareSessions,
+    isPlaceholderData: compareIsPlaceholder,
+    error: compareListError,
+    refetch: refetchCompareList,
+  } = useMetricsSessions(compareYear ?? 0)
   const sessionsRun = useMemo(() => {
     if (compareYear === null || !loadedSessions || !compareSessions) return undefined
     if (isPlaceholderData || compareIsPlaceholder) return undefined
@@ -261,6 +270,14 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     selectedDuration,
     selectedSessionCmId,
   ])
+  // Without both lists a session with nobody in one season would read NEW or GONE: the pages wait, or say so.
+  const sessionsRunError =
+    compareYear !== null && !sessionsRun ? (listError ?? compareListError ?? null) : null
+  const sessionsRunLoading = compareYear !== null && !sessionsRun && sessionsRunError === null
+  const retrySessionsRun = useCallback(() => {
+    if (listError) void refetchList()
+    if (compareListError) void refetchCompareList()
+  }, [listError, refetchList, compareListError, refetchCompareList])
 
   const sessionTypesParam = useMemo(() => {
     return activeSessionTypes.join(',')
@@ -474,6 +491,9 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       setCompareYear,
       isComparing,
       sessionsRun,
+      sessionsRunLoading,
+      sessionsRunError,
+      retrySessionsRun,
       includeTeenPipeline,
       setIncludeTeenPipeline,
       scopeHasTeens,
@@ -506,6 +526,9 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       setCompareYear,
       isComparing,
       sessionsRun,
+      sessionsRunLoading,
+      sessionsRunError,
+      retrySessionsRun,
       includeTeenPipeline,
       setIncludeTeenPipeline,
       scopeHasTeens,

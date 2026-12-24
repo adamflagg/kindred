@@ -179,6 +179,9 @@ export default function RegistrationOverview() {
     viewMode,
     selectedTeenType,
     sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
 
   // Always use enrolled status only
@@ -262,12 +265,17 @@ export default function RegistrationOverview() {
   )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
   // The session lineage map pairs this season's sessions with the compare year's; a comparison
   // waits for it rather than pairing by name.
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
+  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock variant="page">Loading registration data...</LoadingBlock>
@@ -277,12 +285,12 @@ export default function RegistrationOverview() {
     return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
   }
 
-  if (lineagesNeeded && lineages.error) {
+  if (pairingError) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
       />
     )
   }

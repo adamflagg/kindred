@@ -68,6 +68,12 @@ export interface MetricsSessionContextType {
    * seasons' own lists have loaded.
    */
   sessionsRun: SessionsRun | undefined
+  /** A comparison is on and `sessionsRun` is still on its way */
+  sessionsRunLoading: boolean
+  /** A season's session list failed to load, so there is no `sessionsRun` */
+  sessionsRunError: Error | null
+  /** Ask again for the list that failed */
+  retrySessionsRun: () => void
   /** Set the comparison year (null to disable comparison) */
   setCompareYear: (year: number | null) => void
   /** Whether comparison mode is active */

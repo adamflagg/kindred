@@ -156,6 +156,9 @@ export default function WaitlistAnalysis() {
     durationParam,
     filterOptions,
     sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
@@ -179,7 +182,11 @@ export default function WaitlistAnalysis() {
   const compData = compareView.comparable ? comparison?.data : undefined
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const busyYear = isPlaceholderData || pickedCompareYear === null ? currentYear : pickedCompareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each
@@ -223,6 +230,7 @@ export default function WaitlistAnalysis() {
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
+  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -255,12 +263,12 @@ export default function WaitlistAnalysis() {
     [compData]
   )
 
-  if (lineagesNeeded && lineages.error && !isLoading && !error) {
+  if (pairingError && !isLoading && !error) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
       />
     )
   }

@@ -280,7 +280,9 @@ NEW or GONE.
 
 Velocity keeps one prior summary per current row and never adds two. While the
 map loads, a page shows its loading state; if it fails, an error line with Try
-again. Nothing falls back to names.
+again. The two session lists behave the same way on Overview, Cancellations and
+Waitlist: a comparison that arrives before them stays dimmed under "Loading",
+and a list that failed gives the error line. Nothing falls back to names.
 
 The answer is cached, as metric responses are (the API's in-memory metrics cache,
 two hours). Each saved edit asks the API to clear what `session_lineages` feeds,

@@ -13,6 +13,8 @@ import { useMetricsSession } from '../hooks/useMetricsSession'
 interface ListState {
   data: unknown[] | undefined
   isPlaceholderData?: boolean
+  error?: Error
+  refetch?: () => void
 }
 const lists = vi.hoisted((): { byYear: Record<number, unknown> } => ({ byYear: {} }))
 vi.mock('../hooks/useMetricsSessions', () => ({
@@ -102,12 +104,45 @@ describe('sessionsRun: the sessions each season ran in the scope on screen', () 
     expect(ids(sessionsRun?.prior)).toEqual([1, 6])
   })
 
-  it('is empty-handed with no comparison', () => {
-    expect(open('').result.current.sessionsRun).toBeUndefined()
+  it('is empty-handed with no comparison, and waits for nothing', () => {
+    const context = open('').result.current
+    expect(context.sessionsRun).toBeUndefined()
+    expect(context.sessionsRunLoading).toBe(false)
+    expect(context.sessionsRunError).toBeNull()
+  })
+
+  it('is loading until the compared season has its list, then not', () => {
+    setList(2026, { data: undefined })
+    expect(open('?compare=2026').result.current.sessionsRunLoading).toBe(true)
+    setList(2026, { data: [session(1, 'main')] })
+    expect(open('?compare=2026').result.current.sessionsRunLoading).toBe(false)
+  })
+
+  it('says when a list failed, and asks for that one again', () => {
+    const error = new Error('no list')
+    const failed = vi.fn()
+    const fine = vi.fn()
+    setList(2027, { data: [session(1, 'main')], refetch: fine })
+    setList(2026, { data: undefined, error, refetch: failed })
+    const context = open('?compare=2026').result.current
+    expect(context.sessionsRunError).toBe(error)
+    expect(context.sessionsRunLoading).toBe(false)
+    context.retrySessionsRun()
+    expect(failed).toHaveBeenCalledOnce()
+    expect(fine).not.toHaveBeenCalled()
+  })
+
+  it('keeps a list it has when a later refresh of it fails', () => {
+    setList(2026, { data: [session(1, 'main')], error: new Error('no list') })
+    const context = open('?compare=2026').result.current
+    expect(ids(context.sessionsRun?.prior)).toEqual([1])
+    expect(context.sessionsRunError).toBeNull()
   })
 
   it.each([2027, 2026])("waits while %i's list is still the season before it", (year) => {
     setList(year, { data: [session(1, 'main')], isPlaceholderData: true })
-    expect(open('?compare=2026').result.current.sessionsRun).toBeUndefined()
+    const context = open('?compare=2026').result.current
+    expect(context.sessionsRun).toBeUndefined()
+    expect(context.sessionsRunLoading).toBe(true)
   })
 })
