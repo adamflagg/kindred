@@ -11,16 +11,39 @@ Note: sys.path manipulation is handled here to ensure imports work correctly.
 """
 
 import sys
+from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
 
+from tests import _network_guard
 from tests._env import is_truthy_env
 
 # Add project root to path to allow imports
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
+
+_network_guard.install()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    _network_guard.open_for(item.path)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item) -> Generator[None]:
+    """Fail a test that tried to reach a live server or the public network, even if the app hid the error."""
+    try:
+        yield
+    finally:
+        refused = _network_guard.close()
+    if refused:
+        pytest.fail(
+            "This test tried to reach " + ", ".join(sorted(set(refused))) + ". Mock that call: see tests/CLAUDE.md.",
+            pytrace=False,
+        )
 
 
 def create_mock_pocketbase():

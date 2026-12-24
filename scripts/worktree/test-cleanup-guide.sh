@@ -4,8 +4,8 @@
 #
 # cleanup.sh finds its repo from the current directory's git common dir, so each
 # case runs a COPY of it inside a throwaway repo, with a stub `gh` that reports
-# every PR as merged. Nothing here touches the real checkout or any real guide
-# checkout.
+# every branch's PR as merged at the commit the branch is on. Nothing here
+# touches the real checkout or any real guide checkout.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -20,7 +20,15 @@ unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
 mkdir -p "$SCRATCH/bin"
-printf '#!/bin/sh\necho MERGED\n' > "$SCRATCH/bin/gh"
+cat > "$SCRATCH/bin/gh" <<'EOF'
+#!/bin/sh
+# What `gh pr list --head <branch> --jq '... number headRefOid'` prints.
+while [ $# -gt 0 ]; do
+    [ "$1" = "--head" ] && branch="$2"
+    shift
+done
+echo "1 $(git rev-parse "refs/heads/$branch")"
+EOF
 chmod +x "$SCRATCH/bin/gh"
 export PATH="$SCRATCH/bin:$PATH"
 

@@ -936,7 +936,8 @@ class TestOverrideCRUD:
             year=2025,
         )
 
-        result = await service.create_override(data)
+        with patch("api.services.geo_service.geocode_location", AsyncMock(return_value=None)):
+            result = await service.create_override(data)
 
         assert result.id == "new1"
         assert result.canonical_name == "New School"

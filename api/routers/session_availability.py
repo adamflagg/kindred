@@ -9,7 +9,7 @@ from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.logging_config import get_logger
 
 from ..schemas.session_availability import SessionAvailabilityResponse
-from .metrics import _create_repository
+from .metrics import _create_repository, compute_off_loop
 
 logger = get_logger(__name__)
 
@@ -40,9 +40,12 @@ async def get_session_availability(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = SessionAvailabilityService(repository)
-    return await service.calculate_availability(
-        year=year,
-        session_types=type_filter,
-        session_cm_id=session_cm_id,
-        duration=duration,
+    return await compute_off_loop(
+        repository,
+        service.calculate_availability(
+            year=year,
+            session_types=type_filter,
+            session_cm_id=session_cm_id,
+            duration=duration,
+        ),
     )

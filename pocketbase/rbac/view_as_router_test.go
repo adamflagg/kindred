@@ -41,9 +41,10 @@ func newViewAsTestApp(t testing.TB) *tests.TestApp {
 	mustSave(t, app, core.NewRecord(solverRuns))
 
 	config := core.NewBaseCollection("config")
-	config.Fields.Add(&core.TextField{Name: "key"})
+	config.Fields.Add(&core.TextField{Name: "category"}, &core.TextField{Name: "config_key"})
 	config.Fields.Add(&core.JSONField{Name: "metadata", MaxSize: 2000000})
 	config.CreateRule = types.Pointer(authedRule)
+	config.UpdateRule = types.Pointer(authedRule)
 	mustSave(t, app, config)
 	return app
 }
@@ -67,7 +68,7 @@ func TestViewAsMiddleware(t *testing.T) {
 	}
 	const listProbe = "/api/collections/probe_bunking/records"
 	const listSolverRuns = "/api/collections/solver_runs/records"
-	regBody := `{"key":"reg_dates","metadata":{"business_category":"registration"}}`
+	regBody := `{"category":"registration","config_key":"priority_reg_date"}`
 	squattedID := viewAsPersonaID([]string{"metrics.geo", "registration.manage"})
 	squattedEmail := squattedID + "@" + viewAsPersonaEmailDomain
 	standInID := viewAsPersonaID([]string{"bunking.manage"})
@@ -223,7 +224,7 @@ func TestViewAsMiddleware(t *testing.T) {
 			Name: "config write guard: admin without a persona may write", Method: http.MethodPost,
 			URL: "/api/collections/config/records", Body: strings.NewReader(regBody),
 			TestAppFactory: factory, BeforeTestFunc: asUser(true, nil, ""), Headers: headers,
-			ExpectedStatus: http.StatusOK, ExpectedContent: []string{`"key":"reg_dates"`},
+			ExpectedStatus: http.StatusOK, ExpectedContent: []string{`"config_key":"priority_reg_date"`},
 		},
 		{
 			// The squatting hole: OAuth2 first sign-up forwards client createData

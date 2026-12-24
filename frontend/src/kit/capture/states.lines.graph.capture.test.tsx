@@ -18,11 +18,6 @@ vi.mock('../../services/socialGraph', () => ({
           : Promise.resolve({ nodes: [], edges: [], metadata: {} }),
   },
 }))
-vi.mock('../../services/GraphCacheService', () => ({
-  graphCacheService: {
-    getBunkGraph: (_b: number, _s: number, loader: () => Promise<unknown>) => loader(),
-  },
-}))
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: () => ({

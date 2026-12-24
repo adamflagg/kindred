@@ -27,16 +27,9 @@ from bunking.solver.constants import (
 )
 
 from .base import SolverContext
-from .helpers import get_eligible_campers_for_bunk, is_ag_session_bunk, is_edge_bunk_for_grades
+from .helpers import age_to_months, get_eligible_campers_for_bunk, is_ag_session_bunk, is_edge_bunk_for_grades
 
 logger = get_logger(__name__)
-
-
-def _age_to_months(age: float) -> int:
-    """Convert CampMinder age format (years.months) to total months."""
-    years = int(age)
-    months = round((age - years) * 100)
-    return years * 12 + months
 
 
 def add_age_spread_constraints(ctx: SolverContext) -> None:
@@ -88,7 +81,7 @@ def add_age_spread_constraints(ctx: SolverContext) -> None:
         age_months_data = []
         for person_idx, person in eligible_campers:
             if hasattr(person, "age"):
-                age_months = _age_to_months(person.age)
+                age_months = age_to_months(person.age)
             else:
                 age_months = person.grade * 12 + 120
             age_months_data.append((person_idx, age_months))

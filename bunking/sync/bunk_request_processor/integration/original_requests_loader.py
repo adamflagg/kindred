@@ -120,8 +120,9 @@ class OriginalRequestsLoader:
 
         # Session repository for DB-based session queries
         self._session_repo = SessionRepository(pb)
-        # Cache valid bunking session IDs to avoid repeated DB calls
-        self._valid_session_ids = self._session_repo.get_valid_bunking_session_ids(year)
+        # Cache valid bunking session IDs to avoid repeated DB calls. A failed read raises, as a failed
+        # attendee read below does: an empty set would drop every requester as not enrolled.
+        self._valid_session_ids = self._session_repo.get_valid_bunking_session_ids(year, raise_on_error=True)
 
     def load_persons_cache(self) -> None:
         """Pre-load session data for the year.

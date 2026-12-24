@@ -184,6 +184,32 @@ class TestComputeTargetReconcileActionsReopenDirection:
 
         assert actions == [TargetReconcileAction(bunk_request_id="br1", action="reopen", reason="enrollment_change")]
 
+    def test_no_reopen_when_the_requester_has_left_the_session(self) -> None:
+        """reconcile_request_lifecycle declines a moved camper's old-session requests as
+        session_mismatch. The friend they named is still in that session, but the
+        requester is not, so reopening would undo the move the same night."""
+        bunk_requests = [
+            {
+                "id": "br1",
+                "requester_id": 1001,
+                "requestee_id": 1002,
+                "session_id": 100,
+                "status": "declined",
+                "disposition_reason": "session_mismatch",
+            },
+        ]
+
+        def actions(requester_sessions: set[int]) -> list[TargetReconcileAction]:
+            return compute_target_reconcile_actions(
+                bunk_requests=bunk_requests,
+                active_sessions_by_cm_id={1001: requester_sessions, 1002: {100}},
+            )
+
+        assert actions({200}) == []
+        assert actions({100, 200}) == [
+            TargetReconcileAction(bunk_request_id="br1", action="reopen", reason="enrollment_change")
+        ]
+
     def test_no_reopen_when_target_not_attending_and_still_not_enrolled(self) -> None:
         """Olivia Chen (1003) declined as target_not_attending and is still not enrolled
         → no action."""
@@ -550,10 +576,12 @@ def _make_br(
     session_id: int,
     status: str = "resolved",
     disposition_reason: str = "",
+    requester_id: int | None = None,
 ) -> MagicMock:
     """Build a MagicMock bunk_requests record."""
     br = MagicMock()
     br.id = br_id
+    br.requester_id = requester_id
     br.requestee_id = requestee_id
     br.session_id = session_id
     br.status = status
@@ -713,6 +741,30 @@ class TestRunTargetReconcilePhase:
         pb_client.collection.return_value.update.assert_called_once_with(
             "br1", {"status": "pending", "disposition_reason": "enrollment_change"}
         )
+
+    def test_no_reopen_in_phase_runner_when_the_requester_has_left_the_session(self) -> None:
+        attendees = [
+            _make_attendee(1001, status_id=2, session_cm_id=100),
+            _make_attendee(1002, status_id=2, session_cm_id=200),
+        ]
+        brs = [
+            _make_br(
+                "br1",
+                requester_id=1002,
+                requestee_id=1001,
+                session_id=100,
+                status="declined",
+                disposition_reason="session_mismatch",
+            )
+        ]
+
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
+
+        result = run_target_reconcile_phase(pb_client, year=2025)
+
+        assert result["reopened_count"] == 0
+        pb_client.collection.return_value.update.assert_not_called()
 
     def test_no_reopen_for_ineligible_decline_reason_in_phase_runner(self) -> None:
         """self_referential decline is not eligible for reopen even if target enrolled."""

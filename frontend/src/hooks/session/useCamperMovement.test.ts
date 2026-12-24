@@ -112,19 +112,6 @@ describe('camper movement scenarios', () => {
 
       expect(wasChanged).toBe(true)
     })
-
-    it('should invalidate graph cache on successful move', () => {
-      const mockGraphCacheService = {
-        invalidate: vi.fn(),
-      }
-
-      const sessionCmId = 1234
-
-      // After successful move
-      mockGraphCacheService.invalidate(sessionCmId)
-
-      expect(mockGraphCacheService.invalidate).toHaveBeenCalledWith(1234)
-    })
   })
 
   describe('production confirmation', () => {

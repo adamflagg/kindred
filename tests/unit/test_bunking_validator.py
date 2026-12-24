@@ -1,6 +1,7 @@
 """Tests for bunking_validator module."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, Protocol, cast
 
 import pytest
@@ -3504,3 +3505,79 @@ def test_partially_honored_when_one_of_two_material_requests_unmet():
     assert out[0]["cm_id"] == 1000001
     assert out[0]["honored_in_plan"] is True
     assert out[0]["fully_honored"] is False
+
+
+# ---------------------------------------------------------------------------
+# Ages are CampMinder's years.months: 12.11 is 12 years 11 months, 12.01 is 12 years 1 month.
+# ---------------------------------------------------------------------------
+
+
+def _validate_cabins(cabins: dict[str, list[float]]) -> ValidationResult:
+    """Check boys cabins given as {cabin name: ages of the campers in it}; every camper is in grade 6."""
+    bunks, persons, assignments = [], [], []
+    for b, (name, ages) in enumerate(cabins.items(), start=1):
+        bunks.append(MockBunk(campminder_id=str(2000000 + b), name=name, gender="M"))
+        for p, age in enumerate(ages, start=1):
+            person_id = str(1000000 + b * 100 + p)
+            persons.append(MockPerson(campminder_id=person_id, name=f"Camper {person_id}", grade=6, age=age))
+            assignments.append(MockBunkAssignment(person_cm_id=person_id, bunk_cm_id=str(2000000 + b)))
+    return BunkingValidator().validate_bunking(
+        session=cast(Any, _mock_session()),
+        bunks=cast(list[Bunk], bunks),
+        assignments=cast(list[BunkAssignment], assignments),
+        persons=cast(list[Person], persons),
+        requests=[],
+    )
+
+
+@pytest.mark.parametrize(
+    ("youngest", "oldest", "months"),
+    [
+        (10.0, 12.01, 25),
+        (10.02, 12.11, 33),
+        (10.11, 13.0, 25),
+    ],
+)
+def test_age_spread_over_the_limit_warns_with_the_real_months(youngest: float, oldest: float, months: int) -> None:
+    result = _validate_cabins({"B-3": [youngest, 11.05, oldest]})
+
+    warnings = [i for i in result.issues if i.type == "age_spread_warning"]
+    assert [w.details["age_spread_months"] for w in warnings] == [months]
+
+
+@pytest.mark.parametrize(("youngest", "oldest"), [(10.0, 12.0), (10.11, 12.11), (10.11, 12.1)])
+def test_age_spread_at_or_under_the_limit_does_not_warn(youngest: float, oldest: float) -> None:
+    result = _validate_cabins({"B-3": [youngest, oldest]})
+
+    assert [i for i in result.issues if i.type == "age_spread_warning"] == []
+
+
+def test_age_flow_flags_a_lower_cabin_more_than_half_a_year_older() -> None:
+    """12y11m on average against 12y1m is ten months, though the raw values differ by only 0.10."""
+    result = _validate_cabins({"B-3": [12.11, 12.11], "B-4": [12.01, 12.01]})
+
+    flow = [i for i in result.issues if i.type == "age_flow_inversion"]
+    assert [(i.details["lower_avg_age"], i.details["higher_avg_age"]) for i in flow] == [(12.9, 12.1)]
+    assert result.statistics.age_flow_violations == 1
+
+
+@pytest.mark.parametrize("lower_age", [12.0, 12.05])
+def test_age_flow_allows_half_a_year_across_a_birthday(lower_age: float) -> None:
+    """12y0m against 11y11m is one month and 12y5m is six, though the raw values differ by 0.89 or more."""
+    result = _validate_cabins({"B-3": [lower_age, lower_age], "B-4": [11.11, 11.11]})
+
+    assert [i for i in result.issues if i.type == "age_flow_inversion"] == []
+
+
+def test_age_flow_allows_exactly_half_a_year_when_the_averages_are_not_whole_months() -> None:
+    """Averages of 128 1/3 and 122 1/3 months are six apart; rounding must not push them over the limit."""
+    result = _validate_cabins({"B-3": [10.08, 10.08, 10.09], "B-4": [10.02, 10.02, 10.03]})
+
+    assert [i for i in result.issues if i.type == "age_flow_inversion"] == []
+
+
+def test_validated_at_carries_its_utc_offset() -> None:
+    """Without an offset the browser reads the time as its own local time, hours off."""
+    stamp = _validate_cabins({}).model_dump()["validated_at"]
+
+    assert stamp.utcoffset() == timedelta(0)

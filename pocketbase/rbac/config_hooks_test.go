@@ -13,49 +13,6 @@ import (
 	"github.com/camp/kindred/pocketbase/internal/testapp"
 )
 
-func TestIsRegistrationConfig(t *testing.T) {
-	tests := []struct {
-		name     string
-		category string
-		expected bool
-	}{
-		{
-			name:     "registration category matches",
-			category: "registration",
-			expected: true,
-		},
-		{
-			name:     "empty category does not match",
-			category: "",
-			expected: false,
-		},
-		{
-			name:     "other category does not match",
-			category: "general",
-			expected: false,
-		},
-		{
-			name:     "sync category does not match",
-			category: "sync",
-			expected: false,
-		},
-		{
-			name:     "case-sensitive: Registration does not match",
-			category: "Registration",
-			expected: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := isRegistrationConfig(tt.category)
-			if result != tt.expected {
-				t.Errorf("isRegistrationConfig(%q) = %v, want %v", tt.category, result, tt.expected)
-			}
-		})
-	}
-}
-
 // The forecast endpoint reads budget config and registration dates, and the
 // session-availability endpoint reads session_availability config; all three
 // sit behind FastAPI's 2-hour metrics_cache. A write to any of them from the

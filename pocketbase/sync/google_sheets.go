@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 
 	"google.golang.org/api/sheets/v4"
 )
@@ -32,6 +33,9 @@ type TabPropertyUpdate struct {
 type SheetsWriter interface {
 	WriteToSheet(ctx context.Context, spreadsheetID, sheetTab string, data [][]any) error
 	ClearSheet(ctx context.Context, spreadsheetID, sheetTab string) error
+	// ClearLeftover empties what an earlier, larger write left outside a tab's first rows x cols
+	// cells. Called after WriteToSheet, so a write that fails leaves the old rows in place.
+	ClearLeftover(ctx context.Context, spreadsheetID, sheetTab string, rows, cols int) error
 	EnsureSheet(ctx context.Context, spreadsheetID, sheetTab string) error
 	SetTabColor(ctx context.Context, spreadsheetID, sheetTab string, color TabColor) error
 	SetTabIndex(ctx context.Context, spreadsheetID, sheetTab string, index int) error
@@ -132,6 +136,56 @@ func (w *RealSheetsWriter) ClearSheet(ctx context.Context, spreadsheetID, sheetT
 	}
 
 	return nil
+}
+
+// clearedColumns is how far right a tab is cleared (A:Z, as ClearSheet does) unless the data
+// itself is wider. What staff keep further right is left alone.
+const clearedColumns = 26
+
+// ClearLeftover empties everything outside a tab's first rows x cols cells, as far right as
+// clearedColumns. Google refuses a range outside the tab's grid, so the grid is read first.
+func (w *RealSheetsWriter) ClearLeftover(
+	ctx context.Context, spreadsheetID, sheetTab string, rows, cols int,
+) error {
+	spreadsheet, err := w.service.Spreadsheets.Get(spreadsheetID).Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("getting spreadsheet: %w", err)
+	}
+	i := slices.IndexFunc(spreadsheet.Sheets, func(s *sheets.Sheet) bool { return s.Properties.Title == sheetTab })
+	if i < 0 {
+		return fmt.Errorf("sheet tab %q: %w", sheetTab, errSheetNotFound)
+	}
+	grid := spreadsheet.Sheets[i].Properties.GridProperties
+	if grid == nil {
+		return nil
+	}
+	gridRows, lastCol := int(grid.RowCount), min(int(grid.ColumnCount), max(clearedColumns, cols))
+
+	var ranges []string
+	if gridRows > rows {
+		ranges = append(ranges, fmt.Sprintf("%s!A%d:%s%d", sheetTab, rows+1, columnLetters(lastCol), gridRows))
+	}
+	if lastCol > cols {
+		ranges = append(ranges, fmt.Sprintf("%s!%s1:%s%d", sheetTab, columnLetters(cols+1), columnLetters(lastCol), rows))
+	}
+	if len(ranges) == 0 {
+		return nil
+	}
+	if _, err := w.service.Spreadsheets.Values.BatchClear(
+		spreadsheetID, &sheets.BatchClearValuesRequest{Ranges: ranges},
+	).Context(ctx).Do(); err != nil {
+		return fmt.Errorf("clearing old rows of sheet %s: %w", sheetTab, err)
+	}
+	return nil
+}
+
+// columnLetters is the A1 name of a 1-based column: 1 is A, 27 is AA.
+func columnLetters(col int) string {
+	name := ""
+	for ; col > 0; col = (col - 1) / 26 {
+		name = string(rune('A'+(col-1)%26)) + name
+	}
+	return name
 }
 
 // EnsureSheet creates a sheet tab if it doesn't exist (idempotent)

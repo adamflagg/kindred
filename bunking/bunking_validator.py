@@ -6,8 +6,9 @@ import json
 from collections import defaultdict, deque
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
+from fractions import Fraction
 from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
@@ -22,7 +23,7 @@ from bunking.solver.constants import (
     MAX_SINGLE_GRADE_PERCENTAGE,
     MAX_UNIQUE_GRADES_PER_BUNK,
 )
-from bunking.solver.constraints.helpers import extract_bunk_level, get_level_order
+from bunking.solver.constraints.helpers import age_to_months, extract_bunk_level, get_level_order
 from bunking.sync.bunk_request_processor.core.models import source_from_field
 from bunking.sync.bunk_request_processor.shared.constants import (
     SOURCE_FIELD_TO_CONFIG_KEY,
@@ -268,7 +269,7 @@ class ValidationResult(BaseModel):
 
     statistics: ValidationStatistics
     issues: list[ValidationIssue]
-    validated_at: datetime = Field(default_factory=datetime.utcnow)
+    validated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     session_id: str
     scenario: str | None = None  # PocketBase ID of saved_scenario
 
@@ -1187,18 +1188,6 @@ class BunkingValidator:
                 if person:
                     bunk_persons.append(person)
 
-            # Debug logging for B-3 and G-8B bunks
-            if bunk.name in ("G-8B", "B-3"):
-                logger.info(
-                    f"[Grade Debug] {bunk.name} (cm_id={bunk.campminder_id}) has {len(bunk_persons)} persons found out of {len(assignments)} assignments"
-                )
-                logger.info(
-                    f"[Grade Debug] {bunk.name} assignments with sessions: {[(a.person_cm_id, a.session_cm_id) for a in assignments]}"
-                )
-                logger.info(
-                    f"[Grade Debug] {bunk.name} person grades: {[(p.campminder_id, p.grade) for p in bunk_persons]}"
-                )
-
             if len(bunk_persons) < 2:
                 continue
 
@@ -1213,7 +1202,9 @@ class BunkingValidator:
 
             # Calculate age spread in months
             ages_in_months = [
-                int(person.age * 12) for person in bunk_persons if hasattr(person, "age") and person.age is not None
+                age_to_months(person.age)
+                for person in bunk_persons
+                if hasattr(person, "age") and person.age is not None
             ]
 
             age_spread = max(ages_in_months) - min(ages_in_months) if ages_in_months else 0
@@ -1621,17 +1612,17 @@ class BunkingValidator:
             bunk_avg_ages: dict[str, dict[str, Any]] = {}
             for bunk in gender_bunks:
                 assignments = assignments_by_bunk.get(bunk.campminder_id, [])
-                ages: list[int | float] = []
+                ages_in_months: list[int] = []
                 for a in assignments:
                     person = person_by_id.get(a.person_cm_id)
                     if person and person.age:
-                        ages.append(person.age)
-                if ages:
+                        ages_in_months.append(age_to_months(person.age))
+                if ages_in_months:
                     level = extract_bunk_level(bunk.name)
                     if level:
                         bunk_avg_ages[bunk.campminder_id] = {
                             "bunk": bunk,
-                            "avg_age": sum(ages) / len(ages),
+                            "avg_age_months": Fraction(sum(ages_in_months), len(ages_in_months)),
                             "level": level,
                         }
 
@@ -1646,10 +1637,10 @@ class BunkingValidator:
                 higher = sorted_bunks[i + 1]
 
                 # Violation: lower-level bunk has HIGHER avg age than higher-level bunk
-                # Allow 0.5 year tolerance
-                lower_avg_age = float(lower.get("avg_age", 0))
-                higher_avg_age = float(higher.get("avg_age", 0))
-                if lower_avg_age > higher_avg_age + 0.5:
+                # Allow half a year of tolerance. Exact fractions: as floats, a gap of exactly six months can read as more.
+                lower_avg_months: Fraction = lower["avg_age_months"]
+                higher_avg_months: Fraction = higher["avg_age_months"]
+                if lower_avg_months > higher_avg_months + 6:
                     lower_bunk: Bunk = lower["bunk"]
                     higher_bunk: Bunk = higher["bunk"]
                     flow_violations.append(
@@ -1657,9 +1648,9 @@ class BunkingValidator:
                             "bunk_name": lower_bunk.name,
                             "gender": "Boys" if gender == "M" else "Girls",
                             "lower_bunk": lower_bunk.name,
-                            "lower_avg_age": round(lower_avg_age, 1),
+                            "lower_avg_age": round(float(lower_avg_months / 12), 1),
                             "higher_bunk": higher_bunk.name,
-                            "higher_avg_age": round(higher_avg_age, 1),
+                            "higher_avg_age": round(float(higher_avg_months / 12), 1),
                         }
                     )
 

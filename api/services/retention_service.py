@@ -579,12 +579,9 @@ class RetentionService:
         # Compute session stats from compare year attendees
         session_stats: dict[int, dict[str, int]] = {}
         for pid, session_ids in attendee_sessions_compare.items():
-            for sid in session_ids:
+            # Merge AG into parent; a camper in a session and in its AG cabin is one camper on its bar
+            for target_sid in {ag_parent_map.get(sid, sid) for sid in session_ids}:
                 # Only count sessions in the filtered compare set
-                if sid not in sessions_compare and sid not in ag_parent_map:
-                    continue
-                # Merge AG into parent
-                target_sid = ag_parent_map.get(sid, sid)
                 if target_sid not in sessions_compare:
                     continue
                 if target_sid not in session_stats:
