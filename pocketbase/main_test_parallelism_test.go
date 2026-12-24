@@ -77,6 +77,8 @@ var serialGroups = []struct {
 			"TestAnOldSeasonsExportLeavesTheOtherSeasonsWorkbooksAlone",
 			"TestDeletingRetiredTabsKeepsAFailureStoredMeanwhile",
 			"TestNightlyWritesTheTabsTheHourlyRunChanged",
+			"TestSundayExportWritesEveryTabOfBothSeasons",
+			"TestSundayRunIsBusyBetweenItsTwoSeasons",
 			"TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne",
 			"TestSyncGlobalsFailureIsSoftYearDataFailureIsHard",
 			"TestHandleMultiWorkbookExportDefaultBranchResetsYear",
