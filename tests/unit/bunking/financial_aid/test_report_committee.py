@@ -291,6 +291,24 @@ def test_round_1_percent_of_ask_counts_each_ask_at_most_its_sessions_cost() -> N
     )
 
 
+def test_an_appeals_ask_never_enters_the_round_1_figures() -> None:
+    """Owner 49: Round 1 asks only. With a Round 2 ask on top, the request's whole need is 2,400 (the 1,500 award plus
+    the 900 appeal); its Round 1 ask is still 2,000."""
+    season = _season(
+        req("reqemma00000001", rnd(1, ask="2000", posted="1500"), rnd(2, ask="900"), received_at=EARLY, cost="3000")
+    )
+    tables = committee_tables([season], [])
+    end = next(r for r in tables.applications if r.kind == "headline").season_end
+    assert end is not None
+    assert end.asked == Decimal(2000)
+    pct_row = tables.round1_pct[-1]
+    assert (pct_row.asked, pct_row.asked_in_budget, pct_row.pct_of_ask) == (
+        Decimal(2000),
+        Decimal(2000),
+        Decimal("75.0"),
+    )
+
+
 def test_year_over_years_round_1_figures_are_statistics_round_1_figures() -> None:
     """The two tabs read the same requests by the same rule, so they never disagree."""
     season = _with_a_mistyped_ask()
