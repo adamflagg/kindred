@@ -241,6 +241,7 @@ var serialGroups = []struct {
 		tests: []string{
 			"TestBaseDeleteOrphansCountsOnlyCompletedDeletes",
 			"TestBunkRequestsSync_HeldCleanupSaysWhy",
+			"TestBunkRequestsSync_AnOlderFileIsRefusedWithBothUploadTimes",
 			"TestBaseDeleteOrphansFromPreloadedCountsOnlyCompletedDeletes",
 			"TestBaseDeleteOrphansWarnsWhenNothingCanBeKeyed",
 			"TestClosedSeasonDryRunRetiresNothingButLogsAndCountsIt",
@@ -485,6 +486,9 @@ var serialGroups = []struct {
 			"TestDetermineUploadYearRejectsAnInvalidYear",
 			"TestDetermineUploadYearKeepsThePriorSeason",
 			"TestBunkRequestsUploadForThePriorSeasonSyncsThatSeason",
+			"TestBunkRequestsSync_AnOlderExportStaffUploadAgainRuns",
+			"TestUploadMetadataKeepsEachSeasonsUploadTime",
+			"TestProcessRequests_StandsDownWithARefusedFile",
 			"TestProcessRequestsRouteProcessesTheViewedSeason",
 			"TestForcedProcessRequestsRefusesANonAdmin",
 			"TestPlainProcessRequestsStillOpenToANonAdmin",

@@ -104,7 +104,7 @@ Multipart POST received
     │   ├─ Save to pb_data/bunk_requests/{year}_latest.csv
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
     │
-    ├─ Write upload_metadata.json (filename, timestamp, size, header count)
+    ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's own upload time)
     │
     └─ IF run_sync=true:
         └─ goroutine:
@@ -113,6 +113,8 @@ Multipart POST received
             └─ IF run_process_requests=true AND sync succeeded:
                 └─ NewRequestProcessor(app).Sync(ctx), Year = the upload's season → calls Python API
 ```
+
+**An older file is never imported** (`bunk_upload_guard.go`). The import records the upload it filled the season from on its own `sync_runs` row (`sub_stats.csv.upload`), which travels with the database. If the file on disk was uploaded earlier than that, as after copying a database down from another server or restoring an old disk, the run changes nothing, logs one warning naming both upload times, and ends as a success with no counts. Nothing is purged, and the scheduled or upload-chained `process_requests` stands down too; Process Requests pressed by hand still runs. The same contents are never "older", an older export uploaded again counts as new, and a database with no upload on record imports as before.
 
 ### 2b. CSV Column Mapping
 
@@ -128,7 +130,7 @@ Multipart POST received
 
 ### 2c. Per-Row Processing and Delta Detection
 
-**Function:** `processRow` (`bunk_requests.go:243-375`)
+**Function:** `processRow` (`bunk_requests.go:261-393`)
 
 ```text
 For each CSV row:

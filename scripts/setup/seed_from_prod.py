@@ -5,8 +5,14 @@ Injects application data rows from a prod DB copy into a dev DB that was
 initialized by start_dev.sh. System/auth tables in the dev DB are never
 touched — only data tables are copied via SQLite ATTACH + INSERT.
 
+Staff's uploaded bunk notes are half in the database and half on disk: the notes are rows, the file
+they came from is pb_data/bunk_requests/<year>_latest.csv. With prod's rows beside this machine's
+own older file, the next sync would delete every note that file does not have. So after seeding the
+file is set aside, or replaced by prod's (--prod-bunk-requests).
+
 Usage:
-    uv run python scripts/setup/seed_from_prod.py [--dev-db PATH] [--prod-db PATH] [--dry-run]
+    uv run python scripts/setup/seed_from_prod.py [--dev-db PATH] [--prod-db PATH]
+        [--prod-bunk-requests PATH] [--dry-run]
 """
 
 import argparse
@@ -15,7 +21,9 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 # Tables to skip — system/auth tables that should stay as dev-initialized.
 # Matches anything starting with '_', plus 'users' and 'sqlite_*'.
@@ -109,6 +117,42 @@ def _checkpoint_and_cleanup_wal(db_path: str) -> None:
             print(f"Removed {f.name}")
 
 
+def _upload_files(folder: Path) -> list[Path]:
+    """The uploaded bunk notes files the sync reads: each season's CSV, and when they were sent.
+
+    The dated backups the upload endpoint keeps beside them are read by nothing.
+    """
+    return sorted([*folder.glob("*_latest.csv"), *folder.glob("upload_metadata.json")])
+
+
+def _settle_uploads(folder: Path, prod_uploads: Path | None, *, dry_run: bool) -> dict[str, object]:
+    """Move this machine's uploaded files into a dated folder, then copy prod's in when supplied.
+
+    Returns the summary entries, empty when there was nothing to do.
+    """
+    if prod_uploads is not None and prod_uploads.resolve() == folder.resolve():
+        return {}  # Prod's folder is already in place.
+
+    settled: dict[str, object] = {}
+    if local := _upload_files(folder):
+        stamp = datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d-%H%M%S")
+        aside = folder / f"set-aside-{stamp}"
+        settled["uploads_set_aside"] = {"folder": str(aside), "files": [f.name for f in local]}
+        if not dry_run:
+            aside.mkdir()
+            for f in local:
+                f.rename(aside / f.name)
+
+    if prod_uploads is not None:
+        supplied = _upload_files(prod_uploads)
+        settled["uploads_copied"] = [f.name for f in supplied]
+        if not dry_run:
+            folder.mkdir(exist_ok=True)
+            for f in supplied:
+                shutil.copy2(f, folder / f.name)  # copy2 keeps the date, which can stand in for the upload time
+    return settled
+
+
 # ---------------------------------------------------------------------------
 # Main entry point
 # ---------------------------------------------------------------------------
@@ -120,6 +164,7 @@ def seed_from_prod(
     prod_db: str,
     dry_run: bool = False,
     allow_skip: bool = False,
+    prod_uploads: str | None = None,
 ) -> dict[str, object]:
     """Inject prod data into a clean dev database.
 
@@ -132,6 +177,9 @@ def seed_from_prod(
             dropping a whole table's worth of rows is the silent-empty
             symptom that masked #1338, and a hard error makes the drift
             visible (#1339 ask #2).
+        prod_uploads: A copy of prod's pb_data/bunk_requests folder, to put in
+            place of this machine's. Without it this machine's files are set
+            aside and the next sync has no file to read.
 
     Returns:
         Summary dict with table names and row counts.
@@ -143,6 +191,11 @@ def seed_from_prod(
     if not Path(prod_db).is_file():
         print(f"ERROR: Prod database not found: {prod_db}")
         sys.exit(1)
+    prod_uploads_dir = Path(prod_uploads) if prod_uploads else None
+    if prod_uploads_dir is not None and not any(prod_uploads_dir.glob("*_latest.csv")):
+        print(f"ERROR: No uploaded bunk notes file (<year>_latest.csv) in {prod_uploads_dir}")
+        sys.exit(1)
+    uploads_dir = Path(dev_db).parent / "bunk_requests"
 
     # Reset ownership on prod copy (VPS dumps land owned by the container uid),
     # then WAL-checkpoint the prod DB. Both mutate prod, so skip in dry-run.
@@ -211,6 +264,7 @@ def seed_from_prod(
             summary["skipped_dev_only"] = dev_only
         if column_drift:
             summary["column_drift"] = column_drift
+        summary.update(_settle_uploads(uploads_dir, prod_uploads_dir, dry_run=True))
 
         print("DRY RUN — no changes made")
         _print_summary(summary, dry_run=True)
@@ -265,6 +319,7 @@ def seed_from_prod(
         summary["skipped_dev_only"] = dev_only
     if column_drift:
         summary["column_drift"] = column_drift
+    summary.update(_settle_uploads(uploads_dir, prod_uploads_dir, dry_run=False))
 
     _print_summary(summary)
     return summary
@@ -291,6 +346,16 @@ def _print_summary(summary: dict[str, object], *, dry_run: bool = False) -> None
     skipped_dev = summary.get("skipped_dev_only")
     if isinstance(skipped_dev, list) and skipped_dev:
         print(f"  Skipped (dev only): {', '.join(skipped_dev)}")
+
+    aside = summary.get("uploads_set_aside")
+    if isinstance(aside, dict):
+        verb = "Would set aside" if dry_run else "Set aside"
+        print(f"  {verb} this machine's uploaded bunk notes files: {', '.join(aside['files'])}")
+        print(f"    in {aside['folder']}")
+        print("    Left in place, an older file could make the next sync delete prod's newer notes.")
+    copied = summary.get("uploads_copied")
+    if isinstance(copied, list):
+        print(f"  {'Would copy' if dry_run else 'Copied'} prod's uploaded bunk notes files: {', '.join(copied)}")
 
     print(f"{'=' * 50}")
 
@@ -322,6 +387,12 @@ def main() -> int:
         action="store_true",
         help="Continue (with warning) when dev/prod schemas drift instead of failing",
     )
+    parser.add_argument(
+        "--prod-bunk-requests",
+        default=None,
+        help="Path to a copy of prod's pb_data/bunk_requests folder, put in place of this machine's "
+        "(default: this machine's files are set aside)",
+    )
     args = parser.parse_args()
 
     # Auto-detect project root
@@ -336,6 +407,7 @@ def main() -> int:
         prod_db=prod_db,
         dry_run=args.dry_run,
         allow_skip=args.allow_skip,
+        prod_uploads=args.prod_bunk_requests,
     )
     return 0
 
