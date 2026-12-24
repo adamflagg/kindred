@@ -14,8 +14,10 @@ This router handles:
 import asyncio
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import UTC, datetime
+from itertools import batched
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -30,6 +32,7 @@ from bunking.auth_middleware import AuthUser
 from bunking.config import ConfigLoader
 from bunking.logging_config import get_logger
 from bunking.pb_ids import SolverRunKey
+from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
@@ -40,12 +43,15 @@ from ..constants.collections import (
     BUNK_ASSIGNMENTS_DRAFT,
     BUNKS,
     CAMP_SESSIONS,
+    PERSONS,
     SOLVER_RUNS,
 )
 from ..dependencies import graph_cache, pb, solver_runs
 from ..schemas import (
+    ApplySolverResponse,
     ClearAssignmentsRequest,
     MultiSessionSolverRequest,
+    SkippedCamper,
     SolverRequest,
     SolverResponse,
 )
@@ -55,10 +61,11 @@ from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver
 from ..services.id_cache import IDLookupCache
 from ..services.session_context import build_session_context
 from ..services.solver_runner import resolve_session_relation, run_solver_task_v2
+from ..services.summer_assignment_service import DraftWrite, SummerAssignmentService
 from ..services.sweep_input_snapshot import snapshot_session_input
 from ..services.sweep_registry import sweep_registry
 from ..services.sweep_runner import _mark_remaining, run_sweep
-from ..utils.pb_error import pb_error_to_http
+from ..utils.pb_error import batch_error_to_http, pb_error_to_http
 from ..utils.session_metrics import get_session_from_expand
 
 logger = get_logger(__name__)
@@ -615,8 +622,11 @@ async def analyze_solver_run(
 @router.post("/solver/apply/{run_id}")
 async def apply_solver_results(
     run_id: SolverRunKey, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
-) -> dict[str, str]:
-    """Apply the results of a solver run to its scenario's draft assignments."""
+) -> ApplySolverResponse:
+    """Save a solver run's cabins to its scenario: all of them, or on any failure none.
+
+    A camper with nowhere to save (the season's data moved on since the run) is skipped and named in the reply.
+    """
     session_cm_id = None
     scenario: str | None = None
 
@@ -670,10 +680,16 @@ async def apply_solver_results(
     ctx = await build_session_context(int(session_cm_id), run_year, pb)
     session_filter = ctx.session_relation_filter
 
-    write_failures: list[str] = []
+    writes: list[DraftWrite] = []
+    skipped: dict[int, str] = {}
 
-    for person_cm_id_str, bunk_name in assignments.items():
-        try:
+    def drop_graph() -> None:
+        # The cached graph carries the previous draft's bunk_cm_id node attrs for up to TTL (15 min) — the symptom
+        # is "everyone in a big lump" because bubble grouping no longer matches the scenario's assignments.
+        graph_cache.invalidate_scenario(int(session_cm_id), run_year, scenario)
+
+    try:
+        for person_cm_id_str, bunk_name in assignments.items():
             person_cm_id = int(person_cm_id_str)
 
             bunks = await asyncio.to_thread(
@@ -681,25 +697,18 @@ async def apply_solver_results(
                 batch=PB_PAGE_SIZE,
                 query_params={"filter": f'name = "{pb_escape(bunk_name)}" && year = {run_year}'},
             )
-
-            if not bunks:
-                logger.warning(f"Bunk {bunk_name} not found")
-                continue
-
-            bunk = bunks[0]
-            bunk_cm_id = getattr(bunk, "cm_id", None)
+            bunk_cm_id = getattr(bunks[0], "cm_id", None) if bunks else None
             if bunk_cm_id is None:
-                logger.warning(f"Bunk {bunk_name} has no cm_id")
+                skipped[person_cm_id] = f"cabin {bunk_name} was not found"
                 continue
 
-            collection_name = BUNK_ASSIGNMENTS_DRAFT
             person_pb_id = await cache.get_person_pb_id(person_cm_id)
             if not person_pb_id:
-                logger.warning(f"Person with cm_id {person_cm_id} not found")
+                skipped[person_cm_id] = "no camper record this season"
                 continue
 
             existing = await asyncio.to_thread(
-                pb.collection(collection_name).get_full_list,
+                pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
                 batch=PB_PAGE_SIZE,
                 query_params={
                     "filter": (
@@ -720,30 +729,18 @@ async def apply_solver_results(
                     "expand": "session",
                 },
             )
-
-            if not attendees:
-                logger.warning(
-                    f"No attendee record found for person CM ID {person_cm_id} in session(s) {ctx.related_session_ids}"
-                )
+            session_data = get_session_from_expand(attendees[0]) if attendees else None
+            actual_session_cm_id = getattr(session_data, "cm_id", None)
+            if not actual_session_cm_id:
+                skipped[person_cm_id] = "not enrolled in this session"
                 continue
-
-            session_data = get_session_from_expand(attendees[0])
-            actual_session_cm_id_val = session_data.cm_id if session_data and hasattr(session_data, "cm_id") else None
-            if not actual_session_cm_id_val:
-                logger.warning(f"No session cm_id found for attendee of person CM ID {person_cm_id}")
-                continue
-            actual_session_cm_id = int(actual_session_cm_id_val)
 
             # Use cache to resolve all PB IDs (cache handles the lookups properly)
             bunk_pb_id = await cache.get_bunk_pb_id(int(bunk_cm_id))
-            session_pb_id = await cache.get_session_pb_id(actual_session_cm_id)
-            bunk_plan_pb_id = await cache.get_bunk_plan_id(int(bunk_cm_id), actual_session_cm_id, run_year)
-
+            session_pb_id = await cache.get_session_pb_id(int(actual_session_cm_id))
+            bunk_plan_pb_id = await cache.get_bunk_plan_id(int(bunk_cm_id), int(actual_session_cm_id), run_year)
             if not all([bunk_pb_id, session_pb_id, bunk_plan_pb_id]):
-                logger.warning(
-                    f"Failed to resolve PB IDs for person {person_cm_id}: "
-                    f"bunk={bunk_pb_id}, session={session_pb_id}, bunk_plan={bunk_plan_pb_id}"
-                )
+                skipped[person_cm_id] = f"cabin {bunk_name} is not set up for their session"
                 continue
 
             assignment_data = {
@@ -756,59 +753,58 @@ async def apply_solver_results(
                 "assignment_locked": False,
             }
 
-            if existing:
-                existing_record = existing[0]
-                # getattr, not `.id` — a malformed record shape here must degrade
-                # this one camper, not raise AttributeError and abort the whole
-                # remaining batch. The narrowed `except` below (kindred#2467) no
-                # longer catches AttributeError on purpose, so it has to be kept
-                # from happening in the first place rather than caught late.
-                existing_id_val = (
-                    existing_record.get("id")
-                    if isinstance(existing_record, dict)
-                    else getattr(existing_record, "id", None)
+            if not existing:
+                writes.append(DraftWrite("create", "", assignment_data))
+                continue
+            existing_id = getattr(existing[0], "id", None)
+            if not existing_id:
+                logger.error(f"Existing draft record for person {person_cm_id} has no usable id: {existing[0]!r}")
+                raise HTTPException(
+                    status_code=500, detail="The solver's assignments failed to write. Nothing was saved."
                 )
-                if not existing_id_val:
-                    logger.error(
-                        f"Existing draft record for person {person_cm_id_str} has no usable id "
-                        f"(record={existing_record!r}); treating as a write failure"
-                    )
-                    write_failures.append(person_cm_id_str)
-                    continue
-                existing_id = str(existing_id_val)
-                await asyncio.to_thread(pb.collection(collection_name).update, existing_id, assignment_data)
-            else:
-                await asyncio.to_thread(pb.collection(collection_name).create, assignment_data)
+            writes.append(DraftWrite("update", str(existing_id), assignment_data))
 
-        except (ClientResponseError, ValueError) as e:
-            # Narrowed on purpose (kindred#2467). A bare `except Exception` here
-            # swallowed every failed write while the endpoint still returned 200,
-            # which is how a branch that could never write went unnoticed. Per-camper
-            # resilience is kept — one bad row must not abandon the rest — but the
-            # failures are counted and the response says so below.
-            logger.error(f"Failed to apply assignment for person {person_cm_id_str}: {e}")
-            write_failures.append(person_cm_id_str)
+        # Named before the save, so a failed read here can't turn a finished save into an error.
+        names = await _camper_names(skipped, run_year)
+        await SummerAssignmentService(pb).write_all(writes)
+    except ClientResponseError as e:
+        logger.error(f"PocketBase error reading for solver apply {run_id}: {e.status}")
+        raise pb_error_to_http(e)
+    except BatchError as e:
+        logger.error(f"Solver apply {run_id} did not save its {len(writes)} assignments: {e}")
+        if isinstance(e, BatchTransportError):
+            # It may have committed, and a graph kept by mistake would be stale.
+            drop_graph()
+        raise batch_error_to_http(e)
 
-    assignments_dict: dict[str, Any] = assignments if isinstance(assignments, dict) else {}
+    drop_graph()
+    if skipped:
+        logger.warning(f"Solver apply {run_id} skipped {len(skipped)} campers: {skipped}")
 
-    # Drop the matching graph cache slot so the next /social-graph request
-    # rebuilds from current DB. Without this the cached NetworkX graph carries
-    # the previous draft's bunk_cm_id node attrs for up to TTL (15 min) — the
-    # symptom is "everyone in a big lump" because bubble grouping no longer
-    # matches the active scenario's assignments.
-    graph_cache.invalidate_scenario(int(session_cm_id), run_year, scenario)
+    return ApplySolverResponse(
+        message=f"Applied {len(writes)} assignments to {BUNK_ASSIGNMENTS_DRAFT}",
+        applied=len(writes),
+        skipped=[
+            SkippedCamper(person_cm_id=cm_id, name=names.get(cm_id) or f"Camper {cm_id}", reason=reason)
+            for cm_id, reason in skipped.items()
+        ],
+    )
 
-    if write_failures:
-        # Never report success over a failed write — see the handler above.
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                f"{len(write_failures)} of {len(assignments_dict)} assignments failed to write "
-                f"(applied {len(assignments_dict) - len(write_failures)}); see server logs"
-            ),
+
+async def _camper_names(person_cm_ids: Iterable[int], year: int) -> dict[int, str]:
+    """CampMinder id -> "First Last", as the board shows them. Someone with no record this season is left out."""
+    names: dict[int, str] = {}
+    for chunk in batched(person_cm_ids, 100, strict=False):  # keeps the filter under PocketBase's 3,500 characters
+        terms = " || ".join(f"cm_id = {cm_id}" for cm_id in chunk)
+        people = await asyncio.to_thread(
+            pb.collection(PERSONS).get_full_list,
+            batch=PB_PAGE_SIZE,
+            query_params={"filter": f"({terms}) && year = {year}"},
         )
-
-    return {"message": f"Applied {len(assignments_dict)} assignments to {BUNK_ASSIGNMENTS_DRAFT}"}
+        for person in people:
+            first, last = getattr(person, "first_name", ""), getattr(person, "last_name", "")
+            names[int(getattr(person, "cm_id", 0))] = f"{first or ''} {last or ''}".strip()
+    return names
 
 
 # ========================================

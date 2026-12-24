@@ -244,6 +244,7 @@ export default function SessionView() {
           assignments_changed: result.stats?.assignments_changed,
           new_assignments: result.stats?.new_assignments,
           request_validation: result.stats?.request_validation,
+          skipped_campers: result.skipped,
           // #1638 — resolve staff-separation yields to names for the advisory.
           staff_separation_yields: resolveYields(
             result.stats?.request_validation?.staff_nbw_yielded,
@@ -259,6 +260,8 @@ export default function SessionView() {
         // #1638 — persistent review surface replaces the transient red box.
         solverProgress.close()
         openDiagnostics(result.diagnostics)
+      } else if (result.saveFailed) {
+        solverProgress.fail(result.errorMessage ?? 'Could not save the results', 'save')
       } else {
         // Generic failure (no diagnostics, e.g. transport/PB error) — keep the
         // existing inline error box.

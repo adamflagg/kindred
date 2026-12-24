@@ -157,15 +157,26 @@ than applied — see kindred#2467. The solver never writes `bunk_assignments`.
 **Response:**
 ```json
 {
-  "message": "Applied 148 assignments to bunk_assignments_draft"
+  "message": "Applied 148 assignments to bunk_assignments_draft",
+  "applied": 148,
+  "skipped": [
+    {"person_cm_id": 1000101, "name": "Pilar Birdsong", "reason": "not enrolled in this session"}
+  ]
 }
 ```
+
+The save is one PocketBase batch: every assignment lands or none does. `skipped` names each camper with nowhere to
+save, because the season's data changed after the run (enrolment, the cabin, or its bunk plan); they are not in
+`applied`.
 
 **Status Codes:**
 - 200: Results applied successfully
 - 404: Run not found
 - 400: Run not completed, or session id missing from the run
+- 409: Someone else changed the scenario during the save. Nothing was saved
 - 422: The run has no scenario
+- 502: PocketBase failed. Nothing was saved
+- 504: PocketBase did not answer. The save may or may not have landed
 
 ---
 

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { X, Trash2, Users, ChevronRight, AlertTriangle, Plus } from 'lucide-react'
 import clsx from 'clsx'
+import { toast } from '../kit/toast'
 import { pb } from '../lib/pocketbase'
 import {
   SearchPanel,
@@ -454,6 +455,16 @@ function LockGroupPanel({
       return await pb.collection('locked_groups').delete(groupId)
     },
     onSuccess: (_data, deletedGroupId) => {
+      if (deletedGroupId === selectedGroupId) {
+        onGroupSelect?.(null)
+      }
+    },
+    onError: (error) => {
+      console.error('Failed to delete group:', error)
+      toast.error('Failed to delete friend group')
+    },
+    // After a failure too: members go one at a time, so some may already be gone.
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
       })
@@ -466,9 +477,6 @@ function LockGroupPanel({
       void queryClient.invalidateQueries({
         queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
       })
-      if (deletedGroupId === selectedGroupId) {
-        onGroupSelect?.(null)
-      }
     },
   })
 
