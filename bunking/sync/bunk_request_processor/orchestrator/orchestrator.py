@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import warnings
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
@@ -220,7 +219,7 @@ class RequestOrchestrator:
         """Initialize the request orchestrator.
 
         Args:
-            pb: PocketBase client (deprecated, use data_context instead)
+            pb: PocketBase client, when there is no data_context
             year: Current year for processing
             session_cm_ids: Optional list of session CM IDs to filter by
             ai_config: Optional AI configuration override
@@ -231,8 +230,7 @@ class RequestOrchestrator:
             reasoning_summary: Ask the model for reasoning summaries. Debug runs only; they cost tokens.
 
         Note:
-            Either pb or data_context must be provided. Using pb directly is
-            deprecated and will emit a warning. Prefer using data_context.
+            Either pb or data_context must be provided.
         """
         # Handle data_context vs pb
         self._data_context = data_context
@@ -242,13 +240,6 @@ class RequestOrchestrator:
             if year == 0:
                 year = data_context._year
         elif pb is not None:
-            # Old pattern: direct pb - emit deprecation warning
-            warnings.warn(
-                "Passing 'pb' directly to RequestOrchestrator is deprecated. "
-                "Use 'data_context=DataAccessContext(year)' instead.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
             self.pb = pb
         else:
             raise ValueError("Either 'pb' or 'data_context' must be provided")

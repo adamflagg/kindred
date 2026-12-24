@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidHouseholdPage } from '../../services/camperships/aidApi'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -24,9 +23,7 @@ export function useAidHouseholdPage(householdCmId: number) {
     queryFn: () => fetchAidHouseholdPage(fetchWithAuth, year, householdCmId),
     enabled:
       year > 0 && householdCmId > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
-    // A household with no aid activity is a 404 (#2924): aidRetry says so at once rather than retry
-    // it, as it does every server answer.
-    retry: aidRetry,
+    // A household with no aid activity is a 404 (#2924), which the app's retry rule takes at its word.
   })
 }
 

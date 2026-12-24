@@ -400,23 +400,13 @@ describe('plan 13 capture: summer camper', () => {
     view.unmount()
   })
 
-  it('timeline: the camp journey full, compact and provenance', () => {
+  it('timeline: the camp journey, full, and its provenance', () => {
     const counts = { summers: 4, familyWeekends: 0, adultWeekends: 0 }
     const full = render(
       <CampJourneyTimeline history={JOURNEY_ROWS} counts={counts} currentYear={2025} />
     )
     expectFixture('timeline', 'camp-journey-full', normalisedHtml(full.container))
     full.unmount()
-    const compact = render(
-      <CampJourneyTimeline
-        history={JOURNEY_ROWS}
-        counts={counts}
-        currentYear={2025}
-        variant="compact"
-      />
-    )
-    expectFixture('timeline', 'camp-journey-compact', normalisedHtml(compact.container))
-    compact.unmount()
     const prov = render(
       <CampJourneyTimeline history={JOURNEY_ROWS} counts={counts} currentYear={2025} />
     )

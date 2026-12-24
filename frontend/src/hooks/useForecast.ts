@@ -1,5 +1,6 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useApiWithAuth } from './useApiWithAuth'
+import { ApiError } from '../services/apiError'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import type { ForecastPoint, ForecastResponse } from '../types/forecast'
 
@@ -39,7 +40,7 @@ export function useForecast(
       const response = await fetchWithAuth(`/api/metrics/forecast?${searchParams}`)
       if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail ?? 'Failed to fetch forecast')
+        throw new ApiError(error.detail ?? 'Failed to fetch forecast', response.status)
       }
       return response.json()
     },

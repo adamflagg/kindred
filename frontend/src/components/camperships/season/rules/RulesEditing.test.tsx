@@ -1180,6 +1180,159 @@ describe('the tiers editor and the grid editors in the tier grid card (spec §6.
     server = [even]
   })
 
+  describe('Put My Edit on vN keeps both people’s tiers changes', () => {
+    const EVEN = [
+      { lower: '0', upper: '40000' },
+      { lower: '40001', upper: '80000' },
+      { lower: '80001', upper: null },
+    ]
+    const FOUR_WIDE = [
+      { lower: '0', upper: '50000' },
+      { lower: '50001', upper: '100000' },
+      { lower: '100001', upper: '150000' },
+      { lower: '150001', upper: null },
+    ]
+    /** The draft with these tiers and the fingerprint the server would give them. An in-place save keeps the version. */
+    const tiersDraft = (
+      bands: Array<{ lower: string; upper: string | null }>,
+      income_ceiling: string | null,
+      fingerprint: string,
+      version = 4
+    ): ApiAidRulesDraft => {
+      const base = rulesDraft()
+      return {
+        ...base,
+        version,
+        sections: base.sections.map((s) => (s.section === 'tiers' ? { ...s, fingerprint } : s)),
+        document: { ...base.document, tiers: { bands, income_ceiling, floor_tier: 1 } },
+      }
+    }
+    const openTiers = async (...reads: ApiAidRulesDraft[]) => {
+      draft = { data: reads[0], isLoading: false, error: null }
+      server = reads
+      renderAt('/aid/season/rules?section=tiers')
+      await editCard('tiers')
+      return screen.findByLabelText('Tiers')
+    }
+    const retype = async (label: string, value: string) => {
+      await userEvent.clear(screen.getByLabelText(label))
+      await userEvent.type(screen.getByLabelText(label), value)
+    }
+    const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+    const rebase = async () => {
+      await press('Save')
+      await screen.findByTestId('rules-conflict')
+      await press(/^Put My Edit on v/)
+    }
+    const savedContent = async () => {
+      await press('Save')
+      await waitFor(() => expect(calls).toHaveLength(1))
+      return calls[0]?.vars as { body: { content: unknown; expected_fingerprint: string } }
+    }
+
+    it('their income ceiling and my number of tiers both survive', async () => {
+      await openTiers(tiersDraft(EVEN, null, 'fp-opened'), tiersDraft(EVEN, '250000', 'fp-theirs'))
+      await retype('Tiers', '4')
+      await rebase()
+      expect(screen.getByLabelText('Income ceiling')).toHaveValue('250000')
+      expect(screen.getByLabelText('Tiers')).toHaveValue('4')
+      expect(screen.getByText('was 3')).toBeInTheDocument()
+      const sent = await savedContent()
+      expect(sent.body.expected_fingerprint).toBe('fp-theirs')
+      expect(sent.body.content).toEqual({
+        bands: [
+          { lower: '0', upper: '40000' },
+          { lower: '40001', upper: '80000' },
+          { lower: '80001', upper: '120000' },
+          { lower: '120001', upper: null },
+        ],
+        income_ceiling: '250000',
+        floor_tier: 1,
+      })
+    })
+
+    it('their bands and my income ceiling both survive', async () => {
+      await openTiers(tiersDraft(EVEN, null, 'fp-opened'), tiersDraft(FOUR_WIDE, null, 'fp-theirs'))
+      await retype('Income ceiling', '300000')
+      await rebase()
+      expect(screen.getByLabelText('Band width')).toHaveValue('50000')
+      expect(screen.getByLabelText('Tiers')).toHaveValue('4')
+      expect(screen.queryByText(/^was /)).toBeNull()
+      expect((await savedContent()).body.content).toEqual({
+        bands: FOUR_WIDE,
+        income_ceiling: '300000',
+        floor_tier: 1,
+      })
+    })
+
+    it('takes their bands when mine only read differently from the stored ones (40000.00)', async () => {
+      const stored = [
+        { lower: '0.00', upper: '40000.00' },
+        { lower: '40001.00', upper: '80000.00' },
+        { lower: '80001.00', upper: null },
+      ]
+      await openTiers(
+        tiersDraft(stored, null, 'fp-opened'),
+        tiersDraft(FOUR_WIDE, null, 'fp-theirs')
+      )
+      await retype('Income ceiling', '300000')
+      await rebase()
+      expect((await savedContent()).body.content).toMatchObject({
+        bands: FOUR_WIDE,
+        income_ceiling: '300000',
+      })
+    })
+
+    it('puts mine in place of theirs only where the box said we both changed it', async () => {
+      await openTiers(
+        tiersDraft(EVEN, null, 'fp-opened'),
+        tiersDraft(FOUR_WIDE, '250000', 'fp-theirs')
+      )
+      await retype('Income ceiling', '300000')
+      await press('Save')
+      expect(await screen.findByTestId('rules-conflict')).toHaveTextContent(
+        /You both changed Income ceiling: saving puts yours in place of theirs\./
+      )
+      await press(/^Put My Edit on v/)
+      expect((await savedContent()).body.content).toMatchObject({
+        bands: FOUR_WIDE,
+        income_ceiling: '300000',
+      })
+    })
+
+    it('keeps everyone’s change through a second round of the same', async () => {
+      await openTiers(
+        tiersDraft(EVEN, null, 'fp-opened'),
+        tiersDraft(FOUR_WIDE, null, 'fp-theirs'),
+        tiersDraft([...FOUR_WIDE.slice(0, 2), { lower: '100001', upper: null }], null, 'fp-later')
+      )
+      await retype('Income ceiling', '300000')
+      await rebase()
+      await rebase()
+      expect(screen.getByLabelText('Tiers')).toHaveValue('3')
+      expect((await savedContent()).body.content).toMatchObject({
+        bands: [...FOUR_WIDE.slice(0, 2), { lower: '100001', upper: null }],
+        income_ceiling: '300000',
+      })
+    })
+
+    it('waits while a box can’t be read, so the typing is not thrown away', async () => {
+      await openTiers(tiersDraft(EVEN, null, 'fp-opened'), tiersDraft(EVEN, '250000', 'fp-theirs'))
+      await retype('Tiers', '4')
+      await press('Save')
+      await screen.findByTestId('rules-conflict')
+      await retype('Tiers', '4x')
+      const put = screen.getByRole('button', { name: /^Put My Edit on v/ })
+      expect(put).toBeDisabled()
+      expect(put).toHaveAttribute('title', "Fix first: a box isn't a figure")
+      await retype('Tiers', '5')
+      expect(put).toBeEnabled()
+      await userEvent.click(put)
+      expect(screen.getByLabelText('Tiers')).toHaveValue('5')
+      expect(screen.getByLabelText('Income ceiling')).toHaveValue('250000')
+    })
+  })
+
   it('opens the tiers editor in the grid card and rebuilds the grid live: new tiers read "—"', async () => {
     renderAt('/aid/season/rules?section=tiers')
     await editCard('tiers')

@@ -371,7 +371,7 @@ const CALL_SITE_GROUPS: CallSiteGroup[] = [
     form: 'tiny',
     was: 'weekendLabel(name)',
     sites: [
-      'weekend/HouseholdJourneyCard.tsx (x2)',
+      'weekend/HouseholdHistorySection.tsx (x2)',
       'weekend/HouseholdYearMembersModal.tsx (weekend tabs)',
     ],
     pins: [

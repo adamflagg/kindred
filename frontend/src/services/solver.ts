@@ -5,6 +5,7 @@ import type {
   SweepRequest,
   SweepResponse,
 } from '../types/api-generated'
+import { ApiError } from './apiError'
 import { BatchMoveError, sendBatchMove } from './batchMove'
 
 export type { SweepRequest, SweepResponse }
@@ -515,7 +516,7 @@ export const solverService = {
 
       if (!response.ok) {
         const error = await response.text()
-        throw new Error(`Validation API error: ${error}`)
+        throw new ApiError(`Validation API error: ${error}`, response.status)
       }
 
       const result = await response.json()
@@ -576,7 +577,7 @@ export const solverService = {
 
       if (!response.ok) {
         const error = await response.text()
-        throw new Error(`Pre-validation API error: ${error}`)
+        throw new ApiError(`Pre-validation API error: ${error}`, response.status)
       }
 
       const result = await response.json()

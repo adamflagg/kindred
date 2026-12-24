@@ -1,9 +1,17 @@
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { Home } from 'lucide-react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { entries } from './registry/chrome'
-import { ModalHead, PanelHeadFrame, UnitHead } from './PanelHead'
+import {
+  ModalHead,
+  PanelFact,
+  PanelFactStrip,
+  PanelFoot,
+  PanelHeadFrame,
+  PanelHeadSubject,
+  UnitHead,
+} from './PanelHead'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
 const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
@@ -65,8 +73,96 @@ describe('PanelHead (page-head capture of the forest drawer and modal heads)', (
     expectClasses(root.querySelector('svg')!.parentElement!, 'rounded-lg bg-white/10 p-2')
   })
 
+  it('PanelHeadSubject: the letter tile, the name, its facts with dots between, and the X', () => {
+    const onClose = vi.fn()
+    const { container } = render(
+      <PanelHeadSubject
+        letter="J"
+        name="The Johnson Family"
+        facts={['2 adults', '1 child']}
+        onClose={onClose}
+      />
+    )
+    expect(container.firstElementChild).toHaveClass('from-forest-700', 'bg-gradient-to-br')
+    // A household has no gender to colour the tile by.
+    expect(screen.getByText('J').parentElement).toHaveClass('bg-forest-400', 'dark:bg-forest-500')
+    expect(screen.getByRole('heading', { level: 2, name: 'The Johnson Family' })).toHaveClass(
+      'text-xl'
+    )
+    expect(screen.getByText('2 adults').parentElement).toHaveTextContent(/^2 adults•1 child$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('PanelHeadSubject: takes its own tile colour, a badge and lines under the facts', () => {
+    render(
+      <PanelHeadSubject
+        letter="E"
+        tileToneClass="bg-pink-500"
+        name="Emma Johnson"
+        badge={<i>badge</i>}
+        facts={[]}
+        onClose={vi.fn()}
+      >
+        <p>line</p>
+      </PanelHeadSubject>
+    )
+    expect(screen.getByText('E').parentElement).toHaveClass('bg-pink-500')
+    expect(screen.getByText('E').parentElement).not.toHaveClass('bg-forest-400')
+    expect(screen.getByRole('heading', { level: 2 }).nextElementSibling).toBe(
+      screen.getByText('badge')
+    )
+    expect(screen.getByText('line')).toBeInTheDocument()
+  })
+
+  it('PanelFactStrip and PanelFact: one dark strip, amber for what staff should notice', () => {
+    render(
+      <PanelFactStrip testId="strip">
+        <PanelFact icon={Home}>Cabin 1</PanelFact>
+        <PanelFact icon={Home} amber>
+          No cabin yet
+        </PanelFact>
+        <PanelFact icon={Home} hidden>
+          2 adult weekends
+        </PanelFact>
+      </PanelFactStrip>
+    )
+    expectClasses(
+      screen.getByTestId('strip'),
+      'bg-forest-900 border-forest-600/20 border-b px-4 py-3'
+    )
+    const [plain, amber, hidden] = [...screen.getByTestId('strip').firstElementChild!.children]
+    expectClasses(plain!, 'flex items-center gap-1.5 text-forest-100')
+    expectClasses(amber!, 'flex items-center gap-1.5 text-amber-300')
+    expect(amber!.querySelector('svg')).not.toHaveClass('text-forest-300')
+    // Keeps its place and shows nothing.
+    expect(hidden).toHaveClass('invisible')
+  })
+
+  it('PanelFoot: what the panel offers, then Close', () => {
+    const onClose = vi.fn()
+    const { container } = render(
+      <PanelFoot onClose={onClose}>
+        <a href="#x">Full Details</a>
+      </PanelFoot>
+    )
+    const foot = container.firstElementChild!
+    expectClasses(foot, 'border-border bg-card space-y-2 border-t p-4')
+    expect([...foot.children].map((el) => el.textContent)).toEqual(['Full Details', 'Close'])
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('is registered', () => {
-    for (const e of ['PanelHeadFrame', 'ModalHead', 'UnitHead']) {
+    for (const e of [
+      'PanelHeadFrame',
+      'PanelHeadSubject',
+      'PanelFactStrip',
+      'PanelFact',
+      'PanelFoot',
+      'ModalHead',
+      'UnitHead',
+    ]) {
       expect(
         entries.some((x) => x.export === e),
         e

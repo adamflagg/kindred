@@ -4,9 +4,9 @@
  * Eliminates boilerplate loading/error/empty state patterns that were
  * repeated across 5+ metrics page components (~25 lines each).
  *
- * D-UNCOVERED (owner, 2026-10-15; #3207): an error offers "Try again" (React Query has already
- * retried three times by itself), and while the previous result stands in for the next one
- * (`keepPreviousData`) the old numbers dim and go inert under "Loading 2025…", so a new season's
+ * D-UNCOVERED (owner, 2026-10-15; #3207): an error offers "Try again" (the app itself asks once more only when the
+ * connection drops or the server is briefly away: utils/queryRetry.ts), and while the previous result stands in for
+ * the next one (`keepPreviousData`) the old numbers dim and go inert under "Loading 2025…", so a new season's
  * label never sits over the old season's numbers unmarked. Pages that handle their states inline
  * use `LoadError` and `Busy` directly.
  */

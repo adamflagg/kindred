@@ -47,11 +47,7 @@ def pb() -> MagicMock:
 
 @pytest.fixture
 def repo(pb: MagicMock) -> PersonRepository:
-    PersonRepository._from_factory = True
-    try:
-        return PersonRepository(pb)
-    finally:
-        PersonRepository._from_factory = False
+    return PersonRepository(pb)
 
 
 @pytest.mark.parametrize(

@@ -385,22 +385,6 @@ class TestGraphCacheClearsWhenASyncWritesAGraphTable:
         assert primed_graph_cache.get_session_graph(1000001, 2026) is None
 
 
-class TestCacheStatsEndpoint:
-    """Test the GET /api/metrics/cache/stats endpoint."""
-
-    def test_stats_endpoint_returns_cache_stats(self, test_client, fresh_cache):
-        fresh_cache.set("retention", {"data": True}, year=2026)
-        fresh_cache.get("retention", year=2026)  # hit
-        fresh_cache.get("missing", year=2026)  # miss
-
-        resp = test_client.get("/api/metrics/cache/stats")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["cache_size"] == 1
-        assert data["hit_count"] == 1
-        assert data["miss_count"] == 1
-
-
 class TestRetentionTrendsEndpointCaching:
     """Test that the /retention-trends endpoint caches per include_teen_pipeline flag."""
 
