@@ -1755,7 +1755,7 @@ def _funder_line(name: str, amount: float, group: str = "camp_pool") -> Developm
     )
 
 
-def test_the_other_funders_fold_splits_its_households_from_its_campers() -> None:
+async def test_the_other_funders_fold_splits_its_households_from_its_campers() -> None:
     """Owner 12-09: the folded key's helped count splits like the headline. A household grant is a negated id in the
     helped set; `campers` stays the whole distinct count and `families` is the household part of it."""
     funders = [_funder_line(f"Funder {i + 1}", 900 - i * 50) for i in range(9)]
@@ -1765,7 +1765,7 @@ def test_the_other_funders_fold_splits_its_households_from_its_campers() -> None
     assert (fold.campers, fold.families) == (4, 2)
 
 
-def test_the_other_funders_fold_counts_each_camper_once_across_its_funders() -> None:
+async def test_the_other_funders_fold_counts_each_camper_once_across_its_funders() -> None:
     """CSTATE-CSS-X2 (owner 12-08, ruling #61: campers helped, each camper once): Today's bar folds every outside
     funder past the top six into one "N other funders" key when there are more than seven, and that key counts the
     DISTINCT campers the folded funders helped. A camper two folded funders helped is one camper, never two."""
@@ -1787,7 +1787,7 @@ def test_the_other_funders_fold_counts_each_camper_once_across_its_funders() -> 
     assert fold.campers == 3  # 1, 2 and 3: the funders' own counts would add up to 5
 
 
-def test_the_other_funders_fold_ranks_a_funder_by_all_its_lines_then_by_name() -> None:
+async def test_the_other_funders_fold_ranks_a_funder_by_all_its_lines_then_by_name() -> None:
     """A funder paying in two groups is ranked by its whole amount, as the bar names it once; equal amounts go by name,
     so the fold never depends on the order the lines arrive in."""
     lines = [_funder_line(f"F{i}", 100) for i in range(8)] + [_funder_line("F7", 50, group="weekend_pool")]
@@ -1798,7 +1798,7 @@ def test_the_other_funders_fold_ranks_a_funder_by_all_its_lines_then_by_name() -
     assert fold.campers == 0
 
 
-def test_seven_or_fewer_outside_funders_fold_nothing() -> None:
+async def test_seven_or_fewer_outside_funders_fold_nothing() -> None:
     lines = [_funder_line(f"F{i}", 100) for i in range(7)]
     assert other_funders(lines, {"F0": {1}}) is None
 

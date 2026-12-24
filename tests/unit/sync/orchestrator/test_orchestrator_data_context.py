@@ -49,33 +49,18 @@ class TestOrchestratorDataContextIntegration:
                 ]
                 assert len(deprecation_warnings) == 0
 
-    def test_init_with_pb_emits_deprecation_warning(self):
-        """Using pb parameter should emit deprecation warning."""
+    def test_init_with_a_pocketbase_client_is_not_warned_about(self):
+        """A bare client is a supported way in (tests use it), so it raises no warning, which would fail the run."""
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
             RequestOrchestrator,
         )
 
         mock_pb = MagicMock()
 
-        # Mock the initialization to avoid actual DB calls
         with patch.object(RequestOrchestrator, "_initialize_components"):
-            with warnings.catch_warnings(record=True) as w:
-                warnings.simplefilter("always")
+            orchestrator = RequestOrchestrator(pb=mock_pb, year=2025)
 
-                _orchestrator = RequestOrchestrator(
-                    pb=mock_pb,
-                    year=2025,
-                )
-
-                # Should emit deprecation warning for pb usage
-                assert _orchestrator is not None  # Verify instantiation
-                deprecation_warnings = [
-                    warning
-                    for warning in w
-                    if issubclass(warning.category, DeprecationWarning) and "pb" in str(warning.message).lower()
-                ]
-                assert len(deprecation_warnings) == 1
-                assert "data_context" in str(deprecation_warnings[0].message).lower()
+        assert orchestrator.pb is mock_pb
 
     def test_data_context_provides_repositories(self):
         """DataAccessContext should provide repository access."""
@@ -181,3 +166,14 @@ class TestOrchestratorConfigLoader:
             # Should use the provided config
             assert orchestrator.ai_config["provider"] == "anthropic"
             assert orchestrator.ai_config["model"] == "claude-3-haiku"
+
+
+def test_building_a_person_repository_is_not_warned_about():
+    """The orchestrator builds its own, with its name cache, on every run."""
+    from bunking.sync.bunk_request_processor.data.repositories.person_repository import (
+        PersonRepository,
+    )
+
+    pb = MagicMock()
+
+    assert PersonRepository(pb).pb is pb
