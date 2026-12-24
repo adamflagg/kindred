@@ -130,6 +130,7 @@ export const entries: KitEntry[] = [
     [
       'components/camperships/shell/AidTabNav.tsx',
       'components/ManageLayout.tsx',
+      'components/admin/lodging/WeekendSetupPage.tsx',
       'components/session/SessionTabs.tsx',
       'pages/WeekendRosterPage.tsx',
       'components/metrics/MetricsTypeTabs.tsx',
@@ -146,7 +147,6 @@ export const entries: KitEntry[] = [
     [
       'components/metrics/MetricsSubNav.tsx',
       'components/admin/geo/GeoManagementPage.tsx',
-      'components/admin/lodging/LodgingSettingsTab.tsx',
       'components/admin/lodging/JotformPanel.tsx',
     ],
     ['switch.well'],
@@ -209,6 +209,7 @@ export const entries: KitEntry[] = [
     [
       'components/camperships/shell/AidTabNav.tsx',
       'components/ManageLayout.tsx',
+      'components/admin/lodging/WeekendSetupPage.tsx',
       'components/debug/DebugTabs.tsx',
       'components/pipeline-debug/panels/IntentTabs.tsx',
       'components/pipeline-debug/NewTraceModal.tsx',

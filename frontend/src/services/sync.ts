@@ -24,16 +24,21 @@ export interface UploadError {
 
 export const syncService = {
   /**
-   * Refresh bunking assignments from CampMinder
+   * Refresh bunking assignments from CampMinder, for `year` when it is not the
+   * primary season (absent = the primary). The server refuses a season it does
+   * not sync, and says which ones it does.
    */
   async refreshBunking(
-    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
+    year?: number
   ): Promise<unknown> {
-    const response = await fetchWithAuth(`${API_BASE}/refresh-bunking`, {
+    const query = year === undefined ? '' : `?year=${String(year)}`
+    const response = await fetchWithAuth(`${API_BASE}/refresh-bunking${query}`, {
       method: 'POST',
     })
     if (!response.ok) {
-      throw new Error('Failed to refresh cabin assignments')
+      const body = (await response.json().catch(() => null)) as { error?: string } | null
+      throw new Error(body?.error ?? 'the server did not start the refresh')
     }
     return response.json()
   },

@@ -150,7 +150,7 @@ describe('cancelled weekends', () => {
   /**
    * kindred#2092. The flag is STAFF-OWNED — CampMinder exposes no status field
    * to derive it from — and this lander is READ-ONLY about it: it badges, it
-   * does not set. The write surface lives at /manage/lodging beside the
+   * does not set. The write surface lives in Weekend › Setup beside the
    * registry and the season roll-forward, behind the same permission gate.
    *
    * The "need a cabin" tests below assert a SPECIFIC lifecycle split — Family

@@ -32,14 +32,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Home, Map, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from '../../../kit/toast'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
+import { WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAreas } from '../../../hooks/useLodgingAreas'
 import { useLodgingUnits } from '../../../hooks/useLodgingUnits'
 import { useRetainedDialog } from '../../../hooks/useRetainedDialog'
 import { confirmLodgingUnits, deactivateLodgingUnit } from '../../../services/lodgingCrud'
 import type { LodgingUnitRecord } from '../../../types/lodging'
+import { keepSeason } from '../../../utils/programUrls'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
@@ -56,6 +58,18 @@ import { Card } from '../../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 
 const LOOK = TABLE_LOOK.lodging
+
+function SeasonLink() {
+  const { search } = useLocation()
+  return (
+    <Link
+      to={keepSeason(`${WEEKEND_SETUP_PATH}/season`, search)}
+      className="text-primary hover:underline"
+    >
+      Season
+    </Link>
+  )
+}
 
 export function LodgingUnitsPanel() {
   const queryClient = useQueryClient()
@@ -357,10 +371,7 @@ export function LodgingUnitsPanel() {
             // click away rather than left for staff to discover.
             <StateLine tone="mutedSm" className="py-12 text-center">
               No lodging units for this season yet. Carry them forward from last year under{' '}
-              <Link to="/manage/lodging/season" className="text-primary hover:underline">
-                Season
-              </Link>
-              .
+              <SeasonLink />.
             </StateLine>
           ) : (
             <Card pad="4" className="overflow-x-auto">

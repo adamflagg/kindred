@@ -936,6 +936,7 @@ type Orchestrator struct {
 	currentSyncYear       int                // Year being synced (0 = current year from env)
 	dailySyncRunning      bool               // Track if daily sync sequence is in progress
 	dailySyncQueue        []string           // Services queued for daily sync
+	dailyRuns             []*dailyRun        // The runs behind those two, oldest first (startDailyRunLocked)
 	historicalSyncRunning bool               // Track if historical sync sequence is in progress
 	historicalSyncQueue   []string           // Services queued for historical sync
 	historicalSyncYear    int                // Year being synced in historical sync
@@ -952,10 +953,12 @@ type Orchestrator struct {
 	// its last: every queue that claims a running flag waits on it (claimQueue), and the API's
 	// admission check queues a staff press (IsAnyQueueBusy). Closed when the pass lets go.
 	allSeasonsHold chan struct{}
-	// runSlots counts the phase runs (claimPhaseRun) and the individual runs (admitIndividualRun,
-	// claimIndividualRun) in flight. A phase run starts its jobs one at a time with no job running
-	// in between, and an individual run registers its job only once its runner starts, so without
-	// this the all-seasons re-sync could take its hold in that gap and run under the job.
+	// runSlots counts the phase runs (claimPhaseRun), the individual runs (admitIndividualRun,
+	// claimIndividualRun), the runs of several jobs that have no flag of their own (holdRunSlot)
+	// and the queued press being run (takeQueuedSync). A phase run starts its jobs one at a time
+	// with no job running in between, and an individual run registers its job only once its runner
+	// starts, so without this the all-seasons re-sync could take its hold in that gap and run
+	// under the job, and the staff queue could start in it.
 	runSlots int
 	// hourlySyncRunning is the hourly run (RunHourlySync), so the all-seasons re-sync and the
 	// API's admission checks wait for it rather than start a job id under it.
@@ -964,9 +967,14 @@ type Orchestrator struct {
 	// hourly run counts it as a blocker, so it skips its prior-season pass rather than make
 	// the nightly wait through it.
 	dailySyncWaiting    bool
-	pendingUnifiedSyncs []QueuedSync       // Queue of pending unified sync requests (FIFO)
-	activeSyncCancel    context.CancelFunc // Cancel function for the currently running sync
-	currentRunIndex     int                // 0-based index of currently running job in active queue
+	pendingUnifiedSyncs []QueuedSync // Queue of pending unified sync requests (FIFO)
+	// activeCancels holds one entry per run that can be cancelled. A list and not one slot,
+	// because two can be in flight: claimQueue waits only for the all-seasons re-sync, so the
+	// nightly can start beside a staff full run. See SetActiveSyncCancel (run_controls.go).
+	activeCancels []*activeCancel
+	// stoppedRuns is, per season, the last full run that ended early. See recordStoppedRun.
+	stoppedRuns     map[int]StoppedRun
+	currentRunIndex int // 0-based index of currently running job in active queue
 	// runCompletedNotifier is told the job id of every run that finishes, success or failure,
 	// so FastAPI can clear the server caches that job's writes made stale (kindred#2803). Nil
 	// on an orchestrator built by NewOrchestrator -- every test's -- and wired to
@@ -1009,6 +1017,7 @@ func NewOrchestrator(app core.App) *Orchestrator {
 		awaitedRuns:           make(map[string]*Status),
 		finishingJobs:         make(map[string]*Status),
 		batchChanged:          make(map[string]map[string]bool),
+		stoppedRuns:           make(map[int]StoppedRun),
 		jobSpacing:            2 * time.Second, // Default 2 seconds between jobs
 	}
 }
@@ -1050,6 +1059,14 @@ type runOrigin struct {
 	dryRun bool
 	// forced marks a forced request rebuild. Persisted to sync_runs.forced.
 	forced bool
+	// debug asks for the job's debug logging. Not persisted.
+	debug bool
+}
+
+// forDebug returns a copy of the origin with debug logging asked for (or not).
+func (r runOrigin) forDebug(debug bool) runOrigin {
+	r.debug = debug
+	return r
 }
 
 // forForced returns a copy of the origin marked as a forced rebuild (or not).
@@ -1788,7 +1805,7 @@ func (o *Orchestrator) runSyncSequence(
 	ctx context.Context, services []string, overrides map[string]Service, batch runOrigin,
 ) error {
 	for _, svc := range services {
-		if err := o.runSyncAndWaitWithService(ctx, svc, batch, overrides[svc]); err != nil {
+		if err := o.runJobToEnd(ctx, svc, batch, overrides[svc]); err != nil {
 			return fmt.Errorf("sync sequence failed on %s: %w", svc, err)
 		}
 	}
@@ -1797,7 +1814,8 @@ func (o *Orchestrator) runSyncSequence(
 
 // RunSingleSync runs a single sync service.
 //
-// Every caller is an operator action against one service — an API handler, or a test — so the
+// It returns as soon as the job starts, so nothing in it tells the caller when to start the staff
+// queue: the API's cards use runJobToEnd instead, and only tests call this now. The
 // run is manual and forms a batch of one. A queue that wants its jobs grouped calls
 // runSyncAndWait with its own batch instead. Its batch id is never registered (see
 // registerBatch), so completions routed through it never write into batchChanged -- a
@@ -1924,6 +1942,10 @@ func (o *Orchestrator) startSingleSync(
 	if closedRun != nil {
 		closedRun.setClosedSeasonRun(true)
 	}
+	// Dry run and debug belong to this run the same way. The jobs read both for every row, and a
+	// job outlives a caller whose context ended, so a caller that switched dry run off when it
+	// returned would have the rest of the job writing under a row that says dry_run.
+	switchesOff := switchRunOptionsOn(origin, service)
 
 	// Run sync with panic recovery
 	// G118 is a false positive here: detaching from the request context is the point.
@@ -1978,6 +2000,7 @@ func (o *Orchestrator) startSingleSync(
 			if closedRun != nil {
 				defer closedRun.setClosedSeasonRun(false)
 			}
+			defer switchesOff()
 			return service.Sync(syncCtx)
 		}()
 
@@ -2078,6 +2101,9 @@ func (o *Orchestrator) RunSingleSyncWithService(
 	//nolint:gosec // G118: context.Background() is deliberate, see above
 	go func() {
 		defer o.runs.Done() // first in, so it runs last: after the recover below has stored the run
+		// Every caller is a staff press that returned as soon as this started, so a press queued
+		// behind the job is started here, once the run is stored and no longer counts as busy.
+		defer processQueuedSyncs(o)
 		defer func() {
 			if r := recover(); r != nil {
 				slog.Error("Sync panicked", "syncType", syncType, "panic", r)
@@ -2506,25 +2532,28 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 	batch := newBatch(triggerDaily)
 	o.registerBatch(batch.batchID)
 
+	// Cancel works on the nightly too. It is offered only once the nightly has its queue: until
+	// then it may be waiting behind the all-seasons re-sync, with nothing of its own to stop.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	// Set daily sync flag and queue. The queue spans every season's pass, so the progress
 	// readout keeps counting through the prior season instead of ending at the primary's.
-	if err := o.claimQueue(ctx, "the nightly", func() {
-		o.dailySyncRunning = true
-		o.dailySyncQueue = progressQueue
-		o.currentRunIndex = 0 // Reset index at start
-	}); err != nil {
+	var run *dailyRun
+	if err := o.claimQueue(ctx, "the nightly", func() { run = o.startDailyRunLocked(progressQueue) }); err != nil {
 		o.dropBatch(batch.batchID)
 		return err
 	}
+
+	clearCancel := o.SetActiveSyncCancel(cancel)
 
 	// Ensure flag and queue are cleared on exit. delete(o.batchChanged, batch.batchID) here
 	// is what keeps that map from growing without bound in a long-lived container -- the
 	// same shape of bug recordBatchChange itself exists to fix, one level up.
 	defer func() {
+		clearCancel()
 		o.mu.Lock()
-		o.dailySyncRunning = false
-		o.dailySyncQueue = nil
-		o.currentRunIndex = 0
+		o.endDailyRunLocked(run)
 		delete(o.batchChanged, batch.batchID)
 		o.mu.Unlock()
 	}()
@@ -2537,13 +2566,6 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 		o.currentRunIndex = i
 		o.mu.Unlock()
 
-		// Check if context is canceled
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-
 		// Add spacing between jobs (except for the first one)
 		if i > 0 {
 			slog.Info("Waiting before next sync", "duration", o.jobSpacing)
@@ -2553,7 +2575,15 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 		slog.Info("Daily sync: Starting service", "service", jobName, "current", i+1, "total", len(orderedJobs))
 
 		// Run sync and wait for completion
-		if err := o.runSyncAndWait(ctx, jobName, batch); err != nil {
+		err := o.runJobToEnd(ctx, jobName, batch, nil)
+		if errors.Is(err, errJobNotStarted) {
+			o.recordStoppedRun(0, orderedJobs[i:], ctx.Err())
+			for _, year := range priorSeasons {
+				o.recordStoppedRun(year, priorJobs, ctx.Err())
+			}
+			return ctx.Err()
+		}
+		if err != nil {
 			slog.Error("Daily sync: service failed", "service", jobName, "error", err)
 			// Continue with other syncs even if one fails
 		} else {
@@ -2562,19 +2592,28 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 	}
 
 	slog.Info("Daily sync sequence completed")
+	o.clearStoppedRun(0)
 
 	offset := len(orderedJobs)
+	var stopped error
 	for _, year := range priorSeasons {
 		slog.Info("Daily sync: prior season pass", "year", year, "total", len(priorJobs))
 		base := offset
-		_ = o.runSeasonPass(ctx, year, priorJobs, triggerDaily, func(i int) {
+		err := o.runSeasonPass(ctx, year, priorJobs, triggerDaily, func(i int) {
 			o.mu.Lock()
 			o.currentRunIndex = base + i
 			o.mu.Unlock()
 		})
+		var cut *passStoppedError
+		if errors.As(err, &cut) {
+			o.recordStoppedRun(year, cut.neverRan, cut.cause)
+			stopped = err
+		} else {
+			o.clearStoppedRun(year)
+		}
 		offset += len(priorJobs)
 	}
-	return nil
+	return stopped
 }
 
 // runSeasonPass runs jobs for one non-primary synced season. Each job gets its own year-scoped
@@ -2592,6 +2631,9 @@ func (o *Orchestrator) RunDailySync(ctx context.Context) error {
 //
 // onJob, when non-nil, is called with each job's index as it starts, for a caller that reports
 // progress (RunDailySync).
+//
+// The only error is a *passStoppedError, wrapping ctx's own: the pass was cancelled or ran out of
+// time, and it names the jobs that had not started.
 func (o *Orchestrator) runSeasonPass(
 	ctx context.Context, year int, jobs []string, trigger string, onJob func(i int),
 ) error {
@@ -2626,11 +2668,6 @@ func (o *Orchestrator) runSeasonPassWith(
 	}
 
 	for i, job := range jobs {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
 		if onJob != nil {
 			onJob(i)
 		}
@@ -2648,7 +2685,11 @@ func (o *Orchestrator) runSeasonPassWith(
 		}
 		slog.Info("Season pass: starting service", "year", year, "service", job,
 			"current", i+1, "total", len(jobs))
-		if err := o.runSyncAndWaitWithService(ctx, job, batch, svc); err != nil {
+		err := o.runJobToEnd(ctx, job, batch, svc)
+		if errors.Is(err, errJobNotStarted) {
+			return &passStoppedError{neverRan: jobs[i:], cause: ctx.Err()}
+		}
+		if err != nil {
 			slog.Error("Season pass: service failed", "year", year, "service", job, "error", err)
 		} else {
 			slog.Info("Season pass: service completed", "year", year, "service", job)
@@ -2791,13 +2832,6 @@ func (o *Orchestrator) runWeeklyJobs(ctx context.Context, weeklyJobs []string) e
 		o.currentRunIndex = i
 		o.mu.Unlock()
 
-		// Check if context is canceled
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-
 		// Add spacing between jobs (except for the first one)
 		if i > 0 {
 			slog.Info("Waiting before next sync", "duration", o.jobSpacing)
@@ -2806,8 +2840,13 @@ func (o *Orchestrator) runWeeklyJobs(ctx context.Context, weeklyJobs []string) e
 
 		slog.Info("Weekly sync: Starting service", "service", jobName, "current", i+1, "total", len(weeklyJobs))
 
-		// Run sync and wait for completion
-		if err := o.runSyncAndWait(ctx, jobName, batch); err != nil {
+		// Run sync and wait for completion. The bootstrap runs inside a staff full run, so Cancel
+		// and that run's time limit can end ctx here.
+		err := o.runJobToEnd(ctx, jobName, batch, nil)
+		if errors.Is(err, errJobNotStarted) {
+			return ctx.Err()
+		}
+		if err != nil {
 			slog.Error("Weekly sync: service failed", "service", jobName, "error", err)
 			// Continue with other syncs even if one fails
 		} else {
@@ -2944,6 +2983,9 @@ func (o *Orchestrator) runSyncAndWait(ctx context.Context, syncType string, orig
 // the override when there is one. Applying them to the registry while running the override
 // would configure one object and execute another, which is a silent no-op rather than an
 // error.
+//
+// It stops waiting when ctx ends, and the job goes on without it. A run that can be cancelled or
+// can hit a time limit uses runJobToEnd instead, which waits for the job whatever happens.
 func (o *Orchestrator) runSyncAndWaitWithService(
 	ctx context.Context, syncType string, origin runOrigin, override Service,
 ) error {
@@ -3379,7 +3421,7 @@ func (o *Orchestrator) seasonInstance(job string, year int, debug bool) Service 
 
 // runForSeason runs svc, a seasonInstance, as one manual run filed under year.
 func (o *Orchestrator) runForSeason(ctx context.Context, job string, year int, svc Service) error {
-	return o.runSyncAndWaitWithService(ctx, job, newBatch(triggerManual).forYear(year), svc)
+	return o.runJobToEnd(ctx, job, newBatch(triggerManual).forYear(year), svc)
 }
 
 // replayOverrides is the instance a historical replay of year runs for each job it has one for:
@@ -3470,7 +3512,7 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		if syncedSeason {
 			trigger = triggerManual
 		}
-		batch = newBatch(trigger).forYear(opts.Year).forDryRun(opts.DryRun)
+		batch = newBatch(trigger).forYear(opts.Year).forDryRun(opts.DryRun).forDebug(opts.Debug)
 		if isQueueRun {
 			o.registerBatch(batch.batchID)
 		}
@@ -3503,26 +3545,21 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		// The real 3am cron never reaches this function -- RunDailySync mints its own
 		// triggerDaily batch independently. triggerDaily here mislabeled every UI-started full
 		// run as the nightly cron.
-		batch = newBatch(triggerManual).forDryRun(opts.DryRun)
+		batch = newBatch(triggerManual).forDryRun(opts.DryRun).forDebug(opts.Debug)
 		if isQueueRun {
 			o.registerBatch(batch.batchID)
 		}
 
 		// Current year sync - use daily sync tracking so UI shows progress
-		if err := o.claimQueue(ctx, "a staff full run", func() {
-			o.dailySyncRunning = true
-			o.dailySyncQueue = servicesToRun
-			o.currentRunIndex = 0 // Reset index at start
-		}); err != nil {
+		var run *dailyRun
+		if err := o.claimQueue(ctx, "a staff full run", func() { run = o.startDailyRunLocked(servicesToRun) }); err != nil {
 			o.dropBatch(batch.batchID)
 			return err
 		}
 
 		defer func() {
 			o.mu.Lock()
-			o.dailySyncRunning = false
-			o.dailySyncQueue = nil
-			o.currentRunIndex = 0
+			o.endDailyRunLocked(run)
 			delete(o.batchChanged, batch.batchID)
 			o.mu.Unlock()
 		}()
@@ -3559,17 +3596,6 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		slog.Info("Running sync with year override", "year", opts.Year)
 	}
 
-	// The instance each job will actually run, resolved once so the debug and dry-run flags
-	// below are set on, and reset on, the same object that runs.
-	instances := make(map[string]Service, len(servicesToRun))
-	for _, serviceName := range servicesToRun {
-		if svc := overrides[serviceName]; svc != nil {
-			instances[serviceName] = svc
-		} else if svc := o.GetService(serviceName); svc != nil {
-			instances[serviceName] = svc
-		}
-	}
-
 	// Run services
 	if opts.Concurrent {
 		// Run concurrently (for future implementation)
@@ -3577,46 +3603,16 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		slog.Info("Concurrent sync not yet implemented, running sequentially")
 	}
 
-	// Apply debug flag to all services if enabled
-	if opts.Debug {
-		for _, svc := range instances {
-			if debuggable, ok := svc.(Debuggable); ok {
-				debuggable.SetDebug(true)
-			}
-		}
-		// Reset debug flag after sync completes
-		defer func() {
-			for _, svc := range instances {
-				if debuggable, ok := svc.(Debuggable); ok {
-					debuggable.SetDebug(false)
-				}
-			}
-		}()
-	}
-
-	// Apply dry_run to every service about to run. handleUnifiedSync already rejected the
-	// request synchronously, before ever calling here, if any resolved service lacked
-	// DryRunnable support -- this check is the defense-in-depth backstop for any other caller
-	// of RunSyncWithOptions, and it fails closed: if it ever fires, nothing below has run yet
-	// (kindred#2334 was exactly a silent-write path with no backstop like this one).
+	// handleUnifiedSync already rejected the request synchronously, before ever calling here, if
+	// any resolved service lacked DryRunnable support -- this check is the defense-in-depth
+	// backstop for any other caller of RunSyncWithOptions, and it fails closed: if it ever fires,
+	// nothing below has run yet (kindred#2334 was exactly a silent-write path with no backstop
+	// like this one). Each job's own run switches dry run and debug on and off (the batch carries
+	// both; see startSingleSync).
 	if opts.DryRun {
 		if unsupported := o.UnsupportedDryRunServices(servicesToRun); len(unsupported) > 0 {
 			return fmt.Errorf("dry_run requested but not supported by: %s", strings.Join(unsupported, ", "))
 		}
-		for _, svc := range instances {
-			if dryRunnable, ok := svc.(DryRunnable); ok {
-				dryRunnable.SetDryRun(true)
-			}
-		}
-		// Reset dry_run after sync completes so the registered singleton doesn't leak the
-		// flag into the next, unrelated run (same reasoning as the debug reset above).
-		defer func() {
-			for _, svc := range instances {
-				if dryRunnable, ok := svc.(DryRunnable); ok {
-					dryRunnable.SetDryRun(false)
-				}
-			}
-		}()
 	}
 
 	// Run sequentially - custom values syncs run in order to prevent context deadline issues
@@ -3626,13 +3622,6 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		o.mu.Lock()
 		o.currentRunIndex = i
 		o.mu.Unlock()
-
-		// Check if context is canceled
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
 
 		// Add spacing between jobs (except for the first one)
 		if i > 0 {
@@ -3650,7 +3639,15 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 		}
 
 		// Run sync and wait for completion
-		if err := o.runSyncAndWaitWithService(ctx, serviceName, batch, overrides[serviceName]); err != nil {
+		err := o.runJobToEnd(ctx, serviceName, batch, overrides[serviceName])
+		if errors.Is(err, errJobNotStarted) {
+			// Cancelled, or out of time. A dry run changes nothing, so it leaves nothing missing.
+			if isQueueRun && !opts.DryRun {
+				o.recordStoppedRun(opts.Year, servicesToRun[i:], ctx.Err())
+			}
+			return ctx.Err()
+		}
+		if err != nil {
 			if opts.Year > 0 {
 				slog.Error("Historical sync: service failed", "year", opts.Year, "service", serviceName, "error", err)
 			} else {
@@ -3673,6 +3670,9 @@ func (o *Orchestrator) RunSyncWithOptions(ctx context.Context, opts Options) err
 	// and it gets its batch's own changed-collections filter and dry-run rejection the same
 	// way every other job in servicesToRun does. Nothing to trigger here anymore.
 
+	if isQueueRun && !opts.DryRun {
+		o.clearStoppedRun(opts.Year)
+	}
 	return nil
 }
 
@@ -3904,35 +3904,6 @@ func (o *Orchestrator) GetQueueLength() int {
 	return len(o.pendingUnifiedSyncs)
 }
 
-// SetActiveSyncCancel stores the cancel function for the currently running sync.
-func (o *Orchestrator) SetActiveSyncCancel(cancel context.CancelFunc) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.activeSyncCancel = cancel
-}
-
-// ClearActiveSyncCancel clears the stored cancel function.
-func (o *Orchestrator) ClearActiveSyncCancel() {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.activeSyncCancel = nil
-}
-
-// CancelRunningSync cancels the currently running sync if one exists.
-// Returns true if a sync was canceled, false if no sync was running.
-func (o *Orchestrator) CancelRunningSync() bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-
-	if o.activeSyncCancel != nil {
-		o.activeSyncCancel()
-		o.activeSyncCancel = nil
-		slog.Info("Canceled running sync")
-		return true
-	}
-	return false
-}
-
 // ClearSyncFlags resets all sync running flags.
 // Used for panic recovery to ensure stuck syncs don't block future syncs.
 func (o *Orchestrator) ClearSyncFlags() {
@@ -3941,6 +3912,7 @@ func (o *Orchestrator) ClearSyncFlags() {
 
 	o.dailySyncRunning = false
 	o.dailySyncQueue = nil
+	o.dailyRuns = nil
 	o.historicalSyncRunning = false
 	o.historicalSyncQueue = nil
 	o.historicalSyncYear = 0
@@ -3950,7 +3922,7 @@ func (o *Orchestrator) ClearSyncFlags() {
 	o.customValuesSyncRunning = false
 	o.customValuesSyncQueue = nil
 	o.runSlots = 0 // a panicking phase or individual run never reached its release
-	o.activeSyncCancel = nil
+	o.activeCancels = nil
 
 	slog.Warn("Cleared all sync flags (panic recovery)")
 }
