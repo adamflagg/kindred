@@ -733,8 +733,10 @@ def native_round1_pct(season: NativeSeason) -> list[Round1PctRow]:
 
     def row(pool: str | None, members: Sequence[ReportRequest], kind: RowKind) -> Round1PctRow:
         awarded = sum((r.awarded((1,)) for r in members), ZERO)
-        asked = sum((a for r in members if (a := capped_ask(r, 1)) is not None), ZERO)  # at most the cost: `_counted`
-        in_budget = sum((a for r in members if (a := capped_ask(r, 1, in_budget=True)) is not None), ZERO)
+        asks = [a for r in members if (a := capped_ask(r, 1)) is not None]  # at most the cost, as `_counted`
+        budget_asks = [a for r in members if (a := capped_ask(r, 1, in_budget=True)) is not None]
+        asked = sum(asks, ZERO)  # pragma: no mutate  # an int 0 start sums to the same Decimal
+        in_budget = sum(budget_asks, ZERO)  # pragma: no mutate  # likewise
         return Round1PctRow(season.year, "P", pool, awarded, asked, pct(awarded, in_budget), in_budget, kind)
 
     named = sorted(p for p in pools if p is not None)
