@@ -73,6 +73,7 @@ var serialGroups = []struct {
 			"TestExportGlobalsOnCurrentYearOnly",
 			"TestAnExportThatChangedNothingDeletesTheRetiredTabsFromEverySeason",
 			"TestAnOldSeasonsExportLeavesTheOtherSeasonsWorkbooksAlone",
+			"TestDeletingRetiredTabsKeepsAFailureStoredMeanwhile",
 			"TestNightlyWritesTheTabsTheHourlyRunChanged",
 			"TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne",
 			"TestSyncGlobalsFailureIsSoftYearDataFailureIsHard",

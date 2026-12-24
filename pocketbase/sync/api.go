@@ -208,7 +208,8 @@ func requirePermission(permission string, handler func(*core.RequestEvent) error
 
 // requireExportPermissionWhen adds the Google Sheets export's own permission to a route that can
 // start the export by name: a request whose query has param = value needs sheets.export too, as
-// /multi-workbook-export does. A full run includes the export and is not gated by this.
+// /multi-workbook-export does. A full run and the weekly batch include the export and are not
+// gated by this.
 func requireExportPermissionWhen(
 	param, value string, handler func(*core.RequestEvent) error,
 ) func(*core.RequestEvent) error {

@@ -182,6 +182,7 @@ type bookShelf struct {
 	*MockSheetsWriter
 	tabs       map[string][]string
 	unreadable string // a workbook whose tabs cannot be listed
+	onDelete   func(id string)
 }
 
 func (b *bookShelf) GetSheetMetadata(_ context.Context, id string) ([]SheetInfo, error) {
@@ -196,6 +197,9 @@ func (b *bookShelf) GetSheetMetadata(_ context.Context, id string) ([]SheetInfo,
 }
 
 func (b *bookShelf) DeleteSheet(_ context.Context, id, tab string) error {
+	if b.onDelete != nil {
+		b.onDelete(id)
+	}
 	b.tabs[id] = slices.DeleteFunc(b.tabs[id], func(have string) bool { return have == tab })
 	return nil
 }
@@ -217,6 +221,15 @@ func newRetiredTabsExport(t *testing.T) (*MultiWorkbookExport, *WorkbookManager,
 		row["spreadsheet_id"], row["status"], row["tab_count"], row["total_records"] = id, "ok", 6, 40
 		saveTestRow(t, export.App, sheetsWorkbooksCollection, row)
 	}
+	// Every row was last exported long ago, and nothing has filled 2020's workbook yet.
+	for _, sql := range []string{
+		"UPDATE sheets_workbooks SET last_sync = '" + longAgo + "'",
+		"UPDATE sheets_workbooks SET tab_count = 0 WHERE spreadsheet_id = 'book-2020'",
+	} {
+		if _, err := export.App.DB().NewQuery(sql).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, id := range []string{
 		testGlobalsSpreadsheetID, testYear2025SpreadsheetID, "book-2022", "book-2021", "book-2020", "book-roster",
 	} {
@@ -227,6 +240,8 @@ func newRetiredTabsExport(t *testing.T) (*MultiWorkbookExport, *WorkbookManager,
 }
 
 var tabsThatStay = []string{"Attendees", "FA Applications 2"}
+
+const longAgo = "2025-03-01 12:00:00.000Z"
 
 // A nightly run exports two seasons, so without this an older season's workbook would keep a
 // retired tab until somebody happened to export that season again.
@@ -257,6 +272,43 @@ func TestAnExportThatChangedNothingDeletesTheRetiredTabsFromEverySeason(t *testi
 	if wb.TabCount != len(tabsThatStay) || wb.TotalRecords != 40 || wb.Status != "ok" {
 		t.Errorf("2022's row says %d tabs, %d records, %q; want %d, 40, ok",
 			wb.TabCount, wb.TotalRecords, wb.Status, len(tabsThatStay))
+	}
+	// Staff read last_sync as the day the workbook was last exported, and 2022's was not.
+	if wb.LastSync != longAgo {
+		t.Errorf("2022's last sync moved to %s; no tab of it was written", wb.LastSync)
+	}
+	// 0 tabs is how exportEverythingAfterAFailure knows no export has filled a workbook.
+	if wb = yearWorkbook(t, manager, workbookTypeYear, 2020); wb.TabCount != 0 {
+		t.Errorf("2020's row says %d tabs; its own next export would skip the tabs it never wrote", wb.TabCount)
+	}
+}
+
+// Manage > Sheets can export 2022 on its own while the nightly run is clearing old tabs.
+//
+// Not parallel: t.Setenv.
+func TestDeletingRetiredTabsKeepsAFailureStoredMeanwhile(t *testing.T) {
+	export, manager, shelf := newRetiredTabsExport(t)
+	ctx := context.Background()
+	shelf.onDelete = func(id string) {
+		if id != "book-2022" {
+			return
+		}
+		shelf.onDelete = nil
+		wb := yearWorkbook(t, manager, workbookTypeYear, 2022)
+		if err := manager.UpdateWorkbookStats(ctx, wb.ID, 6, 55, workbookStatusError, "1 tab failed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := export.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	wb := yearWorkbook(t, manager, workbookTypeYear, 2022)
+	if wb.Status != workbookStatusError || wb.ErrorMessage != "1 tab failed" || wb.TotalRecords != 55 {
+		t.Errorf("2022's row says %q, %q, %d records; want the other export's error, message and 55",
+			wb.Status, wb.ErrorMessage, wb.TotalRecords)
+	}
+	if wb.TabCount != len(tabsThatStay) {
+		t.Errorf("2022's row says %d tabs, want %d", wb.TabCount, len(tabsThatStay))
 	}
 }
 

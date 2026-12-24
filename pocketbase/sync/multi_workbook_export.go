@@ -855,9 +855,8 @@ func (m *MultiWorkbookExport) deleteRetiredTabsFromOtherSeasons(ctx context.Cont
 		}
 		deleteRetiredTabs(ctx, m.sheetsWriter, wb.SpreadsheetID)
 
-		// Its row keeps everything but the tab count.
 		if tabs, err = m.sheetsWriter.GetSheetMetadata(ctx, wb.SpreadsheetID); err == nil {
-			err = wm.UpdateWorkbookStats(ctx, wb.ID, len(tabs), wb.TotalRecords, wb.Status, wb.ErrorMessage)
+			err = wm.UpdateTabCount(ctx, wb.ID, len(tabs))
 		}
 		if err != nil {
 			slog.Warn("Failed to store the tab count", "year", wb.Year, "error", err)
