@@ -261,7 +261,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **Counts.** The strip and Today's bar count 0 at every stage; the strip adds one `ClosedChip`, and Today's bar is one `mute` segment, "Closed N". No money figure moves.
 - **The season picker** (`components/YearSelector.tsx`, app-wide) lists a closed season in muted ink, with a hover title ("2025 is closed: shown as history"). No lock mark (owner ruling 2026-10-29) and no Unlock; it stays selectable.
 - **Tabs** are `AidTabNav`, at 14/600. The active tab is primary, counts are at 400, and page-level actions go in the right slot.
-- **The page background is plain** (owner, 2026-12-23): the page colour and nothing behind it, no grid, no glow, on every page.
+- **The page background is plain** (owner, 2026-12-23): the page colour and nothing behind it, no grid, no glow, on every page. Sign-in and the program picker still draw their own soft gradient and mountain line over it.
 
 ## 13. Figure cards
 

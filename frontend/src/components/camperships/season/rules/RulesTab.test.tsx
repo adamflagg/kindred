@@ -675,6 +675,37 @@ describe('Rules as chapters (spec §6)', () => {
       cross([4])
       expect(current()).toEqual(['Checks'])
     })
+
+    it('goes back to the top chapter as soon as you scroll, before any chapter comes or goes', async () => {
+      cross([4, 5, 6, 7])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Dates'])
+      fireEvent.wheel(window)
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Checks'])
+    })
+
+    it('keeps the chapter you jumped to while you click and type on it: only scrolling moves the mark', async () => {
+      cross([5, 6, 7])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      fireEvent.pointerDown(document.getElementById('chap-6')!)
+      fireEvent.keyDown(document.body, { key: 'a' })
+      const field = document.getElementById('chap-6')!.appendChild(document.createElement('input'))
+      fireEvent.keyDown(field, { key: 'ArrowDown' })
+      cross([], [7])
+      expect(current()).toEqual(['Dates'])
+      fireEvent.keyDown(document.body, { key: 'PageUp' })
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Programs'])
+    })
+
+    it('marks the chapter a ?section= link names, even one too near the end to reach the top', () => {
+      cleanup()
+      renderAt('/aid/season/rules?section=grants')
+      cross([5, 6, 7])
+      expect(current()).toEqual(['Grants'])
+    })
   })
 
   it('shows the six footnotes under the page', () => {

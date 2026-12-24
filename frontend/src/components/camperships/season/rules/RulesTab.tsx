@@ -97,6 +97,26 @@ const NO_CANCELLED: ReadonlySet<number> = new Set()
  */
 type Editing = ReadonlySet<ApiAidRulesSection>
 const NONE: Editing = new Set()
+
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+])
+/** Whether this input scrolls the page by hand, rather than acting on something on it. */
+function scrollsPage(event: Event): boolean {
+  if (event instanceof KeyboardEvent)
+    return (
+      SCROLL_KEYS.has(event.key) &&
+      !(event.target instanceof Element && event.target.closest('input, textarea, select') !== null)
+    )
+  return event.type !== 'pointerdown' || event.target === document.documentElement
+}
+
 /** The chapter bar's height and the gap under it, as UNDER_BAR and Chapter's own scroll margin count it. */
 const BAR_PX = 56
 /** A jump lands a chapter or a card under the app header and the chapter bar (56px), not behind them. */
@@ -350,8 +370,8 @@ function ChaptersBody({
   const seasonFacts = useSeasonFacts(year)
   const [params, setSearchParams] = useSearchParams()
   const [inView, setInView] = useState<number | null>(null)
-  // The chapter a chip jumped to: it stays the current one until the reader scrolls, even when it is too near the end of
-  // the page to reach the top.
+  // The chapter a chip or a `?section=` link jumped to: it stays the current one until the reader scrolls, even when it is
+  // too near the end of the page to reach the top.
   const jumpedTo = useRef<number | null>(null)
   // The discard question lives on the chapter bar (mock P.discardAsk): the bar steps Open All / Close All aside. It
   // holds the draft version it asks about, so a refetch that brings a newer draft can't inherit it (CodeRabbit #3116).
@@ -401,6 +421,9 @@ function ChaptersBody({
 
   useEffect(() => {
     if (sectionParam === null) return
+    jumpedTo.current = isRulesSection(sectionParam)
+      ? (chapterOfSection(sectionParam)?.n ?? null)
+      : null
     const id =
       sectionParam === 'budget'
         ? 'budget-pointer'
@@ -418,6 +441,11 @@ function ChaptersBody({
     if (typeof IntersectionObserver === 'undefined') return
     // The current chapter is the top one still showing under the app header and the chapter bar.
     const showing = new Set<number>()
+    const mark = () => {
+      if (showing.size === 0) return
+      const jumped = jumpedTo.current
+      setInView(jumped !== null && showing.has(jumped) ? jumped : Math.min(...showing))
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -426,9 +454,7 @@ function ChaptersBody({
           if (entry.isIntersecting) showing.add(n)
           else showing.delete(n)
         }
-        if (showing.size === 0) return
-        const jumped = jumpedTo.current
-        setInView(jumped !== null && showing.has(jumped) ? jumped : Math.min(...showing))
+        mark()
       },
       { rootMargin: `-${String(chromeHeight + BAR_PX)}px 0px 0px 0px` }
     )
@@ -436,12 +462,19 @@ function ChaptersBody({
       const element = document.getElementById(`chap-${String(chapter.n)}`)
       if (element !== null) observer.observe(element)
     }
-    return () => observer.disconnect()
+    // A scroll that ends a jump may bring no chapter on or off the page, so it marks the top one itself.
+    window.addEventListener('scroll', mark, { passive: true })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', mark)
+    }
   }, [chromeHeight])
 
+  // What scrolls the page by hand ends a jump: the wheel, a scroll key outside a field, a press on the scrollbar (its
+  // target is the root element). A click or typing in a card doesn't, though the card may grow and move the others.
   useEffect(() => {
-    const scrolling = () => {
-      jumpedTo.current = null
+    const scrolling = (event: Event) => {
+      if (scrollsPage(event)) jumpedTo.current = null
     }
     const events = ['wheel', 'keydown', 'pointerdown'] as const
     for (const event of events) window.addEventListener(event, scrolling, { passive: true })
