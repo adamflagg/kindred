@@ -394,7 +394,7 @@ describe('who: staff by a readable name, the system by its job', () => {
     const page = householdPage({
       requests: [
         householdRequest(ROW_SAMUEL, {
-          receipts: [receiptOut(3, { decided_by_name: 'Jordan Rivera' })],
+          receipts: [receiptOut(3, { decided_by_name: 'Quiana Voss' })],
         }),
       ],
       history: [
@@ -409,7 +409,7 @@ describe('who: staff by a readable name, the system by its job', () => {
         },
       ],
     })
-    expect(staffNames(page).get('staff.one@example.com')).toBe('Jordan')
+    expect(staffNames(page).get('staff.one@example.com')).toBe('Quiana')
   })
 
   /** One request's log and receipts: `[action, sign-in, after]`, oldest first. */
@@ -433,33 +433,33 @@ describe('who: staff by a readable name, the system by its job', () => {
 
   it('names the keyer and the approver of a Round 3 amount each as themselves', () => {
     const page = paged(
-      [receiptOut(3, { decided_by_name: 'Pat Rivera' })],
+      [receiptOut(3, { decided_by_name: 'Quiana Voss' })],
       [
-        ['post', 'dana@example.com', { amount: '1800', round: 1 }],
-        ['award', 'dana@example.com', { amount: '1000', round: 3 }],
+        ['post', 'pilar@example.com', { amount: '1800', round: 1 }],
+        ['award', 'pilar@example.com', { amount: '1000', round: 3 }],
         ['approve', 'finance@example.com', { round: 3 }],
       ]
     )
     expect(texts(page)).toEqual([
-      "Dana marked Samuel's Round 1 posted at $1,800",
-      "Dana entered Samuel's Round 3 amount, $1,000",
-      "Pat approved Samuel's Round 3",
+      "Pilar marked Samuel's Round 1 posted at $1,800",
+      "Pilar entered Samuel's Round 3 amount, $1,000",
+      "Quiana approved Samuel's Round 3",
     ])
   })
 
   it('names the re-keyer, not the approver, when the amount was keyed again after an approval', () => {
     const page = paged(
-      [receiptOut(3, { decided_by_name: 'Dana Chen' })],
+      [receiptOut(3, { decided_by_name: 'Pilar Birdsong' })],
       [
         ['award', 'registrar@example.com', { amount: '1000', round: 3 }],
-        ['approve', 'pat@example.com', { round: 3 }],
+        ['approve', 'quiana@example.com', { round: 3 }],
         ['award', 'registrar@example.com', { amount: '900', round: 3 }],
       ]
     )
     expect(texts(page)).toEqual([
-      "Dana entered Samuel's Round 3 amount, $1,000",
-      "Pat approved Samuel's Round 3",
-      "Dana entered Samuel's Round 3 amount, $900",
+      "Pilar entered Samuel's Round 3 amount, $1,000",
+      "Quiana approved Samuel's Round 3",
+      "Pilar entered Samuel's Round 3 amount, $900",
     ])
   })
 
@@ -467,28 +467,28 @@ describe('who: staff by a readable name, the system by its job', () => {
     const ticked = receiptOut(1, {
       kind: 'locked',
       lock_source: 'tick',
-      ticked_by_name: 'Blair Sam',
+      ticked_by_name: 'Blair Pettigrew',
     })
     const page = paged(
       [ticked],
       [
-        ['post', 'alex@example.com', { amount: '1800', round: 1 }],
-        ['unpost', 'alex@example.com', { round: 1 }],
+        ['post', 'tariq@example.com', { amount: '1800', round: 1 }],
+        ['unpost', 'tariq@example.com', { round: 1 }],
         ['post', 'registrar@example.com', { amount: '1800', round: 1 }],
       ]
     )
     expect(texts(page)).toEqual([
-      "Alex marked Samuel's Round 1 posted at $1,800",
-      "Alex unchecked Posted on Samuel's Round 1",
+      "Tariq marked Samuel's Round 1 posted at $1,800",
+      "Tariq unchecked Posted on Samuel's Round 1",
       "Blair marked Samuel's Round 1 posted at $1,800",
     ])
   })
 
   it("gives nobody the receipt's name when the round's latest post is the ledger's", () => {
     const page = paged(
-      [receiptOut(1, { kind: 'locked', lock_source: 'tick', ticked_by_name: 'Blair Sam' })],
+      [receiptOut(1, { kind: 'locked', lock_source: 'tick', ticked_by_name: 'Blair Pettigrew' })],
       [
-        ['post', 'alex@example.com', { amount: '1800', round: 1 }],
+        ['post', 'tariq@example.com', { amount: '1800', round: 1 }],
         ['post', 'system:ledger', { amount: '1800', round: 1 }],
       ]
     )
@@ -497,13 +497,13 @@ describe('who: staff by a readable name, the system by its job', () => {
 
   it('leaves a marked award type out: it never decides a Round 3 amount', () => {
     const page = paged(
-      [receiptOut(3, { decided_by_name: 'Pat Rivera' })],
+      [receiptOut(3, { decided_by_name: 'Quiana Voss' })],
       [
         ['approve', 'finance@example.com', { round: 3 }],
-        ['award', 'dana@example.com', { amount: '0', round: 3, decision_type: 'full_cost_type' }],
+        ['award', 'pilar@example.com', { amount: '0', round: 3, decision_type: 'full_cost_type' }],
       ]
     )
-    expect([...staffNames(page)]).toEqual([['finance@example.com', 'Pat']])
+    expect([...staffNames(page)]).toEqual([['finance@example.com', 'Quiana']])
   })
 
   it("falls back to the sign-in's first word, capitalised, never the whole email", () => {

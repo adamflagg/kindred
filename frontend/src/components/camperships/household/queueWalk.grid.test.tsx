@@ -46,17 +46,17 @@ function orders(search: string, all: readonly ApiAidGridRow[]) {
 
 /** Four families with an appeal, listed by family name, whose stages run in another order. */
 const APPEALS: readonly ApiAidGridRow[] = [
-  { ...ROW_RILEY, family_name: 'The Adams Family' },
+  { ...ROW_RILEY, family_name: 'The Abernathy Family' },
   ROW_OLIVIA,
-  { ...ROW_LIAM, family_name: 'The Davis Family' },
+  { ...ROW_LIAM, family_name: 'The Delacroix Family' },
   ROW_EMMA,
 ].map((row) => ({ ...row, queues: [...new Set([...(row.queues ?? []), 'appeals' as const])] }))
 
-/** First names A, B, C against last names G, F, E. */
+/** First names in one order, last names in the reverse one. */
 const REQUESTERS: readonly ApiAidGridRow[] = [
-  { ...ROW_EMMA, requested_by: 'Ana Garcia' },
-  { ...ROW_LIAM, requested_by: 'Blair Chen' },
-  { ...ROW_OLIVIA, requested_by: 'Casey Brooks' },
+  { ...ROW_EMMA, requested_by: 'Bianca Quesada' },
+  { ...ROW_LIAM, requested_by: 'Cedric Lomax' },
+  { ...ROW_OLIVIA, requested_by: 'Marcus Adeyemi' },
 ]
 
 describe("the walk's order is the grid's", () => {
