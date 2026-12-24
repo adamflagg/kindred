@@ -1097,3 +1097,93 @@ describe('SyncTab Sessions card lineage audit', () => {
     expect(within(card).getByText('lineage audit lines')).toBeInTheDocument()
   })
 })
+
+// Cancel is offered for a full run the server can cancel: tonight's, this season's, last season's
+// or an older one's. The status payload always sends both running flags as true or false.
+describe('SyncTab Cancel button', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  const cancelButton = () => screen.queryByRole('button', { name: 'Cancel' })
+
+  it('shows while an older season syncs', () => {
+    seasonStatusFields = {
+      _daily_sync_running: false,
+      _historical_sync_running: true,
+      _cancelable: true,
+    }
+    renderSyncTab()
+    expect(cancelButton()).toBeInTheDocument()
+  })
+
+  it('shows during the nightly', () => {
+    seasonStatusFields = {
+      _daily_sync_running: true,
+      _historical_sync_running: false,
+      _cancelable: true,
+    }
+    renderSyncTab()
+    expect(cancelButton()).toBeInTheDocument()
+  })
+
+  it('goes away once the run was canceled, while its last job finishes', () => {
+    seasonStatusFields = {
+      _daily_sync_running: true,
+      _historical_sync_running: false,
+      _cancelable: false,
+    }
+    renderSyncTab()
+    expect(cancelButton()).not.toBeInTheDocument()
+  })
+
+  it('does not show for a phase or a single card', () => {
+    seasonStatusFields = {
+      _daily_sync_running: false,
+      _historical_sync_running: false,
+      _cancelable: true,
+    }
+    renderSyncTab()
+    expect(cancelButton()).not.toBeInTheDocument()
+  })
+})
+
+describe('SyncTab line for a run that stopped early', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+
+  it('names the season, when and why it stopped, and every job that never ran', () => {
+    seasonStatusFields = {
+      _stopped_runs: [
+        {
+          year: 2027,
+          reason: 'cancelled',
+          never_ran: ['camper_dietary', 'multi_workbook_export', 'some_new_job'],
+          stopped_at: '2026-12-23T11:12:00Z',
+        },
+        {
+          year: 2026,
+          reason: 'time_limit',
+          never_ran: ['staff_skills'],
+          stopped_at: '2026-12-23T12:30:00Z',
+        },
+      ],
+    }
+    const { container } = renderSyncTab()
+
+    // 11:12 UTC is 03:12 at camp.
+    expect(container).toHaveTextContent(
+      'The 2027 sync was canceled Dec 23 03:12. These jobs never ran: Dietary, Sheets Export, some new job.'
+    )
+    expect(container).toHaveTextContent(
+      'The 2026 sync ran out of time Dec 23 04:30. These jobs never ran: Staff Skills.'
+    )
+  })
+
+  it('shows nothing when no run stopped early', () => {
+    seasonStatusFields = { _stopped_runs: [] }
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('never ran')
+  })
+})

@@ -423,8 +423,7 @@ of the other queues:
   row.
 - **It holds a flag of its own** (`hourlySyncRunning`). The all-seasons re-sync waits on it before it
   starts, and the API's admission checks count it, so a staff press during the hourly run is queued
-  instead of starting into its next job. Every scheduled run starts the staff queue when it ends
-  (`processQueuedSyncs` in `scheduler.go`); before PR 5 only an API-started run did.
+  instead of starting into its next job. Every run starts the staff queue when it ends (below).
 
 Each hourly run clears FastAPI's caches per job as any run does: six of its eight jobs (sessions,
 attendees, persons, each season) clear the Camperships, lodging, Form intake, development-history and
@@ -447,6 +446,32 @@ still recorded in `sync_runs` and published as before. **Adding a job to the lis
 audit**: `aid_postings` and `financial_transactions` date the Camperships ledger through their
 `sync_runs` rows, and the Jotform pull stamps `jotform_forms` uncounted, so neither is a no-op when
 `IsNoOp` says so.
+
+**Cancel, time limits and the staff queue** (`sync/run_controls.go`):
+
+- **Cancel means "finish the job that is running, start nothing else".** No job is interrupted
+  (`runJobToEnd`). The run keeps its running flag, and the staff queue waits, until that job ends, so
+  two jobs never share CampMinder's rate limit because of a cancel. The nightly can be cancelled too:
+  its later jobs and the N−1 pass do not start. Each run clears only its own entry
+  (`SetActiveSyncCancel`), because the nightly can start beside a staff run; one press cancels both.
+  Manage > Sync shows the button when a full run is on and the payload's `_cancelable` is true. A
+  cancelled nightly drops its list of changed tables, so the Sheets tabs of tables only the nightly
+  writes wait for the next change to them, or for a press on the Sheets export card.
+- **Time limits end a run the same way:** a full run gets 60 minutes, or 3 hours with custom values
+  (those two passes alone take over an hour), and a phase 2 hours, pressed or queued. The job that is
+  running at the limit still finishes, so a run can end later than its limit.
+- **A full run that stopped early is remembered in memory only** (`recordStoppedRun`, the payload's
+  `_stopped_runs`): the season, why, and the jobs that never ran. It is never written to `sync_runs`,
+  where a row can only say success or failed: a failed `financial_transactions` row, for one, marks the
+  aid ledger stale. The season's next full run to finish clears it, and so does a restart. Manage > Sync
+  names the jobs in one line.
+- **Dry run and debug belong to the job, not to the caller** (`switchRunOptionsOn`): on once the job
+  holds its slot and off inside the run, so a dry run whose caller has gone stays dry to its last row.
+- **The queue starts when the last run in flight ends** (`takeQueuedSync`), whichever run that is: a card,
+  a phase, a refresh, an upload, Process Requests or a scheduled run. It never starts in the gap between
+  two jobs of one run. Refresh Bunking, Refresh Housing, the upload's two jobs and Sunday's custom-values
+  pass have no running flag, so they hold a queue slot for their whole length (`holdRunSlot`), which
+  counts them without making them wait.
 
 **Seasons older than N−1** get one more cron: **Saturday 05:00 (`0 5 * * 6`), the all-seasons re-sync**
 (`sync/all_seasons_resync.go`). For each season from N−2 back to 2017, newest first, it re-runs
@@ -635,9 +660,12 @@ empty or far shorter than what is stored is **not swept**. The run fails with
 > FA applications. `CAMPMINDER_SEASON_ID`, when set, overrides the primary and moves **every**
 > season-scoped sync with it, not just FA.
 
-**Backfill 2017–2026 (once, after the SP1 migrations deploy).** Use the existing route,
-**one season at a time**. The route runs the season in a background goroutine that is not
-registered as running, so parallel calls are not refused and would race each other. Avoid
+**Backfill of the closed seasons, 2017 to N−2 (once, after the SP1 migrations deploy).** Use the existing
+route, **one season at a time**. For a season that is not synced, the route runs it in a background
+goroutine that is not registered as running, so parallel calls are not refused and would race each
+other. **N and N−1 are not part of this loop**: for them the route is the Financial Transactions card on
+Manage > Sync, which queues, shows as running and leaves a `sync_runs` row, and logs none of the lines
+the loop waits for. Avoid
 02:30–04:30 in the container's time zone (`TZ`, `America/Los_Angeles` by default), when the
 daily cron's rolling run touches N−1.
 
@@ -651,7 +679,7 @@ TOKEN='<admin user token>'
 BASE='http://127.0.0.1:8090'          # inside the host that runs kindred-pocketbase
 # The loop runs in a subshell, so its `exit 1` stops the backfill without closing a pasted shell.
 (
-for y in $(seq 2017 2026); do
+for y in $(seq 2017 2025); do   # stop at N−2; run N−1 and N from their cards
   # Capture the start time before the request, so a retry of a failed season (within the
   # same 10-minute window) can't match the PREVIOUS attempt's completed/failed line.
   START=$(date -u +%Y-%m-%dT%H:%M:%SZ)

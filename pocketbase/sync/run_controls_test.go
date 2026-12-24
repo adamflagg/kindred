@@ -553,7 +553,8 @@ func TestSyncStatusCarriesCancelAndTheStoppedRuns(t *testing.T) {
 		return body
 	}
 	if got := status(); got["_cancelable"] != false || fmt.Sprint(got["_stopped_runs"]) != "[]" {
-		t.Errorf("idle: _cancelable %v, _stopped_runs %v; want false and an empty list", got["_cancelable"], got["_stopped_runs"])
+		t.Errorf("idle: _cancelable %v, _stopped_runs %v; want false and an empty list",
+			got["_cancelable"], got["_stopped_runs"])
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

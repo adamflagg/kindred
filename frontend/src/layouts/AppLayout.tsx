@@ -51,6 +51,7 @@ import { RefreshHousingButton } from '../components/weekend/RefreshHousingButton
 import { RefreshJotformButton } from '../components/weekend/RefreshJotformButton'
 import { weekendHousingSyncedAt } from '../components/weekend/weekendFreshness'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
+import { seasonToSync } from '../utils/syncSeason'
 import { queryKeys } from '../utils/queryKeys'
 import { type Program, useProgram } from '../contexts/ProgramContext'
 import { canOpenProgram } from '../config/programAccess'
@@ -306,7 +307,9 @@ export const AppLayout = () => {
 
   // Refresh bunking mutation
   const refreshBunkingMutation = useMutation({
-    mutationFn: () => syncService.refreshBunking(fetchWithAuth),
+    // The season on screen: the one the press names, and the one the board reloads.
+    mutationFn: () =>
+      syncService.refreshBunking(fetchWithAuth, seasonToSync(queryClient, currentYear)),
     onError: (error: Error) => {
       // Nothing started, so the detector must not sit armed waiting for a
       // cutover that will never come.

@@ -285,7 +285,7 @@ describe('state capture: sync tab', () => {
   })
 
   it('SyncTab full-mode starting and cancelling', () => {
-    sync.status = { status: 'idle', _daily_sync_running: true }
+    sync.status = { status: 'idle', _daily_sync_running: true, _cancelable: true }
     syncPending.map = { unified: true, cancelRunning: true }
     renderCapture(<SyncTab />)
     expectFixture(

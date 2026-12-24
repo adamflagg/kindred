@@ -1,4 +1,5 @@
 import { formatDateLook } from '../../kit/dateFormats'
+import { formatCampDateTime } from '../../kit/dates'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
@@ -55,6 +56,11 @@ import { DisclosureButton } from '../../kit/Disclosure'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
+
+/** A job's card name; a job this build has no card for reads as its id, in words. */
+function jobName(jobId: string): string {
+  return ALL_SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
+}
 
 /** Gradient arrow connecting pipeline stages */
 function PipelineConnector({ gradient }: { gradient: string }) {
@@ -164,6 +170,13 @@ export function SyncTab() {
   const queue: QueuedSyncItem[] = syncStatus?._queue ?? []
   const hasQueuedItems = queue.length > 0
   const remainingJobs = syncStatus?._current_run?.remaining_jobs ?? []
+
+  // A full run is on (the nightly, or a season's) and the server can still cancel it. A phase or a
+  // single card sets neither flag and gets no button.
+  const canCancel =
+    syncStatus?._cancelable === true &&
+    (syncStatus._daily_sync_running === true || syncStatus._historical_sync_running === true)
+  const stoppedRuns = syncStatus?._stopped_runs ?? []
 
   // Find the currently running job(s) with their status (includes year)
   const runningJobs = useMemo(() => {
@@ -632,7 +645,7 @@ export function SyncTab() {
 
             {/* Action Group */}
             <div className="flex gap-2 lg:ml-auto">
-              {(syncStatus._daily_sync_running ?? syncStatus._historical_sync_running) && (
+              {canCancel && (
                 <button
                   onClick={() => cancelRunningSync.mutate()}
                   disabled={cancelRunningSync.isPending}
@@ -777,7 +790,6 @@ export function SyncTab() {
 
                   {/* Job chips - show first 4, then "+N more" */}
                   {remainingJobs.slice(0, 4).map((jobId) => {
-                    const syncType = ALL_SYNC_TYPES.find((t) => t.id === jobId)
                     return (
                       <Chip
                         as="div"
@@ -786,9 +798,7 @@ export function SyncTab() {
                         tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
                         className="flex-shrink-0"
                       >
-                        <span className="text-xs font-medium">
-                          {syncType?.name ?? jobId.replace(/_/g, ' ')}
-                        </span>
+                        <span className="text-xs font-medium">{jobName(jobId)}</span>
                       </Chip>
                     )
                   })}
@@ -883,6 +893,18 @@ export function SyncTab() {
             </button>
           </div>
         </ToolbarRow>
+
+        {/* A run that stopped early leaves its later cards on their old results, looking current.
+            Every job is named: those cards are the ones to run again. */}
+        {stoppedRuns.map((run) => (
+          <ToolbarText key={run.year} variant="intro">
+            <ToolbarText variant="selectedCountSemibold">
+              The {run.year} sync {run.reason === 'cancelled' ? 'was canceled' : 'ran out of time'}{' '}
+              {formatCampDateTime(run.stopped_at)}.
+            </ToolbarText>{' '}
+            These jobs never ran: {run.never_ran.map(jobName).join(', ')}.
+          </ToolbarText>
+        ))}
       </div>
 
       {/* Phase-based Sync Types Sections */}
