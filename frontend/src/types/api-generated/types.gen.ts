@@ -3200,26 +3200,6 @@ export type ClearAnalysisResponse = {
 }
 
 /**
- * ClearAssignmentsRequest
- *
- * Request model for clearing assignments.
- */
-export type ClearAssignmentsRequest = {
-  /**
-   * Session Cm Id
-   */
-  session_cm_id: number
-  /**
-   * Year
-   */
-  year: number
-  /**
-   * Scenario
-   */
-  scenario?: string | null
-}
-
-/**
  * ClearScenarioRequest
  *
  * Request to clear all assignments in a scenario
@@ -11763,46 +11743,6 @@ export type MoneyLedgerOut = {
 }
 
 /**
- * MultiSessionSolverRequest
- *
- * Request to run the solver for multiple sessions.
- */
-export type MultiSessionSolverRequest = {
-  /**
-   * Parent Session Cm Id
-   */
-  parent_session_cm_id: number
-  /**
-   * Year
-   */
-  year: number
-  /**
-   * Apply Results
-   */
-  apply_results?: boolean
-  /**
-   * Time Limit Per Session
-   *
-   * Override config time limit
-   */
-  time_limit_per_session?: number | null
-  /**
-   * Scenario
-   */
-  scenario?: string | null
-  /**
-   * Solve By Sex
-   */
-  solve_by_sex?: boolean
-  /**
-   * Respect Locks
-   *
-   * Whether to respect locked bunk assignments
-   */
-  respect_locks?: boolean
-}
-
-/**
  * NeedsCamperOut
  */
 export type NeedsCamperOut = {
@@ -15206,110 +15146,6 @@ export type ProcessRequestsResponse = {
    * Phase1 Failed
    */
   phase1_failed?: number
-}
-
-/**
- * ProductionRequestItem
- *
- * A single production bunk_request for display in the right column.
- */
-export type ProductionRequestItem = {
-  /**
-   * Id
-   *
-   * PocketBase record ID
-   */
-  id: string
-  /**
-   * Requestee Id
-   *
-   * CampMinder ID of the target person
-   */
-  requestee_id?: number | null
-  /**
-   * Requested Person Name
-   *
-   * Name of the target person
-   */
-  requested_person_name?: string | null
-  /**
-   * Request Type
-   *
-   * Request type (bunk_with, not_bunk_with, age_preference)
-   */
-  request_type: string
-  /**
-   * Confidence Score
-   *
-   * AI confidence score (0-1)
-   */
-  confidence_score?: number | null
-  /**
-   * Confidence Level
-   *
-   * Confidence level description
-   */
-  confidence_level?: string | null
-  /**
-   * Keywords Found
-   *
-   * Keywords detected by AI
-   */
-  keywords_found?: Array<string>
-  /**
-   * Parse Notes
-   *
-   * Parsing notes
-   */
-  parse_notes?: string | null
-  /**
-   * Ai P1 Reasoning
-   *
-   * Phase 1 AI reasoning
-   */
-  ai_p1_reasoning?: {
-    [key: string]: unknown
-  } | null
-  /**
-   * Status
-   *
-   * Request status
-   */
-  status?: string | null
-  /**
-   * Is Active
-   *
-   * Whether request is active
-   */
-  is_active?: boolean | null
-  /**
-   * Original Text
-   *
-   * Original request text
-   */
-  original_text?: string | null
-}
-
-/**
- * ProductionRequestsResponse
- *
- * Response for production requests endpoint, grouped by source_field.
- */
-export type ProductionRequestsResponse = {
-  /**
-   * Groups
-   *
-   * Production requests grouped by source_field (bunk_request_form, staff_not_bunk_with, etc.)
-   */
-  groups: {
-    [key: string]: Array<ProductionRequestItem>
-  }
-  /**
-   * Total
-   *
-   * Total number of production requests
-   */
-  total: number
 }
 
 /**
@@ -24902,35 +24738,6 @@ export type PreValidateSolverApiSolverPreValidatePostResponses = {
 export type PreValidateSolverApiSolverPreValidatePostResponse =
   PreValidateSolverApiSolverPreValidatePostResponses[keyof PreValidateSolverApiSolverPreValidatePostResponses]
 
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostData = {
-  body?: never
-  path: {
-    /**
-     * Run Id
-     */
-    run_id: string
-  }
-  query?: never
-  url: '/api/solver/run/{run_id}/analyze'
-}
-
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostError =
-  AnalyzeSolverRunApiSolverRunRunIdAnalyzePostErrors[keyof AnalyzeSolverRunApiSolverRunRunIdAnalyzePostErrors]
-
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: unknown
-}
-
 export type ApplySolverResultsApiSolverApplyRunIdPostData = {
   body?: never
   path: {
@@ -24962,73 +24769,6 @@ export type ApplySolverResultsApiSolverApplyRunIdPostResponses = {
 
 export type ApplySolverResultsApiSolverApplyRunIdPostResponse =
   ApplySolverResultsApiSolverApplyRunIdPostResponses[keyof ApplySolverResultsApiSolverApplyRunIdPostResponses]
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostData = {
-  body: MultiSessionSolverRequest
-  path?: never
-  query?: never
-  url: '/api/solver/run-multi-session'
-}
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostError =
-  RunMultiSessionSolverApiSolverRunMultiSessionPostErrors[keyof RunMultiSessionSolverApiSolverRunMultiSessionPostErrors]
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostResponses = {
-  /**
-   * Response Run Multi Session Solver Api Solver Run Multi Session Post
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: unknown
-  }
-}
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostResponse =
-  RunMultiSessionSolverApiSolverRunMultiSessionPostResponses[keyof RunMultiSessionSolverApiSolverRunMultiSessionPostResponses]
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostData = {
-  body: ClearAssignmentsRequest
-  path: {
-    /**
-     * Session Cm Id
-     */
-    session_cm_id: number
-  }
-  query?: never
-  url: '/api/sessions/{session_cm_id}/clear-assignments'
-}
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostError =
-  ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostErrors[keyof ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostErrors]
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponses = {
-  /**
-   * Response Clear Session Assignments Api Sessions  Session Cm Id  Clear Assignments Post
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: unknown
-  }
-}
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponse =
-  ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponses[keyof ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponses]
 
 export type GetSolverLogsApiSolverLogsSessionIdGetData = {
   body?: never
@@ -25358,71 +25098,6 @@ export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResp
 
 export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponse =
   MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses[keyof MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses]
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostData = {
-  body?: never
-  path: {
-    /**
-     * Scenario Id
-     */
-    scenario_id: string
-  }
-  query?: never
-  url: '/api/scenarios/{scenario_id}/analyze'
-}
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostError =
-  AnalyzeScenarioApiScenariosScenarioIdAnalyzePostErrors[keyof AnalyzeScenarioApiScenariosScenarioIdAnalyzePostErrors]
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: unknown
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostData = {
-  body?: never
-  path: {
-    /**
-     * Scenario Id
-     */
-    scenario_id: string
-  }
-  query?: never
-  url: '/api/scenarios/{scenario_id}/solve'
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostError =
-  SolveScenarioApiScenariosScenarioIdSolvePostErrors[keyof SolveScenarioApiScenariosScenarioIdSolvePostErrors]
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostResponses = {
-  /**
-   * Response Solve Scenario Api Scenarios  Scenario Id  Solve Post
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: string
-  }
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostResponse =
-  SolveScenarioApiScenariosScenarioIdSolvePostResponses[keyof SolveScenarioApiScenariosScenarioIdSolvePostResponses]
 
 export type ClearScenarioApiScenariosScenarioIdClearPostData = {
   body: ClearScenarioRequest
@@ -26297,51 +25972,6 @@ export type UpdatePromptApiDebugPromptsNamePutResponses = {
 
 export type UpdatePromptApiDebugPromptsNamePutResponse =
   UpdatePromptApiDebugPromptsNamePutResponses[keyof UpdatePromptApiDebugPromptsNamePutResponses]
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetData = {
-  body?: never
-  path: {
-    /**
-     * Camper Cm Id
-     */
-    camper_cm_id: number
-  }
-  query: {
-    /**
-     * Year
-     *
-     * Year to filter by (required)
-     */
-    year: number
-    /**
-     * Session Cm Id
-     *
-     * Filter by session CM ID
-     */
-    session_cm_id?: number | null
-  }
-  url: '/api/debug/production-requests/{camper_cm_id}'
-}
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetError =
-  GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetErrors[keyof GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetErrors]
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProductionRequestsResponse
-}
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponse =
-  GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponses[keyof GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponses]
 
 export type ListPipelineRunsApiDebugPipelineRunsGetData = {
   body?: never
@@ -27583,27 +27213,6 @@ export type InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponses = {
 
 export type InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponse =
   InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponses[keyof InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponses]
-
-export type GetCacheStatsApiMetricsCacheStatsGetData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/metrics/cache/stats'
-}
-
-export type GetCacheStatsApiMetricsCacheStatsGetResponses = {
-  /**
-   * Response Get Cache Stats Api Metrics Cache Stats Get
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: number | number
-  }
-}
-
-export type GetCacheStatsApiMetricsCacheStatsGetResponse =
-  GetCacheStatsApiMetricsCacheStatsGetResponses[keyof GetCacheStatsApiMetricsCacheStatsGetResponses]
 
 export type GetSessionAvailabilityApiMetricsSessionAvailabilityGetData = {
   body?: never
@@ -34207,27 +33816,6 @@ export type GetAuthConfigApiConfigGetResponses = {
 
 export type GetAuthConfigApiConfigGetResponse =
   GetAuthConfigApiConfigGetResponses[keyof GetAuthConfigApiConfigGetResponses]
-
-export type GetCurrentUserInfoApiUserMeGetData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/user/me'
-}
-
-export type GetCurrentUserInfoApiUserMeGetResponses = {
-  /**
-   * Response Get Current User Info Api User Me Get
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: unknown
-  }
-}
-
-export type GetCurrentUserInfoApiUserMeGetResponse =
-  GetCurrentUserInfoApiUserMeGetResponses[keyof GetCurrentUserInfoApiUserMeGetResponses]
 
 export type GetApiVersionApiVersionGetData = {
   body?: never
