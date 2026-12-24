@@ -99,9 +99,7 @@ def _repo(
     repo.fetch_persons.side_effect = fetch_persons
     repo.fetch_sessions.side_effect = fetch_sessions
     repo.fetch_summer_enrollment_history.side_effect = fetch_history
-    repo.fetch_bunk_plans.return_value = []
     repo.fetch_bunk_assignments.return_value = []
-    repo.fetch_capacity_config.return_value = 12
     return repo
 
 

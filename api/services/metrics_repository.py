@@ -15,7 +15,6 @@ from api.constants.collections import (
     ATTENDEE_STATUS_HISTORY,
     ATTENDEES,
     BUNK_ASSIGNMENTS,
-    BUNK_PLANS,
     BUNKS,
     CAMP_SESSIONS,
     CONFIG,
@@ -41,7 +40,6 @@ from bunking.session_fees import (
     inherit_weekend_fees,
 )
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -66,7 +64,6 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         ATTENDEES,
         ATTENDEE_STATUS_HISTORY,
         BUNK_ASSIGNMENTS,
-        BUNK_PLANS,
         BUNKS,
         CAMP_SESSIONS,
         CONFIG,
@@ -335,41 +332,6 @@ class MetricsRepository:
             all_results.extend(batch_results)
 
         return all_results
-
-    async def fetch_bunk_plans(
-        self,
-        year: int,
-        session_pb_ids: list[str] | None = None,
-    ) -> list[Any]:
-        """Fetch bunk_plans with bunk expansion for capacity calculation.
-
-        Args:
-            year: The year to fetch bunk_plans for.
-            session_pb_ids: Optional list of session PocketBase IDs to filter.
-
-        Returns:
-            List of bunk_plan records with bunk expansion.
-        """
-        filter_str = f"year = {year}"
-        if session_pb_ids:
-            session_filter = " || ".join(f'session = "{pb_escape(sid)}"' for sid in session_pb_ids)
-            filter_str = f"({filter_str}) && ({session_filter})"
-
-        return await asyncio.to_thread(
-            self.pb.collection(BUNK_PLANS).get_full_list,
-            query_params={"filter": filter_str, "expand": "bunk"},
-        )
-
-    async def fetch_capacity_config(self) -> int:
-        """Return the default bunk capacity.
-
-        Phase 2 cabin-capacity cleanup: previously queried
-        ``category="constraint" && subcategory="cabin_capacity" && config_key="default"``
-        which was never seeded (the seed row used ``config_key="standard"``),
-        so this always silently fell back to 12. Now returns the
-        ``DEFAULT_BUNK_CAPACITY`` constant directly.
-        """
-        return DEFAULT_BUNK_CAPACITY
 
     async def fetch_attendees_with_persons(
         self,

@@ -56,8 +56,24 @@ class SessionBreakdown(BaseModel):
         None, description="Session type (main, embedded, quest, scit, tli...); teen programs match by type"
     )
     count: int = Field(description="Number of campers")
-    capacity: int | None = Field(None, description="Session capacity (if available)")
-    utilization: float | None = Field(None, description="Capacity utilization percentage")
+    capacity: int | None = Field(
+        None,
+        description=(
+            "The session's Max, its all-gender cabins' added, as Availability, Today and Forecast read it. None when not "
+            "set (never the bunk plan's beds), and on a teen program's later sessions (`max_with`)"
+        ),
+    )
+    utilization: float | None = Field(None, description="The enrolled campers as a percent of `capacity`")
+    max_missing: list[str] | None = Field(
+        None, description="When only some of the session and its cabins have a Max: the ones with none"
+    )
+    max_with: list[str] | None = Field(
+        None,
+        description=(
+            "A teen program has one Max for all its sessions. On the row that carries it: the others counted in "
+            "`utilization`; on each other row: that row's name"
+        ),
+    )
 
 
 class YearsAtCampBreakdown(BaseModel):

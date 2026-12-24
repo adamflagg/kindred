@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -50,9 +50,9 @@ from api.services.season_pairing import (
     season_ran_teens_of_length,
     with_ag,
 )
-from api.services.session_availability_service import SessionAvailabilityService
 from api.services.session_goals import never_ran
 from api.services.session_lineage_loader import load_session_lineages
+from api.services.session_max import SessionConfigs, own_max, session_configs, session_max
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     LENGTH_SESSION_TYPES,
@@ -477,7 +477,7 @@ class ForecastService:
                     session_types,
                     day,
                     pair,
-                    with_beds=by_length and back == 1,
+                    with_max=by_length and back == 1,
                 )
                 for back, day in enumerate(prior_days, start=1)
             )
@@ -508,7 +508,8 @@ class ForecastService:
                 prior_by_type=prior.by_type() if prior else None,
                 two_year_by_type=two_year.by_type() if two_year else None,
             )
-        every_row = [*rows, *teen_rows]
+        configs = await self._session_configs(year)
+        every_row = [self._with_max(r, own_rows, sessions, configs) for r in [*rows, *teen_rows]]
         every_counted = [*own_rows.values(), *teen_rows]
 
         # A length picked cuts the page to its rows (owner, 2026-12-23); every figure in them stays as it is without one
@@ -529,6 +530,7 @@ class ForecastService:
                 *priors,
                 name="Total",
                 with_goal=[r for r in with_goal if SECTION_BY_TYPE.get(r.session_type) == section],
+                shown=[r for r in rows if SECTION_BY_TYPE.get(r.session_type) == section],
             )
             for section, priors in section_priors.items()
         }
@@ -539,15 +541,12 @@ class ForecastService:
             _sum_known(p for _, p in section_priors.values()),
             name="Grand Total",
             with_goal=with_goal,
+            shown=rows,
         )
 
         lengths: ForecastLengthTable | None = None
         if by_length:
-            camp_sessions = {sid: s for sid, s in sessions.items() if s.session_type in LENGTH_SESSION_TYPES}
-            beds = await self._planned_beds(year, camp_sessions)
-            lengths = length_table(
-                every_row, own_rows, sessions, beds, prior, two_year, section_totals["camp"], duration
-            )
+            lengths = length_table(every_row, sessions, prior, two_year, section_totals["camp"], duration)
 
         if duration is not None:
             compared = compared_with_partners(rows, prior)
@@ -593,7 +592,7 @@ class ForecastService:
         day: ReadDay | None,
         pair: tuple[dict[int, Any], set[int], SessionLineages] | None,
         *,
-        with_beds: bool,
+        with_max: bool,
     ) -> PriorSeason | None:
         """``prior_year`` on ``day``, paired with this year's rows.
 
@@ -625,19 +624,45 @@ class ForecastService:
                 season, shown, lineages = pair
                 pairing = pair_season(season, shown, sessions, lineages, year, prior_year)
             campers = read_season(records, pairing or SeasonPairing({}, {}, {}), sessions, on_the_day)
-            beds = await self._planned_beds(prior_year, sessions) if with_beds else {}
-            return PriorSeason(sessions, scope, campers, pairing, beds)
+            configs = await self._session_configs(prior_year) if with_max else {}
+            return PriorSeason(sessions, scope, campers, pairing, configs)
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
             return None
 
-    async def _planned_beds(self, year: int, sessions: dict[int, Any]) -> dict[int, int | None]:
-        """Availability's beds; none when they cannot be read (logged), so only the beds columns go blank."""
+    async def _session_configs(self, year: int) -> SessionConfigs:
+        """The season's typed Maxes; none when they cannot be read (logged), so only the Max columns go blank."""
         try:
-            return await SessionAvailabilityService(self.repository).planned_beds(year, sessions)
+            return session_configs(await self.repository.fetch_availability_config(year))
         except Exception:
-            logger.warning("Failed to read the %d beds for the length table, continuing without", year, exc_info=True)
+            logger.warning("Failed to read the %d session Maxes, continuing without them", year, exc_info=True)
             return {}
+
+    @staticmethod
+    def _with_max(
+        row: SessionForecast,
+        own_rows: dict[int, SessionForecast],
+        sessions: dict[int, Any],
+        configs: SessionConfigs,
+    ) -> SessionForecast:
+        """A shown row with its Max: a session's with its all-gender cabins', a cabin's and a teen program's own."""
+
+        def held(cabin: int) -> int:
+            own = own_rows.get(cabin)
+            return 0 if own is None else own.enrolled + (own.waitlisted or 0)
+
+        limit, missing = (
+            (own_max(configs, teen_config_key(row.session_type)), None)
+            if row.session_type in SUMMER_TEEN_TYPES
+            else session_max(row.session_cm_id, sessions, configs, held)
+        )
+        return row.model_copy(
+            update={
+                "max": limit,
+                "max_missing": missing,
+                "places_left": None if limit is None else limit - row.enrolled,
+            }
+        )
 
     async def _prior_read_day(
         self, prior_year: int, offset: int | None, week0_window: bool, opening: Opening | None
@@ -730,12 +755,19 @@ class ForecastService:
         *,
         name: str,
         with_goal: list[SessionForecast] | None = None,
+        shown: Sequence[SessionForecast] = (),
     ) -> SessionForecast:
         """A total over ``rows``, each session, all-gender cabin and teen program by itself.
 
         Enrolled, goals and revenue add the rows up. The prior years are that season's WHOLE SCOPE
         (``PriorSeason.by_section``), not the sum of the rows that happened to match a current session.
+
+        Max adds up the ``shown`` rows that count on their own (each has its all-gender cabins' in it) and have one, and
+        is compared with their campers only, as the goal is.
         """
+        with_max = [s for s in shown if s.parent_cm_id is None and s.max is not None]
+        limit = sum(s.max or 0 for s in with_max) if with_max else None
+        max_enrolled = sum(s.enrolled for s in with_max) if with_max else None
         total_enrolled = sum(s.enrolled for s in rows)
         # Unknown (None) when no row has a waitlist figure, e.g. week mode
         has_waitlist = any(s.waitlisted is not None for s in rows)
@@ -776,6 +808,9 @@ class ForecastService:
             session_type="total",
             participant_goal=total_goal if has_goal else None,
             goal_enrolled=goal_enrolled if has_goal else None,
+            max=limit,
+            max_enrolled=max_enrolled,
+            places_left=None if limit is None or max_enrolled is None else limit - max_enrolled,
             price=None,
             enrolled=total_enrolled,
             waitlisted=total_waitlisted if has_waitlist else None,

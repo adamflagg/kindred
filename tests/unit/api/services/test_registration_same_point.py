@@ -109,8 +109,6 @@ def _repo(
     repo.fetch_sessions.return_value = {1000: SESSION}
     repo.fetch_persons.return_value = {i: _Person(i) for i in range(1, 8)}
     repo.fetch_summer_enrollment_history.return_value = []
-    repo.fetch_bunk_plans.return_value = []
-    repo.fetch_capacity_config.return_value = 12
     return repo
 
 

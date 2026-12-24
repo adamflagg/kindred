@@ -126,8 +126,8 @@ def _current_2027() -> dict[int, Any]:
     }
 
 
-def _gender(enrolled: int, capacity: int | None, waitlisted: int = 0) -> GenderAvailability:
-    return GenderAvailability(enrolled=enrolled, capacity=capacity, waitlisted=waitlisted)
+def _gender(enrolled: int, waitlisted: int = 0) -> GenderAvailability:
+    return GenderAvailability(enrolled=enrolled, waitlisted=waitlisted)
 
 
 def _availability_2027() -> SessionAvailabilityResponse:
@@ -137,22 +137,25 @@ def _availability_2027() -> SessionAvailabilityResponse:
                 session_cm_id=1000200,
                 session_name="Session 2",
                 session_type="main",
-                girls=_gender(134, 138, 10),
-                boys=_gender(131, 138, 16),
+                max=288,
+                girls=_gender(134, 10),
+                boys=_gender(131, 16),
             ),
             SessionAvailability(
                 session_cm_id=1000901,
                 session_name="Starter Camp",
                 session_type="embedded",
-                girls=_gender(51, 54, 2),
-                boys=_gender(47, 54, 4),
+                max=108,
+                girls=_gender(51, 2),
+                boys=_gender(47, 4),
             ),
             SessionAvailability(
                 session_cm_id=1000401,
                 session_name="Quest 1",
                 session_type="quest",
-                girls=_gender(11, 12),
-                boys=_gender(11, 12, 3),
+                max=24,
+                girls=_gender(11),
+                boys=_gender(11, 3),
             ),
         ],
         ag_sessions=[
@@ -162,11 +165,11 @@ def _availability_2027() -> SessionAvailabilityResponse:
                 parent_session_name="Session 2",
                 enrolled=12,
                 waitlisted=2,
-                capacity=12,
+                max=12,
             )
         ],
         teen_sessions=[
-            TeenSessionAvailability(session_name="SCIT", session_type="scit", enrolled=38, waitlisted=4, capacity=40)
+            TeenSessionAvailability(session_name="SCIT", session_type="scit", enrolled=38, waitlisted=4, max=40)
         ],
         limited_threshold=95,
     )
@@ -559,12 +562,14 @@ class TestBuildSessionFillRows:
         s2 = next(r for r in self._rows() if r.session_name == "Session 2")
         assert s2.enrolled == 134 + 131 + 12
         assert s2.waitlisted == 10 + 16 + 2
-        assert s2.beds == 138 + 138 + 12
-        assert [(p.label, p.enrolled, p.beds) for p in s2.parts] == [
-            ("Girls", 134, 138),
-            ("Boys", 131, 138),
-            ("AG", 12, 12),
-        ]
+        assert [(p.label, p.enrolled) for p in s2.parts] == [("Girls", 134), ("Boys", 131), ("AG", 12)]
+
+    def test_a_session_has_one_max_and_its_cabin_groups_have_none(self) -> None:
+        """Availability's own figure (the session's with its all-gender cabins'), never split between girls and boys."""
+        rows = {r.session_name: r for r in self._rows()}
+        assert (rows["Session 2"].max, rows["Session 2"].max_missing) == (288, None)
+        assert (rows["Quest 1"].max, rows["SCIT"].max) == (24, 40)
+        assert not any(hasattr(part, "max") for row in rows.values() for part in row.parts)
 
     def test_each_row_compares_with_its_own_match(self) -> None:
         rows = {r.session_name: r for r in self._rows()}
@@ -581,9 +586,9 @@ class TestBuildSessionFillRows:
 
     def test_quests_and_teens_are_one_part(self) -> None:
         rows = {r.session_name: r for r in self._rows()}
-        assert [(p.label, p.enrolled, p.beds) for p in rows["Quest 1"].parts] == [("", 22, 24)]
+        assert [(p.label, p.enrolled) for p in rows["Quest 1"].parts] == [("", 22)]
         assert rows["SCIT"].session_cm_id == 0
-        assert [(p.label, p.enrolled, p.beds) for p in rows["SCIT"].parts] == [("", 38, 40)]
+        assert [(p.label, p.enrolled) for p in rows["SCIT"].parts] == [("", 38)]
 
     def test_a_session_new_this_year_has_no_prior(self) -> None:
         avail = _availability_2027()
@@ -592,8 +597,8 @@ class TestBuildSessionFillRows:
                 session_cm_id=1000950,
                 session_name="Session 5",
                 session_type="main",
-                girls=_gender(10, 20),
-                boys=_gender(10, 20),
+                girls=_gender(10),
+                boys=_gender(10),
             )
         )
         current = _current_2027()
@@ -610,16 +615,16 @@ class TestBuildSessionFillRows:
         )
         assert next(r for r in rows if r.session_name == "Session 5").prior is None
 
-    def test_beds_are_none_when_no_gender_has_any(self) -> None:
+    def test_no_max_says_which_part_has_none(self) -> None:
         avail = _availability_2027()
         avail.sessions[0] = SessionAvailability(
             session_cm_id=1000200,
             session_name="Session 2",
             session_type="main",
-            girls=_gender(134, None),
-            boys=_gender(131, None),
+            max_missing=["Session 2 AG"],
+            girls=_gender(134),
+            boys=_gender(131),
         )
-        avail.ag_sessions = []
         rows = build_session_fill_rows(
             availability=avail,
             current_sessions=_current_2027(),
@@ -628,7 +633,8 @@ class TestBuildSessionFillRows:
             prior_counts=PRIOR_COUNTS,
             matched=_matched(),
         )
-        assert next(r for r in rows if r.session_name == "Session 2").beds is None
+        row = next(r for r in rows if r.session_name == "Session 2")
+        assert (row.max, row.max_missing) == (None, ["Session 2 AG"])
 
     def test_goals_come_from_the_budget_config(self) -> None:
         """Teens read their goal from the program's type key, as Forecast does."""
@@ -674,8 +680,6 @@ def _repo_for_fill(
     repo.fetch_first_charges = AsyncMock(return_value=charges or {})
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_budget_config = AsyncMock(return_value={})
-    repo.fetch_bunk_plans = AsyncMock(return_value=[])
-    repo.fetch_capacity_config = AsyncMock(return_value=8)
     repo.fetch_attendees_with_persons = AsyncMock(return_value=[])
     repo.fetch_availability_config = AsyncMock(return_value=[])
     wire_session_lineages(repo, {2026: prior, 2027: current}, STARTER_ROWS)

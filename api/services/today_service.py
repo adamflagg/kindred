@@ -159,11 +159,6 @@ def _orderable(session: Any) -> _Orderable:
     )
 
 
-def _sum_beds(*beds: int | None) -> int | None:
-    known = [b for b in beds if b is not None]
-    return sum(known) if known else None
-
-
 def _set_goal(goals: Mapping[Any, Mapping[str, Any]], key: Any) -> int | None:
     value = (goals.get(key) or {}).get("participant_goal")
     return None if value is None or value == "" else int(value)
@@ -238,7 +233,6 @@ def build_session_fill_rows(
                     label="",
                     enrolled=s.girls.enrolled + s.boys.enrolled,
                     waitlisted=s.girls.waitlisted + s.boys.waitlisted,
-                    beds=_sum_beds(s.girls.capacity, s.boys.capacity),
                     **prior_of(group_prior_ids),
                 )
             ]
@@ -249,14 +243,12 @@ def build_session_fill_rows(
                     label="Girls",
                     enrolled=s.girls.enrolled,
                     waitlisted=s.girls.waitlisted,
-                    beds=s.girls.capacity,
                     **prior_of(group_prior_ids, "F"),
                 ),
                 TodaySessionPart(
                     label="Boys",
                     enrolled=s.boys.enrolled,
                     waitlisted=s.boys.waitlisted,
-                    beds=s.boys.capacity,
                     **prior_of(group_prior_ids, "M"),
                 ),
             ]
@@ -266,7 +258,6 @@ def build_session_fill_rows(
                         label="AG",
                         enrolled=sum(a.enrolled for a in ags),
                         waitlisted=sum(a.waitlisted for a in ags),
-                        beds=_sum_beds(*(a.capacity for a in ags)),
                         **prior_of(group_prior_ids, "AG"),
                     )
                 )
@@ -284,7 +275,8 @@ def build_session_fill_rows(
                     session_type=s.session_type,
                     enrolled=sum(p.enrolled for p in parts),
                     waitlisted=sum(p.waitlisted for p in parts),
-                    beds=_sum_beds(*(p.beds for p in parts)),
+                    max=s.max,
+                    max_missing=s.max_missing,
                     **goal_of(s),
                     **prior_of(prior_ids),
                     merged=len(prior_ids) > 1,
@@ -311,7 +303,7 @@ def build_session_fill_rows(
                     session_type=teen.session_type,
                     enrolled=teen.enrolled,
                     waitlisted=teen.waitlisted,
-                    beds=teen.capacity,
+                    max=teen.max,
                     goal=_set_goal(goals, teen_config_key(teen.session_type)) or None,
                     prior=prior,
                     parts=[
@@ -319,7 +311,6 @@ def build_session_fill_rows(
                             label="",
                             enrolled=teen.enrolled,
                             waitlisted=teen.waitlisted,
-                            beds=teen.capacity,
                             prior=prior,
                         )
                     ],
@@ -613,7 +604,7 @@ class TodayService:
             same_day_point(self.repo, year, today),
         )
         # Summer's goals (Forecast's weekend and Bay Area programs keep theirs in the same config), never the pick's: Today
-        # opens on the bunk plan only when there is none at all
+        # opens on Max only when there is none at all
         summers = {sid for sid, s in current_sessions.items() if s.session_type in DISPLAY_SESSION_TYPES}
         season_has_goals = any(_set_goal(goals, key) for key in [*summers, *map(teen_config_key, SUMMER_TEEN_TYPES)])
         picked_parts: list[str] | None = None
