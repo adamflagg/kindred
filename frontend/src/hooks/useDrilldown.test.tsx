@@ -199,11 +199,11 @@ describe('useDrilldown', () => {
       const { rerender } = render(<Page />)
       fireEvent.click(screen.getByRole('button', { name: 'Open' }))
       const box = search()
-      fireEvent.change(box, { target: { value: 'emma' } })
+      fireEvent.change(box, { target: { value: 'pilar' } })
 
       rerender(<Page parts="Session 3 North and Session 3 South" />)
       expect(search()).toBe(box)
-      expect(box.value).toBe('emma')
+      expect(box.value).toBe('pilar')
 
       fireEvent.keyDown(document, { key: 'Escape' })
       expect(screen.queryByPlaceholderText(/search/i)).toBeNull()

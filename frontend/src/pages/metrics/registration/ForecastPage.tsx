@@ -69,7 +69,8 @@ export default function ForecastPage() {
   const todayWeek = latestYearOptions.find((o) => o.is_today)?.week_number ?? null
 
   // Where the pick lands in this season; undefined when it stands. Only once the season's weeks have loaded: while they
-  // load, or when they fail to, the pick is kept. Set while drawing, so no day of another season is asked for first
+  // load, or when they fail to, the pick is kept. Set while drawing, so once they are known another season's day is never
+  // asked for
   const moved = weekOptions && resolveWeekOffset(picked, weekOptions, todayWeek)
   if (moved !== undefined) setPicked(moved)
   // An opening picked in another season is asked for only once this one is known to have it

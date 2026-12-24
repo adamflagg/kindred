@@ -411,12 +411,12 @@ describe('DrillDownModal', () => {
   describe('search', () => {
     const camper = (over: Partial<DrilldownAttendee>): DrilldownAttendee => ({
       person_id: 1000001,
-      first_name: 'Emma',
-      last_name: 'Johnson',
+      first_name: 'Pilar',
+      last_name: 'Birdsong',
       status: 'enrolled',
       is_returning: false,
-      school: 'Riverside Elementary',
-      city: 'Oakland',
+      school: 'Ambergrove Elementary',
+      city: 'Ferncastle',
       session_name: 'Session 2',
       session_cm_id: 1000200,
       ...over,
@@ -426,10 +426,10 @@ describe('DrillDownModal', () => {
         camper({}),
         camper({
           person_id: 1000002,
-          first_name: 'Olivia',
-          preferred_name: 'Liv',
-          last_name: 'José Chen',
-          school: 'Oak Valley Middle',
+          first_name: 'Margaret',
+          preferred_name: 'Maggie',
+          last_name: 'Béranger',
+          school: 'Bluestem Elementary',
           enrolled_sessions: [{ session_name: 'Session 4', session_cm_id: 1000400 }],
         }),
       ]
@@ -437,21 +437,21 @@ describe('DrillDownModal', () => {
     }
     const found = (query: string) => {
       fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: query } })
-      return ['Emma Johnson', 'Liv José Chen'].filter((name) => screen.queryByText(name))
+      return ['Pilar Birdsong', 'Maggie Béranger'].filter((name) => screen.queryByText(name))
     }
 
     it('finds a camper by the full name the list shows', () => {
       open(defaultProps.filter)
-      expect(found('Emma Johnson')).toEqual(['Emma Johnson'])
-      expect(found('liv jose')).toEqual(['Liv José Chen'])
+      expect(found('Pilar Birdsong')).toEqual(['Pilar Birdsong'])
+      expect(found('maggie beranger')).toEqual(['Maggie Béranger'])
       // The first name on file still finds a camper shown by another
-      expect(found('olivia chen')).toEqual(['Liv José Chen'])
-      expect(found('Emma Chen')).toEqual([])
+      expect(found('margaret beranger')).toEqual(['Maggie Béranger'])
+      expect(found('Pilar Béranger')).toEqual([])
     })
 
     it('searches the school and the other sessions only on the lists that show them', () => {
       open(defaultProps.filter)
-      expect(found('riverside')).toEqual(['Emma Johnson'])
+      expect(found('ambergrove')).toEqual(['Pilar Birdsong'])
       expect(found('session 4')).toEqual([])
       cleanup()
 
@@ -462,8 +462,8 @@ describe('DrillDownModal', () => {
       ]
       for (const list of LISTS) {
         open(list)
-        expect(found('riverside')).toEqual([])
-        expect(found('session 4')).toEqual(['Liv José Chen'])
+        expect(found('ambergrove')).toEqual([])
+        expect(found('session 4')).toEqual(['Maggie Béranger'])
         cleanup()
       }
     })

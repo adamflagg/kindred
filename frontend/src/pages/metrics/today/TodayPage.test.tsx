@@ -42,7 +42,7 @@ vi.mock('../../../hooks/useDrilldown', () => ({
 }))
 vi.mock('../../../hooks/useDrilldownAttendees', () => ({
   useDrilldownAttendees: () => ({
-    data: ['Emma Johnson', 'Liam Garcia'].map((name, i) => ({
+    data: ['Pilar Birdsong', 'Tariq Castellanos'].map((name, i) => ({
       person_id: 1000001 + i,
       first_name: name.split(' ')[0],
       last_name: name.split(' ')[1],
@@ -1700,7 +1700,7 @@ describe('Today › an open camper list', () => {
     fireEvent.click(within(recent()).getByText(/View all/))
     const search = () => screen.getByPlaceholderText<HTMLInputElement>(/search/i)
     const byName = () => screen.getByRole('columnheader', { name: /Name/ })
-    fireEvent.change(search(), { target: { value: 'emma' } })
+    fireEvent.change(search(), { target: { value: 'pilar' } })
     fireEvent.click(within(byName()).getByRole('button'))
     fireEvent.click(screen.getByRole('button', { name: 'Household' }))
 
@@ -1709,7 +1709,7 @@ describe('Today › an open camper list', () => {
     rerender(page())
 
     expect(screen.getByText(/· Session 3 North and Session 3 South/)).toBeInTheDocument()
-    expect(search().value).toBe('emma')
+    expect(search().value).toBe('pilar')
     expect(byName()).toHaveAttribute('aria-sort', 'ascending')
     expect(screen.getByRole('button', { name: 'Household' })).toHaveAttribute(
       'aria-pressed',
