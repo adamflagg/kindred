@@ -959,11 +959,9 @@ describe('PostValidationResultsModal — Other issues residual', () => {
       />
     )
 
-    expect(screen.getByText('No birthdate')).toBeInTheDocument()
+    expect(screen.getByText('No Birthdate')).toBeInTheDocument()
     expect(
-      screen.getAllByText(
-        'Add the birthdate in CampMinder. Until then, the age checks leave them out.'
-      )
+      screen.getAllByText('Add it in CampMinder. Until then, the age checks leave them out.')
     ).toHaveLength(1)
     expect(screen.getByText('Cedric Lomax').parentElement).toHaveTextContent('Cedric Lomax→B-3')
     expect(screen.getByText('Vikram Igwe').parentElement).toHaveTextContent(

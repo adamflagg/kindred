@@ -318,7 +318,7 @@ export function getIssueTypeLabel(type: string): string {
     unassigned_camper: 'Unassigned Campers',
     conflicting_request: 'Conflicting Requests',
     level_regression: 'Level Regression',
-    missing_birthdate: 'No birthdate',
+    missing_birthdate: 'No Birthdate',
     age_flow_inversion: 'Age Flow Issues',
     isolation_risk: 'Isolation Risk',
     no_requests_satisfied: 'No Requests Met',
@@ -330,7 +330,7 @@ export function getIssueTypeLabel(type: string): string {
 
 // One line under a group's heading, for a type whose rows can't say what to do about it
 const ISSUE_TYPE_NOTES: Record<string, string> = {
-  missing_birthdate: 'Add the birthdate in CampMinder. Until then, the age checks leave them out.',
+  missing_birthdate: 'Add it in CampMinder. Until then, the age checks leave them out.',
 }
 
 // Satisfaction ring component - the visual centerpiece
