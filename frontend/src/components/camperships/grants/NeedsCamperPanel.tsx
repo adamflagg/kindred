@@ -49,6 +49,7 @@ export function NeedsCamperPanel({
   sessions,
   canWork,
   onDone,
+  onRefused,
 }: {
   need: ApiAidNeedsCamper
   year: number
@@ -57,6 +58,8 @@ export function NeedsCamperPanel({
   sessions: ReadonlyMap<number, string> | undefined
   canWork: boolean
   onDone: (words: string) => void
+  /** A refusal goes up to the tab too: this panel unmounts when its line leaves or another line opens. */
+  onRefused?: ((words: string) => void) | undefined
 }) {
   const place = useAidPlaceGrants()
   const fresh = useFreshAidGrants()
@@ -65,6 +68,10 @@ export function NeedsCamperPanel({
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const inFlight = useRef(false)
+  const refuse = (words: string) => {
+    setProblem(words)
+    onRefused?.(words)
+  }
   const suggestion = need.suggestion
 
   const confirm = async () => {
@@ -74,7 +81,7 @@ export function NeedsCamperPanel({
     setProblem(null)
     try {
       if (!stillNeedsCamper(await fresh(), need.grant.transaction_cm_id)) {
-        setProblem(
+        refuse(
           'This line has its camper now: someone placed it since the page loaded. Nothing was written.'
         )
         return
@@ -85,7 +92,7 @@ export function NeedsCamperPanel({
       })
       onDone(placedGrantWords(out))
     } catch (caught) {
-      setProblem(refusalWords(caught))
+      refuse(refusalWords(caught))
     } finally {
       inFlight.current = false
       setConfirming(false)
@@ -170,6 +177,7 @@ export function NeedsCamperPanel({
             setAnother(false)
             onDone(words)
           }}
+          onRefused={onRefused}
         />
       )}
     </div>

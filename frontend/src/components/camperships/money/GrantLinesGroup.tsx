@@ -44,6 +44,7 @@ function GrantLinesBody({
   query,
   walk,
   onDone,
+  onRefused,
 }: {
   needs: readonly ApiAidNeedsCamper[]
   year: number
@@ -52,6 +53,7 @@ function GrantLinesBody({
   query: string
   walk: GrantWalk | undefined
   onDone: (words: string) => void
+  onRefused: ((words: string) => void) | undefined
 }) {
   const sessions = useAidSessionNames(year)
   const [folded, setFolded] = useState(false)
@@ -143,9 +145,10 @@ function GrantLinesBody({
         sessions={sessions}
         canWork={canWork}
         onDone={onDone}
+        onRefused={onRefused}
       />
     ),
-    [year, view, sessions, canWork, onDone]
+    [year, view, sessions, canWork, onDone, onRefused]
   )
   const bulkDone = useCallback(
     (words: string, placed: readonly number[]) => {
@@ -251,6 +254,7 @@ export function GrantLinesGroup({
   query = '',
   walk,
   onDone,
+  onRefused,
 }: {
   view: AidView
   householdCmId: number | null
@@ -260,6 +264,8 @@ export function GrantLinesGroup({
   /** The page's one opened row and its ↑/↓ (ToPlaceTable owns the keys); without it a click opens a row, with no keys. */
   walk?: GrantWalk | undefined
   onDone: (words: string) => void
+  /** Where the page says a refusal once the opened row that got it is gone. */
+  onRefused?: ((words: string) => void) | undefined
 }) {
   const grants = useAidGrants()
   const needs = useMemo(
@@ -276,6 +282,7 @@ export function GrantLinesGroup({
       query={query}
       walk={walk}
       onDone={onDone}
+      onRefused={onRefused}
     />
   )
 }

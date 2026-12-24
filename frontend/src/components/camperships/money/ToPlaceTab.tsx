@@ -261,6 +261,7 @@ function ToPlaceBody({
         query={query}
         walk={walk}
         onDone={onDone}
+        onRefused={onRefused}
       />
       <LeftLines
         view={view}

@@ -1525,6 +1525,10 @@ describe('Money › To place › the outside-grant group (M5)', () => {
       },
     ],
   }
+  const CHEN_ONLY: ApiAidGrants = {
+    ...WITH_LINES,
+    needs_camper: WITH_LINES.needs_camper.filter((n) => n.grant === CHEN_GRANT),
+  }
   const GARCIA_GRANT = 'Apr 3 · to the household · Grantor B'
 
   it('adds the lines as a fourth group below the camp-aid table, and counts them in the open line', async () => {
@@ -1709,10 +1713,6 @@ describe('Money › To place › the outside-grant group (M5)', () => {
       await waitFor(() => expect(screen.queryByText(GARCIA_GRANT)).toBeNull())
       expect(opened()).toEqual([])
     }
-    const CHEN_ONLY: ApiAidGrants = {
-      ...WITH_LINES,
-      needs_camper: WITH_LINES.needs_camper.filter((n) => n.grant === CHEN_GRANT),
-    }
 
     it('after a grant line is confirmed, ↓ opens the line that took its place', async () => {
       await placeGarcia(CHEN_ONLY)
@@ -1754,6 +1754,58 @@ describe('Money › To place › the outside-grant group (M5)', () => {
       await press('ArrowDown')
       expect(opened()).toEqual([below])
     })
+  })
+
+  describe('a refusal on a grant line is never lost', () => {
+    beforeEach(() => {
+      grantsRead = WITH_LINES
+    })
+
+    // A refusal that lands after staff moved to another line: its own panel is gone, so the tab says it.
+    it.each([
+      ['Confirm', ['Confirm']],
+      ['Another Camper…', ['Another Camper…', 'Put It There']],
+    ])('says so when %s is refused after a camp-aid line was opened', async (_, buttons) => {
+      let release: (r: Response) => void = () => undefined
+      gate = new Promise((resolve) => {
+        release = resolve
+      })
+      renderTab()
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      const panel = await screen.findByTestId('needs-camper-panel')
+      for (const name of buttons) {
+        await userEvent.click(within(panel).getByRole('button', { name }))
+      }
+      await waitFor(() => expect(writes()).toHaveLength(1))
+      await userEvent.click(screen.getByText(CHEN_LINE))
+      expect(screen.queryByTestId('needs-camper-panel')).toBeNull()
+      release(json({ detail: 'line 4000002 is not a grant line' }, 422))
+      expect(
+        await screen.findByText('Nothing was written: line 4000002 is not a grant line')
+      ).toBeInTheDocument()
+    })
+
+    it.each([
+      ['Confirm', ['Confirm']],
+      ['Another Camper…', ['Another Camper…', 'Put It There']],
+    ])(
+      'still says %s found the line already placed once a camp-aid line is opened',
+      async (_, buttons) => {
+        renderTab()
+        await userEvent.click(await screen.findByText(GARCIA_GRANT))
+        const panel = await screen.findByTestId('needs-camper-panel')
+        // Someone placed it since the page loaded: the check before sending finds it gone.
+        grantsRead = CHEN_ONLY
+        for (const name of buttons) {
+          await userEvent.click(within(panel).getByRole('button', { name }))
+        }
+        expect(await within(panel).findByText(/^This line has its camper now/)).toBeInTheDocument()
+        await userEvent.click(screen.getByText(CHEN_LINE))
+        expect(screen.queryByTestId('needs-camper-panel')).toBeNull()
+        expect(screen.getByText(/^This line has its camper now/)).toBeInTheDocument()
+        expect(writes()).toEqual([])
+      }
+    )
   })
 
   it('a group-less read (no grant lines) still downloads only the camp-aid lines', async () => {
