@@ -23,6 +23,7 @@ import type {
 } from '../types/pocketbase-types'
 
 import type { Camper } from '../types/app-types'
+import { queryKeys } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { askConfirm } from '../kit/confirm'
@@ -434,7 +435,7 @@ function LockGroupPanel({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
+        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
       })
       void queryClient.invalidateQueries({
         queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
@@ -466,7 +467,7 @@ function LockGroupPanel({
     // After a failure too: members go one at a time, so some may already be gone.
     onSettled: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
+        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
       })
       void queryClient.invalidateQueries({
         queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],

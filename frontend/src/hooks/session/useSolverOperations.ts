@@ -20,7 +20,6 @@ import {
   type ParentNbwYieldRaw,
 } from '../../services/solver'
 import { moveFailureMessage } from '../../services/batchMove'
-import { graphCacheService } from '../../services/GraphCacheService'
 import type { SkippedCamper } from '../../types/api-generated'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
@@ -148,10 +147,6 @@ export function useSolverOperations({
       }
 
       // After a failure too: a refusal can mean the board was out of date, and an unconfirmed save may have landed.
-      const sessionCmId = parseInt(selectedSession, 10)
-      if (!isNaN(sessionCmId)) {
-        graphCacheService.invalidate(sessionCmId)
-      }
       // Issue #1040 / #1041 — graph borders + satisfaction must refresh after re-assign.
       invalidateAssignmentDerivedQueries(queryClient)
       await Promise.all([
@@ -264,12 +259,6 @@ export function useSolverOperations({
         currentYear,
         fetchWithAuth
       )
-
-      // Invalidate graph cache for the session
-      const sessionCmId = parseInt(selectedSession, 10)
-      if (!isNaN(sessionCmId)) {
-        graphCacheService.invalidate(sessionCmId)
-      }
 
       // Invalidate queries to refresh the UI
       await Promise.all([

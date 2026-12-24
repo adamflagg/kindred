@@ -10,6 +10,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useGroupConflictConfirm } from '../hooks/useGroupConflictConfirm'
 import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
+import { queryKeys } from '../utils/queryKeys'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -242,7 +243,7 @@ function LockGroupActionBar({
     // After a failure too: the group is saved one row at a time, so part of it may be there.
     onSettled: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['locked-groups', scenarioId, sessionPbId, year],
+        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, year),
       })
       void queryClient.invalidateQueries({
         queryKey: ['locked-groups-panel', scenarioId, sessionPbId, year],

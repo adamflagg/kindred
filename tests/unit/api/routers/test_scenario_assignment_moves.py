@@ -15,12 +15,14 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import httpx
+import networkx as nx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from bunking.auth_middleware import AuthUser, get_current_user
+from bunking.graph.graph_cache_manager import GraphCacheManager
 from bunking.rbac.permissions import ALL_PERMISSIONS, Permission
 
 YEAR = 2026
@@ -104,7 +106,10 @@ class _Collection:
         row = self.pb.tables[self.name].get(record_id)
         if row is None:
             raise ClientResponseError("not found", url="", status=404, data={})
-        return SimpleNamespace(**row)
+        expand = {}
+        if relation := (query_params or {}).get("expand"):
+            expand[relation] = SimpleNamespace(**self.pb.tables[RELATIONS[relation]][row[relation]])
+        return SimpleNamespace(**row, expand=expand)
 
     def create(self, body: Row) -> None:
         self.pb.single_writes += 1
@@ -189,17 +194,23 @@ class FakePocketBase:
 class Harness:
     def __init__(self, user: AuthUser | None = None) -> None:
         self.pb = FakePocketBase()
-        self.cache = MagicMock()
+        self.cache: Any = MagicMock()
         self.user = user or _user(ALL_PERMISSIONS)
 
     def put(self, path: str, body: Row) -> Any:
+        return self.send("PUT", path, body)
+
+    def clear(self) -> Any:
+        return self.send("POST", f"/api/scenarios/{SCENARIO}/clear", {"year": YEAR})
+
+    def send(self, method: str, path: str, body: Row) -> Any:
         from api.routers.scenarios import router
 
         app = FastAPI()
         app.include_router(router)
         app.dependency_overrides[get_current_user] = lambda: self.user
         with patch("api.routers.scenarios.pb", self.pb), patch("api.routers.scenarios.graph_cache", self.cache):
-            return TestClient(app, raise_server_exceptions=False).put(path, json=body)
+            return TestClient(app, raise_server_exceptions=False).request(method, path, json=body)
 
     def move(self, *moves: Row, session: int = MAIN, scenario: str = SCENARIO) -> Any:
         body = {"session_cm_id": session, "year": YEAR, "moves": list(moves)}
@@ -455,7 +466,7 @@ def test_an_unknown_outcome_is_a_504_and_drops_the_cache(board: Harness) -> None
 
     assert resp.status_code == 504, resp.text
     assert "may" in resp.json()["detail"]
-    board.cache.invalidate_scenario.assert_called_once_with(MAIN, YEAR, SCENARIO)
+    board.cache.invalidate_scenario.assert_called_once_with(YEAR, SCENARIO)
 
 
 # --- The graph cache --------------------------------------------------------------
@@ -463,12 +474,60 @@ def test_an_unknown_outcome_is_a_504_and_drops_the_cache(board: Harness) -> None
 
 def test_the_graph_cache_is_cleared_once_not_per_camper(board: Harness) -> None:
     assert board.move(*SWAP).status_code == 200
-    board.cache.invalidate_scenario.assert_called_once_with(MAIN, YEAR, SCENARIO)
+    board.cache.invalidate_scenario.assert_called_once_with(YEAR, SCENARIO)
 
 
-def test_each_session_touched_has_its_graph_cleared_once(board: Harness) -> None:
-    """Graphs are cached per session: the AG board's own graph shows its camper's cabin too."""
-    resp = board.move(_move(EMMA, G10), _move(SAMUEL, AG8, AG), _move(LIAM, AG8, AG))
+BOTH_SESSIONS = (_move(EMMA, G10), _move(SAMUEL, AG8, AG), _move(LIAM, AG8, AG))
+
+
+@pytest.mark.parametrize(
+    "save",
+    [lambda b: b.move(*BOTH_SESSIONS), lambda b: b.move_one(_move(SAMUEL, AG8, AG))],
+    ids=["several campers", "one camper"],
+)
+def test_a_move_drops_the_graph_under_every_session(board: Harness, save: Callable[[Harness], Any]) -> None:
+    """The main board opens an all-gender cabin's graph under ITS session, and a camper there moves under theirs."""
+    board.cache = cache = GraphCacheManager()
+    stored = [(session, scenario) for session in (MAIN, AG) for scenario in (SCENARIO, "scnother0000000", None)]
+    for session, scenario in stored:
+        cache.cache_bunk_graph(AG8, session, YEAR, nx.DiGraph([(SAMUEL, LIAM)]), scenario_id=scenario)
+
+    assert save(board).status_code == 200
+
+    kept = [(session, scn) for session, scn in stored if cache.get_bunk_graph(AG8, session, YEAR, scenario_id=scn)]
+    assert kept == [(session, scenario) for session, scenario in stored if scenario != SCENARIO]
+
+
+def test_a_graph_being_built_while_a_camper_moves_is_not_kept(board: Harness) -> None:
+    """It may have been read before the move landed."""
+    board.cache = cache = GraphCacheManager()
+    assert cache.get_bunk_graph(AG8, MAIN, YEAR, scenario_id=SCENARIO) is None
+
+    assert board.move_one(_move(SAMUEL, AG8, AG)).status_code == 200
+
+    cache.cache_bunk_graph(AG8, MAIN, YEAR, nx.DiGraph([(LIAM, RILEY)]), scenario_id=SCENARIO)
+    assert cache.get_bunk_graph(AG8, MAIN, YEAR, scenario_id=SCENARIO) is None
+
+
+# --- Clearing the scenario ----------------------------------------------------------
+
+
+def test_a_clear_empties_the_all_gender_cabins_too(board: Harness) -> None:
+    """The board writes an all-gender camper's row under their own session, beside the main session's rows."""
+    assert board.move(_move(SAMUEL, AG8, AG), _move(LIAM, G9)).status_code == 200
+    row = next(iter(board.pb.drafts.values()))
+    kept = {
+        "another scenario": {**row, "id": "another scenario", "scenario": "scnother0000000"},
+        "another year": {**row, "id": "another year", "year": YEAR - 1},
+    }
+    board.pb.drafts.update(kept)
+    board.cache = cache = GraphCacheManager()
+    for session in (MAIN, AG):
+        cache.cache_bunk_graph(AG8, session, YEAR, nx.DiGraph([(SAMUEL, LIAM)]), scenario_id=SCENARIO)
+
+    resp = board.clear()
+
     assert resp.status_code == 200, resp.text
-    cleared = [call.args for call in board.cache.invalidate_scenario.call_args_list]
-    assert sorted(cleared) == [(MAIN, YEAR, SCENARIO), (AG, YEAR, SCENARIO)]
+    assert resp.json()["message"].startswith("Cleared 5 ")
+    assert board.pb.drafts == kept
+    assert [cache.get_bunk_graph(AG8, session, YEAR, scenario_id=SCENARIO) for session in (MAIN, AG)] == [None, None]

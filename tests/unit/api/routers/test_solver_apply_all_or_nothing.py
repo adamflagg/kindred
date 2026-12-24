@@ -131,7 +131,7 @@ def test_every_cabin_lands_in_one_batch(board: Board) -> None:
     assert board.pb.cabin_of(OLIVIA) == board.pb.cabin_of(LIAM) == f"bunk{G10:011d}"
     assert board.pb.cabin_of(SAMUEL) == f"bunk{G9:011d}"
     assert resp.json() == {"message": f"Applied 3 assignments to {DRAFT}", "applied": 3, "skipped": []}
-    board.cache.invalidate_scenario.assert_called_once_with(MAIN, YEAR, SCENARIO)
+    board.cache.invalidate_scenario.assert_called_once_with(YEAR, SCENARIO)
 
 
 def test_one_refused_row_saves_nobody(board: Board) -> None:
@@ -157,7 +157,7 @@ def test_an_unconfirmed_save_says_so_and_drops_the_graph(board: Board) -> None:
     resp = board.apply(RESULT)
 
     assert resp.status_code == 504, resp.text
-    board.cache.invalidate_scenario.assert_called_once_with(MAIN, YEAR, SCENARIO)
+    board.cache.invalidate_scenario.assert_called_once_with(YEAR, SCENARIO)
 
 
 @pytest.mark.parametrize("collection", ["bunks", "persons", DRAFT, "attendees", "bunk_plans"])

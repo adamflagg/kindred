@@ -2,8 +2,7 @@
 
 Each writer that mutates ``bunk_assignments_draft`` must invalidate the matching
 scenario-scoped graph cache slot immediately. Without this, the
-``GraphCacheManager`` serves a stale graph (TTL 15 min) keyed under
-``session_{session_cm_id}_{year}_{scenario_id}`` after a solver re-run and
+``GraphCacheManager`` serves a stale graph (TTL 15 min) of that scenario after a solver re-run and
 apply, so the social-graph view shows campers grouped by the previous
 draft state — exactly the "big lump" symptom reported on the May 7 scenario.
 
@@ -125,7 +124,7 @@ class TestApplySolverResultsInvalidatesCache:
     def test_scenario_apply_invalidates_scenario_slot(self) -> None:
         """Apply with a scenario must invalidate that scenario's cache slot."""
         cache = self._run_apply(scenario="scn_abc123")
-        cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scn_abc123")
+        cache.invalidate_scenario.assert_called_once_with(2026, "scn_abc123")
         # Don't broadly nuke the prod or session-wide cache in scenario mode.
         cache.invalidate_session.assert_not_called()
 
@@ -186,7 +185,7 @@ class TestClearSessionAssignmentsInvalidatesCache:
     def test_scenario_clear_invalidates_scenario_slot(self) -> None:
         cache, resp = self._run(scenario="scn_abc123")
         assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
-        cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scn_abc123")
+        cache.invalidate_scenario.assert_called_once_with(2026, "scn_abc123")
 
     def test_prod_clear_is_refused_and_invalidates_nothing(self) -> None:
         """kindred#2473: production is read-only for the solver, same as writes.
@@ -244,7 +243,7 @@ class TestClearScenarioInvalidatesCache:
             resp = client.post("/api/scenarios/scnabc000000000/clear", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scnabc000000000")
+        mock_cache.invalidate_scenario.assert_called_once_with(2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -282,7 +281,7 @@ class TestDeleteScenarioInvalidatesCache:
             resp = client.delete("/api/scenarios/scnabc000000000")
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scnabc000000000")
+        mock_cache.invalidate_scenario.assert_called_once_with(2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -350,7 +349,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
             resp = client.put("/api/scenarios/scnabc000000000/assignments", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scnabc000000000")
+        mock_cache.invalidate_scenario.assert_called_once_with(2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -404,4 +403,4 @@ class TestCreateScenarioInvalidatesCache:
             resp = client.post("/api/scenarios", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scn_new")
+        mock_cache.invalidate_scenario.assert_called_once_with(2026, "scn_new")
