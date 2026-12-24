@@ -106,9 +106,7 @@ def calculate_age(birthdate_str: str) -> float:
 def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
     """Map raw PocketBase bunk records to validator ``Bunk`` models.
 
-    ``gender`` ("M"/"F"/"Mixed"/"") must be carried through — the post-check
-    "Capacity by gender" stat splits boys/girls cabins on it. Dropping it left
-    every bunk ``gender=None`` and zeroed the denominator (``N / 0``).
+    ``gender`` ("M"/"F"/"Mixed"/"") must be carried through (#1481).
     """
     return [
         Bunk(
@@ -123,6 +121,22 @@ def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
             gender=getattr(bunk_data, "gender", None),
         )
         for bunk_data in bunks_data
+    ]
+
+
+def _build_validator_sessions(sessions_data: list[Any], *, year: int) -> list[Session]:
+    """Map raw PocketBase session records to validator ``Session`` models; ``session_type`` marks the all-gender ones."""
+    return [
+        Session(
+            id=s.id,
+            campminder_id=str(getattr(s, "cm_id", "")),
+            name=getattr(s, "name", ""),
+            session_type=getattr(s, "session_type", ""),
+            start_date=getattr(s, "start_date", None),
+            end_date=getattr(s, "end_date", None),
+            year=getattr(s, "year", year),
+        )
+        for s in sessions_data
     ]
 
 
@@ -336,18 +350,7 @@ async def validate_bunking(
                 "filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
             },
         )
-        all_sessions = [
-            Session(
-                id=s.id,
-                campminder_id=str(getattr(s, "cm_id", "")),
-                name=getattr(s, "name", ""),
-                session_type=getattr(s, "type", ""),
-                start_date=getattr(s, "start_date", None),
-                end_date=getattr(s, "end_date", None),
-                year=getattr(s, "year", ctx.year),
-            )
-            for s in all_sessions_data
-        ]
+        all_sessions = _build_validator_sessions(all_sessions_data, year=ctx.year)
 
         # Convert bunk_plans to have expected field names for validator
         bunk_plans_for_validator = []

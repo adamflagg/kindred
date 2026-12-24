@@ -431,6 +431,10 @@ async def get_solver_run(
     }
 
 
+def _beds(count: int) -> str:
+    return f"{count} {'bed' if count == 1 else 'beds'}"
+
+
 @router.post("/solver/pre-validate")
 async def pre_validate_solver(
     request: SolverRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
@@ -521,21 +525,18 @@ async def pre_validate_solver(
         errors: list[str] = []
         warnings: list[str] = []
 
-        capacity_issues = []
-        if boys_campers > boys_capacity:
-            over = boys_campers - boys_capacity
-            capacity_issues.append(f"Boys: {boys_campers} campers, {boys_capacity} beds ({over} OVER)")
-        if girls_campers > girls_capacity:
-            over = girls_campers - girls_capacity
-            capacity_issues.append(f"Girls: {girls_campers} campers, {girls_capacity} beds ({over} OVER)")
-        if ag_campers > ag_capacity:
-            over = ag_campers - ag_capacity
-            capacity_issues.append(f"AG: {ag_campers} campers, {ag_capacity} beds ({over} OVER)")
-
-        if capacity_issues:
-            errors.append("Gender capacity issues: " + "; ".join(capacity_issues))
-        elif total_campers > total_capacity:
-            errors.append(f"Insufficient capacity: {total_campers} campers but only {total_capacity} beds available")
+        # Staff adjust the cabins after a plan exists, so too few beds is a heads-up, not a blocker (#2942).
+        # With no cabins at all, the error below says it.
+        if solver_input.bunks:
+            short = [
+                f"{label}: {area['campers']} enrolled, {_beds(area['beds'])}."
+                for label, area in zip(("Boys", "Girls", "All-gender"), capacity_breakdown.values(), strict=True)
+                if not area["sufficient"]
+            ]
+            if not short and total_campers > total_capacity:
+                short = [f"{total_campers} enrolled, {_beds(total_capacity)}."]
+            if short:
+                warnings.append(" ".join(["The planned cabins can't hold everyone enrolled.", *short]))
 
         if len(solver_input.bunks) == 0:
             errors.append("Session has no bunks configured.")

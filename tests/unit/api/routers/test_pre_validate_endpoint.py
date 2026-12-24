@@ -14,6 +14,8 @@ Auth override pattern mirrors test_satisfaction_router.py:
 """
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -21,7 +23,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from bunking.auth_middleware import AuthUser, get_current_user
-from bunking.models_v2 import DirectBunk, DirectSolverInput
+from bunking.models_v2 import DirectBunk, DirectPerson, DirectSolverInput
 
 
 def _admin_user() -> AuthUser:
@@ -243,6 +245,89 @@ def test_capacity_breakdown_uses_actual_bunk_capacities(client: TestClient) -> N
     assert breakdown["boys"]["beds"] == 18, breakdown
     assert breakdown["girls"]["beds"] == 14, breakdown
     assert breakdown["ag"]["beds"] == 6, breakdown
+
+
+def _pre_validate(
+    client: TestClient, campers: list[tuple[str, int]], bunks: list[DirectBunk], ag_session: int = 1000002
+) -> dict[str, Any]:
+    """The endpoint's answer for these (gender, session) campers and cabins, no requests."""
+    persons = [
+        DirectPerson(
+            campminder_person_id=i,
+            first_name="Riley",
+            last_name="Sam",
+            grade=5,
+            birthdate="",
+            gender=g,
+            session_cm_id=s,
+        )
+        for i, (g, s) in enumerate(campers, start=1)
+    ]
+    attendees = [
+        SimpleNamespace(
+            expand={"session": SimpleNamespace(cm_id=s, session_type="ag" if s == ag_session else "main")},
+        )
+        for _, s in campers
+    ]
+    with (
+        patch("api.routers.solver.pb", _mock_pb()),
+        patch("api.routers.solver.build_session_context", new_callable=AsyncMock) as mock_build_ctx,
+        patch("api.routers.solver.fetch_session_data_v2", new_callable=AsyncMock) as mock_fetch,
+        patch("api.routers.solver.prepare_direct_solver_input") as mock_prepare,
+        patch("api.routers.solver.validate_impossibility") as mock_validate,
+        patch("api.routers.solver.ConfigLoader") as mock_config,
+    ):
+        _apply_standard_mocks(mock_build_ctx, mock_fetch, mock_prepare, mock_validate, mock_config)
+        mock_fetch.return_value = (attendees, [], [], [], [])
+        mock_prepare.return_value = DirectSolverInput(year=2026, persons=persons, requests=[], bunks=bunks)
+        resp = client.post("/api/solver/pre-validate", json=_PAYLOAD)
+    assert resp.status_code == 200, resp.text
+    body: dict[str, Any] = resp.json()
+    return body
+
+
+def _cabin(cm_id: int, gender: str, capacity: int, session: int = 1000001) -> DirectBunk:
+    return DirectBunk(
+        id=f"b{cm_id}",
+        campminder_id=cm_id,
+        name=f"Cabin {cm_id}",
+        capacity=capacity,
+        gender=gender,
+        session_cm_id=session,
+    )
+
+
+def test_too_few_beds_is_one_warning_not_an_error(client: TestClient) -> None:
+    """Staff adjust the cabins after a plan exists, so a shortfall is a heads-up (owner, 2026-12-23, #2942)."""
+    body = _pre_validate(
+        client,
+        [("M", 1000001)] * 3 + [("F", 1000001)] * 2 + [("F", 1000002)] * 2,
+        [_cabin(1, "M", 2), _cabin(2, "F", 2), _cabin(3, "Mixed", 1, session=1000002)],
+    )
+    assert body["errors"] == []
+    assert body["valid"] is True
+    assert body["warnings"] == [
+        "The planned cabins can't hold everyone enrolled. Boys: 3 enrolled, 2 beds. All-gender: 2 enrolled, 1 bed."
+    ]
+
+
+def test_enough_beds_says_nothing(client: TestClient) -> None:
+    body = _pre_validate(client, [("M", 1000001)] * 2, [_cabin(1, "M", 2)])
+    assert (body["errors"], body["warnings"]) == ([], [])
+
+
+def test_too_few_beds_overall_is_the_same_warning(client: TestClient) -> None:
+    """A camper with no recorded sex is in no group: only the total shows the shortfall."""
+    body = _pre_validate(client, [("M", 1000001), ("Other", 1000001)], [_cabin(1, "M", 1)])
+    assert body["errors"] == []
+    assert body["warnings"] == ["The planned cabins can't hold everyone enrolled. 2 enrolled, 1 bed."]
+
+
+def test_no_cabins_planned_is_only_the_error(client: TestClient) -> None:
+    """Nothing planned is not a plan that falls short: the error already says it."""
+    body = _pre_validate(client, [("M", 1000001)], [])
+    assert body["errors"] == ["Session has no bunks configured."]
+    assert body["warnings"] == []
 
 
 def test_response_includes_mp_campers_entirely_impossible(client: TestClient) -> None:

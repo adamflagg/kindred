@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any, Protocol, cast
 
 import pytest
@@ -13,7 +14,7 @@ from bunking.bunking_validator import (
     ValidationSeverity,
     ValidationStatistics,
 )
-from bunking.models import Bunk, BunkAssignment, BunkRequest, Person
+from bunking.models import Bunk, BunkAssignment, BunkRequest, Person, Session
 from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 # ---------------------------------------------------------------------------
@@ -248,13 +249,15 @@ class TestBunkingValidator:
 
         ``persons`` is the active-enrolled set (status_id=2); ``assignments`` may
         still reference a camper who has since cancelled, leaving a stale draft
-        row. Counting that row inflates per-bunk occupancy, ``capacity_by_gender``,
+        row. Counting that row inflates per-bunk occupancy, ``placed_by_area``,
         and ``assigned_campers`` (and drives ``unassigned`` negative). The
         validator must exclude assignments whose person is absent from ``persons``.
         """
         bunk = MockBunk(campminder_id="30001", name="B-1", gender="M")
         # 12 active-enrolled campers...
-        persons = [MockPerson(campminder_id=f"{10000 + i}", name=f"Camper {i}", age=10, grade=5) for i in range(12)]
+        persons = [
+            MockPerson(campminder_id=f"{10000 + i}", name=f"Camper {i}", age=10, grade=5, gender="M") for i in range(12)
+        ]
         assignments = [MockBunkAssignment(person_cm_id=f"{10000 + i}", bunk_cm_id="30001") for i in range(12)]
         # ...plus one stale draft row for a cancelled camper (not in `persons`),
         # which would push the bunk to 13 if counted.
@@ -272,7 +275,7 @@ class TestBunkingValidator:
         assert result.statistics.bunks_at_capacity == 1
         assert result.statistics.assigned_campers == 12
         assert result.statistics.unassigned_campers == 0
-        assert result.statistics.capacity_by_gender["male"]["assigned"] == 12
+        assert result.statistics.placed_by_area["boys"] == {"placed": 12, "enrolled": 12}
 
     def test_non_enrolled_assignments_emit_info_issue(self, validator, basic_session):
         """Excluded stale assignments surface as an INFO issue so staff see the drift."""
@@ -2899,94 +2902,92 @@ def test_unsatisfied_material_parent_cohorts_exclude_entirely_impossible_campers
     )
 
 
-def test_capacity_by_gender_aggregates_bunks_and_assignments():
-    """capacity_by_gender splits bunks/assignments by bunk.gender (F/M).
+MAIN_SESSION = 1000001
+AG_SESSION = 1000002
 
-    Capacity is `n_bunks × DEFAULT_BUNK_CAPACITY` per gender — the real Bunk
-    model has no per-bunk size column (removed in Phase 2), so capacity is
-    headcount-based, not policy-driven.
-    """
-    from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
-    session = _mock_session(cm_id="10000001", name="CapacityFixture")
-    persons = [
-        MockPerson(campminder_id=f"2{i:03d}", name=f"P{i}", grade=5, gender=("F" if i < 3 else "M")) for i in range(6)
-    ]
-    bunks = [
-        MockBunk(campminder_id="3001", name="Female Pine 1", gender="F"),
-        MockBunk(campminder_id="3002", name="Female Pine 2", gender="F"),
-        MockBunk(campminder_id="3003", name="Male Oak 1", gender="M"),
-    ]
-    assignments = [
-        _mock_assignment("2000", "3001"),
-        _mock_assignment("2001", "3001"),
-        _mock_assignment("2002", "3002"),
-        _mock_assignment("2003", "3003"),
-        _mock_assignment("2004", "3003"),
-        _mock_assignment("2005", "3003"),
-    ]
-    result = BunkingValidator().validate_bunking(
-        session=session,
-        bunks=cast(list[Bunk], bunks),
-        assignments=cast(list[BunkAssignment], assignments),
-        persons=cast(list[Person], persons),
-        requests=[],
+def _placed_by_area(
+    persons: list[tuple[str, str]],
+    enrolments: list[tuple[str, int]],
+    placements: list[tuple[str, str]],
+) -> ValidationStatistics:
+    """Statistics for a session with one all-gender session under it: girls' cabin 3001, boys' 3002, all-gender 3003."""
+    return (
+        BunkingValidator()
+        .validate_bunking(
+            session=_mock_session(cm_id=str(MAIN_SESSION), name="Session 2"),
+            bunks=cast(
+                list[Bunk],
+                [
+                    MockBunk(campminder_id="3001", name="G-1", gender="F"),
+                    MockBunk(campminder_id="3002", name="B-1", gender="M"),
+                    MockBunk(campminder_id="3003", name="AG-8", gender="Mixed"),
+                ],
+            ),
+            assignments=cast(list[BunkAssignment], [_mock_assignment(p, b) for p, b in placements]),
+            persons=cast(
+                list[Person], [MockPerson(campminder_id=p, name=f"P{p}", grade=5, gender=g) for p, g in persons]
+            ),
+            requests=[],
+            all_sessions=[
+                Session(campminder_id=str(MAIN_SESSION), name="Session 2", session_type="main", year=2026),
+                Session(campminder_id=str(AG_SESSION), name="AG Session 2", session_type="ag", year=2026),
+            ],
+            bunk_plans=[SimpleNamespace(session_cm_id=MAIN_SESSION, bunk_cm_id=3001)],
+            attendees=[SimpleNamespace(person_cm_id=int(p), session_cm_id=s) for p, s in enrolments],
+        )
+        .statistics
     )
-    cap = result.statistics.capacity_by_gender
-    assert cap["female"]["capacity"] == 2 * DEFAULT_BUNK_CAPACITY  # 2 F bunks
-    assert cap["female"]["assigned"] == 3  # 3 F campers assigned
-    assert cap["male"]["capacity"] == 1 * DEFAULT_BUNK_CAPACITY  # 1 M bunk
-    assert cap["male"]["assigned"] == 3
 
 
-def test_capacity_by_gender_counts_bodies_by_bunk_not_person_gender():
-    """`assigned` counts bodies sitting in each gendered bunk via bunk membership,
-    NOT each person's own gender.
-
-    This is the post-check "Capacity by gender" contract: we count heads in the
-    Boys (M) and Girls (F) cabins. A camper's recorded gender is irrelevant — a
-    body in a B-cabin counts toward boys regardless of (or absent) person.gender.
-    Family-camp / co-ed bunks (gender not "M"/"F") are excluded entirely; their
-    bodies count toward neither side.
-    """
-    from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
-
-    session = _mock_session(cm_id="10000001", name="GenderByBunk")
-    persons = [
-        # No recorded gender, but assigned to a boys cabin → counts as a boy body.
-        MockPerson(campminder_id="2000", name="No-Gender", grade=5, gender=None),
-        # Recorded F, but assigned to a boys cabin → still counts as a boy body.
-        MockPerson(campminder_id="2001", name="F-in-Boys", grade=5, gender="F"),
-        # Recorded M, assigned to a girls cabin → counts as a girl body.
-        MockPerson(campminder_id="2002", name="M-in-Girls", grade=5, gender="M"),
-        # Body in a family-camp (no-gender) cabin → counts toward neither.
-        MockPerson(campminder_id="2003", name="Family", grade=5, gender=None),
-    ]
-    bunks = [
-        MockBunk(campminder_id="3001", name="B-1", gender="M"),  # boys
-        MockBunk(campminder_id="3002", name="G-1", gender="F"),  # girls
-        MockBunk(campminder_id="3003", name="Azaleas", gender=""),  # family camp
-    ]
-    assignments = [
-        _mock_assignment("2000", "3001"),
-        _mock_assignment("2001", "3001"),
-        _mock_assignment("2002", "3002"),
-        _mock_assignment("2003", "3003"),
-    ]
-    result = BunkingValidator().validate_bunking(
-        session=session,
-        bunks=cast(list[Bunk], bunks),
-        assignments=cast(list[BunkAssignment], assignments),
-        persons=cast(list[Person], persons),
-        requests=[],
+def test_placed_by_area_counts_enrolled_campers_not_beds() -> None:
+    """Placed of enrolled (owner, 2026-12-23, #2942): the cabin plan says nothing here, only who has a cabin."""
+    stats = _placed_by_area(
+        persons=[("2001", "F"), ("2002", "F"), ("2003", "F"), ("2004", "M"), ("2005", "M")],
+        enrolments=[(p, MAIN_SESSION) for p in ("2001", "2002", "2003", "2004", "2005")],
+        placements=[("2001", "3001"), ("2002", "3001"), ("2004", "3002"), ("2005", "3002")],
     )
-    cap = result.statistics.capacity_by_gender
-    # Only the two gendered bunks contribute; the family-camp bunk is excluded.
-    assert set(cap.keys()) == {"female", "male"}
-    assert cap["male"]["capacity"] == 1 * DEFAULT_BUNK_CAPACITY
-    assert cap["male"]["assigned"] == 2  # both bodies in B-1, regardless of person gender
-    assert cap["female"]["capacity"] == 1 * DEFAULT_BUNK_CAPACITY
-    assert cap["female"]["assigned"] == 1  # the body in G-1
+    assert stats.placed_by_area == {
+        "girls": {"placed": 2, "enrolled": 3},
+        "boys": {"placed": 2, "enrolled": 2},
+        "all_gender": {"placed": 0, "enrolled": 0},
+    }
+
+
+def test_placed_by_area_counts_an_all_gender_camper_once_and_apart() -> None:
+    """The same three groups as Pre-Check and the board's area switch: an all-gender camper is in neither other group."""
+    stats = _placed_by_area(
+        persons=[("2001", "F"), ("2002", "M"), ("2003", "F"), ("2004", "M")],
+        enrolments=[("2001", MAIN_SESSION), ("2002", MAIN_SESSION), ("2003", AG_SESSION), ("2004", AG_SESSION)],
+        placements=[("2001", "3001"), ("2002", "3002"), ("2003", "3003")],
+    )
+    assert stats.placed_by_area == {
+        "girls": {"placed": 1, "enrolled": 1},
+        "boys": {"placed": 1, "enrolled": 1},
+        "all_gender": {"placed": 1, "enrolled": 2},
+    }
+
+
+def test_a_camper_with_two_enrolments_and_two_cabins_is_one_placed_camper() -> None:
+    """Enrolled in the session and its all-gender session, with a row in each: one camper everywhere on the page."""
+    stats = _placed_by_area(
+        persons=[("2001", "F"), ("2002", "F")],
+        enrolments=[("2001", MAIN_SESSION), ("2001", AG_SESSION), ("2002", MAIN_SESSION)],
+        placements=[("2001", "3001"), ("2001", "3003")],
+    )
+    assert stats.placed_by_area == {
+        "girls": {"placed": 0, "enrolled": 1},
+        "boys": {"placed": 0, "enrolled": 0},
+        "all_gender": {"placed": 1, "enrolled": 1},
+    }
+    assert (stats.assigned_campers, stats.unassigned_campers) == (1, 1)
+
+
+def test_placed_by_area_counts_a_boy_in_a_girls_cabin_as_a_placed_boy() -> None:
+    """Grouped by who is enrolled, so a camper in the other cabin type still counts as placed."""
+    stats = _placed_by_area(persons=[("2001", "M")], enrolments=[("2001", MAIN_SESSION)], placements=[("2001", "3001")])
+    assert stats.placed_by_area["boys"] == {"placed": 1, "enrolled": 1}
+    assert stats.placed_by_area["girls"] == {"placed": 0, "enrolled": 0}
 
 
 # ---------------------------------------------------------------------------
