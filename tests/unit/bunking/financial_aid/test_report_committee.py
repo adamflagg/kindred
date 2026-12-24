@@ -17,6 +17,7 @@ from bunking.financial_aid.reports.committee import (
     native_phases,
 )
 from bunking.financial_aid.reports.history import ReportedFigure
+from bunking.financial_aid.reports.statistics import statistics
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
@@ -235,6 +236,77 @@ def test_round_1_percent_of_ask_leaves_an_outside_budget_round_out_of_its_denomi
         Decimal(4000),
         Decimal("37.5"),
     )
+
+
+def _with_a_mistyped_ask() -> NativeSeason:
+    """One ask keyed with extra digits, hundreds of times its session's cost, beside an ordinary one."""
+    return _season(
+        req("reqemma00000001", rnd(1, ask="1500000", posted="1500"), received_at=EARLY, cost="3000"),
+        req("reqliam00000001", rnd(1, ask="2000", posted="1000"), household=1000002, received_at=LATE, cost="3000"),
+    )
+
+
+def test_a_round_1_ask_counts_at_most_its_sessions_cost_in_the_applications_table() -> None:
+    """Owner ruling 2026-12-23: Year over year counts each family's Round 1 ask at no more than its session's cost,
+    as Statistics does (A1/A5), so one mistyped ask can't swamp a season's Asked and Avg ask."""
+    season = _with_a_mistyped_ask()
+    headline = next(r for r in committee_tables([season], []).applications if r.kind == "headline")
+    assert headline.at_cutoff is not None
+    assert (headline.at_cutoff.asked, headline.at_cutoff.average) == (Decimal(3000), Decimal("3000.00"))
+    assert headline.since is not None
+    assert headline.since.asked == Decimal(2000)
+    assert headline.season_end is not None
+    assert (headline.season_end.asked, headline.season_end.average) == (Decimal(5000), Decimal("2500.00"))
+
+
+def test_an_ask_frozen_at_the_cutoff_counts_at_most_the_cost_too() -> None:
+    """The at-cutoff cell reads the ask as it stood that day: a slip corrected since is still capped there."""
+    now = req("reqemma00000001", rnd(1, ask="2500", posted="1500"), received_at=EARLY, cost="3000")
+    then = req("reqemma00000001", rnd(1, ask="2500000"), received_at=EARLY, cost="3000")
+    season = replace(_season(now), cutoff_requests=(then,))
+    headline = next(r for r in committee_tables([season], []).applications if r.kind == "headline")
+    assert headline.at_cutoff is not None
+    assert headline.season_end is not None
+    assert (headline.at_cutoff.asked, headline.season_end.asked) == (Decimal(3000), Decimal(2500))
+
+
+def test_round_1_percent_of_ask_counts_each_ask_at_most_its_sessions_cost() -> None:
+    """Owner ruling 2026-12-23: 2,500 awarded of 5,000 asked is half, not the 0.2% a mistyped ask made it read. A
+    round an outside funder pays in full stays out of the denominator, capped or not (owner (c))."""
+    headline = committee_tables([_with_a_mistyped_ask()], []).round1_pct[-1]
+    assert (headline.asked, headline.asked_in_budget, headline.pct_of_ask) == (
+        Decimal(5000),
+        Decimal(5000),
+        Decimal("50.0"),
+    )
+    outside = req(
+        "reqnoah00000001", rnd(1, ask="900000", outside_budget=True), household=1000003, received_at=EARLY, cost="3000"
+    )
+    season = _with_a_mistyped_ask()
+    headline = committee_tables([replace(season, requests=(*season.requests, outside))], []).round1_pct[-1]
+    assert (headline.asked, headline.asked_in_budget, headline.pct_of_ask) == (
+        Decimal(8000),
+        Decimal(5000),
+        Decimal("50.0"),
+    )
+
+
+def test_year_over_years_round_1_figures_are_statistics_round_1_figures() -> None:
+    """The two tabs read the same requests by the same rule, so they never disagree."""
+    season = _with_a_mistyped_ask()
+    tables = committee_tables([season], [])
+    stats = statistics(season.requests, RULES, table=None, round_=1).total
+    end = next(r for r in tables.applications if r.kind == "headline").season_end
+    assert end is not None
+    assert (end.asked, end.average) == (stats.asked, stats.average_ask)
+    assert tables.round1_pct[-1].pct_of_ask == stats.pct_of_ask
+
+
+def test_a_typed_seasons_asks_stay_as_typed() -> None:
+    """Owner ruling 2026-12-23: the older typed seasons come from the decks and are never capped."""
+    typed = [_typed("r1_apps", "2"), _typed("r1_asked", "1502000"), _typed("r1_awarded", "2500")]
+    tables = committee_tables([_with_a_mistyped_ask()], typed)
+    assert next(r for r in tables.round1_pct if r.basis == "r").asked == Decimal(1502000)
 
 
 def test_a_typed_round_1_row_divides_by_its_typed_ask() -> None:

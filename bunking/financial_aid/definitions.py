@@ -434,7 +434,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="Applications",
         text=(
             "Applications: camper × session (household × session for Family Camp), cancelled ones included. "
-            "Asks are Round 1 asks only, as they stood at the cutoff."
+            "Asks are Round 1 asks only, as they stood at the cutoff, each counted at no more than its session's cost, "
+            "as Statistics does. An r season's asks are as typed."
         ),
         spec="§5.6",
         rulings=("D72", "D131"),
