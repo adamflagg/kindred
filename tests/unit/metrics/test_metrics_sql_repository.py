@@ -745,6 +745,29 @@ class TestFetchSentInTimes:
             (1002, 1000001): "2025-01-13 18:00:03.000Z",
         }
 
+    @pytest.mark.asyncio
+    async def test_one_cleared_and_sent_in_after_all_was_sent_in_then(self, sql_db: sqlite3.Connection) -> None:
+        """Clearing a form does not send it in. One the sync never saw sent in still reads when it was cleared: it can
+        have gone in between two syncs (``applications.py``)."""
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("r1", 1001, 2025, "incomplete", "none", "2025-01-12 18:00:03.000Z", "ses_s1", ""),
+                ("r2", 1001, 2025, "none", "applied", "2025-01-20 18:00:03.000Z", "ses_s1", ""),
+                ("r3", 1002, 2025, "incomplete", "none", "2025-01-12 18:00:03.000Z", "ses_s1", ""),
+                ("r4", 1002, 2025, "none", "incomplete", "2025-01-15 18:00:03.000Z", "ses_s1", ""),
+                ("r5", 1002, 2025, "incomplete", "applied", "2025-01-21 18:00:03.000Z", "ses_s1", ""),
+                ("r6", 1003, 2025, "incomplete", "none", "2025-01-13 18:00:03.000Z", "ses_s1", ""),
+                # Never seen unfinished
+                ("r7", 1004, 2025, "none", "applied", "2025-01-14 18:00:03.000Z", "ses_s1", ""),
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_sent_in_times(2025) == {
+            (1001, 1000001): "2025-01-20 18:00:03.000Z",
+            (1002, 1000001): "2025-01-21 18:00:03.000Z",
+            (1003, 1000001): "2025-01-13 18:00:03.000Z",
+        }
+
 
 class TestFetchClearedForms:
     """The forms the sync saw go from unfinished straight to none, and never saw sent in."""
