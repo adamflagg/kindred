@@ -210,6 +210,21 @@ describe('buildCabinRosters', () => {
     )
   })
 
+  it('leaves a request with no answer out of the count: it was not checked, not missed', () => {
+    const asker = camper('Pilar Birdsong', 'G-1')
+    const other = camper('Quiana Voss', 'G-1')
+    const roster = buildCabinRosters({
+      campers: [asker, other],
+      requests: [friend(asker, other)],
+      met: new Map(),
+      year: YEAR,
+    })[0]
+    expect(roster?.campers[0]?.requests).toEqual([
+      { text: 'Quiana Voss', result: 'Not checked', tone: 'uncounted' },
+    ])
+    expect(roster?.note).toMatch(/^No family requests to count in this cabin\./)
+  })
+
   it('counts an older or younger preference when it is all the form asked for', () => {
     const asker = camper('Pilar Birdsong', 'G-1')
     const younger = request(asker, {

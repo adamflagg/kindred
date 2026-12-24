@@ -151,13 +151,17 @@ export function buildCabinRosters({
               Number(b.is_first_requested) - Number(a.is_first_requested) ||
               byName(targetOf(a), targetOf(b))
           )
-          // The server's rule (#1664): an older-or-younger answer counts only when it is the form's one real ask.
+          // The server's rule (#1664): an older-or-younger answer counts only when it is the form's one real ask. One
+          // difference: the server lets a keep-apart outrank it too. Here it still counts, because leaving it out
+          // would point at a keep-apart the page doesn't print.
           const namedAFriend = theirs.some((r) => !isAgePreference(r) && r.status === 'resolved')
           const uncounted = theirs.filter(
             (r) =>
               isAgePreference(r) && (r.source_field === SourceField.SOCIALIZE_WITH || namedAFriend)
           )
-          const counted = theirs.filter((r) => r.status === 'resolved' && !uncounted.includes(r))
+          const counted = theirs.filter(
+            (r) => r.status === 'resolved' && met.has(r.id) && !uncounted.includes(r)
+          )
           return { camper, theirs, uncounted, counted }
         })
       const asked = people.filter((p) => p.counted.length > 0)

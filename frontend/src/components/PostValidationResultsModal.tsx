@@ -1371,15 +1371,7 @@ export function PostCheckContents({
               year={year}
               plannerName={plannerName}
               statistics={statistics}
-              impossibilityReport={
-                impossibilityReport ?? {
-                  total_impossible: 0,
-                  affected_campers: 0,
-                  by_reason: {},
-                  flat: [],
-                  mp_campers_entirely_impossible: [],
-                }
-              }
+              impossibilityReport={impossibilityReport}
               issues={results.issues}
               checkedAt={results.validated_at}
               {...(getLogoPath('large') ? { logoUrl: getLogoPath('large')! } : {})}

@@ -163,6 +163,26 @@ describe('leaveOutKeepAparts', () => {
     ])
   })
 
+  it("does not keep a family's hidden keep-apart because a staff request failed for the same reason", () => {
+    const flat = report([
+      item(1, 'not_bunk_with', 'malformed', 'a'),
+      { ...item(1, 'bunk_with', 'malformed', 'b'), bucket: 'staff' },
+    ])
+    const out = leaveOutKeepAparts(
+      {
+        ...STATS,
+        mp_campers_entirely_impossible: [
+          { ...camper(1, ['malformed']), honored_in_plan: false, fully_honored: false },
+        ],
+      },
+      flat
+    )
+    expect(out.statistics.mp_campers_entirely_impossible).toEqual([])
+    expect(buildFamilyRows(out.statistics, out.impossibilityReport).map((r) => r.cohort)).toEqual([
+      'impossible_request',
+    ])
+  })
+
   it("leaves out the family's own words, which can hold a keep-apart", () => {
     const { statistics } = leaveOutKeepAparts(
       {

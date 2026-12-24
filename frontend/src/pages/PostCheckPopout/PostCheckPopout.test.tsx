@@ -205,6 +205,13 @@ describe('PostCheckPopout', () => {
     })
   })
 
+  it('never tells the PDF there are no impossible requests when they could not be read', async () => {
+    vi.mocked(solverService.preValidateRequests).mockRejectedValueOnce(new Error('down'))
+    renderRoute('/session/2/post-check')
+    await screen.findByText(/Pre-check unavailable/)
+    expect(pdfProps.mock.lastCall?.[0]).toMatchObject({ impossibilityReport: undefined })
+  })
+
   it('shows "Session not found" when the session list loads but has no match', async () => {
     // Empty session list → segment "2" can't resolve. With the stable mock this
     // override actually drives the component's fetch (proving the empty-list

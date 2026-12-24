@@ -22,11 +22,13 @@ vi.mock('@react-pdf/renderer', () => ({
 vi.mock('./BunkPlanReport', () => ({ BunkPlanReport: () => null }))
 
 const ROSTERS = { plan: 'Plan A', asOf: 'May 18 14:20', cabins: [] }
-const { fetchCabinRosters, fetchWithAuth } = vi.hoisted(() => ({
+const { fetchCabinRosters, fetchWithAuth, preValidateRequests } = vi.hoisted(() => ({
   fetchCabinRosters: vi.fn(),
+  preValidateRequests: vi.fn(),
   fetchWithAuth: vi.fn(),
 }))
 vi.mock('./cabinRosters', () => ({ fetchCabinRosters }))
+vi.mock('../../services/solver', () => ({ solverService: { preValidateRequests } }))
 vi.mock('../../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth }) }))
 
 const baseStats: ValidationStatistics = {
@@ -132,6 +134,30 @@ describe('LazyPdfExportButton', () => {
     )
     expect(pdfMock).not.toHaveBeenCalled()
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled()
+  })
+
+  // The impossible requests say which of a family's requests were keep-aparts. Without them one could print.
+  it('reads the impossible requests itself when Check Bunking does not have them yet', async () => {
+    const report = { ...baseImpossibility, total_impossible: 1 }
+    preValidateRequests.mockResolvedValue({ impossibility_report: report })
+    render(<LazyPdfExportButton {...baseProps} impossibilityReport={undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /export pdf/i }))
+
+    await waitFor(() => expect(pdfMock).toHaveBeenCalled())
+    expect(preValidateRequests).toHaveBeenCalledWith(1000002, 2026, fetchWithAuth)
+    const element = pdfMock.mock.calls[0]?.[0] as { props: { impossibilityReport?: unknown } }
+    expect(element.props.impossibilityReport).toBe(report)
+  })
+
+  it('makes no PDF when the impossible requests cannot be read, and says so', async () => {
+    preValidateRequests.mockRejectedValue(new Error('down'))
+    render(<LazyPdfExportButton {...baseProps} impossibilityReport={undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /export pdf/i }))
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith('PDF export failed. Please try again.')
+    )
+    expect(pdfMock).not.toHaveBeenCalled()
   })
 
   // #2 — logoUrl must reach BunkPlanReport so the cover-page <Image src={logoUrl}>

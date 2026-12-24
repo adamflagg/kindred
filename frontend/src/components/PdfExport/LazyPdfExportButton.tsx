@@ -9,6 +9,7 @@
  */
 import { useState } from 'react'
 import toast from '../../kit/toast'
+import { solverService } from '../../services/solver'
 import type { ImpossibilityReport, ValidationStatistics } from '../../services/solver'
 import type { PostCheckIssue } from '../issueClassifier'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -23,7 +24,8 @@ interface LazyPdfExportButtonProps {
   year: number
   plannerName: string
   statistics: ValidationStatistics
-  impossibilityReport: ImpossibilityReport
+  /** Absent until Check Bunking has it, or when it could not be read: the export then reads it itself. */
+  impossibilityReport: ImpossibilityReport | undefined
   issues?: PostCheckIssue[]
   /** When Check Bunking ran. */
   checkedAt?: string
@@ -59,13 +61,20 @@ export function LazyPdfExportButton({
     let url: string | null = null
     let a: HTMLAnchorElement | null = null
     try {
-      const [{ pdf }, { BunkPlanReport }, rosters] = await Promise.all([
+      const [{ pdf }, { BunkPlanReport }, rosters, impossibilityReport] = await Promise.all([
         import('@react-pdf/renderer'),
         import('./BunkPlanReport'),
         fetchCabinRosters({ sessionCmId, year: report.year, scenarioId, fetchWithAuth }),
+        // Never an empty report in its place: it is what tells a family's keep-aparts from their other requests.
+        report.impossibilityReport ??
+          solverService
+            .preValidateRequests(sessionCmId, report.year, fetchWithAuth)
+            .then((r) => r.impossibility_report),
       ])
       const filename = `bunk-plan-${sanitizeForFilename(report.sessionName)}-${report.year}.pdf`
-      const blob = await pdf(<BunkPlanReport {...report} rosters={rosters} />).toBlob()
+      const blob = await pdf(
+        <BunkPlanReport {...report} impossibilityReport={impossibilityReport} rosters={rosters} />
+      ).toBlob()
       url = URL.createObjectURL(blob)
       a = document.createElement('a')
       a.href = url

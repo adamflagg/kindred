@@ -30,10 +30,13 @@ export function leaveOutKeepAparts(
     return kept
   }
 
-  // A camper in this list carries reasons but not the requests behind them; the report's items have both.
+  // A camper in this list carries the reasons for the family's own requests but not the requests; the report's items
+  // have both, staff's too.
   const keepCampers = <T extends EntirelyImpossibleMpCamper>(campers: T[]): T[] => {
     const reworded = campers.map((camper) => {
-      const theirs = impossibilityReport.flat.filter((i) => i.requester.cm_id === camper.cm_id)
+      const theirs = impossibilityReport.flat.filter(
+        (i) => i.requester.cm_id === camper.cm_id && i.bucket === 'material_parent'
+      )
       const hidden = new Set(theirs.filter(isKeepApart).map((i) => i.reason_code))
       const shown = new Set(theirs.filter((i) => !isKeepApart(i)).map((i) => i.reason_code))
       const reason_codes = camper.reason_codes.filter(
