@@ -24,7 +24,7 @@ from api.schemas.financial_aid_surfaces import (
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import DecisionsStore, FinancialAidDecisionsService, PricingRules
-from api.services.financial_aid_grants_register import RegisterRow
+from api.services.financial_aid_grants_register import HOUSEHOLD_PROGRAM_FAMILIES, RegisterRow
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_household_page import HouseholdLabeler
 from api.services.financial_aid_intake_types import RequestRecord
@@ -95,17 +95,46 @@ def _live_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
     return [r for r in register if r.counts and not r.is_reversed and r.recorded_at is not None]
 
 
+def _may_post_a_commitment(live: Iterable[RegisterRow], unplaced: Iterable[RegisterRow]) -> set[int]:
+    """The household lines (transaction ids) that may be the posting of a commitment still counting: each commitment
+    holds back one, its best by the rule Needs attention suggests it with (financial_aid_grants_register
+    ._suggested_commitments). Once staff place the line it takes the commitment's place, so the two are one grant."""
+    lines = list(unplaced)
+    taken: set[int] = set()
+    promised = (c for c in live if c.kind == "commitment" and c.program_family not in HOUSEHOLD_PROGRAM_FAMILIES)
+    for c in sorted(promised, key=lambda c: (c.recorded_on, c.commitment_id)):
+        same = [
+            r
+            for r in lines
+            if r.transaction_cm_id not in taken
+            and r.grantor_key == c.grantor_key
+            and r.household_cm_id == c.household_cm_id
+            and r.recorded_on >= c.recorded_on
+        ]
+        if same:
+            best = min(same, key=lambda r: (r.amount != c.amount, r.recorded_on, r.transaction_cm_id))
+            taken.add(best.transaction_cm_id)
+    return taken
+
+
 def _development_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
     """Development's grants: the live ones above, plus every live outside line CampMinder posted that sits on no camper
     (`counts` False: a grant to the whole household). It pays for no request yet, but it is money given, and Awards
-    beside it counts it. A line nobody has decided who pays is not outside, so it is not one."""
-    return [
+    beside it counts it. A line nobody has decided who pays is not outside, so it is not one; a line that may be the
+    posting of a commitment counted here is left out, so one grant never counts twice."""
+    rows = list(register)
+    live = _live_grants(rows)
+    unplaced = [
         r
-        for r in register
-        if (r.counts or (r.kind == "ledger" and r.side == "outside"))
+        for r in rows
+        if r.kind == "ledger"
+        and r.side == "outside"
+        and not r.counts
         and not r.is_reversed
         and r.recorded_at is not None
     ]
+    waits = _may_post_a_commitment(live, unplaced)
+    return live + [r for r in unplaced if r.transaction_cm_id not in waits]
 
 
 # A tick -> the undos that take it back. As the fold reads it (rounds._latest_undo): an `unpost` of the round also

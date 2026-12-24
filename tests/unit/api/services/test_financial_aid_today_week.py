@@ -923,6 +923,76 @@ async def test_an_open_commitment_still_counts_in_outside_grants_in() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_household_line_that_may_post_an_open_commitment_is_counted_once() -> None:
+    """A fund promised one camper $800, then CampMinder posted that fund's $800 to the household. Until staff place the
+    line the commitment still counts, so the line waits: one grant, never both. A second line is a grant of its own."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    promised = replace(
+        grant_row("reqjohnson00001", "800", transaction_cm_id=0),
+        kind="commitment",
+        commitment_id="grant0000000001",
+        recorded_on="2031-04-14",
+        recorded_at=_at(4, 14),
+    )
+    posting = _household_grant("800", _at(4, 15), recorded_on="2031-04-15")
+    second = _household_grant("300", _at(4, 15), recorded_on="2031-04-15", transaction_cm_id=9002)
+
+    async def read(*rows: Any) -> Any:
+        return await _service(store, _Grants(list(rows))).read(2031, casework=False, finance=False, development=True)
+
+    week = await read(posting, promised)
+    assert _outside_in(week) == (800, 0)
+    assert len([f for f in week.feed if f.kind == "grant"]) == 1
+    assert _outside_in(await read(second, posting, promised)) == (1100, 0)
+
+
+@pytest.mark.parametrize(
+    ("line", "commitment"),
+    [
+        ({"household_cm_id": 1000002}, {}),  # another family's line
+        ({"grantor_key": "other_fund"}, {}),  # another fund's
+        ({"recorded_on": "2031-04-13"}, {}),  # posted before the promise: a different grant
+        ({}, {"program_family": "family_camp"}),  # a household program's promise is met by its own program's line
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_household_line_that_cannot_post_the_commitment_counts_beside_it(
+    line: dict[str, Any], commitment: dict[str, Any]
+) -> None:
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    promised = replace(
+        grant_row("reqjohnson00001", "900", transaction_cm_id=0),
+        **{"kind": "commitment", "recorded_on": "2031-04-14", "recorded_at": _at(4, 14), **commitment},
+    )
+    posting = _household_grant("800", _at(4, 15), **{"recorded_on": "2031-04-15", **line})
+    week = await _service(store, _Grants([posting, promised])).read(
+        2031, casework=False, finance=False, development=True
+    )
+    assert _outside_in(week) == (1700, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_household_line_counts_when_the_promise_no_longer_does() -> None:
+    """The promised camper cancelled, so the commitment counts nowhere and holds no line back."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    promised = replace(
+        grant_row("reqjohnson00001", "800", transaction_cm_id=0),
+        kind="commitment",
+        recorded_on="2031-04-14",
+        recorded_at=_at(4, 14),
+        counts=False,
+    )
+    posting = _household_grant("800", _at(4, 15), recorded_on="2031-04-15")
+    week = await _service(store, _Grants([posting, promised])).read(
+        2031, casework=False, finance=False, development=True
+    )
+    assert _outside_in(week) == (800, 0)
+
+
+@pytest.mark.asyncio
 async def test_a_household_grant_stays_out_of_the_registrars_feed_and_grants_entered() -> None:
     """The registrar's Grants entered counts grants on a camper, and the family feed lists the same ones."""
     store = _Store()
