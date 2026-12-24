@@ -112,8 +112,8 @@ export function Joined({ items, mark }: { items: readonly ReactNode[]; mark: str
 }
 
 /** No Max typed: said in words, in no colour, never as open space (#2942). */
-export const NoMax = ({ missing }: { missing?: readonly string[] | null | undefined }) => (
-  <span className="text-muted-foreground text-xs font-normal">{maxGap(missing)}</span>
+export const NoMax = () => (
+  <span className="text-muted-foreground text-xs font-normal">{maxGap(null)}</span>
 )
 
 /** A note's lead term. */

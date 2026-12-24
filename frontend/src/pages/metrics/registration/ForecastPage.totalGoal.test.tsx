@@ -303,7 +303,11 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
     show([S1, { ...S2, max: null, max_missing: ['Session 2a'] }])
     const one = await cellsOf('Session 1')
     expect([one('Max'), one('Places left')]).toEqual(['Max not set', '---'])
-    expect((await cellsOf('Session 2'))('Max')).toBe('Max not set for Session 2a')
+    expect((await cellsOf('Session 2'))('Max')).toBe('Max not set')
+    // Said under the table, as a missing goal is: in the cell it pushed the last column off a 1440px screen
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
+      "Session 2's Max is not set until Session 2a has one too."
+    )
   })
 
   it("the total's Max counts only the sessions that have one, and names the rest", async () => {

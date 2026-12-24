@@ -484,7 +484,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     : comparison
   const fill =
     i.fill === 'max'
-      ? 'Fill: Max is the most campers we would enroll in a session, set in Manage › Registration, with its all-gender cabins\' added, as on Overview, Availability and Forecast. It answers "could we take more?", and counts enrolled campers only. It is not the beds in the cabin plan. A session is "full" at its Max and shows the places left once Availability calls it limited; with none set it reads "Max not set", which does not mean there is room.'
+      ? 'Fill: Max is the most campers we would enroll in a session, set in Manage › Registration, with its all-gender cabins\' added, as on Overview, Availability and Forecast. It answers "could we take more?", and counts enrolled campers only. It is not the beds in the cabin plan. A session is "full" at its Max and shows the places left once Availability calls it limited; with none set it reads "Max not set", which does not mean there is room, and the total compares only the sessions that have one.'
       : `Fill: Goal is the participant goal set for each session in the budget config, with its all-gender cabins' goals, as on Forecast. It answers "is registration on plan?". Goals are usually set in October; until each of them has one, the session reads "goal not set yet".`
   const all: Array<[TodayNoteKey, string, boolean]> = [
     [

@@ -179,9 +179,7 @@ export function SessionRow({
         )}
       </td>
       <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
-      <td className={LOOK.tdNum}>
-        {row.max == null ? <NoMax missing={row.max_missing} /> : formatCount(row.max)}
-      </td>
+      <td className={LOOK.tdNum}>{row.max == null ? <NoMax /> : formatCount(row.max)}</td>
       <td className={strong}>{formatCount(row.enrolled)}</td>
       <td className={LOOK.tdNum}>
         <Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />

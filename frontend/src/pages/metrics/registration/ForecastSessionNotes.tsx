@@ -171,8 +171,12 @@ const leftOut = (rows: readonly SessionForecast[]) =>
     </>
   ))
 
-function goalNote(session: string, missing: readonly string[]): string {
-  const blank = `${short(session)}'s goal is blank until`
+function gapNote(
+  figure: 'goal is blank' | 'Max is not set',
+  session: string,
+  missing: readonly string[]
+): string {
+  const blank = `${short(session)}'s ${figure} until`
   const cabins = missing.filter((name) => name !== session)
   if (cabins.length === missing.length)
     return `${blank} ${cabins.map(short).join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
@@ -263,7 +267,17 @@ export function ForecastSessionNotes({
         ? [
             {
               key: `goal-${String(r.session_cm_id)}`,
-              text: goalNote(r.session_name, r.goal_missing),
+              text: gapNote('goal is blank', r.session_name, r.goal_missing),
+            },
+          ]
+        : []
+    ),
+    ...rows.flatMap((r) =>
+      r.max_missing?.length
+        ? [
+            {
+              key: `max-${String(r.session_cm_id)}`,
+              text: gapNote('Max is not set', r.session_name, r.max_missing),
             },
           ]
         : []
