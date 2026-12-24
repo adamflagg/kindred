@@ -95,10 +95,10 @@ export const queryKeys = {
   // `bunk_assignments` through this, and a sync-completion handler knows no
   // person. See `invalidateBunkingQueries`.
   enrolledCampersPrefix: () => ['enrolled-campers'] as const,
-  // Enrolled attendee cm_ids for a whole session — used to exclude staff from
+  // Enrolled attendee cm_ids for a session and its all-gender part — used to exclude staff from
   // scenario-comparison counts (staff hold assignments but no attendee row, #1791).
-  enrolledAttendeeCmIds: (sessionCmId: number, year: number) =>
-    ['enrolled-attendee-cmids', sessionCmId, year] as const,
+  enrolledAttendeeCmIds: (sessionCmIds: readonly number[], year: number) =>
+    ['enrolled-attendee-cmids', sessionCmIds, year] as const,
 
   // Historical data (Tier 1 - sync data)
   historicalBunking: (personCmId: number, year: number) =>

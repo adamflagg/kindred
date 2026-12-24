@@ -38,7 +38,6 @@ import type {
   PersonsResponse,
   BunksResponse,
   BunkPlansResponse,
-  CampSessionsResponse,
   LockedGroupsResponse,
   LockedGroupMembersResponse,
   AttendeesResponse,
@@ -52,6 +51,9 @@ import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
 import { useSessionForSeason } from '../hooks/useSessionForSeason'
+import { boardYearSessionsQuery, childPlanCountsQuery } from '../hooks/session/boardYearSessions'
+import { getAgSessions } from '../hooks/session/useSessionHierarchy'
+import { isMainOrEmbedded } from '../utils/sessionTypePredicates'
 import { SessionMissing } from '../components/SessionMissing'
 import {
   compareCamperByName,
@@ -65,7 +67,6 @@ import type { ValidationStatistics } from '../services/solver'
 export type { ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
 import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
-import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import {
   buildChangeRows,
@@ -323,35 +324,14 @@ export default function ScenarioComparisonPage() {
     setRightScenarioId('')
   }
 
-  // Fetch all sessions for the current year to resolve the URL segment
+  // The board's own read of the year's sessions: the address resolves among the main and embedded ones, and the
+  // all-gender ones are what the campers below are also read from.
   const {
-    data: allSessions,
+    data: yearSessions,
     error: sessionsError,
     refetch: refetchSessions,
-  } = useQuery({
-    queryKey: queryKeys.sessions(currentYear),
-    queryFn: async () => {
-      const result = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
-        filter: `year = ${currentYear} && (session_type = "main" || session_type = "embedded")`,
-        sort: 'name',
-      })
-      // Convert to Session type
-      return result.map((s) => ({
-        id: s.id,
-        cm_id: s.cm_id,
-        name: s.name,
-        session_type: s.session_type,
-        start_date: s.start_date,
-        end_date: s.end_date,
-        year: s.year,
-        parent_id: s.parent_id,
-        // Carried so a reader sharing this cache key (Process Requests' picker) can hide a retired session.
-        retired_at: s.retired_at,
-      })) as Session[]
-    },
-    ...syncDataOptions,
-    enabled: !!user,
-  })
+  } = useQuery({ ...boardYearSessionsQuery(currentYear), enabled: !!user })
+  const allSessions = useMemo(() => yearSessions?.filter(isMainOrEmbedded), [yearSessions])
 
   // Resolve session from URL segment: this season's own, else through the session lineage
   const {
@@ -375,6 +355,25 @@ export default function ScenarioComparisonPage() {
   // Get session CM ID for queries
   const sessionCmId = session?.cm_id ?? 0
 
+  // The session and its all-gender part, found as the board finds it: every camper below is of one of these. The
+  // reads wait for it. When the planned cabins cannot be read, the all-gender sessions stay in, as on the board.
+  const { data: childPlanCounts, isPending: isScopePending } = useQuery({
+    ...childPlanCountsQuery(currentYear, session, yearSessions ?? []),
+    enabled: !!session,
+  })
+  const coveredCmIds =
+    session && !isScopePending
+      ? [
+          session,
+          ...getAgSessions(
+            session,
+            yearSessions ?? [],
+            childPlanCounts ?? {},
+            childPlanCounts !== undefined
+          ),
+        ].map((s) => s.cm_id)
+      : []
+
   // Fetch saved scenarios for this session
   const { data: scenarios = [] } = useQuery({
     queryKey: queryKeys.savedScenarios(sessionCmId, currentYear),
@@ -393,28 +392,32 @@ export default function ScenarioComparisonPage() {
   // `dataUpdatedAt` below is 0 until a read has succeeded, and stays set when only a later refresh fails.
   // Fetch production assignments (bunk_assignments)
   const { data: productionAssignments = [], dataUpdatedAt: productionReadAt } = useQuery({
-    queryKey: ['production-assignments', sessionCmId, currentYear],
+    queryKey: ['production-assignments', coveredCmIds, currentYear],
     queryFn: async () => {
-      const result = await pb.collection('bunk_assignments').getFullList<
-        BunkAssignmentsResponse<{
-          person: PersonsResponse
-          bunk: BunksResponse
-          bunk_plan: BunkPlansResponse
-        }>
-      >({
-        filter: pb.filter('session.cm_id = {:sessionCmId} && year = {:year}', {
-          sessionCmId,
-          year: currentYear,
-        }),
-        expand: 'person,bunk,bunk_plan',
-      })
-      return result
+      const results = await Promise.all(
+        coveredCmIds.map((cmId) =>
+          pb.collection('bunk_assignments').getFullList<
+            BunkAssignmentsResponse<{
+              person: PersonsResponse
+              bunk: BunksResponse
+              bunk_plan: BunkPlansResponse
+            }>
+          >({
+            filter: pb.filter('session.cm_id = {:sessionCmId} && year = {:year}', {
+              sessionCmId: cmId,
+              year: currentYear,
+            }),
+            expand: 'person,bunk,bunk_plan',
+          })
+        )
+      )
+      return results.flat()
     },
     ...syncDataOptions,
-    enabled: !!user && sessionCmId > 0,
+    enabled: !!user && coveredCmIds.length > 0,
   })
 
-  // Enrolled attendee cm_ids for this session. Staff hold bunk_assignments but
+  // Enrolled attendee cm_ids for this session and its all-gender part. Staff hold bunk_assignments but
   // aren't enrolled attendees, so comparison metrics built from raw assignments
   // over-count them (#1791). This set is intersected against BOTH production and
   // draft assignments (see excludeStaffAssignments) — "copy from production"
@@ -425,15 +428,19 @@ export default function ScenarioComparisonPage() {
     // Never read: when only a later refresh fails, the earlier list still drops staff.
     isLoadingError: isEnrolledError,
   } = useQuery({
-    queryKey: queryKeys.enrolledAttendeeCmIds(sessionCmId, currentYear),
+    queryKey: queryKeys.enrolledAttendeeCmIds(coveredCmIds, currentYear),
     queryFn: async () => {
-      const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
-        filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId, year: currentYear }),
-      })
-      return new Set(attendees.map((a) => a.person_id))
+      const attendees = await Promise.all(
+        coveredCmIds.map((cmId) =>
+          pb.collection<AttendeesResponse>('attendees').getFullList({
+            filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId: cmId, year: currentYear }),
+          })
+        )
+      )
+      return new Set(attendees.flat().map((a) => a.person_id))
     },
     ...syncDataOptions,
-    enabled: !!user && sessionCmId > 0,
+    enabled: !!user && coveredCmIds.length > 0,
   })
 
   // Fetch draft assignments for selected scenario
