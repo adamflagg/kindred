@@ -28,7 +28,12 @@ OUTPUT_PATH = Path(__file__).parent.parent.parent / "bunking" / "geo_normalizer"
 # One entry per synagogue: two entries for one place show it to staff as two rows.
 CONGREGATIONS: dict[str, dict[str, Any]] = {
     # ========== SAN FRANCISCO ==========
-    "Congregation Beth Sholom": {"coords": [37.7830, -122.4681], "city": "San Francisco", "state": "CA"},
+    "Congregation Beth Sholom": {
+        "coords": [37.7830, -122.4681],
+        "city": "San Francisco",
+        "state": "CA",
+        "aliases": ["Beth Shalom San Francisco"],
+    },
     "Congregation Emanu-El": {
         "coords": [37.7862, -122.4410],
         "city": "San Francisco",
@@ -42,17 +47,22 @@ CONGREGATIONS: dict[str, dict[str, Any]] = {
         "coords": [37.7470, -122.4530],
         "city": "San Francisco",
         "state": "CA",
-        "aliases": ["Or Shalom", "Or Shalom Community"],
+        "aliases": ["Or Shalom", "Or Shalom Community", "Or Sholom"],
     },
     "Congregation Am Tikvah": {"coords": [37.7131, -122.4745], "city": "San Francisco", "state": "CA"},
     "The Kitchen": {"coords": [37.7749, -122.4194], "city": "San Francisco", "state": "CA"},
     # ========== MARIN COUNTY ==========
-    "Congregation Kol Shofar": {"coords": [37.9249, -122.5339], "city": "Tiburon", "state": "CA"},
+    "Congregation Kol Shofar": {
+        "coords": [37.9249, -122.5339],
+        "city": "Tiburon",
+        "state": "CA",
+        "aliases": ["Kol Shofar Marin"],
+    },
     "Congregation Rodef Sholom": {
         "coords": [37.9735, -122.5311],
         "city": "San Rafael",
         "state": "CA",
-        "aliases": ["Rodef Shalom", "Rodef"],
+        "aliases": ["Rodef Shalom", "Rodef", "Rodef Sholom Marin", "Rodef Shalom Marin"],
     },
     "Marin Jewish Community Center": {"coords": [37.9400, -122.5200], "city": "San Rafael", "state": "CA"},
     "Temple Isaiah": {"coords": [37.8888, -122.1364], "city": "Lafayette", "state": "CA"},
@@ -93,13 +103,23 @@ CONGREGATIONS: dict[str, dict[str, Any]] = {
     "Congregation Beth El": {"coords": [37.8716, -122.2727], "city": "Berkeley", "state": "CA"},
     "Congregation Beth Israel": {"coords": [37.8716, -122.2727], "city": "Berkeley", "state": "CA"},
     "Congregation B'nai Israel": {"coords": [37.9101, -122.0652], "city": "Walnut Creek", "state": "CA"},
-    "Congregation B'nai Shalom": {"coords": [37.9101, -122.0652], "city": "Walnut Creek", "state": "CA"},
-    "Congregation B'nai Tikvah": {"coords": [37.9101, -122.0652], "city": "Walnut Creek", "state": "CA"},
+    "Congregation B'nai Shalom": {
+        "coords": [37.9101, -122.0652],
+        "city": "Walnut Creek",
+        "state": "CA",
+        "aliases": ["B'nai Sholom"],
+    },
+    "Congregation B'nai Tikvah": {
+        "coords": [37.9101, -122.0652],
+        "city": "Walnut Creek",
+        "state": "CA",
+        "aliases": ["Bnei Tikvah"],
+    },
     "Congregation Netivot Shalom": {
         "coords": [37.8716, -122.2727],
         "city": "Berkeley",
         "state": "CA",
-        "aliases": ["Netivot"],
+        "aliases": ["Netivot", "Netivot Sholom"],
     },
     "Kehilla Community Synagogue": {
         "coords": [37.8202, -122.2438],
@@ -132,7 +152,12 @@ CONGREGATIONS: dict[str, dict[str, Any]] = {
         "aliases": ["Beth El Santa Cruz"],
     },
     # ========== NAPA / SONOMA ==========
-    "Congregation Ner Shalom": {"coords": [38.3278, -122.7064], "city": "Cotati", "state": "CA"},
+    "Congregation Ner Shalom": {
+        "coords": [38.3278, -122.7064],
+        "city": "Cotati",
+        "state": "CA",
+        "aliases": ["Ner Sholom"],
+    },
     "Congregation Beth Ami": {"coords": [38.4404, -122.7141], "city": "Santa Rosa", "state": "CA"},
     "Congregation Shomrei Torah": {"coords": [38.4404, -122.7141], "city": "Santa Rosa", "state": "CA"},
     # ========== SACRAMENTO ==========
@@ -141,7 +166,12 @@ CONGREGATIONS: dict[str, dict[str, Any]] = {
     # ========== LOS ANGELES AREA ==========
     "Congregation Beth Am Los Angeles": {"coords": [34.0522, -118.2437], "city": "Los Angeles", "state": "CA"},
     "IKAR": {"coords": [34.0522, -118.2437], "city": "Los Angeles", "state": "CA"},
-    "Kehillat Israel": {"coords": [34.0489, -118.5345], "city": "Pacific Palisades", "state": "CA"},
+    "Kehillat Israel": {
+        "coords": [34.0489, -118.5345],
+        "city": "Pacific Palisades",
+        "state": "CA",
+        "aliases": ["Kehillat Israel Los Angeles"],
+    },
     "Stephen Wise Temple": {
         "coords": [34.0903, -118.4643],
         "city": "Los Angeles",

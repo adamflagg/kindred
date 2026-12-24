@@ -38,6 +38,9 @@ def is_same_word(a: str, b: str, real_words: Collection[str] = ()) -> bool:
         return True
     if min(len(a), len(b)) < MIN_FUZZY_WORD_LENGTH or (a in real_words and b in real_words):
         return False
+    # Two letters more is another name ("chapin"/"champion"), unless they are an ending ("homeschooled").
+    if abs(len(a) - len(b)) > 1 and not (a.startswith(b) or b.startswith(a)):
+        return False
     # Swapped letters ("Isreal") cost the ratio twice, so they are allowed separately.
     return fuzz.ratio(a, b) >= WORD_THRESHOLD or (a[0] == b[0] and sorted(a) == sorted(b))
 
@@ -75,6 +78,10 @@ def split_school(name: str) -> tuple[list[str], set[str]]:
     levels: set[str] = set()
     words = split_words(name)
     for i, word in enumerate(words):
+        if word in {"junior", "senior"} and words[i + 1 : i + 2] == ["school"]:
+            # "Mayfield Junior School" and "Mayfield Senior School" are two schools.
+            rest.append(word)
+            continue
         if word in {"jr", "junior", "sr", "senior"}:
             # The "Jr." in a person's name says nothing about the level.
             if word in {"jr", "junior"} and words[i + 1 : i + 2] == ["high"]:
@@ -93,13 +100,15 @@ def split_school(name: str) -> tuple[list[str], set[str]]:
     return rest, levels
 
 
+def is_other_level(a: str, b: str) -> bool:
+    """One is, say, a middle school and the other a high school. A name without a level conflicts with nothing."""
+    a_levels, b_levels = split_school(a)[1], split_school(b)[1]
+    return bool(a_levels and b_levels and not a_levels & b_levels)
+
+
 def is_same_school(a: str, b: str, real_words: Collection[str] = ()) -> bool:
-    """Same identifying words, and no conflict of level (a name without one conflicts with nothing)."""
-    a_words, a_levels = split_school(a)
-    b_words, b_levels = split_school(b)
-    if a_levels and b_levels and not a_levels & b_levels:
-        return False
-    return is_same_name(a_words, b_words, real_words)
+    """Same identifying words, and no conflict of level."""
+    return not is_other_level(a, b) and is_same_name(split_school(a)[0], split_school(b)[0], real_words)
 
 
 def school_key(name: str) -> str:
@@ -113,7 +122,8 @@ def school_key(name: str) -> str:
 _CONGREGATION_COMMON_WORDS = re.compile(
     r"congregation|temple|synagogue|shul|the|of|in|at|a|an|and|with|to|from|for|on|by|near|area"
     r"|im?|we|our|my|is|are|was|were|members?|belong|attend(?:s|ed|ing|ance)?|works?"
-    r"|affiliat(?:ed|ion)|services?|sometimes|occasionally|currently|formerly|previously|part|joining|(?:pre)?school|ca|calif|california|usa"
+    r"|affiliat(?:ed|ion)|services?|sometimes|occasionally|currently|formerly|previously|part|joining|(?:pre)?school|religious|ca|calif|california|usa"
+    r"|\d{5}"  # a ZIP code
 )
 
 

@@ -202,6 +202,10 @@ class TestDifferentCongregationsStayDifferent:
             ("Temple Isaiah, CA (Los Angeles)", "Temple Isaiah Los Angeles"),
             ("Temple Emanuel, Denver, CO", "Temple Emanuel, Denver, CO"),
             ("Congregation Beth Israel, Portland, OR", "Congregation Beth Israel, Portland, OR"),
+            ("Temple Emanu-El, New York City", "Temple Emanu-El, New York City"),
+            ("Temple Israel, St. Louis", "Temple Israel, St. Louis"),
+            ("Temple Isaiah, Mass.", "Temple Isaiah, Mass."),
+            ("Temple Israel, MA 02115", "Temple Israel, MA 02115"),
             # Another word in the name makes it another synagogue.
             ("Kehillat Israel", "Kehillat Israel"),
             ("Temple Israel of Hollywood", "Temple Israel of Hollywood"),
@@ -275,6 +279,21 @@ class TestSameCongregationStaysOne:
             ("Previously part of Temple Sinai", "Temple Sinai"),
             ("I work at Temple Beth Abraham", "Temple Beth Abraham"),
             ("Temple Sinai Preschool", "Temple Sinai"),
+            ("Temple Sinai Religious School", "Temple Sinai"),
+            # A ZIP code is not part of the name.
+            ("Temple Sinai Oakland 94611", "Temple Sinai"),
+            ("Temple Sinai, Oakland, CA 94611", "Temple Sinai"),
+            # The other usual spelling of a listed name.
+            ("Beth Shalom in SF", "Congregation Beth Sholom"),
+            ("Netivot Sholom", "Congregation Netivot Shalom"),
+            ("Or Sholom", "Or Shalom Jewish Community"),
+            ("Ner Sholom", "Congregation Ner Shalom"),
+            ("Bnai Sholom", "Congregation B'nai Shalom"),
+            ("Congregation Bnei Tikvah", "Congregation B'nai Tikvah"),
+            # The county or city families know the town by.
+            ("Congregation Kol Shofar in Marin", "Congregation Kol Shofar"),
+            ("Rodef Shalom Marin", "Congregation Rodef Sholom"),
+            ("Kehillat Israel, Los Angeles", "Kehillat Israel"),
         ],
     )
     def test_a_spelling_of_a_listed_name_finds_it(self, answer: str, stored: str) -> None:

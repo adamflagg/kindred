@@ -389,6 +389,12 @@ class TestDifferentSchoolsStayDifferent:
             ("los quillos high", "Los Quintos High School"),
             ("quillfeather elementary", "Quillfeather Preparatory"),
             ("quillfeather elementary", "Quillfeather Intermediate"),
+            # Two letters more is another name, not a typo.
+            ("champion school", "Chapin"),
+            ("leland high", "Loveland High School"),
+            ("berkeley high", "Berkey High School"),
+            ("quillfeather senior school", "Quillfeather"),
+            ("quillfeather senior school", "Quillfeather Junior School"),
         ],
     )
     def test_a_shared_word_is_not_enough(self, monkeypatch: pytest.MonkeyPatch, listed: str, answer: str) -> None:
@@ -417,6 +423,12 @@ class TestDifferentSchoolsStayDifferent:
 
         assert len(set(stored.values())) == 2
 
+    def test_a_name_without_a_level_does_not_join_two_levels(self) -> None:
+        name = "Alexander Quillfeatherstone Academy"
+        stored = _bulk(name, f"{name} High School", f"{name} Middle School")
+
+        assert stored[f"{name} High School"] != stored[f"{name} Middle School"]
+
 
 class TestSchoolTyposStillMatch:
     @pytest.mark.parametrize(
@@ -427,6 +439,7 @@ class TestSchoolTyposStillMatch:
             ("Head-Royce", "Head Royce School"),
             ("Riverside Elem", "Riverside Elementary"),
             ("Kensignton Elementary", "Kensington Elementary"),
+            ("Martin Luther King Jr Middle School", "Martin Luther King Jr. Middle"),
         ],
     )
     def test_a_typo_finds_the_listed_school(self, answer: str, stored: str) -> None:
@@ -436,6 +449,9 @@ class TestSchoolTyposStillMatch:
         stored = _bulk("Quillfeather Academy", "Quilfeather Academy", "Quillfeather Academy School")
 
         assert len(set(stored.values())) == 1
+
+    def test_a_longer_ending_is_the_same_word(self) -> None:
+        assert len(set(_bulk("Homeschool", "Homeschooled").values())) == 1
 
     def test_an_unlisted_school_is_labelled_with_its_plainest_spelling(self) -> None:
         """Each season is normalized on its own, so the label must not hang on which odd forms a season has."""
