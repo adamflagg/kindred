@@ -730,8 +730,16 @@ describe('LodgingMap', () => {
     expect(face?.style.color).toBe(face?.style.borderColor)
   })
 
+  it('keeps the ? white on an occupied room, where the area colour fills the pin', () => {
+    render(<LodgingMap parties={[PLACED]} units={[unit({ sleeps: null })]} year={2026} />)
+    const face = screen.getByTestId('map-mark').querySelector('span')
+    expect(unknownGlyph()).toBeInTheDocument()
+    expect(face?.style.backgroundColor).toBe(face?.style.borderColor)
+    expect(face?.style.color).toBe('white')
+  })
+
   it('draws the ? as a shape filling the face, so no font can push it off centre', () => {
-    // A letter sits where its font's metrics put it, about a pixel low in a
+    // A letter sits where its font's metrics put it, nearly 2px low in a
     // 12px face. A shape in a square box is centred by the box.
     render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
     const glyph = unknownGlyph()
