@@ -1,0 +1,132 @@
+/** The solver dialog says Failed, not Complete, when the run finished but its results were not saved. */
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { expect, it, vi } from 'vitest'
+
+const outcome = vi.hoisted((): { current: Record<string, unknown> } => ({ current: {} }))
+
+const SESSION = { id: 's1', cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2026 }
+
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+}))
+vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
+vi.mock('../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
+}))
+vi.mock('../hooks/useScenario', () => ({
+  useScenario: () => ({
+    currentScenario: null,
+    isProductionMode: true,
+    scenarios: [],
+    loadScenarios: vi.fn(),
+    selectScenario: vi.fn(),
+    isLoading: false,
+    isMutating: false,
+  }),
+}))
+vi.mock('../contexts/LockGroupContext', () => ({
+  useLockGroupContext: () => ({ setSessionPbId: vi.fn() }),
+}))
+vi.mock('../hooks/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: () => true, isAdmin: true }),
+}))
+vi.mock('../hooks/session', () => ({
+  useSessionHierarchy: () => ({
+    session: SESSION,
+    allSessionsForLookup: [SESSION],
+    subSessions: [],
+    agSessions: [],
+    showAgArea: false,
+    selectedSession: '1001',
+  }),
+  useSolverOperations: () => ({
+    isSolving: false,
+    isApplyingResults: false,
+    capturedScenarioId: null,
+    handleRunSolver: () => Promise.resolve(outcome.current),
+    handleClearAssignments: vi.fn(),
+  }),
+  useCamperMovement: () => ({ moveCamper: vi.fn() }),
+  useSessionBunks: () => ({ data: [] }),
+  useSessionCampers: () => ({ data: [] }),
+  useBunkRequestsCount: () => ({ data: 3 }),
+  useLockedBunks: () => ({
+    lockedBunkCmIds: new Set<number>(),
+    toggleBunkLock: vi.fn(),
+    lockAll: vi.fn(),
+    unlockAll: vi.fn(),
+  }),
+  useResetPartialResolveOnSessionChange: () => undefined,
+}))
+vi.mock('../hooks/session/useLastUploadSummary', () => ({
+  useLastUploadSummary: () => ({ runId: null, session: null, global: null }),
+}))
+vi.mock('../hooks/useSolverConfig', () => ({
+  useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
+}))
+vi.mock('../services/socialGraph', () => ({
+  socialGraphService: { getSessionSocialGraph: () => Promise.resolve(null) },
+}))
+vi.mock('./SolverDiagnosticsModal', () => ({ default: () => null }))
+vi.mock('./BunkingBoardByArea', () => ({ default: () => null }))
+vi.mock('./RequestReviewPanel', () => ({ default: () => null }))
+vi.mock('./CampersView', () => ({ default: () => null }))
+vi.mock('./FriendGroupsView', () => ({ default: () => null }))
+vi.mock('./NewScenarioModal', () => ({ default: () => null }))
+vi.mock('./ScenarioManagementModal', () => ({ default: () => null }))
+vi.mock('./session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./session')>()),
+  SessionHeader: ({ onRunSolver }: { onRunSolver: (seconds: number) => Promise<void> }) => (
+    <button onClick={() => void onRunSolver(60)}>run</button>
+  ),
+  ClearAssignmentsDialog: () => null,
+}))
+vi.mock('../providers/BunkRequestProvider', () => ({
+  BunkRequestProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+vi.mock('../providers/CamperHistoryProvider', () => ({
+  CamperHistoryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+vi.mock('./notes/SubjectNotesScope', () => ({
+  SubjectNotesScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+
+const { default: SessionView } = await import('./SessionView')
+
+function runSolver() {
+  render(
+    <MemoryRouter initialEntries={['/summer/session/1/bunks']}>
+      <Routes>
+        <Route path="/summer/session/:sessionId/*" element={<SessionView />} />
+      </Routes>
+    </MemoryRouter>
+  )
+  fireEvent.click(screen.getByText('run'))
+}
+
+it('shows a failed save as a failure', async () => {
+  outcome.current = { success: false, saveFailed: true, errorMessage: 'nobody was moved' }
+  runSolver()
+
+  expect(await screen.findByText('nobody was moved')).toBeInTheDocument()
+  expect(screen.getByText('Problem saving the results')).toBeInTheDocument()
+  expect(screen.queryByText('Complete')).not.toBeInTheDocument()
+})
+
+it('still shows a run that found nothing as an unsolved run', async () => {
+  outcome.current = { success: false, errorMessage: 'No solution' }
+  runSolver()
+
+  expect(await screen.findByText('Unable to find a solution')).toBeInTheDocument()
+})
+
+it('names the campers a finished save skipped', async () => {
+  outcome.current = {
+    success: true,
+    skipped: [{ person_cm_id: 101, name: 'Pilar Birdsong', reason: 'cabin G-9 was not found' }],
+  }
+  runSolver()
+
+  expect(await screen.findByText('Pilar Birdsong: cabin G-9 was not found')).toBeInTheDocument()
+})

@@ -33,7 +33,7 @@ SESSIONS = (
     SessionRow(1000106, "Quest", "quest"),
     SessionRow(1000201, "Family Weekend 1", "family"),
 )
-TYPES = {s.cm_id: s.session_type for s in SESSIONS}
+TYPES = {s.cm_id: s for s in SESSIONS}
 MAR9 = datetime(2027, 3, 9, 18, 0, tzinfo=UTC)
 APR1 = datetime(2027, 4, 1, 18, 0, tzinfo=UTC)
 MAY2 = date(2027, 5, 2)

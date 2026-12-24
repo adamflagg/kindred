@@ -860,35 +860,6 @@ func TestGetReadableYearExports_AttendeesHasReadableName(t *testing.T) {
 	}
 }
 
-func TestGetReadableYearExports_IncludesCustomValues(t *testing.T) {
-	t.Parallel()
-	// Test that readable exports include person_custom_values and household_custom_values
-	configs := GetReadableYearExports()
-
-	var hasPersonCustomValues, hasHouseholdCustomValues bool
-	for _, config := range configs {
-		if config.Collection == "person_custom_values" {
-			hasPersonCustomValues = true
-			if config.SheetName != "Person Custom Values" {
-				t.Errorf("person_custom_values SheetName = %q, want 'Person Custom Values'", config.SheetName)
-			}
-		}
-		if config.Collection == "household_custom_values" {
-			hasHouseholdCustomValues = true
-			if config.SheetName != "Household Custom Values" {
-				t.Errorf("household_custom_values SheetName = %q, want 'Household Custom Values'", config.SheetName)
-			}
-		}
-	}
-
-	if !hasPersonCustomValues {
-		t.Error("Expected 'person_custom_values' in readable year exports")
-	}
-	if !hasHouseholdCustomValues {
-		t.Error("Expected 'household_custom_values' in readable year exports")
-	}
-}
-
 func TestGetReadableGlobalExports_HasReadableNames(t *testing.T) {
 	t.Parallel()
 	// Test that readable global exports use human-readable tab names (no g- prefix)

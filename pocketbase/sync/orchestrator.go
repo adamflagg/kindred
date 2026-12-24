@@ -533,7 +533,10 @@ func currentSeasonYear(svc Service) (int, error) {
 //
 // The filter belongs to the QUEUE that owns the run, never to the job:
 //
-//	daily / full / historical / weekly-global queue -> that batch's changed set
+//	daily / full / historical queue                 -> that batch's changed set, plus every
+//	                                                   exported table an hourly job writes
+//	                                                   (Orchestrator.exportFilter)
+//	weekly-global queue                             -> that batch's changed set
 //	standalone Run button, Run Phase -> Export      -> nil, meaning "export everything"
 //	unified run resolving to ONE service            -> nil, for the same reason: a batch of
 //	                                                   one is not a queue, so nothing ran
@@ -1556,6 +1559,45 @@ func (o *Orchestrator) batchChangedCollections(batchID string) map[string]bool {
 		result[col] = true
 	}
 	return result
+}
+
+// exportFilter is the changed-collections filter a job in origin's batch is handed: the batch's
+// own changes, plus every exported collection an hourly job writes.
+//
+// The hourly run saves new sign-ups in its own batch, which exports nothing, and by 03:00 the
+// nightly's attendees, persons and sessions jobs usually find nothing left to change. Filtered on
+// the nightly's changes alone, those tabs would never be rewritten.
+//
+// nil stays nil ("export everything"). The weekly globals run keeps its exact filter: it runs
+// none of the hourly jobs, and the nightly writes those tabs an hour later.
+func (o *Orchestrator) exportFilter(origin runOrigin) map[string]bool {
+	changed := o.batchChangedCollections(origin.batchID)
+	if changed == nil || origin.trigger == triggerWeekly {
+		return changed
+	}
+	for _, col := range hourlyExportCollections() {
+		changed[col] = true
+	}
+	return changed
+}
+
+// hourlyExportCollections is every collection an hourly job writes that has a tab, derived from
+// the job table so a job moved onto the hourly cadence is covered. A collection with no export
+// config (the aid Google Form's) is not in it.
+func hourlyExportCollections() []string {
+	exported := make(map[string]bool)
+	for _, cfg := range append(GetReadableYearExports(), GetReadableGlobalExports()...) {
+		exported[cfg.Collection] = true
+	}
+	var cols []string
+	for _, job := range cadenceQueue(CadenceHourly) {
+		for _, col := range SyncJobToCollections[job] {
+			if exported[col] {
+				cols = append(cols, col)
+			}
+		}
+	}
+	return cols
 }
 
 // IsCustomValuesSyncRunning returns whether a custom values sync sequence is in progress
@@ -2848,7 +2890,7 @@ func (o *Orchestrator) RunCustomValuesSync(ctx context.Context) error {
 // runSyncAndWait runs a sync as part of `origin`'s batch and waits for it to complete.
 //
 // A ChangedCollectionsAware service (see MultiWorkbookExport) receives the batch's own
-// changed-collections set so far -- batchChangedCollections(origin.batchID). This is nil,
+// changed-collections set so far, plus the hourly jobs' tables (exportFilter). This is nil,
 // meaning "export everything", whenever origin.batchID was never registered with
 // registerBatch: RunSingleSync's explicit standalone case, an operator-named single-service
 // RunSyncWithOptions run (final-review Critical C1 -- a batch of one has nothing that could
@@ -2901,7 +2943,7 @@ func (o *Orchestrator) runSyncAndWaitWithService(
 	}
 	if svc != nil {
 		if changedAware, ok := svc.(ChangedCollectionsAware); ok {
-			changedAware.SetChangedCollections(o.batchChangedCollections(origin.batchID))
+			changedAware.SetChangedCollections(o.exportFilter(origin))
 		}
 		if yearSetter, ok := svc.(YearSetter); ok {
 			if origin.year != 0 {

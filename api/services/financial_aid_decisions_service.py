@@ -229,6 +229,7 @@ from api.services.financial_aid_reconciliation import (
     camp_date,
     clawback_eligible,
     confirmation,
+    counted_placement,
     ledger_note,
     ledger_ticks,
     ledger_walk,
@@ -1857,11 +1858,11 @@ def _cancelled_in_campminder(
     as it stood then or as it is now, since intake may have re-resolved its session since. One axis-free
     comparison: CampMinder dates the status, and Kindred records no time for it. A registration whose status
     changed after the day can't be seen (PAST_DATE_GAPS["cancellation"])."""
-    session_types = {s.cm_id: s.session_type for s in sessions}
+    by_id = {s.cm_id: s for s in sessions}
     now = {r.id: r for r in today}
 
     def by_then(record: RequestRecord) -> bool:
-        cancelled, on = first_cancelled_on(record, enrollments, session_types)
+        cancelled, on = first_cancelled_on(record, enrollments, by_id)
         return cancelled and (on is None or on <= day)
 
     return frozenset(
@@ -1882,7 +1883,7 @@ def _past_cancellations(
     Appeals list (which reads the row's cancellation) agrees with Round 2 asks so far. CampMinder's first, dated by
     its latest cancelled registration on or before the day (`_cancelled_in_campminder`'s rule, under the record as
     it stood then or as it is now); else Kindred's as recorded by then. As cancellations_by_request orders them."""
-    session_types = {s.cm_id: s.session_type for s in sessions}
+    by_id = {s.cm_id: s for s in sessions}
     now = {r.id: r for r in today}
     out: dict[str, Cancellation] = {}
     for request_id, record in requests.items():
@@ -1892,7 +1893,7 @@ def _past_cancellations(
                 on
                 for r in (record, now.get(request_id))
                 if r is not None
-                for on in cancelled_days(r, enrollments, session_types)
+                for on in cancelled_days(r, enrollments, by_id)
                 if on is not None and on <= day
             ]
             # The latest, as today's row shows (enrollment_cancelled), so a past read and today's agree.
@@ -3118,7 +3119,7 @@ class FinancialAidDecisionsService:
         placements, splits, bad_txns, bad_people = _placements_as_of(inputs.overrides, inputs.override_log, at)
         ledger = build_ledger(
             camp_lines,
-            placements,
+            {txn: counted_placement(p, sessions) for txn, p in placements.items()},
             [placeable(r, sessions, shares_of.get(r.id, ())) for r in requests.values()],
             None,
             _posted_ids(rounds),
@@ -4639,7 +4640,7 @@ class FinancialAidDecisionsService:
             self._store.fetch_sessions(request.year),
         )
         state = fold_cancellations(events).get(request.id, CancelState())
-        in_campminder, _ = enrollment_cancelled(request, enrollments, {s.cm_id: s.session_type for s in sessions})
+        in_campminder, _ = enrollment_cancelled(request, enrollments, {s.cm_id: s for s in sessions})
         if body.cancelled:
             if body.reason is None:  # the model refuses this; narrowed for mypy
                 raise DecisionRefusedError("a cancellation needs its reason")

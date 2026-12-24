@@ -12,6 +12,7 @@
  *   panel moved to `useSiblings`, the camper record's sibling hook.
  */
 
+import { QueryClient } from '@tanstack/react-query'
 import { describe, it, expect } from 'vitest'
 import { invalidateLodgingRegistryQueries, queryKeys } from './queryKeys'
 
@@ -327,5 +328,19 @@ describe('aidToday key', () => {
   it('Today keys sit under the Today prefix, so every aid write that clears the prefix clears them', () => {
     expect(queryKeys.aidToday(2027)).toEqual(['financial-aid', 'today', 2027])
     expect(queryKeys.aidToday(2027).slice(0, 2)).toEqual(queryKeys.aidTodayPrefix())
+  })
+})
+
+describe('queryKeys.lockedGroupsByCamper', () => {
+  it('goes stale with the friend-group records, whose key it does not share', () => {
+    const records = queryKeys.lockedGroups('scn-1', 'sess-1', 2026)
+    const byCamper = queryKeys.lockedGroupsByCamper('scn-1', 'sess-1', 2026)
+    const client = new QueryClient()
+    client.setQueryData(records, ['records'])
+    client.setQueryData(byCamper, ['pairs'])
+    expect(client.getQueryData(records)).toEqual(['records'])
+
+    void client.invalidateQueries({ queryKey: records })
+    expect(client.getQueryState(byCamper)?.isInvalidated).toBe(true)
   })
 })

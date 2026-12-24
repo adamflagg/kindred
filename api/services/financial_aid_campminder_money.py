@@ -15,12 +15,13 @@ exactly where D170 and Form intake show it held (CSTATE-AEI-G5)."""
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
 
 from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
+from api.services.financial_aid_grants_register import LIVE_REQUEST_STATUSES
 from api.services.financial_aid_intake_types import (
     PROGRAM_FAMILY_CAMP,
     STATUS_WITHDRAWN,
@@ -37,7 +38,7 @@ from bunking.financial_aid.money import ZERO
 
 Group = tuple[int, int]  # (household CampMinder id, session CampMinder id): the family x session (owner, 10-07)
 # (household, session, whose): a family x session and whose money it is there (d170_person: a camper's, or 0 the
-# household's, which any request on the family x session holds).
+# household's: _split says which requests hold it).
 Holder = tuple[int, int, int]
 
 
@@ -133,8 +134,9 @@ def d170_person(found: NoRequestAid, family_camp: Callable[[int], bool], attende
 
     Form intake's amber cell, its gaps' campminder_amount, Season's D170 drill-in prefill and Add a Request…'s Round 1
     guard all read this, so a camper is offered exactly the money shown on their row, never the family x session's.
-    It also decides which request holds a line (#49, D170Reads): the camper's own, or for the household's money (0)
-    any request on the family x session."""
+    It also decides which request holds a line (#49, D170Reads): the camper's own; on a Family Camp weekend, for a
+    line credited to someone, their own request there (their adult aid form's) or the household's (_holder); for money
+    credited to no one, any request on the family x session."""
     line = found.line
     household = found.group[0] if found.group is not None else line.household_cm_id
     session = found.group[1] if found.group is not None else 0
@@ -212,17 +214,30 @@ def _shared_keys(links: Sequence[Any], a: int, b: int) -> tuple[str, ...]:
     return tuple(sorted(keys[a] & keys[b]))
 
 
+def _holder(whose: Sequence[int], family: Collection[int], session: int, held_by: Mapping[Holder, bool]) -> int | None:
+    """Which of these (a person, or 0 the household) has a request holding money on the family x session: the first
+    with a live one, as the ledger places it, else the first with one of any status; None when none has. `held_by` is
+    each (household, session, whose) a holding request names, and whether a live one does."""
+    for live_only in (True, False):
+        for person in whose:
+            found = [held_by[key] for h in family if (key := (h, session, person)) in held_by]
+            if any(found) or (found and not live_only):
+                return person
+    return None
+
+
 def _split(lines: Iterable[CampLine], reads: D170Reads) -> _Split:
     holding = holding_requests(reads.requests, reads.additions)
     links = list(reads.links)
     asked = {r.household_cm_id for r in holding}
     sessionless: dict[int, set[int]] = defaultdict(set)
-    held_by: set[tuple[int, int, int]] = set()  # (household, camper, session) a holding request names
+    held_by: dict[Holder, bool] = {}  # what a holding request names -> whether a live one does
     for request in holding:
         if not request.session_cm_id:
             sessionless[request.household_cm_id].add(request.person_cm_id)
         else:
-            held_by.add((request.household_cm_id, request.person_cm_id, request.session_cm_id))
+            named = (request.household_cm_id, request.session_cm_id, request.person_cm_id)
+            held_by[named] = held_by.get(named, False) or request.status in LIVE_REQUEST_STATUSES
     families_of: dict[int, list[int]] = {}
     out = _Split([], [], [], [])
     for line in lines:
@@ -240,7 +255,14 @@ def _split(lines: Iterable[CampLine], reads: D170Reads) -> _Split:
             continue
         found = NoRequestAid(line, group)
         whose = d170_person(found, reads.family_camp, reads.attendees)
-        held = why != "no_request" and (not whose or any((h, whose, group[1]) in held_by for h in family))
+        credited = line.attributed_person_cm_id or line.person_cm_id
+        held = why != "no_request"
+        if held and (whose or credited):
+            # Credited on a Family Camp weekend (whose is 0): the adult's own request (their adult aid form, 2027 on),
+            # else the household's. Another adult's own request holds none of it (#49, PER CAMPER).
+            holder = _holder((whose,) if whose else (credited, 0), family, group[1], held_by)
+            held = holder is not None
+            whose = whose if holder is None else holder
         if not held:
             # #49 (owner ruling: PER CAMPER): a sibling's request does not hold this camper's money; an unmatched
             # request that may be theirs does (the loader may post it at this session). A line credited to no camper is
@@ -270,10 +292,10 @@ class CampMinderMoney:
 def campminder_money(lines: Iterable[CampLine], reads: D170Reads) -> CampMinderMoney:
     """CampMinder's net live camp aid as the 2026 loader posts it: D170's own split (_split), so the loader puts a
     line exactly where D170 and Form intake show it (CSTATE-AEI-G5). A camper's money is held only by that camper's
-    own request (#49, owner ruling: PER CAMPER); the household's (a Family Camp weekend's, or a line two enrolled
-    siblings could share) by any request on its family x session. `reads` carries the season's requests (every
-    status: holding_requests is applied here), its additions, its aid_household_links rows, which sessions are
-    Family Camp's, and its registered attendees."""
+    own request (#49, owner ruling: PER CAMPER), or on a Family Camp weekend the household's; money credited to no
+    one (there, or a line two enrolled siblings could share) by any request on its family x session. `reads` carries
+    the season's requests (every status: holding_requests is applied here), its additions, its aid_household_links
+    rows, which sessions are Family Camp's, and its registered attendees."""
     split = _split(lines, reads)
     placed: dict[Holder, Decimal] = defaultdict(lambda: ZERO)
     for (household, session), whose, line in split.held:
@@ -302,8 +324,9 @@ def aid_on_no_request_lines(lines: Iterable[CampLine], reads: D170Reads) -> list
       - a family x session that has requests, none of them its camper's (#49, owner ruling: PER CAMPER). Whose the
         money is is d170_person's: a credited camper's, or for a line credited to no camper the household's one
         enrolled camper's. Only that camper's own request holds it (or, as above, an unmatched one that may be
-        theirs). The household's money (a Family Camp weekend's, or a line two enrolled siblings could share) is
-        held by any request on the family x session, as before;
+        theirs). A Family Camp weekend's money credited to someone is held by their own request there or the
+        household's, never another adult's own. Money credited to no one (a Family Camp weekend's, or a line two
+        enrolled siblings could share) is held by any request on the family x session, as before;
       - nothing it can be told, on a family (its household and the households linked to it) with no request at all.
         It has no session (group None).
     Money no one request can take on a family that did ask is not counted: the loader leaves the sheet's decision
@@ -315,9 +338,10 @@ def aid_on_no_request_lines(lines: Iterable[CampLine], reads: D170Reads) -> list
 
 def aid_on_request(lines: Iterable[CampLine], reads: D170Reads) -> dict[tuple[int, int, int], Decimal]:
     """The other side of D170: CampMinder's live camp aid a request holds, per (household, whose, session), whose
-    being d170_person's (0: the household's). Form intake's on-request cell shows a row only its own. With
-    aid_on_no_request_lines it covers every line that has a family x session exactly once (an unmatched request's
-    money is here, though no on-request cell shows a request with no session)."""
+    being d170_person's (0: the household's), or an adult whose own Family Camp request holds it. Form intake's
+    on-request cell shows a row only its own. With aid_on_no_request_lines it covers every line that has a family x
+    session exactly once (an unmatched request's money is here, though no on-request cell shows a request with no
+    session)."""
     out: dict[tuple[int, int, int], Decimal] = defaultdict(lambda: ZERO)
     for (household, session), whose, line in _split(lines, reads).held:
         out[(household, whose, session)] += line.amount

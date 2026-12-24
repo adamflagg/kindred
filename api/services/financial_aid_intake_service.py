@@ -597,7 +597,16 @@ class FinancialAidIntakeService:
         same_family = same_family_of(links)
         # The adult aid Google Form (PR 2), 2027 on: a THIRD spec source, beside the CampMinder rows and the additions,
         # never merged into a household's rows (GF-2 = B: the response's figures price its own request only).
-        form = await self._form_specs(year, sessions, attendees, requests)
+        # Every registration of the season, any status: the registration-ask rule's match, and (from the first season
+        # cancel reasons exist) the registrations CampMinder cancelled, where a form request with no enrolled session
+        # left keeps its own (owner 2026-12-09, _session_choice). None before either reads them.
+        dated = await store.fetch_attendee_dates(year) if year >= _DATED_FIRST_SEASON else []
+        cancelled = [
+            AttendeeRow(d.person_cm_id, d.household_cm_id, d.session_cm_id, d.status_id)
+            for d in (dated if year >= FIRST_REASONED_SEASON else ())
+            if d.status_id in CANCELLED_STATUS_IDS
+        ]
+        form = await self._form_specs(year, sessions, attendees, requests, cancelled)
         by_household: dict[int, list[FaRow]] = defaultdict(list)
         without_household = 0
         for row in fa_rows:
@@ -610,17 +619,11 @@ class FinancialAidIntakeService:
         for attendee in attendees:
             attendees_by_household[attendee.household_cm_id].append(attendee)
             attendees_by_person[attendee.person_cm_id].append(attendee)
-        # Every registration of the season, any status: the registration-ask rule's match, and (from the first season
-        # cancel reasons exist) the registrations CampMinder cancelled, where a form request with no enrolled session
-        # left keeps its own (owner 2026-12-09, _session_choice). None before either reads them.
-        dated = await store.fetch_attendee_dates(year) if year >= _DATED_FIRST_SEASON else []
         cancelled_by_household: dict[int, list[AttendeeRow]] = defaultdict(list)
         cancelled_by_person: dict[int, list[AttendeeRow]] = defaultdict(list)
-        for d in dated if year >= FIRST_REASONED_SEASON else ():
-            if d.status_id in CANCELLED_STATUS_IDS:
-                gone = AttendeeRow(d.person_cm_id, d.household_cm_id, d.session_cm_id, d.status_id)
-                cancelled_by_household[d.household_cm_id].append(gone)
-                cancelled_by_person[d.person_cm_id].append(gone)
+        for gone in cancelled:
+            cancelled_by_household[gone.household_cm_id].append(gone)
+            cancelled_by_person[gone.person_cm_id].append(gone)
 
         def intake_households(live_additions: Sequence[AdditionRecord]) -> tuple[list[HouseholdIntake], int]:
             # Staff's additions are the second spec source. A household with one and no form row (registration only,
@@ -753,6 +756,7 @@ class FinancialAidIntakeService:
         sessions: Sequence[SessionRow],
         attendees: Sequence[AttendeeRow],
         requests: Sequence[RequestRecord],
+        cancelled: Sequence[AttendeeRow],
     ) -> FormSpecs:
         """The adult aid form's request specs (financial_aid_google_form). Before its first season it reads nothing.
         The decisions are read only when a form request exists: GF-4 asks only whether one of those is decided."""
@@ -764,7 +768,7 @@ class FinancialAidIntakeService:
         decided = await self._store.fetch_decided_request_ids(year)
         lost = lost_sessions(requests, decided)
         held = await self._store.fetch_last_sessions(year, lost) if lost else {}
-        return form_response_specs(year, responses, sessions, attendees, requests, decided, held)
+        return form_response_specs(year, responses, sessions, attendees, requests, decided, held, cancelled)
 
     async def _moved_corrections(
         self, year: int, plan: IntakePlan, requests: Sequence[RequestRecord]
