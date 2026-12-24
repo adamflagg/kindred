@@ -539,7 +539,9 @@ describe('Compare (§S5 H) and the URL (§S5 L)', () => {
 
   it('says what to do first when no applications are held, in the kit’s dashed box (scenarios-12)', () => {
     renderAt('?panel=compare', { snapshot: null })
-    expect(screen.getByText(/No applications are held yet:/)).toHaveClass('border-dashed')
+    expect(screen.getByText('No applications are held yet').parentElement).toHaveClass(
+      'border-dashed'
+    )
     expect(screen.queryByTestId('compare-table')).toBeNull()
   })
 

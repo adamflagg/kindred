@@ -166,11 +166,12 @@ export function CompareTable({
   if (!held) {
     return (
       <EmptyPanel
-        variant="compareHeld"
-        title={
+        className="print:hidden"
+        title="No applications are held yet"
+        detail={
           <>
-            No applications are held yet: <b className="text-foreground">Update Applications</b>{' '}
-            first, then Compare prices every column on them.
+            <b className="text-foreground">Update Applications</b> first, then Compare prices every
+            column on them.
           </>
         }
       />

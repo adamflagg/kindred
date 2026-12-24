@@ -13,7 +13,7 @@ import { Chip } from '../../kit/Chip'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../../kit/kitStyles'
 import { PanelFoot, PanelHeadSubject } from '../../kit/PanelHead'
-import { LoadingBlock, StateLine } from '../../kit/States'
+import { ErrorPanel, LoadingBlock, StateLine } from '../../kit/States'
 import { TimelineGrid, type TimelineRow } from '../../kit/Timeline'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
@@ -148,30 +148,24 @@ export function CampJourneySection({
         (state === 'rows' ? (
           <div className="mt-2">
             {countLine !== '' && (
-              <StateLine tone="mutedXs" className="mb-2">
+              <StateLine small className="mb-2">
                 {countLine}
               </StateLine>
             )}
             <TimelineGrid rows={rows} variant="compact" />
             {/* A failed prior-year read still says so (CR #1), under the rows it could not complete. */}
             {error !== null && !isLoading && (
-              <StateLine tone="red500Sm" className="mt-2 text-center">
+              <StateLine tone="error" className="mt-2 text-center">
                 Couldn't load past years
               </StateLine>
             )}
           </div>
         ) : state === 'loading' ? (
-          <LoadingBlock variant="panel" className="mt-2">
-            Loading...
-          </LoadingBlock>
+          <LoadingBlock>Loading...</LoadingBlock>
         ) : state === 'empty' ? (
-          <StateLine tone="mutedSm" className="mt-2">
-            {emptyText}
-          </StateLine>
+          <StateLine className="mt-2">{emptyText}</StateLine>
         ) : (
-          <div className="mt-2 py-4 text-center">
-            <StateLine tone="red500Sm">Couldn't load past years</StateLine>
-          </div>
+          <ErrorPanel frame={false} title="Couldn't load past years" />
         ))}
     </section>
   )

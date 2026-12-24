@@ -15,6 +15,7 @@ import { formatLongDate, formatShortDate } from '../../../kit/dates'
 import { ReportTable } from '../../../kit/ReportTable'
 import { Segmented } from '../../../kit/Segmented'
 import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import { EmptyPanel } from '../../../kit/States'
 import {
   appealsColumns,
   appealsRows,
@@ -181,10 +182,10 @@ export function YearOverYear({ view }: { view: AidView }) {
                   csvFilename={csv('applications')}
                   link={link}
                   emptyBody={
-                    <>
-                      <b className="text-foreground">{`Nothing to count at ${formatLongDate(typed)}:`}</b>
-                      {` ${refusal.replace(/\.$/, '')}. Pick a later date, or check Through the R1 deadline.`}
-                    </>
+                    <EmptyPanel
+                      title={`Nothing to count at ${formatLongDate(typed)}`}
+                      detail={`${refusal.replace(/\.$/, '')}. Pick a later date, or check Through the R1 deadline.`}
+                    />
                   }
                 />
               ) : (

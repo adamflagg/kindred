@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { useWaiting } from '../../../kit/waiting'
 
 /**
@@ -69,15 +69,11 @@ export function CardState<T>({
   children: (data: T) => ReactNode
 }) {
   if (query.isLoading) {
-    return <LoadingBlock variant="card">Loading {label}…</LoadingBlock>
+    return <LoadingBlock>Loading {label}…</LoadingBlock>
   }
   if (query.error) return <LoadError label={label} error={query.error} onRetry={onRetry} />
   if (query.data === undefined) {
-    return (
-      <StateLine tone="mutedSm" as="div" className="py-8 text-center">
-        No {label} data yet
-      </StateLine>
-    )
+    return <EmptyPanel frame={false} title={`No ${label} data yet`} />
   }
   return (
     <Busy busy={query.isPlaceholderData} what={busyWhat}>

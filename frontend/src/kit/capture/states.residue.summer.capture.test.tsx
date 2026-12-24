@@ -6,7 +6,7 @@ import { describe, it, vi } from 'vitest'
 import BunkSwapModal from '../../components/BunkSwapModal'
 import type { BunkWithCampers } from '../../types/app-types'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 const SOURCE = {
   id: 'g9',
@@ -33,7 +33,7 @@ describe('state capture (07b residue): summer lines', () => {
     expectFixture(
       'state',
       'bunk-swap-modal-no-eligible',
-      normalisedOuterHtml(screen.getByText('No eligible bunks in this session'))
+      stateOuterHtml(screen.getByText('No eligible bunks in this session'))
     )
   })
 })

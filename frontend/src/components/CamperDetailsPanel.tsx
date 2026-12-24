@@ -90,7 +90,7 @@ import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -807,7 +807,7 @@ export default function CamperDetailsPanel({
   // Loading state
   if (camperLoading) {
     return embedded ? (
-      <LoadingBlock variant="lodgeCard" />
+      <LoadingBlock />
     ) : (
       <SlideOverFrame
         layout="center"
@@ -816,7 +816,7 @@ export default function CamperDetailsPanel({
         onClose={handleClose}
         onAnimationEnd={handleAnimationEnd}
       >
-        <SpinnerRing variant="lodge" />
+        <LoadingBlock />
       </SlideOverFrame>
     )
   }
@@ -824,7 +824,7 @@ export default function CamperDetailsPanel({
   // Not found state
   if (!camper) {
     return embedded ? (
-      <EmptyPanel variant="camper" title="Camper not found" />
+      <EmptyPanel frame={false} title="Camper not found" />
     ) : (
       <SlideOverFrame
         layout="padded"
@@ -833,9 +833,7 @@ export default function CamperDetailsPanel({
         onClose={handleClose}
         onAnimationEnd={handleAnimationEnd}
       >
-        <StateLine tone="muted" as="div" className="text-center">
-          Camper not found
-        </StateLine>
+        <EmptyPanel frame={false} title="Camper not found" />
       </SlideOverFrame>
     )
   }
@@ -1204,17 +1202,20 @@ export default function CamperDetailsPanel({
             below so users can tell "still fetching" / "fetch failed" apart
             from "no parent input on file" (which silently shows nothing). */}
         {isLoadingOriginalBunkData && (
-          <LoadingBlock variant="parentInput" testId="original-bunk-data-loading">
+          <StateLine loading as="div" className="px-3 py-2" testId="original-bunk-data-loading">
             Loading parent input…
-          </LoadingBlock>
+          </StateLine>
         )}
         {errorOriginalBunkData && !isLoadingOriginalBunkData && (
-          <ErrorPanel
-            variant="parentInput"
+          <StateLine
+            tone="error"
+            as="div"
             role="alert"
-            data={{ testid: 'original-bunk-data-error' }}
-            title={<>Couldn&apos;t load parent input. Try refreshing.</>}
-          />
+            className="px-3 py-2"
+            testId="original-bunk-data-error"
+          >
+            Couldn&apos;t load parent input. Try refreshing.
+          </StateLine>
         )}
 
         {/* Bunk Request Form — parent-sourced form input, expanded by default (quick-ref).

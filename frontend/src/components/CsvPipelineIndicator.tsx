@@ -71,13 +71,13 @@ export default function CsvPipelineIndicator() {
       >
         {data.phase === 'importing' && (
           <>
-            <Spinner size="3" tone="blue" />
+            <Spinner size="3" tone="primary" />
             <span>Importing CSV…</span>
           </>
         )}
         {data.phase === 'matching' && (
           <>
-            <Spinner size="3" tone="blue" />
+            <Spinner size="3" tone="primary" />
             <span>Matching CSV requests…</span>
           </>
         )}

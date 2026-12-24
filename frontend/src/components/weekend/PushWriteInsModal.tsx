@@ -65,7 +65,7 @@ import {
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel } from '../../kit/States'
 import { StatTile } from '../../kit/Tiles'
 import { NoSizeMark } from './NoSizeMark'
 import { PushDecisionDeck } from './PushDecisionDeck'
@@ -246,9 +246,10 @@ function ReportScreen({
 }) {
   if (preview.buildings.length === 0) {
     return (
-      <StateLine tone="mutedSm">
-        This scenario&rsquo;s write-ins already match CampMinder. Nothing to push.
-      </StateLine>
+      <EmptyPanel
+        title={<>This scenario&rsquo;s write-ins already match CampMinder.</>}
+        detail="Nothing to push."
+      />
     )
   }
 
@@ -354,7 +355,7 @@ function PushSuccessScreen({
   driftBuildings: readonly string[] | null
 }) {
   if (result.no_op) {
-    return <StateLine tone="mutedSm">Nothing to push — every write-in already matches.</StateLine>
+    return <EmptyPanel title="Nothing to push — every write-in already matches." />
   }
 
   return (

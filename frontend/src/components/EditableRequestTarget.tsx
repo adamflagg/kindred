@@ -363,7 +363,7 @@ export default function EditableRequestTarget({
           {/* Camper list */}
           <div className="max-h-64 overflow-y-auto">
             {filteredCampers.length === 0 ? (
-              <StateLine tone="mutedSm" as="div" className="px-3 py-4 text-center">
+              <StateLine as="div" className="px-3 py-4 text-center">
                 {searchQuery ? 'No campers match your search' : 'No campers found'}
               </StateLine>
             ) : (

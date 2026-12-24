@@ -16,7 +16,7 @@ import {
   GitMerge,
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
-import { EmptyPanel, ErrorPanel, StateLine } from '../../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
@@ -140,13 +140,9 @@ export function CanonicalReferenceList({
 
       {/* Results */}
       {isLoading ? (
-        <div className="flex items-center justify-center px-4 py-8">
-          <StateLine tone="mutedSm" as="span">
-            Loading entries...
-          </StateLine>
-        </div>
+        <LoadingBlock>Loading entries...</LoadingBlock>
       ) : isError ? (
-        <ErrorPanel variant="geoDashed" title="Failed to load entries" />
+        <ErrorPanel title="Failed to load entries" />
       ) : results.length > 0 ? (
         <div className="space-y-1">
           {results.map((entry) => (
@@ -167,9 +163,9 @@ export function CanonicalReferenceList({
           ))}
         </div>
       ) : !hasData ? (
-        <EmptyPanel variant="geoDashed" title="No entries for this category" />
+        <EmptyPanel title="No entries for this category" />
       ) : (
-        <EmptyPanel variant="geoDashed" title="No results found" />
+        <EmptyPanel title="No results found" />
       )}
     </div>
   )

@@ -8,7 +8,7 @@ import {
   type MetricsSessionContextType,
 } from '../../hooks/useMetricsSession'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { pendingClient, renderCapture } from '../../test/captureStateHarness'
 
 vi.mock('../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
@@ -108,7 +108,7 @@ describe('state capture: metrics pages', () => {
         route,
       })
       const span = await screen.findByText(words, undefined, CAPTURE_WAIT)
-      expectFixture('state', name, normalisedOuterHtml(span.parentElement as Element))
+      expectFixture('state', name, stateOuterHtml(span.parentElement as Element))
     })
   }
 
@@ -118,7 +118,7 @@ describe('state capture: metrics pages', () => {
       { client: pendingClient() }
     )
     const el = await screen.findByTestId('season-rows-loading', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'metrics-layout-season-rows-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'metrics-layout-season-rows-loading', stateOuterHtml(el))
   })
 
   it('drill-down-modal-loading-campers', async () => {
@@ -134,7 +134,7 @@ describe('state capture: metrics pages', () => {
     expectFixture(
       'state',
       'drill-down-modal-loading-campers',
-      normalisedOuterHtml(span.parentElement as Element)
+      stateOuterHtml(span.parentElement as Element)
     )
   })
 })

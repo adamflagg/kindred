@@ -3,7 +3,7 @@
 import { beforeEach, describe, it, vi } from 'vitest'
 import { render, screen, waitFor } from '../../test/testUtils'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import CamperDetailsPanel from '../../components/CamperDetailsPanel'
 import { mockPerson } from '../../test/mockData'
 import type { CamperSatisfaction, PerRequestStatus } from '../../types/satisfaction'
@@ -271,18 +271,14 @@ describe('state capture: camper details panel', () => {
 
   it('CamperDetailsPanel embedded loading', () => {
     render(<CamperDetailsPanel camperId="12345" onClose={noop} embedded />)
-    const ring = document.querySelector('.spinner-lodge') as Element
-    expectFixture(
-      'state',
-      'camper-details-panel-embedded-loading',
-      normalisedOuterHtml(ring.parentElement as Element)
-    )
+    const ring = document.querySelector('[data-kit-state="loading"]') as Element
+    expectFixture('state', 'camper-details-panel-embedded-loading', stateOuterHtml(ring))
   })
 
   it('CamperDetailsPanel drawer loading', () => {
     render(<CamperDetailsPanel camperId="12345" onClose={noop} />)
     const shell = document.querySelector('[data-panel="camper-details"]') as Element
-    expectFixture('state', 'camper-details-panel-drawer-loading', normalisedOuterHtml(shell))
+    expectFixture('state', 'camper-details-panel-drawer-loading', stateOuterHtml(shell))
   })
 
   it('CamperDetailsPanel parent input loading', async () => {
@@ -290,7 +286,7 @@ describe('state capture: camper details panel', () => {
     mockGetListOriginalBunkRequests.mockReturnValue(new Promise(() => {}))
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
     const el = await screen.findByTestId('original-bunk-data-loading', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'camper-details-panel-parent-input-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'camper-details-panel-parent-input-loading', stateOuterHtml(el))
   })
 
   it('CamperDetailsPanel journey loading', async () => {
@@ -304,7 +300,7 @@ describe('state capture: camper details panel', () => {
     expectFixture(
       'state',
       'camper-details-panel-journey-loading',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
 })

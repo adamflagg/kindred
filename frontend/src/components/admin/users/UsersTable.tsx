@@ -182,7 +182,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       </ToolbarRow>
 
       {data.users.length === 0 ? (
-        <EmptyPanel variant="users" title="Users will appear here after signing in via Pocket ID" />
+        <EmptyPanel title="Users will appear here after signing in via Pocket ID" />
       ) : (
         <Card surface="flat" className="overflow-hidden">
           <div className="overflow-x-auto">

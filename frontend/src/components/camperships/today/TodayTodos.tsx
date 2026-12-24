@@ -6,7 +6,7 @@ import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { OLDEST_FIRST } from '../household/queueWalk'
 import { aidHref, type AidView } from '../view/asOf'
 import { FoldCard } from '../../../kit/Cards'
-import { KIT_BTN, KIT_EMPTY, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
+import { KIT_BTN, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
 import {
   CELL_BG,
@@ -20,6 +20,7 @@ import {
 import { Money } from '../../../kit/MoneyText'
 import { NameChips, type NameChip } from '../../../kit/NameChips'
 import { StatusPill } from '../../../kit/Pills'
+import { EmptyPanel } from '../../../kit/States'
 import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
 import { REQUEST_VIEWS } from '../requests/views'
 import {
@@ -370,9 +371,7 @@ export function TodayTodos({
       {lines.length === 0 ? (
         // An empty `empty` draws nothing: finance's registrar fold is a rest table with no lines of its own.
         empty === '' ? null : (
-          <div className={KIT_EMPTY}>
-            <b>Nothing is waiting on you.</b> {empty}
-          </div>
+          <EmptyPanel title="Nothing is waiting on you." detail={empty} />
         )
       ) : (
         <div className={TABLE_CARD}>

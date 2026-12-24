@@ -246,16 +246,14 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
   // A row's session reads by its name ("Session 2"), as the Rules tab's do.
   const sessions = useAidSessionNames(view.year)
   const [theirs, setTheirs] = useState(false)
-  if (detail.isLoading) return <StateLine tone="muted">Loading its rows…</StateLine>
+  if (detail.isLoading) return <StateLine loading>Loading its rows…</StateLine>
   if (detail.data === undefined) {
     // A 404 is an answer (not in this season's log): retrying can't change it.
     if (hasStatus(detail.error, 404)) {
-      return (
-        <StateLine tone="red700Paired">This operation is not in the log you can read.</StateLine>
-      )
+      return <StateLine tone="error">This operation is not in the log you can read.</StateLine>
     }
     return (
-      <StateLine tone="red700Paired">
+      <StateLine tone="error">
         Its rows didn&apos;t load.{' '}
         <button
           type="button"

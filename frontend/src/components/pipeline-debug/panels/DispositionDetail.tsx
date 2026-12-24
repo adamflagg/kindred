@@ -46,7 +46,7 @@ export function DispositionDetail({
 
       <KeyValueGroup label="Disposition Results">
         {brs.length === 0 ? (
-          <StateLine tone="mutedSmItalic">No bunk requests generated</StateLine>
+          <StateLine>No bunk requests generated</StateLine>
         ) : (
           <div className="overflow-x-auto">
             <table className={LOOK.table}>

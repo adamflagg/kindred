@@ -293,7 +293,7 @@ function ToPlaceSkipped({ words }: { words: string }) {
         lead={<span className="text-muted-foreground font-normal">0 lines open</span>}
         right={<CsvButton onDownload={() => undefined} disabled title="Nothing to download" />}
       />
-      <StateLine tone="mutedXs" className="mt-1.5 ml-0.5">
+      <StateLine small className="mt-1.5 ml-0.5">
         Nothing to place: {words}.
       </StateLine>
     </>

@@ -81,7 +81,7 @@ export function GeoComparisonDetailList({
           <span className="text-foreground font-medium">{CATEGORY_PLURALS[category]}</span>
           <span className="text-muted-foreground ml-2 text-sm">(0)</span>
         </div>
-        <EmptyPanel variant="geoCompare" title="No data to compare" />
+        <EmptyPanel frame={false} className="border-border border-t" title="No data to compare" />
       </Card>
     )
   }

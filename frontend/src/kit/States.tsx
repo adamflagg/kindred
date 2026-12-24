@@ -1,261 +1,229 @@
-import { AlertCircle, AlertTriangle, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import {
-  EMPTY_PANEL,
-  ERROR_PANEL,
-  LOADING_BLOCK,
-  SPINNER_RING,
-  STATE_LINE,
-  SPINNER_SIZE,
-  SPINNER_TONE,
-  type EmptyPanelVariant,
-  type ErrorIconKind,
-  type ErrorPanelLook,
-  type ErrorPanelVariant,
-  type LoadingBlockLook,
-  type LoadingBlockVariant,
-  type PanelLook,
-  type SpinnerRingVariant,
-  type SpinnerSize,
-  type SpinnerTone,
-  type StateLineTone,
-} from './stateStyles'
+import { KIT_BODY, KIT_SMALL } from './tokens'
 
-const SPINNER_ICON = { loader: Loader2, refresh: RefreshCw, rotate: RotateCcw } as const
+/**
+ * Loading, empty and failed (kit `state` family). Owner ruling 2026-12-23: each is ONE look, large and centred, in
+ * every module; the page brings its own icon, words and button. A one-line note inside a card is a `StateLine`.
+ */
+
+export type SpinnerSize = '3' | '3.5' | '4' | '5' | '6' | '7' | '8' | '10' | '12'
+const SPINNER_SIZE: Readonly<Record<SpinnerSize, string>> = {
+  '3': 'h-3 w-3',
+  '3.5': 'h-3.5 w-3.5',
+  '4': 'h-4 w-4',
+  '5': 'h-5 w-5',
+  '6': 'h-6 w-6',
+  '7': 'h-7 w-7',
+  '8': 'h-8 w-8',
+  '10': 'h-10 w-10',
+  '12': 'h-12 w-12',
+}
 
 function join(...parts: Array<string | undefined | false>): string {
   return parts.filter(Boolean).join(' ')
 }
 
 /**
- * A spinning lucide mark (kit `state` family). `spinning={false}` drops `animate-spin` for the
- * refresh/rotate icons that turn only while busy. `className` is placement only ('mr-2', 'relative').
+ * The one turning mark. `inherit` takes the colour of the words beside it (a button's label), `primary` stands on its
+ * own. `className` is placement only ('mr-2', 'relative').
  */
 export function Spinner({
   size,
   tone = 'inherit',
-  icon = 'loader',
-  spinning = true,
   className,
 }: {
   size: SpinnerSize
-  tone?: SpinnerTone
-  icon?: keyof typeof SPINNER_ICON
-  spinning?: boolean
+  tone?: 'inherit' | 'primary'
   className?: string | undefined
 }) {
-  const Icon = SPINNER_ICON[icon]
   return (
-    <Icon
+    <Loader2
       className={join(
-        SPINNER_TONE[tone],
+        tone === 'primary' && 'text-primary',
         SPINNER_SIZE[size],
-        spinning && 'animate-spin',
+        'animate-spin',
         className
       )}
     />
   )
 }
 
-/** A border-drawn spinning ring (kit `state` family); `lodge` is the `spinner-lodge` CSS class. */
-export function SpinnerRing({
-  variant,
-  size,
-  className,
-}: {
-  variant: SpinnerRingVariant
-  size?: SpinnerSize | undefined
-  className?: string | undefined
-}) {
-  return <div className={join(SPINNER_RING[variant], size && SPINNER_SIZE[size], className)} />
-}
+/** Every region state is centred both ways, so a caller that gives it a height keeps it in the middle. */
+const CENTRED = 'flex flex-col items-center justify-center text-center'
 
 /**
- * A loading region: one mark plus optional words, one variant per look in use today (kit `state`
- * family). `children` are the words; absent = no words element. `className` is appended to the
- * outer element (placement only); `testId` lands as `data-testid` on it.
+ * A region that is loading: a large mark with the words (`children`, optional) under it. `cover` lays it over what is
+ * still on the page (a graph being laid out) instead of standing in its place; the parent must be `relative`.
  */
 export function LoadingBlock({
-  variant,
   children,
+  cover = false,
   className,
   testId,
 }: {
-  variant: LoadingBlockVariant
   children?: ReactNode
+  cover?: boolean
   className?: string | undefined
   testId?: string
 }) {
-  const look: LoadingBlockLook = LOADING_BLOCK[variant]
-  const mark =
-    'ring' in look.mark ? (
-      <SpinnerRing variant={look.mark.ring} size={look.mark.size} className={look.mark.className} />
-    ) : (
-      <Spinner size={look.mark.size} tone={look.mark.tone} className={look.mark.className} />
-    )
-  let words: ReactNode = null
-  if (look.words && children !== undefined && children !== null) {
-    const W = look.words.tag
-    words = W === null ? children : <W className={look.words.className || undefined}>{children}</W>
-  }
-  const body = (
-    <>
-      {mark}
-      {words}
-    </>
-  )
-  const Outer = look.tag
   return (
-    <Outer className={join(look.outer, className)} data-testid={testId}>
-      {look.inner ? <div className={look.inner}>{body}</div> : body}
-    </Outer>
+    <div
+      data-kit-state="loading"
+      data-testid={testId}
+      className={join(
+        CENTRED,
+        'gap-3',
+        cover ? 'bg-card/80 absolute inset-0 z-10 backdrop-blur-sm' : 'py-14',
+        className
+      )}
+    >
+      <Spinner size="7" tone="primary" className="flex-none" />
+      {children != null && <p className={`text-muted-foreground ${KIT_BODY}`}>{children}</p>}
+    </div>
   )
 }
 
 /**
- * A lone text line that stands in for a region (kit `state` family). The tone (colour, size,
- * italic) is the kit's; the tag and placement (`className`: margin, padding, text-center, flex)
- * are the caller's. `bare` renders no class attribute when there is no `className`.
+ * One line standing in for something small: a note inside a card, a list in a picker, a row's fold. A region on its own
+ * (a page, a tab, a dialog's body, a table) is a panel instead. `loading` puts a small mark before the words, `small`
+ * is the 12px size, and `className` is placement only. `bare` adds no class at all.
  */
 export function StateLine({
-  tone,
+  tone = 'muted',
+  small = false,
+  loading = false,
   as = 'p',
   className,
+  role,
   testId,
   children,
 }: {
-  tone: StateLineTone
+  tone?: 'muted' | 'error' | 'bare'
+  small?: boolean
+  loading?: boolean
   as?: 'p' | 'div' | 'span' | 'li'
   className?: string | undefined
+  role?: 'alert'
   testId?: string
   children: ReactNode
 }) {
   const Tag = as
+  const look =
+    tone !== 'bare' &&
+    `${tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'} ${small ? 'text-xs' : KIT_BODY}`
   return (
-    <Tag className={join(STATE_LINE[tone], className) || undefined} data-testid={testId}>
+    <Tag
+      className={join(look, loading && 'flex items-center gap-2', className) || undefined}
+      role={role}
+      data-testid={testId}
+    >
+      {loading && <Spinner size={small ? '3' : '4'} tone="primary" className="flex-none" />}
       {children}
     </Tag>
   )
 }
 
-/**
- * An empty region drawn as a panel (kit `state` family): an optional icon (in a tile when the look
- * has one), then title, detail, note, action. A look with a `body` wrapper holds title, detail,
- * note and action inside it. No `title` look = the title is a bare text node. Variants differ by
- * today's markup; the module passes the words, the lucide icon and any button as `action`.
- */
-export function EmptyPanel({
-  variant,
+interface PanelProps {
+  title: ReactNode
+  detail?: ReactNode
+  action?: ReactNode
+  /** False inside a card or dialog that already draws the box: the panel keeps its size and drops its border. */
+  frame?: boolean
+  /** Placement only. */
+  className?: string | undefined
+}
+
+/** Shared body of the two panels. The words stop at a readable width; the button sits under them. */
+function PanelBody({
   icon: Icon,
+  ink,
   title,
   detail,
   note,
   action,
-  className,
-}: {
-  variant: EmptyPanelVariant
-  icon?: LucideIcon | undefined
-  title: ReactNode
-  detail?: ReactNode
+}: Pick<PanelProps, 'title' | 'detail' | 'action'> & {
+  icon: LucideIcon | undefined
+  ink: { icon: string; title: string }
   note?: ReactNode
-  action?: ReactNode
-  className?: string
 }) {
-  const look: PanelLook = EMPTY_PANEL[variant]
-  const mark = Icon ? (
-    look.iconTile ? (
-      <div className={look.iconTile}>
-        <Icon className={look.icon} />
-      </div>
-    ) : (
-      <Icon className={look.icon} />
-    )
-  ) : null
-  const Title = look.title?.tag
-  const Detail = look.detail?.tag
-  const Note = look.note?.tag
-  const words = (
-    <>
-      {Title ? <Title className={look.title?.className}>{title}</Title> : title}
-      {detail != null && Detail ? (
-        <Detail className={look.detail?.className}>{detail}</Detail>
-      ) : null}
-      {note != null && Note ? <Note className={look.note?.className}>{note}</Note> : null}
-      {action}
-    </>
-  )
-  const content = (
-    <>
-      {mark}
-      {look.body ? <div className={look.body}>{words}</div> : words}
-    </>
-  )
-  const Outer = look.tag
   return (
-    <Outer className={join(look.outer, className)}>
-      {look.inner ? <div className={look.inner}>{content}</div> : content}
-    </Outer>
+    <>
+      {Icon && <Icon className={`${ink.icon} mb-3 h-8 w-8 flex-none`} />}
+      <p className={`${ink.title} max-w-xl text-base font-semibold`}>{title}</p>
+      {detail != null && (
+        <p className={`text-muted-foreground mt-1 max-w-xl ${KIT_BODY}`}>{detail}</p>
+      )}
+      {note != null && <p className={`${KIT_SMALL} mt-1 max-w-xl`}>{note}</p>}
+      {action != null && action !== false && action !== '' && <div className="mt-3">{action}</div>}
+    </>
   )
 }
 
-const ERROR_ICON: Record<ErrorIconKind, LucideIcon> = {
-  circle: AlertCircle,
-  triangle: AlertTriangle,
-  refresh: RefreshCw,
+const PANEL = `${CENTRED} px-6 py-12`
+
+/** A region with nothing in it: the page's icon, a title, then the detail, a note and any button. */
+export function EmptyPanel({
+  icon,
+  note,
+  frame = true,
+  className,
+  ...words
+}: PanelProps & { icon?: LucideIcon | undefined; note?: ReactNode }) {
+  return (
+    <div
+      data-kit-state="empty"
+      className={join(
+        PANEL,
+        frame && 'bg-card border-border rounded-xl border border-dashed',
+        className
+      )}
+    >
+      <PanelBody
+        {...words}
+        icon={icon}
+        note={note}
+        ink={{ icon: 'text-muted-foreground', title: 'text-foreground' }}
+      />
+    </div>
+  )
 }
+
+const ERROR_INK = 'text-red-700 dark:text-red-300'
 
 /**
- * A failed region drawn as a panel (kit `state` family). The variant fixes the mark (circle,
- * triangle or refresh) and its classes; the module passes the words and any button as `action`.
- * Slot order and the `body` wrapper follow EmptyPanel. `role` and `data` land on the outer element
- * (`data` renders as `data-<key>`; `true` renders "true").
+ * A region that failed: the empty panel in red. `docked` stands it at the right edge, where the side panel it replaces
+ * would open. `data` renders as `data-<key>` on the outer element, a test handle.
  */
 export function ErrorPanel({
-  variant,
-  title,
-  detail,
-  action,
+  docked = false,
+  frame = true,
   className,
   role,
   data,
-}: {
-  variant: ErrorPanelVariant
-  title: ReactNode
-  detail?: ReactNode
-  action?: ReactNode
-  className?: string
+  ...words
+}: PanelProps & {
+  docked?: boolean
   role?: 'alert'
   data?: Readonly<Record<string, string | true>>
 }) {
-  const look: ErrorPanelLook = ERROR_PANEL[variant]
-  const Icon = look.iconKind ? ERROR_ICON[look.iconKind] : null
-  const Title = look.title?.tag
-  const Detail = look.detail?.tag
-  const words = (
-    <>
-      {Title ? <Title className={look.title?.className}>{title}</Title> : title}
-      {detail != null && Detail ? (
-        <Detail className={look.detail?.className}>{detail}</Detail>
-      ) : null}
-      {action}
-    </>
-  )
-  const content = (
-    <>
-      {Icon ? <Icon className={look.icon} /> : null}
-      {look.body ? <div className={look.body}>{words}</div> : words}
-    </>
-  )
-  const dataAttrs = Object.fromEntries(
-    Object.entries(data ?? {}).map(([key, value]) => [
-      `data-${key}`,
-      value === true ? 'true' : value,
-    ])
+  const handles = Object.fromEntries(
+    Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, String(value)])
   )
   return (
-    <div className={join(look.outer, className)} role={role} {...dataAttrs}>
-      {look.inner ? <div className={look.inner}>{content}</div> : content}
+    <div
+      data-kit-state="error"
+      className={join(
+        PANEL,
+        frame && 'bg-card rounded-xl border border-red-300 dark:border-red-800',
+        docked && 'fixed inset-y-0 right-0 z-50 m-4 max-w-md',
+        className
+      )}
+      role={role}
+      {...handles}
+    >
+      <PanelBody {...words} icon={AlertTriangle} ink={{ icon: ERROR_INK, title: ERROR_INK }} />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- the chart's geometry helpers (niceTop, dayNumber, ...) sit beside it; PaceCard imports them */
 import { parseIsoDay, campToday } from './dates'
 import { formatMoneyCompact, formatMoneyScale } from './money'
-import { KIT_EMPTY } from './tokens'
+import { EmptyPanel } from './States'
 
 export const W = 300
 export const H = 150
@@ -99,7 +99,7 @@ export function BurnUp({
 }) {
   const days = points.map((p) => dayNumber(p.week_of))
   if (points.length === 0 || days.some(Number.isNaN)) {
-    return <div className={KIT_EMPTY}>{words.empty}</div>
+    return <EmptyPanel title={words.empty} />
   }
   const first = days[0] ?? 0
   const lastDay = days[days.length - 1] ?? first

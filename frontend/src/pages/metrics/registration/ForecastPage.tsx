@@ -28,7 +28,7 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../../../kit/States'
 import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
 import {
@@ -116,7 +116,7 @@ export default function ForecastPage() {
   )
 
   if (isLoading) {
-    return <LoadingBlock variant="pageMuted">Loading forecast data...</LoadingBlock>
+    return <LoadingBlock>Loading forecast data...</LoadingBlock>
   }
 
   if (error) {
@@ -132,11 +132,7 @@ export default function ForecastPage() {
     data.sessions.length === 0 && duration != null && (lengths?.rows.length ?? 0) > 0
 
   if (data.sessions.length === 0 && !lengthAlone) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No forecast data available for the selected filters
-      </StateLine>
-    )
+    return <EmptyPanel title="No forecast data available for the selected filters" />
   }
 
   const { grand_total } = data
@@ -259,7 +255,7 @@ export default function ForecastPage() {
             <>
               <div>
                 <ForecastHeading>By session</ForecastHeading>
-                <StateLine tone="muted" as="div">
+                <StateLine as="div">
                   {noProgramIn(duration, currentYear, data.length_teens_only)}
                 </StateLine>
               </div>

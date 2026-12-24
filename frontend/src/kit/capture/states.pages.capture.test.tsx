@@ -7,7 +7,7 @@ import PipelineDebugPage from '../../pages/summer/PipelineDebugPage'
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import SolverDebugPage from '../../pages/summer/SolverDebugPage'
 import { expectFixture } from './fixture'
-import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { normalisedHtml, stateOuterHtml } from './renderSnapshot'
 import { pendingClient, renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -34,7 +34,7 @@ describe('state capture: pages', () => {
   it('SolverDebugPage runs loading', async () => {
     renderCapture(<SolverDebugPage />, { client: pendingClient() })
     const el = await screen.findByText('Loading solver runs…', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'solver-debug-page-runs-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'solver-debug-page-runs-loading', stateOuterHtml(el))
   })
   it('PipelineDebugPage running phase', async () => {
     renderCapture(
@@ -45,6 +45,6 @@ describe('state capture: pages', () => {
     )
     const el = await screen.findByText('Running phase...', undefined, CAPTURE_WAIT)
     await waitFor(() => el.isConnected, CAPTURE_WAIT)
-    expectFixture('state', 'pipeline-debug-page-running-phase', normalisedOuterHtml(el))
+    expectFixture('state', 'pipeline-debug-page-running-phase', stateOuterHtml(el))
   })
 })

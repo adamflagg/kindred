@@ -24,11 +24,12 @@ import {
 } from '../../../kit/BurnUp'
 import { FOREST_FILL } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
-import { KIT_EMPTY, KIT_LINK_SM } from '../../../kit/tokens'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
 import { keepSeason } from '../../../utils/programUrls'
 import { CardHead } from '../../../kit/CardSurface'
+import { EmptyPanel } from '../../../kit/States'
 
 /** A finished season's last chart day (the server's SEASON_WEEKS, 41), for a length last year has no line for. */
 const SEASON_LAST_DAY = 41 * 7 - 1
@@ -60,7 +61,7 @@ function PaceChart({
   const priorSeason = data.prior_years.find((p) => p.year === priorYear)
   const prior = [...(priorSeason?.daily ?? [])].sort((a, b) => a.day_offset - b.day_offset)
   const last = current.at(-1)
-  if (!last) return <div className={KIT_EMPTY}>No sign-ups to draw yet.</div>
+  if (!last) return <EmptyPanel title="No sign-ups to draw yet." />
 
   const nowDay = data.current_day_offset ?? last.day_offset
   const now = atDay(current, nowDay)?.enrolled ?? 0

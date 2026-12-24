@@ -75,7 +75,7 @@ import {
   type ChangeEntry,
 } from '../utils/csvExportHelpers'
 import { getDisplayAgeForYear } from '../utils/displayAge'
-import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
@@ -858,11 +858,7 @@ export default function ScenarioComparisonPage() {
       : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select scenario')
 
   if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <SpinnerRing variant="lodge" size="8" />
-      </div>
-    )
+    return <LoadingBlock className="min-h-screen" />
   }
 
   // The list is here but the address needs the lineage map: still say so, as the board does.
@@ -996,7 +992,6 @@ export default function ScenarioComparisonPage() {
         {!isReady ? (
           /* Empty state */
           <EmptyPanel
-            variant="compare"
             icon={GitCompare}
             title="Select Two Scenarios to Compare"
             detail={
@@ -1242,9 +1237,7 @@ export default function ScenarioComparisonPage() {
                 {filteredChanges.moved.length === 0 &&
                   filteredChanges.newlyAssigned.length === 0 &&
                   filteredChanges.newlyUnassigned.length === 0 && (
-                    <StateLine tone="muted" as="div" className="p-8 text-center">
-                      No changes to display
-                    </StateLine>
+                    <EmptyPanel frame={false} title="No changes to display" />
                   )}
               </Card>
             )}
@@ -1475,7 +1468,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.leftCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (
@@ -1500,7 +1493,7 @@ function BunkComparisonCard({
           </div>
           <div className="space-y-1.5">
             {comparison.rightCampers.length === 0 ? (
-              <StateLine tone="mutedSmItalic" as="div" className="py-2">
+              <StateLine as="div" className="py-2">
                 Empty
               </StateLine>
             ) : (

@@ -43,7 +43,7 @@ export function WeeklyDeltaTable({
 }: WeeklyDeltaTableProps) {
   const [showAll, setShowAll] = useState(false)
   if (weeks.length === 0) {
-    return <EmptyPanel variant="velocity" title="No weekly data available" />
+    return <EmptyPanel title="No weekly data available" />
   }
 
   const currentIndex =

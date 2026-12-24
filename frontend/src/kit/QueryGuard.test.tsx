@@ -243,3 +243,35 @@ describe('QueryGuard — app-wide use', () => {
     expect(screen.queryByText(/Failed/)).not.toBeInTheDocument()
   })
 })
+
+// Owner ruling 2026-12-23 (#3801): the guard's three states are the kit's three, large and centred, so every page
+// and the summer board (its LoadError) follow.
+describe('the three states are the large centred ones', () => {
+  const guard = (over: { isLoading?: boolean; error?: Error }) =>
+    render(
+      <QueryGuard
+        isLoading={over.isLoading ?? false}
+        error={over.error ?? null}
+        data={undefined}
+        label="board"
+        onRetry={vi.fn()}
+      >
+        {() => <div>Content</div>}
+      </QueryGuard>
+    ).container.firstElementChild
+
+  it('loading', () => {
+    expect(guard({ isLoading: true })).toHaveClass('flex-col', 'items-center', 'py-14')
+  })
+  it('empty', () => {
+    const panel = guard({})
+    expect(panel).toHaveClass('flex-col', 'items-center', 'py-12', 'border-dashed')
+    expect(panel?.querySelector('p')).toHaveClass('text-base', 'font-semibold')
+  })
+  it('error, with Try again under the words', () => {
+    const panel = guard({ error: new Error('read timed out') })
+    expect(panel).toHaveClass('flex-col', 'items-center', 'py-12', 'border-red-300')
+    expect(panel?.querySelector('p')).toHaveTextContent('Failed to load board data: read timed out')
+    expect(panel?.lastElementChild).toHaveTextContent('Try again')
+  })
+})

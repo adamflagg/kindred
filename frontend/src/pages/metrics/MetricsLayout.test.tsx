@@ -460,13 +460,13 @@ describe('MetricsLayout — a saved link to a length this season did not run as 
       renderWithRouter(`/analytics/registration/${page}?duration=4-week%2B`)
       expect(screen.queryByTestId('child')).not.toBeInTheDocument()
       const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
-      expect(line).toHaveTextContent('Teen programs are under Teens.')
+      expect(line.parentElement).toHaveTextContent('Teen programs are under Teens.')
     }
   )
 
   it('sets the sentence at the size of the link in it', () => {
     renderWithRouter('/analytics/registration/overview?duration=4-week%2B')
-    const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
+    const line = screen.getByText(/Teen programs are under/)
     const size = KIT_LINK.split(' ').find((c) => /^text-\[\d/.test(c)) ?? 'no size'
     expect(line).toHaveClass(size)
     expect(screen.getByRole('link', { name: 'Teens' })).toHaveClass(size)

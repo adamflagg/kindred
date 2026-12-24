@@ -227,11 +227,11 @@ describe('CompareTable (§S5 H)', () => {
 
   it('shows the kit’s dashed empty box when no applications are held (scenarios-12)', () => {
     table({ held: false, compare: undefined })
-    const box = screen.getByText(/No applications are held yet:/)
-    expect(box).toHaveClass('border-dashed')
+    const box = screen.getByText('No applications are held yet').parentElement as HTMLElement
+    expect(box).toHaveClass('border-dashed', 'print:hidden')
     expect(within(box).getByText('Update Applications').tagName).toBe('B')
     expect(box).toHaveTextContent(
-      'No applications are held yet: Update Applications first, then Compare prices every column on them.'
+      'Update Applications first, then Compare prices every column on them.'
     )
   })
 })

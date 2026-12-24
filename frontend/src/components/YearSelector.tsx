@@ -1,5 +1,5 @@
 import { Calendar } from 'lucide-react'
-import { Spinner, LoadingBlock } from '../kit/States'
+import { Spinner } from '../kit/States'
 import {
   ListPicker,
   ListPickerButton,
@@ -70,7 +70,11 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
         </ListPicker>
       </div>
 
-      {isTransitioning && <LoadingBlock variant="veil" />}
+      {isTransitioning && (
+        <div className="bg-background/80 absolute inset-0 flex items-center justify-center rounded-xl">
+          <Spinner size="4" tone="primary" />
+        </div>
+      )}
     </div>
   )
 }

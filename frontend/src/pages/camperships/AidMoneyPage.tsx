@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 
 import { aidHref, type AidView } from '../../components/camperships/view/asOf'
-import { KIT_LINK, KIT_LINK_SM } from '../../kit/tokens'
+import { KIT_BTN2, KIT_LINK_SM } from '../../kit/tokens'
 import { formatLongDate } from '../../kit/dates'
 import { RegisterTab } from '../../components/camperships/grants/RegisterTab'
 import { householdParam } from '../../components/camperships/money/moneyTabs'
@@ -71,15 +71,12 @@ export default function AidMoneyPage() {
           tabs={<AidTabNav section={MONEY} tabs={mine} view={view} />}
         />
         <EmptyPanel
-          variant="held"
-          title={
-            <>
-              Development opens{' '}
-              <Link className={KIT_LINK} to={aidHref(`${MONEY.path}/${first.slug}`, view)}>
-                {MONEY.label} › {first.label}
-              </Link>{' '}
-              only: {refused.label} isn&apos;t one of its tabs.
-            </>
+          title={`Development opens ${MONEY.label} › ${first.label} only`}
+          detail={<>{refused.label} isn&apos;t one of its tabs.</>}
+          action={
+            <Link className={KIT_BTN2} to={aidHref(`${MONEY.path}/${first.slug}`, view)}>
+              {MONEY.label} › {first.label}
+            </Link>
           }
         />
       </div>

@@ -5,7 +5,7 @@ import { BunkRequestProvider } from '../../providers/BunkRequestProvider'
 import { Suspense } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
-import { ErrorPanel } from '../../kit/States'
+import { EmptyPanel, ErrorPanel } from '../../kit/States'
 
 /**
  * /camper/:camperId/popout
@@ -32,8 +32,8 @@ export default function CamperPopout() {
 
   if (!camperId) {
     return (
-      <ErrorPanel
-        variant="popoutPlain"
+      <EmptyPanel
+        className="m-6"
         title="Camper id required"
         detail="Missing camperId in URL path."
       />
@@ -42,8 +42,8 @@ export default function CamperPopout() {
 
   if (!sessionStr) {
     return (
-      <ErrorPanel
-        variant="popoutPlain"
+      <EmptyPanel
+        className="m-6"
         title="Session required"
         detail={
           <>
@@ -57,8 +57,8 @@ export default function CamperPopout() {
   const sessionCmId = parseInt(sessionStr, 10)
   if (Number.isNaN(sessionCmId)) {
     return (
-      <ErrorPanel
-        variant="popoutPlain"
+      <EmptyPanel
+        className="m-6"
         title="Invalid session id"
         detail={
           <>
@@ -86,14 +86,10 @@ function CamperPopoutContents({
         <ErrorBoundary
           fallback={(error, reset) => (
             <ErrorPanel
-              variant="camperDetail"
+              className="m-4"
               title={<>Couldn&apos;t load camper details: {error.message}</>}
               action={
-                <button
-                  type="button"
-                  onClick={() => reset()}
-                  className={`${BUTTON_LOOK.retryRed} mt-2`}
-                >
+                <button type="button" onClick={() => reset()} className={BUTTON_LOOK.retryRed}>
                   Retry
                 </button>
               }

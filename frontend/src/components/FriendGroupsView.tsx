@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { SpinnerRing } from '../kit/States'
+import { LoadingBlock } from '../kit/States'
 
 // Lazy load the heavy graph component (~500KB cytoscape)
 const SocialNetworkGraph = lazy(() => import('./SocialNetworkGraph'))
@@ -10,13 +10,7 @@ interface FriendGroupsViewProps {
 
 export default function FriendGroupsView({ sessionCmId }: FriendGroupsViewProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[400px] items-center justify-center">
-          <SpinnerRing variant="lodge" />
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingBlock className="min-h-[400px]" />}>
       <SocialNetworkGraph sessionCmId={sessionCmId} />
     </Suspense>
   )

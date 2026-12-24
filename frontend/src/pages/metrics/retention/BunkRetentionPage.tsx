@@ -15,7 +15,7 @@ import { useBunkStaff } from '../../../hooks/useBunkStaff'
 import { buildSessionDateLookup } from '../../../utils/sessionUtils'
 import { SessionBunkHeatmap } from '../../../components/metrics/SessionBunkHeatmap'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 export default function BunkRetentionPage() {
   const { currentYear } = useCurrentYear()
   const { campSessions } = useMetricsSession()
@@ -67,9 +67,7 @@ export default function BunkRetentionPage() {
               />
             </div>
           ) : (
-            <StateLine tone="muted" className="py-8 text-center">
-              No bunk retention data available
-            </StateLine>
+            <EmptyPanel title="No bunk retention data available" />
           )
         }
       </QueryGuard>

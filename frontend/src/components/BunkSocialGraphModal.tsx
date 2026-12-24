@@ -121,7 +121,7 @@ interface BunkGraphData {
 // (e.g. bunkSwap) can import them without depending on this component.
 import { getBunkType, extractSortKey, isAGBunkName } from '../utils/bunkNaming'
 import { Checkbox } from '../kit/Checkbox'
-import { EmptyPanel, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 /**
  * Build a PocketBase filter for fetching bunks by cm_id within a specific year.
@@ -530,15 +530,13 @@ export default function BunkSocialGraphModal({
       <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
         {isLoading ? (
           <div className="flex h-64 items-center justify-center sm:h-96">
-            <StateLine tone="gray" as="div" className="px-4 text-center">
-              Loading bunk social network...
-            </StateLine>
+            <LoadingBlock>Loading bunk social network...</LoadingBlock>
           </div>
         ) : graphData ? (
           graphData.nodes.length === 0 ? (
             <div className="flex h-64 items-center justify-center sm:h-96">
               <EmptyPanel
-                variant="bunkGraph"
+                frame={false}
                 icon={AlertTriangle}
                 title="No Campers Found"
                 detail={
@@ -808,9 +806,7 @@ export default function BunkSocialGraphModal({
           )
         ) : (
           <div className="flex h-64 items-center justify-center sm:h-96">
-            <StateLine tone="gray" as="div" className="px-4 text-center">
-              No social network data available
-            </StateLine>
+            <EmptyPanel frame={false} title="No social network data available" />
           </div>
         )}
       </div>

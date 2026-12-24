@@ -9,7 +9,7 @@ import {
   type MetricsSessionContextType,
 } from '../../hooks/useMetricsSession'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { makeClient, renderCapture } from '../../test/captureStateHarness'
 
 /** What the next metrics fetch answers; keyed by a url fragment. */
@@ -116,7 +116,7 @@ const PAGES: Array<[string, string, string, unknown, () => React.ReactElement]> 
   ],
   [
     'velocity-page-empty',
-    'No velocity data available. Nobody has applied yet, or this season has no registration date.',
+    'No velocity data available.',
     '/velocity',
     { combined: { weekly: [] } },
     () => <VelocityPage />,
@@ -160,7 +160,7 @@ describe('state capture: metrics lines', () => {
         client: makeClient(),
       })
       const el = await screen.findByText(words, undefined, CAPTURE_WAIT)
-      expectFixture('state', name, normalisedOuterHtml(el))
+      expectFixture('state', name, stateOuterHtml(el))
     })
   }
 
@@ -178,7 +178,7 @@ describe('state capture: metrics lines', () => {
     expectFixture(
       'state',
       'today-parts-card-state-empty',
-      normalisedOuterHtml(container.firstElementChild as Element)
+      stateOuterHtml(container.firstElementChild as Element)
     )
   })
 })

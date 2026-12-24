@@ -24,10 +24,9 @@ function NoSessionThisSeason({
   const { currentYear, setCurrentYear, availableYears } = useCurrentYear()
   return (
     <EmptyPanel
-      variant="season"
       title={noSessionLine(from, currentYear, program)}
       action={
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           {availableYears.includes(from.year) && (
             <button
               type="button"

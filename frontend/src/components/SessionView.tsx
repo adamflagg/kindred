@@ -51,7 +51,7 @@ import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
 import { LoadError } from '../kit/QueryGuard'
-import { StateLine } from '../kit/States'
+import { LoadingBlock, StateLine } from '../kit/States'
 
 export default function SessionView() {
   const { sessionId, '*': tabPath } = useParams<{
@@ -546,9 +546,7 @@ export default function SessionView() {
                 />
               </BunkRequestProvider>
             ) : (
-              <StateLine tone="muted" as="div" className="text-center">
-                Loading session data...
-              </StateLine>
+              <LoadingBlock>Loading session data...</LoadingBlock>
             )}
           </Activity>
         )}
@@ -560,9 +558,7 @@ export default function SessionView() {
               <FriendGroupsView sessionCmId={selectedSessionCmId} />
             </BunkRequestProvider>
           ) : (
-            <StateLine tone="muted" as="div" className="text-center">
-              Loading session data...
-            </StateLine>
+            <LoadingBlock>Loading session data...</LoadingBlock>
           )}
         </Activity>
       </div>

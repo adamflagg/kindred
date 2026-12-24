@@ -10,7 +10,7 @@ import { SyncTab } from '../../components/admin/SyncTab'
 import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRollForwardPanel'
 import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { expectFixture } from './fixture'
-import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { normalisedHtml, stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -174,14 +174,14 @@ describe('state capture: ConfigTab', () => {
     solver.reset = { isPending: true }
     renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
     const btn = screen.getByTitle('Reset all settings to factory defaults')
-    expectFixture('state', 'config-tab-reset-pending', normalisedOuterHtml(btn))
+    expectFixture('state', 'config-tab-reset-pending', stateOuterHtml(btn))
   })
   it('ConfigTab saving', () => {
     solver.update = { isPending: true }
     renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '12' } })
     const btn = screen.getByRole('button', { name: /saving/i })
-    expectFixture('state', 'config-tab-saving', normalisedOuterHtml(btn))
+    expectFixture('state', 'config-tab-saving', stateOuterHtml(btn))
   })
   it('StatusIcon running', () => {
     const { container } = renderCapture(<StatusIcon status="running" />)
@@ -193,7 +193,7 @@ describe('state capture: process options and lodging panels', () => {
   it('ProcessRequestOptions processing', () => {
     renderCapture(<ProcessRequestOptions isOpen onClose={noop} onSubmit={noop} isProcessing />)
     const btn = screen.getByRole('button', { name: /processing/i })
-    expectFixture('state', 'process-request-options-processing', normalisedOuterHtml(btn))
+    expectFixture('state', 'process-request-options-processing', stateOuterHtml(btn))
   })
   it('WeekendStatusPanel pending', async () => {
     weekend.sessions = {
@@ -220,7 +220,7 @@ describe('state capture: process options and lodging panels', () => {
     await waitFor(() => {
       if (!btn.querySelector('.animate-spin')) throw new Error('not pending yet')
     }, CAPTURE_WAIT)
-    expectFixture('state', 'weekend-status-panel-pending', normalisedOuterHtml(btn))
+    expectFixture('state', 'weekend-status-panel-pending', stateOuterHtml(btn))
   })
   it('SeasonRollForwardPanel carrying forward', async () => {
     const plan = {
@@ -242,7 +242,7 @@ describe('state capture: process options and lodging panels', () => {
       await screen.findByRole('button', { name: /carry 3 forward/i }, CAPTURE_WAIT)
     )
     const btn = await screen.findByRole('button', { name: /carrying forward/i }, CAPTURE_WAIT)
-    expectFixture('state', 'season-roll-forward-panel-applying', normalisedOuterHtml(btn))
+    expectFixture('state', 'season-roll-forward-panel-applying', stateOuterHtml(btn))
   })
 })
 
@@ -279,10 +279,10 @@ describe('state capture: sync tab', () => {
         .getAllByRole('button')
         .find((b) => b.querySelector('.animate-spin'))
       if (!btn) throw new Error(`no spinner button in ${name}`)
-      expectFixture('state', `sync-tab-${slug}`, normalisedOuterHtml(btn))
+      expectFixture('state', `sync-tab-${slug}`, stateOuterHtml(btn))
     }
     const chip = container.querySelector('.from-forest-100') as Element
-    expectFixture('state', 'sync-tab-running-chip', normalisedOuterHtml(chip))
+    expectFixture('state', 'sync-tab-running-chip', stateOuterHtml(chip))
   })
 
   it('SyncTab full-mode starting and cancelling', () => {
@@ -292,12 +292,12 @@ describe('state capture: sync tab', () => {
     expectFixture(
       'state',
       'sync-tab-cancel-pending',
-      normalisedOuterHtml(screen.getByTitle('Cancel the currently running sync'))
+      stateOuterHtml(screen.getByTitle('Cancel the currently running sync'))
     )
     expectFixture(
       'state',
       'sync-tab-run-sync-starting',
-      normalisedOuterHtml(screen.getByRole('button', { name: /starting/i }))
+      stateOuterHtml(screen.getByRole('button', { name: /starting/i }))
     )
   })
 
@@ -311,9 +311,9 @@ describe('state capture: sync tab', () => {
     expectFixture(
       'state',
       'sync-tab-phase-starting',
-      normalisedOuterHtml(screen.getByRole('button', { name: /starting/i }))
+      stateOuterHtml(screen.getByRole('button', { name: /starting/i }))
     )
     const header = screen.getAllByRole('button', { name: /^run phase/i })[0] as HTMLElement
-    expectFixture('state', 'sync-tab-phase-header-run', normalisedOuterHtml(header))
+    expectFixture('state', 'sync-tab-phase-header-run', stateOuterHtml(header))
   })
 })

@@ -81,12 +81,12 @@ describe('SeasonEmptyState', () => {
     expect(screen.queryByText(/Priority registration/)).not.toBeInTheDocument()
   })
 
-  it('uses the mock’s card markup (board 9: card-lodge, centred, one semibold line)', () => {
+  it('is the one empty panel of the app: centred, one semibold line (#3801)', () => {
     const { container } = render(
       <SeasonEmptyState year={2027} prior={2026} neverSynced={false} onViewPrior={vi.fn()} />
     )
     const card = container.firstElementChild
-    expect(card).toHaveClass('card-lodge', 'px-6', 'py-8', 'text-center')
+    expect(card).toHaveClass('border-dashed', 'px-6', 'py-12', 'text-center')
     expect(screen.getByText(/No enrollments yet/).closest('p')).toHaveClass(
       'text-foreground',
       'text-base',

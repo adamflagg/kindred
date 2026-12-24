@@ -1,8 +1,15 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { EmptyPanel, ErrorPanel, Spinner } from '../../kit/States'
-import { ExternalLink, FileSpreadsheet, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
+import {
+  ExternalLink,
+  RefreshCw,
+  FileSpreadsheet,
+  CheckCircle,
+  Clock,
+  AlertTriangle,
+} from 'lucide-react'
 import {
   useSheetsWorkbooks,
   useMultiWorkbookExport,
@@ -130,7 +137,6 @@ export function SheetsTab() {
   if (error) {
     return (
       <ErrorPanel
-        variant="sheets"
         title={
           <>Failed to load workbooks: {error instanceof Error ? error.message : 'Unknown error'}</>
         }
@@ -161,23 +167,18 @@ export function SheetsTab() {
             disabled={multiExport.isPending}
             className={BUTTON_LOOK.solidXsIcon}
           >
-            <Spinner icon="refresh" size="3.5" spinning={multiExport.isPending} />
+            {multiExport.isPending ? <Spinner size="3.5" /> : <RefreshCw className="h-3.5 w-3.5" />}
             <span>{multiExport.isPending ? 'Exporting...' : 'Full Export'}</span>
           </button>
         </div>
       </div>
 
       {/* Loading State */}
-      {isLoading && (
-        <div className="flex items-center justify-center py-12">
-          <Spinner icon="refresh" size="6" tone="primary" />
-        </div>
-      )}
+      {isLoading && <LoadingBlock />}
 
       {/* No Workbooks State */}
       {!isLoading && workbooks?.length === 0 && (
         <EmptyPanel
-          variant="sheets"
           icon={FileSpreadsheet}
           title="No workbooks yet"
           action={

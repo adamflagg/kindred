@@ -45,7 +45,7 @@ import { keepSeason } from '../../../utils/programUrls'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { UnitHead } from '../../../kit/PanelHead'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 import { LodgingUnitForm } from './LodgingUnitForm'
@@ -333,12 +333,10 @@ export function LodgingUnitsPanel() {
                 }}
                 onCancel={editor.close}
               />
+            ) : areasQuery.isError ? (
+              <ErrorPanel title="The areas could not be loaded, so a unit cannot be edited right now." />
             ) : (
-              <StateLine tone="mutedSm">
-                {areasQuery.isError
-                  ? 'The areas could not be loaded, so a unit cannot be edited right now.'
-                  : 'Loading areas…'}
-              </StateLine>
+              <LoadingBlock>Loading areas…</LoadingBlock>
             )}
           </div>
         </Modal>
@@ -369,10 +367,14 @@ export function LodgingUnitsPanel() {
             // truthy and would otherwise render a headers-only table. An
             // un-rolled year seeds no rows at all, so the fix belongs one
             // click away rather than left for staff to discover.
-            <StateLine tone="mutedSm" className="py-12 text-center">
-              No lodging units for this season yet. Carry them forward from last year under{' '}
-              <SeasonLink />.
-            </StateLine>
+            <EmptyPanel
+              title="No lodging units for this season yet."
+              detail={
+                <>
+                  Carry them forward from last year under <SeasonLink />.
+                </>
+              }
+            />
           ) : (
             <Card pad="4" className="overflow-x-auto">
               <table className={LOOK.table}>

@@ -13,7 +13,7 @@ import { MemoryRouter, useSearchParams } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { AidWriteError } from '../../services/camperships/aidApi'
 import type { ApiAidRulesDraft } from '../../types/api-types'
 import { isRulesSection } from '../../components/camperships/season/rules/rulesModel'
@@ -148,7 +148,7 @@ describe('state capture: rules section editor', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'rules-section-editor-opening', normalisedOuterHtml(el))
+    expectFixture('state', 'rules-section-editor-opening', stateOuterHtml(el))
   })
   it('RulesSectionEditor loading what changed', async () => {
     outcome = { kind: 'refused', status: 409, message: 'Someone else changed this; reload' }
@@ -160,7 +160,7 @@ describe('state capture: rules section editor', () => {
     await userEvent.type(box, '150')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const el = await screen.findByText('Loading what changed…', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'rules-section-editor-loading-changes', normalisedOuterHtml(el))
+    expectFixture('state', 'rules-section-editor-loading-changes', stateOuterHtml(el))
     void within
   })
 })

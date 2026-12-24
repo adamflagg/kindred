@@ -81,18 +81,11 @@ export function ParseAnalysisGroupedList({
   }, [items, searchQuery])
 
   if (isLoading) {
-    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
+    return <LoadingBlock>Loading requests...</LoadingBlock>
   }
 
   if (filteredItems.length === 0) {
-    return (
-      <EmptyPanel
-        variant="debug"
-        icon={User}
-        title="No results found"
-        detail="Try adjusting your filters"
-      />
-    )
+    return <EmptyPanel icon={User} title="No results found" detail="Try adjusting your filters" />
   }
 
   return (

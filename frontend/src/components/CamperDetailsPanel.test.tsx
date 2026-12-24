@@ -308,7 +308,7 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="12345" onClose={mockOnClose} />)
 
       // Should show spinner during loading
-      expect(document.querySelector('.spinner-lodge')).toBeInTheDocument()
+      expect(document.querySelector('[data-kit-state="loading"]')).toBeInTheDocument()
     })
 
     it('shows "Camper not found" when camper data is missing', async () => {

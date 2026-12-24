@@ -3,14 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { SortableColumnHeader } from './SortableColumnHeader'
-import {
-  KIT_BOUNDED,
-  KIT_EMPTY,
-  KIT_CUT,
-  KIT_LINK_CELL,
-  KIT_SEARCH,
-  KIT_TOOLBAR_STATUS,
-} from './tokens'
+import { KIT_BOUNDED, KIT_CUT, KIT_LINK_CELL, KIT_SEARCH, KIT_TOOLBAR_STATUS } from './tokens'
 import { CopyButton, CsvButton } from './CsvButton'
 import { DefRef, type DefinitionNote } from './DefinitionNotes'
 import { KIT_BAND, KIT_RULE, TABLE_CARD } from './kitStyles'
@@ -82,7 +75,7 @@ export interface ReportTableProps {
   readonly description?: ReactNode | undefined
   /** The sort while the URL carries none (the URL wins; a header click toggles from it). */
   readonly defaultSort?: { readonly key: string; readonly dir: 'asc' | 'desc' } | undefined
-  /** Replaces the grid with a muted empty body (a refused date): the heading row stays. */
+  /** Stands in for the grid (an `EmptyPanel` or `ErrorPanel`: a refused date): the heading row stays. */
   readonly emptyBody?: ReactNode | undefined
   /** Words under the table. */
   readonly footnote?: ReactNode | undefined
@@ -471,7 +464,7 @@ export function ReportTable({
         </div>
       )}
       {emptyBody !== undefined ? (
-        <div className={KIT_EMPTY}>{emptyBody}</div>
+        emptyBody
       ) : (
         <div className={bounded ? KIT_BOUNDED : TABLE_CARD}>
           {/* aria-label: a test handle naming the table by its heading (frontend/CLAUDE.md's rule). */}

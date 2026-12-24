@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useParams } from 'react-router'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Save, RotateCcw, Search, X } from 'lucide-react'
-import { EmptyPanel, ErrorPanel, Spinner, SpinnerRing } from '../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
@@ -116,15 +116,11 @@ export function ConfigTab() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <SpinnerRing variant="lodge" />
-      </div>
-    )
+    return <LoadingBlock />
   }
 
   if (error) {
-    return <ErrorPanel variant="config" title="Failed to load configuration" />
+    return <ErrorPanel title="Failed to load configuration" />
   }
 
   return (
@@ -183,11 +179,7 @@ export function ConfigTab() {
               className={`${BUTTON_LOOK.redTextSm} w-full`}
               title="Reset all settings to factory defaults"
             >
-              {resetConfig.isPending ? (
-                <Spinner icon="refresh" size="4" />
-              ) : (
-                <RotateCcw className="h-4 w-4" />
-              )}
+              {resetConfig.isPending ? <Spinner size="4" /> : <RotateCcw className="h-4 w-4" />}
               Reset to Defaults
             </button>
             <p className="text-muted-foreground mt-1.5 px-4 text-xs">Restores factory settings</p>
@@ -224,9 +216,7 @@ export function ConfigTab() {
             />
           ))}
 
-          {filteredSections.length === 0 && (
-            <EmptyPanel variant="config" icon={Search} title="No settings found" />
-          )}
+          {filteredSections.length === 0 && <EmptyPanel icon={Search} title="No settings found" />}
         </div>
       </div>
 

@@ -12,11 +12,10 @@
  */
 
 import type { ReactNode } from 'react'
-import { AlertCircle } from 'lucide-react'
-import { LoadingBlock, Spinner, StateLine } from './States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from './States'
 import { KIT_BTN } from './tokens'
 
-/** The red error line, with "Try again" when the page can refetch. */
+/** The failed panel, with "Try again" when the page can refetch. */
 export function LoadError({
   label,
   error,
@@ -27,19 +26,16 @@ export function LoadError({
   onRetry?: (() => void) | undefined
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-12">
-      <div className="flex items-center text-red-600 dark:text-red-400">
-        <AlertCircle className="mr-2 h-6 w-6" />
-        <span>
-          Failed to load {label} data: {error.message}
-        </span>
-      </div>
-      {onRetry && (
-        <button type="button" data-app-chrome className={KIT_BTN} onClick={onRetry}>
-          Try again
-        </button>
-      )}
-    </div>
+    <ErrorPanel
+      title={`Failed to load ${label} data: ${error.message}`}
+      action={
+        onRetry && (
+          <button type="button" data-app-chrome className={KIT_BTN} onClick={onRetry}>
+            Try again
+          </button>
+        )
+      }
+    />
   )
 }
 
@@ -107,7 +103,7 @@ export function QueryGuard<T>({
   children,
 }: QueryGuardProps<T>) {
   if (isLoading) {
-    return <LoadingBlock variant="page">Loading {label} data...</LoadingBlock>
+    return <LoadingBlock>Loading {label} data...</LoadingBlock>
   }
 
   if (error) {
@@ -115,11 +111,7 @@ export function QueryGuard<T>({
   }
 
   if (!data) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        {emptyMessage ?? 'No data available'}
-      </StateLine>
-    )
+    return <EmptyPanel title={emptyMessage ?? 'No data available'} />
   }
 
   return (

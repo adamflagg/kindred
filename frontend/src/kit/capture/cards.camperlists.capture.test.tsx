@@ -80,7 +80,8 @@ describe('card surfaces: camper pages', () => {
       <CampersView sessionId="s1" session={undefined as never} campers={[]} bunks={[]} />
     )
     await waitFor(() => {
-      if (container.querySelector('.border-3')) throw new Error('table still pending')
+      if (container.querySelector('[data-kit-state="loading"]'))
+        throw new Error('table still pending')
     }, CAPTURE_WAIT)
     const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
     if (!card) throw new Error('results card not found')
@@ -91,7 +92,8 @@ describe('card surfaces: camper pages', () => {
     const { container } = renderCapture(<AllCampersView />)
     await waitFor(() => {
       if (screen.queryByText('Loading campers...')) throw new Error('still loading')
-      if (container.querySelector('.border-3')) throw new Error('table still pending')
+      if (container.querySelector('[data-kit-state="loading"]'))
+        throw new Error('table still pending')
     }, CAPTURE_WAIT)
     const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
     if (!card) throw new Error('results card not found')

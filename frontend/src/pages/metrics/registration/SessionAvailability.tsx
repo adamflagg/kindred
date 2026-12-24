@@ -24,7 +24,7 @@ import type { SortValue } from '../../../utils/tableSort'
 import { AVAIL_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { Card } from '../../../kit/CardSurface'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 
 const GRADES = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 // Teen programs only serve rising-11th (TLI) and rising-12th (SCIT) graders,
@@ -671,11 +671,7 @@ export default function SessionAvailability() {
           guardedData.ag_sessions.length === 0 &&
           guardedData.teen_sessions.length === 0
         ) {
-          return (
-            <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-              No availability data for the selected filters
-            </StateLine>
-          )
+          return <EmptyPanel title="No availability data for the selected filters" />
         }
 
         const { ag_sessions } = guardedData

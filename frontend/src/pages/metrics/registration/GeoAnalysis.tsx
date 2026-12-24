@@ -267,7 +267,6 @@ export default function GeoAnalysis() {
           if (!anyData) {
             return (
               <EmptyPanel
-                variant="geo"
                 icon={Globe}
                 title="No Geographic Data"
                 detail={

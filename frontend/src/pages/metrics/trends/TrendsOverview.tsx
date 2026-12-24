@@ -48,7 +48,7 @@ import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface GroupedChartItem {
@@ -244,7 +244,7 @@ export default function TrendsOverview() {
   }, [trendsData?.years, numYearsDisplay])
 
   if (isLoading || trendsLoading) {
-    return <LoadingBlock variant="page">Loading historical trends...</LoadingBlock>
+    return <LoadingBlock>Loading historical trends...</LoadingBlock>
   }
 
   if (error || trendsError) {
@@ -261,11 +261,7 @@ export default function TrendsOverview() {
   }
 
   if (!data || data.years.length === 0) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No historical data available for previous years.
-      </StateLine>
-    )
+    return <EmptyPanel title="No historical data available for previous years." />
   }
 
   // Calculate summary metrics

@@ -337,10 +337,10 @@ export default function CampersView({
 
         {/* Results List */}
         {!isTableVisible ? (
-          <LoadingBlock variant="campersAlt">Loading campers...</LoadingBlock>
+          <LoadingBlock>Loading campers...</LoadingBlock>
         ) : filteredCampers.length === 0 ? (
           <EmptyPanel
-            variant="campersAlt"
+            frame={false}
             icon={Users}
             title="No campers found"
             detail="Try adjusting your search or filters"

@@ -9,7 +9,7 @@ import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline
 import { ParsedRequestsPanel } from '../../components/camper/ParsedRequestsPanel'
 import { SiblingsPanel } from '../../components/camper/SiblingsPanel'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import type { Camper } from '../../types/app-types'
 import { emptyCamperSatisfaction } from '../../types/satisfaction'
@@ -42,7 +42,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'camp-journey-timeline-failed',
-      normalisedOuterHtml(screen.getByText("Couldn't load past years").parentElement as Element)
+      stateOuterHtml(screen.getByText("Couldn't load past years").parentElement as Element)
     )
   })
   it('CampJourneyTimeline failed under rows', () => {
@@ -63,7 +63,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'camp-journey-timeline-failed-under-rows',
-      normalisedOuterHtml(screen.getByText("Couldn't load past years"))
+      stateOuterHtml(screen.getByText("Couldn't load past years"))
     )
   })
   it('CampJourneyTimeline first year', () => {
@@ -71,7 +71,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'camp-journey-timeline-first-year',
-      normalisedOuterHtml(screen.getByText('First year at camp!').parentElement as Element)
+      stateOuterHtml(screen.getByText('First year at camp!').parentElement as Element)
     )
   })
   it('SiblingsPanel failed', () => {
@@ -85,7 +85,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'siblings-panel-failed',
-      normalisedOuterHtml(screen.getByText('Error loading siblings').parentElement as Element)
+      stateOuterHtml(screen.getByText('Error loading siblings').parentElement as Element)
     )
   })
   it('SiblingsPanel empty', () => {
@@ -99,7 +99,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'siblings-panel-empty',
-      normalisedOuterHtml(screen.getByText('No siblings found').parentElement as Element)
+      stateOuterHtml(screen.getByText('No siblings found').parentElement as Element)
     )
   })
   it('ParsedRequestsPanel empty', () => {
@@ -108,9 +108,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'parsed-requests-panel-empty',
-      normalisedOuterHtml(
-        screen.getByText('No parsed bunk requests found').parentElement as Element
-      )
+      stateOuterHtml(screen.getByText('No parsed bunk requests found').parentElement as Element)
     )
   })
   it('BunkingStatusPanel none on file', () => {
@@ -129,7 +127,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'bunking-status-panel-none',
-      normalisedOuterHtml(screen.getByText('No bunk requests on file').parentElement as Element)
+      stateOuterHtml(screen.getByText('No bunk requests on file').parentElement as Element)
     )
   })
 })
