@@ -577,6 +577,7 @@ def _make_br(
     status: str = "resolved",
     disposition_reason: str = "",
     requester_id: int | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> MagicMock:
     """Build a MagicMock bunk_requests record."""
     br = MagicMock()
@@ -586,6 +587,7 @@ def _make_br(
     br.session_id = session_id
     br.status = status
     br.disposition_reason = disposition_reason
+    br.metadata = metadata
     return br
 
 
@@ -684,6 +686,25 @@ class TestRunTargetReconcilePhase:
         assert result["reopened_count"] == 0
         pb_client.collection.return_value.update.assert_called_once_with(
             "br1", {"status": "declined", "disposition_reason": "session_mismatch"}
+        )
+
+    def test_leaves_a_request_the_session_move_job_will_put_back(self) -> None:
+        """The requester left and came back, and so far only the hourly sync has seen it. The nightly
+        reconcile_request_lifecycle puts the request back as it stood, staff's approval included;
+        an upload's run that reopened it first would leave it pending for good."""
+        attendees = [_make_attendee(cm_id, status_id=2, session_cm_id=100) for cm_id in (1001, 1002)]
+        before = {"before_session_move": {"status": "resolved", "disposition_reason": "exact_match"}}
+        brs = [
+            _make_br("br1", 1002, 100, "declined", "session_mismatch", requester_id=1001, metadata=before),
+            _make_br("br2", 1002, 100, "declined", "session_mismatch", requester_id=1001, metadata={}),
+        ]
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
+
+        run_target_reconcile_phase(pb_client, year=2025)
+
+        pb_client.collection.return_value.update.assert_called_once_with(
+            "br2", {"status": "pending", "disposition_reason": "enrollment_change"}
         )
 
     def test_fully_cancelled_person_gets_target_not_attending(self) -> None:
