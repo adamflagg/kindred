@@ -65,6 +65,7 @@ interface GraphNode {
   community: number | null
   first_year?: boolean
   last_year_session?: string | null
+  last_year_session_type?: string | null
   last_year_bunk?: string | null
   /** Current bunk name — populated for cross-scope ghost nodes. */
   bunk_name?: string | null

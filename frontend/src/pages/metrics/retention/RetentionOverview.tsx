@@ -37,7 +37,7 @@ import {
   sortPriorSessionDataByDate,
 } from '../../../utils/sessionUtils'
 import { OutlierSection } from '../../../components/metrics/RetentionNotableOutliers'
-import { schoolChartName, sessionChartName, synagogueChartName } from '../../../utils/chartLabels'
+import { schoolAxisNames, sessionAxisNames, synagogueAxisNames } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
@@ -452,7 +452,7 @@ export default function RetentionOverview() {
               title={`Retention by ${currentYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={sessionChartName}
+              axisNames={sessionAxisNames}
               compare={compare}
               onBarClick={(item) => setFilter(makeRetentionFilter('retention_session', item))}
             />
@@ -463,7 +463,7 @@ export default function RetentionOverview() {
               title={`Retention by ${priorYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={sessionChartName}
+              axisNames={sessionAxisNames}
               compare={compare}
             />
           )}
@@ -518,7 +518,7 @@ export default function RetentionOverview() {
                 sortBy="count"
                 barWidthPercent={78}
                 compare={compare}
-                shortenLabel={schoolChartName}
+                axisNames={schoolAxisNames}
                 onBarClick={(item) => setFilter(makeRetentionFilter('school', item))}
               />
             </div>
@@ -537,7 +537,7 @@ export default function RetentionOverview() {
                 sortBy="count"
                 barWidthPercent={78}
                 compare={compare}
-                shortenLabel={synagogueChartName}
+                axisNames={synagogueAxisNames}
                 onBarClick={(item) => setFilter(makeRetentionFilter('synagogue', item))}
               />
             </div>

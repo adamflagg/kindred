@@ -113,7 +113,7 @@ export function JotformPanel() {
                         {/* An Adult Reg tab reads short ("FC4 Adults"); the form card below
                             keeps CampMinder's full name as its heading. */}
                         {isFamilyAdultSessionType(entry.session_type)
-                          ? sessionName(entry.session_name, entry.session_type, 'tiny')
+                          ? sessionName(entry.session_name, 'family_adult', 'tiny')
                           : entry.session_name}
                       </PageTab>
                     )

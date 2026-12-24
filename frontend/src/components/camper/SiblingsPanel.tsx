@@ -99,7 +99,7 @@ export function SiblingsPanel({
                       <>
                         <Calendar className="h-3 w-3" />
                         <span>
-                          {sessionName(sibling.session.name, sibling.session.session_type, 'title')}
+                          {sessionName(sibling.session.name, sibling.session.session_type, 'short')}
                         </span>
                       </>
                     )}
@@ -112,7 +112,7 @@ export function SiblingsPanel({
                     {sibling.additionalSessions?.map((s, idx) => (
                       <Fragment key={`${s.name}-${String(idx)}`}>
                         <span className="text-border mx-1">|</span>
-                        <span>{sessionName(s.name, s.session_type, 'title')}</span>
+                        <span>{sessionName(s.name, s.session_type, 'short')}</span>
                       </Fragment>
                     ))}
                   </div>

@@ -29,7 +29,7 @@ import {
   dismissCabinConflict,
   listCabinConflicts,
 } from '../../../services/lodgingCrud'
-import { sessionName } from '../../../utils/sessionName'
+import { seasonSessionNames } from '../../../utils/sessionName'
 import {
   invalidateLodgingRegistryQueries,
   queryKeys,
@@ -40,16 +40,18 @@ import { Card } from '../../../kit/CardSurface'
 
 const NOTHING_WAITING = 'No cabin conflicts.'
 
-function weekendLabel(weekend: CabinConflictWeekend): string {
-  return weekend.name
-    ? sessionName(weekend.name, weekend.sessionType, 'identity')
-    : `session ${String(weekend.sessionCmId)}`
+function weekendLabels(weekends: readonly CabinConflictWeekend[]): string[] {
+  const names = seasonSessionNames(
+    weekends.map((w) => ({ name: w.name, session_type: w.sessionType })),
+    'short'
+  )
+  return weekends.map((w, i) => names[i] || `session ${String(w.sessionCmId)}`)
 }
 
 /** The row's one sentence, in the owner's plain wording. */
 function cabinConflictSentence(item: CabinConflictItem): string {
   const adult = item.adultName || `person ${String(item.personCmId)}`
-  const weekends = item.weekends.map(weekendLabel).join(' and ')
+  const weekends = weekendLabels(item.weekends).join(' and ')
   return `CampMinder has a different cabin for ${adult} than for their family at ${weekends}.`
 }
 

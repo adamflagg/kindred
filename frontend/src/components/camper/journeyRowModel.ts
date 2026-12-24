@@ -46,7 +46,7 @@ export function journeyRowsFromHistory(
       year: record.year,
       showYear,
       isCurrentYear,
-      session: sessionName(record.sessionName, record.sessionType, 'title'),
+      session: sessionName(record.sessionName, record.sessionType, 'short') || 'Unknown Session',
       subtitle: subtitle.length > 0 ? subtitle : undefined,
       // Housing only for enrolled rows that actually have a label. No-label
       // prior years (teen / 2022 gap / unresolved housing) get an empty cell.

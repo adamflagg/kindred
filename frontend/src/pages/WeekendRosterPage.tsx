@@ -72,7 +72,7 @@ import { SessionMissing } from '../components/SessionMissing'
 import { withoutRosterFilters } from '../components/weekend/rosterFilters'
 import { keepSeason } from '../utils/programUrls'
 import { WEEKEND_ADDRESSES } from '../utils/sessionForSeason'
-import { sessionName } from '../utils/sessionName'
+import { seasonNamer, sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
 import { Chip } from '../kit/Chip'
@@ -346,9 +346,8 @@ export default function WeekendRosterPage() {
   const parties = useMemo(() => rosterQuery.data?.parties ?? [], [rosterQuery.data])
   const units = useMemo(() => rosterQuery.data?.units ?? [], [rosterQuery.data])
   // The weekend as its title prints it; the Adult Reg labels reuse it (OD-52).
-  const weekendName = selectedSession
-    ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
-    : ''
+  const nameOf = seasonNamer(sessions, 'short')
+  const weekendName = selectedSession ? nameOf(selectedSession) : ''
 
   // These two build a whole model to read a length — `countBoardSlots` indexes
   // the entire board, and `countMapUnits` builds the board AND the map model on
@@ -505,11 +504,11 @@ export default function WeekendRosterPage() {
           icon={Home}
           label={
             selectedSession
-              ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
+              ? nameOf(selectedSession)
               : resolving
                 ? 'Loading weekends…'
                 : missing?.status === 'none'
-                  ? sessionName(missing.from.name, missing.from.session_type, 'identity')
+                  ? sessionName(missing.from.name, missing.from.session_type, 'short')
                   : missing?.status === 'failed'
                     ? 'Weekend not loaded'
                     : 'Weekend not found'
@@ -520,7 +519,7 @@ export default function WeekendRosterPage() {
             // — a slug's uniqueness must not shift depending on which
             // other weekends happen to be cancelled this season.
             value: weekendRef(session, sessions),
-            label: sessionName(session.name, session.session_type, 'identity'),
+            label: nameOf(session),
           }))}
           onChange={(value: string) => {
             // CARRIES THE TAB. Switching weekends from inside one is how
@@ -629,15 +628,7 @@ export default function WeekendRosterPage() {
                   attributionChip={
                     <CabinWeekendEntry
                       sessionCmId={selectedCmId ?? 0}
-                      weekendLabel={
-                        selectedSession
-                          ? sessionName(
-                              selectedSession.name,
-                              selectedSession.session_type,
-                              'identity'
-                            )
-                          : ''
-                      }
+                      weekendLabel={weekendName}
                       canManage={canManageLodging}
                       parties={parties}
                       onOpenFamily={openFamilyPanel}

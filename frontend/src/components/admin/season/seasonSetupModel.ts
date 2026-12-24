@@ -8,7 +8,7 @@
  */
 
 import type { SeasonFacts, SessionPriceChange } from '../../../hooks/useSeasonFacts'
-import { sessionName } from '../../../utils/sessionName'
+import { seasonNamer, type TypedSessionName } from '../../../utils/sessionName'
 import { isTeenProgramType, type RegistrationSection } from '../../../utils/sessionTypePredicates'
 import { getSessionLengthCategory } from '../../../utils/sessionUtils'
 import { splitWeekendName } from '../../weekend/weekendNames'
@@ -190,24 +190,27 @@ const TYPE_ROW_NAMES: Record<string, string> = { scit: 'SCIT', tli: 'TLI', bmitz
 const isCollapsed = (s: SetupSession) =>
   s.session_type === 'bmitzvah' || (s.section === 'teen' && isTeenProgramType(s.session_type))
 
-/** The name staff know a session by here, and this year's half of a weekend's name (""). */
-export function setupName(s: { name: string; session_type: string }): {
-  name: string
-  yearName: string
-} {
-  switch (s.session_type) {
-    case 'ag':
-      return { name: sessionName(s.name, 'ag', 'matrix'), yearName: '' }
-    case 'quest':
-      return { name: sessionName(s.name, 'quest', 'short'), yearName: '' }
-    case 'family':
-    case 'adult':
-      return {
-        name: sessionName(s.name, s.session_type, 'identity'),
-        yearName: splitWeekendName(s.name).qualifier,
+/**
+ * The name staff know each of a season's sessions by here, and this year's half of a weekend's name (""). Two weekends
+ * that would print the same print in full, which holds that half already.
+ */
+export function setupNames(
+  season: readonly TypedSessionName[]
+): (s: TypedSessionName) => { name: string; yearName: string } {
+  const nameOf = seasonNamer(season, 'short')
+  return (s) => {
+    switch (s.session_type) {
+      case 'ag':
+      case 'quest':
+        return { name: nameOf(s), yearName: '' }
+      case 'family':
+      case 'adult': {
+        const name = nameOf(s)
+        return { name, yearName: name === s.name ? '' : splitWeekendName(s.name).qualifier }
       }
-    default:
-      return { name: s.name, yearName: '' }
+      default:
+        return { name: s.name, yearName: '' }
+    }
   }
 }
 
@@ -300,6 +303,7 @@ export function buildRows(
     }
   }
 
+  const nameOf = setupNames(sessions)
   const sessionRow = (s: SetupSession): SetupRow => {
     const own = prices.get(s.cm_id)
     // Family Camp holds the two per-person rates and no price; every other section holds a price and no rates (the
@@ -318,7 +322,7 @@ export function buildRows(
     const key = `session_${String(s.cm_id)}`
     return {
       key,
-      ...setupName(s),
+      ...nameOf(s),
       fullName: s.name,
       section: s.section,
       stored: { ...figures(key), ...fees },
@@ -332,7 +336,7 @@ export function buildRows(
         s.session_type === 'ag'
           ? {
               rowKey: parentId === null ? null : `session_${String(parentId)}`,
-              name: parent === undefined ? null : setupName(parent).name,
+              name: parent === undefined ? null : nameOf(parent).name,
             }
           : null,
       length: lengthOf(s),

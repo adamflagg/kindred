@@ -289,6 +289,12 @@ export interface TypedSessionName {
   readonly session_type: string
 }
 
+/** An Analytics row's session, as the functions here read one. */
+export const namedRow = (row: {
+  session_name: string
+  session_type?: string | null | undefined
+}): TypedSessionName => ({ name: row.session_name, session_type: row.session_type ?? '' })
+
 /** A session's names from `form` up, shortest first: what `namesApart` climbs. */
 export function sessionNameLadder(
   { name, session_type }: TypedSessionName,
@@ -308,4 +314,23 @@ export function seasonSessionNames(
   form: SessionNameForm
 ): string[] {
   return namesApart(sessions.map((s) => sessionNameLadder(s, form)))
+}
+
+/** `seasonSessionNames` for a page that prints a season's sessions one at a time. One not in `season` prints in `form`. */
+export function seasonNamer(
+  season: readonly TypedSessionName[],
+  form: SessionNameForm
+): (session: TypedSessionName) => string {
+  const names = seasonSessionNames(season, form)
+  const byName = new Map(season.map((s, i) => [s.name, names[i]]))
+  return (s) => byName.get(s.name) ?? sessionName(s.name, s.session_type, form)
+}
+
+/**
+ * The short form of a session that a read lists by its name alone, by the types the same read gives (`session_types`).
+ * A line that is no session ("in more than one") has no type, and stays as it is.
+ */
+export function listedSessionName(name: string, types: Readonly<Record<string, string>>): string {
+  const type = types[name]
+  return type === undefined ? name : sessionName(name, type, 'short')
 }

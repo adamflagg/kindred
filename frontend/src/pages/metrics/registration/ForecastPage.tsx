@@ -19,6 +19,7 @@ import {
   buildSessionTypeLookup,
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
+import { listedSessionName } from '../../../utils/sessionName'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
 import { noProgramIn } from '../../../utils/noProgramIn'
@@ -149,6 +150,7 @@ export default function ForecastPage() {
     showPrior,
     hasPriorDay: !data.opening || data.prior_as_of_date != null,
     picked: data.duration ?? null,
+    short: (name) => listedSessionName(name, data.session_types ?? {}),
   }
 
   const sections: SectionInView[] = buildForecastSections(allSessions, data).map((section) => {

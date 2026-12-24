@@ -52,16 +52,16 @@ const LOOK = TABLE_LOOK.drillDown
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee): string {
   if (a.sessions && a.sessions.length > 0) {
-    return a.sessions.map((s) => sessionName(s.session_name, undefined, 'short')).join(', ')
+    return a.sessions.map((s) => sessionName(s.session_name, s.session_type, 'short')).join(', ')
   }
-  return sessionName(a.session_name, undefined, 'short')
+  return sessionName(a.session_name, a.session_type, 'short')
 }
 
 /** Get enrolled sessions display: comma-joined or "—" if empty. */
 function getEnrolledDisplay(a: DrilldownAttendee): string {
   if (a.enrolled_sessions && a.enrolled_sessions.length > 0) {
     return a.enrolled_sessions
-      .map((s) => sessionName(s.session_name, undefined, 'short'))
+      .map((s) => sessionName(s.session_name, s.session_type, 'short'))
       .join(', ')
   }
   return '—'

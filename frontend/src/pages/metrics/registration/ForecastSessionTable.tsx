@@ -236,7 +236,7 @@ export function ForecastSessionTable({
           <SessionRow
             key={`${session.session_type}-${String(session.session_cm_id)}`}
             row={session}
-            name={sessionName(session.session_name, undefined, 'short')}
+            name={sessionName(session.session_name, session.session_type, 'short')}
             read={read}
           />,
           ...cabins.map((cabin) => (
