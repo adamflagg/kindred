@@ -394,9 +394,11 @@ func (m *MultiWorkbookExport) exportTabs(
 }
 
 // exportEverythingAfterAFailure widens changed to nil, "export everything", for a workbook whose
-// last export left a tab unwritten (its row says error), or that has no row yet: the workbook
-// about to be created starts empty. The row outlives a restart, and storeExportResult puts it
-// back to ok only when a run wrote every tab it tried, which after a failure is all of them.
+// last export left a tab unwritten (its row says error), or that no export has filled: it has no
+// row yet, or a row with no tabs, which GetOrCreate saved as ok before an export finished
+// (UpdateMasterIndex makes the globals one that way). The row outlives a restart, and
+// storeExportResult puts it back to ok only when a run wrote every tab it tried, which after a
+// failure is all of them.
 func (m *MultiWorkbookExport) exportEverythingAfterAFailure(
 	ctx context.Context, workbookType string, year int, changed map[string]bool,
 ) map[string]bool {
@@ -409,7 +411,7 @@ func (m *MultiWorkbookExport) exportEverythingAfterAFailure(
 		slog.Warn("Failed to read the workbook's last status", "type", workbookType, "year", year, "error", err)
 		return changed
 	}
-	if wb == nil || wb.Status == workbookStatusError {
+	if wb == nil || wb.Status == workbookStatusError || wb.TabCount == 0 {
 		slog.Info("Exporting every tab: the last export did not finish", "type", workbookType, "year", year)
 		return nil
 	}

@@ -779,10 +779,11 @@ func newExportRowsApp(t *testing.T) core.App {
 		saveTestRow(t, app, cfg.Collection, nil)
 	}
 	saveTestRow(t, app, sheetsWorkbooksCollection, map[string]any{
-		"spreadsheet_id": testGlobalsSpreadsheetID, "workbook_type": workbookTypeGlobals, "status": "ok",
+		"spreadsheet_id": testGlobalsSpreadsheetID, "workbook_type": workbookTypeGlobals, "status": "ok", "tab_count": 1,
 	})
 	saveTestRow(t, app, sheetsWorkbooksCollection, map[string]any{
 		"spreadsheet_id": testYear2025SpreadsheetID, "workbook_type": "year", "year": 2025, "status": "ok",
+		"tab_count": 1,
 	})
 	return app
 }
@@ -982,6 +983,47 @@ func TestFailedGlobalTabIsCountedAndRetried(t *testing.T) {
 	}
 	if wb := yearWorkbook(t, manager, workbookTypeGlobals, 0); wb.Status != "ok" {
 		t.Errorf("globals status = %q, want ok", wb.Status)
+	}
+}
+
+// foundInDrive is a DriveSearcher that finds the same workbook whatever it is asked for.
+type foundInDrive string
+
+func (f foundInDrive) FindSpreadsheetByName(context.Context, string) (string, error) {
+	return string(f), nil
+}
+
+// The Index step makes the globals workbook's row when there is none, "ok" and with no tabs: a
+// replay of an old season skips the globals tables but still writes the Index. The next export has
+// to fill that workbook even though no global table changed.
+func TestWorkbookNoExportHasFilledGetsEveryTab(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := newGridSheets()
+	app := newExportRowsApp(t)
+	old, err := app.FindFirstRecordByFilter(sheetsWorkbooksCollection, "workbook_type = 'globals'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = app.Delete(old); err != nil {
+		t.Fatal(err)
+	}
+	manager := NewWorkbookManagerWithSearcher(app, w, foundInDrive(testGlobalsSpreadsheetID))
+	export, err := NewMultiWorkbookExport(app, w, manager, 2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := manager.UpdateMasterIndex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := export.SyncGlobalsOnly(ctx, map[string]bool{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, cfg := range GetReadableGlobalExports() {
+		if !w.wrote(testGlobalsSpreadsheetID, cfg.SheetName) {
+			t.Errorf("%s was left out of a workbook no export had filled", cfg.SheetName)
+		}
 	}
 }
 
