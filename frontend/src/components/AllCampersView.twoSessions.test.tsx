@@ -67,6 +67,7 @@ const state = vi.hoisted(() => ({
   attendees: [] as unknown[],
   assignments: [] as unknown[],
   bunkPlans: [] as unknown[],
+  plansFail: false,
   csv: '',
 }))
 
@@ -81,7 +82,9 @@ vi.mock('../utils/pocketbaseDataFetchers', () => ({
   fetchAttendeesWithPersons: () => Promise.resolve(state.attendees),
   fetchAssignmentsWithBunks: () => Promise.resolve(state.assignments),
   fetchBunksWithPlansForYear: () =>
-    Promise.resolve({ bunks: [g1, g2], bunkPlans: state.bunkPlans }),
+    state.plansFail
+      ? Promise.reject(new Error('offline'))
+      : Promise.resolve({ bunks: [g1, g2], bunkPlans: state.bunkPlans }),
 }))
 vi.mock('../hooks/useVirtualTable', () => ({
   useVirtualTable: ({ data }: { data: unknown[] }) => ({
@@ -107,10 +110,14 @@ const names = () =>
     .filter((link) => link.getAttribute('href')?.startsWith('/camper/'))
     .map((link) => link.textContent)
 
-async function open(assignments: unknown[]) {
+async function openList(assignments: unknown[]) {
   state.assignments = assignments
   render(<AllCampersView />, { wrapper: createWrapper() })
   await waitFor(() => expect(names()).toEqual(['Pilar Birdsong', 'Quiana Voss']))
+}
+
+async function open(assignments: unknown[]) {
+  await openList(assignments)
   // The count settles once the cabin plans are in, which is when the cabins are on offer.
   await pick(/All Bunks/, 'G-1')
   await pick(/G-1/, 'All Bunks')
@@ -128,6 +135,7 @@ const secondHasNone = [sleeps(pilar, s2a, g1), sleeps(quiana, s2a, g1)]
 beforeEach(() => {
   state.attendees = inTwoSessions
   state.bunkPlans = everyPlan
+  state.plansFail = false
   state.csv = ''
 })
 
@@ -180,6 +188,23 @@ describe('AllCampersView, a camper in two sessions', () => {
     expect(names()).toEqual([])
     await pick(/All Summer/, 'Session 3a')
     expect(names()).toEqual([])
+  })
+
+  it('shows and exports the cabin they have when the session listed first has none to give', async () => {
+    state.bunkPlans = everyPlan.filter((plan) => plan.session !== 's3a')
+    await open(secondHasNone)
+    expect(screen.getAllByTitle('View on bunk board').map((b) => b.textContent)).toEqual([
+      'G-1',
+      'G-1',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: /csv/i }))
+    expect(state.csv).toContain('1,Pilar,Birdsong,G-1,Session 2a,')
+  })
+
+  it('still counts as unassigned when the cabin plans fail to load', async () => {
+    state.plansFail = true
+    await openList(secondHasNone)
+    expect(await screen.findByText('1 unassigned')).toBeInTheDocument()
   })
 
   it("exports the age on the row, read at the camper's first session", async () => {

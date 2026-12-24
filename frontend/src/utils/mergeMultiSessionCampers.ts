@@ -42,7 +42,16 @@ const SESSION_TYPE_PRIORITY: Record<string, number> = {
   taste: 3,
 }
 
-export function mergeMultiSessionCampers(campers: Camper[], sessions: Session[]): MergedCamper[] {
+/**
+ * @param hasCabins - Whether a session has cabins this season. One that has none, and so gave the camper none, goes
+ *   last, so the row shows the cabin the camper does have.
+ */
+export function mergeMultiSessionCampers(
+  campers: Camper[],
+  sessions: Session[],
+  hasCabins: (sessionCmId: number) => boolean = () => true
+): MergedCamper[] {
+  const noCabinToGive = (c: Camper) => !c.assigned_bunk && !hasCabins(c.session_cm_id)
   const sessionMap = new Map<number, Session>()
   for (const s of sessions) {
     sessionMap.set(s.cm_id, s)
@@ -67,13 +76,13 @@ export function mergeMultiSessionCampers(campers: Camper[], sessions: Session[])
       continue
     }
 
-    // Sort by session type priority (main > embedded > ag > taste)
+    // Sort by session type priority (main > embedded > ag > taste), after `hasCabins`
     group.sort((a, b) => {
       const sessionA = sessionMap.get(a.session_cm_id)
       const sessionB = sessionMap.get(b.session_cm_id)
       const prioA = SESSION_TYPE_PRIORITY[sessionA?.session_type ?? ''] ?? 99
       const prioB = SESSION_TYPE_PRIORITY[sessionB?.session_type ?? ''] ?? 99
-      return prioA - prioB
+      return Number(noCabinToGive(a)) - Number(noCabinToGive(b)) || prioA - prioB
     })
 
     const primary = group[0]

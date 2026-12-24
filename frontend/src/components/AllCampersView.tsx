@@ -253,10 +253,13 @@ export default function AllCampersView() {
   }, [bunksData, allSessions])
 
   // By type as well as by plan: CampMinder also plans a Quest's trips and a teen program's group, which are not cabins.
+  // Until the plans load, or if they fail to, every camp session counts, so nobody who needs a cabin is left out.
   const cabinSessionCmIds = useMemo(() => {
-    const planned = new Set(bunksData?.bunkPlans.map((plan) => plan.session))
+    const planned = bunksData && new Set(bunksData.bunkPlans.map((plan) => plan.session))
     return new Set(
-      allSessions.filter((s) => isAtCampSession(s) && planned.has(s.id)).map((s) => s.cm_id)
+      allSessions
+        .filter((s) => isAtCampSession(s) && (planned?.has(s.id) ?? true))
+        .map((s) => s.cm_id)
     )
   }, [bunksData, allSessions])
 
@@ -339,8 +342,9 @@ export default function AllCampersView() {
 
   // Merge multi-session campers into single entries
   const mergedCampers: MergedCamper[] = useMemo(
-    () => mergeMultiSessionCampers(summerCampers, allSessions),
-    [summerCampers, allSessions]
+    () =>
+      mergeMultiSessionCampers(summerCampers, allSessions, (cmId) => cabinSessionCmIds.has(cmId)),
+    [summerCampers, allSessions, cabinSessionCmIds]
   )
 
   const scopedSessions = useMemo(
