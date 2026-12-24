@@ -75,7 +75,7 @@ export function GeoManagementPage() {
   }, [])
 
   const handleBatchResolve = useCallback(() => {
-    void batchResolve.mutateAsync()
+    batchResolve.mutate()
   }, [batchResolve])
 
   function handleMerge(entry: CanonicalEntry) {
