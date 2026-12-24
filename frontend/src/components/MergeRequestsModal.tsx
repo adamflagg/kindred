@@ -24,10 +24,10 @@ interface MergeRequestsModalProps {
    * Per-open nonce from kindred#2541's useRetainedDialog (kindred#2538).
    *
    * Load-bearing for CORRECTNESS here, not just for tidiness. Always-mounted,
-   * `selectedTargetId` and `finalType` below are `useState(requests[0]…)`
-   * initializers that run ONCE at mount and never re-derive -- so a second
-   * open on a different pair would keep the first pair's target and Merge
-   * would POST a `keep_target_from` that is no longer on screen.
+   * `selectedTargetId` below is a `useState(requests[0]…)` initializer that
+   * runs ONCE at mount and never re-derives -- so a second open on a different
+   * pair would keep the first pair's target and Merge would POST a
+   * `keep_target_from` that is no longer on screen.
    */
   nonce?: number
   /** Modal's afterLeave, so the parent can release its retained snapshot. */
@@ -74,9 +74,13 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
   const [selectedTargetId, setSelectedTargetId] = useState<string>(requests[0]?.id ?? '')
-  const [finalType, setFinalType] = useState<BunkRequestsRequestTypeOptions>(
-    requests[0]?.request_type ?? BunkRequestsRequestTypeOptions.bunk_with
-  )
+  // The type of the request being kept, until staff pick one. The merge saves it, so it must not stay on the
+  // first request's type when they keep the other.
+  const [pickedType, setPickedType] = useState<BunkRequestsRequestTypeOptions | null>(null)
+  const finalType =
+    pickedType ??
+    requests.find((r) => r.id === selectedTargetId)?.request_type ??
+    BunkRequestsRequestTypeOptions.bunk_with
   const [error, setError] = useState<string | null>(null)
 
   // Compute combined source fields preview
@@ -310,7 +314,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             id="final-type"
             aria-label="Final request type"
             value={finalType}
-            onChange={(e) => setFinalType(e.target.value as BunkRequestsRequestTypeOptions)}
+            onChange={(e) => setPickedType(e.target.value as BunkRequestsRequestTypeOptions)}
             className="w-full"
           >
             <option value={BunkRequestsRequestTypeOptions.bunk_with}>Bunk With</option>
