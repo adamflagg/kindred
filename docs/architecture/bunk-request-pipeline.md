@@ -77,7 +77,7 @@ BunkRequest → saved to PocketBase bunk_requests table
 
 ### 2a. Upload Handler
 
-**Function:** `handleBunkRequestsUpload` (`api.go:1196-1343`)
+**Function:** `handleBunkRequestsUpload` (`api.go`)
 
 ```text
 Multipart POST received
@@ -100,6 +100,8 @@ Multipart POST received
     │   ├─ Default: the primary season (`viewedSeason`)
     │   └─ Override: ?year= must be a synced season (N or N−1), else 400
     │
+    ├─ Refuse (400) a file that names fewer than half the enrolled campers with stored answers
+    │
     ├─ saveCSVWithBackup()
     │   ├─ Save to pb_data/bunk_requests/{year}_latest.csv
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
@@ -107,13 +109,19 @@ Multipart POST received
     ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's newest upload)
     │   └─ A failed write answers 500 and imports nothing: the file could be refused as older
     │
-    └─ IF run_sync=true:
-        └─ goroutine:
-            ├─ primary: orchestrator.runSyncAndWait(ctx, "bunk_requests", …)
+    └─ IF run_sync=true: startUpload() (bunk_upload_run.go)
+        ├─ an upload, bunk_requests or process_requests is running (any season):
+        │  queue one "csv_upload" item for this season, answer queued=true
+        └─ otherwise start in the background, answer sync_started=true:
+            ├─ primary: runJobToEnd(ctx, "bunk_requests", …)
             │  N−1: runForSeason with that season's own instance (reads <year>_latest.csv)
             └─ IF run_process_requests=true AND sync succeeded:
                 └─ NewRequestProcessor(app).Sync(ctx), Year = the upload's season → calls Python API
 ```
+
+**No upload is lost.** The queued item does both jobs, and starts when the run in its way ends, like any queued press (`takeQueuedSync`). The nightly does not wait for an upload, so either job can still find its slot taken; the upload then goes back in the queue. The queue is in memory: after a restart the nightly reads the file.
+
+**A short file never empties the season** (`leavesOutMost`). The upload refuses it. If one is on disk anyway, the import still stores its rows but skips both cleanup sweeps and logs a warning.
 
 **An older file is never imported** (`bunk_upload_guard.go`). The import records the upload it filled the season from on its own `sync_runs` row (`sub_stats.csv.upload`), which travels with the database. If the file on disk was uploaded earlier than that, as after copying a database down from another server or restoring an old disk, the run changes nothing, logs one warning naming both upload times, and ends as a success with no counts. Nothing is purged, and the scheduled or upload-chained `process_requests` stands down too; Process Requests pressed by hand still runs. The same contents are never "older", an older export uploaded again counts as new, and a database with no upload on record imports as before.
 
@@ -131,7 +139,7 @@ Multipart POST received
 
 ### 2c. Per-Row Processing and Delta Detection
 
-**Function:** `processRow` (`bunk_requests.go:264-397`)
+**Function:** `processRow` (`bunk_requests.go`)
 
 ```text
 For each CSV row:
@@ -145,8 +153,9 @@ For each CSV row:
         │
         ├─ Get field content from CSV column
         │
-        ├─ IF content is empty:
-        │   └─ DELETE existing original_bunk_requests record (if any)
+        ├─ IF content is empty and the file has the column:
+        │   └─ In one transaction, DELETE the original_bunk_requests record and the
+        │      bunk_requests made from it (staff's edits too; hand-made ones stay)
         │
         └─ IF content exists:
             ├─ Calculate MD5 hash: md5(content) → hex string
@@ -157,7 +166,7 @@ For each CSV row:
             │   ├─ Compare content_hash values
             │   ├─ SAME hash → SKIP (no change detected)
             │   └─ DIFFERENT hash → UPDATE record:
-            │       ├─ Set new content + content_hash
+            │       ├─ Set new content + content_hash, content_changed = true
             │       └─ CLEAR processed timestamp → triggers reprocessing
             │
             └─ IF no existing record:
@@ -179,6 +188,7 @@ For each CSV row:
 | `field` | select | One of: bunk_request_form, staff_not_bunk_with, bunking_notes, internal_notes, socialize_with |
 | `content` | text | Raw text extracted from CSV cell |
 | `content_hash` | text | MD5 hex digest for delta detection |
+| `content_changed` | bool | The text changed since its requests were written; cleared when the answer is marked read |
 | `processed` | datetime | Empty = needs processing; timestamp = already processed |
 
 ---
@@ -249,9 +259,9 @@ process_requests(raw_requests, clear_existing, progress_callback)
     │   └─ Extract notes from bunking_notes + internal_notes
     │   └─ Build global staff/parent name set for filtering during resolution
     │
-    ├── 2. CLEAR EXISTING (if clear_existing=true)
-    │   └─ Granular per-field per-person clearing
-    │   └─ Only clears source_fields being reprocessed, preserves others
+    ├── 2. CLEAR (after the AI model check)
+    │   └─ Always: the requests of each answer marked content_changed
+    │   └─ If clear_existing=true (a forced rebuild): those of every answer being read
     │
     ├── 3. PREPARE PARSE REQUESTS (_prepare_parse_requests)
     │   │  For each raw_request row, for each of 5 fields:
@@ -571,7 +581,10 @@ The system has **two layers of delta detection**:
 2. Compares to stored `content_hash` on existing record
 3. Same hash → skip (no work). Different hash → update content, clear `processed`
 4. Python only fetches records where `processed=""` — only changed/new records
-5. After processing, Python sets `processed` to current UTC timestamp
+5. Python deletes the requests made from an answer marked `content_changed`, whichever run it is, then saves the new ones. An answer read again with its text unchanged (below) is not marked, so what staff did with its requests stays
+6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one
+
+**Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 
 ### When a Camper Switches Session
 

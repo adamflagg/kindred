@@ -68,6 +68,18 @@ describe('CsvPipelineIndicator', () => {
     expect(container.firstChild).toBeNull()
   })
 
+  it('says an upload is queued, and why, while another import runs', () => {
+    mockUseStatus.mockReturnValue({ data: { phase: 'queued' }, isLoading: false, isError: false })
+    render(<CsvPipelineIndicator />)
+    fireEvent.click(screen.getByRole('button', { name: 'CSV pipeline status' }))
+    expect(screen.getByText('CSV queued…')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Another import is still running. This file is saved, and is read when it ends.'
+      )
+    ).toBeInTheDocument()
+  })
+
   it('renders importing label with spinner', () => {
     setData({ phase: 'importing', startedAt: new Date().toISOString() })
     render(<CsvPipelineIndicator />)

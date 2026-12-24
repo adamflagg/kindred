@@ -26,6 +26,7 @@ export interface DebugPipelineRun {
 
 export type PipelinePhase =
   | { phase: 'idle' }
+  | { phase: 'queued' }
   | { phase: 'importing'; startedAt: string }
   | { phase: 'matching'; startedAt: string }
   | {
@@ -85,8 +86,11 @@ function isSyncFromCsvUpload(syncStartedAt: string, csvUploadStartedAt: string |
 export function derivePhase(
   sync: SyncJobStatus | null,
   debug: DebugPipelineRun | null,
-  csvUploadStartedAt: string | null
+  csvUploadStartedAt: string | null,
+  uploadQueued = false
 ): PipelinePhase {
+  // Whatever the run ahead of it is doing: that one is an earlier upload, or not an upload at all.
+  if (uploadQueued && csvUploadStartedAt) return { phase: 'queued' }
   if (!sync) return { phase: 'idle' }
 
   // Gate every non-idle phase on evidence the sync was triggered by a CSV upload
@@ -230,6 +234,11 @@ export function bunkRequestsSyncFromPayload(
   if (sync.end_time) result.finishedAt = sync.end_time
   if (sync.error) result.error = sync.error
   return result
+}
+
+/** Whether a CSV upload is waiting for the run ahead of it. */
+export function uploadQueuedInPayload(payload: SyncStatusPayload | null): boolean {
+  return payload?._queue?.some((item) => item.type === 'csv_upload') ?? false
 }
 
 /** One uncached read of the `bunk_requests` job. The hook reads through the shared cache instead. */

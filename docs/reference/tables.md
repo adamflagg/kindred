@@ -461,6 +461,7 @@ Raw bunk request data from CampMinder CSV exports.
 | `field` | select | bunk_with/not_bunk_with/bunking_notes/internal_notes/socialize_with |
 | `content` | text | Raw field content |
 | `content_hash` | text | MD5 hash for change detection |
+| `content_changed` | bool | The text changed since its requests were written; the next read replaces them |
 | `processed` | date | When processed (null = pending) |
 
 **Unique**: `(year, field, requester)`

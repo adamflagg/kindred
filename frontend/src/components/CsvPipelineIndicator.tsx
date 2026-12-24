@@ -69,6 +69,12 @@ export default function CsvPipelineIndicator() {
         className={BUTTON_LOOK.plainTextXs}
         aria-label="CSV pipeline status"
       >
+        {data.phase === 'queued' && (
+          <>
+            <Spinner size="3" tone="blue" />
+            <span>CSV queued…</span>
+          </>
+        )}
         {data.phase === 'importing' && (
           <>
             <Spinner size="3" tone="blue" />
@@ -109,6 +115,11 @@ export default function CsvPipelineIndicator() {
       )}
       {popoverOpen && (
         <MenuPanel variant="csv-pipeline" role="region" aria-label="Pipeline detail">
+          {data.phase === 'queued' && (
+            <p className="text-sm">
+              Another import is still running. This file is saved, and is read when it ends.
+            </p>
+          )}
           {data.phase === 'importing' && (
             <p className="text-sm">Phase 1 of 2 — reading the CSV and adding new request rows.</p>
           )}
