@@ -121,7 +121,7 @@ async def _matching_prompt(request: ParseRequest) -> str:
         method="exact_match",
         candidates=[
             Person(cm_id=1002, first_name="Tariq", last_name="Castellanos", grade=5),
-            Person(cm_id=1003, first_name="Tariq", last_name="Okafor", grade=5),
+            Person(cm_id=1003, first_name="Tariq", last_name="Lomax", grade=5),
         ],
     )
     provider = _provider()

@@ -4,14 +4,18 @@ Specifically tests the session mismatch detection logic."""
 
 from unittest.mock import Mock
 
+import pytest
+
 from bunking.sync.bunk_request_processor.conflict.conflict_detector import (
     ConflictDetector,
     ConflictType,
 )
 from bunking.sync.bunk_request_processor.core.models import (
+    EnrollmentInfo,
     ParsedRequest,
     RequestType,
 )
+from bunking.sync.bunk_request_processor.services.request_builder import RequestBuilder
 
 
 def make_parsed_request(
@@ -799,6 +803,28 @@ class TestEnrollmentAwareConflicts:
         _, resolution_info = modified[0]
 
         assert resolution_info.get("target_waitlisted") is True
+
+    @pytest.mark.parametrize(
+        ("status_id", "expected"), [(8, "declined"), (2, "resolved")], ids=["waitlisted", "enrolled"]
+    )
+    def test_a_keep_apart_is_met_only_by_a_place_in_the_other_session(self, status_id: int, expected: str) -> None:
+        """Waitlisted for another session is not in it (owner ruling, 2026-12-23), so the two are not apart yet."""
+        repo = self._make_mock_attendee_repo(
+            enrollment_map={1234567: EnrollmentInfo(session_cm_id=1000020, status_id=status_id)},
+            sessions_map={1234567: 1000020},
+        )
+        detector = ConflictDetector(attendee_repo=repo, year=2026)
+        parsed = make_parsed_request("Tariq Castellanos", RequestType.NOT_BUNK_WITH)
+        requests = [(parsed, {"requester_cm_id": 1000001, "person_cm_id": 1234567, "session_cm_id": 1000010})]
+
+        [(_, info)] = detector.apply_conflict_resolution(requests, detector.detect_conflicts(requests))
+        builder = RequestBuilder(temporal_name_cache=None, year=2026, auto_resolve_threshold=0.95)
+        status, reason = builder.determine_request_status(parsed, info | {"confidence": 0.95}, {})
+
+        assert (status.value, reason) == {
+            "declined": ("declined", "target_not_attending"),
+            "resolved": ("resolved", "cross_session_satisfied"),
+        }[expected]
 
     def test_apply_conflict_resolution_not_attending_auto_resolvable(self):
         """TARGET_NOT_ATTENDING resolution_info preserves auto_resolvable=True."""
