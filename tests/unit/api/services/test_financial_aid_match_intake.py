@@ -15,10 +15,14 @@ from typing import Any
 import pytest
 
 import api.schemas.financial_aid_decisions as schemas
-from api.schemas.financial_aid_decisions import GridRowOut
+from api.schemas.financial_aid_decisions import AskIn, CancellationIn, GridRowOut, PreviewIn, Round3AmountIn
 from api.services.financial_aid_campminder_money import D170Reads, aid_on_no_request_lines, family_camp_sessions
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
-from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
+from api.services.financial_aid_decisions_service import (
+    CANCELLED_IN_KINDRED,
+    DecisionRefusedError,
+    FinancialAidDecisionsService,
+)
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
     ADDITION_SOURCE_MATCH,
@@ -27,9 +31,11 @@ from api.services.financial_aid_intake_types import (
     AttendeeRow,
 )
 from api.services.financial_aid_match_intake import MatchOnly, MatchRecord, plan_campminder_matches
-from api.services.financial_aid_queues import row_queues
+from api.services.financial_aid_queues import close_row, row_queues
+from api.services.financial_aid_reports_facts import report_requests
 from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
 from bunking.financial_aid.payer import Fund, FundTerms, PayerIndex
+from bunking.financial_aid.reports.statistics import outcome_kinds
 from tests.unit.api.services.decisions_fakes import (
     EMMA,
     T0,
@@ -318,6 +324,47 @@ async def test_a_match_only_request_is_in_no_queue_and_no_today_line() -> None:
     today = build_today(_inputs([row]), casework=True, finance=False)
     assert today.casework is not None
     assert [(line.key, line.items) for line in today.casework if line.items] == []
+    # The season bar's segments mirror those lists, so it counts the request nowhere either.
+    assert today.stages is not None
+    assert (today.stages.waiting_on_family, today.stages.live, today.stages.offered, today.stages.families) == (
+        0,
+        0,
+        0,
+        0,
+    )
+    finished = build_today(_inputs([close_row(row)]), casework=True, finance=False).stages
+    assert finished is not None
+    assert finished.closed == 0  # a done season: it was never a request anyone closed
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_campminder_disagrees_with_still_shows_its_flag() -> None:
+    """The bar skips a match-only request, its flag chips do not: once CampMinder's money disagrees with it, it is on
+    Not reconciled, and the chip is the count of that list (D21)."""
+    store = _store()
+    request_id = await _match_only(store)
+    row = (await _grid_row(store, request_id)).model_copy(update={"queues": ["not_reconciled", "to_reverse"]})
+    from api.services.financial_aid_today import build_today
+    from tests.unit.api.services.test_financial_aid_today import _inputs
+
+    stages = build_today(_inputs([row]), casework=True, finance=False).stages
+    assert stages is not None
+    assert (stages.flags.not_reconciled, stages.flags.to_reverse, stages.live) == (1, 1, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_or_converted_round_1_is_not_waiting_for_a_response() -> None:
+    """RPT-23: nobody offered either family anything. A match-only Round 1 is CampMinder's match alone; a converted one
+    still needs its offer. The match stays Awarded on both (N10)."""
+    only = _store()
+    only_id = await _match_only(only)
+    converted = _store()
+    await _converted(converted)
+    for store, request_id in ((only, only_id), (converted, LIAM)):
+        season = await _service(store).season(YEAR)
+        (request,) = [r for r in report_requests(season, received={}, corrections=[]) if r.request_id == request_id]
+        assert outcome_kinds(request) == frozenset()
+        assert request.awarded() == Decimal(400)
 
 
 @pytest.mark.asyncio
@@ -528,8 +575,6 @@ async def test_a_grant_recorded_after_a_conversion_lowers_the_unoffered_regular_
 @pytest.mark.asyncio
 async def test_a_converted_round_1_takes_no_appeal_before_its_offer() -> None:
     """Fix I1: Round 1 isn't posted until its regular part is (N10: never Round 2), so no appeal can start on it."""
-    from api.schemas.financial_aid_decisions import AskIn
-    from api.services.financial_aid_decisions_service import DecisionRefusedError
 
     store = _store()
     await _converted(store)
@@ -538,11 +583,100 @@ async def test_a_converted_round_1_takes_no_appeal_before_its_offer() -> None:
         await _service(store).key_ask(LIAM, body, "registrar@example.com")
 
 
+def _asks() -> list[AskIn]:
+    """An appeal and a Round 3 ask. Built inside the test: AskIn refuses a future day (the autouse fixture)."""
+    return [
+        AskIn(round=2, amount=Decimal(300), asked_on=date(2027, 4, 2), note="Family emailed"),
+        AskIn(round=3, amount=Decimal(300), asked_on=date(2027, 4, 2), statement_of_need="A parent lost their job"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_takes_no_appeal_and_says_the_family_needs_an_aid_form() -> None:
+    """Owner 2026-12-23: the camp's match on its own is not an offer, so there is nothing to appeal; an ask keyed there
+    would sit in no queue. The write, the preview and the Requests row refuse it in one sentence staff can act on."""
+    store = _store()
+    request_id = await _match_only(store)
+    service, before = _service(store), len(store.events)
+    row = await _grid_row(store, request_id)
+    assert row.appeal_refusal == (
+        "This request holds only the camp's match from CampMinder, so there is no offer to appeal. The family needs an"
+        " aid form first: once it's in, it takes over this request overnight."
+    )
+    for ask in _asks():
+        with pytest.raises(DecisionRefusedError) as refused:
+            await service.key_ask(request_id, ask, "registrar@example.com")
+        assert str(refused.value) == row.appeal_refusal
+    with pytest.raises(DecisionRefusedError) as previewed:
+        await service.preview(request_id, PreviewIn(round=2, amount=Decimal(300)), can_approve=False)
+    assert str(previewed.value) == row.appeal_refusal
+    assert store.events[before:] == []
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_takes_no_round_3_amount_and_the_write_says_what_the_preview_says() -> None:
+    """The amount's write must not send staff to key an ask that key_ask refuses: it says what the preview says."""
+    store = _store()
+    request_id = await _match_only(store)
+    service, before = _service(store), len(store.events)
+    with pytest.raises(DecisionRefusedError) as previewed:
+        await service.preview(request_id, PreviewIn(round=3, amount=Decimal(300)), can_approve=False)
+    with pytest.raises(DecisionRefusedError) as refused:
+        await service.key_round3_amount(
+            request_id, Round3AmountIn(amount=Decimal(300)), "registrar@example.com", can_approve=False
+        )
+    assert str(refused.value) == str(previewed.value) == (await _grid_row(store, request_id)).appeal_refusal
+    assert store.events[before:] == []
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_match_only_request_says_it_is_cancelled_on_the_row_and_the_write() -> None:
+    """The row and the write refuse in one order: the cancellation first, then the match."""
+    store = _store()
+    request_id = await _match_only(store)
+    service = _service(store)
+    await service.set_cancellation(
+        request_id, CancellationIn(cancelled=True, reason="medical"), "registrar@example.com"
+    )
+    row = await _grid_row(store, request_id)
+    with pytest.raises(DecisionRefusedError) as refused:
+        await service.key_ask(request_id, _asks()[0], "registrar@example.com")
+    assert row.appeal_refusal == str(refused.value) == CANCELLED_IN_KINDRED
+
+
+@pytest.mark.asyncio
+async def test_a_match_a_form_took_over_takes_an_appeal_once_round_1_is_posted() -> None:
+    """The refusal is the match-only request's alone: the form's request, holding the same match, appeals as any other
+    once its Round 1 is offered, and the appeal is on the Appeals list."""
+    store = _store()
+    await _converted(store)
+    _event(store, LIAM, "post", amount=Decimal(1500), effective_on=date(2027, 4, 1), lock_source="tick")
+    assert (await _grid_row(store, LIAM)).appeal_refusal is None
+    await _service(store).key_ask(LIAM, _asks()[0], "registrar@example.com")
+    row = await _grid_row(store, LIAM)
+    assert [r.ask for r in row.rounds if r.round == 2] == [300.0]
+    assert "appeals" in row_queues(row)
+
+
+@pytest.mark.asyncio
+async def test_a_round_1_the_match_covers_in_full_takes_an_appeal() -> None:
+    """A priced Round 1 that is all match is still an offer the family can answer, so its appeal stays as today."""
+    store = _store()
+    seed_request(store, EMMA)
+    _event(store, EMMA, "match", amount=Decimal(500), snapshot={"fund": MATCH_FUND, "source": "campminder"})
+    priced = {"match": "500", "result": {"outcome": "decided"}}  # staff's own offer keeps its pricing result
+    _event(store, EMMA, "post", amount=Decimal(500), effective_on=date(2027, 4, 1), lock_source="tick", snapshot=priced)
+    row = await _grid_row(store, EMMA)
+    assert [(r.round, r.status, r.decided, r.match) for r in row.rounds] == [(1, "posted", 500.0, 500.0)]
+    assert (row.match_only, row.appeal_refusal) == (False, None)
+    await _service(store).key_ask(EMMA, _asks()[0], "registrar@example.com")
+    assert "appeals" in row_queues(await _grid_row(store, EMMA))
+
+
 @pytest.mark.asyncio
 async def test_the_converted_match_lock_still_refuses_a_match_change() -> None:
     """The match moved with its CampMinder lock: it can't be changed on the form's request."""
     from api.schemas.financial_aid_decisions import MatchIn
-    from api.services.financial_aid_decisions_service import DecisionRefusedError
 
     store = _store()
     await _converted(store)

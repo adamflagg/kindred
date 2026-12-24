@@ -18,6 +18,7 @@ import {
   asOfChipWords,
   cappedWords,
   groupsFromWords,
+  notPlacedWords,
   columnHead,
   developmentTable,
   datedSeasons,
@@ -989,6 +990,25 @@ describe('the groups-from line (#53: a report year with no approved rules follow
 
   it('is null when the report year has its own approved groups', () => {
     expect(groupsFromWords(DEVELOPMENT)).toBeNull()
+  })
+})
+
+describe('the awards a past day cannot place (owner ruling 2026-12-23)', () => {
+  const withLeftOut = (n: number): ApiAidDevelopment => ({
+    ...DEVELOPMENT,
+    columns: DEVELOPMENT.columns.map((c, i) => (i === 3 ? { ...c, awards_not_placed: n } : c)),
+  })
+
+  it('names the column and how many requests it leaves out', () => {
+    expect(notPlacedWords(withLeftOut(2))).toBe(
+      "2027 as of Mar 9 leaves out what CampMinder had posted by then on 2 requests: the dashboard can't place it on that day."
+    )
+    expect(notPlacedWords(withLeftOut(1))).toContain('on 1 request:')
+  })
+
+  it('is null when every posted award is placed', () => {
+    expect(notPlacedWords(withLeftOut(0))).toBeNull()
+    expect(notPlacedWords(DEVELOPMENT)).toBeNull()
   })
 })
 

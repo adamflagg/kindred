@@ -42,12 +42,14 @@ from api.services.financial_aid_calc_inputs import effective_ask, rules_program_
 from api.services.financial_aid_decisions_service import Season, session_cost
 from api.services.financial_aid_grants_register import outside_grants_by_request
 from api.services.financial_aid_intake_types import (
+    ORIGIN_MATCH,
     STATUS_ACTIVE,
     STATUS_DUPLICATE,
     STATUS_UNMATCHED,
     STATUS_WITHDRAWN,
     CorrectionRecord,
     RequestRecord,
+    request_origin,
 )
 from bunking.financial_aid.decisions import PricedRequest, RoundState, RoundView, round_exists
 from bunking.financial_aid.decisions.budget import counted_part
@@ -175,6 +177,7 @@ def _round(
         # none, so the match is never more than `posted`.
         match=min(view.match, locked_in or ZERO) if counts and view is not None and n == 1 else ZERO,
         match_fund=view.match_fund if counts and view is not None and n == 1 and view.match > 0 else "",
+        match_lock_only=kept > 0,
     )
 
 
@@ -266,6 +269,7 @@ def report_requests(
                 grants=grants.get(request_id, ZERO),
                 counts_as_received=not is_duplicate,
                 cost=_cost(request_id, priced, season, document),
+                match_only=request_origin(request.program_option_key) == ORIGIN_MATCH,
             )
         )
     return tuple(out)

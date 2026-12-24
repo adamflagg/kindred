@@ -86,7 +86,10 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+  useAuth: () => ({
+    user: { id: 'u1', cached_permissions: ['bunking.manage'] },
+    isLoading: false,
+  }),
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
 
@@ -114,8 +117,12 @@ describe('plan 13 capture: summer lander figure columns', () => {
       () => expect(screen.getAllByText(/Session 4/).length).toBeGreaterThan(0),
       CAPTURE_WAIT
     )
-    // Three cards finish (each ends on its pending-review read); Session 4 never does.
-    await waitFor(() => expect(mockGetList.mock.calls.length).toBe(3), CAPTURE_WAIT)
+    // Three cards finish (each ends on its cabin assignments); Session 4 never does.
+    await waitFor(
+      () =>
+        expect(mockGetFullList.mock.calls.filter(([c]) => c === 'bunk_assignments').length).toBe(3),
+      CAPTURE_WAIT
+    )
     await waitFor(() => expect(screen.getAllByText('2 review').length).toBe(1), CAPTURE_WAIT)
     const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
     if (!box) throw new Error('lander box not found')

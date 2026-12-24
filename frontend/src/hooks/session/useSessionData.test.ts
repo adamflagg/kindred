@@ -4,7 +4,6 @@ import {
   filterAgBunks,
   deduplicateBunksByName,
   mergeCampers,
-  buildBunkRequestsFilter,
   BUNK_REQUESTS_COUNT_KEY_PREFIX,
 } from './useSessionData'
 import { queryKeys } from '../../utils/queryKeys'
@@ -77,25 +76,6 @@ describe('mergeCampers', () => {
   it('returns main campers when additional is empty', () => {
     const main = [{ id: 'c1', name: 'Alice' }]
     expect(mergeCampers(main, [])).toEqual(main)
-  })
-})
-
-describe('buildBunkRequestsFilter', () => {
-  it('builds filter with pending status when includeAll is false', () => {
-    const filter = buildBunkRequestsFilter(1000001, 2025, false)
-    expect(filter).toBe('session_id = 1000001 && year = 2025 && status = "pending"')
-  })
-
-  it('builds filter without status when includeAll is true', () => {
-    const filter = buildBunkRequestsFilter(1000001, 2025, true)
-    expect(filter).toBe('session_id = 1000001 && year = 2025')
-  })
-
-  it('uses spaces around operators (PocketBase syntax requirement)', () => {
-    const filter = buildBunkRequestsFilter(999, 2026, false)
-    expect(filter).toMatch(/session_id = 999/)
-    expect(filter).toMatch(/year = 2026/)
-    expect(filter).not.toMatch(/session_id=|year=/)
   })
 })
 
