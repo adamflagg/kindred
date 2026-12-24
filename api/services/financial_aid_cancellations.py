@@ -11,7 +11,10 @@ A request is CANCELLED when either:
     registration sets a session, so a cancelled camper's request turns unmatched (session 0) the
     night after. A session STAFF set is kept on every run (intake's _session_choice), so for one an
     enrolled registration anywhere in the program also means not cancelled (the camper switched), and
-    a cancelled one there cancels it, as for an unmatched request.
+    a cancelled one there cancels it, as for an unmatched request. An Adult Reg registration is read as its
+    Family Camp weekend's (counted_session), where its guest's request is: cancelling it cancels the
+    request, and a guest who moved to it from the weekend is still enrolled. So a household's Family Camp
+    request stands while an Adult Reg guest of theirs is still coming.
     The day is the latest cancelled row's enrollment_date, CampMinder's PostDate, which is the
     cancellation date (spec §6.2); or
   * the registrar cancelled it in Kindred (an aid_cancellations "cancel" with in_kindred): the family
@@ -36,7 +39,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any, Final, Literal, get_args
 
@@ -47,7 +50,7 @@ from api.services.financial_aid_grants_register import (
 )
 from api.services.financial_aid_intake_types import RESOLUTION_STAFF, RequestRecord, SessionRow
 from api.services.financial_aid_reconciliation import camp_date
-from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
+from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES, counted_session
 
 # D141 (owner, 2026-09-30): nine reasons, amending D101's three. The order is the picker's.
 CancelReason = Literal[
@@ -142,15 +145,16 @@ class EnrollmentState:
 
 
 def _scope(
-    request: RequestRecord, enrollments: Sequence[EnrollmentState], session_types: Mapping[int, str]
+    request: RequestRecord, enrollments: Sequence[EnrollmentState], sessions: Mapping[int, SessionRow]
 ) -> list[EnrollmentState]:
     """The registrations that say whether CampMinder cancelled this request's enrollment."""
     if request.person_cm_id > 0:
         mine = [e for e in enrollments if e.person_cm_id == request.person_cm_id]
     else:
         mine = [e for e in enrollments if e.household_cm_id == request.household_cm_id]
+    mine = [replace(e, session_cm_id=counted_session(e.session_cm_id, sessions)) for e in mine]
     program = PROGRAM_SESSION_TYPES.get(request.program_key, frozenset())
-    in_program = [e for e in mine if session_types.get(e.session_cm_id, "") in program]
+    in_program = [e for e in mine if e.session_cm_id in sessions and sessions[e.session_cm_id].session_type in program]
     in_session = [e for e in mine if e.session_cm_id == request.session_cm_id]
     if request.session_cm_id <= 0:
         return in_program
@@ -162,10 +166,10 @@ def _scope(
 
 
 def enrollment_cancelled(
-    request: RequestRecord, enrollments: Sequence[EnrollmentState], session_types: Mapping[int, str]
+    request: RequestRecord, enrollments: Sequence[EnrollmentState], sessions: Mapping[int, SessionRow]
 ) -> tuple[bool, date | None]:
     """Whether CampMinder cancelled this request's enrollment, and the day (None if unknown)."""
-    scope = _scope(request, enrollments, session_types)
+    scope = _scope(request, enrollments, sessions)
     if not registrations_cancelled(e.status_id for e in scope):
         return False, None
     days = [e.changed_on for e in scope if e.status_id in CANCELLED_STATUS_IDS and e.changed_on is not None]
@@ -173,12 +177,12 @@ def enrollment_cancelled(
 
 
 def first_cancelled_on(
-    request: RequestRecord, enrollments: Sequence[EnrollmentState], session_types: Mapping[int, str]
+    request: RequestRecord, enrollments: Sequence[EnrollmentState], sessions: Mapping[int, SessionRow]
 ) -> tuple[bool, date | None]:
     """Whether CampMinder cancelled this request's enrollment, and the EARLIEST cancelled registration's
     date (None when a cancelled one has none): a past read (3c-2) masks the request on any day by which
     the live read would already have seen a cancelled registration."""
-    scope = _scope(request, enrollments, session_types)
+    scope = _scope(request, enrollments, sessions)
     if not registrations_cancelled(e.status_id for e in scope):
         return False, None
     days = [e.changed_on for e in scope if e.status_id in CANCELLED_STATUS_IDS]
@@ -186,11 +190,11 @@ def first_cancelled_on(
 
 
 def cancelled_days(
-    request: RequestRecord, enrollments: Sequence[EnrollmentState], session_types: Mapping[int, str]
+    request: RequestRecord, enrollments: Sequence[EnrollmentState], sessions: Mapping[int, SessionRow]
 ) -> list[date | None]:
     """The date of each registration CampMinder cancelled for this request (None: undated), the registrations
     enrollment_cancelled and first_cancelled_on read."""
-    return [e.changed_on for e in _scope(request, enrollments, session_types) if e.status_id in CANCELLED_STATUS_IDS]
+    return [e.changed_on for e in _scope(request, enrollments, sessions) if e.status_id in CANCELLED_STATUS_IDS]
 
 
 @dataclass(frozen=True)
@@ -238,13 +242,13 @@ def cancellations_by_request(
     cancelled the enrollment, a Kindred cancellation only gave the reason."""
     states = fold_cancellations(events)
     by_person, by_household = _by_person_and_household(enrollments)
-    session_types = {s.cm_id: s.session_type for s in sessions}
+    by_id = {s.cm_id: s for s in sessions}
     out: dict[str, Cancellation] = {}
     for request in requests:
         if request.status not in LIVE_REQUEST_STATUSES:
             continue
         state = states.get(request.id, CancelState())
-        cancelled, day = enrollment_cancelled(request, _rows(request, by_person, by_household), session_types)
+        cancelled, day = enrollment_cancelled(request, _rows(request, by_person, by_household), by_id)
         if cancelled:
             # A family cancels once (owner 2026-10-01), so a recorded reason answers this cancellation
             # even if CampMinder later moves its date.

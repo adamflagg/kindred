@@ -1110,3 +1110,187 @@ func TestAidFormChoicesMapByNumberOrNameNotDate(t *testing.T) {
 		t.Errorf("a matching date was flagged: %q", status)
 	}
 }
+
+// gfSetAttendee changes one person's registration, as an attendees sync would.
+func gfSetAttendee(t *testing.T, app core.App, personCMID int, set map[string]any) {
+	t.Helper()
+	rec, err := app.FindFirstRecordByFilter("attendees", "person_id = {:id}", dbx.Params{"id": personCMID})
+	if err != nil {
+		t.Fatalf("attendee %d: %v", personCMID, err)
+	}
+	for field, value := range set {
+		rec.Set(field, value)
+	}
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func gfSessionPBID(t *testing.T, app core.App, cmID int) string {
+	t.Helper()
+	rec, err := app.FindFirstRecordByFilter("camp_sessions", "cm_id = {:id}", dbx.Params{"id": cmID})
+	if err != nil {
+		t.Fatalf("session %d: %v", cmID, err)
+	}
+	return rec.Id
+}
+
+func gfPull(t *testing.T, app core.App, resp ...google.FormResponse) *gfRun {
+	t.Helper()
+	run, err := runAidForm(t, app, &fakeGoogleForm{def: gfDefinition(), resp: resp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return run
+}
+
+// gfWantMatch checks the fields a request hangs on: who the row is for, and the weekend its key names.
+func gfWantMatch(t *testing.T, app core.App, responseID, status string, person, household, weekend, registered int) {
+	t.Helper()
+	r := gfRow(t, app, responseID)
+	if r.GetString("match_status") != status || r.GetInt("person_cm_id") != person ||
+		r.GetInt("household_cm_id") != household || r.GetInt("weekend_session_cm_id") != weekend ||
+		r.GetInt("registered_session_cm_id") != registered {
+		t.Errorf("%s = %s person %d household %d weekend %d registered %d; want %s %d %d %d %d", responseID,
+			r.GetString("match_status"), r.GetInt("person_cm_id"), r.GetInt("household_cm_id"),
+			r.GetInt("weekend_session_cm_id"), r.GetInt("registered_session_cm_id"),
+			status, person, household, weekend, registered)
+	}
+}
+
+// A confirmed match outlives the registration it was found by. The roster holds only registered people, so a
+// cancelled adult is missing from it: re-matching unlinked them, and intake withdrew their request without a word.
+func TestAidFormACancelledAdultStaysLinked(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{32, 256} {
+		app := newAidFormTestApp(t)
+		seedAidFormWeekends(t, app)
+		gfPull(t, app, gfRachel())
+		gfSetAttendee(t, app, 1000001, map[string]any{"status_id": status})
+		gfPull(t, app, gfRachel())
+		gfWantMatch(t, app, "resp-rachel", "auto", 1000001, 2000001, gfWW, 0)
+		// The evidence keeps its clues and names no registration they no longer hold.
+		if got := gfJSON(t, gfRow(t, app, "resp-rachel"), "match_candidates"); got !=
+			`[{"person_cm_id":1000001,"household_cm_id":2000001,"signals":["name","birthdate","email"],"session_cm_ids":[]}]` {
+			t.Errorf("status %d: candidates = %s", status, got)
+		}
+		if run := gfPull(t, app, gfRachel()); run.sync.GetStats().Updated != 0 || len(run.intakes) != 0 {
+			t.Errorf("status %d: an unchanged pull wrote %+v, intakes %v", status, run.sync.GetStats(), run.intakes)
+		}
+	}
+}
+
+// The weekend stays the one the form chose (the request's key); registration decides the request's session.
+func TestAidFormAnAdultWhoSwitchesWeekendStaysLinked(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	gfPull(t, app, gfRachel())
+	gfSetAttendee(t, app, 1000001, map[string]any{"session": gfSessionPBID(t, app, gfFC1Adults)})
+	gfPull(t, app, gfRachel())
+	gfWantMatch(t, app, "resp-rachel", "auto", 1000001, 2000001, gfWW, gfFC1Adults)
+}
+
+// The older form is the job's own match too: it stays superseded, and never comes back as one to link.
+func TestAidFormACancelledAdultsOlderFormStaysSuperseded(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	older := gfRachel()
+	older.ResponseID = "resp-rachel-old"
+	older.CreateTime, older.LastSubmittedTime = "2026-11-01T08:00:00Z", "2026-11-01T08:00:00Z"
+	gfPull(t, app, older, gfRachel())
+	gfSetAttendee(t, app, 1000001, map[string]any{"status_id": 32})
+	gfPull(t, app, older, gfRachel())
+	gfWantMatch(t, app, "resp-rachel", "auto", 1000001, 2000001, gfWW, 0)
+	gfWantMatch(t, app, "resp-rachel-old", "superseded", 1000001, 2000001, gfWW, 0)
+	if got := gfRow(t, app, "resp-rachel-old").GetString("superseded_by"); got != "resp-rachel" {
+		t.Errorf("superseded_by = %q", got)
+	}
+}
+
+// An unclear choice (two Family Camp 3 sessions) was settled by the registration. Once that is cancelled, or moved to
+// the other one, the stored weekend stands: the request's key names it, and a new key withdraws the request.
+func TestAidFormAnUnclearChoiceKeepsItsStoredWeekend(t *testing.T) {
+	t.Parallel()
+	emma := func() google.FormResponse {
+		return gfResponse("resp-emma", "2026-11-08T11:00:00.000Z", "emma@example.com", map[string]string{
+			"name_typed": "Emma Johnson", "birthdate_typed": "1975-07-07", "program_choice": gfChoiceFC3,
+		})
+	}
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	gfPull(t, app, emma())
+	gfWantMatch(t, app, "resp-emma", "auto", 1000003, 2000003, gfFC3a, gfFC3aAdults)
+	gfSetAttendee(t, app, 1000003, map[string]any{"session": gfSessionPBID(t, app, gfFC3b)})
+	gfPull(t, app, emma())
+	gfWantMatch(t, app, "resp-emma", "auto", 1000003, 2000003, gfFC3a, gfFC3b)
+	gfSetAttendee(t, app, 1000003, map[string]any{"status_id": 32})
+	gfPull(t, app, emma())
+	gfWantMatch(t, app, "resp-emma", "auto", 1000003, 2000003, gfFC3a, 0)
+}
+
+// An edited form follows its new choice: a weekend settled for the old one says nothing about it.
+func TestAidFormAnEditedChoiceDropsTheOldWeekend(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	gfPull(t, app, gfRachel())
+	edited := gfRachel()
+	edited.LastSubmittedTime = "2026-11-20T09:00:00.000Z"
+	edited.Answers[gfQuestionIDs["program_choice"]] = []string{gfChoiceFC1}
+	gfPull(t, app, edited)
+	gfWantMatch(t, app, "resp-rachel", "auto", 1000001, 2000001, gfFC1, gfWW)
+	edited.Answers[gfQuestionIDs["program_choice"]] = []string{gfChoiceFC3} // two weekends: unclear
+	gfPull(t, app, edited)
+	gfWantMatch(t, app, "resp-rachel", "auto", 1000001, 2000001, 0, gfWW)
+}
+
+// What does re-match: a form edited to say someone else, and a person this season no longer holds at all.
+func TestAidFormRematchesOnANewIdentityOrAMissingPerson(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	gfPull(t, app, gfRachel(), gfGrace())
+	renamed := gfRachel()
+	renamed.LastSubmittedTime = "2026-11-20T09:00:00.000Z"
+	renamed.RespondentEmail = "sam@example.com"
+	renamed.Answers[gfQuestionIDs["name_typed"]] = []string{"Samuel Johnson"}
+	renamed.Answers[gfQuestionIDs["birthdate_typed"]] = []string{"1968-12-12"}
+	attendee, err := app.FindFirstRecordByFilter("attendees", "person_id = 1000002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = app.Delete(attendee); err != nil {
+		t.Fatal(err)
+	}
+	person, err := app.FindFirstRecordByFilter("persons", "cm_id = 1000002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = app.Delete(person); err != nil {
+		t.Fatal(err)
+	}
+	gfPull(t, app, renamed, gfGrace())
+	gfWantMatch(t, app, "resp-rachel", "not_registered", 0, 0, gfWW, 0)
+	gfWantMatch(t, app, "resp-grace", "not_registered", 0, 0, gfFC1, 0)
+}
+
+// A person CampMinder moved to another household takes their form with them, registered or not.
+func TestAidFormALinkFollowsItsPersonsHousehold(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	gfPull(t, app, gfRachel())
+	gfSetAttendee(t, app, 1000001, map[string]any{"status_id": 32})
+	person, err := app.FindFirstRecordByFilter("persons", "cm_id = 1000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	person.Set("household_id", 2000009)
+	if err := app.Save(person); err != nil {
+		t.Fatal(err)
+	}
+	gfPull(t, app, gfRachel())
+	gfWantMatch(t, app, "resp-rachel", "auto", 1000001, 2000009, gfWW, 0)
+}

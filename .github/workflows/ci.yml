@@ -129,12 +129,14 @@ jobs:
             - 'tests/**'
             - 'conftest.py'
             - '.python-version'
-            # The filter assertions in tests/unit/scripts/ read this file: they
+            # The filter assertions in tests/unit/scripts/ read ci.yml: they
             # are what stops a job's gate from drifting away from its own
             # inputs. Without this line, editing only ci.yml -- exactly the
             # change they police -- runs none of them. Same reasoning, and the
-            # same accepted cost, as `goLint` above. kindred#2653.
-            - '.github/workflows/ci.yml'
+            # same accepted cost, as `goLint` above. kindred#2653. The whole
+            # folder, because the egress and lint-command guards beside them
+            # read every workflow.
+            - '.github/workflows/**'
             # And the Go lint config, for the same reason. `test_golangci_config.py`
             # (kindred#2671) asserts goconst is not disabled tree-wide and that its
             # path exclusions name exactly the packages we said they could -- but it
@@ -150,11 +152,7 @@ jobs:
             - 'cliff.toml'
             - '.github/dependabot.yml'
             - 'renovate.json'
-            - '.github/workflows/semantic-pr.yml'
-            - '.github/workflows/release.yml'
-            # The label the title check's override reads, and the humans' copy
-            # of the type table, which must match cliff.toml.
-            - '.github/workflows/setup-labels.yml'
+            # The humans' copy of the type table, which must match cliff.toml.
             - 'docs/reference/commit-conventions.md'
             # And what `test_lineage_switch_order.py` reads: whether the lineage
             # edit route is on, whether boot still reloads the private file,
@@ -162,9 +160,66 @@ jobs:
             # allowed to call the route.
             - 'pocketbase/main.go'
             - 'pocketbase/lineage/reconcile.go'
-            - '.github/workflows/cd.yml'
             - 'docker/Dockerfile.pocketbase'
             - 'frontend/src/hooks/lineage/**'
+            # Everything else a Python test opens by path: the Go and TypeScript
+            # halves of the parity tests, prompts, data files, scripts. A PR
+            # changing only one of them skipped this job, and the summary gate
+            # counts skipped as OK. The guard in
+            # tests/unit/scripts/test_ci_path_filters.py derives this set from the
+            # test sources: when a new test reads a new file it fails there and
+            # names the line to add. Exact files, not 'pocketbase/**' or
+            # 'frontend/**', which would run this suite on every PR.
+            - 'bunking/**/*.json'
+            - 'config/prompts/**'
+            - 'config/branding.json'
+            # Also what makes a migration-only PR run the check that the CD
+            # fixture was refreshed (tests/setup/test_fixture_migration_pin.py).
+            - 'pocketbase/pb_migrations/**'
+            - 'pocketbase/aidguard/guard.go'
+            - 'pocketbase/audit/diff.go'
+            - 'pocketbase/jotform/*.go'
+            - 'pocketbase/lineage/audit.go'
+            - 'pocketbase/lineage/edit.go'
+            - 'pocketbase/lodging/registry.go'
+            - 'pocketbase/main_anonymous_access_test.go'
+            - 'pocketbase/rbac/batch_guard.go'
+            - 'pocketbase/rbac/hooks.go'
+            - 'pocketbase/rbac/testdata/view_as_vectors.json'
+            - 'pocketbase/sync/aid_adults.go'
+            - 'pocketbase/sync/aid_program_family.go'
+            - 'pocketbase/sync/lodging_medical_narrative_test.go'
+            - 'pocketbase/sync/orchestrator.go'
+            - 'pocketbase/sync/persons.go'
+            - 'pocketbase/sync/sessions.go'
+            - 'go.work'
+            - 'frontend/src/components/admin/lodging/jotformRoles.ts'
+            - 'frontend/src/components/camperships/season/rules/programsCostsModel.ts'
+            - 'frontend/src/components/camperships/season/rules/rulesModel.ts'
+            - 'frontend/src/components/weekend/householdIdentity.ts'
+            - 'frontend/src/constants/permissions.ts'
+            - 'frontend/src/help/helpKeys.json'
+            - 'frontend/src/help/resolveHelpKey.ts'
+            - 'frontend/src/types/pocketbase-types.ts'
+            - 'frontend/src/utils/age.ts'
+            - 'frontend/src/utils/sessionTypePredicates.ts'
+            - 'frontend/src/utils/sessionUtils.ts'
+            - 'frontend/src/utils/sourceFromField.ts'
+            - 'docker/Caddyfile'
+            - 'docker/Dockerfile.api'
+            - 'docker/init-entrypoint.sh'
+            - 'frontend/Caddyfile'
+            - '.lefthook.yml'
+            - 'scripts/ci/check-pr-text-private-names.sh'
+            - 'scripts/ci/shellcheck-all.sh'
+            - 'scripts/colors.sh'
+            - 'scripts/guide/build_guide.sh'
+            - 'scripts/guide/facts.json'
+            - 'scripts/internal-secret.sh'
+            - 'scripts/pre-push-verify.sh'
+            - 'scripts/start_dev.sh'
+            - 'scripts/worktree/cleanup.sh'
+            - 'docs/reference/lodging-board-vs-summer.md'
           # python-lint's inputs, which are a superset of the Python sources.
           # It used to gate on `backend`, a filter meant for another job: that
           # has no 'tests/**', so none of the 507 tracked test files could
@@ -1861,7 +1916,14 @@ jobs:
       working-directory: ./pocketbase
       env:
         KINDRED_PROD_SCHEMA_JSON: /tmp/collections.json
-      run: go test -count=1 ./sync/... -run TestLodgingTestsupportFixtureFieldsExistInProductionSchema -v
+      run: |
+        set -o pipefail
+        TEST=TestLodgingTestsupportFixtureFieldsExistInProductionSchema
+        go test -count=1 ./sync/ -run "^${TEST}\$" -v 2>&1 | tee "$RUNNER_TEMP/lodging-fixture.log"
+        if ! grep -q "^--- PASS: ${TEST} (" "$RUNNER_TEMP/lodging-fixture.log"; then
+          echo "::error::${TEST} did not run to PASS (renamed, filtered out, or skipped) -- this step asserted nothing"
+          exit 1
+        fi
 
     # OD-08 = (a): the sessions sweep deletes a dropped session only when nothing references it. A
     # reference by relation is found in the schema at run time; a reference by CampMinder id is a
@@ -1908,7 +1970,7 @@ jobs:
         # Every test named here SKIPS without the env above, and `go test -run`
         # exits 0 on a pattern that matches nothing -- so each must be seen to
         # PASS by name, or this step asserted nothing.
-        TESTS="TestBootedSchemaAuthRules TestBootedRolesCarryFinancialAidGrants TestBootedSchemaFinancialAidRulesAreNull TestBootedAidChangeLogShape TestBootedBatchSettings TestBootedBatchIsOneTransaction TestBootedAdminAuditLogMatchesTheGoMirror TestBootedAdminAuditLogIsAtomicAndAppendOnly TestBootedTrustedProxyTrustsCaddysRealIP TestBootedGuardedCollectionsCarryARevision TestBootedUsersAuthTokenDuration TestBootedBackchannelLogoutEndsTheUsersSessions TestBootedSignInBindingRefusesASameAddressStranger"
+        TESTS="TestBootedSchemaAuthRules TestBootedRolesCarryFinancialAidGrants TestBootedSchemaFinancialAidRulesAreNull TestBootedAidChangeLogShape TestBootedBatchSettings TestBootedBatchIsOneTransaction TestBootedAdminAuditLogMatchesTheGoMirror TestBootedAdminAuditLogIsAtomicAndAppendOnly TestBootedTrustedProxyTrustsCaddysRealIP TestBootedGuardedCollectionsCarryARevision TestBootedUsersAuthTokenDuration TestBootedBackchannelLogoutEndsTheUsersSessions TestBootedSignInBindingRefusesASameAddressStranger TestBootedSchemaHasLastSeenAndOverrides"
         go test -count=1 ./rbac/... -run "^($(echo "$TESTS" | tr ' ' '|'))\$" -v 2>&1 \
           | tee "$RUNNER_TEMP/auth-rules.log"
         for t in $TESTS; do
