@@ -279,7 +279,7 @@ describe('Registration › Cancellations', () => {
     ])
     // Not offered this season: no figures of its own
     expect(cells('Session Details', 'Session 8')).toEqual([
-      'Session 8not offered in 2027',
+      'Session 8 not offered in 2027',
       ...Array<string>(8).fill('—'),
       '1',
       '−1',
@@ -369,7 +369,7 @@ describe('Registration › Waitlist', () => {
     ])
     // Not offered this season: no figures of its own
     expect(cells('Session Details', 'Session 8')).toEqual([
-      'Session 8not offered in 2027',
+      'Session 8 not offered in 2027',
       ...Array<string>(5).fill('—'),
       '1',
       '−1',
