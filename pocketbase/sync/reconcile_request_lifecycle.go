@@ -17,7 +17,8 @@ import (
 //   - declines the old session's requests as a session mismatch (never deletes);
 //   - clears `processed` on the answers that have no request in a session the
 //     camper is enrolled in, so process_requests reads them again;
-//   - puts the declined requests back if the camper returns to that session.
+//   - puts the declined requests back if the camper returns to that session,
+//     once any friend they name is there too.
 //
 // Requests staff edited, made or merged by hand are never written.
 //
@@ -91,6 +92,14 @@ func (s *ReconcileLifecycleSync) Sync(_ context.Context) error {
 // answer again could not do that: the old row still holds the unique key.
 const sessionMoveKey = "before_session_move"
 
+// yearEnrollments is person cm_id -> enrollment for the year.
+type yearEnrollments map[int]*requesterEnrollment
+
+// has reports whether the person is actively enrolled in the session.
+func (e yearEnrollments) has(cmID, sessionCMID int) bool {
+	return e[cmID] != nil && e[cmID].sessions[sessionCMID]
+}
+
 // requesterEnrollment is one person's enrollment for the year.
 type requesterEnrollment struct {
 	sessions map[int]bool // every session they are actively enrolled in, of any type
@@ -121,26 +130,36 @@ func reconcileRequestLifecycle(app core.App, year int) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("loading bunk_requests: %w", err)
 	}
-	requests := make(map[int][]*core.Record)
-	for _, r := range rows {
-		id := r.GetInt("requester_id")
-		requests[id] = append(requests[id], r)
+	// Only a request in a session its requester is not in, or a declined one that
+	// may be due back, can need work.
+	requesters := map[int]bool{}
+	for _, br := range rows {
+		cmID := br.GetInt("requester_id")
+		if !enrollments.has(cmID, br.GetInt("session_id")) || br.GetString("status") == "declined" {
+			requesters[cmID] = true
+		}
 	}
 
 	saveErrors := 0
 	var total sessionMoveCounts
-	for cmID, stored := range requests {
+	for cmID := range requesters {
 		enrollment := enrollments[cmID]
 		if enrollment == nil || !enrollment.bunking || enrollment.unreadable {
 			continue
 		}
-		counts, err := reconcileRequester(app, cmID, year, enrollment, stored)
-		total.add(counts)
-		if err != nil {
+		var counts sessionMoveCounts
+		err := app.RunInTransaction(func(txApp core.App) error {
+			var txErr error
+			counts, txErr = reconcileRequester(txApp, cmID, year, enrollments)
+			return txErr
+		})
+		if err != nil { // rolled back, so the next run starts this requester again
 			saveErrors++
-			slog.Error("reconcile_request_lifecycle: requester not fully reconciled",
+			slog.Error("reconcile_request_lifecycle: requester not reconciled",
 				"cm_id", cmID, "year", year, "error", err)
+			continue
 		}
+		total.add(counts)
 	}
 
 	if total == (sessionMoveCounts{}) && saveErrors == 0 {
@@ -172,19 +191,26 @@ func (c *sessionMoveCounts) add(o sessionMoveCounts) {
 }
 
 // reconcileRequester brings one requester's requests in line with their
-// enrollment. It stops at the first failed save; the next run picks up the rest.
-func reconcileRequester(
-	app core.App, cmID, year int, enrollment *requesterEnrollment, stored []*core.Record,
-) (sessionMoveCounts, error) {
+// enrollment. It must run in a transaction and reads their requests inside it:
+// saving writes whole rows, so a copy loaded earlier would undo a staff edit made
+// since, and a decline saved without its answer cleared would lose the request.
+func reconcileRequester(app core.App, cmID, year int, enrollments yearEnrollments) (sessionMoveCounts, error) {
 	var counts sessionMoveCounts
+	stored, err := app.FindRecordsByFilter("bunk_requests",
+		fmt.Sprintf("requester_id = %d && year = %d", cmID, year), "", 0, 0)
+	if err != nil {
+		return counts, fmt.Errorf("find requests: %w", err)
+	}
+
 	placed := map[string]bool{} // answers with a request in a session they are enrolled in
-	left := map[string]bool{}   // answers with a request in a session they are not
+	left := map[string]bool{}   // answers with a request only elsewhere; true if one was live until now
 	for _, br := range stored {
-		here := enrollment.sessions[br.GetInt("session_id")]
+		field := br.GetString("source_field")
+		here := enrollments.has(cmID, br.GetInt("session_id"))
 		if here {
-			placed[br.GetString("source_field")] = true
-		} else {
-			left[br.GetString("source_field")] = true
+			placed[field] = true
+		} else if _, seen := left[field]; !seen {
+			left[field] = false
 		}
 
 		declined := br.GetString("status") == "declined"
@@ -196,18 +222,25 @@ func reconcileRequester(
 		}
 		switch {
 		case here && declined:
-			restored, err := restoreAfterReturn(app, br)
-			if err != nil {
-				return counts, err
+			// A friend who left meanwhile is waited for: Phase C, which would decline
+			// the request again, runs only when there is an answer to read.
+			friend := br.GetInt("requestee_id") // 0 for none, negative for an unresolved name
+			if friend > 0 && !enrollments.has(friend, br.GetInt("session_id")) {
+				continue
+			}
+			restored, saveErr := restoreAfterReturn(app, br)
+			if saveErr != nil {
+				return counts, saveErr
 			}
 			if restored {
 				counts.restored++
 			}
 		case !here && !declined:
-			if err := declineForMove(app, br); err != nil {
-				return counts, err
+			if saveErr := declineForMove(app, br); saveErr != nil {
+				return counts, saveErr
 			}
 			counts.declined++
+			left[field] = true
 		}
 	}
 
@@ -217,8 +250,7 @@ func reconcileRequester(
 	if len(left) == 0 {
 		return counts, nil
 	}
-	reread, err := markAnswersUnprocessed(app, cmID, year, left, enrollment.changedAt)
-	counts.reread = reread
+	counts.reread, err = markAnswersUnprocessed(app, cmID, year, left, enrollments[cmID].changedAt)
 	return counts, err
 }
 
@@ -276,7 +308,7 @@ func restoreAfterReturn(app core.App, br *core.Record) (bool, error) {
 }
 
 // loadRequesterEnrollments returns person cm_id -> enrollment for the year.
-func loadRequesterEnrollments(app core.App, year int) (map[int]*requesterEnrollment, error) {
+func loadRequesterEnrollments(app core.App, year int) (yearEnrollments, error) {
 	// Retired rows (NG-02) are read too, only to date the change: they are never
 	// an active enrollment below.
 	attendees, err := app.FindRecordsByFilter("attendees", fmt.Sprintf("year = %d", year), "", 0, 0)
@@ -288,7 +320,7 @@ func loadRequesterEnrollments(app core.App, year int) (map[int]*requesterEnrollm
 			"errors", errs)
 	}
 
-	out := make(map[int]*requesterEnrollment)
+	out := yearEnrollments{}
 	for _, a := range attendees {
 		cmID := a.GetInt("person_id")
 		e := out[cmID]
@@ -317,9 +349,16 @@ func loadRequesterEnrollments(app core.App, year int) (map[int]*requesterEnrollm
 }
 
 // markAnswersUnprocessed clears `processed` on the requester's answers in
-// fields, so process_requests reads them against today's enrollment. An answer
-// already read since the enrollment changed is left: that read had its chance,
-// and without this an answer that yields no request would be read every night.
+// fields, so process_requests reads them against today's enrollment. A field
+// marked true had a live request declined in this run, and is always read again.
+// Otherwise an answer already read since the enrollment changed is left: that
+// read had its chance, and without this an answer that yields no request would be
+// read every night.
+//
+// changedAt alone would miss two moves: a live season deletes the attendee row
+// CampMinder stops returning, which leaves nothing to date the change, and
+// `processed` is stamped when an AI run ends, which can be after a switch the run
+// did not see.
 func markAnswersUnprocessed(
 	app core.App, requesterCMID, year int, fields map[string]bool, changedAt time.Time,
 ) (int, error) {
@@ -337,11 +376,13 @@ func markAnswersUnprocessed(
 
 	marked := 0
 	for _, obr := range obrs {
-		if !fields[obr.GetString("field")] {
+		declinedNow, wanted := fields[obr.GetString("field")]
+		if !wanted {
 			continue
 		}
 		// An unreadable time parses to zero, which counts as read before the change.
-		if read, _ := types.ParseDateTime(obr.GetString("processed")); read.Time().After(changedAt) {
+		read, _ := types.ParseDateTime(obr.GetString("processed"))
+		if !declinedNow && read.Time().After(changedAt) {
 			continue
 		}
 		obr.Set("processed", "")

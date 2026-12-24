@@ -836,3 +836,127 @@ func TestReconcileRequestLifecycle_SkipsACamperWithAnUnreadableEnrollment(t *tes
 	assertProcessed(t, app, obr, moveReadBefore)
 	assertRequest(t, app, br, "resolved", "exact_match")
 }
+
+// A live season's attendee row is deleted, not retired, when CampMinder stops returning it
+// (AttendeesSync.deleteOrphans), so nothing is left to date the move. Declining the request is
+// proof enough of one.
+func TestReconcileRequestLifecycle_RereadsWhenTheDroppedEnrollmentRowIsDeleted(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	kept := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, kept, "2025-01-01 08:00:00.000Z")
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+	assertRequest(t, app, br, "declined", "session_mismatch")
+	assertProcessed(t, app, obr, "")
+
+	setProcessed(t, app, obr, moveReadAfter)
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, moveReadAfter)
+}
+
+// `processed` is stamped when an AI run ends, but the run read enrollments when it began. A switch
+// that lands in between dates before the read, though the read saved the request in the old session.
+func TestReconcileRequestLifecycle_RereadsAnAnswerSavedInTheOldSessionAfterTheMove(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	saveEnrollment(t, app, 1001, 2, newSession, moveEnrolledAt)
+	obr := saveOBR(t, app, person, moveYear, moveForm, moveReadAfter)
+	saveRequest(t, app, 1001, 100, nil)
+
+	runReconcile(t, app)
+	assertProcessed(t, app, obr, "")
+}
+
+// The friend may have left while the camper was away. Phase C would decline the restored request,
+// but it runs only on nights with an answer to read, so the solver could see it approved until then.
+func TestReconcileRequestLifecycle_SwitchingBackWaitsForTheFriend(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	first := saveSession(t, app, 100)
+	second := saveSession(t, app, 200)
+	person := savePerson(t, app, 1001)
+	attendee := saveEnrollment(t, app, 1001, 2, second, moveEnrolledAt)
+	friend := saveEnrollment(t, app, 1002, 2, first, moveEnrolledAt)
+	saveOBR(t, app, person, moveYear, moveForm, moveReadBefore)
+	br := saveRequest(t, app, 1001, 100, nil)
+	// An unresolved name has a made-up negative id, so there is nobody to wait for.
+	unresolved := saveRequest(t, app, 1001, 100, map[string]any{
+		"requestee_id": -7, "status": "pending", "disposition_reason": "needs_review"})
+	runReconcile(t, app)
+
+	for _, move := range []struct {
+		attendee, session *core.Record
+	}{{friend, second}, {attendee, first}} {
+		move.attendee.Set("session", move.session.Id)
+		if err := app.Save(move.attendee); err != nil {
+			t.Fatalf("switch: %v", err)
+		}
+	}
+	runReconcile(t, app)
+	assertRequest(t, app, br, "declined", "session_mismatch")
+	assertRequest(t, app, unresolved, "pending", "needs_review")
+
+	friend.Set("session", first.Id)
+	if err := app.Save(friend); err != nil {
+		t.Fatalf("friend returns: %v", err)
+	}
+	runReconcile(t, app)
+	assertRequest(t, app, br, "resolved", "exact_match")
+}
+
+// Staff can edit a request while the job is running. The job saves whole rows, so it must decide
+// on the row as it stands, not on the copy it loaded at the start.
+func TestReconcileRequestLifecycle_KeepsAStaffEditMadeDuringTheRun(t *testing.T) {
+	t.Parallel()
+	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+	defer app.Cleanup()
+
+	newSession := saveSession(t, app, 200)
+	requests := map[string]*core.Record{}
+	for _, cmID := range []int{1001, 1003} {
+		savePerson(t, app, cmID)
+		saveEnrollment(t, app, cmID, 2, newSession, moveEnrolledAt)
+		r := saveRequest(t, app, cmID, 100, nil)
+		requests[r.Id] = r
+	}
+
+	// Whichever camper is handled first, staff edit the other one's request right after.
+	var edited *core.Record
+	app.OnRecordAfterUpdateSuccess("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
+		if edited == nil {
+			for id := range requests {
+				if id != e.Record.Id {
+					edited = reloadMoved(t, app, requests[id])
+				}
+			}
+			edited.Set("disposition_reason", "staff_choice")
+			edited.Set("staff_touched", true)
+			if err := app.Save(edited); err != nil {
+				t.Errorf("staff edit: %v", err)
+			}
+		}
+		return e.Next()
+	})
+
+	runReconcile(t, app)
+
+	if edited == nil {
+		t.Fatal("no request was declined, so nothing was edited mid-run")
+	}
+	assertRequest(t, app, edited, "resolved", "staff_choice")
+	if !reloadMoved(t, app, edited).GetBool("staff_touched") {
+		t.Error("staff_touched was cleared")
+	}
+}
