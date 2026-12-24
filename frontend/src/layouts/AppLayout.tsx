@@ -61,6 +61,7 @@ import { VersionMenuRow } from '../components/VersionInfo'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
+import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../config/weekendSetup'
 import { AidNavLinks } from '../components/camperships/shell/AidNavLinks'
 import { PROGRAM_BUTTONS } from '../config/programButtons'
 import { useTour } from '../hooks/useTour'
@@ -437,6 +438,15 @@ export const AppLayout = () => {
                     Campers
                   </NavLinkItem>
                 )}
+                {activeProgram === 'weekend' &&
+                  canSeeTab(WEEKEND_SETUP_ACCESS, { hasPermission, isAdmin }) && (
+                    <NavLinkItem
+                      to={keepSeason(WEEKEND_SETUP_PATH, location.search)}
+                      active={isActiveRoute(WEEKEND_SETUP_PATH)}
+                    >
+                      Setup
+                    </NavLinkItem>
+                  )}
                 {activeProgram === 'summer' && isAdmin && (
                   <NavLinkItem to="/summer/debug" active={isActiveRoute('/debug')}>
                     Debug

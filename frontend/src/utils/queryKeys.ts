@@ -1042,7 +1042,7 @@ const SCENARIO_REFRESH: ScenarioRefresh = {
  * (`api/services/lodging_roster_service.py:350-419`) projects `name`,
  * `area_name`, `sleeps`, `is_confirmed`, `is_active`, `inventory_class` and
  * `map_x`/`map_y` into the roster payload — every field these admin forms
- * edit. `WeekendRosterPage` links straight to `/manage/lodging/units`, so
+ * edit. Weekend's own bar links straight to Setup › Units, so
  * edit-then-go-back is the designed round trip, not an edge case.
  *
  * This became load-bearing when the weekend queries moved from a 30 second

@@ -27,8 +27,8 @@
  * record, which is the one thing this must not be.
  *
  * ACCESSIBILITY, stated rather than implied: a pan/zoom map is not
- * keyboard-navigable. The accessible equivalent is Manage → Family Camp
- * Lodging, which lists every unit for this season in a table. It can only
+ * keyboard-navigable. The accessible equivalent is Weekend →
+ * Setup, which lists every unit for this season in a table. It can only
  * discharge that promise since the registry became year-scoped: before, it
  * described no particular season. Nothing may be reachable ONLY here.
  *
@@ -678,8 +678,8 @@ export function LodgingMap({
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 p-3">
           {/* Pointer-driven pan/zoom canvas; per the ACCESSIBILITY note at the top of this file, this
-              surface is deliberately not keyboard-navigable (the accessible equivalent is Manage →
-              Family Camp Lodging). This click is background-dismiss only, and Escape already closes
+              surface is deliberately not keyboard-navigable (the accessible equivalent is Weekend →
+              Setup). This click is background-dismiss only, and Escape already closes
               the same popover via the keydown listener registered above. */}
           <div
             ref={canvasRef}
@@ -943,7 +943,7 @@ export function LodgingMap({
                 // Deliberately a plain clickable div, not role="button": see the ACCESSIBILITY note
                 // at the top of this file. A role this mark cannot honour with real keyboard/focus
                 // support (82 unreachable tab stops) is a worse lie than an honest non-control; the
-                // accessible equivalent is Manage → Family Camp Lodging.
+                // accessible equivalent is Weekend → Setup.
                 <div
                   key={key}
                   data-testid="map-mark"
