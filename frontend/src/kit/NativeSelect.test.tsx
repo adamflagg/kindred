@@ -6,7 +6,7 @@ import { NativeSelect, type NativeSelectLook } from './NativeSelect'
 const sorted = (s: string) => s.split(/\s+/).filter(Boolean).sort()
 
 /** [look, select classes, chevron classes] copied from the call sites as they are today. */
-const LOOKS_TODAY: [NativeSelectLook, string, string?][] = [
+const LOOKS_TODAY: Array<[NativeSelectLook, string, string?]> = [
   ['solverFilter', 'rounded-lg border border-gray-200 bg-white px-3 py-1.5'],
   ['solverField', 'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm'],
   ['chartZoom', 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs'],
