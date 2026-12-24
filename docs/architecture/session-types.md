@@ -20,10 +20,19 @@ filter: `(session_type = "main" || session_type = "embedded") && year = ${curren
 ## Embedded Sessions Explained
 Embedded sessions are **fully independent** sessions that happen during partial date ranges. They use the **same physical cabins** as main sessions but during **different time periods**.
 
-**Capacity calculation**:
-- Capacity = `bunk_plans count × defaultCapacity` (from config, typically 12)
+**Planned beds** (what the board and the solver fill; never a session's capacity on an Analytics page, which is its
+Max, below):
+- Beds = `bunk_plans count × defaultCapacity` (from config, typically 12)
 - Each `bunk_plan` represents "work to do" - a camper assignment slot
 - No overage logic - always use the standard capacity from config
+
+**Goal, Max and placed** (#2942, owner 2026-12-23), all compared with enrolled campers only:
+- **Goal**: the budget's enrollment target (`budget` config, `participant_goal`)
+- **Max**: the most campers staff would enroll, typed on Manage › Registration (`session_availability` config,
+  `capacity_override`), never below the goal. Not camp's physical limit. A session's adds its AG cabins', and SCIT and
+  TLI have one for the program. None typed reads "Max not set": a bunk plan never stands in for it
+- **Placed**: enrolled campers with a cabin. It says nothing of capacity
+- One rule, `api/services/session_max.py`, read by Overview, Today, Availability and Forecast
 
 ## AG (All-Gender) Sessions
 - Run the full duration of their parent main session
