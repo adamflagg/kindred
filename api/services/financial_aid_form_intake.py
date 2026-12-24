@@ -73,6 +73,7 @@ from api.schemas.financial_aid_form_intake import (
     FormIntakeRowOut,
     FormIntakeSummaryOut,
     FormResponseOut,
+    FormResponseRequestOut,
     FormYesNoOut,
     GapSessionOut,
     GoogleFormStatusOut,
@@ -114,7 +115,9 @@ from api.services.financial_aid_google_form import (
     GOOGLE_FORM_FIRST_SEASON,
     MATCH_SUPERSEDED,
     FormResponseRow,
+    decided_request_ids,
     form_filed_programs,
+    if_unlinked,
     is_form_request,
     linked_by_key,
     weekend_set,
@@ -1262,12 +1265,14 @@ def form_responses_out(season: _Season) -> list[FormResponseOut]:
     for row in season.form_responses:
         if row.match_status == MATCH_SUPERSEDED and row.superseded_by:
             replaced[row.superseded_by].append(row)
+    unlinked = if_unlinked(season.form_responses, season.requests, decided_request_ids(season.events))
     out: list[FormResponseOut] = []
     for row in sorted(season.form_responses, key=lambda r: (r.last_submitted_at, r.response_id), reverse=True):
         reasons: list[LookReason] = []
         if row.form_status == "live" and row.program_choice and row.weekend_session_cm_id <= 0:
             reasons.append("form_choice_unclear")
         children = row.answers.get("num_children")
+        request, outcome = unlinked.get(row.response_id, (None, None))
         children_note = _note(row, "num_children")
         out.append(
             FormResponseOut(
@@ -1322,6 +1327,11 @@ def form_responses_out(season: _Season) -> list[FormResponseOut]:
                 ignored_by=row.ignored_by,
                 ignored_at=row.ignored_at,
                 look_reasons=reasons,
+                request=FormResponseRequestOut(
+                    request_id=request.id, session_cm_id=request.session_cm_id, if_unlinked=outcome
+                )
+                if request is not None and outcome is not None
+                else None,
             )
         )
     return out

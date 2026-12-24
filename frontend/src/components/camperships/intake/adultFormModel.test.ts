@@ -581,6 +581,14 @@ describe('a form whose weekend could not be read', () => {
   })
 })
 
+describe('a form deleted in Google that staff ignored', () => {
+  it('says who ignored it, and offers no Link… where there is none', () => {
+    const m = matchEvidence({ ...LIN, form_status: 'deleted' }, names, 2027)
+    expect(text(m.segs)).toBe('Ignored')
+    expect(m.muted).toBe('· by Pat, Nov 7')
+  })
+})
+
 describe('a form whose weekend could not be read, but someone matches it', () => {
   const maybe = {
     ...RILEY,
@@ -732,7 +740,8 @@ describe('Link…', () => {
         sym: 'ok',
         lead: '',
         rest: 'The hourly read never re-matches it',
-        then: '→ a wrong link is fixed with Link… again',
+        // Once linked, the form is on its person's row: the button there says it (owner 2026-12-23).
+        then: '→ a wrong link is fixed with Link to Someone Else… in their opened row',
       },
       { sym: 'info', lead: '', rest: 'Logged with your name' },
     ])

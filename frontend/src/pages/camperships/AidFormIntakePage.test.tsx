@@ -36,6 +36,7 @@ import {
   LAST_READ,
   LIN,
   REFUSED,
+  response,
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
@@ -1582,6 +1583,154 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       await waitFor(() => expect(panelSets()).toHaveLength(2))
       expect(screen.getByText(/Adult aid form filed Nov 12/)).toBeInTheDocument()
       expect(screen.getByText(/Adult aid form filed Nov 10/)).toBeInTheDocument()
+    })
+  })
+
+  describe('a form already linked (owner 2026-12-23)', () => {
+    const rachel = intakeRow({
+      key: '1000009:1000091',
+      household_cm_id: 1000009,
+      household_label: 'Rachel Garcia',
+      person_cm_id: 1000091,
+      camper_name: 'Rachel Garcia',
+      filed: true,
+      registration_only: false,
+      needs_look: false,
+      look_reasons: [],
+      answers: [
+        {
+          program_key: 'adult_weekend',
+          option_text: "Women's Weekend (Oct 14-17)",
+          ask: 400,
+          named_session_cm_id: WW,
+          form_source: 'google_form',
+        },
+      ],
+      enrolled_session_cm_ids: [WW],
+      became: [
+        {
+          ...became({ program_key: 'adult_weekend', session_cm_id: WW, ask: 400 }),
+          request_id: 'reqrachel000001',
+          form_source: 'google_form',
+        },
+      ],
+    })
+    const RACHEL_GF = response({
+      person_cm_id: 1000091,
+      request: { request_id: 'reqrachel000001', session_cm_id: WW, if_unlinked: 'withdrawn' },
+    })
+    const RACHEL_FC4 = response({
+      ...RACHEL_GF,
+      id: 'rec000000000021',
+      response_id: 'resp-rachel-fc4',
+      program_key: 'family_camp',
+      program_choice: 'Family Camp 4: Labor Day (Sep 3-6)',
+      weekend_session_cm_id: FC4,
+      submitted_at: '2026-11-02T17:00:00Z',
+      request: { request_id: 'reqrachel000002', session_cm_id: FC4, if_unlinked: 'repriced' },
+    })
+    const openRachel = async () => {
+      renderAt('/aid/requests/intake?year=2027&show=all')
+      const [name] = await screen.findAllByText('Rachel Garcia')
+      const row = name!.closest('tr') as HTMLElement
+      await userEvent.click(within(row).getAllByRole('cell')[1]!)
+      await waitFor(() => expect(document.querySelector('[data-adult-form-panels]')).not.toBeNull())
+      return row
+    }
+    const panelSets = () => [...document.querySelectorAll<HTMLElement>('[data-adult-form-panels]')]
+    beforeEach(() => {
+      forms = {
+        ...forms,
+        rows: [...ROWS_2027.filter((r) => r.key !== rachel.key), rachel],
+        form_responses: [RACHEL_GF, DANA],
+      }
+      const answer = fetchSpy.getMockImplementation()!
+      fetchSpy.mockImplementation((url, init) =>
+        String(url).includes('/candidates')
+          ? Promise.resolve(json({ ...DANA_LINK, id: RACHEL_GF.id, name_typed: 'Rachel Garcia' }))
+          : answer(url, init)
+      )
+    })
+
+    it('Link to Someone Else… and Ignore… sit in its panel, never on the row', async () => {
+      const row = await openRachel()
+      const panel = within(panelSets()[0]!)
+      expect(panel.getByRole('button', { name: 'Link to Someone Else…' })).toBeInTheDocument()
+      expect(panel.getByRole('button', { name: 'Ignore…' })).toBeInTheDocument()
+      expect(within(row).queryByRole('button', { name: /Link|Ignore/ })).toBeNull()
+    })
+
+    it('Link to Someone Else… opens under the panel, posts the person, and says what became of the request', async () => {
+      await openRachel()
+      await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
+      expect(await screen.findByText(/^Link to Someone Else · “Rachel Garcia”/)).toBeInTheDocument()
+      expect(
+        screen.getByText('Pick one: they match equally, so no one is picked for you')
+      ).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('radio', { name: 'Link to Dana Okafor' }))
+      expect(screen.getByText("Withdraws Rachel Garcia's WW request")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+      expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
+      const [url, init] = posts().find(([u]) => String(u).endsWith('/link'))!
+      expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/link`)
+      expect(JSON.parse(init?.body as string)).toEqual({ person_cm_id: 1000121 })
+      // Saved: the editor is gone and the row stays in view, opened.
+      expect(screen.queryByRole('button', { name: 'Link Response' })).toBeNull()
+      expect(names()).toContain(rachel.key)
+    })
+
+    it('Ignore… posts the reason, and says what became of the request', async () => {
+      await openRachel()
+      await userEvent.click(within(panelSets()[0]!).getByRole('button', { name: 'Ignore…' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Why/ }))
+      await userEvent.click(screen.getByRole('option', { name: 'Not asking for 2027 aid' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Ignore Response' }))
+      expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
+      const [url] = posts().find(([u]) => String(u).endsWith('/ignore'))!
+      expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/ignore`)
+    })
+
+    it("a refused link shows the server's own words, never the row's Ignore…", async () => {
+      const answer = fetchSpy.getMockImplementation()!
+      fetchSpy.mockImplementation((url, init) =>
+        init?.method === 'POST' && String(url).endsWith('/link')
+          ? Promise.resolve(
+              json({ detail: 'that person is not registered for a 2027 session' }, 422)
+            )
+          : answer(url, init)
+      )
+      await openRachel()
+      await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
+      await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Okafor' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+      expect(
+        await screen.findByText('that person is not registered for a 2027 session')
+      ).toBeInTheDocument()
+    })
+
+    it('with a form for each of two weekends, the editor opens under the one it is for', async () => {
+      forms = { ...forms, form_responses: [RACHEL_GF, RACHEL_FC4] }
+      await openRachel()
+      const [women, family] = panelSets()
+      await userEvent.click(within(women!).getByRole('button', { name: 'Ignore…' }))
+      const first = await screen.findByText(/^Ignore a Response · “Rachel Garcia”, sent Nov 5/)
+      expect(women!.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(first.compareDocumentPosition(family!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      // The other form's button moves it there, with nothing kept from the first.
+      await userEvent.click(within(family!).getByRole('button', { name: 'Ignore…' }))
+      const second = await screen.findByText(/^Ignore a Response · “Rachel Garcia”, sent Nov 2/)
+      expect(family!.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(screen.queryByText(/sent Nov 5/)).toBeNull()
+      expect(
+        screen.getByText("Puts Rachel Garcia's FC4 request back on their earlier form")
+      ).toBeInTheDocument()
+    })
+
+    it('a view-only person sees the form, and neither button nor what they would do', async () => {
+      granted = ['financial_aid.view']
+      await openRachel()
+      expect(within(panelSets()[0]!).queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/withdraws the/)).toBeNull()
     })
   })
 

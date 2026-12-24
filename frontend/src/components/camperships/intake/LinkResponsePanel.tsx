@@ -8,6 +8,7 @@ import { queryKeys } from '../../../utils/queryKeys'
 import { KIT_AMBER_NOTE, KIT_POPEN_META } from '../../../kit/tokens'
 import { sessionIndex, type SessionIndex } from './intakeModel'
 import type { FormResponseOut, IntakeSessionOut, LinkCandidateOut } from './intakeTypes'
+import type { Holder } from './linkedForm'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
 /**
@@ -21,12 +22,15 @@ export function LinkResponsePanel({
   names,
   onLink,
   onCancel,
+  held = null,
 }: {
   response: FormResponseOut
   year: number
   names: SessionIndex
   onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
   onCancel: () => void
+  /** On a form already linked: the person it comes off (Link to Someone Else…). */
+  held?: Holder | null
 }) {
   const read = useAidLinkCandidates(response.id)
   const queryClient = useQueryClient()
@@ -67,6 +71,7 @@ export function LinkResponsePanel({
       onLink={onLink}
       onCancel={onCancel}
       search={search}
+      held={held}
     />
   )
 }

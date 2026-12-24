@@ -63,7 +63,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
 from api.services.financial_aid_household import (
@@ -106,6 +106,8 @@ MATCH_STAFF: Final = "staff"
 MATCH_IGNORED: Final = "ignored"
 MATCH_SUPERSEDED: Final = "superseded"
 LINKED_STATUSES: Final = frozenset({MATCH_AUTO, MATCH_STAFF})
+# A person's own responses: the linked ones, and those a newer one of theirs replaced.
+_THEIRS: Final = LINKED_STATUSES | {MATCH_SUPERSEDED}
 # Form intake's "Responses to link": what staff Link… or Ignore….
 TO_LINK_STATUSES: Final = frozenset({"suggested", "registered_elsewhere", "not_registered", "unmatched"})
 FORM_LIVE: Final = "live"
@@ -495,6 +497,54 @@ def _spec(
         decided=decided,
         gives_way=not decided and weekend > 0 and resolution.session_cm_id not in (0, weekend),
     )
+
+
+# What becomes of a linked response's request when staff Ignore… the response or link it to someone else.
+IfUnlinked = Literal["withdrawn", "repriced", "kept", "unchanged"]
+
+
+def if_unlinked(
+    responses: Sequence[FormResponseRow], requests: Iterable[RequestRecord], decided: Collection[str]
+) -> dict[str, tuple[RequestRecord, IfUnlinked]]:
+    """Per linked response (by response id), its person's request and what taking the response off them does to it,
+    by form_response_specs' own rules, so Form intake can say it before staff do it:
+
+      - "withdrawn": no decision yet, and no other form of theirs for the weekend;
+      - "repriced": no decision yet, and an older form of theirs for the weekend makes it again (the job un-supersedes
+        one the response had replaced);
+      - "kept": it was decided on this response, so it stays as decided and is flagged (GF-4);
+      - "unchanged": it is priced on another form of theirs (the one it was decided on, or a newer one).
+
+    A response with no live request is left out: there is nothing to say of one."""
+    theirs: dict[int, list[RequestRecord]] = defaultdict(list)
+    for request in requests:
+        if is_form_request(request) and request.status != STATUS_WITHDRAWN:
+            theirs[request.person_cm_id].append(request)
+    out: dict[str, tuple[RequestRecord, IfUnlinked]] = {}
+    for row in responses:
+        if row.match_status not in LINKED_STATUSES or row.person_cm_id <= 0:
+            continue
+        mine = theirs.get(row.person_cm_id, [])
+        priced = next((r for r in mine if r.form_response_id == row.response_id), None)
+        if priced is None:
+            other = next(
+                (r for r in mine if (r.program_key, r.program_option_key) == (row.program_key, row.option_key)), None
+            )
+            if other is not None:
+                out[row.response_id] = (other, "unchanged")
+        elif priced.id in decided:
+            out[row.response_id] = (priced, "kept")
+        else:
+            spare = any(
+                r.response_id != row.response_id
+                and r.person_cm_id == row.person_cm_id
+                and r.form_status == FORM_LIVE
+                and r.match_status in _THEIRS
+                and (r.program_key, r.option_key) == (priced.program_key, priced.program_option_key)
+                for r in responses
+            )
+            out[row.response_id] = (priced, "repriced" if spare else "withdrawn")
+    return out
 
 
 def form_filed_programs(responses: Iterable[FormResponseRow]) -> dict[int, frozenset[str]]:
