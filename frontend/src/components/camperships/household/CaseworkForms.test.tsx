@@ -137,6 +137,35 @@ describe('IncomeCorrection (main spec §9.3)', () => {
     }
   )
 
+  it.each([
+    ['money', 'total_rent', '900.00', 'Rent', 'Enter the figure'],
+    ['count', 'num_children', '3', 'Children', 'A whole number'],
+  ])(
+    'refuses an emptied %s box over a blank form answer: only its pick undoes the correction',
+    async (_, name, effective, label, refusal) => {
+      const { income } = countAnswer()
+      const blank = {
+        field: name,
+        synced: '',
+        effective,
+        corrected: true,
+        changed_since_correction: false,
+        history: [],
+      }
+      render(<IncomeCorrection page={PAGE} income={income} answer={blank} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
+      const pick = () => screen.getByRole('button', { name: "The form's —" })
+      await userEvent.clear(screen.getByLabelText(label))
+      expect(pick()).toHaveAttribute('aria-pressed', 'false')
+      await userEvent.type(screen.getByLabelText(label), '{Enter}')
+      expect(spies.correction).not.toHaveBeenCalled()
+      expect(screen.getByText(new RegExp(refusal))).toBeInTheDocument()
+
+      await userEvent.click(pick())
+      expect(pick()).toHaveAttribute('aria-pressed', 'true')
+    }
+  )
+
   it('does not read a half-typed figure as the blank form answer', async () => {
     const { income } = countAnswer()
     const blank = {
