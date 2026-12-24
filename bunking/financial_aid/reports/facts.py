@@ -75,6 +75,9 @@ class RoundFacts:
     # key. Read through `ReportRequest.match_awarded`, which nets it against clawback and a request that is not live.
     match: Decimal = ZERO
     match_fund: str = ""
+    # `locked` is a converted Round 1's match lock alone (N10): CampMinder's money, on a round still to be offered. It is
+    # Awarded as any lock is, but no offer the family has to answer.
+    match_lock_only: bool = False
 
     @property
     def posted(self) -> Decimal | None:
@@ -110,6 +113,8 @@ class ReportRequest:
     # program with no price). Every Asked figure and Development's need count at most it (Rule M). The service fills it
     # (financial_aid_decisions_service.session_cost).
     cost: Decimal | None = None
+    # A request made only because CampMinder posted the camp's match (R-e): nobody offered the family anything.
+    match_only: bool = False
 
     @property
     def live(self) -> bool:
