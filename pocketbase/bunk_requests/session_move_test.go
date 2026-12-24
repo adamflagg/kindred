@@ -147,7 +147,7 @@ func signIn(t testing.TB, app core.App, superuser bool) string {
 	account := core.NewRecord(col)
 	account.SetEmail("staff@example.com")
 	account.SetPassword("a-test-password")
-	if err := app.Save(account); err != nil {
+	if err = app.Save(account); err != nil {
 		t.Fatalf("save account: %v", err)
 	}
 	token, err := account.NewAuthToken()
