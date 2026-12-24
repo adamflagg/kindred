@@ -110,13 +110,13 @@ class TestPrepareParseRequestsStaffNotes:
     @pytest.fixture
     def orchestrator(self):
         """Create orchestrator instance for testing."""
-        from unittest.mock import Mock
+        from unittest.mock import MagicMock
 
         from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orch = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
         # Mock person-session mapping so requests aren't skipped
         orch._person_sessions = {12345: [1234567]}  # cm_id -> [session_cm_ids]
