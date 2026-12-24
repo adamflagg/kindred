@@ -26,11 +26,7 @@ def test_the_all_persons_read_returns_each_person_once_across_pages() -> None:
             "items": people[(page - 1) * size : page * size],
         }
 
-    PersonRepository._from_factory = True
-    try:
-        repo = PersonRepository(client)
-    finally:
-        PersonRepository._from_factory = False
+    repo = PersonRepository(client)
     with patch.object(client, "send", side_effect=send):
         found = repo.get_all_for_phonetic_matching(year=2026)
 
