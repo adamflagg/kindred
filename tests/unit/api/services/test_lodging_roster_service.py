@@ -2626,9 +2626,9 @@ class TestAdultGuestNeedFlags:
         assert lit == {"needs_private_bathroom"}
 
     @pytest.mark.asyncio
-    async def test_adult_infant_never_feeds_has_infant(self) -> None:
-        """A deliberate divergence from the Go ingest: Adult-Infant's only
-        non-"No" 2026 value is "I'm attending Men's Weekend"."""
+    async def test_a_yes_to_the_infant_question_reaches_the_roster(self) -> None:
+        """Owner ruling 2026-12-23: the roster's "Infant in party" chip and icon
+        read this flag, so a guest who said Yes has to carry it."""
         repo = _repo(
             fetch_session=ADULT_SESSION,
             fetch_attendees_for_session=[_guest()],
@@ -2637,7 +2637,7 @@ class TestAdultGuestNeedFlags:
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
 
-        assert roster.parties[0].flags.has_infant is False
+        assert roster.parties[0].flags.has_infant is True
 
     @pytest.mark.asyncio
     async def test_a_bathroom_guest_in_a_camper_cabin_carries_the_family_shape(self) -> None:

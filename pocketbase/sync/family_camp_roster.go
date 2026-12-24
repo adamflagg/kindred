@@ -24,26 +24,38 @@ var rosterAdultPlaceholders = map[string]bool{
 
 // rosterCamper is one enrolled child, before rendering.
 type rosterCamper struct {
+	PersonID  string // persons PB record id
 	Name      string
 	Last      string
 	Birthdate string // "YYYY-MM-DD", or "" when unknown
 }
 
-// rosterAdult is one accompanying adult, before rendering. Adults are not
+// rosterAdult is one accompanying adult, before rendering. Most are not
 // enrolled: they come from family_camp_adults, scraped from the registration
-// form.
+// form. The rest are the Adult Reg adults (family_camp_roster_adult_reg.go).
 type rosterAdult struct {
-	Number int
+	Number int // the form's slot; 0 for an Adult Reg adult, who has none
 	Name   string
 	Email  string
 }
 
 // rosterHousehold is one family's people, before ordering and rendering.
 type rosterHousehold struct {
-	ID      string // households PB record id
-	City    string
-	Campers []rosterCamper
-	Adults  []rosterAdult
+	// ID is the households PB record id, or the person's own for an Adult Reg
+	// adult CampMinder gives no household.
+	ID       string
+	City     string
+	Campers  []rosterCamper
+	AdultReg []rosterAdultReg
+	Adults   []rosterAdult
+}
+
+// role is the "Adult / Camper" cell.
+func (a rosterAdult) role() string {
+	if a.Number == 0 {
+		return "Adult"
+	}
+	return fmt.Sprintf("Adult %d", a.Number)
 }
 
 // rosterAgeLabel renders a birthdate as an age AT EXPORT TIME (design §Age):
@@ -172,9 +184,10 @@ func sortRosterCampers(campers []rosterCamper) {
 }
 
 // orderRosterHouseholds sorts blocks A->Z on the case-folded surname of the
-// block's FIRST camper, which is what today's hand-made sheet already does.
+// block's FIRST person, which is what today's hand-made sheet already does: the
+// youngest camper, or the first adult of a block with no campers.
 //
-// Call it only after sortRosterCampers, since "first camper" means the youngest.
+// Call it only after sortRosterCampers and sortRosterAdultReg.
 // Both tiebreakers matter: two unrelated families sharing a surname is common,
 // and without a total order two exports of unchanged data differ.
 func orderRosterHouseholds(households []rosterHousehold) {
@@ -189,21 +202,26 @@ func orderRosterHouseholds(households []rosterHousehold) {
 	})
 }
 
-// rosterSortSurname and rosterSortName read the first camper's keys. A household
-// reaches the roster only by having an enrolled camper, so the guard is
-// defensive rather than a real case.
+// rosterSortSurname and rosterSortName read the first person's keys. A household
+// reaches the roster by having an enrolled camper or an Adult Reg adult.
 func rosterSortSurname(h *rosterHousehold) string {
-	if len(h.Campers) == 0 {
-		return ""
+	switch {
+	case len(h.Campers) > 0:
+		return strings.ToLower(h.Campers[0].Last)
+	case len(h.AdultReg) > 0:
+		return strings.ToLower(h.AdultReg[0].Last)
 	}
-	return strings.ToLower(h.Campers[0].Last)
+	return ""
 }
 
 func rosterSortName(h *rosterHousehold) string {
-	if len(h.Campers) == 0 {
-		return ""
+	switch {
+	case len(h.Campers) > 0:
+		return strings.ToLower(h.Campers[0].Name)
+	case len(h.AdultReg) > 0:
+		return strings.ToLower(h.AdultReg[0].Name)
 	}
-	return strings.ToLower(h.Campers[0].Name)
+	return ""
 }
 
 // linkedHouseholdGroups returns householdID -> 1-based group number for

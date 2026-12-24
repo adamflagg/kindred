@@ -259,14 +259,17 @@ resolved by an implementer without guessing.
   board keeps `Age N` and last year's cabin on a line 2 of their own.
 - **An adult-weekend guest's need glyphs come from the guest's own answers**
   (kindred#2766, owner ruling 2026-09-23): Adult-Bathroom, Adult-CPAP, Housing
-  Accomodation and Adult-Opt Out, read by an explicit allowlist and parsed by
+  Accomodation, Adult-Opt Out and Adult-Infant, read by an explicit allowlist and parsed by
   ports of the ingest's rules (`api/services/adult_need_answers.py`) — never
   from the household's registration row. The marks are identical to the family
   boards, so a bathroom-flagged guest in a camper cabin shows the same red _No
   bathroom in unit_ a family would; that steers them to the houses and rooms
-  that have one. No fridge, step-free or infant mark: the adult form asks no
-  question for the first two, and Adult-Infant's only non-"No" answer is
-  _I'm attending Men's Weekend_.
+  that have one. No fridge or step-free mark: the adult form asks neither. A
+  _Yes_ to Adult-Infant shows the infant icon on the Roster tab and matches its
+  _Infant in party_ filter; the board card draws no mark for it. _I'm attending
+  Men's Weekend_ is not a Yes (owner ruling 2026-12-23). The other direction
+  holds too: these answers never mark the guest's household on a Family Camp
+  board (`pocketbase/sync/family_camp_adult_weekend_answers.go`).
 - **An adult-weekend guest's Jotform bunking request takes the share-mark
   slot** (kindred#2759, owner picks locked in the adult-request lab
   2026-09-24). ONE `Handshake` anchor in the family anchor's own tones
