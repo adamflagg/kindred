@@ -31,7 +31,10 @@ marks, a 16px Returning/First-time icon beside the name, and four icons the
 card does not have: Accommodation, the staff's Bunking Notes, the adult form's
 Infant in party, and a pink `Cake` after the Returning/First-time icon for
 Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
-The family panel shows the same cake and the whole answer under **Family**.
+The family panel shows the same cake and the whole answer under **Family**. A
+family's two form notes each get their own cut line in Requests, labelled
+**Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
+first note hid the second.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.

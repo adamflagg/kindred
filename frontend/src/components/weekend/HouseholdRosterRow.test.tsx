@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { FamilyCardPreview } from './FamilyCard'
 import { HouseholdRosterRow } from './HouseholdRosterRow'
+import { ShareRequestPanel } from './ShareRequestPanel'
 import { SHARE_GLOW_CLASS, SHARE_MOTION_SELECTOR } from './shareEmphasis'
 
 const medicalCalls: unknown[][] = []
@@ -284,13 +285,55 @@ describe('the Requests cell', () => {
     expect(requests.querySelector(SHARE_MOTION_SELECTOR)).toBeNull()
   })
 
-  it('prints what the family wrote on one cut line, whole on hover', () => {
-    const { requests } = draw(asked)
-    const line = within(requests).getByTestId('request-words')
-    const words = 'Happy to share with another family · The Lomaxes'
-    expect(line).toHaveTextContent(words)
-    expect(line).toHaveClass('truncate')
-    expect(hoverWords(line)).toBe(words)
+  // Real-length notes: joined on one line, the second was cut off entirely.
+  const REG_NOTE =
+    'We would love to be in the same cabin as another family with kids around the same age, and a lower bunk for our youngest if there is one, please.'
+  const INFO_NOTE =
+    'Please put us with the Lomax family, or as near to them as you can. Our kids have come together since 2023.'
+  const wrote = (...request_blocks: Array<ReturnType<typeof block>>) =>
+    party({ share: { preference: 'yes_share', request_text: 'joined text', request_blocks } })
+  /** Each line as [label, words], and the words must be the only thing that line cuts. */
+  const lines = (requests: HTMLElement) =>
+    within(requests)
+      .queryAllByTestId('request-line')
+      .map((line) => {
+        const words = within(line).getByTestId('request-words')
+        const cut = words.querySelector('.truncate')
+        expect(cut?.textContent).toBe(words.textContent)
+        expect(cut).toHaveAttribute('title', words.textContent)
+        return [within(line).queryByTestId('request-source')?.textContent, words.textContent]
+      })
+
+  it('gives each of the two form notes its own labelled line, whole on hover', () => {
+    const { requests } = draw(
+      wrote(
+        block('Shared-request', 'family', REG_NOTE),
+        block('COVID-19 Bunking Requests', 'family', INFO_NOTE)
+      )
+    )
+    expect(lines(requests)).toEqual([
+      ['Reg Form', REG_NOTE],
+      ['Fam Info', INFO_NOTE],
+    ])
+  })
+
+  it.each([
+    ['Reg Form', 'Shared-request', REG_NOTE],
+    ['Fam Info', 'COVID-19 Bunking Requests', INFO_NOTE],
+  ])('labels a lone %s note too, and draws no empty line', (label, source, note) => {
+    const { requests } = draw(wrote(block(source, 'family', note)))
+    expect(lines(requests)).toEqual([[label, note]])
+  })
+
+  it('leaves an older source out while either form note has text', () => {
+    const { requests } = draw(
+      wrote(
+        block('COVID-19 Bunking Requests', 'family', INFO_NOTE),
+        block('FAM CAMP-Share Comments', 'family', 'Near the bathhouse please'),
+        block('Share Bunk With', 'family', 'Vikram Lomax')
+      )
+    )
+    expect(lines(requests)).toEqual([['Fam Info', INFO_NOTE]])
   })
 
   it('turns the staff note into an icon with its text on hover', () => {
@@ -335,6 +378,7 @@ describe('the Requests cell', () => {
         block('Share Bunk With', 'family', 'Vikram Lomax'),
       ],
       'Near the bathhouse please',
+      'FAM CAMP-Share Comments',
     ],
     [
       'Share Bunk With',
@@ -343,21 +387,24 @@ describe('the Requests cell', () => {
         block('Share Bunk With', 'family', 'Vikram Lomax'),
       ],
       'Vikram Lomax',
+      'Share Bunk With',
     ],
     [
       'the joined text, when only staff blocks arrived',
       [block('Internal Bunk Notes', 'staff', 'Seen by the office')],
       'Near the Lomaxes',
+      undefined,
     ],
-  ])('falls back to %s when neither form note has text', (_, request_blocks, words) => {
-    const { requests } = draw(
-      party({
-        share: { preference: 'unknown', request_text: 'Near the Lomaxes', request_blocks },
-      })
-    )
-    const line = within(requests).getByTestId('request-words')
-    expect(line.textContent).toBe(words)
-    expect(hoverWords(line)).toBe(words)
+  ])('falls back to %s when neither form note has text', (_, request_blocks, words, label) => {
+    const fallback = party({
+      share: { preference: 'unknown', request_text: 'Near the Lomaxes', request_blocks },
+    })
+    expect(lines(draw(fallback).requests)).toEqual([[label, words]])
+    // The label is the side panel's own for that source.
+    if (label !== undefined) {
+      render(<ShareRequestPanel party={fallback} />)
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+    }
   })
 
   it('never prints a staff block as the family’s words', () => {
@@ -413,7 +460,11 @@ describe('the Requests cell', () => {
     expect(
       within(requests).getByRole('button', { name: 'Coming with friends' })
     ).toBeInTheDocument()
-    expect(within(requests).getByTestId('request-words')).toHaveTextContent('Soledad Upchurch')
+    const words = within(requests).getByTestId('request-words')
+    expect(words).toHaveTextContent('Soledad Upchurch')
+    expect(words).toHaveClass('truncate')
+    expect(hoverWords(words)).toBe('Soledad Upchurch')
+    expect(within(requests).queryByTestId('request-source')).toBeNull()
   })
 
   it('prints no line for a guest who asked for nothing', () => {

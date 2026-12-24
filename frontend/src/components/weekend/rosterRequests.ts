@@ -1,6 +1,6 @@
 /**
  * What the Roster tab's Requests column says beside the board's icons
- * (kindred#2532): the party's own words on one line, and the staff note.
+ * (kindred#2532): the party's own words, a line for each note, and the staff note.
  */
 import { Tent } from 'lucide-react'
 
@@ -17,31 +17,52 @@ export const BUNKING_NOTES = {
   Icon: Tent,
 } as const
 
+export interface RequestLine {
+  /** The form the words came from. None for a Jotform, or for the joined text. */
+  label?: string
+  text: string
+}
+
+/** A family's two form notes, in the side panel's order, under the owner's short names. */
+const FORM_NOTES = [
+  { source: SHARED_REQUEST_SOURCE, label: 'Reg Form' },
+  { source: NAMES_SOURCE, label: 'Fam Info' },
+] as const
+
+/** Older sources, by the name the side panel gives them: CampMinder's own. */
+const OLDER_SOURCES = ['FAM CAMP-Share Comments', 'Share Bunk With'] as const
+
 /**
- * The party's own words, or '' for none.
+ * The party's own words, one line for each note, or none.
  *
- * An adult guest's is their Jotform request. A family's is its two form notes.
- * Only when both are blank does an older source stand in, never beside them:
- * without it, a family that used just that one would lose its line. The joined
- * column is last, as in `ShareRequestPanel`. Family-written text only:
- * `requestBlockText` reads no staff block unless asked for one.
+ * An adult guest's is their Jotform request. A family's is its two form notes,
+ * never joined: on one cut line a long first note hid the second (owner,
+ * 2026-12-23). Only when both are blank does an older source stand in, never
+ * beside them: without it, a family that used just that one would lose its
+ * line. The joined column is last, as in `ShareRequestPanel`. Family-written
+ * text only: `requestBlockText` reads no staff block unless asked for one.
  */
-export function requestWords(party: RosterPartyRow, sessionType: string | undefined): string {
+export function requestLines(
+  party: RosterPartyRow,
+  sessionType: string | undefined
+): RequestLine[] {
   if (isAdultSessionType(sessionType)) {
     const request = party.bunking_request
-    return request?.state === 'request' ? (request.current_text ?? '').trim() : ''
+    const text = request?.state === 'request' ? (request.current_text ?? '').trim() : ''
+    return text === '' ? [] : [{ text }]
   }
   const share = party.share
-  const formNotes = [SHARED_REQUEST_SOURCE, NAMES_SOURCE]
-    .map((source) => requestBlockText(share, source))
-    .filter((text) => text !== '')
-    .join(' · ')
-  return (
-    formNotes ||
-    requestBlockText(share, 'FAM CAMP-Share Comments') ||
-    requestBlockText(share, 'Share Bunk With') ||
-    (share?.request_text ?? '').trim()
-  )
+  const formNotes = FORM_NOTES.map(({ source, label }) => ({
+    label,
+    text: requestBlockText(share, source),
+  })).filter(({ text }) => text !== '')
+  if (formNotes.length > 0) return formNotes
+  for (const label of OLDER_SOURCES) {
+    const text = requestBlockText(share, label)
+    if (text !== '') return [{ label, text }]
+  }
+  const joined = (share?.request_text ?? '').trim()
+  return joined === '' ? [] : [{ text: joined }]
 }
 
 /**
