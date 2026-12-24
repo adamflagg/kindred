@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { SortableColumnHeader } from './SortableColumnHeader'
@@ -38,6 +38,7 @@ import {
   ROW_HEADING,
   ROW_SUBTOTAL,
   ROW_TOTAL,
+  ROW_WIDE_NOTE,
   TD_LABEL,
   TD_NUMBER,
   TH_GROUP,
@@ -550,84 +551,92 @@ export function ReportTable({
                     </td>
                   </tr>
                 ) : (
-                  <tr
-                    key={row.key}
-                    className={
-                      row.kind === 'total'
-                        ? ROW_TOTAL
-                        : row.kind === 'subtotal'
-                          ? ROW_SUBTOTAL
-                          : row.kind === 'end'
-                            ? ROW_END
-                            : undefined
-                    }
-                  >
-                    {row.cells.map((cell, index) => {
-                      const span = row.span ?? 1
-                      const pinned = bounded && totalsFirst && row.kind === 'total'
-                      // A spanned label covers the cells after it (they stay in `cells` for Copy and the CSV).
-                      if (index > 0 && index < span) return null
-                      if (columns[index] && !onScreen(columns[index])) return null
-                      return (
-                        <td
-                          key={columns[index]?.key ?? index}
-                          colSpan={
-                            index === 0 && span > 1
-                              ? columns.slice(0, span).filter(onScreen).length
+                  <Fragment key={row.key}>
+                    <tr
+                      className={
+                        row.kind === 'total'
+                          ? ROW_TOTAL
+                          : row.kind === 'subtotal'
+                            ? ROW_SUBTOTAL
+                            : row.kind === 'end'
+                              ? ROW_END
                               : undefined
-                          }
-                          title={cellTitle(cell)}
-                          className={[
-                            cellClass(columns[index], index, row.kind),
-                            cell.muted ? 'text-muted-foreground' : '',
-                            // 27px: one header row here (5 + 16 + 5 + 1); a grouped (two-row) header would need its own offset.
-                            pinned ? `sticky top-[27px] z-[1] ${KIT_BAND}` : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' ')}
-                          style={index === 0 ? indentStyle(row.indent) : undefined}
-                        >
-                          {labelLine(index, row, span, fixed, cell) ? (
-                            // a spanned label cuts with a title; the badge stays at its right end
-                            <span className="flex items-center gap-1.5">
-                              <span
-                                className={
-                                  cell.twoLines
-                                    ? 'line-clamp-2 min-w-0 flex-initial break-words whitespace-normal'
-                                    : `${KIT_CUT} min-w-0 flex-initial`
-                                }
-                              >
-                                {cellContent(cell, row.links?.[index], scopeOf(row, index))}
-                              </span>
-                              {index === 0 && row.ref !== undefined ? (
-                                <span className="-ml-1 flex-none">
-                                  <DefRef n={row.ref} />
-                                </span>
-                              ) : null}
-                              {row.badge !== undefined && (
+                      }
+                    >
+                      {row.cells.map((cell, index) => {
+                        const span = row.span ?? 1
+                        const pinned = bounded && totalsFirst && row.kind === 'total'
+                        // A spanned label covers the cells after it (they stay in `cells` for Copy and the CSV).
+                        if (index > 0 && index < span) return null
+                        if (columns[index] && !onScreen(columns[index])) return null
+                        return (
+                          <td
+                            key={columns[index]?.key ?? index}
+                            colSpan={
+                              index === 0 && span > 1
+                                ? columns.slice(0, span).filter(onScreen).length
+                                : undefined
+                            }
+                            title={cellTitle(cell)}
+                            className={[
+                              cellClass(columns[index], index, row.kind),
+                              cell.muted ? 'text-muted-foreground' : '',
+                              // 27px: one header row here (5 + 16 + 5 + 1); a grouped (two-row) header would need its own offset.
+                              pinned ? `sticky top-[27px] z-[1] ${KIT_BAND}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            style={index === 0 ? indentStyle(row.indent) : undefined}
+                          >
+                            {labelLine(index, row, span, fixed, cell) ? (
+                              // a spanned label cuts with a title; the badge stays at its right end
+                              <span className="flex items-center gap-1.5">
                                 <span
-                                  className={`${BASIS_BADGE} ml-auto flex-none`}
-                                  title={basisTitle?.(heading.title, row.badge)}
+                                  className={
+                                    cell.twoLines
+                                      ? 'line-clamp-2 min-w-0 flex-initial break-words whitespace-normal'
+                                      : `${KIT_CUT} min-w-0 flex-initial`
+                                  }
                                 >
-                                  {row.badge}
+                                  {cellContent(cell, row.links?.[index], scopeOf(row, index))}
                                 </span>
-                              )}
-                            </span>
-                          ) : (
-                            cellContent(cell, row.links?.[index], scopeOf(row, index))
-                          )}
-                          {index === 0 &&
-                          row.ref !== undefined &&
-                          !labelLine(index, row, span, fixed, cell) ? (
-                            <DefRef n={row.ref} />
-                          ) : null}
-                          {index === 0 && row.note ? (
-                            <div className={`${REPORT_NOTE} whitespace-normal`}>{row.note}</div>
-                          ) : null}
+                                {index === 0 && row.ref !== undefined ? (
+                                  <span className="-ml-1 flex-none">
+                                    <DefRef n={row.ref} />
+                                  </span>
+                                ) : null}
+                                {row.badge !== undefined && (
+                                  <span
+                                    className={`${BASIS_BADGE} ml-auto flex-none`}
+                                    title={basisTitle?.(heading.title, row.badge)}
+                                  >
+                                    {row.badge}
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              cellContent(cell, row.links?.[index], scopeOf(row, index))
+                            )}
+                            {index === 0 &&
+                            row.ref !== undefined &&
+                            !labelLine(index, row, span, fixed, cell) ? (
+                              <DefRef n={row.ref} />
+                            ) : null}
+                            {index === 0 && row.note ? (
+                              <div className={`${REPORT_NOTE} whitespace-normal`}>{row.note}</div>
+                            ) : null}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                    {row.wideNote === undefined ? null : (
+                      <tr>
+                        <td colSpan={drawn.length} className={ROW_WIDE_NOTE}>
+                          {row.wideNote}
                         </td>
-                      )
-                    })}
-                  </tr>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               )}
             </tbody>

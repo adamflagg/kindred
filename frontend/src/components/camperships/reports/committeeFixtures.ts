@@ -181,6 +181,8 @@ export const COMMITTEE: ApiAidCommitteeReport = {
       pool_share: 91.3,
       rules_split_pct: null,
       note: '',
+      rounds: null,
+      rounds_pct: null,
     },
     {
       year: 2026,
@@ -196,6 +198,8 @@ export const COMMITTEE: ApiAidCommitteeReport = {
       pool_share: null,
       rules_split_pct: null,
       note: 'first board-approved budget',
+      rounds: null,
+      rounds_pct: null,
     },
     {
       year: 2027,
@@ -211,6 +215,8 @@ export const COMMITTEE: ApiAidCommitteeReport = {
       pool_share: 100,
       rules_split_pct: 90,
       note: 'Posts in July',
+      rounds: [1500, 0, 0],
+      rounds_pct: [100, 0, 0],
     },
     {
       year: 2027,
@@ -226,6 +232,8 @@ export const COMMITTEE: ApiAidCommitteeReport = {
       pool_share: null,
       rules_split_pct: null,
       note: 'Board-passed in October',
+      rounds: [1500, 0, 0],
+      rounds_pct: [100, 0, 0],
     },
   ],
   appeals: [

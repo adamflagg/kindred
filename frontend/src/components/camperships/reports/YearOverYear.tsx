@@ -21,11 +21,13 @@ import {
   applicationRows,
   applicationsUnder,
   budgetColumns,
+  budgetDescription,
   budgetRows,
   committeeCsvName,
   committeeHeading,
   parsePhaseShare,
   parsePools,
+  parseRoundsAs,
   phaseColumns,
   phaseLabels,
   phaseRows,
@@ -50,6 +52,7 @@ export function YearOverYear({ view }: { view: AidView }) {
   const [params] = useSearchParams()
   const share = parsePhaseShare(params.get('phases'))
   const pools = parsePools(params.get('pools'))
+  const roundsAs = parseRoundsAs(params.get('rounds'))
   const throughRaw = params.get('through')
   const requestSet = useMemo(() => parseRequestSet(throughRaw), [throughRaw])
   const committee = useAidCommitteeReport(requestSet)
@@ -64,6 +67,7 @@ export function YearOverYear({ view }: { view: AidView }) {
   const link = aidHref(PATH, view, {
     ...(share === 'share' ? { phases: 'share' } : {}),
     ...(pools === 'pool' ? { pools: 'pool' } : {}),
+    ...(roundsAs === 'dollars' ? { rounds: 'dollars' } : {}),
     ...(through === null ? {} : { through }),
   })
 
@@ -204,11 +208,9 @@ export function YearOverYear({ view }: { view: AidView }) {
               <ReportTable
                 fixed
                 heading={committeeHeading(report, 'Budget against actuals by pool')}
-                description={
-                  pools === 'pool' ? 'every season by pool' : 'all pools, and this season by pool'
-                }
-                columns={budgetColumns(numberOf)}
-                rows={budgetRows(report, pools)}
+                description={budgetDescription(report, pools, roundsAs)}
+                columns={budgetColumns(numberOf, roundsAs)}
+                rows={budgetRows(report, pools, roundsAs)}
                 csvFilename={csv('budget')}
                 link={link}
               />

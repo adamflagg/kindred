@@ -2083,6 +2083,14 @@ export type BudgetRowOut = {
    * Note
    */
   note: string
+  /**
+   * Rounds
+   */
+  rounds: Array<number> | null
+  /**
+   * Rounds Pct
+   */
+  rounds_pct: Array<number | null> | null
 }
 
 /**

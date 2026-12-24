@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { reportCsv, reportText } from '../../../kit/report'
+import { csvLines, moneyValue, reportCsv, reportText } from '../../../kit/report'
 import { COMMITTEE } from './committeeFixtures'
 import {
   appealsColumns,
@@ -11,12 +11,14 @@ import {
   applicationRows,
   applicationsUnder,
   budgetColumns,
+  budgetDescription,
   budgetRows,
   committeeCsvName,
   committeeHeading,
   overUnderWords,
   parsePhaseShare,
   parsePools,
+  parseRoundsAs,
   phaseColumns,
   phaseLabels,
   phaseRows,
@@ -324,35 +326,41 @@ describe('the cutoff table (RPT-2, RPT-6)', () => {
   })
 })
 
-describe('the budget table (RPT-7, RPT-24)', () => {
-  it('keeps Pool share and the rules split in the CSV only, and gives the Note its title', () => {
+/** This season with money in every round: 1,000 + 400 + 100, invented. */
+const SPLIT = {
+  ...COMMITTEE,
+  budget: COMMITTEE.budget.map((row) =>
+    row.year === 2027 ? { ...row, rounds: [1000, 400, 100], rounds_pct: [66.7, 26.7, 6.7] } : row
+  ),
+}
+
+describe('the budget table (RPT-7, RPT-24; #3542)', () => {
+  it('draws awarded as Rounds 1 to 3 and All rounds, and keeps the rest of the figures in the exports', () => {
     const columns = budgetColumns(noteOf)
-    expect(columns.map((c) => c.header)).toEqual([
-      'Season',
-      'Pool',
-      'Budget',
-      'Awarded',
-      'Over / under',
-      '% of budget',
-      'Pool share',
-      'Rules split (a reference)',
-      'Note',
+    const drawnColumns = columns.filter((c) => !c.csvOnly && !c.exportOnly)
+    expect(drawnColumns.map((c) => [c.group, c.header])).toEqual([
+      [undefined, 'Season'],
+      [undefined, 'Pool'],
+      [undefined, 'Budget'],
+      ['Awarded', 'Round 1'],
+      ['Awarded', 'Round 2'],
+      ['Awarded', 'Round 3'],
+      ['Awarded', 'All rounds'],
+      [undefined, 'Over / under'],
+      [undefined, '% of budget'],
     ])
+    // every drawn column declares a width, so the fixed table shares the card between them
+    expect(drawnColumns.every((c) => c.width !== undefined)).toBe(true)
     expect(columns.filter((c) => c.csvOnly).map((c) => c.key)).toEqual(['share', 'split'])
-    expect(columns.map((c) => c.width)).toEqual([
-      128,
-      150,
-      112,
-      112,
-      134,
-      96,
-      undefined,
-      undefined,
-      undefined,
+    // Copy and the CSV carry each round's % and finance's note as columns of their own
+    expect(columns.filter((c) => c.exportOnly).map((c) => [c.group, c.header])).toEqual([
+      ['Awarded', 'Round 1 %'],
+      ['Awarded', 'Round 2 %'],
+      ['Awarded', 'Round 3 %'],
+      [undefined, 'Note'],
     ])
-    expect(columns[8]?.title).toBe("Finance's note on the budget, typed with the season")
-    expect(columns[2]?.note).toBe(1)
-    expect(columns[3]?.note).toBe(2)
+    expect(columns.find((c) => c.key === 'budget')?.note).toBe(1)
+    expect(columns.find((c) => c.key === 'round1')?.groupNote).toBe(2)
   })
 
   it('draws a past season as one All pools row and this season as its pools then a band total', () => {
@@ -362,17 +370,92 @@ describe('the budget table (RPT-7, RPT-24)', () => {
       ['body', '2027 · P · to date', 'Pool A'],
       ['total', '2027 · P · to date', 'All pools'],
     ])
-    expect(texts(rows[0])).toEqual([
-      '2026 · r',
-      'All pools',
-      '$500,000',
-      '$460,000',
-      '$40,000 under',
-      '92.0%',
-      '—',
-      '—',
-      'first board-approved budget',
+  })
+
+  it('shows each round in dollars with its share of the pool beside it, and no share beside $0', () => {
+    const columns = budgetColumns(noteOf)
+    const cell = (row: ReturnType<typeof budgetRows>[number] | undefined, key: string) =>
+      row?.cells[columns.findIndex((c) => c.key === key)]
+    const pool = budgetRows(SPLIT, 'pool').find((r) => r.key === 'budget-2027-0')
+    expect(['round1', 'round2', 'round3', 'awarded'].map((k) => drawn(cell(pool, k)))).toEqual([
+      '$1,00066.7%',
+      '$40026.7%',
+      '$1006.7%',
+      '',
     ])
+    expect(cell(pool, 'awarded')).toMatchObject({ kind: 'money', value: 1500 })
+    const none = budgetRows(COMMITTEE, 'pool').find((r) => r.key === 'budget-2027-0')
+    expect(drawn(cell(none, 'round2'))).toBe('$0')
+  })
+
+  it('shows a season with no recorded rounds as blank, never $0, on screen and in the exports', () => {
+    const columns = budgetColumns(noteOf)
+    const past = budgetRows(COMMITTEE, 'all')[0]
+    for (const key of ['round1', 'round2', 'round3', 'round1Pct', 'round2Pct', 'round3Pct']) {
+      const cell = past?.cells[columns.findIndex((c) => c.key === key)]
+      expect(cell && [reportText(cell), reportCsv(cell)]).toEqual(['—', ''])
+    }
+    expect(past?.cells[columns.findIndex((c) => c.key === 'round1')]?.title).toBe(
+      "2026's rounds were not recorded"
+    )
+  })
+
+  it("moves finance's note to its own line under the season, and keeps it a column in Copy and the CSV", () => {
+    const [past] = budgetRows(COMMITTEE, 'all')
+    expect(past?.wideNote).toBe('2026 note: first board-approved budget')
+    expect(texts(past).at(-1)).toBe('first board-approved budget')
+    const silent = budgetRows(COMMITTEE, 'pool')[0]
+    expect(silent?.wideNote).toBeUndefined()
+  })
+
+  it('writes the split to the CSV: dollars and % for each round, as plain numbers', () => {
+    const lines = csvLines(
+      committeeHeading(SPLIT, 'Budget against actuals by pool'),
+      budgetColumns(noteOf),
+      budgetRows(SPLIT, 'pool'),
+      '/aid/reports/year-over-year'
+    )
+    const header = lines.find((l) => l[0] === 'Season')
+    // each round's % right after its dollars, as the screen draws them
+    expect(header?.slice(3, 10)).toEqual(
+      ['Round 1', 'Round 1 %', 'Round 2', 'Round 2 %', 'Round 3', 'Round 3 %', 'All rounds'].map(
+        (name) => `Awarded · ${name}`
+      )
+    )
+    const row = lines.find((l) => l[0] === '2027 · P · to date' && l[1] === 'Pool A')
+    const past = lines.find((l) => l[0] === '2026 · r' && l[1] === 'All pools')
+    const pick = (line: string[] | undefined) =>
+      ['Round 1', 'Round 2', 'Round 3', 'All rounds', 'Round 1 %', 'Round 2 %', 'Round 3 %'].map(
+        (name) => line?.[header?.indexOf(`Awarded · ${name}`) ?? -1]
+      )
+    expect(pick(row)).toEqual(['1000', '400', '100', '1500', '66.7', '26.7', '6.7'])
+    expect(pick(past)).toEqual(['', '', '', '460000', '', '', ''])
+    expect(past?.at(-1)).toBe('first board-approved budget')
+  })
+
+  it('draws dollars only under ?rounds=dollars (the owner picks; temporary)', () => {
+    expect([parseRoundsAs(null), parseRoundsAs('dollars'), parseRoundsAs('x')]).toEqual([
+      'pct',
+      'dollars',
+      'pct',
+    ])
+    const columns = budgetColumns(noteOf, 'dollars')
+    expect(columns.some((c) => c.key === 'round1Pct')).toBe(false)
+    const pool = budgetRows(SPLIT, 'pool', 'dollars').find((r) => r.key === 'budget-2027-0')
+    expect(pool?.cells).toHaveLength(columns.length)
+    expect(pool?.cells[columns.findIndex((c) => c.key === 'round1')]).toEqual(moneyValue(1000))
+  })
+
+  it('says beside the heading what the % is of, and since when rounds are recorded', () => {
+    expect(budgetDescription(COMMITTEE, 'pool')).toBe(
+      "every season by pool · each round's % is of All rounds · rounds recorded from 2027"
+    )
+    expect(budgetDescription(COMMITTEE, 'all', 'dollars')).toBe(
+      'all pools, and this season by pool · rounds recorded from 2027'
+    )
+    // every season on the report has its rounds: nothing to explain
+    const all = { ...COMMITTEE, budget: COMMITTEE.budget.filter((r) => r.year === 2027) }
+    expect(budgetDescription(all, 'pool', 'dollars')).toBe('every season by pool')
   })
 
   it('indents a pool name under its season, and not the all-pools total', () => {
@@ -394,7 +477,8 @@ describe('the budget table (RPT-7, RPT-24)', () => {
 
   it('writes Over / under to the CSV as a plain signed number', () => {
     const budget = budgetRows(COMMITTEE, 'all')[0]
-    expect(budget?.cells[4] && reportCsv(budget.cells[4])).toBe('-40000')
+    const cell = budget?.cells[budgetColumns(noteOf).findIndex((c) => c.key === 'overUnder')]
+    expect(cell && reportCsv(cell)).toBe('-40000')
   })
 })
 
@@ -508,8 +592,8 @@ describe("Year over year's dividers, where the mock draws them (.bl)", () => {
     ])
   })
 
-  it("divides the budget's figures from the pool, the share and the note in RPT-7/24", () => {
-    expect(divided(budgetColumns(() => null))).toEqual(['budget', 'share', 'note'])
+  it("divides the budget from the pool, Awarded's rounds and what they leave in RPT-7/24", () => {
+    expect(divided(budgetColumns(() => null))).toEqual(['budget', 'round1', 'overUnder'])
   })
 
   it('divides the figures from the season in the merged table', () => {

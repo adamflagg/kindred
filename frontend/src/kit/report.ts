@@ -190,6 +190,11 @@ export interface ReportRow {
   readonly meta?: string | undefined
   /** A line under the first cell (a row's own definition, D99). Not copied. */
   readonly note?: string | undefined
+  /**
+   * A muted line across the whole table under the row, for words too long for a cell (finance's note on a season).
+   * On screen only: words the exports need go in an `exportOnly` column as well.
+   */
+  readonly wideNote?: string | undefined
   /** The row's definition note number, a superscript after its label (Development's rows). Not copied. */
   readonly ref?: number | undefined
   /**

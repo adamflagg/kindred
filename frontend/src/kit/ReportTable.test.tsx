@@ -277,6 +277,31 @@ describe('ReportTable', () => {
     expect(screen.getByText('$1,200').closest('td')?.className).not.toContain(KIT_RULE_GROUP)
   })
 
+  it("draws a row's wide note as its own full-width line under the row, on screen only", async () => {
+    const [first, ...rest] = ROWS
+    renderTable({
+      rows: [{ ...first!, wideNote: 'Raised in May, after more appeals than planned.' }, ...rest],
+    })
+    const table = screen.getByRole('table')
+    const line = within(table).getByText('Raised in May, after more appeals than planned.')
+    expect(line).toHaveAttribute('colspan', '3')
+    expect(line.className).toContain('text-muted-foreground')
+    // right under its own row, before the next one
+    const rows = within(table).getAllByRole('row')
+    expect(rows.map((r) => r.querySelector('td')?.textContent)).toEqual([
+      undefined,
+      '00010',
+      'Raised in May, after more appeals than planned.',
+      '00012',
+      'Outside the US',
+      'All · 2 ZIPs',
+    ])
+    await userEvent.click(screen.getByRole('button', { name: /copy/i }))
+    await userEvent.click(screen.getByRole('button', { name: /download csv/i }))
+    expect(writeText.mock.calls[0]?.[0]).not.toContain('Raised in May')
+    expect(downloadCsv.mock.calls[0]?.[0]).not.toContain('Raised in May')
+  })
+
   it("draws a cell's note as a muted second line under the figure, and keeps it out of the CSV", async () => {
     renderTable({
       rows: [

@@ -36,6 +36,9 @@ export const ROW_TOTAL = `${KIT_BAND} font-bold *:border-t *:border-t-[color-mix
 /** An "outside the list" row after the body (kind `end`): muted italic. */
 export const ROW_END = 'text-muted-foreground italic'
 
+/** A row's own words across the whole table, on the line under it (`ReportRow.wideNote`). */
+export const ROW_WIDE_NOTE = 'text-muted-foreground border-border border-b px-2 py-1 text-xs'
+
 /** The muted description right after a table's title, on the same row (the mock's CF.thead desc). */
 export const REPORT_DESC = 'text-muted-foreground min-w-0 flex-1 truncate text-xs'
 /** A table's heading: the sans card heading, not the display serif (owner Q7 true-up). */
