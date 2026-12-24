@@ -1148,37 +1148,86 @@ describe('SyncTab Cancel button', () => {
   })
 })
 
-describe('SyncTab line for a run that stopped early', () => {
+// Every season's stopped run shares ONE row, closed to start: it counts the jobs and never names them.
+describe('SyncTab row for runs that stopped early', () => {
   afterEach(() => {
     seasonStatusFields = {}
   })
 
-  it('names the season, when and why it stopped, and every job that never ran', () => {
+  const row = () => screen.getByRole('button', { name: /never ran/ })
+  // 11:09 UTC is 3:09 AM at camp.
+  const canceled = {
+    year: 2027,
+    reason: 'cancelled',
+    never_ran: ['camper_dietary', 'multi_workbook_export', 'some_new_job'],
+    stopped_at: '2026-12-23T11:09:00Z',
+  }
+  const canceledLastSeason = {
+    ...canceled,
+    year: 2026,
+    never_ran: ['staff_skills', 'camper_dietary'],
+    stopped_at: '2026-12-23T11:09:20Z',
+  }
+
+  it('says one canceled nightly in one closed row, both seasons together', () => {
+    seasonStatusFields = { _stopped_runs: [canceled, canceledLastSeason] }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent(
+      'The 2026 and 2027 syncs were canceled Dec 23, 3:09 AM. 5 jobs never ran.'
+    )
+    expect(row()).toHaveAttribute('aria-expanded', 'false')
+    expect(container).not.toHaveTextContent('some new job')
+  })
+
+  it('opens to the names, grouped by season, and closes again', () => {
+    seasonStatusFields = { _stopped_runs: [canceled, canceledLastSeason] }
+    const { container } = renderSyncTab()
+
+    fireEvent.click(row())
+    expect(container).toHaveTextContent('2026: Staff Skills, Dietary')
+    expect(container).toHaveTextContent('2027: Dietary, Sheets Export, some new job')
+
+    fireEvent.click(row())
+    expect(container).not.toHaveTextContent('some new job')
+  })
+
+  it('names no job in the closed row, however short the list', () => {
+    seasonStatusFields = { _stopped_runs: [{ ...canceled, never_ran: ['some_new_job'] }] }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent('The 2027 sync was canceled Dec 23, 3:09 AM. 1 job never ran.')
+    expect(container).not.toHaveTextContent('some new job')
+  })
+
+  it('stays one row when the seasons stopped at different times, each time inside the fold', () => {
+    seasonStatusFields = {
+      _stopped_runs: [canceled, { ...canceledLastSeason, stopped_at: '2026-12-22T23:05:00Z' }],
+    }
+    const { container } = renderSyncTab()
+
+    expect(row()).toHaveTextContent('The 2026 and 2027 syncs were canceled. 5 jobs never ran.')
+    fireEvent.click(row())
+    expect(container).toHaveTextContent('2026, canceled Dec 22, 3:05 PM: Staff Skills, Dietary')
+    expect(container).toHaveTextContent('2027, canceled Dec 23, 3:09 AM: Dietary, Sheets Export')
+  })
+
+  it('stays one row when the seasons stopped for different reasons, each reason inside the fold', () => {
     seasonStatusFields = {
       _stopped_runs: [
-        {
-          year: 2027,
-          reason: 'cancelled',
-          never_ran: ['camper_dietary', 'multi_workbook_export', 'some_new_job'],
-          stopped_at: '2026-12-23T11:12:00Z',
-        },
-        {
-          year: 2026,
-          reason: 'time_limit',
-          never_ran: ['staff_skills'],
-          stopped_at: '2026-12-23T12:30:00Z',
-        },
+        { ...canceled, reason: 'time_limit', stopped_at: '2026-12-23T12:30:00Z' },
+        canceledLastSeason,
+        { ...canceledLastSeason, year: 2024 },
       ],
     }
     const { container } = renderSyncTab()
 
-    // 11:12 UTC is 03:12 at camp.
-    expect(container).toHaveTextContent(
-      'The 2027 sync was canceled Dec 23 03:12. These jobs never ran: Dietary, Sheets Export, some new job.'
+    expect(row()).toHaveTextContent(
+      'The 2024, 2026 and 2027 syncs stopped early. 7 jobs never ran.'
     )
-    expect(container).toHaveTextContent(
-      'The 2026 sync ran out of time Dec 23 04:30. These jobs never ran: Staff Skills.'
-    )
+    fireEvent.click(row())
+    expect(container).toHaveTextContent('2026, canceled Dec 23, 3:09 AM: Staff Skills')
+    expect(container).toHaveTextContent('2027, ran out of time Dec 23, 4:30 AM: Dietary')
   })
 
   it('shows nothing when no run stopped early', () => {

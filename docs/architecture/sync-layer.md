@@ -465,7 +465,7 @@ audit**: `aid_postings` and `financial_transactions` date the Camperships ledger
   `_stopped_runs`): the season, why, and the jobs that never ran. It is never written to `sync_runs`,
   where a row can only say success or failed: a failed `financial_transactions` row, for one, marks the
   aid ledger stale. The season's next full run to finish clears it, and so does a restart. Manage > Sync
-  names the jobs in one line.
+  shows every stopped season in one closed row that counts the jobs; it opens to their names by season.
 - **Dry run and debug belong to the job, not to the caller** (`switchRunOptionsOn`): on once the job
   holds its slot and off inside the run, so a dry run whose caller has gone stays dry to its last row.
 - **The queue starts when the last run in flight ends** (`takeQueuedSync`), whichever run that is: a card,

@@ -1,5 +1,4 @@
 import { formatDateLook } from '../../kit/dateFormats'
-import { formatCampDateTime } from '../../kit/dates'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
@@ -12,7 +11,12 @@ import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-re
 import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
-import { totalRejected, type SyncStatus, type QueuedSyncItem } from '../../hooks/useSyncStatusAPI'
+import {
+  totalRejected,
+  type StoppedRun,
+  type SyncStatus,
+  type QueuedSyncItem,
+} from '../../hooks/useSyncStatusAPI'
 import { useSyncCompletionToasts } from '../../hooks/useSyncCompletionToasts'
 import { SessionLineageAuditLine } from './SessionLineageAuditLine'
 import { useSyncFinishInvalidation } from '../../hooks/useSyncFinishInvalidation'
@@ -53,6 +57,7 @@ import {
 } from './syncTypes'
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
+import { FoldToggle } from '../../kit/FoldRow'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
@@ -68,6 +73,64 @@ function PipelineConnector({ gradient }: { gradient: string }) {
     <div className="text-bark-400 dark:text-bark-600 flex flex-shrink-0 items-center gap-1 px-1">
       <div className={`h-px w-6 bg-gradient-to-r ${gradient}`} />
       <ChevronRight className="h-3 w-3" />
+    </div>
+  )
+}
+
+const stoppedWhy = (run: StoppedRun) =>
+  run.reason === 'cancelled' ? 'canceled' : 'ran out of time'
+const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at), 'usMonthDayTime')
+const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
+
+/**
+ * One row for every season whose last full run stopped early, closed to start (owner, 2026-12-23): a
+ * canceled nightly stops two seasons, and two lists of names filled the page. The row says when and
+ * why only where the seasons agree; the fold names each season's jobs, which are the cards still
+ * showing older results, and its own time and reason where they don't.
+ */
+function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
+  const [open, setOpen] = useState(false)
+  const seasons = [...runs].sort((a, b) => a.year - b.year)
+  const [first] = seasons
+  if (!first) return null
+
+  const several = seasons.length > 1
+  const sameWhy = seasons.every((run) => run.reason === first.reason)
+  const sameWhen = seasons.every((run) => stoppedWhen(run) === stoppedWhen(first))
+  const years = seasons.map((run) => String(run.year))
+  const named = several
+    ? `${years.slice(0, -1).join(', ')} and ${years.slice(-1).join('')} syncs`
+    : `${years.join('')} sync`
+  const canceled = several ? 'were canceled' : 'was canceled'
+  const happened = !sameWhy
+    ? 'stopped early'
+    : first.reason === 'cancelled'
+      ? canceled
+      : stoppedWhy(first)
+  const total = seasons.reduce((sum, run) => sum + run.never_ran.length, 0)
+
+  return (
+    <div>
+      <ToolbarText variant="mutedSm">
+        <FoldToggle open={open} onToggle={() => setOpen(!open)}>
+          <ToolbarText variant="selectedCountSemibold">
+            The {named} {happened}
+            {sameWhen && ` ${stoppedWhen(first)}`}. {jobCount(total)} never ran.
+          </ToolbarText>
+        </FoldToggle>
+      </ToolbarText>
+      {open &&
+        seasons.map((run) => (
+          <p key={run.year} className="mt-1 pl-3">
+            <ToolbarText variant="mutedSm">
+              <ToolbarText variant="selectedCountSemibold">
+                {run.year}
+                {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
+              </ToolbarText>{' '}
+              {run.never_ran.map(jobName).join(', ')}
+            </ToolbarText>
+          </p>
+        ))}
     </div>
   )
 }
@@ -894,20 +957,7 @@ export function SyncTab() {
           </div>
         </ToolbarRow>
 
-        {/* A run that stopped early leaves its later cards on their old results, looking current.
-            Every job is named: those cards are the ones to run again. */}
-        {stoppedRuns.map((run) => (
-          <p key={run.year}>
-            <ToolbarText variant="mutedSm">
-              <ToolbarText variant="selectedCountSemibold">
-                The {run.year} sync{' '}
-                {run.reason === 'cancelled' ? 'was canceled' : 'ran out of time'}{' '}
-                {formatCampDateTime(run.stopped_at)}.
-              </ToolbarText>{' '}
-              These jobs never ran: {run.never_ran.map(jobName).join(', ')}.
-            </ToolbarText>
-          </p>
-        ))}
+        <StoppedRunsRow runs={stoppedRuns} />
       </div>
 
       {/* Phase-based Sync Types Sections */}
