@@ -560,8 +560,8 @@ describe('LodgingBoard — the consent flag', () => {
 
 describe('LodgingBoard — nobody disappears', () => {
   it('lists a party placed on something the board cannot draw', () => {
-    // A merge has no unit code, so there is no card for it. Dropping the
-    // party would make the board quietly disagree with the roster.
+    // A merge none of whose rooms the board has, so there is no card for it.
+    // Dropping the party would make the board quietly disagree with the roster.
     render(
       <LodgingBoard
         parties={[party({ unit_code: '', unit_name: 'Cedar 3 + Cedar 4', is_merged_slot: true })]}
@@ -571,13 +571,29 @@ describe('LodgingBoard — nobody disappears', () => {
       { wrapper }
     )
     expect(screen.getByText(/Placed outside the board/i)).toBeInTheDocument()
-    // A merge whose rooms the board has is drawn on each of them, so "merged" is not the reason.
     expect(
       screen.getByText('Assigned to a room the board does not draw a card for.')
     ).toBeInTheDocument()
     // kindred#2074 removed the household salutation from the card -- it
     // leads with the children instead, so the identity check moves there.
     expect(screen.getByText(/Noah Johnson/)).toBeInTheDocument()
+  })
+
+  it('draws a merge on each room it has, not outside the board', () => {
+    const merged = party({
+      unit_code: '',
+      unit_codes: ['cedar-1', 'cedar-2'],
+      unit_name: 'Cedar 1 + Cedar 2',
+      is_merged_slot: true,
+    })
+    const units = [
+      unit({ unit_id: 'u1', code: 'cedar-1', name: 'Cedar 1' }),
+      unit({ unit_id: 'u2', code: 'cedar-2', name: 'Cedar 2' }),
+    ]
+    render(<LodgingBoard parties={[merged]} units={units} year={2026} />, { wrapper })
+
+    expect(screen.queryByText(/Placed outside the board/i)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Noah Johnson/)).toHaveLength(2)
   })
 
   it('grades the need glyphs of an off-board party against its real cabin', () => {

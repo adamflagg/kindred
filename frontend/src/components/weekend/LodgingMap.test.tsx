@@ -267,7 +267,7 @@ describe('LodgingMap', () => {
     expect(screen.queryByTestId('map-unplaced-rail')).not.toBeInTheDocument()
   })
 
-  // A merged space's family is in its rooms' pins, so the note must not list it as off the map.
+  // A merged family whose rooms are on the map is in their pins, so "merged" is not a reason.
   it('names an unmapped room, not a merged space, as the reason a party is off the map', () => {
     const merged = party({
       household_cm_id: 101,

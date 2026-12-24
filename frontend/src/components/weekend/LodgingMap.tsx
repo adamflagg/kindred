@@ -1329,8 +1329,8 @@ export function LodgingMap({
           </div>
 
           {/* An assignment can name a unit the map has no coordinate for, or
-              one the board draws no card for (a merge whose rooms resolve is
-              in its rooms' pins, not here). Those
+              one the board draws no card for. A merge is here only for one of
+              those two reasons; otherwise it is in its rooms' pins. Those
               parties ARE placed, so the unplaced queue would be a lie if it
               counted them — and dropping them would make the map quietly
               disagree with the roster. Mirrors `LodgingBoard`'s "Placed
@@ -1362,8 +1362,7 @@ export function LodgingMap({
                     // is struck. `resolvePartyUnit` is the same call the
                     // details panel below already makes, and it is what
                     // resolves a MERGED slot, whose `unit_code` is "" by
-                    // design (kindred#1982) — which is most of what lands in
-                    // this section.
+                    // design (kindred#1982).
                     unit={resolvePartyUnit(entry.party, unitsByCode)}
                     sessionType={sessionType}
                     onOpen={openParty}

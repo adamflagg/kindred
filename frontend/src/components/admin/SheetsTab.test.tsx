@@ -25,7 +25,8 @@ describe('SheetsTab', () => {
     expect(screen.queryByText('No workbooks yet')).not.toBeInTheDocument()
   })
 
-  // The server's no-years branch writes Globals and the current season, never the older seasons.
+  // The server's no-years branch exports Globals and the current season; an older season's data
+  // is written only by that season's own export.
   it('says which workbooks Full Export writes', () => {
     getFullList.mockResolvedValue([])
     renderTab()
