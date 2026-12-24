@@ -38,7 +38,7 @@ from typing import Final, Literal
 
 from bunking.financial_aid.decisions import allocations
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.reports.facts import REPORT_ROUNDS, AsksBasis, ReportRequest, appeals, average
+from bunking.financial_aid.reports.facts import REPORT_ROUNDS, AsksBasis, ReportRequest, appeals, average, capped_ask
 from bunking.financial_aid.reports.history import PHASES, ReportedFigure
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.scenarios.committee import pct
@@ -415,7 +415,9 @@ def typed_phases(year: int, typed: _Typed) -> PhaseRow | None:
 
 
 def _counted(requests: Sequence[ReportRequest]) -> Counted:
-    asks = [a for r in requests if (a := r.asked((1,))) is not None]
+    # Owner ruling 2026-12-23: a Round 1 ask counts at most its session's cost, as Statistics' does (A1, A5), so the
+    # two tabs agree. A typed season's asks (`typed_applications`) are the deck's, never capped.
+    asks = [a for r in requests if (a := capped_ask(r, 1)) is not None]
     asked = sum(asks, ZERO)
     return Counted(len(requests), asked, average(asked, len(asks)))
 
@@ -744,8 +746,10 @@ def native_round1_pct(season: NativeSeason) -> list[Round1PctRow]:
 
     def row(pool: str | None, members: Sequence[ReportRequest], kind: RowKind) -> Round1PctRow:
         awarded = sum((r.awarded((1,)) for r in members), ZERO)
-        asked = sum((a for r in members if (a := r.asked((1,))) is not None), ZERO)
-        in_budget = sum((a for r in members if (a := r.asked_in_budget((1,))) is not None), ZERO)
+        asks = [a for r in members if (a := capped_ask(r, 1)) is not None]  # at most the cost, as `_counted`
+        budget_asks = [a for r in members if (a := capped_ask(r, 1, in_budget=True)) is not None]
+        asked = sum(asks, ZERO)  # pragma: no mutate  # an int 0 start sums to the same Decimal
+        in_budget = sum(budget_asks, ZERO)  # pragma: no mutate  # likewise
         return Round1PctRow(season.year, "P", pool, awarded, asked, pct(awarded, in_budget), in_budget, kind)
 
     named = sorted(p for p in pools if p is not None)

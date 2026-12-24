@@ -4398,6 +4398,10 @@ export type DevelopmentColumnOut = {
    * Requests Capped
    */
   requests_capped?: number
+  /**
+   * Awards Not Placed
+   */
+  awards_not_placed?: number
 }
 
 /**
@@ -7152,6 +7156,10 @@ export type FundingSourcesResponse = {
    * Group Change Warning
    */
   group_change_warning?: string
+  /**
+   * Not Built
+   */
+  not_built?: Array<NotBuiltOut>
 }
 
 /**
