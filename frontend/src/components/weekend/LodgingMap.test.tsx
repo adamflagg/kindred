@@ -30,7 +30,7 @@ vi.mock('../../hooks/usePermissions', () => ({
   }),
 }))
 
-// A person-grain party's FamilyDetailsPanel now also mounts PersonJourneyCard
+// A person-grain party's FamilyDetailsPanel now also mounts AdultJourneySection
 // (the adult guest's camper journey), which reaches `useCamperJourneyWithCurrentYear` ->
 // `useAuth` and throws without a provider -- the same shape the comment above
 // already covers for `usePermissions`. Grain-blind, like
@@ -368,7 +368,7 @@ describe('LodgingMap', () => {
     await userEvent.click(screen.getAllByTestId('map-mark')[0] as HTMLElement)
     await userEvent.click(screen.getByRole('button', { name: /Johnson/ }))
     expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('family-panel-backdrop')).toBeInTheDocument()
+    expect(screen.getByTestId('panel-backdrop')).toBeInTheDocument()
   })
 
   describe('panning does not fight the panel dismissal', () => {
@@ -1200,7 +1200,8 @@ describe('LodgingMap — reflects the live party, not the one captured at click 
     // Scoped to the panel: the mark's own popover is still pinned open behind
     // it and repeats "Cedar 1" as its own heading.
     const panel = screen.getByTestId('family-details-panel')
-    expect(within(panel).getByText('Cedar 1')).toBeInTheDocument()
+    const strip = within(panel).getByTestId('family-strip')
+    expect(strip).toHaveTextContent('Cedar 1')
 
     // An optimistic drag placement (`dragPlacement.ts`'s `applyPlacement`)
     // returns a NEW party object with a changed `unit_code`/`unit_name`, kept
@@ -1209,7 +1210,7 @@ describe('LodgingMap — reflects the live party, not the one captured at click 
     const draggedJohnson = { ...PLACED, unit_code: 'cedar-2', unit_name: 'Cedar 2' }
     rerender(<LodgingMap parties={[draggedJohnson]} units={UNITS} year={2026} />)
 
-    expect(within(panel).getByText('Cedar 2')).toBeInTheDocument()
+    expect(strip).toHaveTextContent('Cedar 2')
     expect(within(panel).queryByText('No cabin yet')).not.toBeInTheDocument()
   })
 })

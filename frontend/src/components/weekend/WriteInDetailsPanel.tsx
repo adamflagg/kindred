@@ -6,7 +6,6 @@
  * write-in has anything to say in -- the filing's bunking request, drawn by the
  * same `BunkingRequestPanel` an adult guest's panel uses. A write-in has no
  * CampMinder record, so there is no placement, party, needs or journey to show.
- * The shell is the family panel's own (`SlideInPanel`).
  */
 import type { BunkingRequest } from '../../types/lodging'
 import { BunkingRequestPanel } from './BunkingRequestPanel'

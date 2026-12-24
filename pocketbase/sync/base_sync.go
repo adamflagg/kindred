@@ -108,6 +108,10 @@ type BaseSyncService struct {
 	// stored one as it is, counting it on Stats.WouldUpdate. Only the custom-values services
 	// read it; set through their setClosedSeasonRun, never from a request.
 	createOnly bool
+	// deleteOrphanRow, when set, replaces deleteOrphans' plain App.Delete of one orphan. The
+	// custom-values services set it so that a cabin value and the record of its being cleared go
+	// together (cabinClears.deleteRow).
+	deleteOrphanRow func(record *core.Record) error
 }
 
 // NewBaseSyncService creates a new base sync service
@@ -563,7 +567,11 @@ func (b *BaseSyncService) deleteOrphans(
 
 		// Counted AFTER the delete lands. A failed delete leaves the row on disk,
 		// and reporting it as deleted tells an operator the opposite of the truth.
-		if err := b.App.Delete(record); err != nil {
+		deleteRow := b.deleteOrphanRow
+		if deleteRow == nil {
+			deleteRow = func(r *core.Record) error { return b.App.Delete(r) }
+		}
+		if err := deleteRow(record); err != nil {
 			slog.Error("Failed to delete orphaned record", "entity", entityName, "id", candidate.key, "error", err)
 			b.Stats.Errors++
 			continue

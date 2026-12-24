@@ -207,7 +207,15 @@ describe('Analytics components', () => {
   it('weekly-delta-table', () => {
     const { container } = render(
       <WeeklyDeltaTable
-        weeks={[week(), week({ week_number: 2, week_label: 'Jan 12 - Jan 18', is_partial: true })]}
+        weeks={[
+          week(),
+          week({
+            week_start: '2026-01-12',
+            week_number: 2,
+            week_label: 'Jan 12 - Jan 18',
+            is_partial: true,
+          }),
+        ]}
         priorWeekMap={null}
         exportFile="weekly.csv"
         columns={[

@@ -33,34 +33,39 @@ export const HOW_SUMMARY =
 export const budgetDescription = (version: number | null) =>
   version === null ? HOW_SUMMARY : `rules v${String(version)} · ${HOW_SUMMARY}`
 
-const req = (n: number) => `${String(n)} req`
+/** A count, or "—" where a past date leaves it empty: an unknown is never a zero. */
+const req = (n: number | null) => (n === null ? '—' : `${String(n)} req`)
+/** A sum with an unknown part is unknown, not smaller. */
+const sumKnown = (parts: ReadonlyArray<number | null | undefined>): number | null =>
+  parts.reduce<number | null>((acc, n) => (acc === null || n == null ? null : acc + n), 0)
 const sum = (
   rows: readonly ApiAidRoundCounts[],
   key: 'needs_offer' | 'pending_approval' | 'held'
-) => rows.reduce((acc, r) => acc + (r[key]?.requests ?? 0), 0)
+) => sumKnown(rows.map((r) => r[key]?.requests))
 
 export function standsSummary(strip: readonly ApiAidRoundCounts[], notRebuilt = false): string {
   const rounds = [...strip].sort((a, b) => a.round - b.round)
-  const posted = rounds
-    .map((r) => `Round ${String(r.round)} ${String(r.posted?.requests ?? 0)}`)
-    .join(', ')
+  const posted = rounds.every((r) => r.posted == null)
+    ? '—'
+    : `${rounds.map((r) => `Round ${String(r.round)} ${String(r.posted?.requests ?? '—')}`).join(', ')} req`
   return [
     `needs an offer ${req(sum(rounds, 'needs_offer'))}${notRebuilt ? `, ${NOT_REBUILT_WORDS}` : ''}`,
     `pending approval ${req(sum(rounds, 'pending_approval'))}`,
     `held ${req(sum(rounds, 'held'))}`,
-    `posted ${posted} req`,
+    `posted ${posted}`,
   ].join(' · ')
 }
 
 export function belowSummary(budget: ApiAidBudget, pool: string | null): string {
   const scope = scopePool(budget, pool)
   if (scope === undefined) return ''
-  const grants =
-    (scope.below.outside_grants ?? 0) +
-    (pool === null ? (budget.outside_grants_off_requests ?? 0) : 0)
+  const grants = sumKnown([
+    scope.below.outside_grants,
+    ...(pool === null ? [budget.outside_grants_off_requests] : []),
+  ])
   // The mock names the outside fund generically here; its own name is on its row in the table.
   const funds = (scope.decision_types ?? []).filter((t) => !t.counts_toward_budget)
-  const fundsMoney = formatMoney(funds.reduce((acc, t) => acc + (t.amount ?? 0), 0))
+  const fundsMoney = formatMoney(sumKnown(funds.map((t) => t.amount)))
   const outside =
     funds.length === 0
       ? []
@@ -69,13 +74,13 @@ export function belowSummary(budget: ApiAidBudget, pool: string | null): string 
             ? `a named outside fund ${fundsMoney}`
             : `${String(funds.length)} named outside funds ${fundsMoney}`,
         ]
-  const held = scope.below.held?.requests ?? 0
+  const held = scope.below.held?.requests ?? null
   // D170: named last, as the mock names it, wherever the read sends it (2026's live read).
   const aid = scope.below.campminder_aid_off_requests
   return [
     `outside grants ${formatMoney(grants)}`,
     ...outside,
-    `${String(held)} held ${held === 1 ? 'request' : 'requests'}`,
+    `${String(held ?? '—')} held ${held === 1 ? 'request' : 'requests'}`,
     ...(aid == null ? [] : [`CampMinder aid on no request ${formatMoney(aid.amount)}`]),
   ].join(' · ')
 }
@@ -83,8 +88,8 @@ export function belowSummary(budget: ApiAidBudget, pool: string | null): string 
 export function demandSummary(scope: ApiAidBudgetPool): string {
   const d = scope.demand
   return (
-    `Round 2 asks so far ${demandMoney(d.round2_asked)} (${req(d.round2_asks?.requests ?? 0)}) · ` +
-    `Round 1 unmet ask ${demandMoney(d.round1_unmet)} (${req(d.round1_unmet_requests?.requests ?? 0)})`
+    `Round 2 asks so far ${demandMoney(d.round2_asked)} (${req(d.round2_asks?.requests ?? null)}) · ` +
+    `Round 1 unmet ask ${demandMoney(d.round1_unmet)} (${req(d.round1_unmet_requests?.requests ?? null)})`
   )
 }
 

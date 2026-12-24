@@ -1,5 +1,5 @@
-// Capture proof for family `chip` (03a, commit A): shared chrome chips (optimize menu, upload chip and
-// changes dialog, identity cohort badge, view-as switcher).
+// Capture proof for family `chip` (03a, commit A): shared chrome chips (optimize menu, upload chip,
+// identity cohort badge, view-as switcher).
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, it, vi } from 'vitest'
@@ -7,7 +7,6 @@ import { describe, it, vi } from 'vitest'
 import { IdentityPanel } from '../../components/camper/IdentityPanel'
 import OptimizeBunksButton from '../../components/OptimizeBunksButton'
 import SessionLastUploadChip from '../../components/session/SessionLastUploadChip'
-import SessionUploadChangesModal from '../../components/session/SessionUploadChangesModal'
 import { ViewAsSwitcher } from '../../components/ViewAsSwitcher'
 import { AuthContext } from '../../contexts/AuthContext'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
@@ -23,36 +22,17 @@ import { CAPTURE_WAIT } from './wait'
 vi.mock('../../hooks/session/useLastUploadSummary', () => ({
   useLastUploadSummary: () => ({
     runId: 'run-1',
-    finishedAt: '2026-06-01T00:00:00Z',
-    global: null,
-    session: { total: 5, autoMatched: 3, needReview: 2 },
+    uploadedAt: '2026-06-01T00:00:00Z',
+    changes: [],
+    session: { total: 5, needReview: 2 },
   }),
+}))
+// The chip keeps its window mounted, closed, and the window reads how campers stand.
+vi.mock('../../hooks/useSessionSatisfaction', () => ({
+  useSessionSatisfaction: () => ({ data: undefined, isError: false }),
 }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: vi.fn(), isAuthLoading: false }),
-}))
-vi.mock('../../services/sessionUploadChanges', () => ({
-  fetchSessionUploadChanges: vi.fn(() =>
-    Promise.resolve([
-      {
-        requester_cm_id: 1000001,
-        requester_name: 'Emma Johnson',
-        target_name: 'Liam Garcia',
-        request_type: 'bunk_with',
-        final_status: 'PENDING',
-        session_cm_id: 1000002,
-      },
-      {
-        requester_cm_id: 1000001,
-        requester_name: 'Emma Johnson',
-        target_name: 'Olivia Chen',
-        request_type: 'bunk_with',
-        final_status: 'RESOLVED',
-        session_cm_id: 1000002,
-      },
-    ])
-  ),
-  countsFromUploadChangeRows: vi.fn(),
 }))
 vi.mock('../../hooks/useCamperCohorts', () => ({
   useCamperCohorts: () => ({
@@ -125,25 +105,16 @@ describe('chip capture 03a: shared chrome', () => {
 
   it('SessionLastUploadChip.tsx:33 total with needs review', () => {
     const { container } = render(
-      <SessionLastUploadChip sessionCmId={1000002} agSessionCmIds={[]} sessionName="Session 2" />,
-      { wrapper: createWrapper() }
-    )
-    expectFixture('chip', 'session-last-upload-chip', normalisedHtml(container))
-  })
-
-  it('SessionUploadChangesModal.tsx:106 review and auto-matched rows', async () => {
-    render(
-      <SessionUploadChangesModal
-        isOpen
-        runId="run-1"
-        sessionCmIds={[1000002]}
+      <SessionLastUploadChip
+        sessionCmId={1000002}
+        agSessionCmIds={[]}
         sessionName="Session 2"
-        onClose={noop}
+        campers={[]}
+        bunks={[]}
       />,
       { wrapper: createWrapper() }
     )
-    await screen.findByText('⚠ needs review', undefined, CAPTURE_WAIT)
-    expectFixture('chip', 'session-upload-changes-modal-rows', normalisedHtml(document.body))
+    expectFixture('chip', 'session-last-upload-chip', normalisedHtml(container))
   })
 
   it('IdentityPanel.tsx:263 cohort badge', async () => {

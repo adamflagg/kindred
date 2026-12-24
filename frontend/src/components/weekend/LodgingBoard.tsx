@@ -1075,7 +1075,6 @@ export function LodgingBoard({
                 <SubjectNotesSection
                   subject={panelSubject}
                   label={partyIdentityLabel(panelParty)}
-                  look={isAdult ? 'camper' : 'family'}
                 />
               )
             }

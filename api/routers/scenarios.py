@@ -5,15 +5,13 @@ This router handles:
 - Creating, updating, and deleting scenarios
 - Managing draft assignments within scenarios
 - Copying assignments from production to scenarios
-- Solving scenarios with the constraint solver
 """
 
 import asyncio
 from datetime import UTC, datetime
 from typing import Annotated, Any
-from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
 from api.constants.paging import PB_PAGE_SIZE
@@ -50,10 +48,9 @@ from ..constants.collections import (
     LODGING_ASSIGNMENTS_DRAFT,
     SAVED_SCENARIOS,
 )
-from ..dependencies import graph_cache, pb, solver_runs
+from ..dependencies import graph_cache, pb
 from ..services.bunking_reads import fetch_score_persons
 from ..services.session_context import SessionContext, build_session_context
-from ..services.solver_runner import run_solver_task_v2
 from ..utils.pb_error import batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
@@ -672,105 +669,6 @@ async def move_scenario_assignments(
 
     logger.info(f"Moved {len(update.moves)} campers in scenario {scenario_id} ({len(writes)} rows changed)")
     return {"message": "Assignments saved", "moved": len(update.moves), "changed": bool(writes)}
-
-
-# ========================================
-# Scenario Solver Operations
-# ========================================
-
-
-@router.post("/{scenario_id}/analyze")
-async def analyze_scenario(
-    scenario_id: PBRecordId, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
-) -> None:
-    """Analyze the current assignments in a scenario."""
-    raise HTTPException(status_code=501, detail="Analysis functionality is being reimplemented")
-
-
-@router.post("/{scenario_id}/solve")
-async def solve_scenario(
-    scenario_id: PBRecordId,
-    background_tasks: BackgroundTasks,
-    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
-) -> dict[str, str]:
-    """Run the solver on a scenario.
-
-    Reads existing assignments from bunk_assignments_draft (not production)
-    and produces optimized assignments for the scenario.
-    """
-    try:
-        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
-
-        # Read via the relation (kindred#2021) -- session_cm_id has never been
-        # a column on saved_scenarios, so the bare getattr this replaced
-        # always fell through to 0, which would collide every scenario's
-        # single-flight guard below onto the same fake session.
-        session_cm_id: int = _session_cm_id(scenario)
-        scenario_year: int = getattr(scenario, "year", 0)
-
-        # A dangling session relation (saved_scenarios.session is
-        # cascadeDelete: false, same edge case clear_scenario guards) or a
-        # malformed year resolves session_cm_id=0 / year=0, which the
-        # single-flight guard just below can never match against a real
-        # run -- slipping past into a doomed sweep that fails later inside
-        # fetch_session_data_v2, the identical failure mode solver.py's
-        # sweep endpoint already guards against. Reject up front with 422
-        # rather than let it start and fail confusingly.
-        if session_cm_id == 0 or scenario_year == 0:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"Scenario {scenario_id} has missing or invalid session_cm_id "
-                    f"({session_cm_id}) or year ({scenario_year})"
-                ),
-            )
-
-        # Single-flight guard: reject duplicate in-progress runs for the same session.
-        # Mirrors the guard in solver.py:run_solver — uses the unified "session_cm_id" key
-        # so that both the regular solver path and the scenario path see each other's runs.
-        for run in solver_runs.values():
-            if run.get("session_cm_id") == session_cm_id and run.get("status") in {"pending", "running"}:
-                raise HTTPException(
-                    status_code=409,
-                    detail={
-                        "detail": f"Solver already running for session {session_cm_id}",
-                        "in_progress_run_id": run["id"],
-                    },
-                )
-
-        run_id = str(uuid4())
-        solver_runs[run_id] = {
-            "id": run_id,
-            "status": "pending",
-            "scenario": scenario_id,
-            "session_cm_id": session_cm_id,
-            "year": scenario_year,
-            "started_at": datetime.now(UTC),
-        }
-
-        # Run solver with scenario parameter - this causes fetch_session_data_v2
-        # to read from bunk_assignments_draft instead of bunk_assignments
-        background_tasks.add_task(
-            run_solver_task_v2,
-            run_id=run_id,
-            session_cm_id=session_cm_id,
-            year=scenario_year,
-            time_limit=30,
-            scenario=scenario_id,
-        )
-
-        return {"run_id": run_id, "status": "started", "message": "Solver run started for scenario"}
-
-    except HTTPException:
-        # Both the malformed-session guard (422) and the single-flight
-        # guard (409) above are client-input-shaped, not server errors --
-        # don't pollute error logs with a stacktrace for either.
-        raise
-    except ClientResponseError as e:
-        raise pb_error_to_http(e)
-    except Exception as e:
-        logger.error(f"Error starting solver for scenario: {e}", exc_info=True)
-        raise
 
 
 @router.post("/{scenario_id}/clear")

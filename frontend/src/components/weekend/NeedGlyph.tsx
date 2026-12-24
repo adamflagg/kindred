@@ -280,7 +280,7 @@ function NeedGlyphExplainFetch({
   const year = useYear()
   // `year > 0`: `CurrentYearContext` reports the literal 0 until the backend
   // supplies the configured year — the same guard every useWeekendRoster
-  // hook carries. Errors (a 403 that arrives anyway, `retry: false`) leave
+  // hook carries. Errors (a 403 that arrives anyway) leave
   // `data` undefined, which reads as "no explain": the label-only tooltip,
   // never an error state in a bubble.
   const { data } = useHouseholdMedical(year, householdCmId, year > 0)
