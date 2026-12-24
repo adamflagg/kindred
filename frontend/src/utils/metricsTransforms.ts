@@ -32,7 +32,7 @@ import { DELTA_INK } from './deltaTokens'
 export interface ChartDataPoint {
   name: string
   value: number
-  percentage: number
+  percentage?: number
   [key: string]: string | number | undefined
 }
 
@@ -104,7 +104,8 @@ export function transformSessionData(
   return sorted.map((s, i) => ({
     name: clashing.has(short[i] ?? '') ? s.session_name : (short[i] ?? s.session_name),
     value: s.count,
-    percentage: s.utilization ?? 0,
+    // No Max, no percent: a 0 would call the session empty
+    ...(s.utilization !== null && { percentage: s.utilization }),
     id: String(s.session_cm_id),
   }))
 }

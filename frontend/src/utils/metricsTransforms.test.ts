@@ -126,7 +126,7 @@ describe('transformSessionData', () => {
     expect(result[0]).toHaveProperty('percentage', 85.5)
   })
 
-  it('handles null utilization as 0', () => {
+  it('gives a session with no Max no percent: a 0 would call it empty (#2942)', () => {
     const input = [
       {
         session_cm_id: 1000,
@@ -140,7 +140,7 @@ describe('transformSessionData', () => {
 
     const result = transformSessionData(input, dateLookup)
 
-    expect(result[0]!.percentage).toBe(0)
+    expect(result[0]).not.toHaveProperty('percentage')
   })
 
   it('returns empty array for undefined input', () => {

@@ -23,7 +23,6 @@ from bunking.session_fees import (
     inherit_weekend_fees,
 )
 from bunking.session_lineage import SCOPE_TYPES
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 from .metrics_repository import (
     APPLICATION_FORM_FIELDS,
@@ -434,57 +433,6 @@ class MetricsSQLRepository:
             )
 
         return all_results
-
-    # ------------------------------------------------------------------
-    # 6. fetch_bunk_plans
-    # ------------------------------------------------------------------
-
-    async def fetch_bunk_plans(
-        self,
-        year: int,
-        session_pb_ids: list[str] | None = None,
-    ) -> list[Any]:
-        """Fetch bunk plans with bunk expansion."""
-        sql = """SELECT bp.session, bp.year,
-                        b.name AS _bunk_name, b.gender AS _bunk_gender
-                 FROM bunk_plans bp
-                 JOIN bunks b ON bp.bunk = b.id
-                 WHERE bp.year = ?"""
-        params: list[Any] = [year]
-
-        if session_pb_ids:
-            placeholders = ",".join("?" for _ in session_pb_ids)
-            sql += f" AND bp.session IN ({placeholders})"
-            params.extend(session_pb_ids)
-
-        rows = self._query(sql, params)
-        return [
-            SimpleNamespace(
-                session=r["session"],
-                year=r["year"],
-                expand={
-                    "bunk": SimpleNamespace(
-                        name=r["_bunk_name"],
-                        gender=r["_bunk_gender"],
-                    ),
-                },
-            )
-            for r in rows
-        ]
-
-    # ------------------------------------------------------------------
-    # 7. fetch_capacity_config
-    # ------------------------------------------------------------------
-
-    async def fetch_capacity_config(self) -> int:
-        """Return the default bunk capacity.
-
-        Phase 2 cabin-capacity cleanup: previously queried a
-        ``config_key="default"`` row that was never seeded, so this always
-        silently fell back to 12. Now returns ``DEFAULT_BUNK_CAPACITY``
-        directly.
-        """
-        return DEFAULT_BUNK_CAPACITY
 
     # ------------------------------------------------------------------
     # 9. fetch_attendees_with_persons

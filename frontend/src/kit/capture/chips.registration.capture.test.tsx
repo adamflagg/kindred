@@ -34,6 +34,12 @@ const { default: SessionAvailability } =
 const { RecentSignupsCard } = await import('../../pages/metrics/today/RecentSignupsCard')
 const { SessionFillTable } = await import('../../pages/metrics/today/SessionFillCard')
 
+const waiting = (byGrade: Record<string, number> = {}, waitlisted = 0) => ({
+  waitlisted,
+  waitlisted_by_grade: byGrade,
+  waitlisted_persons: [],
+})
+
 const AVAILABILITY = {
   sessions: [
     {
@@ -41,52 +47,30 @@ const AVAILABILITY = {
       session_name: 'Starter Camp',
       session_type: 'main',
       sort_order: 0,
-      girls: {
-        min_grade: 2,
-        max_grade: 6,
-        enrolled: 20,
-        waitlisted: 0,
-        capacity: 36,
-        status: 'open',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
-      boys: {
-        min_grade: 2,
-        max_grade: 6,
-        enrolled: 18,
-        waitlisted: 0,
-        capacity: 36,
-        status: 'open',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
+      min_grade: 2,
+      max_grade: 6,
+      enrolled: 38,
+      cabins_enrolled: 0,
+      max: 72,
+      status: 'open',
+      ...waiting(),
+      girls: { enrolled: 20, ...waiting() },
+      boys: { enrolled: 18, ...waiting() },
     },
     {
       session_cm_id: 1002,
       session_name: 'Session 2',
       session_type: 'main',
       sort_order: 1,
-      girls: {
-        min_grade: 2,
-        max_grade: 10,
-        enrolled: 50,
-        waitlisted: 3,
-        capacity: 60,
-        status: 'full',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
-      boys: {
-        min_grade: 2,
-        max_grade: 10,
-        enrolled: 48,
-        waitlisted: 0,
-        capacity: 60,
-        status: 'limited',
-        waitlisted_by_grade: {},
-        waitlisted_persons: [],
-      },
+      min_grade: 2,
+      max_grade: 10,
+      enrolled: 108,
+      cabins_enrolled: 10,
+      max: 108,
+      status: 'full',
+      ...waiting({}, 3),
+      girls: { enrolled: 50, ...waiting({}, 3) },
+      boys: { enrolled: 48, ...waiting() },
     },
   ],
   ag_sessions: [
@@ -98,7 +82,7 @@ const AVAILABILITY = {
       max_grade: 10,
       enrolled: 10,
       waitlisted: 0,
-      capacity: 24,
+      max: 24,
       status: 'open',
       waitlisted_by_grade: {},
       waitlisted_persons: [],
@@ -113,7 +97,7 @@ const AVAILABILITY = {
       max_grade: 12,
       enrolled: 8,
       waitlisted: 1,
-      capacity: 12,
+      max: 12,
       status: 'limited',
       waitlisted_by_grade: {},
       waitlisted_persons: [],
@@ -163,12 +147,12 @@ const FILL: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 46,
       waitlisted: 2,
-      beds: 48,
+      max: 48,
       goal: 50,
       prior: 36,
       parts: [
-        { label: 'Girls', enrolled: 24, waitlisted: 1, beds: 24, prior: null },
-        { label: 'Boys', enrolled: 22, waitlisted: 1, beds: 24, prior: null },
+        { label: 'Girls', enrolled: 24, waitlisted: 1, prior: null },
+        { label: 'Boys', enrolled: 22, waitlisted: 1, prior: null },
       ],
     },
     {
@@ -177,12 +161,12 @@ const FILL: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 20,
       waitlisted: 0,
-      beds: 48,
+      max: 48,
       goal: 50,
       prior: 18,
       parts: [
-        { label: 'Girls', enrolled: 10, waitlisted: 0, beds: 24, prior: null },
-        { label: 'Boys', enrolled: 10, waitlisted: 0, beds: 24, prior: null },
+        { label: 'Girls', enrolled: 10, waitlisted: 0, prior: null },
+        { label: 'Boys', enrolled: 10, waitlisted: 0, prior: null },
       ],
     },
   ],
@@ -265,7 +249,7 @@ describe('chip capture 03b: registration and Today', () => {
         <SessionFillTable
           data={FILL}
           oneSession={null}
-          basis="plan"
+          basis="max"
           notes={{ same: 1, sessions: 2, fill: 3 }}
         />
       </MemoryRouter>

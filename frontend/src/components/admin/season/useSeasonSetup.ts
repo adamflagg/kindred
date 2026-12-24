@@ -59,7 +59,9 @@ export async function refreshConfigReads(
   await invalidateServerCaches()
   // The metrics views read these rows server-side. The phase dates also draw the Velocity chart's marks, and more
   // besides, so a date refreshes every metrics read.
-  const metrics = datesWritten ? [['metrics']] : [queryKeys.forecastRoot(), queryKeys.todayRoot()]
+  const metrics = datesWritten
+    ? [['metrics']]
+    : [queryKeys.forecastRoot(), queryKeys.todayRoot(), queryKeys.registrationRoot()]
   await Promise.all([
     invalidateRegistrationConfigQueries(queryClient, year),
     ...[queryKeys.sessionAvailabilityRoot(), ...metrics].map((queryKey) =>
@@ -170,6 +172,7 @@ export function useSeasonSetup(year: number) {
         },
       ],
       ['registration dates', writes.dates.length > 0, writeRows(writes.dates)],
+      ['goals', writes.loweredGoals.length > 0, writeRows(writes.loweredGoals)],
       ['grades', writes.grades.length > 0, writeRows(writes.grades)],
       ['limited at', writes.threshold.length > 0, writeRows(writes.threshold)],
       ['goals', writes.goals.length > 0, writeRows(writes.goals)],
@@ -178,7 +181,7 @@ export function useSeasonSetup(year: number) {
       if (!changed) continue
       try {
         await write()
-        outcome.saved.push(part)
+        if (!outcome.saved.includes(part)) outcome.saved.push(part)
       } catch (error) {
         outcome.failed = { part, message: error instanceof Error ? error.message : 'Unknown error' }
         break

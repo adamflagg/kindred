@@ -97,7 +97,6 @@ class Seasons:
         repo.fetch_first_charges.side_effect = charges
         repo.fetch_budget_config.return_value = {}
         repo.fetch_session_prices.return_value = {}
-        repo.fetch_bunk_plans.return_value = []
         repo.has_pre_anchor_enrollments.return_value = False
         wire_session_lineages(repo, sessions, ())
         return ForecastService(repo)

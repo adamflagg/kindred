@@ -55,7 +55,7 @@ function fillRow(
     session_type: type,
     enrolled: 40,
     waitlisted: 2,
-    beds: 48,
+    max: 48,
     goal: 50,
     prior: 36,
     parts: [],
@@ -84,8 +84,8 @@ const FILL: ApiTodaySessions = {
   },
   rows: [
     fillRow(1, 'Session 1', 'main'),
-    fillRow(2, 'Session 2', 'main', { enrolled: 52, beds: 48, prior: null, waitlisted: 0 }),
-    fillRow(3, 'Teen Quests', 'quest', { beds: null, goal: null }),
+    fillRow(2, 'Session 2', 'main', { enrolled: 52, max: 48, prior: null, waitlisted: 0 }),
+    fillRow(3, 'Teen Quests', 'quest', { max: null, goal: null }),
   ],
 }
 
@@ -146,7 +146,7 @@ describe('Analytics pages (hooks)', () => {
   it('session-fill-table', () => {
     const { container } = render(
       <MemoryRouter>
-        <SessionFillTable data={FILL} oneSession={null} basis="plan" notes={NOTES} />
+        <SessionFillTable data={FILL} oneSession={null} basis="max" notes={NOTES} />
       </MemoryRouter>
     )
     expectFixture('table', 'session-fill-table', tablesOf(container, 'table', 1))

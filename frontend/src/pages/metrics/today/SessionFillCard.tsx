@@ -1,10 +1,10 @@
 /**
  * Analytics › Today › Session fill (#3207 PR 8). This year's sessions in session order (ruling 1, B), each against its
  * own match last year (#15). The total counts every session in both years, as Forecast's does, and a grey row says what
- * no session's row counts (owner, 2026-12-23). "Fill: Bunk plan | Budget goal" (board B), the budget goal by default
+ * no session's row counts (owner, 2026-12-23). "Fill: Max | Budget goal" (board B), the budget goal by default
  * (owner, 2026-12-23) unless the season has none entered; a choice is kept in the URL (`?fill=`).
  *
- * A split (several sessions this year continue one of last year's) keeps a row per part, for its beds, but
+ * A split (several sessions this year continue one of last year's) keeps a row per part, for its Max, but
  * compares once: one part's row carries the figure and names the others, and each other row says where it counts.
  *
  * A session LENGTH picked is a plain filter (owner, 2026-12-23): its sessions, each with the figures it has with none
@@ -29,6 +29,7 @@ import { countedWith } from '../../../utils/countedWith'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
+import { maxGap } from '../../../utils/sessionMax'
 import { sessionName } from '../../../utils/sessionName'
 import { outsideLabel } from '../registration/forecastRows'
 import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
@@ -63,16 +64,10 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
   const location = useLocation()
   const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
-  const plan = basis === 'plan'
-  const bedsKnown = rows.some((r) => r.beds != null)
+  const byMax = basis === 'max'
+  const maxKnown = data.rows.some((r) => r.max != null)
   const goalsKnown =
     rows.some((r) => r.goal != null) || (oneSession !== null && data.rows[0]?.goal != null)
-  const types = new Set(data.rows.map((r) => r.session_type))
-  const noBeds = [...types].every((t) => t === 'scit' || t === 'tli')
-    ? 'places not set yet'
-    : types.has('quest') || types.has('scit') || types.has('tli')
-      ? 'beds and places not set yet'
-      : 'beds not planned yet'
   const unit =
     oneSession !== null
       ? `${oneSession} by cabin group`
@@ -83,8 +78,10 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
       <span className={`${KIT_SMALL} min-w-0 truncate`}>
         {unit} · counted in camper-sessions
         {notes.sessions !== undefined && <DefRef n={notes.sessions} />}
-        {plan && !bedsKnown && ` · ${noBeds}`}
-        {!plan &&
+        {byMax &&
+          !maxKnown &&
+          ` · ${maxGap(data.rows.length === 1 ? data.rows[0]?.max_missing : null)}`}
+        {!byMax &&
           !goalsKnown &&
           ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0]) : 'goal not set yet'}`}
         {data.duration &&
@@ -100,12 +97,12 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
             value={basis}
             onChange={onBasis}
             options={[
-              { value: 'plan', label: 'Bunk plan' },
+              { value: 'max', label: 'Max' },
               { value: 'goal', label: 'Budget goal' },
             ]}
           />
         </span>
-        {plan ? (
+        {byMax ? (
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
@@ -138,19 +135,33 @@ export function SessionFillTable({
   const total = fillTotal(rows, data.total)
   const groups = fillGroups(rows, data.total?.outside_rows)
   const withTotal = !data.duration || groups.some((g) => g.rows.length + g.outside.length > 1)
-  const plan = basis === 'plan'
-  const showBeds = plan && rows.some((r) => r.beds != null)
+  const byMax = basis === 'max'
+  const sessionMax = oneSession !== null ? (data.rows[0]?.max ?? null) : null
+  const showMax = byMax && (rows.some((r) => r.max != null) || sessionMax != null)
   const sessionGoal = oneSession !== null ? (data.rows[0]?.goal ?? null) : null
-  const showGoal = !plan && (rows.some((r) => r.goal != null) || sessionGoal != null)
-  const hasPills = showBeds && rows.some((r) => openPlaces(r, data.limited_threshold).length > 0)
-  const basisCols = showBeds ? 3 : showGoal ? 3 : 0
+  const showGoal = !byMax && (rows.some((r) => r.goal != null) || sessionGoal != null)
+  const pillOf = (r: { enrolled: number; max: number | null }) => {
+    const place = showMax ? openPlaces(r, data.limited_threshold) : null
+    return (
+      place && (
+        <StatusPill tone={place.full ? 'amber' : 'muted'} className="flex-none">
+          {place.words}
+        </StatusPill>
+      )
+    )
+  }
+  /** One session's cabin groups have no Max of their own, so its one pill is on its total. */
+  const totalPill =
+    sessionMax !== null ? pillOf({ enrolled: total.enrolled, max: sessionMax }) : null
+  const hasPills = totalPill !== null || rows.some((r) => pillOf(r) !== null)
+  const basisCols = showMax ? 3 : showGoal ? 3 : 0
   const compared = priorBasisOf(data)
   const same = basisWords(compared, data.prior_year)
   const colCount = 1 + 1 + basisCols + (hasPills ? 1 : 0) + 1 + 1
 
   // A row whose basis can't be read says why across the basis columns, with no hover needed.
   const basisGap = (r: FillRow): string | null => {
-    if (showBeds && r.beds == null) return 'no beds or places set'
+    if (showMax && r.max == null) return r.maxGap
     if (showGoal && r.goal == null) return r.goalGap
     return null
   }
@@ -169,7 +180,6 @@ export function SessionFillTable({
 
   const row = (r: FillRow) => {
     const gap = basisGap(r)
-    const pills = hasPills ? openPlaces(r, data.limited_threshold) : []
     return (
       <tr key={r.key}>
         <td className={`${TD_LABEL} whitespace-nowrap`}>
@@ -179,24 +189,9 @@ export function SessionFillTable({
         </td>
         <td className={TD_NUMBER}>{formatCount(r.enrolled)}</td>
         {basisCols > 0 && (
-          <BasisCells
-            enrolled={r.enrolled}
-            of={showBeds ? r.beds : r.goal}
-            basis={basis}
-            gap={gap}
-          />
+          <BasisCells enrolled={r.enrolled} of={showMax ? r.max : r.goal} basis={basis} gap={gap} />
         )}
-        {hasPills && (
-          <td className={LOOK.td}>
-            <span className="flex flex-wrap gap-1">
-              {pills.map((p) => (
-                <StatusPill key={p.words} tone={p.full ? 'amber' : 'muted'} className="flex-none">
-                  {p.words}
-                </StatusPill>
-              ))}
-            </span>
-          </td>
-        )}
+        {hasPills && <td className={LOOK.td}>{pillOf(r)}</td>}
         <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
         <td className={TD_NUMBER}>
           {r.prior == null && r.splitWith ? (
@@ -217,12 +212,10 @@ export function SessionFillTable({
     )
   }
 
-  const totalBasis = showBeds ? total.beds : showGoal ? (sessionGoal ?? total.goal) : null
-  const totalEnrolled = showBeds
-    ? total.bedsEnrolled
-    : showGoal && sessionGoal != null
-      ? total.enrolled
-      : total.goalEnrolled
+  const ofSession = showMax ? sessionMax : showGoal ? sessionGoal : null
+  const totalBasis = ofSession ?? (showMax ? total.max : showGoal ? total.goal : null)
+  const totalEnrolled =
+    ofSession !== null ? total.enrolled : showMax ? total.maxEnrolled : total.goalEnrolled
 
   return (
     <div className={TABLE_CARD}>
@@ -237,7 +230,7 @@ export function SessionFillTable({
               <col style={{ width: 48 }} />
             </>
           )}
-          {hasPills && <col style={{ width: 184 }} />}
+          {hasPills && <col style={{ width: 92 }} />}
           <col style={{ width: 62 }} />
           <col style={{ width: 150 }} />
         </colgroup>
@@ -248,7 +241,7 @@ export function SessionFillTable({
             {basisCols > 0 && (
               <>
                 <th className={TH_NUMBER}>
-                  {showBeds ? 'Beds' : 'Goal'}
+                  {showMax ? 'Max' : 'Goal'}
                   {notes.fill !== undefined && <DefRef n={notes.fill} />}
                 </th>
                 <th className={TH_LABEL}>Fill</th>
@@ -311,16 +304,10 @@ export function SessionFillTable({
                   enrolled={totalEnrolled}
                   of={totalBasis}
                   basis={basis}
-                  gap={
-                    totalBasis == null
-                      ? showBeds
-                        ? 'no beds or places set'
-                        : 'goal not set yet'
-                      : null
-                  }
+                  gap={totalBasis == null ? (showMax ? 'Max not set' : 'goal not set yet') : null}
                 />
               )}
-              {hasPills && <td className={LOOK.td} />}
+              {hasPills && <td className={LOOK.td}>{totalPill}</td>}
               <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
               <td className={TD_NUMBER}>
                 {sameCell(

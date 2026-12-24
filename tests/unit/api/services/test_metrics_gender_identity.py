@@ -213,8 +213,6 @@ async def test_registration_says_how_many_campers_fell_back() -> None:
     repo.fetch_persons.return_value = PERSONS
     repo.fetch_sessions.return_value = {1000: session}
     repo.fetch_summer_enrollment_history.return_value = []
-    repo.fetch_bunk_plans.return_value = []
-    repo.fetch_capacity_config.return_value = 12
 
     result = await RegistrationService(repo).calculate_registration(2026)
 
@@ -423,8 +421,6 @@ async def test_registration_gender_split_sums_to_total_enrolled() -> None:
     repo.fetch_persons.return_value = PERSONS
     repo.fetch_sessions.return_value = {1000: session}
     repo.fetch_summer_enrollment_history.return_value = []
-    repo.fetch_bunk_plans.return_value = []
-    repo.fetch_capacity_config.return_value = 12
 
     result = await RegistrationService(repo).calculate_registration(2026)
 

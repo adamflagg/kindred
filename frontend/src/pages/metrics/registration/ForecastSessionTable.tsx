@@ -14,8 +14,17 @@ import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecas
 import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
-import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
-import { ForecastFrame, ForecastSortHead, type ForecastRead } from './forecastParts'
+import { placesLeft } from '../../../utils/sessionMax'
+import {
+  NO_FIGURE,
+  deltaColor,
+  fmt,
+  fmtPct,
+  fmtSigned,
+  pctColor,
+  vsPriorLabel,
+} from './forecastFormat'
+import { ForecastFrame, ForecastSortHead, NoMax, type ForecastRead } from './forecastParts'
 import {
   cabinLabel,
   outsideChange,
@@ -37,11 +46,13 @@ function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort })
       <tr className={LOOK.headRow}>
         <ForecastSortHead label="Session" field="name" sort={sort} align="left" />
         {head('Goal', 'goal')}
+        {head('Max', 'max')}
         {head('Enrolled', 'enrolled')}
         <th className={LOOK.th}>B / G</th>
         {head('WL', 'waitlisted')}
         {head('% Goal', 'pctGoal')}
         {head('vs Budget', 'vsBudget')}
+        {head('Places left', 'placesLeft')}
         {read.showPrior && (
           <>
             {head('Prior Yr', 'prior')}
@@ -168,6 +179,7 @@ export function SessionRow({
         )}
       </td>
       <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
+      <td className={LOOK.tdNum}>{row.max == null ? <NoMax /> : formatCount(row.max)}</td>
       <td className={strong}>{formatCount(row.enrolled)}</td>
       <td className={LOOK.tdNum}>
         <Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />
@@ -176,6 +188,9 @@ export function SessionRow({
       <td className={`${strong} ${ink(pctColor(row.pct_of_goal))}`}>{fmtPct(row.pct_of_goal)}</td>
       <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
         {fmtSigned(row.participants_vs_budget)}
+      </td>
+      <td className={LOOK.tdNum}>
+        {row.places_left == null ? NO_FIGURE : placesLeft(row.places_left)}
       </td>
       {read.showPrior && <PriorCells row={row} read={read} ink={ink} />}
       <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
@@ -210,7 +225,7 @@ function OutsideRow({ row, read }: { row: ForecastOutsideRow; read: ForecastRead
   return (
     <tr className={`${LOOK.row} ${MUTED}`}>
       <td className={`${LOOK.td} ${MUTED}`}>{outsideLabel(row.kind, read.year)}</td>
-      <td colSpan={6} />
+      <td colSpan={8} />
       <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
       <td className={LOOK.tdNum}>{change !== null && fmtSigned(change)}</td>
       <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>

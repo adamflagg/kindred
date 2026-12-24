@@ -47,6 +47,7 @@ from api.services.season_pairing import (
     with_ag,
 )
 from api.services.session_goals import goal_with_cabins
+from api.services.session_max import SessionConfigs, session_max
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     SESSION_LENGTH_ORDER,
@@ -95,8 +96,8 @@ class PriorSeason:
     campers: SeasonCampers
     pairing: SeasonPairing | None
     """None when nothing pairs: a length is picked, or the lineage table could not be read."""
-    beds: Mapping[int, int | None]
-    """Availability's beds by session; empty when the page shows none."""
+    configs: SessionConfigs
+    """The season's typed Maxes (``session_max``); empty when the page shows none."""
 
     @cached_property
     def places(self) -> dict[tuple[int, str], int]:
@@ -475,16 +476,6 @@ def _largest_first(counts: Mapping[str, int]) -> list[tuple[str, int]]:
 # ---------------------------------------------------------------------------
 
 
-def _beds(
-    sid: int, sessions: Mapping[int, Any], beds: Mapping[int, int | None], held: Callable[[int], int]
-) -> int | None:
-    """A session's beds with its all-gender cabins'. A cabin nobody planned beds for blanks them only if someone is in
-    it: CampMinder keeps cabins that were never used."""
-    cabins = [c for c in ag_children(sessions, sid) if beds.get(c) is not None or held(c)]
-    total: int | None = _total(beds.get(s) for s in (sid, *cabins))
-    return total
-
-
 def _earlier_by_length(season: PriorSeason | None) -> dict[str, list[int]]:
     """length → the season's camp sessions that ran at it."""
     if season is None:
@@ -506,9 +497,7 @@ def _named(season: PriorSeason | None, sids: Sequence[int]) -> list[LengthSessio
 
 def length_table(
     rows: Sequence[SessionForecast],
-    own_rows: Mapping[int, SessionForecast],
     sessions: Mapping[int, Any],
-    beds: Mapping[int, int | None],
     prior: PriorSeason | None,
     two_year: PriorSeason | None,
     camp: SessionForecast,
@@ -524,16 +513,12 @@ def length_table(
             now.setdefault(length, []).append(row)
     then, older = _earlier_by_length(prior), _earlier_by_length(two_year)
 
-    def beds_now(sids: Iterable[int]) -> int | None:
-        total: int | None = _total(
-            _beds(s, sessions, beds, lambda c: own_rows[c].enrolled if c in own_rows else 0) for s in sids
-        )
-        return total
-
-    def beds_then(sids: Iterable[int]) -> int | None:
+    def max_then(sids: Iterable[int]) -> int | None:
         if prior is None:
             return None
-        total: int | None = _total(_beds(s, prior.sessions, prior.beds, lambda c: prior.places_in([c])) for s in sids)
+        total: int | None = _total(
+            session_max(s, prior.sessions, prior.configs, lambda c: prior.places_in([c]))[0] for s in sids
+        )
         return total
 
     def by_itself(row: SessionForecast) -> LengthOwnComparison:
@@ -544,7 +529,7 @@ def length_table(
             enrolled=row.enrolled if row.compared_enrolled is None else row.compared_enrolled,
             prior_year_count=row.prior_year_count,
             prior_sessions=[_name(prior.sessions[s]) for s in ids] if prior else [],
-            prior_beds=beds_then(ids),
+            prior_max=max_then(ids),
             split_with=row.split_with,
             split_length=row.split_length,
         )
@@ -556,6 +541,7 @@ def length_table(
         prior_sessions, two_year_sessions = _named(prior, before), _named(two_year, older.get(length, []))
         prior_count = sum(s.count for s in prior_sessions) if before else None
         goal: int | None = _total(r.participant_goal for r in here)
+        limit: int | None = _total(r.max for r in here)
         out.append(
             ForecastLengthRow.model_validate(
                 {
@@ -572,8 +558,9 @@ def length_table(
                     "two_year_prior_count": sum(s.count for s in two_year_sessions) if two_year_sessions else None,
                     "participant_goal": goal,
                     "pct_of_goal": round(enrolled / goal * 100, 1) if goal else None,
-                    "beds": beds_now(r.session_cm_id for r in here),
-                    "prior_beds": beds_then(before),
+                    "max": limit,
+                    "places_left": None if limit is None else limit - enrolled,
+                    "prior_max": max_then(before),
                     "by_session": [by_itself(r) for r in here] if prior and prior.pairing and not before else None,
                 }
             )
@@ -594,7 +581,9 @@ def length_table(
             participant_goal=camp.participant_goal,
             goal_enrolled=camp.goal_enrolled,
             pct_of_goal=camp.pct_of_goal,
-            beds=beds_now(r.session_cm_id for here in now.values() for r in here),
-            prior_beds=beds_then(s for before in then.values() for s in before),
+            max=camp.max,
+            max_enrolled=camp.max_enrolled,
+            places_left=camp.places_left,
+            prior_max=max_then(s for before in then.values() for s in before),
         ),
     )

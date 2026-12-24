@@ -3,10 +3,10 @@ Unit tests for the session availability service.
 
 Tests verify the availability matrix computation:
 - Per-session, per-gender enrollment counting
-- Capacity calculation from bunk_plans (boys/girls/AG split)
-- Status logic: open / limited / full
+- One Max and one status per session (all-gender cabins added), from what staff typed
+- Status logic: not set / open / limited / full
 - AG sessions handled separately
-- Config-based grade eligibility and capacity overrides
+- Config-based grade eligibility
 """
 
 from unittest.mock import AsyncMock, Mock
@@ -19,20 +19,6 @@ from tests.unit.api.conftest import create_mock_attendee, create_mock_session
 # ============================================================================
 # Test Data Factories
 # ============================================================================
-
-
-def create_mock_bunk_plan(
-    session_pb_id: str,
-    bunk_gender: str = "M",
-) -> Mock:
-    """Create a mock bunk_plan with bunk expand."""
-    bp = Mock()
-    bp.session = session_pb_id
-
-    bunk = Mock()
-    bunk.gender = bunk_gender
-    bp.expand = {"bunk": bunk}
-    return bp
 
 
 def create_mock_config(
@@ -62,8 +48,6 @@ def mock_repository():
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_attendees_with_persons = AsyncMock(return_value=[])
     repo.fetch_sessions = AsyncMock(return_value={})
-    repo.fetch_bunk_plans = AsyncMock(return_value=[])
-    repo.fetch_capacity_config = AsyncMock(return_value=12)
     repo.fetch_availability_config = AsyncMock(return_value=[])
     return repo
 
@@ -86,132 +70,102 @@ def sample_sessions() -> dict[int, Mock]:
 
 
 # ============================================================================
-# Status Computation Tests
+# Max and Status Tests
 # ============================================================================
 
 
-class TestComputeStatus:
-    """Test the status computation logic."""
-
-    def test_open_when_below_threshold(self, service):
-        """Status is 'open' when enrollment is below threshold."""
-        assert service.compute_status(enrolled=5, waitlisted=0, capacity=20, threshold_pct=80) == "open"
-
-    def test_limited_when_at_threshold(self, service):
-        """Status is 'limited' when enrollment reaches threshold."""
-        assert service.compute_status(enrolled=16, waitlisted=0, capacity=20, threshold_pct=80) == "limited"
-
-    def test_waitlist_when_waitlisted_exist(self, service):
-        """Status reflects capacity, not waitlist — full at 100%."""
-        assert service.compute_status(enrolled=20, waitlisted=3, capacity=20, threshold_pct=80) == "full"
-
-    def test_waitlist_overrides_limited(self, service):
-        """Waitlist no longer overrides — status based on capacity only."""
-        assert service.compute_status(enrolled=10, waitlisted=1, capacity=20, threshold_pct=80) == "open"
-
-    def test_open_when_no_capacity(self, service):
-        """Status is 'open' when capacity is None (unknown)."""
-        assert service.compute_status(enrolled=100, waitlisted=0, capacity=None, threshold_pct=80) == "open"
-
-    def test_open_when_zero_capacity(self, service):
-        """Status is 'open' when capacity is 0 (avoid division by zero)."""
-        assert service.compute_status(enrolled=5, waitlisted=0, capacity=0, threshold_pct=80) == "open"
-
-    def test_full_when_at_100_percent_capacity(self, service):
-        """Status is 'full' when enrollment reaches 100% of capacity."""
-        assert service.compute_status(enrolled=20, waitlisted=0, capacity=20, threshold_pct=80) == "full"
-
-    def test_full_when_over_capacity(self, service):
-        """Status is 'full' when enrollment exceeds capacity (overage)."""
-        assert service.compute_status(enrolled=25, waitlisted=0, capacity=20, threshold_pct=80) == "full"
-
-    def test_full_takes_priority_when_threshold_is_100(self, service):
-        """When threshold=100, 'full' should still be returned (not 'limited')."""
-        assert service.compute_status(enrolled=20, waitlisted=0, capacity=20, threshold_pct=100) == "full"
-
-    def test_waitlisted_no_longer_affects_status(self, service):
-        """Waitlisted count should NOT affect status — only capacity matters."""
-        assert service.compute_status(enrolled=10, waitlisted=5, capacity=20, threshold_pct=80) == "open"
-
-    def test_waitlisted_with_full_capacity(self, service):
-        """Full capacity + waitlisted should still be 'full' (not 'waitlist')."""
-        assert service.compute_status(enrolled=20, waitlisted=10, capacity=20, threshold_pct=80) == "full"
+def typed_maxes(**maxes: int) -> list[Mock]:
+    """Config rows as Manage > Registration writes them: ``typed_maxes(s1001=200)``."""
+    return [create_mock_config(key.removeprefix("s"), {"capacity_override": n}) for key, n in maxes.items()]
 
 
-# ============================================================================
-# Capacity Calculation Tests
-# ============================================================================
+def campers(
+    session_cm_id: int, first_id: int, *, girls: int = 0, boys: int = 0, status: str = "enrolled"
+) -> list[Mock]:
+    genders = ["F"] * girls + ["M"] * boys
+    return [create_mock_attendee(first_id + i, session_cm_id, gender=g, status=status) for i, g in enumerate(genders)]
 
 
-class TestCapacityCalculation:
-    """Test per-gender capacity calculation from bunk plans."""
+class TestOneMaxAndOneStatusPerSession:
+    """A session is judged whole against its typed Max: never cut in half, never read off the bunk plan (#2942)."""
 
     @pytest.mark.asyncio
-    async def test_boys_girls_capacity_from_bunk_plans(self, service, mock_repository, sample_sessions):
-        """Capacity should be split by bunk gender (M/F)."""
+    async def test_a_session_is_full_at_its_max_whatever_the_split(self, service, mock_repository, sample_sessions):
+        """Nine places taken by six boys and three girls is full, not open for girls."""
+        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
+        mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=9)
+        mock_repository.fetch_attendees_with_persons.return_value = campers(1001, 100, girls=3, boys=6)
+
+        session = (await service.calculate_availability(year=2026)).sessions[0]
+
+        assert (session.enrolled, session.max, session.status) == (9, 9, "full")
+        assert (session.girls.enrolled, session.boys.enrolled) == (3, 6)
+        assert not hasattr(session.girls, "status")
+        assert not hasattr(session.girls, "capacity")
+
+    @pytest.mark.asyncio
+    async def test_no_max_typed_is_not_set_even_with_cabins_planned(self, service, mock_repository, sample_sessions):
+        """The bunk plan is never read, so it can neither set a Max nor stand in for one."""
+        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
+        mock_repository.fetch_attendees_with_persons.return_value = campers(1001, 100, girls=2)
+
+        session = (await service.calculate_availability(year=2026)).sessions[0]
+
+        assert (session.max, session.max_missing, session.status) == (None, None, "not_set")
+
+    @pytest.mark.asyncio
+    async def test_all_gender_cabins_add_their_campers_and_their_max(self, service, mock_repository, sample_sessions):
+        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001], 2001: sample_sessions[2001]}
+        mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10, s2001=5)
+        mock_repository.fetch_attendees_with_persons.return_value = [
+            *campers(1001, 100, girls=5, boys=5),
+            *campers(2001, 200, girls=1, boys=1),
+            *campers(2001, 300, girls=1, status="waitlisted"),
+        ]
+
+        result = await service.calculate_availability(year=2026)
+
+        session, cabin = result.sessions[0], result.ag_sessions[0]
+        assert (session.enrolled, session.cabins_enrolled, session.waitlisted, session.max) == (12, 2, 1, 15)
+        assert session.status == "limited"
+        assert (cabin.enrolled, cabin.max, cabin.status) == (2, 5, "open")
+
+    @pytest.mark.asyncio
+    async def test_a_cabin_with_no_max_leaves_its_session_not_set_and_is_named(
+        self, service, mock_repository, sample_sessions
+    ):
+        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001], 2001: sample_sessions[2001]}
+        mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10)
+        mock_repository.fetch_attendees_with_persons.return_value = campers(2001, 200, girls=1)
+
+        result = await service.calculate_availability(year=2026)
+
+        assert (result.sessions[0].max, result.sessions[0].max_missing) == (None, ["AG Session 1"])
+        assert result.sessions[0].status == "not_set"
+        assert result.ag_sessions[0].status == "not_set"
+
+    @pytest.mark.asyncio
+    async def test_a_picked_session_still_counts_its_cabins(self, service, mock_repository, sample_sessions):
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            # Session 1: 3 boys bunks, 2 girls bunks
-            create_mock_bunk_plan("pb_1001", "M"),
-            create_mock_bunk_plan("pb_1001", "M"),
-            create_mock_bunk_plan("pb_1001", "M"),
-            create_mock_bunk_plan("pb_1001", "F"),
-            create_mock_bunk_plan("pb_1001", "F"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = []
+        mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10, s2001=5)
 
-        result = await service.calculate_availability(year=2026)
+        result = await service.calculate_availability(year=2026, session_cm_id=1001)
 
-        session1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert session1.boys.capacity == 36  # 3 bunks * 12
-        assert session1.girls.capacity == 24  # 2 bunks * 12
+        assert [s.max for s in result.sessions] == [15]
 
     @pytest.mark.asyncio
-    async def test_ag_capacity_from_mixed_bunks(self, service, mock_repository, sample_sessions):
-        """AG sessions use Mixed-gender bunks for capacity."""
-        mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-            create_mock_bunk_plan("pb_2001", "Mixed"),
+    async def test_a_quest_carries_its_waitlist_as_one_group(self, service, mock_repository):
+        mock_repository.fetch_sessions.return_value = {3001: create_mock_session(3001, "Quest", session_type="quest")}
+        mock_repository.fetch_attendees_with_persons.return_value = [
+            create_mock_attendee(101, 3001, gender="F", status="waitlisted", grade=7),
+            create_mock_attendee(102, 3001, gender="M", status="waitlisted", grade=7),
         ]
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = []
 
-        result = await service.calculate_availability(year=2026)
+        quest = (await service.calculate_availability(year=2026)).sessions[0]
 
-        ag = next(a for a in result.ag_sessions if a.session_cm_id == 2001)
-        assert ag.capacity == 24  # 2 bunks * 12
-
-    @pytest.mark.asyncio
-    async def test_capacity_override_from_config(self, service, mock_repository, sample_sessions):
-        """When config has capacity_override, use that instead of bunk_plans."""
-        mock_repository.fetch_sessions.return_value = {
-            1001: sample_sessions[1001],
-        }
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = []
-
-        # Config specifies capacity override with unified grade range
-        config_records = [
-            create_mock_config(
-                "1001",
-                {
-                    "min_grade": 2,
-                    "max_grade": 10,
-                    "capacity_override": 30,
-                },
-            ),
-        ]
-        mock_repository.fetch_availability_config.return_value = config_records
-
-        result = await service.calculate_availability(year=2026)
-
-        session1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        # With override of 30, each gender gets 15
-        assert session1.boys.capacity == 15
-        assert session1.girls.capacity == 15
+        assert quest.waitlisted == 2
+        assert quest.waitlisted_by_grade == {7: 2}
+        assert {p.person_id for p in quest.waitlisted_persons} == {101, 102}
 
 
 # ============================================================================
@@ -228,11 +182,6 @@ class TestEnrollmentCounting:
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_1001", "M"),
-            create_mock_bunk_plan("pb_1001", "F"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
 
         # 3 boys, 2 girls enrolled
         mock_repository.fetch_attendees_with_persons.return_value = [
@@ -255,8 +204,6 @@ class TestEnrollmentCounting:
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
 
         mock_repository.fetch_attendees_with_persons.return_value = [
             create_mock_attendee(101, 1001, gender="M", status="enrolled"),
@@ -275,10 +222,6 @@ class TestEnrollmentCounting:
     async def test_ag_enrollment_separate(self, service, mock_repository, sample_sessions):
         """AG session enrollment counted separately."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
 
         mock_repository.fetch_attendees_with_persons.return_value = [
             create_mock_attendee(101, 2001, gender="M", status="enrolled"),
@@ -305,8 +248,6 @@ class TestGradeEligibility:
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         config_records = [
@@ -324,11 +265,8 @@ class TestGradeEligibility:
         result = await service.calculate_availability(year=2026)
 
         session1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        # Both genders get the same unified grade range
-        assert session1.girls.min_grade == 3
-        assert session1.girls.max_grade == 8
-        assert session1.boys.min_grade == 3
-        assert session1.boys.max_grade == 8
+        assert session1.min_grade == 3
+        assert session1.max_grade == 8
 
     @pytest.mark.asyncio
     async def test_no_config_returns_none_grades(self, service, mock_repository, sample_sessions):
@@ -336,15 +274,12 @@ class TestGradeEligibility:
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
 
         session1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert session1.girls.min_grade is None
-        assert session1.boys.min_grade is None
+        assert session1.min_grade is None
 
 
 # ============================================================================
@@ -361,10 +296,6 @@ class TestThreshold:
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_1001", "M"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
@@ -377,8 +308,6 @@ class TestThreshold:
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         config_records = [
@@ -403,8 +332,6 @@ class TestResponseStructure:
     async def test_sessions_exclude_ag(self, service, mock_repository, sample_sessions):
         """The sessions list should not include AG sessions."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
@@ -416,10 +343,6 @@ class TestResponseStructure:
     async def test_ag_sessions_separate_list(self, service, mock_repository, sample_sessions):
         """AG sessions should be in the ag_sessions list."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
@@ -436,8 +359,6 @@ class TestResponseStructure:
             1003: create_mock_session(1003, "Session 3", start_date="2026-07-15"),
         }
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
@@ -458,8 +379,6 @@ class TestSessionTypeFiltering:
     async def test_default_session_types_passed_to_repository(self, service, mock_repository):
         """When session_types is None, default summer types should be passed."""
         mock_repository.fetch_sessions.return_value = {}
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         await service.calculate_availability(year=2026)
@@ -471,8 +390,6 @@ class TestSessionTypeFiltering:
     async def test_custom_session_types_passed_to_repository(self, service, mock_repository):
         """When session_types is provided, it should be passed to repository."""
         mock_repository.fetch_sessions.return_value = {}
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         await service.calculate_availability(year=2026, session_types=["main", "embedded"])
@@ -483,8 +400,6 @@ class TestSessionTypeFiltering:
     async def test_explicit_none_uses_defaults(self, service, mock_repository):
         """Passing session_types=None explicitly should use default summer types."""
         mock_repository.fetch_sessions.return_value = {}
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         await service.calculate_availability(year=2026, session_types=None)
@@ -504,8 +419,6 @@ class TestSessionCmIdFiltering:
     async def test_filter_to_specific_session(self, service, mock_repository, sample_sessions):
         """When session_cm_id is set, only that session should appear in results."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026, session_cm_id=1001)
@@ -518,10 +431,6 @@ class TestSessionCmIdFiltering:
     async def test_filter_includes_ag_children(self, service, mock_repository, sample_sessions):
         """Filtering by session_cm_id should include AG sessions whose parent_id matches."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         # Filter to Session 1 (cm_id=1001), AG Session 1 has parent_id=1001
@@ -537,8 +446,6 @@ class TestSessionCmIdFiltering:
     async def test_filter_excludes_unrelated_sessions(self, service, mock_repository, sample_sessions):
         """Filtering by session_cm_id should exclude unrelated sessions."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         # Filter to Session 2 (cm_id=1002), which has no AG children
@@ -553,10 +460,6 @@ class TestSessionCmIdFiltering:
     async def test_no_filter_returns_all(self, service, mock_repository, sample_sessions):
         """Without session_cm_id, all sessions should be returned."""
         mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
@@ -572,85 +475,39 @@ class TestSessionCmIdFiltering:
 
 
 class TestDefunctAGHiding:
-    """Test that defunct AG sessions (no capacity, no enrollment) are hidden."""
+    """An all-gender cabin CampMinder dropped with nobody in it and no Max is not listed; every other one is."""
 
     @pytest.mark.asyncio
-    async def test_defunct_ag_hidden(self, service, mock_repository):
-        """AG session with no bunk plans and no enrollment should be hidden."""
-        sessions = {
+    async def test_a_dropped_empty_cabin_is_hidden_and_a_live_empty_one_is_not(self, service, mock_repository):
+        """A live cabin with no Max yet leaves its session's Max not set, so staff must be able to see it."""
+        dropped = create_mock_session(2002, "Defunct AG", session_type="ag", parent_id=1001)
+        dropped.retired_at = "2026-01-05 00:00:00.000Z"
+        mock_repository.fetch_sessions.return_value = {
             1001: create_mock_session(1001, "Session 1", session_type="main"),
             2001: create_mock_session(2001, "Active AG", session_type="ag", parent_id=1001),
-            2002: create_mock_session(2002, "Defunct AG", session_type="ag", parent_id=1001),
+            2002: dropped,
         }
-        mock_repository.fetch_sessions.return_value = sessions
-        # Only active AG has bunk plans
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = []
 
         result = await service.calculate_availability(year=2026)
 
-        ag_ids = {a.session_cm_id for a in result.ag_sessions}
-        assert 2001 in ag_ids  # Active AG with bunk plan
-        assert 2002 not in ag_ids  # Defunct AG hidden
+        assert [a.session_cm_id for a in result.ag_sessions] == [2001]
 
     @pytest.mark.asyncio
-    async def test_ag_with_enrollment_but_no_capacity_kept(self, service, mock_repository):
-        """AG session with enrollment but no bunk plans should still be shown."""
-        sessions = {
+    @pytest.mark.parametrize("status", ["enrolled", "waitlisted"])
+    async def test_a_dropped_cabin_with_a_camper_is_listed(self, service, mock_repository, status):
+        dropped = create_mock_session(2001, "AG with campers", session_type="ag", parent_id=1001)
+        dropped.retired_at = "2026-01-05 00:00:00.000Z"
+        mock_repository.fetch_sessions.return_value = {
             1001: create_mock_session(1001, "Session 1", session_type="main"),
-            2001: create_mock_session(2001, "AG with enrollees", session_type="ag", parent_id=1001),
+            2001: dropped,
         }
-        mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = []  # No bunk plans
-        mock_repository.fetch_capacity_config.return_value = 12
-        # But has enrolled attendees
         mock_repository.fetch_attendees_with_persons.return_value = [
-            create_mock_attendee(101, 2001, gender="M", status="enrolled"),
+            create_mock_attendee(101, 2001, gender="F", status=status),
         ]
 
         result = await service.calculate_availability(year=2026)
 
-        assert len(result.ag_sessions) == 1
-        assert result.ag_sessions[0].session_cm_id == 2001
-
-    @pytest.mark.asyncio
-    async def test_ag_with_waitlisted_but_no_capacity_kept(self, service, mock_repository):
-        """AG session with waitlisted campers but no capacity should be shown."""
-        sessions = {
-            1001: create_mock_session(1001, "Session 1", session_type="main"),
-            2001: create_mock_session(2001, "AG with waitlist", session_type="ag", parent_id=1001),
-        }
-        mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = [
-            create_mock_attendee(101, 2001, gender="F", status="waitlisted"),
-        ]
-
-        result = await service.calculate_availability(year=2026)
-
-        assert len(result.ag_sessions) == 1
-
-    @pytest.mark.asyncio
-    async def test_ag_with_capacity_but_no_enrollment_kept(self, service, mock_repository):
-        """AG session with bunk plans but no enrollment should still be shown."""
-        sessions = {
-            1001: create_mock_session(1001, "Session 1", session_type="main"),
-            2001: create_mock_session(2001, "AG empty but valid", session_type="ag", parent_id=1001),
-        }
-        mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = []
-
-        result = await service.calculate_availability(year=2026)
-
-        assert len(result.ag_sessions) == 1
+        assert [a.session_cm_id for a in result.ag_sessions] == [2001]
 
 
 # ============================================================================
@@ -702,8 +559,6 @@ class TestWaitlistByGrade:
         """Waitlisted campers should be counted per grade per gender."""
         sessions = {1001: create_mock_session(1001, "Session 1")}
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = [
             create_mock_attendee(
                 101,
@@ -762,8 +617,6 @@ class TestWaitlistByGrade:
         """Waitlisted persons should be sorted by effective_date, enrollment_date and capped at 5."""
         sessions = {1001: create_mock_session(1001, "Session 1")}
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
 
         # Create 7 waitlisted girls with different dates
         attendees = []
@@ -809,8 +662,6 @@ class TestWaitlistByGrade:
         """When fewer than 5 waitlisted, return all with correct positions."""
         sessions = {1001: create_mock_session(1001, "Session 1")}
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = []
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = [
             create_mock_attendee(
                 101,
@@ -851,10 +702,6 @@ class TestWaitlistByGrade:
             2001: create_mock_session(2001, "AG Session", session_type="ag", parent_id=1001),
         }
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_2001", "Mixed"),
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
         mock_repository.fetch_attendees_with_persons.return_value = [
             create_mock_attendee(
                 101,
@@ -886,57 +733,6 @@ class TestWaitlistByGrade:
         # Both genders in one list
         assert len(ag.waitlisted_persons) == 2
         assert ag.waitlisted_by_grade == {5: 1, 6: 1}
-
-
-# ============================================================================
-# Gender Normalization Tests
-# ============================================================================
-
-
-class TestNormalizeGenderKey:
-    """Test bunk gender normalization."""
-
-    def test_male_bunk(self, service):
-        assert service._normalize_gender_key("M") == "M"
-
-    def test_female_bunk(self, service):
-        assert service._normalize_gender_key("F") == "F"
-
-    def test_mixed_bunk(self, service):
-        assert service._normalize_gender_key("Mixed") == "mixed"
-
-    def test_empty_gender_returns_none(self, service):
-        """Empty gender (from Go sync for non-standard bunks) returns None."""
-        assert service._normalize_gender_key("") is None
-
-    def test_unknown_gender_returns_none(self, service):
-        """Unrecognized gender string returns None."""
-        assert service._normalize_gender_key("X") is None
-
-
-class TestCapacitySkipsUnknownGender:
-    """Test that bunks with empty/unknown gender are excluded from capacity."""
-
-    @pytest.mark.asyncio
-    async def test_empty_gender_bunk_excluded_from_capacity(self, service, mock_repository, sample_sessions):
-        """Bunk with empty gender should not contribute to any capacity bucket."""
-        mock_repository.fetch_sessions.return_value = {
-            1001: sample_sessions[1001],
-        }
-        mock_repository.fetch_bunk_plans.return_value = [
-            create_mock_bunk_plan("pb_1001", "M"),
-            create_mock_bunk_plan("pb_1001", "F"),
-            create_mock_bunk_plan("pb_1001", ""),  # empty gender — should be skipped
-        ]
-        mock_repository.fetch_capacity_config.return_value = 12
-        mock_repository.fetch_attendees_with_persons.return_value = []
-
-        result = await service.calculate_availability(year=2026)
-
-        session1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert session1.boys.capacity == 12  # 1 M bunk * 12
-        assert session1.girls.capacity == 12  # 1 F bunk * 12
-        # The empty-gender bunk should NOT inflate any capacity
 
 
 # ============================================================================

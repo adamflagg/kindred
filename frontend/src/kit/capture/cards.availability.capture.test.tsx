@@ -32,14 +32,9 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: mockFetch, isAuthenticated: true }),
 }))
 
-const side = (enrolled: number, status: string) => ({
-  min_grade: 2,
-  max_grade: 6,
-  enrolled,
-  waitlisted: 0,
-  capacity: 36,
-  status,
-  waitlisted_by_grade: {},
+const waiting = (byGrade: Record<string, number> = {}, waitlisted = 0) => ({
+  waitlisted,
+  waitlisted_by_grade: byGrade,
   waitlisted_persons: [],
 })
 
@@ -50,8 +45,15 @@ const response = {
       session_name: 'Starter Camp',
       session_type: 'main',
       sort_order: 0,
-      girls: side(20, 'open'),
-      boys: side(18, 'open'),
+      min_grade: 2,
+      max_grade: 6,
+      enrolled: 38,
+      cabins_enrolled: 0,
+      max: 72,
+      status: 'open',
+      ...waiting(),
+      girls: { enrolled: 20, ...waiting() },
+      boys: { enrolled: 18, ...waiting() },
     },
   ],
   ag_sessions: [],

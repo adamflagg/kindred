@@ -277,6 +277,8 @@ export const queryKeys = {
   metricsSessions: (year: number) => ['metrics', 'sessions', year] as const,
   // Does a season have any countable summer attendee rows? Drives Analytics' empty state (PR 4).
   metricsSeasonRows: (year: number) => ['metrics', 'season-rows', year] as const,
+  /** Root prefix for invalidating every Overview read at once: its Session Details show each session's Max. */
+  registrationRoot: () => ['metrics', 'registration'] as const,
   registration: (
     year: number,
     sessionTypes?: string,
@@ -410,7 +412,7 @@ export const queryKeys = {
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,
 
   // Analytics › Today (Tier 1 - sync data; #3207 PR 8). Session fill reads the budget goals and
-  // bunk plans the admin config edits, so its writers invalidate todayRoot() too.
+  // Maxes the admin config edits, so its writers invalidate todayRoot() too.
   todaySessions: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
     ['metrics', 'today', 'sessions', year, sessionTypes, sessionCmId, duration] as const,
   todayRecent: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>

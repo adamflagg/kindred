@@ -19,6 +19,8 @@ import pytest
 
 from api.schemas.forecast import ForecastResponse, SessionForecast
 from api.services.forecast_service import ForecastService
+from api.services.registration_service import RegistrationService
+from api.services.session_availability_service import SessionAvailabilityService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.utils.session_metrics import session_length
@@ -64,8 +66,8 @@ class World:
     rows: tuple[LineageRow, ...] = ()
     goals: dict[Any, dict[str, Any]] = field(default_factory=dict)
     prices: dict[int, Decimal] = field(default_factory=dict)
-    bunks: Mapping[int, Mapping[int, tuple[str, ...]]] = field(default_factory=dict)
-    """season → session → its cabins' genders, eight beds each."""
+    maxes: Mapping[int, Mapping[int | str, int]] = field(default_factory=dict)
+    """season → session (or a teen program's ``type_<name>``) → the Max typed for it."""
     late: Mapping[int, Mapping[int, Iterable[int]]] = field(default_factory=dict)
     """Registered on day 40: not counted at day 10."""
 
@@ -110,11 +112,10 @@ class World:
         async def reg_dates(year: int, *, strict: bool = False) -> dict[str, str]:
             return REG_DATES.get(year, {})
 
-        async def bunk_plans(year: int) -> list[Any]:
+        async def availability_config(year: int) -> list[Any]:
             return [
-                SimpleNamespace(session=f"pb_{sid}", expand={"bunk": SimpleNamespace(gender=g)})
-                for sid, genders in self.bunks.get(year, {}).items()
-                for g in genders
+                SimpleNamespace(config_key=str(key), value={"capacity_override": n})
+                for key, n in self.maxes.get(year, {}).items()
             ]
 
         repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
@@ -127,9 +128,8 @@ class World:
         repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
         repo.fetch_budget_config = AsyncMock(return_value=self.goals)
         repo.fetch_session_prices = AsyncMock(return_value=self.prices)
-        repo.fetch_bunk_plans = AsyncMock(side_effect=bunk_plans)
-        repo.fetch_capacity_config = AsyncMock(return_value=8)
-        repo.fetch_availability_config = AsyncMock(return_value=[])
+        repo.fetch_availability_config = AsyncMock(side_effect=availability_config)
+        repo.fetch_persons = AsyncMock(return_value={})
         wire_session_lineages(repo, {2025: self.older, 2026: self.prior, 2027: self.current}, self.rows)
         return repo
 
@@ -516,6 +516,58 @@ class TestAllGenderInTheirSession:
         assert total.goal_enrolled < total.enrolled
 
 
+ALL_MAXES: dict[int | str, int] = {
+    9100901: 6, 9100002: 12, 9100021: 4, 9100022: 4, 9100003: 9, 9100004: 8, 9100007: 5
+}  # fmt: skip
+
+
+class TestMaxAndPlacesLeft:
+    """Forecast says how high a session could go beside its goal (#2942), from the Max the other pages read."""
+
+    @pytest.mark.asyncio
+    async def test_a_session_adds_its_cabins_and_a_cabin_shows_its_own(self) -> None:
+        result = await whole_summer(maxes={2027: ALL_MAXES}).forecast()
+        two, cabin = row(result, "Session 2"), row(result, "AG 2 (7-8)")
+        assert (two.max, two.max_missing, two.places_left) == (20, None, 20 - 9)
+        assert (cabin.max, cabin.places_left) == (4, 4 - cabin.enrolled)
+
+    @pytest.mark.asyncio
+    async def test_a_cabin_with_none_leaves_its_session_blank_and_is_named(self) -> None:
+        some = {k: v for k, v in ALL_MAXES.items() if k != 9100022}
+        two = row(await whole_summer(maxes={2027: some}).forecast(), "Session 2")
+        assert (two.max, two.max_missing, two.places_left) == (None, ["AG 2 (5-6)"], None)
+
+    @pytest.mark.asyncio
+    async def test_the_total_counts_only_sessions_with_a_max_on_both_sides(self) -> None:
+        """As the goal's does: otherwise campers with no Max would eat places that are not theirs."""
+        some = {k: v for k, v in ALL_MAXES.items() if k != 9100022}
+        result = await whole_summer(maxes={2027: some}).forecast()
+        for total in (result.section_totals["camp"], result.grand_total):
+            assert (total.enrolled, total.max, total.max_enrolled) == (22, 28, 22 - 9)
+            assert total.places_left == 28 - 13
+
+    @pytest.mark.asyncio
+    async def test_with_no_max_anywhere_the_totals_have_none(self) -> None:
+        total = (await whole_summer().forecast()).grand_total
+        assert (total.max, total.max_enrolled, total.places_left) == (None, None, None)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("gone", [(), (9100022,), (9100002, 9100021, 9100022)], ids=["all", "a cabin's", "none"])
+    async def test_every_page_reads_one_max(self, gone: tuple[int, ...]) -> None:
+        world = whole_summer(maxes={2027: {k: v for k, v in ALL_MAXES.items() if k not in gone}})
+        today = {r.session_name: (r.enrolled, r.max, r.max_missing) for r in (await world.today()).rows}
+        forecast = {r.session_name: (r.enrolled, r.max, r.max_missing) for r in top_rows(await world.forecast())}
+        availability = {
+            s.session_name: (s.enrolled, s.max, s.max_missing)
+            for s in (await SessionAvailabilityService(world.repo()).calculate_availability(2027, CAMP)).sessions
+        }
+        overview = {
+            s.session_name: (s.count, s.capacity, s.max_missing)
+            for s in (await RegistrationService(world.repo()).calculate_registration(2027, CAMP)).by_session
+        }
+        assert today == forecast == availability == overview
+
+
 class TestRowsAddUpToTheSection:
     @staticmethod
     def _adds_up(result: ForecastResponse, section: str = "camp") -> None:
@@ -651,7 +703,7 @@ class TestByProgramLength:
 
     @pytest.mark.asyncio
     async def test_a_length_last_year_did_not_run_has_no_gain_and_shows_its_sessions_own_comparison(self) -> None:
-        lengths = (await whole_summer(bunks={2026: {9100004: ("M", "F"), 9100041: ("Mixed",)}}).forecast()).lengths
+        lengths = (await whole_summer(maxes={2026: {9100004: 16, 9100041: 8}}).forecast()).lengths
         assert lengths is not None
         half = next(r for r in lengths.rows if r.length == "2.5-week")
         assert (half.enrolled, half.prior_year_count, half.participants_vs_prior_year) == (3, None, None)
@@ -664,7 +716,7 @@ class TestByProgramLength:
             5,
             ["Session 4"],
         )
-        assert own.prior_beds == 24
+        assert own.prior_max == 24
         assert all(r.by_session is None for r in lengths.rows if r.length != "2.5-week")
 
     @pytest.mark.asyncio
@@ -692,58 +744,52 @@ class TestByProgramLength:
                 assert sum(getattr(r, f) or 0 for r in result.lengths.rows) == (getattr(total, f) or 0), f
 
     @pytest.mark.asyncio
-    async def test_a_missing_goal_or_bed_count_is_a_dash_never_partial(self) -> None:
-        bunks = {
-            2027: {
-                9100901: ("M", "F"),
-                9100007: ("M",),  # only one gender planned
-                9100002: ("M", "F", "F"),
-                9100021: ("Mixed",),  # the other all-gender cabin holds a camper and has no beds planned
-                9100003: ("M", "F"),
-                9100004: ("M", "F"),
-            },
-            2026: {9100003: ("M", "M", "F"), 9100002: ("M", "F"), 9100021: ("Mixed",)},
+    async def test_a_missing_goal_or_max_is_blank_never_partial(self) -> None:
+        maxes = {
+            2027: {9100901: 20, 9100002: 24, 9100021: 8, 9100003: 16, 9100004: 16},  # not Session 7, nor AG 2 (5-6)
+            2026: {9100003: 24, 9100002: 16, 9100021: 8},  # nor 2026's Session 4
         }
         some = {k: v for k, v in ALL_GOALS.items() if k != 9100022}
-        lengths = (await whole_summer(goals=some, bunks=bunks).forecast()).lengths
+        lengths = (await whole_summer(goals=some, maxes=maxes).forecast()).lengths
         assert lengths is not None
         rows = {r.length: r for r in lengths.rows}
         assert rows["1-week"].participant_goal == 8
         assert rows["2-week"].participant_goal is None
         assert rows["2-week"].pct_of_goal is None
-        assert (rows["1-week"].beds, rows["2-week"].beds, rows["3-week"].beds) == (None, None, 16)
-        assert rows["3-week"].prior_beds == 48
-        assert rows["2-week"].prior_beds is None
+        assert (rows["1-week"].max, rows["2-week"].max, rows["3-week"].max) == (None, None, 16)
+        assert (rows["2-week"].places_left, rows["3-week"].places_left) == (None, 16 - rows["3-week"].enrolled)
+        assert rows["3-week"].prior_max == 48
+        assert rows["2-week"].prior_max is None
         assert lengths.total is not None
-        assert (lengths.total.beds, lengths.total.prior_beds) == (None, None)
+        assert lengths.total.prior_max is None
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("broken", [2026, 2027])
-    async def test_beds_that_cannot_be_read_blank_only_the_beds(self, broken: int) -> None:
-        world = whole_summer(bunks={2026: {9100003: ("M", "F")}, 2027: {9100003: ("M", "F")}})
-        repo = world.repo()
-        plans = repo.fetch_bunk_plans.side_effect
+    async def test_a_max_that_cannot_be_read_blanks_only_the_max(self, broken: int) -> None:
+        repo = whole_summer(maxes={2026: {9100003: 16, 9100002: 16, 9100021: 8}, 2027: {9100003: 16}}).repo()
+        typed = repo.fetch_availability_config.side_effect
 
         async def fails(year: int) -> list[Any]:
             if year == broken:
-                raise RuntimeError("no plans")
-            return list(await plans(year))
+                raise RuntimeError("no config")
+            return list(await typed(year))
 
-        repo.fetch_bunk_plans = AsyncMock(side_effect=fails)
+        repo.fetch_availability_config = AsyncMock(side_effect=fails)
         result = await ForecastService(repo).calculate_forecast(year=2027, session_types=CAMP, today=TODAY)
         assert result.grand_total.prior_year_count == 29
         assert result.lengths is not None
         three = next(r for r in result.lengths.rows if r.length == "3-week")
-        assert (three.beds, three.prior_beds) == ((None, None) if broken == 2027 else (16, None))
+        assert (three.max, three.prior_max) == ((None, 40) if broken == 2027 else (16, None))
 
     @pytest.mark.asyncio
-    async def test_beds_add_up_with_the_cabins(self) -> None:
-        plan = {sid: ("Mixed",) if s.session_type == "ag" else ("M", "F") for sid, s in whole_summer().current.items()}
-        lengths = (await whole_summer(bunks={2027: plan}).forecast()).lengths
+    async def test_maxes_add_up_with_the_cabins(self) -> None:
+        typed = {sid: 8 if s.session_type == "ag" else 16 for sid, s in whole_summer().current.items()}
+        result = await whole_summer(maxes={2027: typed}).forecast()
+        lengths = result.lengths
         assert lengths is not None
-        assert {r.length: r.beds for r in lengths.rows} == {"1-week": 32, "2-week": 32, "2.5-week": 16, "3-week": 16}
+        assert {r.length: r.max for r in lengths.rows} == {"1-week": 32, "2-week": 32, "2.5-week": 16, "3-week": 16}
         assert lengths.total is not None
-        assert lengths.total.beds == 96
+        assert (lengths.total.max, lengths.total.max_enrolled, lengths.total.places_left) == (96, 22, 74)
 
     @pytest.mark.asyncio
     async def test_quests_and_teens_stay_out_of_it(self) -> None:
@@ -829,11 +875,8 @@ class TestLengthPicked:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("read", [{}, {"day_offset": 13}], ids=["today", "a past week"])
     async def test_every_row_is_the_row_with_nothing_picked(self, read: dict[str, Any]) -> None:
-        bunks = {
-            2027: {9100003: ("M", "F"), 9100004: ("M", "F")},
-            2026: {9100003: ("M", "F"), 9100002: ("M", "F"), 9100021: ("Mixed",)},
-        }
-        world = every_case(goals=ALL_GOALS, prices=PRICES, bunks=bunks)
+        maxes = {2027: {9100003: 16, 9100004: 16}, 2026: {9100003: 16, 9100002: 16, 9100021: 8}}
+        world = every_case(goals=ALL_GOALS, prices=PRICES, maxes=maxes)
         whole = await world.forecast(**read)
         assert whole.lengths is not None
         seen: list[SessionForecast] = []

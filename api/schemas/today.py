@@ -97,12 +97,12 @@ class TodayLengths(BaseModel):
 
 
 class TodaySessionPart(BaseModel):
-    """One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program ("")."""
+    """One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program (""). The session's Max is
+    never split between them."""
 
     label: Literal["Girls", "Boys", "AG", ""] = Field(description="The cabin group; empty for a one-part row")
     enrolled: int = Field(description="Enrolled camper-sessions")
     waitlisted: int = Field(description="Waitlisted camper-sessions")
-    beds: int | None = Field(description="Bunk-plan beds (or the places set in Manage); None when none are set")
     prior: int | None = Field(
         description="Last year's figure for this group; None when the session has no match, or is part of a split"
     )
@@ -120,7 +120,12 @@ class TodaySessionRow(BaseModel):
     session_type: str
     enrolled: int = Field(description="Enrolled camper-sessions, all-gender cabins included")
     waitlisted: int
-    beds: int | None = Field(description="Bunk-plan beds or Manage's places; None when none are set")
+    max: int | None = Field(
+        description="The session's Max, its all-gender cabins' added, as Availability reads it; None when any has none"
+    )
+    max_missing: list[str] | None = Field(
+        None, description="When only some of the session and its cabins have a Max: the ones with none (`max` is None)"
+    )
     goal: int | None = Field(
         description=(
             "The budget config's participant goal, a session's all-gender cabins' added; None when any of them has none"
@@ -182,7 +187,7 @@ class TodaySessionsResponse(BaseModel):
     season_has_goals: bool = Field(
         description=(
             "Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens "
-            "on the budget goal, and on the bunk plan only in a season with none"
+            "on the budget goal, and on Max only in a season with none"
         )
     )
     prior_basis: Literal["same_point"] | None = Field(

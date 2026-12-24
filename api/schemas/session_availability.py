@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from api.services.session_max import MaxStatus
+
 
 class WaitlistedPerson(BaseModel):
     """Lightweight person record for tooltip display. Uses CampMinder person_id."""
@@ -15,25 +17,38 @@ class WaitlistedPerson(BaseModel):
 
 
 class GenderAvailability(BaseModel):
-    """Availability data for one gender within a session."""
+    """One gender's campers in a session. No Max and no status: those are the whole session's."""
 
-    min_grade: int | None = None
-    max_grade: int | None = None
     enrolled: int = 0
     waitlisted: int = 0
-    capacity: int | None = None
-    status: str = "open"
     waitlisted_by_grade: dict[int, int] = Field(default_factory=dict)
     waitlisted_persons: list[WaitlistedPerson] = Field(default_factory=list)
 
 
 class SessionAvailability(BaseModel):
-    """Availability for one non-AG session."""
+    """One non-AG session, judged whole: its enrolled campers against its typed Max."""
 
     session_cm_id: int
     session_name: str
     session_type: str
     sort_order: int = 0
+    min_grade: int | None = None
+    max_grade: int | None = None
+    enrolled: int = Field(0, description="Enrolled campers, its all-gender cabins' included")
+    cabins_enrolled: int = Field(0, description="How many of `enrolled` are in its all-gender cabins")
+    waitlisted: int = Field(0, description="Waitlisted campers, its all-gender cabins' included")
+    max: int | None = Field(
+        None, description="The Max typed for it, its all-gender cabins' added; None when any has none"
+    )
+    max_missing: list[str] | None = Field(
+        None, description="When only some of the session and its cabins have a Max: the ones with none"
+    )
+    status: MaxStatus = Field("not_set", description="How full `enrolled` makes `max`; not_set without one")
+    waitlisted_by_grade: dict[int, int] = Field(
+        default_factory=dict,
+        description="The session's own waitlist, every gender together (cabins have their own rows)",
+    )
+    waitlisted_persons: list[WaitlistedPerson] = Field(default_factory=list)
     girls: GenderAvailability = Field(default_factory=GenderAvailability)
     boys: GenderAvailability = Field(default_factory=GenderAvailability)
 
@@ -48,8 +63,8 @@ class AGSessionAvailability(BaseModel):
     max_grade: int | None = None
     enrolled: int = 0
     waitlisted: int = 0
-    capacity: int | None = None
-    status: str = "open"
+    max: int | None = None
+    status: MaxStatus = "not_set"
     waitlisted_by_grade: dict[int, int] = Field(default_factory=dict)
     waitlisted_persons: list[WaitlistedPerson] = Field(default_factory=list)
 
@@ -68,8 +83,8 @@ class TeenSessionAvailability(BaseModel):
     max_grade: int | None = None
     enrolled: int = 0
     waitlisted: int = 0
-    capacity: int | None = None
-    status: str = "open"
+    max: int | None = None
+    status: MaxStatus = "not_set"
     waitlisted_by_grade: dict[int, int] = Field(default_factory=dict)
     waitlisted_persons: list[WaitlistedPerson] = Field(default_factory=list)
 

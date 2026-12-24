@@ -208,26 +208,25 @@ const HEATMAP_STAFF = {
     'border-border/50 sticky right-0 z-10 cursor-help border px-3 py-2 text-center font-bold',
 } as const
 
-/** Session availability: gender and grade column groups with tints, a pinned first column. */
+/** Session availability: one row a session, its grades tinted by its status, a pinned first column. */
 const AVAILABILITY = {
   table: 'w-full border-separate border-spacing-0 text-xs',
   pinHead:
     'bg-muted/50 text-muted-foreground border-border sticky left-0 z-10 border-r border-b px-3 py-2 text-left font-medium',
+  th: 'text-muted-foreground border-border border-b px-2 py-2 text-center font-medium',
   thGirls:
-    'border-border border-r border-b bg-pink-50 px-2 py-2 text-center font-medium dark:bg-pink-950/30',
-  thBoys: 'border-border border-b bg-blue-50 px-2 py-2 text-center font-medium dark:bg-blue-950/30',
-  th: 'text-muted-foreground border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
-  thBoysSub:
+    'text-muted-foreground border-border border-b bg-pink-50/50 px-2 py-2 text-center font-medium dark:bg-pink-950/20',
+  thBoys:
     'text-muted-foreground border-border border-b bg-blue-50/50 px-2 py-2 text-center font-medium dark:bg-blue-950/20',
-  thPurpleSub:
+  thPurple:
     'text-muted-foreground border-border border-b bg-purple-50/50 px-2 py-2 text-center font-medium dark:bg-purple-950/20',
-  thTealSub:
+  thTeal:
     'text-muted-foreground border-border border-b bg-teal-50/50 px-2 py-2 text-center font-medium dark:bg-teal-950/20',
-  gapHead: 'w-3 border-b',
-  gap: 'w-3',
   pinCell:
     'bg-muted/50 text-foreground border-border sticky left-0 z-10 border-r px-3 py-2 text-xs font-semibold whitespace-nowrap',
   td: 'border-border/50 min-w-[2.5rem] border px-2 py-2 text-center',
+  tdNumber: 'border-border/50 min-w-[2.5rem] border px-2 py-2 text-center tabular-nums',
+  tdGap: 'border-border/50 text-muted-foreground border px-2 py-2 text-center',
 } as const
 
 /** Session fill: the kit report cells, middle-aligned, plus a muted small cell. */
