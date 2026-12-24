@@ -1,4 +1,4 @@
-"""A session picked on Overview, Geographic, Cancellations and Today reads the same sessions of last year (owner, 2026-12-22).
+"""A session picked on Overview, Geographic, Cancellations, Day 1 and Today reads the same sessions of last year (owner, 2026-12-22).
 
 The page sends the pick with the season it was picked in (``picked_in``). In any other season the server reads the match
 by session lineage plus the embedded sessions added to it, each camper once (``season_pairing.pick_in_season``), so the
@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from api.schemas.day1 import Day1Response
 from api.schemas.metrics import (
     CancellationMetricsResponse,
     RegistrationMetricsResponse,
@@ -18,6 +19,7 @@ from api.schemas.metrics import (
     YearMetrics,
 )
 from api.services.cancellation_service import CancellationService
+from api.services.day1_service import Day1Service
 from api.services.historical_service import HistoricalService
 from api.services.registration_service import RegistrationService
 from api.services.retention_trends_service import RetentionTrendsService
@@ -228,6 +230,47 @@ class TestTrendsOverview:
         [change] = (await self._charts(SECOND)).years
         own = {a.person_id for a in LAST_YEAR if a.expand["session"].cm_id in (SECOND, CABIN)}
         assert change.base_count == len(own)
+
+
+@pytest.mark.asyncio
+class TestDay1:
+    """Each earlier season's first 24 hours count the applicants of the same sessions, each camper once."""
+
+    BEFORE = (
+        *_campers((SECOND, 3), (INSIDE, 2), (STARTER, 4), year=2025),
+        _app(900, 0, sid=SECOND, year=2025),  # applied to both that day: one camper
+        _app(900, 0, sid=INSIDE, year=2025),
+    )
+
+    async def _day1(self, pick: int | None) -> Day1Response:
+        served = _served(LAST_YEAR, before=list(self.BEFORE))
+        return await Day1Service(served).get_day1(2027, session_types=CAMP, session_cm_id=pick)
+
+    async def test_the_embedded_sessions_are_added_in_to_each_earlier_season(self) -> None:
+        last_year, before = (await self._day1(SECOND)).prior_years
+        # Session 2's 4 + a cabin of 1, 2a's 3 + a cabin of 1, Starter Camp's 2
+        assert last_year.tiers[0].total.count == 11
+        assert [(c.category, c.count) for c in last_year.tiers[0].categories] == [("at_camp", 11)]
+        assert before.tiers[0].total.count == 10
+
+    async def test_it_names_what_was_added_in_with_each_ones_own_first_day_applicants(self) -> None:
+        """Never the ones who applied later: they are in no figure on the page."""
+        last_year, before = (await self._day1(SECOND)).prior_years
+        assert [(p.name, p.prior) for p in last_year.added_in] == [("Session 2a", 4), ("Starter Camp 2", 2)]
+        assert [(p.name, p.prior) for p in before.added_in] == [("Session 2a", 3), ("Starter Camp 2", 4)]
+
+    async def test_with_nothing_picked_or_nothing_inside_it_nothing_is_added_in(self) -> None:
+        for pick in (None, FIRST):
+            assert all(season.added_in == [] for season in (await self._day1(pick)).prior_years)
+
+    @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
+    async def test_the_opening_day_is_velocitys_for_the_same_pick(self, pick: int) -> None:
+        """With only dates on file, the 24 hours are the opening day, so the two pages count the same campers."""
+        velocity = await VelocityService(_served(LAST_YEAR)).get_velocity(
+            2027, pick, compare_years=[2026], session_types=CAMP, today=DAY
+        )
+        [opening] = [p.gross_enrolled for p in velocity.prior_years[0].daily if p.day_offset == 0]
+        assert (await self._day1(pick)).prior_years[0].tiers[0].total.count == opening
 
 
 @pytest.mark.asyncio

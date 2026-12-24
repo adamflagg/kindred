@@ -4148,6 +4148,12 @@ export type Day1YearData = {
    * Tiers
    */
   tiers: Array<Day1TierData>
+  /**
+   * Added In
+   *
+   * With one session picked, the embedded sessions of this season added to its match (already in the counts), each with its own campers who applied in the first 24 hours of a phase
+   */
+  added_in?: Array<TodayPriorPart>
 }
 
 /**

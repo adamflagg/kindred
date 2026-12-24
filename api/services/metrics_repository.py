@@ -478,6 +478,26 @@ class MetricsRepository:
                 times.setdefault(int(person.cm_id), []).append(str(getattr(row, "last_updated", "")))
         return times
 
+    async def fetch_sent_in_times(self, year: int) -> dict[tuple[int, int], str]:
+        """(person, session) CampMinder ids → when the sync first saw an application it had seen unfinished sent in
+        (``applications.py``). One already sent in when first seen has no entry."""
+        rows = await asyncio.to_thread(
+            self.pb.collection(ATTENDEE_STATUS_HISTORY).get_full_list,
+            query_params={
+                "filter": f"year = {year} && old_status = \"incomplete\" && detected_at != ''",
+                "expand": "session",
+                "fields": "id,person_id,detected_at,expand.session.cm_id",
+            },
+        )
+        times: dict[tuple[int, int], str] = {}
+        for row in rows:
+            session = (getattr(row, "expand", None) or {}).get("session")
+            if session is None:
+                continue
+            key, seen = (int(getattr(row, "person_id", 0)), int(session.cm_id)), str(getattr(row, "detected_at", ""))
+            times[key] = min(times.get(key, seen), seen)
+        return times
+
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
         rows = await asyncio.to_thread(

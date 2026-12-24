@@ -721,6 +721,31 @@ class TestFetchApplicationTimes:
         assert all("value" not in sql.replace("person_custom_values", "") for sql in read)
 
 
+class TestFetchSentInTimes:
+    """When the sync first saw an application it had seen unfinished sent in (a live season's clock)."""
+
+    @pytest.mark.asyncio
+    async def test_the_first_time_each_application_left_unfinished(self, sql_db: sqlite3.Connection) -> None:
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("h1", 1001, 2025, "incomplete", "enrolled", "2025-01-20 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h2", 1001, 2025, "incomplete", "applied", "2025-01-12 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h3", 1001, 2025, "incomplete", "applied", "2025-02-01 18:00:03.000Z", "ses_s2", "per_emma"),
+                # No persons row linked yet
+                ("h4", 1002, 2025, "incomplete", "applied", "2025-01-13 18:00:03.000Z", "ses_s1", ""),
+                ("h5", 1001, 2025, "applied", "enrolled", "2025-01-10 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h6", 1001, 2024, "incomplete", "applied", "2024-01-10 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h7", 1003, 2025, "incomplete", "applied", "", "ses_s1", ""),
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_sent_in_times(2025) == {
+            (1001, 1000001): "2025-01-12 18:00:03.000Z",
+            (1001, 1000002): "2025-02-01 18:00:03.000Z",
+            (1002, 1000001): "2025-01-13 18:00:03.000Z",
+        }
+
+
 class TestFetchFirstCharges:
     """The first positive charge of each camper's session: the day they were given a spot (Forecast's past days)."""
 
