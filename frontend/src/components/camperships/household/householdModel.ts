@@ -770,8 +770,11 @@ export function historyCsv(page: ApiAidHouseholdPage): CsvTable {
   }
 }
 
-/** Decision 32: camperships-household-<id>-<postings|history>-<season>.csv. */
-export function householdCsvName(page: ApiAidHouseholdPage, part: 'postings' | 'history'): string {
+/** Decision 32: camperships-household-<id>-<postings|history|past-seasons>-<season>.csv. */
+export function householdCsvName(
+  page: ApiAidHouseholdPage,
+  part: 'postings' | 'history' | 'past-seasons'
+): string {
   return aidCsvFilename({
     surface: 'household',
     view: String(page.household_cm_id),
