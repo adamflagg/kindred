@@ -193,6 +193,15 @@ describe('clearCache', () => {
     expect(queryClient.getQueryData(['closed-page'])).toBeUndefined()
   })
 
+  it('keeps the note that a Jotform pull is being watched: it is no saved read', async () => {
+    const watch = { year: 2026, since: '2026-09-24T07:00:00Z' }
+    queryClient.setQueryData(queryKeys.jotformPullWatch(), watch)
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryClient.getQueryData(queryKeys.jotformPullWatch())).toEqual(watch)
+  })
+
   it('keeps a read that is switched off, and marks it old', async () => {
     queryClient.setQueryData(['switched-off'], 'old')
     const { queryFn } = onScreen('switched-off', { enabled: false })
@@ -233,6 +242,18 @@ describe('clearCache', () => {
     expect(queryClient.getQueryData(['closed-page'])).toBe('kept')
     expect(queryFn).toHaveBeenCalledTimes(1)
     expect(said).toBe(false)
+  })
+
+  it('goes to sign in when the login has expired: trying again could not work', async () => {
+    const signedOut = vi.spyOn(pb.authStore, 'clear').mockImplementation(() => undefined)
+    vi.mocked(goToLogin).mockClear()
+    const cleared = clearCache()
+    answerServer({ ok: false, status: 401 })
+    expect(await cleared).toBe(false)
+    expect(signedOut).toHaveBeenCalledOnce()
+    expect(goToLogin).toHaveBeenCalledOnce()
+    signedOut.mockRestore()
+    vi.mocked(goToLogin).mockClear()
   })
 })
 
