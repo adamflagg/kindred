@@ -27,7 +27,7 @@ vi.mock('../../hooks/usePermissions', () => ({
   }),
 }))
 
-// A person-grain party's FamilyDetailsPanel now also mounts PersonJourneyCard
+// A person-grain party's FamilyDetailsPanel now also mounts AdultJourneySection
 // (the adult guest's camper journey), which reaches `useCamperJourneyWithCurrentYear` ->
 // `useAuth` and throws without a provider. Grain-blind, like
 // `FamilyDetailsPanel.test.tsx`'s own mock: this file's tests are not about
@@ -1167,7 +1167,7 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
     expect(chip).toBeDisabled()
   })
 
-  it('hands the weekend name to the panel, which subtitles an own card by its form', async () => {
+  it('hands the weekend name to the panel, whose head names an own card by its form', async () => {
     const ownCard = party({
       grain: 'person',
       household_cm_id: 0,
@@ -1191,9 +1191,8 @@ describe('LodgingBoard — the Adult Reg queue filter (OD-52)', () => {
       { wrapper }
     )
     await userEvent.click(screen.getByRole('button', { name: /Riley Johnson/ }))
-    // The subtitle and the Party row's session tag both carry the form's label
-    // (owner ruling 2026-12-08: the panel explains nothing more).
-    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(2)
+    // Said once, in the head (owner ruling 2026-12-08: the panel explains nothing more).
+    expect(screen.getAllByText('Adult Reg: Family Camp 2')).toHaveLength(1)
   })
 })
 

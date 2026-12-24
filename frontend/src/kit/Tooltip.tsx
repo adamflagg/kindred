@@ -118,7 +118,7 @@ export interface TooltipProps {
    * That default exists so a bubble a staff member opened stays readable while
    * they work beside it. Worth having where the sentence is something to act
    * on; it reads as a stuck popover where the sentence merely restates a value
-   * already on screen. `HouseholdJourneyCard`'s provenance name is the second
+   * already on screen. `HouseholdHistorySection`'s provenance name is the second
    * kind — it says what staff typed that season and there is nothing to do
    * about it — so a click there should leave no residue (kindred#2332).
    *

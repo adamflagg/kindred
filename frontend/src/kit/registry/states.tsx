@@ -730,7 +730,7 @@ const EMPTY: Array<{
     variant: 'journey',
     id: 'journey',
     icon: TreePine,
-    origin: ['components/weekend/HouseholdJourneyCard.tsx'],
+    origin: ['components/camper/SiblingsPanel.tsx'],
     nearest: ['state.empty-all-clear'],
     note: 'Centred faint 8 icon over a small muted line.',
   },

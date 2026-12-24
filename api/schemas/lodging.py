@@ -1449,8 +1449,9 @@ class RosterParty(BaseModel):
     # party; a household never carries one. None is "not visible to you", not
     # "nothing filed" -- that is `state="no_form"`.
     bunking_request: BunkingRequestSummary | None = None
-    # kindred#2754: an adult-weekend guest's own details. None on every Family
-    # Camp party, a lone Adult Reg adult's included: that panel prints none.
+    # kindred#2754: an adult-weekend guest's own details, and a lone Adult Reg
+    # adult's (kindred#2756: their panel links to CampMinder too, so it needs
+    # `retired_at`). None on every household party.
     guest: GuestIdentity | None = None
 
 

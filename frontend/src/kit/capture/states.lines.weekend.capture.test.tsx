@@ -62,7 +62,7 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 }))
 vi.mock('../../config/branding', () => ({ getCampNameShort: () => 'Camp' }))
 
-import { HouseholdJourneyCard } from '../../components/weekend/HouseholdJourneyCard'
+import { HouseholdHistorySection } from '../../components/weekend/HouseholdHistorySection'
 import { HouseholdRosterTable } from '../../components/weekend/HouseholdRosterTable'
 import { HouseholdYearMembersModal } from '../../components/weekend/HouseholdYearMembersModal'
 import { HousingNeedDetails } from '../../components/weekend/HousingNeedDetails'
@@ -142,19 +142,17 @@ describe('state capture: weekend panels', () => {
       )
     )
   })
-  it('HouseholdJourneyCard no history', () => {
+  it('HouseholdHistorySection no history', () => {
     hooks.journey = {
       data: { household_cm_id: 2000001, family_name: '', years: [] },
       isLoading: false,
       error: null,
     }
-    render(<HouseholdJourneyCard householdCmId={2000001} currentYear={2026} />, { wrapper })
+    render(<HouseholdHistorySection householdCmId={2000001} currentYear={2026} />, { wrapper })
     expectFixture(
       'state',
-      'household-journey-card-none',
-      normalisedOuterHtml(
-        screen.getByText('No family camp history on file').parentElement as Element
-      )
+      'household-history-section-none',
+      normalisedOuterHtml(screen.getByText('No family camp history on file'))
     )
   })
   it('HousingNeedDetails loading', () => {
