@@ -206,6 +206,21 @@ func requirePermission(permission string, handler func(*core.RequestEvent) error
 	return RequirePermission(permission, handler)
 }
 
+// requireExportPermissionWhen adds the Google Sheets export's own permission to a route that can
+// start the export by name: a request whose query has param = value needs sheets.export too, as
+// /multi-workbook-export does. A full run includes the export and is not gated by this.
+func requireExportPermissionWhen(
+	param, value string, handler func(*core.RequestEvent) error,
+) func(*core.RequestEvent) error {
+	export := requirePermission("sheets.export", handler)
+	return func(e *core.RequestEvent) error {
+		if e.Request.URL.Query().Get(param) == value {
+			return export(e)
+		}
+		return handler(e)
+	}
+}
+
 // parseSourceFieldParameter validates and parses the comma-separated `source_field`
 // query parameter used by the request-processing endpoints. It returns the parsed
 // field names, the first invalid field encountered (empty when all are valid), and
@@ -273,10 +288,11 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// Unified sync endpoint (replaces daily + historical endpoints)
 	// Accepts query params: year, service, includeCustomValues, debug
 	// Returns 202 Accepted if enqueued, 200 OK if started immediately
-	// Requires bunking.manage permission
-	e.Router.POST("/api/custom/sync/run", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
-		return handleUnifiedSync(e, scheduler)
-	}))
+	// Requires bunking.manage permission, and sheets.export too for service=multi_workbook_export
+	e.Router.POST("/api/custom/sync/run", requirePermission("bunking.manage",
+		requireExportPermissionWhen("service", "multi_workbook_export", func(e *core.RequestEvent) error {
+			return handleUnifiedSync(e, scheduler)
+		})))
 
 	// Cancel queued sync endpoint
 	e.Router.DELETE("/api/custom/sync/queue/{id}", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
@@ -310,9 +326,11 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 
 	// POST /api/custom/sync/run-phase - Run a specific phase
 	// Accepts query params: year (required), phase (required)
-	e.Router.POST("/api/custom/sync/run-phase", requirePermission("bunking.manage", func(e *core.RequestEvent) error {
-		return handleRunPhase(e, scheduler)
-	}))
+	// Requires bunking.manage permission, and sheets.export too for phase=export
+	e.Router.POST("/api/custom/sync/run-phase", requirePermission("bunking.manage",
+		requireExportPermissionWhen("phase", string(PhaseExport), func(e *core.RequestEvent) error {
+			return handleRunPhase(e, scheduler)
+		})))
 
 	// Process requests endpoint
 	// Processes original_bunk_requests → bunk_requests via Python
