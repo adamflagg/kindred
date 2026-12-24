@@ -251,6 +251,10 @@ export const SWATCH = {
   p0: 'bg-forest-700 dark:bg-forest-400',
   p1: 'bg-forest-400 dark:bg-forest-600',
   p2: 'bg-forest-200 dark:bg-[color-mix(in_oklab,var(--color-forest-400)_42%,var(--color-card))]',
+  /** Money from outside the camp: amber, so a small grant shows beside the camp's green in both themes. */
+  grants: 'bg-amber-500 dark:bg-amber-400',
+  /** What nobody filled, as a legend mark: the track itself, outlined. */
+  rest: `${TRACK} border border-border`,
 } as const
 
 /** The binding limit's words: the line whose limit decided the amount. */

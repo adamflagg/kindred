@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ApiAidHouseholdPage } from '../../../types/api-types'
 import { householdPage } from './householdFixtures'
 import { HouseholdTabs } from './HouseholdTabs'
+import { IGWE, THORNQUIST } from './pastSeasonsFixtures'
 import { FLAGGED_PAGE, HISTORY_PAGE, PLAIN_PAGE, TWO_HOUSEHOLD_PAGE } from './sectionsFixtures'
 
 const downloadSpy = vi.fn()
@@ -13,10 +14,25 @@ vi.mock('../../../utils/csvExport', async (importActual) => ({
   downloadCsv: (...args: unknown[]) => downloadSpy(...args),
 }))
 
+const past = vi.hoisted(
+  (): { answer: Record<string, unknown>; asked: (household: number) => void } => ({
+    answer: {},
+    asked: vi.fn(),
+  })
+)
+vi.mock('../../../hooks/camperships/useAidPastSeasons', () => ({
+  useAidPastSeasons: (household: number) => {
+    past.asked(household)
+    return past.answer
+  },
+}))
+
 let scrolled: Element[]
 const original = Element.prototype.scrollIntoView
 beforeEach(() => {
   downloadSpy.mockClear()
+  vi.mocked(past.asked).mockClear()
+  past.answer = { data: THORNQUIST, isLoading: false, error: null, refetch: vi.fn() }
   scrolled = []
   Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
     scrolled.push(this)
@@ -101,6 +117,50 @@ describe('HouseholdTabs: one card, one panel at a time (income (e) "Tabs + excep
     await userEvent.click(tab(HISTORY))
     expect(screen.getByText('Nothing recorded yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download History' })).toBeNull()
+  })
+})
+
+describe('the Past seasons tab (#3526)', () => {
+  const PAST = /^Past seasons/
+  const DOWNLOAD = { name: 'Download Past Seasons' }
+
+  it('sits before History, closed, and reads nothing until it is opened', async () => {
+    renderTabs(PLAIN_PAGE)
+    const tabs = screen.getAllByRole('button')
+    expect(tabs.indexOf(tab(PAST))).toBe(tabs.indexOf(tab(HISTORY)) - 1)
+    expect(tab(PAST)).toHaveTextContent('since 2022')
+    expect(past.asked).not.toHaveBeenCalled()
+    await userEvent.click(tab(PAST))
+    expect(past.asked).toHaveBeenCalledWith(PLAIN_PAGE.household_cm_id)
+    expect(within(panel()!).getByRole('table', { name: 'Past seasons' })).toBeInTheDocument()
+  })
+
+  it('downloads every season, named for the household and the season', async () => {
+    renderTabs(PLAIN_PAGE)
+    expect(screen.queryByRole('button', DOWNLOAD)).toBeNull()
+    await userEvent.click(tab(PAST))
+    await userEvent.click(screen.getByRole('button', DOWNLOAD))
+    expect(downloadSpy.mock.calls[0]?.[1]).toBe(
+      'camperships-household-1000001-past-seasons-2027.csv'
+    )
+    expect(downloadSpy.mock.calls[0]?.[0]).toContain('2022')
+  })
+
+  it.each([
+    ['while it loads', { data: undefined, isLoading: true, error: null }],
+    ['when the read failed', { data: undefined, isLoading: false, error: new Error('busy') }],
+    ['in a first season', { data: IGWE, isLoading: false, error: null }],
+  ])('offers no download %s', async (_when, answer) => {
+    past.answer = answer
+    renderTabs(PLAIN_PAGE)
+    await userEvent.click(tab(PAST))
+    expect(panel()).not.toBeNull()
+    expect(screen.queryByRole('button', DOWNLOAD)).toBeNull()
+  })
+
+  it('is absent on the first season kept, which has none before it', () => {
+    renderTabs({ ...PLAIN_PAGE, year: 2022 })
+    expect(screen.queryByRole('button', { name: PAST })).toBeNull()
   })
 })
 

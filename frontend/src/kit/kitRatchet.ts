@@ -63,7 +63,7 @@ export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
 export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   nativeSelect: 'Picker (NativeSelect is a captured raw select and still counts)',
   listboxImport: 'Picker / PickerMulti (ListPicker is a captured raw Listbox and still counts)',
-  rawTable: 'DataTable',
+  rawTable: 'DataTable (or BandTable, for rows under bands with cells that run over columns)',
   csvBypass: 'CsvButton (or DataTable, which uses it)',
   darkUnpaired: 'a kit token (kit/tokens.ts, kit/kitStyles.ts) or a dark: partner',
   nativeDetails: 'DisclosureDetails',
@@ -115,6 +115,8 @@ export type ExemptMap = Readonly<Record<string, Readonly<Partial<Record<SourceMe
 /** INDEX 2026-12-17: replacement primitives (their raw part is the kit's replacement); family plans add here; no total cap. */
 export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/DataTable.tsx': { rawTable: 2, nativeCheck: 2 },
+  // the kit's table for rows under bands with cells that run over columns, which DataTable cannot draw
+  'kit/BandTable.tsx': { rawTable: 1 },
   'kit/Picker.tsx': { listboxImport: 1 },
   // a captured raw select: counted at each use instead, so capture never lowers nativeSelect
   'kit/NativeSelect.tsx': { nativeSelect: 1 },

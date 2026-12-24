@@ -873,6 +873,9 @@ export const queryKeys = {
   aidHouseholdPagePrefix: () => ['financial-aid', 'household-page'] as const,
   aidHouseholdPage: (year: number, householdCmId: number) =>
     ['financial-aid', 'household-page', year, householdCmId] as const,
+  // The Past seasons tab (#3526): under the household page's prefix too, since a write moves this season's line.
+  aidPastSeasons: (year: number, householdCmId: number) =>
+    ['financial-aid', 'household-page', 'past-seasons', year, householdCmId] as const,
   // A money editor's preview of the amount it opens on (R2): under the household page's prefix, so
   // every write that refreshes the page (invalidateAidMoneyQueries) drops a preview it moved.
   aidPreview: (requestId: string, round: 2 | 3, amount: number) =>

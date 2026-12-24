@@ -49,6 +49,7 @@ class PastFiguresOut(BaseModel):
 class PastSessionOut(BaseModel):
     session_cm_id: int
     name: str
+    session_type: str = Field(description="camp_sessions.session_type, which the short names go by; empty: not known")
     nights: int | None = Field(description="None for a program that meets all year")
     price: float | None
     price_missing: Literal["no_fee_billed"] | None = Field(

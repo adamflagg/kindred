@@ -13394,6 +13394,12 @@ export type PastSessionOut = {
    */
   name: string
   /**
+   * Session Type
+   *
+   * camp_sessions.session_type, which the short names go by; empty: not known
+   */
+  session_type: string
+  /**
    * Nights
    *
    * None for a program that meets all year

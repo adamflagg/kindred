@@ -500,6 +500,14 @@ async def test_an_all_gender_cabin_is_its_sessions_own_length_story() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_session_carries_its_type_so_the_screen_can_shorten_its_name() -> None:
+    rows = FamilyRows([*here(2025), RegistrationRow(2026, PILAR, AG2)])
+    got = await read(FakeReads([posting(2025, 900)], PILAR_ALWAYS, rows), AIDED_2027)
+    assert season_of(got, 2025).campers[0].sessions[0].session_type == "main"
+    assert season_of(got, 2026).campers[0].sessions[0].session_type == "ag"
+
+
+@pytest.mark.asyncio
 async def test_a_session_the_family_did_not_go_to_before_has_no_length_note() -> None:
     rows = FamilyRows([*here(2026, session_cm_id=TASTE), *here(2027)])
     got = await read(FakeReads(people_=PILAR_ALWAYS, rows=rows), AIDED_2027)

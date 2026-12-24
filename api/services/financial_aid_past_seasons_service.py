@@ -411,9 +411,11 @@ class _Layout:
         if before is not None:
             attended = {session for camper in before[1].campers for session, _ in camper.sessions}
             length = self._sessions.length_before(year, cm_id, before[0], attended)
+        session = self._sessions.get(year, cm_id)
         return PastSessionOut(
             session_cm_id=cm_id,
-            name=str(getattr(self._sessions.get(year, cm_id), "name", "") or ""),
+            name=str(getattr(session, "name", "") or ""),
+            session_type=str(getattr(session, "session_type", "") or ""),
             nights=self._sessions.nights(year, cm_id),
             price=_money(fee.price) if fee is not None else None,
             price_missing="no_fee_billed" if fee is None else None,
