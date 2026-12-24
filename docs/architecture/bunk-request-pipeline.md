@@ -104,7 +104,7 @@ Multipart POST received
     │   ├─ Save to pb_data/bunk_requests/{year}_latest.csv
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
     │
-    ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's own upload time)
+    ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's newest upload)
     │   └─ A failed write answers 500 and imports nothing: the file could be refused as older
     │
     └─ IF run_sync=true:

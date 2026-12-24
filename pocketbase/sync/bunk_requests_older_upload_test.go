@@ -470,9 +470,9 @@ func TestUploadMetadataKeepsEachSeasonsUploadTime(t *testing.T) {
 	if got := storedUploadTime(t, f, 2027); time.Since(got) > time.Minute {
 		t.Errorf("2027's file is dated %v, want now", got)
 	}
-	meta, err := readBunkRequestsUploadMetadata(f.app.DataDir())
-	if err != nil || meta == nil || meta.Filename != "requests.csv" {
-		t.Errorf("the status payload's metadata = %+v (%v), want the latest upload's", meta, err)
+	uploads, err := readBunkRequestsUploads(f.app.DataDir())
+	if err != nil || uploads[2027].Filename != "requests.csv" {
+		t.Errorf("the status payload's uploads = %+v (%v), want 2027's latest", uploads, err)
 	}
 }
 

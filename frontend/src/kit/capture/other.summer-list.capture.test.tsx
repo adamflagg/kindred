@@ -66,7 +66,8 @@ const mockGetFullList = vi.fn((collection: string, options?: { filter?: string }
   if (collection === 'bunk_plans') {
     return Promise.resolve([{ id: 'bp1', session: 's2', expand: { bunk: { gender: 'F' } } }])
   }
-  if (collection === 'bunk_assignments') return Promise.resolve([{ id: 'ba1', person: 'p1' }])
+  // Fails, so every card stays on its blank placeholder: the figures satellite pins the rest.
+  if (collection === 'bunk_assignments') return Promise.reject(new Error('no figures'))
   return Promise.resolve([])
 })
 vi.mock('../../lib/pocketbase', () => ({
