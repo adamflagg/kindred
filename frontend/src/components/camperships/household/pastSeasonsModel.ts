@@ -164,11 +164,15 @@ function moneyNotes(season: ApiAidPastSeason, totals: ApiAidPastFigures): string
     const what = [isMoney(camp) && 'camp aid', isMoney(outside) && 'grants'].filter(
       (w) => w !== false
     )
+    const amounts = [
+      isMoney(camp) && `${formatMoney(camp)} of the camp aid`,
+      isMoney(outside) && `${formatMoney(outside)} of the grants`,
+    ].filter((w) => w !== false)
     if (what.length > 0)
       notes.push(
         totals.rounds === null
           ? `Neither CampMinder nor that year's sheet says which camper the ${and(what)} ${outside > 0 ? 'were' : 'was'} for.`
-          : `${and([isMoney(camp) && `${formatMoney(camp)} of the camp aid`, isMoney(outside) && `${formatMoney(outside)} of the grants`].filter((w) => w !== false))} is on no one camper.`
+          : `${and(amounts)} ${amounts.length > 1 ? 'are' : 'is'} on no one camper.`
       )
   }
   return [...notes, ...overNote(totals)]
@@ -203,7 +207,7 @@ function seasonNotes(program: ProgramKey, season: ApiAidPastSeason): string[] {
     ...(noAsk ? ['Enrolled, with no ask on an aid form.'] : []),
     ...(isMoney(season.asked_not_here)
       ? [
-          `An aid form also asked for ${formatMoney(season.asked_not_here)} for someone who did not come.`,
+          `An aid form ${totals.asked === null ? '' : 'also '}asked for ${formatMoney(season.asked_not_here)} for someone ${season.so_far ? 'not enrolled now' : 'who did not come'}.`,
         ]
       : []),
     ...priceNote(season),

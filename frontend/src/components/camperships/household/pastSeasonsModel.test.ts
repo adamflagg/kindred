@@ -126,6 +126,17 @@ describe('who was there', () => {
     expect(only(season(2025, [EMMA], EMMA, { asked_not_here: 900 })).notes).toEqual([
       'An aid form also asked for $900 for someone who did not come.',
     ])
+    // The open season has not happened, so nobody has missed it yet.
+    expect(only(season(2027, [EMMA], EMMA, { so_far: true, asked_not_here: 900 })).notes).toEqual([
+      'An aid form also asked for $900 for someone not enrolled now.',
+    ])
+    // "Also" only beside an ask for somebody who did come.
+    const noAsk = figures(6000, null, 0, 0, [0, 0, 100])
+    const came = camper(1000001, 'Emma', [stay('Session 2', 19, 6000)], noAsk)
+    expect(only(season(2025, [came], noAsk, { asked_not_here: 900 })).notes).toEqual([
+      'Enrolled, with no ask on an aid form.',
+      'An aid form asked for $900 for someone who did not come.',
+    ])
   })
 
   it('keeps aid held for a season nobody was at', () => {
@@ -218,6 +229,10 @@ describe('what changed, and what is not known', () => {
       { camp_not_split: 100 }
     )
     expect(only(since).notes).toEqual(['$100 of the camp aid is on no one camper.'])
+    const both = { ...since, outside_not_split: 50 }
+    expect(only(both).notes).toEqual([
+      '$100 of the camp aid and $50 of the grants are on no one camper.',
+    ])
   })
 
   it('notes a price CampMinder has no fee for', () => {
