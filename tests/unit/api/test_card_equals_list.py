@@ -9,7 +9,10 @@ A new clickable figure needs its line in the page's function below: the breakdow
 
 Not held here, because which side is right is a question for staff, not for a test: Retention's "Returning Campers by
 Gender" counts the campers who returned and lists the whole gender, marking who did (its two counts are held instead),
-and Re-enrolled's list also holds a camper who was withdrawn or dismissed, which its card does not count.
+and Re-enrolled's list also holds a camper who was withdrawn or dismissed, which its card does not count. "Enrollment by
+Session Length" stacks sessions, so a camper in two sessions of one length counts twice on its bar and is one row on its
+list: the bar is held to the sessions named on the rows instead. A school chart shows the school as typed when there is no
+tidied name and its list matches tidied names only; every made-up school here has one.
 """
 
 import random
@@ -176,13 +179,17 @@ def repo() -> Any:
 
 
 class Click(NamedTuple):
-    """One clickable figure: what its click sends, and the number shown (with how many of them returned, if it says)."""
+    """One clickable figure: what its click sends, and the number shown (with how many of them returned, if it says).
+
+    ``by_session``: the number counts a camper once per session, so it is held to the sessions named on the list's rows.
+    """
 
     type: str
     value: str
     shown: int
     ask: dict[str, Any]
     returned: int | None = None
+    by_session: bool = False
 
 
 Figures = AsyncIterator[Click]
@@ -217,7 +224,7 @@ async def _overview(repo: Any, pick: dict[str, Any]) -> Figures:
         for row in page.by_session:
             yield Click("session", str(row.session_cm_id), row.count, ask)
         for length in page.by_session_length_by_session:
-            yield Click("session_length", length.length_category, length.total, ask)
+            yield Click("session_length", length.length_category, length.total, ask, by_session=True)
         for length_bar in page.by_gender_by_session_length:
             yield Click("session_length", length_bar.length_category, length_bar.total, ask)
 
@@ -314,15 +321,17 @@ PAGES = {
 @pytest.mark.parametrize("page", PAGES)
 async def test_every_clickable_figure_is_the_length_of_its_list(repo: Any, page: str, pick: str) -> None:
     figures, listed_year = PAGES[page]
-    shown, listed = {}, {}
+    checked, parted = 0, []
     async for click in figures(repo, PICKS[pick]):
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
             listed_year, click.type, click.value, **PICKS[pick], **click.ask
         )
-        figure = (click.type, click.value)
-        shown[figure] = (click.shown, click.returned)
-        listed[figure] = (len(rows), None if click.returned is None else sum(r.is_returning for r in rows))
-    assert sum(1 for count, _ in shown.values() if count) >= 5, (
-        "the made-up season must give this page figures to check"
-    )
-    assert {f: (listed[f], shown[f]) for f in shown if listed[f] != shown[f]} == {}, "(list, figure)"
+        shown = (click.shown, click.returned)
+        count = sum(len(r.sessions) for r in rows) if click.by_session else len(rows)
+        listed = (count, None if click.returned is None else sum(r.is_returning for r in rows))
+        checked += click.shown > 0
+        # Two charts can send the same click, so each figure is held on its own
+        if listed != shown:
+            parted.append((click.type, click.value, listed, shown))
+    assert checked >= 5, "the made-up season must give this page figures to check"
+    assert parted == [], "(click, value, list, figure)"

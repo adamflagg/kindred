@@ -126,7 +126,9 @@ Update this table in the PR that changes a page. Two tests hold it:
 `tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
 
 **A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
-replays every click on Overview, Waitlist, Cancellations and Retention, under every kind of pick.
+replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick. Four figures wait for a ruling, and the
+test names them: Overview's "Enrollment by Session Length" bar (a camper in two sessions of one length counts twice on the bar and is one
+row on the list), Retention's "Returning Campers by Gender", Re-enrolled, and a school with no tidied name.
 
 ## Adding or changing a number
 
