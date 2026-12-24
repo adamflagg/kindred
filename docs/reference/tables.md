@@ -828,7 +828,8 @@ Stores Phase 1 AI parsing results for debugging and prompt iteration.
 
 One row per completed sync run, written by the orchestrator's shared completion store
 (`pocketbase/sync/sync_runs.go`) and pruned in the same write path after
-`sync.SyncRunRetentionDays` (90 days).
+`sync.SyncRunRetentionDays` (90 days), except each season's newest `bunk_requests` run that
+imported a file: it is how the next import knows which upload the notes came from.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -853,7 +854,7 @@ One row per completed sync run, written by the orchestrator's shared completion 
 | `duration` | number | Run length in seconds |
 | `started` / `ended` | date | Run window |
 | `error` | text | Failure reason, truncated to 20,000 runes |
-| `sub_stats` | json | Per-sub-entity counters for combined syncs |
+| `sub_stats` | json | Per-sub-entity counters for combined syncs. On `bunk_requests` runs, `csv.upload` names the uploaded file the run imported (when it was uploaded, a hash of its contents) |
 
 **Indexes**: `started`, `(service, started)`, `batch_id`, `year`
 
