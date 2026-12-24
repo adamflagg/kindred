@@ -32,7 +32,7 @@ import { needExplainTexts, type NeedKey, type ResolvedNeedGlyph } from './needGl
  * (`PartyMarks`). Two reds for one meaning is how a palette stops meaning
  * anything.
  */
-export const WARN_TONE = PILL_PAINT.red
+const WARN_TONE = PILL_PAINT.red
 
 /**
  * The unmet glyph: warn fill, warn BORDER, warn icon.

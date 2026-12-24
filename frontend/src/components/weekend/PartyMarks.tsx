@@ -138,7 +138,7 @@ export function NeedMarks({
  * slot flag was moved off the gate to avoid. Wording matches the slot: the
  * form has no refusal option.
  *
- * The red is `NeedGlyph`'s `WARN_TONE` (pinned by `NeedGlyph.warnTone.test.ts`):
+ * The red is `NeedGlyph`'s `WARN_TONE` (pinned by `NeedGlyph.test.tsx`):
  * two reds for one meaning is how a palette stops meaning anything.
  *
  * ⚠️ THE ONLY WORD CHIP LEFT ON THE CARD, and five others were removed with

@@ -970,7 +970,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     // of `#0c3125`: 1.08:1, so the verdict would still read as one of the
     // row's facts, which is the exact defect the ruling names. `green-700` is
     // 2.87:1 against the same text. It is also the ramp the other half of
-    // this verdict already comes from (`red-700`, `NeedGlyph.WARN_TONE`).
+    // this verdict already comes from (`red-700`, `NeedGlyph`'s `WARN_TONE`).
     // See `fitTone`.
     renderModal({ parties: [NGUYEN] })
     const verdict = screen.getByTestId('candidate-household-102-fit')
