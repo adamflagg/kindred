@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { queryClient, invalidateSyncData } from './queryClient'
-import { aidRetry } from '../services/camperships/aidRetry'
 import { pb } from '../lib/pocketbase'
 import { goToLogin } from './loginRedirect'
 
@@ -129,18 +128,44 @@ describe('invalidateSyncData', () => {
   })
 })
 
-describe('Camperships retry default', () => {
-  it('gives every read under the financial-aid prefix aidRetry', () => {
-    expect(aidRetry).toBeTypeOf('function')
-    expect(
-      queryClient.getQueryDefaults(['financial-aid', 'grid', 2026, 'live', 'campminder']).retry
-    ).toBe(aidRetry)
-    expect(queryClient.getQueryDefaults(['financial-aid', 'jump-index', 2026]).retry).toBe(aidRetry)
+describe('a read that fails', () => {
+  // The app's own client, whole: the rule and the wait both come from its defaults.
+  const failing = (error: Error, queryKey: readonly unknown[] = ['retry-rule']) => {
+    const queryFn = vi.fn(() => Promise.reject(error))
+    const shown = vi.fn()
+    queryClient.fetchQuery({ queryKey, queryFn }).catch(shown)
+    return { queryFn, shown }
+  }
+  const answered = (status: number) => Object.assign(new Error(`answered ${status}`), { status })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
   })
 
-  it("leaves every other surface on the app's own retry rule", () => {
-    expect(queryClient.getQueryDefaults(['sessions', 2026]).retry).not.toBe(aidRetry)
-    expect(queryClient.getQueryDefaults(['camp-sessions', 'names', 2026]).retry).not.toBe(aidRetry)
+  afterEach(() => {
+    queryClient.clear()
+    vi.useRealTimers()
+  })
+
+  it('shows a server error at once', async () => {
+    const { queryFn, shown } = failing(answered(500))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(shown).toHaveBeenCalledTimes(1)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the server is briefly away', answered(503), ['retry-rule']],
+    ['the connection drops', new TypeError('Failed to fetch'), ['retry-rule']],
+    ['the server is away from a Camperships page', answered(503), ['financial-aid', 'grid', 2026]],
+  ])('asks once more after a second when %s, then shows the error', async (_when, error, key) => {
+    const { queryFn, shown } = failing(error, key)
+    await vi.advanceTimersByTimeAsync(999)
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(shown).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(shown).toHaveBeenCalledTimes(1)
   })
 })
 

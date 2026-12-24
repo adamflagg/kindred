@@ -4,6 +4,7 @@ import { useYear } from './useCurrentYear'
 import { useScenario } from './useScenario'
 import { useApiWithAuth } from './useApiWithAuth'
 import type { SatisfactionResponse } from '../types/satisfaction'
+import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 
 /**
@@ -42,7 +43,7 @@ export function useSessionSatisfaction(
       if (scenarioId) params.set('scenario', scenarioId)
       const response = await fetchWithAuth(`/api/satisfaction?${params}`)
       if (!response.ok) {
-        throw new Error(`/api/satisfaction failed: ${response.status}`)
+        throw new ApiError(`/api/satisfaction failed: ${response.status}`, response.status)
       }
       return (await response.json()) as SatisfactionResponse
     },

@@ -19,6 +19,7 @@ import {
   useClearSingleParseAnalysis,
   useParseResultsBatchDual,
 } from '../../hooks/useParseAnalysis'
+import { ApiError } from '../../services/apiError'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import {
   getDebugDropdownSessions,
@@ -66,7 +67,7 @@ export function ParseAnalysisTab() {
       const res = await fetchWithAuth(
         `/api/collections/camp_sessions/records?filter=${filter}&sort=name`
       )
-      if (!res.ok) throw new Error('Failed to fetch sessions')
+      if (!res.ok) throw new ApiError('Failed to fetch sessions', res.status)
       const data = await res.json()
       return data.items ?? []
     },

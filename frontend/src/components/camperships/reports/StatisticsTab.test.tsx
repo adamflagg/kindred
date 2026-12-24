@@ -11,6 +11,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
+import { retryRead } from '../../../utils/queryRetry'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -261,7 +262,9 @@ describe('StatisticsTab (spec §9.2; approved final mock reports-statistics.html
       calls += 1
       return calls === 1 ? json(STATISTICS) : json({ detail: 'boom' }, 500)
     }
-    const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: retryRead, retryDelay: 0 } },
+    })
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/aid/reports/statistics']}>
