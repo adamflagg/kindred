@@ -291,16 +291,15 @@ describe('LockGroupPanel — ＋ Add member picker', () => {
 })
 
 describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
-  // Gender lives on the attendee (matches getMemberGender() and the rest of
-  // the codebase). The picker's lockedGender derivation reads attendee.gender
-  // directly — not person.gender — so these fixtures match real PB data.
+  // Gender is on the person: attendees has no gender column.
+  const ALL_GENDER = { id: 's9', cm_id: 1009, name: 'All-Gender Cabin', session_type: 'ag' }
   const maleOnlyMembers = [
     {
       id: 'mem-1',
       group: 'group-abc',
       attendee: 'att-1',
       expand: {
-        attendee: { gender: 'M', expand: { person: { id: 'p1', cm_id: 9001 } } },
+        attendee: { expand: { person: { id: 'p1', cm_id: 9001, gender: 'M' } } },
       },
     },
     {
@@ -308,7 +307,7 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
       group: 'group-abc',
       attendee: 'att-2',
       expand: {
-        attendee: { gender: 'M', expand: { person: { id: 'p2', cm_id: 9002 } } },
+        attendee: { expand: { person: { id: 'p2', cm_id: 9002, gender: 'M' } } },
       },
     },
   ]
@@ -318,7 +317,9 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
       group: 'group-abc',
       attendee: 'att-3',
       expand: {
-        attendee: { gender: 'M', expand: { person: { id: 'p3', cm_id: 9003 } } },
+        attendee: {
+          expand: { person: { id: 'p3', cm_id: 9003, gender: 'M' }, session: ALL_GENDER },
+        },
       },
     },
     {
@@ -326,13 +327,15 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
       group: 'group-abc',
       attendee: 'att-4',
       expand: {
-        attendee: { gender: 'F', expand: { person: { id: 'p4', cm_id: 9004 } } },
+        attendee: {
+          expand: { person: { id: 'p4', cm_id: 9004, gender: 'F' }, session: ALL_GENDER },
+        },
       },
     },
   ]
   const testGroup = { id: 'group-abc', name: 'The Lovins', color: '#ec4899' }
 
-  it('locks picker to "M" when all current members are male (gender on attendee)', () => {
+  it('locks picker to "M" when all current members are male', () => {
     mockGroups = [testGroup]
     mockMembers = maleOnlyMembers
     mockContext.getCamperLockGroup = () => null
@@ -366,8 +369,20 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
         scenarioId="scn-1"
         selectedGroupId="group-abc"
         sessionCampers={[
-          { id: 'pb-1', person_cm_id: 1000001, name: 'Riley Sam', gender: 'M' } as never,
-          { id: 'pb-2', person_cm_id: 1000002, name: 'Sophia Lee', gender: 'F' } as never,
+          {
+            id: 'pb-1',
+            person_cm_id: 1000001,
+            name: 'Riley Sam',
+            gender: 'M',
+            expand: { session: ALL_GENDER },
+          } as never,
+          {
+            id: 'pb-2',
+            person_cm_id: 1000002,
+            name: 'Sophia Lee',
+            gender: 'F',
+            expand: { session: ALL_GENDER },
+          } as never,
         ]}
       />
     )
@@ -399,43 +414,97 @@ describe('LockGroupPanel — gender-scoped AddMemberPicker', () => {
   })
 })
 
-describe('LockGroupPanel — AddMemberPicker: gender source regression (#1499 issue #2)', () => {
-  // Regression for the bug where lockedGender derived from person.gender
-  // instead of attendee.gender. Real PB data has gender at the attendee level;
-  // person-level gender is not populated, so the picker silently failed to
-  // gender-scope its candidates.
+describe('LockGroupPanel — who can be in a group', () => {
   const testGroup = { id: 'group-abc', name: 'The Lovins', color: '#ec4899' }
+  const SESSION = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main' }
+  const ALL_GENDER = { id: 's9', cm_id: 1009, name: 'All-Gender Cabin', session_type: 'ag' }
 
-  it('ignores person.gender — picker is NOT gender-scoped when only person.gender is present', () => {
+  const member = (cmId: number, gender: string, session = SESSION) => ({
+    id: `mem-${cmId}`,
+    group: 'group-abc',
+    attendee: `att-${cmId}`,
+    expand: {
+      attendee: { expand: { person: { id: `p${cmId}`, cm_id: cmId, gender }, session } },
+    },
+  })
+  const camper = (cmId: number, name: string, gender: string, session = SESSION) =>
+    ({ id: `c${cmId}`, person_cm_id: cmId, name, gender, expand: { session } }) as never
+
+  const show = (members: unknown[], sessionCampers: never[] = []) => {
     mockGroups = [testGroup]
-    // Note: gender ONLY on person; attendee has no gender field. Picker must
-    // treat this as "no locked gender" since the canonical source is empty.
-    mockMembers = [
-      {
-        id: 'mem-1',
-        group: 'group-abc',
-        attendee: 'att-1',
-        expand: { attendee: { expand: { person: { id: 'p1', cm_id: 9001, gender: 'M' } } } },
-      },
-    ]
-    mockContext.getCamperLockGroup = () => null
+    mockMembers = members
     render(
       <LockGroupPanel
-        isOpen={true}
+        isOpen
         onClose={() => {}}
         sessionPbId="sess-1"
         scenarioId="scn-1"
         selectedGroupId="group-abc"
-        sessionCampers={[
-          { id: 'pb-1', person_cm_id: 1000001, name: 'Riley Sam', gender: 'M' } as never,
-          { id: 'pb-2', person_cm_id: 1000002, name: 'Sophia Lee', gender: 'F' } as never,
-        ]}
+        sessionCampers={sessionCampers}
       />
     )
+  }
+  const offered = () => {
     fireEvent.click(screen.getByRole('button', { name: /add member/i }))
-    // Both genders visible — person.gender is NOT the canonical source.
-    expect(screen.getByRole('option', { name: /riley sam/i })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /sophia lee/i })).toBeInTheDocument()
+    return screen.queryAllByRole('option').map((option) => option.textContent)
+  }
+  const EVERYONE = [
+    camper(1, 'Tariq Castellanos', 'M'),
+    camper(2, 'Greta Nakagawa', 'F'),
+    camper(3, 'Shiloh Achterberg', 'NB'),
+    camper(4, 'Fiona Lindqvist', 'F', ALL_GENDER),
+  ]
+
+  it.each([
+    ['girls', [member(9001, 'F')], ['Greta Nakagawa', 'Shiloh Achterberg']],
+    ['boys', [member(9001, 'M')], ['Tariq Castellanos', 'Shiloh Achterberg']],
+    // CampMinder's "Other" is NB on the board. The group is neither boys nor girls yet.
+    [
+      'non-binary campers',
+      [member(9001, 'Other')],
+      ['Tariq Castellanos', 'Greta Nakagawa', 'Shiloh Achterberg'],
+    ],
+  ])('a group of %s is offered only campers who fit it', (_who, members, names) => {
+    show(members, EVERYONE)
+    expect(offered()).toEqual(names)
+  })
+
+  it('an all-gender group whose members so far are girls is still offered boys', () => {
+    show([member(9001, 'F', ALL_GENDER)], [camper(1, 'Tariq Castellanos', 'M', ALL_GENDER)])
+    expect(offered()).toEqual(['Tariq Castellanos'])
+  })
+
+  it('says why when a camper it was asked for does not fit', () => {
+    show([member(9001, 'F')], EVERYONE)
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    fireEvent.change(screen.getByPlaceholderText(/filter campers/i), {
+      target: { value: 'tariq' },
+    })
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByText("Nobody else fits this group's gender and session.")).toBeVisible()
+  })
+
+  it.each([
+    ['a boy and a girl', [member(9001, 'M'), member(9002, 'F')]],
+    [
+      'a boy, a girl and a non-binary camper',
+      [member(9001, 'M'), member(9002, 'F'), member(9003, 'Other')],
+    ],
+  ])('warns about %s in one group', (_who, members) => {
+    show(members)
+    expect(screen.getByText(/^Cross-gender/)).toBeVisible()
+  })
+
+  it.each([
+    ['two girls', [member(9001, 'F'), member(9002, 'F')]],
+    ['a girl and a non-binary camper', [member(9001, 'F'), member(9002, 'Other')]],
+    [
+      'a boy and a girl in an all-gender session',
+      [member(9001, 'M', ALL_GENDER), member(9002, 'F', ALL_GENDER)],
+    ],
+  ])('does not warn about %s', (_who, members) => {
+    show(members)
+    expect(screen.queryByText('Validation Issues')).not.toBeInTheDocument()
   })
 })
 
