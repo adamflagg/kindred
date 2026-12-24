@@ -97,10 +97,7 @@ describe('YearOverYear (spec §9.7; approved final mock reports-yoy.html)', () =
     for (const [name, words] of [
       [PHASES, 'how much went out by the deadline, after it, and in appeals'],
       [CUTOFF, 'all pools · By pool splits them'],
-      [
-        BUDGET,
-        "all pools, and this season by pool · each round's % is of All rounds · rounds recorded from 2027",
-      ],
+      [BUDGET, 'all pools, and this season by pool'],
       [APPEALS, "all pools · By pool splits this season's Round 1"],
     ] as const) {
       const row = headingRow(name)
@@ -183,23 +180,16 @@ describe('YearOverYear (spec §9.7; approved final mock reports-yoy.html)', () =
 })
 
 describe('YearOverYear: awarded by round (#3542)', () => {
-  it("draws the rounds under Awarded, with finance's note on its own line under its season", async () => {
+  it('draws the rounds under Awarded with their shares, and no notes', async () => {
     renderView('/aid/reports/year-over-year?pools=pool')
     const budget = await screen.findByRole('table', { name: BUDGET })
     for (const header of ['Awarded', 'Round 1', 'Round 2', 'Round 3', 'All rounds']) {
       expect(within(budget).getByRole('columnheader', { name: header })).toBeInTheDocument()
     }
-    expect(within(budget).queryByRole('columnheader', { name: 'Note' })).toBeNull()
-    expect(within(budget).getByText('2026 note: first board-approved budget')).toBeInTheDocument()
     expect(within(budget).getAllByText('100.0%').length).toBe(2)
-  })
-
-  it('leaves the shares out under ?rounds=dollars, and keeps the switch in the CSV link', async () => {
-    renderView('/aid/reports/year-over-year?pools=pool&rounds=dollars')
-    const budget = await screen.findByRole('table', { name: BUDGET })
-    expect(within(budget).queryByText('100.0%')).toBeNull()
-    await userEvent.click(within(headingRow(BUDGET)).getByRole('button', { name: /download csv/i }))
-    expect(downloadCsv.mock.calls[0]?.[0]).toContain('rounds=dollars')
+    expect(within(budget).queryByRole('columnheader', { name: 'Note' })).toBeNull()
+    // two header rows, then one line per budget row: nothing else is drawn
+    expect(within(budget).getAllByRole('row')).toHaveLength(2 + COMMITTEE.budget.length)
   })
 })
 
@@ -242,7 +232,7 @@ describe('YearOverYear: the one controls row', () => {
       within(screen.getByRole('table', { name: CUTOFF })).getAllByText('Pool A').length
     ).toBeGreaterThan(0)
     expect(within(headingRow(CUTOFF)).getByText('each pool, then all pools')).toBeInTheDocument()
-    expect(within(headingRow(BUDGET)).getByText(/^every season by pool · /)).toBeInTheDocument()
+    expect(within(headingRow(BUDGET)).getByText('every season by pool')).toBeInTheDocument()
     expect(
       within(headingRow(APPEALS)).getByText('this season by pool; appeals count once per season')
     ).toBeInTheDocument()

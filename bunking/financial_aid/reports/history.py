@@ -171,7 +171,7 @@ class ReportedFigure:
     as_of: date
     value: Decimal
     source: str = ""  # where it was typed from, e.g. "Oct 2025 deck, slide 8"
-    note: str = ""  # finance's own note, shown beside the figure (RPT-24)
+    note: str = ""  # finance's own note, typed with the figure (RPT-24)
 
     @property
     def key(self) -> tuple[int, str, str, str, int, int, str, date]:

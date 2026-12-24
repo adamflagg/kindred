@@ -335,25 +335,15 @@ export function applicationsUnder(committee: ApiAidCommitteeReport): string | nu
 
 // --- the budget table (RPT-7, RPT-24) -----------------------------------------------------------
 
-/**
- * TEMPORARY (#3542): `?rounds=dollars` draws the rounds without their shares, so the owner can compare the two looks.
- * Delete it with his pick.
- */
-export type RoundsAs = 'pct' | 'dollars'
-
-export function parseRoundsAs(raw: string | null): RoundsAs {
-  return raw === 'dollars' ? 'dollars' : 'pct'
-}
-
 /** Rounds 1, 2 and 3 in the read's order: `rounds` and `rounds_pct` hold one figure for each. */
 const ROUNDS = [1, 2, 3] as const
 const ROUND_TITLES = [
-  'Posted in Round 1, net of cancellations',
-  'Posted in Round 2 (appeals), net of cancellations',
-  'Posted in Round 3 (appeals), net of cancellations',
+  'Posted in Round 1, net of cancellations, and its share of All rounds',
+  'Posted in Round 2 (appeals), net of cancellations, and its share of All rounds',
+  'Posted in Round 3 (appeals), net of cancellations, and its share of All rounds',
 ] as const
 
-export function budgetColumns(noteOf: NoteOf, roundsAs: RoundsAs = 'pct'): ReportColumn[] {
+export function budgetColumns(noteOf: NoteOf): ReportColumn[] {
   return [
     { key: 'season', header: 'Season', width: 128 },
     { key: 'pool', header: 'Pool', align: 'left', width: 158 },
@@ -370,68 +360,36 @@ export function budgetColumns(noteOf: NoteOf, roundsAs: RoundsAs = 'pct'): Repor
         header: `Round ${String(round)}`,
         group: 'Awarded',
         title: ROUND_TITLES[index],
-        width: roundsAs === 'pct' ? 140 : 104,
+        width: 140,
         ...(index === 0 ? { groupNote: noteOf('committee_awarded'), divider: 'before' } : {}),
       },
       // the screen draws the % inside the round's own cell; Copy and the CSV get it as a column
-      ...(roundsAs === 'pct'
-        ? [
-            {
-              key: `round${String(round)}Pct`,
-              header: `Round ${String(round)} %`,
-              group: 'Awarded',
-              exportOnly: true as const,
-            },
-          ]
-        : []),
+      {
+        key: `round${String(round)}Pct`,
+        header: `Round ${String(round)} %`,
+        group: 'Awarded',
+        exportOnly: true,
+      },
     ]),
     { key: 'awarded', header: 'All rounds', group: 'Awarded', strong: true, width: 108 },
     { key: 'overUnder', header: 'Over / under', divider: 'before', width: 134 },
     { key: 'pct', header: '% of budget', width: 96 },
     { key: 'share', header: 'Pool share', csvOnly: true },
     { key: 'split', header: 'Rules split (a reference)', csvOnly: true },
-    { key: 'note', header: 'Note', exportOnly: true },
   ]
 }
 
 type BudgetRow = ApiAidCommitteeReport['budget'][number]
 
-/** A round's dollars, its share beside them unless `roundsAs` leaves it out; blank, never $0, where not recorded. */
-function roundValue(row: BudgetRow, index: number, roundsAs: RoundsAs): ReportValue {
+/** A round's dollars, its share beside them; blank, never $0, where not recorded. */
+function roundValue(row: BudgetRow, index: number): ReportValue {
   if (row.rounds === null) {
     return { ...moneyValue(null), title: `${String(row.year)}'s rounds were not recorded` }
   }
-  const amount = row.rounds[index] ?? null
-  return roundsAs === 'dollars'
-    ? moneyValue(amount)
-    : moneyWithShare(amount, row.rounds_pct?.[index] ?? null)
+  return moneyWithShare(row.rounds[index] ?? null, row.rounds_pct?.[index] ?? null)
 }
 
-/**
- * The words beside the budget table's name: what it lists, what a round's % is of, and the first season with rounds
- * while an earlier one on the report has none.
- */
-export function budgetDescription(
-  committee: ApiAidCommitteeReport,
-  pools: PoolsView,
-  roundsAs: RoundsAs = 'pct'
-): string {
-  const recorded = committee.budget.filter((r) => r.rounds !== null).map((r) => r.year)
-  const first = recorded.length === 0 ? null : Math.min(...recorded)
-  return [
-    pools === 'pool' ? 'every season by pool' : 'all pools, and this season by pool',
-    ...(roundsAs === 'pct' ? ["each round's % is of All rounds"] : []),
-    ...(first !== null && committee.budget.some((r) => r.year < first)
-      ? [`rounds recorded from ${String(first)}`]
-      : []),
-  ].join(' · ')
-}
-
-export function budgetRows(
-  committee: ApiAidCommitteeReport,
-  pools: PoolsView,
-  roundsAs: RoundsAs = 'pct'
-): ReportRow[] {
+export function budgetRows(committee: ApiAidCommitteeReport, pools: PoolsView): ReportRow[] {
   const line = (row: BudgetRow, total: boolean, indent: boolean, key: string): ReportRow => ({
     key,
     kind: total ? 'total' : 'body',
@@ -439,18 +397,13 @@ export function budgetRows(
       season(committee, row.year, row.basis),
       poolCell(row.pool_label, row.kind, indent),
       moneyValue(row.budget),
-      ...ROUNDS.flatMap((_, index) => [
-        roundValue(row, index, roundsAs),
-        ...(roundsAs === 'pct' ? [pctValue(row.rounds_pct?.[index])] : []),
-      ]),
+      ...ROUNDS.flatMap((_, index) => [roundValue(row, index), pctValue(row.rounds_pct?.[index])]),
       moneyValue(row.awarded),
       overUnderValue(row.variance, row.side),
       pctValue(row.pct_of_budget),
       pctValue(row.pool_share),
       pctValue(row.rules_split_pct),
-      textValue(row.note),
     ],
-    ...(row.note === '' ? {} : { wideNote: `${String(row.year)} note: ${row.note}` }),
   })
   const out: ReportRow[] = []
   const years = [...new Set(committee.budget.map((r) => r.year))]

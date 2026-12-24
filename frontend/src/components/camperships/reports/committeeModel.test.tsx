@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { csvLines, moneyValue, reportCsv, reportText } from '../../../kit/report'
+import { copyText, csvLines, reportCsv, reportText } from '../../../kit/report'
 import { COMMITTEE } from './committeeFixtures'
 import {
   appealsColumns,
@@ -11,14 +11,12 @@ import {
   applicationRows,
   applicationsUnder,
   budgetColumns,
-  budgetDescription,
   budgetRows,
   committeeCsvName,
   committeeHeading,
   overUnderWords,
   parsePhaseShare,
   parsePools,
-  parseRoundsAs,
   phaseColumns,
   phaseLabels,
   phaseRows,
@@ -352,12 +350,11 @@ describe('the budget table (RPT-7, RPT-24; #3542)', () => {
     // every drawn column declares a width, so the fixed table shares the card between them
     expect(drawnColumns.every((c) => c.width !== undefined)).toBe(true)
     expect(columns.filter((c) => c.csvOnly).map((c) => c.key)).toEqual(['share', 'split'])
-    // Copy and the CSV carry each round's % and finance's note as columns of their own
+    // Copy and the CSV carry each round's % as a column of its own; no note anywhere (#3542)
     expect(columns.filter((c) => c.exportOnly).map((c) => [c.group, c.header])).toEqual([
       ['Awarded', 'Round 1 %'],
       ['Awarded', 'Round 2 %'],
       ['Awarded', 'Round 3 %'],
-      [undefined, 'Note'],
     ])
     expect(columns.find((c) => c.key === 'budget')?.note).toBe(1)
     expect(columns.find((c) => c.key === 'round1')?.groupNote).toBe(2)
@@ -400,12 +397,17 @@ describe('the budget table (RPT-7, RPT-24; #3542)', () => {
     )
   })
 
-  it("moves finance's note to its own line under the season, and keeps it a column in Copy and the CSV", () => {
-    const [past] = budgetRows(COMMITTEE, 'all')
-    expect(past?.wideNote).toBe('2026 note: first board-approved budget')
-    expect(texts(past).at(-1)).toBe('first board-approved budget')
-    const silent = budgetRows(COMMITTEE, 'pool')[0]
-    expect(silent?.wideNote).toBeUndefined()
+  it('has no note about a season, on screen, in Copy or in the CSV', () => {
+    const heading = committeeHeading(SPLIT, 'Budget against actuals by pool')
+    const columns = budgetColumns(noteOf)
+    expect(columns.map((c) => c.header)).not.toContain('Note')
+    const rows = budgetRows(SPLIT, 'pool')
+    expect(rows.every((r) => r.cells.length === columns.length)).toBe(true)
+    const copied = copyText(heading, columns, rows).split('\n')
+    const copiedHeader = copied.find((l) => l.startsWith('Season\t'))
+    expect(copiedHeader?.split('\t').at(-1)).toBe('% of budget')
+    const csv = csvLines(heading, columns, rows, '/aid/reports/year-over-year')
+    expect(csv.find((l) => l[0] === 'Season')?.at(-1)).toBe('Rules split (a reference)')
   })
 
   it('writes the split to the CSV: dollars and % for each round, as plain numbers', () => {
@@ -430,32 +432,17 @@ describe('the budget table (RPT-7, RPT-24; #3542)', () => {
       )
     expect(pick(row)).toEqual(['1000', '400', '100', '1500', '66.7', '26.7', '6.7'])
     expect(pick(past)).toEqual(['', '', '', '460000', '', '', ''])
-    expect(past?.at(-1)).toBe('first board-approved budget')
   })
 
-  it('draws dollars only under ?rounds=dollars (the owner picks; temporary)', () => {
-    expect([parseRoundsAs(null), parseRoundsAs('dollars'), parseRoundsAs('x')]).toEqual([
-      'pct',
-      'dollars',
-      'pct',
+  it("says what a round's % is of in each round header's title", () => {
+    const titles = budgetColumns(noteOf)
+      .filter((c) => /^round\d$/.test(c.key))
+      .map((c) => c.title)
+    expect(titles).toEqual([
+      'Posted in Round 1, net of cancellations, and its share of All rounds',
+      'Posted in Round 2 (appeals), net of cancellations, and its share of All rounds',
+      'Posted in Round 3 (appeals), net of cancellations, and its share of All rounds',
     ])
-    const columns = budgetColumns(noteOf, 'dollars')
-    expect(columns.some((c) => c.key === 'round1Pct')).toBe(false)
-    const pool = budgetRows(SPLIT, 'pool', 'dollars').find((r) => r.key === 'budget-2027-0')
-    expect(pool?.cells).toHaveLength(columns.length)
-    expect(pool?.cells[columns.findIndex((c) => c.key === 'round1')]).toEqual(moneyValue(1000))
-  })
-
-  it('says beside the heading what the % is of, and since when rounds are recorded', () => {
-    expect(budgetDescription(COMMITTEE, 'pool')).toBe(
-      "every season by pool · each round's % is of All rounds · rounds recorded from 2027"
-    )
-    expect(budgetDescription(COMMITTEE, 'all', 'dollars')).toBe(
-      'all pools, and this season by pool · rounds recorded from 2027'
-    )
-    // every season on the report has its rounds: nothing to explain
-    const all = { ...COMMITTEE, budget: COMMITTEE.budget.filter((r) => r.year === 2027) }
-    expect(budgetDescription(all, 'pool', 'dollars')).toBe('every season by pool')
   })
 
   it('indents a pool name under its season, and not the all-pools total', () => {

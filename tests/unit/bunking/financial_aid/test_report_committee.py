@@ -47,7 +47,6 @@ def _typed(
     phase: int = 0,
     at: str = "season_end",
     as_of: date | None = None,
-    note: str = "",
 ) -> ReportedFigure:
     return ReportedFigure(
         year=year,
@@ -59,7 +58,6 @@ def _typed(
         at=at,  # type: ignore[arg-type]
         as_of=as_of or date(year, 10, 10),
         value=Decimal(value),
-        note=note,
     )
 
 
@@ -102,7 +100,7 @@ def test_a_typed_phase_row_computes_every_percent_and_shows_the_gap_and_the_band
         _typed("phase_awarded", "100000", phase=2),
         _typed("phase_awarded", "50000", phase=3),
         _typed("awarded", "460000"),
-        _typed("budget", "500000", note="first board-approved budget"),
+        _typed("budget", "500000"),
         _typed("phase_band_low", "51", phase=1),
         _typed("phase_band_high", "55", phase=1),
     ]
@@ -188,12 +186,10 @@ def test_budget_against_actuals_per_pool_with_shares_and_the_rules_split_as_refe
     assert total.pool_share is None
 
 
-def test_typed_budget_rows_carry_finances_note() -> None:
-    rows = committee_tables(
-        [], [_typed("budget", "500000", note="first board-approved budget"), _typed("awarded", "520000")]
-    ).budget
+def test_a_typed_season_over_its_budget_says_over() -> None:
+    rows = committee_tables([], [_typed("budget", "500000"), _typed("awarded", "520000")]).budget
     assert len(rows) == 1
-    assert (rows[0].variance, rows[0].side, rows[0].note) == (Decimal(20000), "over", "first board-approved budget")
+    assert (rows[0].variance, rows[0].side) == (Decimal(20000), "over")
 
 
 def test_a_pools_awarded_splits_by_round_and_each_round_carries_its_share_of_awarded() -> None:
@@ -217,31 +213,16 @@ def test_a_round_counts_in_the_pool_its_award_was_locked_in() -> None:
         req("reqemma00000001", rnd(1, posted="1500"), rnd(3, posted="200", pool="weekend_pool"), received_at=EARLY),
         req("reqliam00000001", rnd(2, posted="100", pool=None), household=1000002, pool=None, received_at=EARLY),
     )
-    rows = {(r.kind, r.pool): r for r in native_budget(season, None)}
+    rows = {(r.kind, r.pool): r for r in native_budget(season)}
     assert rows[("pool", "camp_pool")].rounds == (Decimal(1500), Decimal(0), Decimal(0))
     assert rows[("pool", "weekend_pool")].rounds == (Decimal(0), Decimal(0), Decimal(200))
     assert rows[("no_pool", None)].rounds == (Decimal(0), Decimal(100), Decimal(0))
     assert rows[("headline", None)].rounds == (Decimal(1500), Decimal(100), Decimal(200))
 
 
-def test_a_priced_seasons_rows_keep_the_note_typed_for_their_own_budget() -> None:
-    """RPT-24: finance's note sits on the row it was typed for, the pool's or the season's, on a priced season too."""
-    notes = [
-        _typed("budget", "500000", year=2027, note="passed in October"),
-        _typed("budget", "400000", year=2027, pool="camp_pool", note="raised in May"),
-    ]
-    rows = {(r.kind, r.pool): r.note for r in committee_tables([SEASON], notes).budget if r.basis == "P"}
-    assert rows == {
-        ("pool", "bmitzvah_pool"): "",
-        ("pool", "camp_pool"): "raised in May",
-        ("pool", "weekend_pool"): "",
-        ("headline", None): "passed in October",
-    }
-
-
 def test_a_pool_with_nothing_awarded_has_zero_rounds_and_no_shares() -> None:
     """A priced season's $0 is a real zero, and a share of nothing is blank."""
-    rows = {r.pool: r for r in native_budget(SEASON, None) if r.kind == "pool"}
+    rows = {r.pool: r for r in native_budget(SEASON) if r.kind == "pool"}
     assert rows["bmitzvah_pool"].rounds == (Decimal(0), Decimal(0), Decimal(0))
     assert rows["bmitzvah_pool"].rounds_pct == (None, None, None)
 
@@ -592,7 +573,7 @@ def test_the_band_position_compares_the_as_offered_share_not_end_of_season() -> 
 def test_a_pools_budget_is_its_allocation_to_the_cent() -> None:
     """Regression guard. §9.7: the pool's budget was the sum of its rounds' allocations; it is now the pool's
     allocation, and the two are equal to the cent. fictional_rules(): 500,000 x 80% = 400,000.00."""
-    rows = native_budget(SEASON, None)
+    rows = native_budget(SEASON)
     by_pool = {row.pool: row for row in rows}
     assert by_pool["camp_pool"].budget == Decimal("400000.00")
 
