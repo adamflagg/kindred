@@ -96,9 +96,10 @@ async function open(assignments: unknown[]) {
   await waitFor(() => expect(names()).toEqual(['Pilar Birdsong', 'Quiana Voss']))
 }
 
-function pick(button: RegExp, option: string) {
+// The cabins load after the sessions, so their options can arrive after the campers do.
+async function pick(button: RegExp, option: string) {
   fireEvent.click(screen.getByRole('button', { name: button }))
-  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }))
+  fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name: option }))
 }
 
 const inBoth = [sleeps(pilar, s2a, g1), sleeps(pilar, s3a, g2), sleeps(quiana, s2a, g1)]
@@ -111,9 +112,9 @@ beforeEach(() => {
 describe('AllCampersView, a camper in two sessions', () => {
   it("is found under either session's cabin", async () => {
     await open(inBoth)
-    pick(/All Bunks/, 'G-1')
+    await pick(/All Bunks/, 'G-1')
     expect(names()).toEqual(['Pilar Birdsong', 'Quiana Voss'])
-    pick(/G-1/, 'G-2')
+    await pick(/G-1/, 'G-2')
     expect(names()).toEqual(['Pilar Birdsong'])
   })
 
@@ -121,16 +122,16 @@ describe('AllCampersView, a camper in two sessions', () => {
     await open(secondHasNone)
     expect(screen.getByText('1 assigned')).toBeInTheDocument()
     expect(screen.getByText('1 unassigned')).toBeInTheDocument()
-    pick(/All Bunks/, 'Unassigned')
+    await pick(/All Bunks/, 'Unassigned')
     expect(names()).toEqual(['Pilar Birdsong'])
   })
 
   it('is judged on the picked session alone', async () => {
     await open(secondHasNone)
-    pick(/All Bunks/, 'Unassigned')
-    pick(/All Summer/, 'Session 2a')
+    await pick(/All Bunks/, 'Unassigned')
+    await pick(/All Summer/, 'Session 2a')
     expect(names()).toEqual([])
-    pick(/Session 2a/, 'Session 3a')
+    await pick(/Session 2a/, 'Session 3a')
     expect(names()).toEqual(['Pilar Birdsong'])
   })
 
