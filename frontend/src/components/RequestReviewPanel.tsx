@@ -3,6 +3,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
 import { invalidateRequestQueries } from '../utils/queryKeys'
+import { liveRequestsFilter } from '../hooks/session/pendingRequests'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../kit/toast'
@@ -20,6 +21,7 @@ import {
   Star,
   Undo2,
 } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { pb } from '../lib/pocketbase'
 import { useUndoStack } from '../hooks/useUndoStack'
@@ -229,7 +231,12 @@ export default function RequestReviewPanel({
     },
     []
   )
+  // The Sessions page's "N review" number links here with ?status=pending. The list opens on Pending alone,
+  // whatever it was last filtered to, so it holds the requests the number counted.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const openOnPending = searchParams.get('status') === 'pending'
   const [filters, setFilters] = useState<FilterState>(() => {
+    if (openOnPending) return defaultFilters
     try {
       const stored = localStorage.getItem(storageKey)
       if (stored) {
@@ -266,6 +273,19 @@ export default function RequestReviewPanel({
       // Ignore quota errors
     }
   }, [storageKey, filters])
+
+  // Once opened, the filters are remembered as any others are, so the address lets go of the request.
+  useEffect(() => {
+    if (!openOnPending) return
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('status')
+        return next
+      },
+      { replace: true }
+    )
+  }, [openOnPending, setSearchParams])
 
   // Rehydrate filters/sort when sessionId changes (component stays mounted via Activity)
   const isInitialMount = useRef(true)
@@ -321,11 +341,7 @@ export default function RequestReviewPanel({
   const { data: requests = [], isLoading } = useQuery({
     queryKey: ['bunk-requests', sessionId, relatedSessionIds, year, queryKeyFilters],
     queryFn: async () => {
-      // Build filter for primary session and all related sessions
-      const allSessionIds = [sessionId, ...relatedSessionIds]
-      const sessionFilter = allSessionIds.map((id) => `session_id = ${id}`).join(' || ')
-      // Filter out absorbed requests (those that have been merged into another request)
-      let filterStr = `(${sessionFilter}) && year = ${year} && (merged_into = "" || merged_into = null)`
+      let filterStr = liveRequestsFilter([sessionId, ...relatedSessionIds], year)
 
       // Add status filter
       if (filters.statuses.length > 0) {
