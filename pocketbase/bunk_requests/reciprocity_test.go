@@ -74,6 +74,7 @@ func setupBunkRequestsCollection(t *testing.T, app core.App) {
 	col.Fields.Add(&core.NumberField{Name: "year", Required: true})
 	col.Fields.Add(&core.NumberField{Name: "session_id", Required: true})
 	col.Fields.Add(&core.BoolField{Name: "is_reciprocal"})
+	col.Fields.Add(&core.TextField{Name: "merged_into"}) // a relation to itself in production
 	if err := app.Save(col); err != nil {
 		t.Fatalf("setupBunkRequestsCollection: save: %v", err)
 	}
@@ -616,4 +617,59 @@ func TestHook_RequesterIDMutationRecomputesOldPair(t *testing.T) {
 	if gotBA.GetBool("is_reciprocal") {
 		t.Errorf("after requester_id mutation: B→A expected is_reciprocal=false (old pair orphaned), got true")
 	}
+}
+
+// A request staff merged into another is no longer asked for, though its row stays resolved so a split can bring it back.
+func TestHook_AMergedAwayRequestDoesNotMakeAPairMutual(t *testing.T) {
+	setup := func(t *testing.T) (app core.App, rowAB, rowBA *core.Record) {
+		t.Helper()
+		testApp, err := testapp.NewTestApp()
+		if err != nil {
+			t.Fatalf("NewTestApp: %v", err)
+		}
+		t.Cleanup(testApp.Cleanup)
+		setupBunkRequestsCollection(t, testApp)
+		registerHooksOnApp(testApp)
+		rowAB = makeRequest(t, testApp, 100, 200, "bunk_with", "resolved")
+		rowBA = makeRequest(t, testApp, 200, 100, "bunk_with", "resolved")
+		return testApp, rowAB, rowBA
+	}
+	setMergedInto := func(t *testing.T, app core.App, id, keptID string) {
+		t.Helper()
+		row := mustFindRecord(t, app, id)
+		row.Set("merged_into", keptID)
+		if err := app.Save(row); err != nil {
+			t.Fatalf("save merged_into: %v", err)
+		}
+	}
+	requireMutual := func(t *testing.T, app core.App, when string, want bool, rows ...*core.Record) {
+		t.Helper()
+		for _, row := range rows {
+			if got := mustFindRecord(t, app, row.Id).GetBool("is_reciprocal"); got != want {
+				t.Errorf("%s: %d→%d is_reciprocal = %v, want %v",
+					when, row.GetInt("requester_id"), row.GetInt("requestee_id"), got, want)
+			}
+		}
+	}
+
+	t.Run("merged away, then split back", func(t *testing.T) {
+		app, rowAB, rowBA := setup(t)
+		rowAC := makeRequest(t, app, 100, 300, "bunk_with", "resolved")
+		requireMutual(t, app, "before", true, rowAB, rowBA)
+
+		setMergedInto(t, app, rowAB.Id, rowAC.Id)
+		requireMutual(t, app, "merged away", false, rowAB, rowBA)
+
+		setMergedInto(t, app, rowAB.Id, "")
+		requireMutual(t, app, "split back", true, rowAB, rowBA)
+	})
+
+	t.Run("the camper still asks through another source", func(t *testing.T) {
+		app, rowAB, rowBA := setup(t)
+		second := makeRequest(t, app, 100, 200, "bunk_with", "resolved")
+
+		setMergedInto(t, app, rowAB.Id, second.Id)
+
+		requireMutual(t, app, "merged away", true, rowAB, second, rowBA)
+	})
 }

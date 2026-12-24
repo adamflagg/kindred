@@ -66,24 +66,6 @@ class TestSplitEndpointValidation:
         error_detail = str(response.json()["detail"]).lower()
         assert "at least" in error_detail or "empty" in error_detail
 
-    def test_split_requires_valid_request_type(self, client: TestClient) -> None:
-        """Test that new_type must be a valid RequestType."""
-        response = client.post(
-            "/api/requests/split",
-            json={
-                "request_id": "req_123",
-                "split_sources": [
-                    {
-                        "original_request_id": "absorbed_456",
-                        "new_type": "invalid_type",
-                        "new_target_id": None,
-                    }
-                ],
-            },
-        )
-
-        assert response.status_code == 422
-
 
 class TestSplitEndpointSuccess:
     """What a split leaves in the database.
@@ -122,6 +104,31 @@ class TestSplitEndpointSuccess:
         assert store.row(note) == {**before, "merged_into": ""}
         assert store.live() == [form, note]
         assert len(store.rows("bunk_requests")) == 3
+
+    def test_split_only_needs_to_know_which_requests(
+        self, store: FakeRequestStore, client: TestClient, merged: list[str]
+    ) -> None:
+        """The window no longer asks for a type: it was never used, the request comes back with its own."""
+        form, note, _ = merged
+
+        response = client.post(
+            "/api/requests/split", json={"request_id": form, "split_sources": [{"original_request_id": note}]}
+        )
+
+        assert response.status_code == 200, response.text
+        assert store.live() == [form, note]
+
+    def test_split_reads_every_request_merged_in(self, store: FakeRequestStore, client: TestClient) -> None:
+        """PocketBase answers 30 rows a page unless told otherwise."""
+        form = store.request("form", "bunk_request_form")
+        absorbed = [
+            store.request(f"note{n:02d}x", "bunking_notes", requestee_id=n, merged_into=form) for n in range(1, 32)
+        ]
+
+        response = split(client, form, *absorbed)
+
+        assert response.status_code == 200, response.text
+        assert store.live() == [form, *absorbed]
 
     def test_split_updates_source_fields(self, store: FakeRequestStore, client: TestClient, merged: list[str]) -> None:
         form, note, _ = merged

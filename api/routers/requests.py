@@ -38,6 +38,7 @@ from bunking.sync.bunk_request_processor.data.repositories.source_link_repositor
     SourceLinkRepository,
 )
 from bunking.sync.bunk_request_processor.processing.deduplicator import SOURCE_FIELD_PRIORITY
+from bunking.sync.bunk_request_processor.shared.constants import SourceField
 
 from ..constants.collections import ORIGINAL_BUNK_REQUESTS, PERSONS
 from ..dependencies import pb
@@ -163,6 +164,24 @@ def _merged_status(requests: list[BunkRequest], chosen: BunkRequest) -> str:
     return chosen.status.value
 
 
+def _solver_decides(requests: list[BunkRequest]) -> bool:
+    """Whether this is only staff keeping a camper from someone the camper's own family asked for.
+
+    The solver settles that pair itself (parent paramount), so both requests stay (owner, 2026-12-23).
+    """
+    separations = _staff_separations(requests)
+    others = [r for r in requests if r not in separations]
+    targets = {r.requested_cm_id or 0 for r in requests}
+    return (
+        bool(separations and others)
+        and len(targets) == 1
+        and min(targets) > 0
+        and all(
+            r.source_field == SourceField.BUNK_REQUEST_FORM and r.request_type == RequestType.BUNK_WITH for r in others
+        )
+    )
+
+
 def _refuse_unsafe_type(requests: list[BunkRequest], chosen: BunkRequest, final_type: str, source_field: str) -> None:
     """Refuse a merge whose result (``final_type`` from ``source_field``, about the chosen target) would weaken a
     staff separation, or that the solver has no rule for.
@@ -175,13 +194,17 @@ def _refuse_unsafe_type(requests: list[BunkRequest], chosen: BunkRequest, final_
         (r.requested_cm_id or 0) > 0 and r.requested_cm_id != chosen.requested_cm_id for r in separations
     )
     if separations and (about_someone_else or not is_hard_separation(source_field, final_type)):
-        raise HTTPException(
-            status_code=400,
-            detail=(
+        if _solver_decides(requests):
+            detail = (
+                "Nothing was changed. Staff want these two kept apart and the camper's family asked for them together, "
+                "so both requests are kept and the solver decides between them. If you don't want one of them, reject it."
+            )
+        else:
+            detail = (
                 "This merge would weaken a staff 'do not bunk with', so nothing was changed. "
-                "Leave that request on its own and decline the one you don't want."
-            ),
-        )
+                "Leave that request on its own and reject the one you don't want."
+            )
+        raise HTTPException(status_code=400, detail=detail)
     if final_type == chosen.request_type.value:
         return
     # A request about a camper holds no age, and an age preference names no camper: with the other type it would be
@@ -265,17 +288,6 @@ class SplitSourceConfig(BaseModel):
     # This is the absorbed bunk_request ID (soft-deleted request that was merged)
     # Previously named original_request_id when using source links
     original_request_id: PBRecordId  # Keep name for backwards compatibility with frontend
-    new_type: str
-    new_target_id: int | None = None
-
-    @field_validator("new_type")
-    @classmethod
-    def validate_new_type(cls, v: str) -> str:
-        """Validate that new_type is a valid RequestType."""
-        valid_types = [t.value for t in RequestType]
-        if v not in valid_types:
-            raise ValueError(f"invalid request type: {v}. Must be one of {valid_types}")
-        return v
 
 
 class SplitRequestsRequest(BaseModel):

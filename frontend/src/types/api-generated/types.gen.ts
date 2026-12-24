@@ -20925,14 +20925,6 @@ export type SplitSourceConfig = {
    * Original Request Id
    */
   original_request_id: string
-  /**
-   * New Type
-   */
-  new_type: string
-  /**
-   * New Target Id
-   */
-  new_target_id?: number | null
 }
 
 /**
