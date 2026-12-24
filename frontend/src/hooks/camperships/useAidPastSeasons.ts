@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidPastSeasons } from '../../services/camperships/aidApi'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -23,6 +22,5 @@ export function useAidPastSeasons(householdCmId: number) {
     queryFn: () => fetchAidPastSeasons(fetchWithAuth, year, householdCmId),
     enabled:
       year > 0 && householdCmId > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
-    retry: aidRetry,
   })
 }
