@@ -19,6 +19,7 @@ vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 vi.mock('../../hooks/useSyncCompletionToasts', () => ({
   useSyncCompletionToasts: () => ({
     _daily_sync_running: true,
+    _cancelable: true,
     family_camp_derived: idle,
     lodging_assignments: idle,
     staff_skills: idle,
