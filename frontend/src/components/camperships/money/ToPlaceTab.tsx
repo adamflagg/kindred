@@ -18,7 +18,7 @@ import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { BulkPlaceBar } from './BulkPlaceBar'
 import { BulkPlaceDialog } from './BulkPlaceDialog'
 import { bulkEligible, bulkPlan, MAX_BULK_LINES } from './bulkPlaceModel'
-import { GrantLinesGroup } from './GrantLinesGroup'
+import { GrantLinesGroup, type GrantWalk } from './GrantLinesGroup'
 import { LeftLines } from './LeftLines'
 import { toPlaceHref } from './moneyTabs'
 import { ReclassifiedLines } from './ReclassifiedLines'
@@ -29,6 +29,7 @@ import {
   allLines,
   grantCsvRows,
   grantLinesFor,
+  grantLinesMatching,
   leadWords,
   lineFamily,
   openLineWords,
@@ -45,6 +46,9 @@ interface WriteNote {
   readonly title?: string | undefined
   readonly year: number
 }
+
+/** A grant line's key in the page's one opened row, so it never reads as the camp line of the same id. */
+const GRANT_ROW = 'grant:'
 
 /** What the family chip says in its title, the old sentence (§6; answers 1a). */
 const oneFamilyTitle = (family: string) =>
@@ -86,10 +90,28 @@ function ToPlaceBody({
     [grants.data, householdCmId]
   )
   const sessions = useAidSessionNames(data.year)
-  const grantCsv = useMemo(() => grantCsvRows(grantLines, sessions), [grantLines, sessions])
   const every = useMemo(() => allLines(data), [data])
   // The one search box, held here so the grant lines answer it too (the mock's `matches`).
   const [query, setQuery] = useState('')
+  const grantCsv = useMemo(
+    () => grantCsvRows(grantLinesMatching(grantLines, sessions, query), sessions),
+    [grantLines, sessions, query]
+  )
+  // One opened row for both tables: ↑/↓ walk the camp lines, then the grant lines, as one list.
+  const [openRow, setOpenRow] = useState<string | null>(null)
+  const [grantRows, setGrantRows] = useState<readonly string[]>([])
+  const onGrantRows = useCallback(
+    (keys: readonly string[]) => setGrantRows(keys.map((key) => GRANT_ROW + key)),
+    []
+  )
+  const walk = useMemo(
+    (): GrantWalk => ({
+      highlighted: openRow?.startsWith(GRANT_ROW) ? openRow.slice(GRANT_ROW.length) : null,
+      onHighlight: (key) => setOpenRow(key === null ? null : GRANT_ROW + key),
+      onRowOrderChange: onGrantRows,
+    }),
+    [openRow, onGrantRows]
+  )
   // Bulk (§4.10; P-6): checks persist across a search (owner ruling 2026-10-02); they are line ids,
   // and a line the read no longer holds open (placed elsewhere) drops out of the plan.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
@@ -181,6 +203,9 @@ function ToPlaceBody({
         onMatchingChange={access.casework ? onMatchingChange : undefined}
         query={query}
         onQueryChange={setQuery}
+        highlighted={openRow}
+        onHighlight={setOpenRow}
+        arrowKeysAfter={grantRows}
         toolbarLead={
           <ToolbarLead title={openLineWords(data.open_count, data.open_total, grantAmounts)}>
             {lead.head}
@@ -234,6 +259,7 @@ function ToPlaceBody({
         householdCmId={householdCmId}
         canWork={access.casework}
         query={query}
+        walk={walk}
         onDone={onDone}
       />
       <LeftLines

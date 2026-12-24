@@ -619,6 +619,9 @@ class SinceRecords:
     grant_lines: tuple[GrantLineRow, ...] = ()
     links: tuple[LinkRow, ...] = ()
     removals: tuple[SyncRemoval, ...] = ()
+    # Each override and commitment touched since, as it stands today, by (collection, id): a log row keeps only the
+    # fields that changed (change_log.change_row), so the line, household and person it is about are read here.
+    today: Mapping[tuple[str, str], Mapping[str, Any]] = field(default_factory=dict)
 
 
 # sync_runs keeps 90 days (pocketbase/sync/sync_runs.go SyncRunRetentionDays); a day's margin, so a posting near
@@ -647,6 +650,7 @@ _PERSON_FIELDS: Final = frozenset({"gender_identity", "pronouns"})  # camper equ
 _NOT_PRICING: Final = frozenset({"accept", "unaccept"})  # Accepted is recorded, never priced (pricing.py)
 # A correction row written before the owner removed the Include override: no reader reads it, so it refuses nothing.
 _LEGACY_INCLUDE_OVERRIDE: Final = "include_override"
+_NOT_MOVING: Final = frozenset({"note", "source"})  # an override's words and who entered it: they move no grant
 _TEXT: Final[Mapping[ChangedCode, str]] = {
     "rules": "the pricing rules changed",
     "rules_history": "the dashboard can't replay the pricing rules' history to that day",
@@ -722,20 +726,25 @@ def _names_grant(
     households: Collection[int],
     people: Collection[int],
     keys: Collection[str],
+    today: Mapping[str, Any] | None,
 ) -> bool:
     """Whether a logged staff write moved a grant in this family: a placement or split of an outside grant line
-    (never a camp-aid line's: camp aid doesn't price), a commitment, a household link. A grantor's own row prices
-    nothing (who-pays PR 4: its terms do, read by changed_at), so its log rows are not read."""
+    (never a camp-aid line's: camp aid doesn't price), a commitment, a household link. `today` is the logged record
+    as it stands now: the row itself names only what changed, so a withdrawn commitment's names no family. A
+    grantor's own row prices nothing (who-pays PR 4: its terms do, read by changed_at), so its log rows are not
+    read."""
     before, after = log.before, log.after
 
     def named(field: str) -> set[int]:
-        return _named(before, field) | _named(after, field)
+        return _named(before, field) | _named(after, field) | _named(today, field)
 
     if log.entity == "aid_attribution_overrides":
+        if before and after and {*before, *after} <= _NOT_MOVING:
+            return False
         txns = named("transaction_cm_id")
         moved = named("attributed_person_cm_id") | named("person_cm_id")
         was, now = ((record or {}).get("source_key_override") or "" for record in (before, after))
-        if txns <= set(camp) and was == now:
+        if txns and txns <= set(camp) and was == now:
             return False  # placing camp aid, not reclassifying it: camp aid never prices (D81/D146)
         return bool(txns & set(lines) or moved & set(people))
     if log.entity == "aid_grants":
@@ -832,7 +841,17 @@ def _grant_moments(
     moments.extend(
         log.created
         for log in since.records.log
-        if log.created > cut and _names_grant(log, camp, lines, commitments, households, people, keys)
+        if log.created > cut
+        and _names_grant(
+            log,
+            camp,
+            lines,
+            commitments,
+            households,
+            people,
+            keys,
+            since.records.today.get((log.entity, log.entity_id)),
+        )
     )
     moments.extend(  # a link created, re-keyed or excluded since: the family itself moved
         link.at

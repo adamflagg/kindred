@@ -1571,6 +1571,128 @@ describe('Money › To place › the outside-grant group (M5)', () => {
     expect(body.filter((l) => /,Camp aid: [^,]*$/.test(l))).toHaveLength(5)
   })
 
+  // The grant rows of the last file, by their line id.
+  const grantIdsInFile = () => {
+    const [content] = downloadSpy.mock.calls.at(-1) as [string, string]
+    return content
+      .split('\n')
+      .filter((l) => l.endsWith(',Outside grant posted to the family'))
+      .map((l) => l.split(',').at(-3))
+  }
+
+  it('the CSV holds only the grant lines the search shows', async () => {
+    grantsRead = WITH_LINES
+    renderTab()
+    await screen.findByText('2 lines · $2,300.50')
+    await userEvent.type(screen.getByRole('searchbox'), 'Chen')
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(grantIdsInFile()).toEqual(['4000008'])
+  })
+
+  it.each([
+    ['casework staff', REGISTRAR],
+    ['view-only staff', ['financial_aid.view']],
+  ])('and does for %s with the group folded, its heading recounted too', async (_, permissions) => {
+    granted = permissions
+    grantsRead = WITH_LINES
+    renderTab()
+    await userEvent.click(await screen.findByText('Outside grant posted to the family'))
+    expect(screen.queryByText(GARCIA_GRANT)).toBeNull()
+    await userEvent.type(screen.getByRole('searchbox'), '4000008')
+    expect(screen.getByText('1 line · $800.50')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(grantIdsInFile()).toEqual(['4000008'])
+  })
+
+  it('says no camp-aid line matches when the search leaves only a grant line', async () => {
+    grantsRead = WITH_LINES
+    renderTab()
+    await screen.findByText('2 lines · $2,300.50')
+    await userEvent.type(screen.getByRole('searchbox'), '4000008')
+    expect(screen.getByText('No camp-aid line matches the search.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Nothing to place: every camp-aid line/)).toBeNull()
+  })
+
+  describe('the arrows walk one list, camp aid then outside grants', () => {
+    const opened = () =>
+      [...document.querySelectorAll('tr[data-highlighted]')].map((tr) =>
+        tr.getAttribute('data-row-key')
+      )
+    const press = async (key: string, times = 1) => {
+      for (let i = 0; i < times; i++) await userEvent.keyboard(`{${key}}`)
+    }
+    const campOrder = () =>
+      [...document.querySelectorAll('tr[data-row-key]')]
+        .map((tr) => tr.getAttribute('data-row-key') ?? '')
+        .filter((key) => key.startsWith('300'))
+
+    beforeEach(() => {
+      grantsRead = WITH_LINES
+    })
+
+    it('goes down every camp line, on to the grant lines and back, one row open at a time', async () => {
+      renderTab()
+      await screen.findByText('2 lines · $2,300.50')
+      const camp = campOrder().slice(0, 5)
+      const walked: Array<Array<string | null>> = []
+      for (let i = 0; i < 8; i++) {
+        await press('ArrowDown')
+        walked.push(opened())
+      }
+      // Five camp lines, the two grant lines, and the end holds.
+      expect(walked).toEqual([...camp.map((key) => [key]), ['4000002'], ['4000008'], ['4000008']])
+      await press('ArrowUp', 2)
+      expect(opened()).toEqual([camp[4]])
+    })
+
+    it('Esc closes the open row in either table', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText(CHEN_LINE))
+      expect(opened()).toEqual(['3000003'])
+      await press('Escape')
+      expect(opened()).toEqual([])
+      await userEvent.click(screen.getByText(GARCIA_GRANT))
+      expect(opened()).toEqual(['4000002'])
+      await press('Escape')
+      expect(opened()).toEqual([])
+    })
+
+    it('opening a line in one table closes the other’s', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText(CHEN_LINE))
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      expect(opened()).toEqual(['4000002'])
+      await userEvent.click(screen.getByText(CHEN_LINE))
+      expect(opened()).toEqual(['3000003'])
+    })
+
+    it('skips a folded grant group, and folding it closes its open line', async () => {
+      renderTab()
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      const heading = screen.getByText('Outside grant posted to the family')
+      await userEvent.click(heading)
+      await userEvent.click(heading)
+      expect(screen.getByText(GARCIA_GRANT)).toBeInTheDocument()
+      expect(opened()).toEqual([])
+      await userEvent.click(heading)
+      await press('ArrowDown', 7)
+      expect(opened()).toEqual([campOrder()[4]])
+    })
+
+    it('walks only the lines the search leaves', async () => {
+      renderTab()
+      await screen.findByText('2 lines · $2,300.50')
+      await userEvent.type(screen.getByRole('searchbox'), 'Chen')
+      ;(document.activeElement as HTMLElement).blur()
+      await press('ArrowDown')
+      expect(opened()).toEqual(['3000003'])
+      await press('ArrowDown')
+      expect(opened()).toEqual(['4000008'])
+      await press('ArrowDown')
+      expect(opened()).toEqual(['4000008'])
+    })
+  })
+
   it('a group-less read (no grant lines) still downloads only the camp-aid lines', async () => {
     renderTab()
     await screen.findByText('5 lines open')

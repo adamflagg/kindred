@@ -194,7 +194,8 @@ export interface TableGroupSection<Row> {
 /**
  * Stability: `columns`, `groupings`, `rowKey` and `searchExtra` feed memos and effects, so pass
  * module-level constants or memoised values, never fresh literals each render. Only one table per
- * page may set `arrowKeys` (it adds a `window` ↑/↓ listener).
+ * page may set `arrowKeys` (it adds a `window` ↑/↓ listener); a page whose two tables read as one
+ * list walks both from the first (`arrowKeysAfter`).
  */
 export interface DataTableProps<Row> {
   readonly rows: readonly Row[]
@@ -227,6 +228,14 @@ export interface DataTableProps<Row> {
    */
   readonly renderDetail?: ((row: Row, nav: TableRowNav) => ReactNode) | undefined
   readonly arrowKeys?: boolean | undefined
+  /**
+   * Row keys of a second table under this one: ↑/↓ go on into them past this table's last row, as one
+   * list. Hold the one highlight on the page and pass it to both tables (`highlighted`, `onHighlight`);
+   * the second reports its rows through `onRowOrderChange` and sets no `arrowKeys`. Memoised or state.
+   */
+  readonly arrowKeysAfter?: readonly string[] | undefined
+  /** The keys of the rows on screen, in screen order, fired when they change and as [] when the table goes. Stable. */
+  readonly onRowOrderChange?: ((keys: readonly string[]) => void) | undefined
   /** Controls the page puts at the head of the toolbar line (the Requests filters). */
   readonly toolbarLead?: ReactNode
   /**
@@ -449,6 +458,8 @@ export function DataTable<Row>({
   renderBelowHighlighted,
   renderDetail,
   arrowKeys = false,
+  arrowKeysAfter,
+  onRowOrderChange,
   toolbarLead,
   toolbarAfterGrouping,
   toolbarActions,
@@ -609,6 +620,12 @@ export function DataTable<Row>({
     [groups, isFolded]
   )
   const order = useMemo(() => unfolded.map(rowKey), [unfolded, rowKey])
+  // Joined, so only a change of the rows themselves fires it, never a new array of the same ones.
+  const orderKeys = order.join('\u0000')
+  useEffect(() => {
+    onRowOrderChange?.(orderKeys === '' ? [] : orderKeys.split('\u0000'))
+    return () => onRowOrderChange?.([])
+  }, [orderKeys, onRowOrderChange])
   // Without the kept rows: a group's count and the CSV are of matching rows only.
   const isKept = (key: string) => key === kept || keptKeys.has(key)
   const counted = (list: readonly Row[]) => list.filter((row) => !isKept(rowKey(row)))
@@ -700,13 +717,14 @@ export function DataTable<Row>({
         if (highlighted !== null) setHighlight(null)
         return
       }
-      if (order.length === 0) return
+      const walk = arrowKeysAfter === undefined ? order : [...order, ...arrowKeysAfter]
+      if (walk.length === 0) return
       event.preventDefault()
-      setHighlight(stepHighlight(order, highlighted, event.key === 'ArrowDown' ? 1 : -1))
+      setHighlight(stepHighlight(walk, highlighted, event.key === 'ArrowDown' ? 1 : -1))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [arrowKeys, order, highlighted, setHighlight])
+  }, [arrowKeys, arrowKeysAfter, order, highlighted, setHighlight])
 
   // The screen box: its height is what the screen leaves under its own top, measured on mount, on
   // resize and when anything above it changes height; the held header and totals' heights become
