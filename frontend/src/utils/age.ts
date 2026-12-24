@@ -19,6 +19,9 @@
  */
 export const ADULT_AGE = 21
 
+/** What stands in for the age of a camper CampMinder has no birthdate for. Never age 0. */
+export const NO_BIRTHDATE = 'No birthdate'
+
 /**
  * Format age from CampMinder format to display format
  * @param age - Age in CampMinder format (e.g., 11.06 for 11 years 6 months)
