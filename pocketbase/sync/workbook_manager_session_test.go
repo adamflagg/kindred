@@ -11,11 +11,9 @@ import (
 
 // The workbook registry's SESSION dimension. kindred#2433.
 //
-// Every other test in workbook_manager_test.go skips, because a bare test app
-// carries no sheets_workbooks collection -- which is why the collapse this file
-// pins was reachable in the first place. The fixture below mirrors migration
-// 1500000165, unique index included, so a save that the database would reject
-// fails here rather than in production.
+// The fixture below mirrors migration 1500000165, unique index included, so a
+// save that the database would reject fails here rather than in production.
+// workbook_manager_test.go uses it too.
 
 // newWorkbookTestApp returns an app carrying sheets_workbooks as
 // 1500000165 leaves it.

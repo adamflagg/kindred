@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/camp/kindred/pocketbase/internal/testapp"
+	"github.com/camp/kindred/pocketbase/google"
 )
 
 func TestWorkbookManager_GetOrCreateGlobalsWorkbook_NewWorkbook(t *testing.T) {
@@ -14,11 +14,7 @@ func TestWorkbookManager_GetOrCreateGlobalsWorkbook_NewWorkbook(t *testing.T) {
 	// This tests the database interaction and workbook creation flow
 
 	// Create test app
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
+	app := newWorkbookTestApp(t)
 
 	// Create mock writer that tracks calls
 	mockWriter := &MockSheetsWriter{}
@@ -40,11 +36,7 @@ func TestWorkbookManager_GetOrCreateYearWorkbook_NewWorkbook(t *testing.T) {
 	t.Parallel()
 	// Test that GetOrCreateYearWorkbook creates a new workbook when none exists
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
+	app := newWorkbookTestApp(t)
 
 	mockWriter := &MockSheetsWriter{}
 	manager := NewWorkbookManager(app, mockWriter)
@@ -62,19 +54,8 @@ func TestWorkbookManager_GetOrCreateYearWorkbook_NewWorkbook(t *testing.T) {
 func TestWorkbookManager_SaveWorkbookRecord(t *testing.T) {
 	t.Parallel()
 	// Test saving a workbook record to the database
-	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
+	app := newWorkbookTestApp(t)
 
 	mockWriter := &MockSheetsWriter{}
 	manager := NewWorkbookManager(app, mockWriter)
@@ -116,25 +97,14 @@ func TestWorkbookManager_SaveWorkbookRecord(t *testing.T) {
 func TestWorkbookManager_SaveWorkbookRecord_YearWorkbook(t *testing.T) {
 	t.Parallel()
 	// Test saving a year-specific workbook record
-	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
+	app := newWorkbookTestApp(t)
 
 	mockWriter := &MockSheetsWriter{}
 	manager := NewWorkbookManager(app, mockWriter)
 
 	ctx := context.Background()
-	_, err = manager.SaveWorkbookRecord(ctx, &WorkbookRecord{
+	_, err := manager.SaveWorkbookRecord(ctx, &WorkbookRecord{
 		SpreadsheetID: "year-2025-id",
 		WorkbookType:  "year",
 		Year:          2025,
@@ -165,19 +135,8 @@ func TestWorkbookManager_SaveWorkbookRecord_YearWorkbook(t *testing.T) {
 func TestWorkbookManager_UpdateWorkbookStats(t *testing.T) {
 	t.Parallel()
 	// Test updating stats for an existing workbook
-	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
+	app := newWorkbookTestApp(t)
 
 	mockWriter := &MockSheetsWriter{}
 	manager := NewWorkbookManager(app, mockWriter)
@@ -221,19 +180,8 @@ func TestWorkbookManager_UpdateWorkbookStats(t *testing.T) {
 func TestWorkbookManager_ListAllWorkbooks(t *testing.T) {
 	t.Parallel()
 	// Test listing all workbooks
-	// This is an integration test that requires the sheets_workbooks collection
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
+	app := newWorkbookTestApp(t)
 
 	mockWriter := &MockSheetsWriter{}
 	manager := NewWorkbookManager(app, mockWriter)
@@ -241,7 +189,7 @@ func TestWorkbookManager_ListAllWorkbooks(t *testing.T) {
 	ctx := context.Background()
 
 	// Save multiple workbooks
-	_, err = manager.SaveWorkbookRecord(ctx, &WorkbookRecord{
+	_, err := manager.SaveWorkbookRecord(ctx, &WorkbookRecord{
 		SpreadsheetID: "globals-id",
 		WorkbookType:  "globals",
 		Year:          0,
@@ -388,17 +336,7 @@ func TestGetOrCreateGlobalsWorkbook_RecoverFromDrive(t *testing.T) {
 	// Test that when DB is empty but Drive has the workbook,
 	// we recover by linking the existing Drive workbook to the DB
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
+	app := newWorkbookTestApp(t)
 
 	mockWriter := NewMockSheetsWriter()
 	mockSearcher := &MockDriveSearcher{
@@ -455,40 +393,16 @@ func TestGetOrCreateGlobalsWorkbook_DriveSearchFails_ContinuesToCreate(t *testin
 	// Test that when Drive search fails, we log a warning and continue to create new
 	// This ensures resilience - Drive API failures don't block the sync
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
-
-	mockWriter := NewMockSheetsWriter()
 	mockSearcher := &MockDriveSearcher{
 		Err: context.DeadlineExceeded, // Simulate API timeout
 	}
+	manager := NewWorkbookManagerWithSearcher(newWorkbookTestApp(t), NewMockSheetsWriter(), mockSearcher)
 
-	manager := NewWorkbookManagerWithSearcher(app, mockWriter, mockSearcher)
-
-	ctx := context.Background()
-
-	// This should NOT fail - it should log warning and try to create
-	// But since we don't have real Google credentials, it will fail at creation
-	// The important thing is that the Drive error doesn't propagate
-	_, err = manager.GetOrCreateGlobalsWorkbook(ctx)
+	assertGlobalsWorkbookCreated(t, manager)
 
 	// Should have called Drive search
 	if mockSearcher.Calls != 1 {
 		t.Errorf("DriveSearcher.Calls = %d, want 1", mockSearcher.Calls)
-	}
-
-	// Error should be from CreateSpreadsheet (no credentials), not from Drive search
-	if errors.Is(err, context.DeadlineExceeded) {
-		t.Error("Drive search error should not propagate - should continue to create")
 	}
 }
 
@@ -496,33 +410,61 @@ func TestGetOrCreateGlobalsWorkbook_DriveSearcherNil_SkipsSearch(t *testing.T) {
 	t.Parallel()
 	// Test backward compatibility - when driveSearcher is nil, skip Drive search entirely
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
-
-	mockWriter := NewMockSheetsWriter()
-
 	// Use original constructor which doesn't set driveSearcher
-	manager := NewWorkbookManager(app, mockWriter)
+	manager := NewWorkbookManager(newWorkbookTestApp(t), NewMockSheetsWriter())
+
+	assertGlobalsWorkbookCreated(t, manager)
+}
+
+func TestGetOrCreateYearWorkbook_CreateRefused(t *testing.T) {
+	t.Parallel()
+	// Google refusing the create reaches the caller and stores no row
+
+	manager := NewWorkbookManager(newWorkbookTestApp(t), NewMockSheetsWriter())
+	refused := errors.New("refused")
+	manager.createSpreadsheet = func(context.Context, string) (string, error) { return "", refused }
 
 	ctx := context.Background()
+	if _, err := manager.GetOrCreateYearWorkbook(ctx, 2025); !errors.Is(err, refused) {
+		t.Errorf("GetOrCreateYearWorkbook error = %v, want %v", err, refused)
+	}
+	saved, err := manager.GetWorkbookByType(ctx, "year", 2025)
+	if err != nil {
+		t.Fatalf("GetWorkbookByType failed: %v", err)
+	}
+	if saved != nil {
+		t.Errorf("stored %+v after a refused create, want no row", saved)
+	}
+}
 
-	// This should proceed without Drive search
-	// It will fail at CreateSpreadsheet (no credentials), but that's expected
-	_, err = manager.GetOrCreateGlobalsWorkbook(ctx)
+// assertGlobalsWorkbookCreated runs GetOrCreateGlobalsWorkbook against a fake
+// Google create and checks that one spreadsheet was made and stored.
+func assertGlobalsWorkbookCreated(t *testing.T, manager *WorkbookManager) {
+	t.Helper()
+	var titles []string
+	manager.createSpreadsheet = func(_ context.Context, title string) (string, error) {
+		titles = append(titles, title)
+		return "new-spreadsheet-id", nil
+	}
 
-	// Should fail at CreateSpreadsheet, not at Drive search
-	// (Can't fully test without mocking CreateSpreadsheet, but this validates no panic)
-	if err == nil {
-		t.Log("Unexpected success - might have Google credentials configured")
+	ctx := context.Background()
+	id, err := manager.GetOrCreateGlobalsWorkbook(ctx)
+	if err != nil {
+		t.Fatalf("GetOrCreateGlobalsWorkbook failed: %v", err)
+	}
+	if id != "new-spreadsheet-id" {
+		t.Errorf("GetOrCreateGlobalsWorkbook() = %q, want %q", id, "new-spreadsheet-id")
+	}
+	want := google.FormatWorkbookTitle(workbookTypeGlobals, 0)
+	if len(titles) != 1 || titles[0] != want {
+		t.Errorf("created titles = %v, want [%s]", titles, want)
+	}
+	saved, err := manager.GetWorkbookByType(ctx, workbookTypeGlobals, 0)
+	if err != nil {
+		t.Fatalf("GetWorkbookByType after create failed: %v", err)
+	}
+	if saved == nil || saved.SpreadsheetID != "new-spreadsheet-id" {
+		t.Errorf("saved workbook = %+v, want new-spreadsheet-id", saved)
 	}
 }
 
@@ -530,17 +472,7 @@ func TestGetOrCreateYearWorkbook_RecoverFromDrive(t *testing.T) {
 	t.Parallel()
 	// Same pattern for year workbook recovery
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
+	app := newWorkbookTestApp(t)
 
 	mockWriter := NewMockSheetsWriter()
 	mockSearcher := &MockDriveSearcher{
@@ -587,39 +519,16 @@ func TestGetOrCreateGlobalsWorkbook_NotInDrive_CreatesNew(t *testing.T) {
 	t.Parallel()
 	// Test that when neither DB nor Drive has the workbook, we create new
 
-	app, err := testapp.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to create test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	// Check if collection exists (skip if not - this is an integration test)
-	_, err = app.FindCollectionByNameOrId("sheets_workbooks")
-	if err != nil {
-		t.Skip("Skipping: sheets_workbooks collection not available (integration test)")
-	}
-
-	mockWriter := NewMockSheetsWriter()
 	mockSearcher := &MockDriveSearcher{
 		FoundID: "", // Not found in Drive
 	}
+	manager := NewWorkbookManagerWithSearcher(newWorkbookTestApp(t), NewMockSheetsWriter(), mockSearcher)
 
-	manager := NewWorkbookManagerWithSearcher(app, mockWriter, mockSearcher)
-
-	ctx := context.Background()
-
-	// This will search Drive, find nothing, then try to create
-	// Creation will fail without credentials, but Drive search should happen
-	_, err = manager.GetOrCreateGlobalsWorkbook(ctx)
+	assertGlobalsWorkbookCreated(t, manager)
 
 	// Should have called Drive search
 	if mockSearcher.Calls != 1 {
 		t.Errorf("DriveSearcher.Calls = %d, want 1", mockSearcher.Calls)
-	}
-
-	// Error should be from CreateSpreadsheet (expected without credentials)
-	if err == nil {
-		t.Log("Unexpected success - might have Google credentials configured")
 	}
 }
 
