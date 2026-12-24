@@ -26,7 +26,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_FIELD } from '../../kit/tokens'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -188,7 +188,7 @@ export function PipelineBatchList({
               Status
             </ToolbarText>
             <NativeSelect
-              look="batchFilter"
+              look="field"
               id="filter-status"
               value={filters.final_status ?? ''}
               onChange={(e) => updateFilter('final_status', e.target.value || undefined)}
@@ -206,7 +206,7 @@ export function PipelineBatchList({
               Source
             </ToolbarText>
             <NativeSelect
-              look="batchFilter"
+              look="field"
               id="filter-source"
               value={filters.source_field ?? ''}
               onChange={(e) => updateFilter('source_field', e.target.value || undefined)}
@@ -228,7 +228,7 @@ export function PipelineBatchList({
               Method
             </ToolbarText>
             <NativeSelect
-              look="batchFilter"
+              look="field"
               id="filter-method"
               value={filters.resolution_method ?? ''}
               onChange={(e) => updateFilter('resolution_method', e.target.value || undefined)}
@@ -257,7 +257,7 @@ export function PipelineBatchList({
               Phase 3
             </ToolbarText>
             <NativeSelect
-              look="batchFilter"
+              look="field"
               id="filter-phase3"
               value={filters.phase3_triggered === undefined ? '' : String(filters.phase3_triggered)}
               onChange={(e) => {
@@ -290,7 +290,7 @@ export function PipelineBatchList({
                   e.target.value === '' ? undefined : Number(e.target.value)
                 )
               }
-              className={`${KIT_FIELD_LOOKS.batchNumber} w-16`}
+              className={`${KIT_FIELD} w-16`}
             />
             <span className="text-muted-foreground text-xs">-</span>
             <input
@@ -307,7 +307,7 @@ export function PipelineBatchList({
                   e.target.value === '' ? undefined : Number(e.target.value)
                 )
               }
-              className={`${KIT_FIELD_LOOKS.batchNumber} w-16`}
+              className={`${KIT_FIELD} w-16`}
             />
           </div>
 

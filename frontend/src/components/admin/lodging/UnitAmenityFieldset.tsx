@@ -120,7 +120,7 @@ export function UnitAmenityFieldset({
         {/* These are the STORED values. The API's `unknown` token is not one
             of them — writing it back would fail the select's validation. */}
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={value.bathroom}
           onChange={(e) => {
@@ -208,7 +208,7 @@ export function UnitAmenityFieldset({
                 board reserves for its refusal signal. */}
             <li className="inline-flex items-center gap-1.5">
               <NativeSelect
-                look="lodgingFieldSnugDim"
+                look="field"
                 aria-label="Add a room that shares this bathroom"
                 value={selectedPeer}
                 disabled={nothingLeftToAdd}
@@ -293,7 +293,7 @@ export function UnitAmenityFieldset({
             Wording is the staff question, not the column name: a staffer
             deciding this is asking whether two families can go in the room. */}
         <NativeSelect
-          look="lodgingField"
+          look="field"
           className="w-full"
           value={shareability}
           onChange={(e) => {

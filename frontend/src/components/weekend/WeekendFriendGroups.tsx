@@ -100,7 +100,7 @@ import {
   withoutHousehold,
 } from './friendGroups'
 import { Card } from '../../kit/CardSurface'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_FIELD } from '../../kit/tokens'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /**
@@ -357,7 +357,7 @@ function FriendGroupCard({
               setDraftName(event.target.value)
             }}
             placeholder="Group name"
-            className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+            className={`${KIT_FIELD} w-44`}
           />
           <fieldset className="flex items-center gap-1.5">
             {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note groups

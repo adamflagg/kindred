@@ -11,8 +11,7 @@ import { useStaffCorrectionCount } from '../../hooks/useStaffCorrectionCount'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../../kit/tokens'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface ProcessRequestOptionsState {
@@ -156,11 +155,11 @@ export default function ProcessRequestOptions({
         <div className="space-y-4">
           {/* Session Selector */}
           <div>
-            <label htmlFor="session-select" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-1.5`}>
+            <label htmlFor="session-select" className={`${KIT_FIELD_LABEL} mb-1.5`}>
               Session
             </label>
             <NativeSelect
-              look="processSession"
+              look="field"
               className="w-full"
               id="session-select"
               value={session}
@@ -179,7 +178,7 @@ export default function ProcessRequestOptions({
               caption applies to a whole group of checkboxes rather than one
               associable control. */}
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className={`${KIT_CAPTION_LOOKS.stackPlain} mb-1.5`}>Source Fields</legend>
+            <legend className={`${KIT_FIELD_LABEL} mb-1.5`}>Source Fields</legend>
             <p className="text-muted-foreground mb-2 text-xs">
               Filter by field type (empty = all fields)
             </p>
@@ -201,7 +200,7 @@ export default function ProcessRequestOptions({
 
           {/* Limit Input */}
           <div>
-            <label htmlFor="limit-input" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-1.5`}>
+            <label htmlFor="limit-input" className={`${KIT_FIELD_LABEL} mb-1.5`}>
               Limit (optional)
             </label>
             <input
@@ -212,7 +211,7 @@ export default function ProcessRequestOptions({
               placeholder="No limit"
               min="1"
               disabled={isProcessing}
-              className={`${KIT_FIELD_LOOKS.process} w-full`}
+              className={`${KIT_FIELD} w-full`}
             />
             <p className="text-muted-foreground mt-1.5 text-xs">
               Limit the number of requests to process (for testing)
@@ -289,7 +288,7 @@ export default function ProcessRequestOptions({
               the caption applies to the pair of mutually exclusive
               checkboxes below rather than one associable control. */}
           <fieldset className="m-0 min-w-0 space-y-3 border-0 p-0">
-            <legend className={KIT_CAPTION_LOOKS.stackPlain}>Logging Level</legend>
+            <legend className={KIT_FIELD_LABEL}>Logging Level</legend>
             <div className="flex gap-6">
               <label className="group flex cursor-pointer items-center gap-2">
                 <Checkbox

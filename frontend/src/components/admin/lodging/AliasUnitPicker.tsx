@@ -22,6 +22,7 @@ import type { LodgingUnitRecord } from '../../../types/lodging'
 import { eligibleAliasMembers } from './aliasMembers'
 import { Chip } from '../../../kit/Chip'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_FRAME } from '../../../kit/tokens'
 import { TEXT_LOOK } from '../../../kit/textLooks'
 
 export interface AliasUnitPickerProps {
@@ -119,12 +120,8 @@ export function AliasUnitPicker({
   return (
     <div ref={rootRef} className="flex flex-col gap-1.5">
       <div className="relative">
-        <div
-          className={`border-border bg-background flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border py-1 pr-2 pl-8 ${
-            open ? 'ring-primary/50 ring-2' : ''
-          }`}
-        >
-          <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
+        <div className={`${KIT_FIELD_FRAME} ${open ? 'ring-primary/20 ring-2' : ''}`}>
+          <Search className="text-muted-foreground absolute top-[7px] left-2.5 h-4 w-4" />
           {selected.map((id) => {
             const unit = byId.get(id)
             const name = unit ? label(unit) : id
@@ -161,7 +158,7 @@ export function AliasUnitPicker({
                 : 'Search units, buildings or areas…'
             }
             autoComplete="off"
-            className={`${KIT_FIELD_LOOKS.bare} min-w-40 flex-1`}
+            className={`${KIT_FIELD_LOOKS.bare} -my-0.5 min-w-40 flex-1`}
             onFocus={() => {
               setOpen(true)
             }}

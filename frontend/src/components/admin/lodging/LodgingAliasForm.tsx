@@ -21,7 +21,8 @@ import type { LodgingAliasRecord, LodgingUnitRecord } from '../../../types/lodgi
 import { AliasUnitPicker } from './AliasUnitPicker'
 import { findAliasConflicts, formatAliasYears } from './aliasRules'
 import { FIELD, LABEL } from './lodgingStyles'
-import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD } from '../../../kit/tokens'
 
 export interface LodgingAliasFormProps {
   units: LodgingUnitRecord[]
@@ -126,7 +127,7 @@ export function LodgingAliasForm({
       <label className="text-sm">
         <span className={LABEL}>Cabin string</span>
         <input
-          className={`${KIT_FIELD_LOOKS.lodgingMono} w-full ${blocked ? KIT_FIELD_MARKS.blocked : ''}`}
+          className={`${KIT_FIELD} w-full ${blocked ? KIT_FIELD_MARKS.blocked : ''}`}
           aria-invalid={blocked}
           value={aliasString}
           placeholder="Exactly as CampMinder sends it"

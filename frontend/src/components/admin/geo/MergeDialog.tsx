@@ -16,7 +16,7 @@ import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useMergeCanonical } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { CanonicalEntry } from '../../../services/geoService'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../../../kit/tokens'
 
 interface MergeDialogProps {
   open: boolean
@@ -86,7 +86,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
 
         {/* Search input */}
         <div className="relative">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <Search className={KIT_FIELD_GLYPH} />
           <input
             type="text"
             value={searchQuery}
@@ -95,7 +95,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
               setSelectedEntry(null)
             }}
             placeholder="Search canonicals..."
-            className={`${KIT_FIELD_LOOKS.geoDialogSearch} w-full`}
+            className={`${KIT_FIELD_SEARCH} w-full`}
             // Deliberate: this dialog's entire purpose is searching for a merge target, so
             // taking focus on open lets the user start typing immediately.
           />

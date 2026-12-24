@@ -14,15 +14,10 @@
  * `text-xs` is the floor — nothing smaller.
  */
 
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../../../kit/tokens'
 
-/**
- * One text, number or select control. `FIELD_INLINE` carries no width, so a
- * caller can size it (`${FIELD_INLINE} w-20`) without fighting `w-full`.
- */
-export const FIELD_INLINE = KIT_FIELD_LOOKS.lodging
-export const FIELD = `${FIELD_INLINE} w-full`
+/** One text or number control across its cell. One with its own width takes `KIT_FIELD` itself. */
+export const FIELD = `${KIT_FIELD} w-full`
 
 /** The caption above a control. */
-export const LABEL = `${KIT_CAPTION_LOOKS.lodging} mb-1`
+export const LABEL = `${KIT_FIELD_LABEL} mb-1`

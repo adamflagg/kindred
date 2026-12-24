@@ -27,7 +27,7 @@ import { UserDrawer } from './UserDrawer'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_AREA } from '../../../kit/tokens'
 
 const GRID = 'grid grid-cols-[200px_minmax(0,1fr)_260px] gap-3.5'
 const LOOK = TABLE_LOOK.permissionsGrid
@@ -204,7 +204,7 @@ function PermissionsBody({
                             rows={3}
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
-                            className={`${KIT_FIELD_LOOKS.permissionNote} w-full`}
+                            className={`${KIT_FIELD_AREA} w-full`}
                           />
                           <div className="flex items-center gap-2">
                             <button

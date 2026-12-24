@@ -12,7 +12,7 @@ import { LoadingBlock, Spinner, StateLine } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD_LABEL } from '../kit/tokens'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface SourceLinkData {
@@ -399,12 +399,12 @@ function SplitRequestForm({
                         <div className="mt-3">
                           <label
                             htmlFor={`type-${link.original_request_id}`}
-                            className={`${KIT_CAPTION_LOOKS.stackXs} mb-1`}
+                            className={`${KIT_FIELD_LABEL} mb-1`}
                           >
                             New Request Type:
                           </label>
                           <NativeSelect
-                            look="requestTypeSm"
+                            look="field"
                             id={`type-${link.original_request_id}`}
                             aria-label="New request type"
                             value={sourceTypes[link.original_request_id] ?? request.request_type}

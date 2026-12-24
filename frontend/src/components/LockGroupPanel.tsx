@@ -27,8 +27,7 @@ import { queryKeys } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { askConfirm } from '../kit/confirm'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
@@ -751,7 +750,7 @@ function LockGroupPanel({
                         <div className="mb-4">
                           <label
                             htmlFor={`group-name-${group.id}`}
-                            className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
+                            className={`${KIT_FIELD_LABEL} mb-2`}
                           >
                             Group Name
                           </label>
@@ -761,7 +760,7 @@ function LockGroupPanel({
                               type="text"
                               defaultValue={group.name || ''}
                               placeholder="Enter group name"
-                              className={`${KIT_FIELD_LOOKS.groupName} flex-1`}
+                              className={`${KIT_FIELD} flex-1`}
                               onBlur={(e) => {
                                 const newName = e.target.value.trim()
                                 if (newName !== (group.name || '')) {
@@ -784,7 +783,7 @@ function LockGroupPanel({
                             group of swatch buttons, not one associated
                             control, so `label` would have no real target. */}
                         <div className="mb-4">
-                          <span className="mb-2 block text-sm font-medium">Group Color</span>
+                          <span className={`${KIT_FIELD_LABEL} mb-2`}>Group Color</span>
                           <div className="flex flex-wrap gap-2">
                             {GROUP_COLORS.map((color) => (
                               <button
@@ -805,7 +804,7 @@ function LockGroupPanel({
                         {/* Members List. `span`, not `label` — this heads a
                             list, not one associated control. */}
                         <div>
-                          <span className="mb-2 block text-sm font-medium">Members</span>
+                          <span className={`${KIT_FIELD_LABEL} mb-2`}>Members</span>
                           {members.length === 0 ? (
                             <StateLine tone="mutedSm">
                               No members yet. Add campers using Ctrl+Click.

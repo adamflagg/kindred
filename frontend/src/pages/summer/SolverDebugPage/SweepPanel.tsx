@@ -3,8 +3,7 @@ import { Chip, ChipButton } from '../../../kit/Chip'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
@@ -265,11 +264,11 @@ export function SweepPanel({
 
           <div className="mb-4 grid grid-cols-12 items-end gap-4">
             <div className="col-span-3">
-              <label htmlFor={sessionId} className={KIT_CAPTION_LOOKS.upper}>
+              <label htmlFor={sessionId} className={KIT_FIELD_LABEL}>
                 Session
               </label>
               <NativeSelect
-                look="solverField"
+                look="field"
                 id={sessionId}
                 className="mt-1.5 w-full"
                 value={sessionCmId}
@@ -284,11 +283,11 @@ export function SweepPanel({
               </NativeSelect>
             </div>
             <div className="col-span-4">
-              <label htmlFor={sourceId} className={KIT_CAPTION_LOOKS.upper}>
+              <label htmlFor={sourceId} className={KIT_FIELD_LABEL}>
                 Source
               </label>
               <NativeSelect
-                look="solverField"
+                look="field"
                 id={sourceId}
                 className="mt-1.5 w-full"
                 value={sourceValue}
@@ -309,9 +308,7 @@ export function SweepPanel({
               </NativeSelect>
             </div>
             <div className="col-span-3">
-              <span className="text-xs font-medium tracking-wide text-gray-600 uppercase">
-                Time budgets
-              </span>
+              <span className={KIT_FIELD_LABEL}>Time budgets</span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {budgets.map((b) => (
                   <button
@@ -336,7 +333,7 @@ export function SweepPanel({
                     }
                   }}
                   placeholder="90"
-                  className={`${KIT_FIELD_LOOKS.sweep} w-16`}
+                  className={`${KIT_FIELD} w-16`}
                 />
                 <button type="button" onClick={addBudget} className={BUTTON_LOOK.grayOutlineSm}>
                   + add
@@ -353,12 +350,12 @@ export function SweepPanel({
               </button>
             </div>
             <div className="col-span-12">
-              <label htmlFor={labelId} className={KIT_CAPTION_LOOKS.upper}>
+              <label htmlFor={labelId} className={KIT_FIELD_LABEL}>
                 Label (optional)
               </label>
               <input
                 id={labelId}
-                className={`${KIT_FIELD_LOOKS.sweepWide} mt-1.5 w-full`}
+                className={`${KIT_FIELD} mt-1.5 w-full`}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. post-grade-spread-cleanup"

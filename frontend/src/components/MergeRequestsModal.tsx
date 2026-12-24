@@ -12,7 +12,7 @@ import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD_LABEL } from '../kit/tokens'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface MergeRequestsModalProps {
@@ -306,11 +306,11 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
 
         {/* Final type selection */}
         <div>
-          <label htmlFor="final-type" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+          <label htmlFor="final-type" className={`${KIT_FIELD_LABEL} mb-2`}>
             Final Request Type:
           </label>
           <NativeSelect
-            look="requestType"
+            look="field"
             id="final-type"
             aria-label="Final request type"
             value={finalType}

@@ -24,8 +24,7 @@ import { pbErrorText } from './pbErrorText'
 import { UserAvatar } from './UserAvatar'
 import { CanDoArea, CanDoItem } from './CanDo'
 import type { UsersPageProps } from './types'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { TEXT_LOOK } from '../../../kit/textLooks'
 
 interface RoleDrawerProps {
@@ -406,10 +405,10 @@ function DrawerBody({
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <label className={KIT_CAPTION_LOOKS.compact}>
+          <label className={KIT_FIELD_LABEL}>
             Name
             <input
-              className={`${KIT_FIELD_LOOKS.drawer} w-full`}
+              className={`${KIT_FIELD} w-full`}
               value={name}
               placeholder="e.g. Office Staff"
               onChange={(e) => {
@@ -418,11 +417,11 @@ function DrawerBody({
               }}
             />
           </label>
-          <div className={KIT_CAPTION_LOOKS.compact}>
+          <div className={KIT_FIELD_LABEL}>
             <label>
               Slug
               <input
-                className={`${KIT_FIELD_LOOKS.drawerMono} w-full`}
+                className={`${KIT_FIELD} w-full`}
                 value={slug}
                 placeholder="health-center"
                 disabled={Boolean(role?.is_system)}
@@ -438,10 +437,10 @@ function DrawerBody({
               </span>
             )}
           </div>
-          <label className={`${KIT_CAPTION_LOOKS.compact} col-span-2`}>
+          <label className={`${KIT_FIELD_LABEL} col-span-2`}>
             Description
             <textarea
-              className={`${KIT_FIELD_LOOKS.drawer} w-full`}
+              className={`${KIT_FIELD_AREA} w-full`}
               rows={2}
               value={description}
               placeholder="Who this role is for"

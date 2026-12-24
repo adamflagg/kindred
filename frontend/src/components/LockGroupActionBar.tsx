@@ -12,7 +12,7 @@ import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
 import { queryKeys } from '../utils/queryKeys'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_FIELD } from '../kit/tokens'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface LockGroupActionBarProps {
@@ -360,7 +360,7 @@ function LockGroupActionBar({
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder={defaultName || 'Group name'}
-                className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+                className={`${KIT_FIELD} w-44`}
               />
 
               <ToolbarDivider variant="bar" />

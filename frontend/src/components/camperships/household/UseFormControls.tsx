@@ -4,8 +4,7 @@ import { disagreeWords, formChoices, formHint, type FormChoice } from './formsMo
 import { HH_AMBER_NOTE, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_FORMS_DONE, HH_FORMS_STRIP, HH_FORMS_STRIP_ROW } from './householdStyles'
 import type { FormsControl, Outcome } from './useFormsControl'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../../../kit/tokens'
 
 function OutcomeLines({ outcome }: { outcome: Outcome }) {
   return (
@@ -82,14 +81,14 @@ export function UseFormStrip({
         </p>
       )}
       <div className={HH_FORMS_STRIP_ROW}>
-        <label className={KIT_CAPTION_LOOKS.reason}>
+        <label className={`${KIT_FIELD_LABEL} flex items-center gap-2 whitespace-nowrap`}>
           Reason (optional)
           <input
             type="text"
             value={control.reasonOf(id)}
             maxLength={2000}
             onChange={(event) => control.setReason(id, event.target.value)}
-            className={`${KIT_FIELD_LOOKS.reason} w-[240px] max-w-full`}
+            className={`${KIT_FIELD} w-[240px] max-w-full`}
           />
         </label>
         <FormButtons income={income} choices={choices} control={control} />

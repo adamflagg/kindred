@@ -191,8 +191,29 @@ export const KIT_NUM = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} px-2 text-right ta
 /** The same box holding a value the page filled in from another box, not one staff typed: forest ink, 600. */
 export const KIT_NUM_FILLED = `${KIT_NUM.replace('text-foreground', 'text-primary')} font-semibold`
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
-/** An editor's text or number field (.cf-field): 30px at 13.5px on card white. */
-export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2`
+/** Typed text keeps its own weight inside a bold label, and a field that can't be typed in dims like a picker does. */
+const FIELD_TYPED = 'font-normal disabled:cursor-not-allowed disabled:opacity-45'
+/**
+ * The app's one field (.cf-field; owner 2026-12-23, #3799): 30px at 13.5px on card white. A site adds placement, and for
+ * figures `text-right tabular-nums`.
+ */
+export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2 ${FIELD_TYPED}`
+/** The field with a KIT_FIELD_GLYPH in front, and room at its end for a clear button or a key cap. */
+export const KIT_FIELD_SEARCH = `${FIELD_FACE} ${CTL_FOCUS} pr-7 pl-[34px] ${FIELD_TYPED}`
+/** The glyph in a KIT_FIELD_SEARCH; the two share a `relative` box. */
+export const KIT_FIELD_GLYPH =
+  'text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2'
+/** The field over several lines: the same face, as tall as its `rows`, and staff can drag it taller. */
+export const KIT_FIELD_AREA = `${FIELD_FACE.replace('h-[30px]', 'min-h-16')} ${CTL_FOCUS} resize-y px-2 py-[5px] leading-normal ${FIELD_TYPED}`
+/** A picker drawn as a field whose picks sit inside it as chips: 30px, and it grows a line at a time. */
+export const KIT_FIELD_FRAME = `${FIELD_FACE.replace('h-[30px]', 'min-h-[30px]')} flex flex-wrap items-center gap-1.5 py-0.5 pr-2 pl-[34px]`
+/** A native select beside a field (`NativeSelect look="field"`), in the field picker's dress until it is a `Picker`. */
+export const KIT_FIELD_SELECT = `${FIELD_FACE} ${CTL_FOCUS} cursor-pointer px-2 font-medium disabled:cursor-not-allowed disabled:opacity-45`
+/** A field staff left empty and tried to save: amber, not an error's red. It reads the field's `aria-invalid`. */
+export const KIT_FIELD_MISSING =
+  'aria-[invalid=true]:border-amber-500 aria-[invalid=true]:dark:border-amber-400'
+/** A field's label: small, dark and bolder, no capitals (owner 2026-12-23, #3799). A label with an icon or badge adds `flex`. */
+export const KIT_FIELD_LABEL = 'text-foreground block text-[12.5px] leading-[18px] font-semibold'
 
 // ── Buttons (§4; .cf-btn, .cf-btn2, .cf-csv): 26px, 12.5/600, radius 8, Title Case words ──
 const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
