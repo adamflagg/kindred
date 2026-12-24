@@ -430,8 +430,8 @@ export function NewTraceModal({
       </div>
 
       {/* Run Controls */}
-      <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-t px-6 py-4">
-        <div className="flex items-center gap-4">
+      <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between gap-3 border-t px-6 py-4">
+        <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
             <label htmlFor="session-select" className={KIT_CAPTION_LOOKS.inline}>
               Session

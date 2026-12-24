@@ -787,7 +787,7 @@ export default function AllCampersView() {
                         className={KIT_GLYPH_BTN}
                         title="Open in CampMinder"
                       >
-                        <CampMinderIcon className="h-6 w-6" />
+                        <CampMinderIcon className="size-6!" />
                       </a>
                     </div>
                   </div>

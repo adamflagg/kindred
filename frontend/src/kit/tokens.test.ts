@@ -300,6 +300,12 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
       expect(token(name)).not.toContain('border')
     })
 
+    it('the icon button on green is white of its own, whatever ink its band sets', () => {
+      expect(token('KIT_GLYPH_BTN_ON_GREEN')).toEqual(
+        expect.arrayContaining(['text-white/80', 'hover:text-white'])
+      )
+    })
+
     it.each(['KIT_ROW_BTN', 'KIT_ROW_BTN_MAIN'])('%s is 20px with a 12px icon', (name) => {
       expect(token(name)).toEqual(expect.arrayContaining(['h-5', 'gap-1', '[&_svg]:size-3']))
     })

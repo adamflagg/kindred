@@ -216,7 +216,7 @@ function DrawerBody({
               </ul>
               <button
                 type="button"
-                className={`${KIT_BTN2} mt-1.5 -ml-2.5`}
+                className={`${KIT_BTN2} mt-1.5`}
                 onClick={() => url.setRole(role.id)}
               >
                 <UsersIcon className="h-4 w-4" />

@@ -230,8 +230,8 @@ export const KIT_GLYPH_BTN = `${GLYPH_SHAPE} text-muted-foreground hover:bg-mute
 export const KIT_GLYPH_BTN_ON = `${GLYPH_SHAPE} bg-primary text-primary-foreground`
 /** The same when it deletes, clears or turns down. */
 export const KIT_GLYPH_BTN_DANGER = `${GLYPH_SHAPE} text-red-600 hover:bg-[color-mix(in_oklab,var(--color-red-500)_12%,transparent)] dark:text-red-400`
-/** The same on a green head, in the head's own ink. */
-export const KIT_GLYPH_BTN_ON_GREEN = `${GLYPH_SHAPE} opacity-80 hover:bg-[color-mix(in_oklab,currentColor_12%,transparent)] hover:opacity-100`
+/** The same on a green head or band. */
+export const KIT_GLYPH_BTN_ON_GREEN = `${GLYPH_SHAPE} text-white/80 hover:bg-[color-mix(in_oklab,white_10%,transparent)] hover:text-white dark:text-white/80 dark:hover:text-white`
 /** The secondary button holding one icon (a season's chevrons): a 26px square. */
 export const KIT_BTN_ICON =
   'border-border bg-card text-forest-700 hover:border-forest-300 hover:bg-forest-50 dark:text-forest-300 dark:hover:border-forest-600 dark:hover:bg-forest-900/40 box-border inline-grid h-[26px] w-[26px] flex-none cursor-pointer place-items-center rounded-lg border disabled:cursor-default disabled:opacity-35 disabled:hover:border-border disabled:hover:bg-card'

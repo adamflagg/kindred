@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ConfirmPopover, type ConfirmPopoverProps } from './ConfirmPopover'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from './tokens'
 import { Modal } from './Modal'
 import { hasOpenModal } from './modalStack'
 import { entries } from './registry/overlays'
@@ -38,24 +39,18 @@ describe('ConfirmPopover', () => {
     expect(card.parentElement).toBe(document.body)
     expect(card.firstElementChild!.className).toBe('text-foreground mb-3 text-sm font-medium')
     expect(card.lastElementChild!.className).toBe('flex items-center justify-end gap-2')
-    expect(screen.getByRole('button', { name: 'Cancel' }).className).toBe(
-      'text-muted-foreground hover:bg-muted rounded px-3 py-1.5 text-xs font-medium transition-colors'
-    )
+    expect(screen.getByRole('button', { name: 'Cancel' }).className).toBe(KIT_BTN2)
   })
 
   it('approve tone draws the forest button, decline the red one', () => {
     const { unmount } = render(<ConfirmPopover {...base} />)
     const approve = screen.getByRole('button', { name: 'Confirm' })
-    expect(approve.className).toBe(
-      'bg-forest-600 hover:bg-forest-700 dark:bg-forest-700 dark:hover:bg-forest-600 rounded px-3 py-1.5 text-xs font-medium text-white transition-colors'
-    )
+    expect(approve.className).toBe(KIT_BTN)
     expect(approve.textContent).toBe('Approve')
     unmount()
     render(<ConfirmPopover {...base} tone="decline" confirmLabel="Decline" />)
     const decline = screen.getByRole('button', { name: 'Confirm' })
-    expect(decline.className).toBe(
-      'rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600'
-    )
+    expect(decline.className).toBe(KIT_BTN_DANGER)
     expect(decline.textContent).toBe('Decline')
   })
 
