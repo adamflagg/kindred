@@ -204,21 +204,16 @@ function BunkCard({
       gradeRatioWarning = gradesWithPercentages.some((g) => g.percentage > 67)
     }
 
-    // Calculate age range (24 months = 2 years)
+    // Calculate age range (24 months = 2 years). A camper with no birthdate has no age, so it leaves them out;
+    // Check Bunking lists them (owner ruling 2026-12-23).
     let ageRange = null
     let ageGapWarning = false
-    if (sorted.length > 0) {
-      const youngestCamper = sorted[0]
-      const oldestCamper = sorted.at(-1)
-      if (!youngestCamper || !oldestCamper) {
-        ageRange = null
-        ageGapWarning = false
-      } else {
-        const youngest = ageOf(youngestCamper)
-        const oldest = ageOf(oldestCamper)
-        ageRange = { youngest, oldest }
-        ageGapWarning = oldest - youngest > 2.0 // 24 months
-      }
+    const ages = sorted.map(displayAgeOf).filter((age) => age !== null)
+    const youngest = ages[0]
+    const oldest = ages.at(-1)
+    if (youngest !== undefined && oldest !== undefined) {
+      ageRange = { youngest, oldest }
+      ageGapWarning = oldest - youngest > 2.0 // 24 months
     }
 
     return {

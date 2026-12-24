@@ -125,6 +125,12 @@ describe('getDisplayAge', () => {
     expect(getDisplayAge({ age: undefined, birthdate: undefined }, 2025)).toBeNull()
   })
 
+  it('returns null for a stored age of 0 with no birthdate, whatever the year', () => {
+    // PocketBase has no empty number: CampMinder sent neither, so 0 (or 1, a year on) is no age.
+    expect(getDisplayAge({ age: 0, birthdate: '' }, 2026)).toBeNull()
+    expect(getDisplayAge({ age: 0, birthdate: '' }, 2027)).toBeNull()
+  })
+
   it('returns null when the reference day predates the birth', () => {
     // Bad data, not a valid age — same as the server's `_age_at`.
     expect(getDisplayAge({ birthdate: '2026-01-10' }, 2025, '2025-07-06')).toBeNull()

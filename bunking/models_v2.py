@@ -45,10 +45,13 @@ class DirectPerson(BaseModel):
     session_cm_id: int  # Track which session this person is enrolled in
 
     @property
-    def age(self) -> float:
-        """Calculate age from birthdate in CampMinder format (e.g., 12.02 for 12 years, 2 months)."""
+    def age(self) -> float | None:
+        """Calculate age from birthdate in CampMinder format (e.g., 12.02 for 12 years, 2 months).
+
+        None with no birthdate: the age checks leave that camper out. Never 0, which they would read as a baby.
+        """
         if not self.birthdate:
-            return 0.0
+            return None
 
         today = pacific_today()
         birth = datetime.fromisoformat(self.birthdate)

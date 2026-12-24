@@ -402,6 +402,7 @@ class BunkingValidator:
 
         # Validate age/grade spreads
         self._validate_spreads(bunks, assignments_by_bunk, person_by_id, stats, issues)
+        self._list_missing_birthdates(persons, active_assignments_by_person, bunk_by_id, issues)
 
         # Validate grade ratios
         self._validate_grade_ratios(bunks, assignments_by_bunk, person_by_id, stats, issues)
@@ -1248,6 +1249,34 @@ class BunkingValidator:
                         affected_ids=[bunk.campminder_id],
                     )
                 )
+
+    def _list_missing_birthdates(
+        self,
+        persons: list[Person],
+        assignments_by_person: dict[str, BunkAssignment],
+        bunk_by_id: dict[str, Bunk],
+        issues: list[ValidationIssue],
+    ) -> None:
+        """List every camper with no birthdate. The age checks skip them, so staff fix it in CampMinder."""
+        for person in sorted((p for p in persons if p.age is None), key=lambda p: p.name):
+            assignment = assignments_by_person.get(person.campminder_id)
+            bunk = bunk_by_id.get(assignment.bunk_cm_id) if assignment else None
+            issues.append(
+                ValidationIssue(
+                    severity=ValidationSeverity.WARNING,
+                    type="missing_birthdate",
+                    message=(
+                        f"{person.name} ({bunk.name if bunk else 'not in a cabin'}) has no birthdate in CampMinder, "
+                        f"so the age checks leave them out"
+                    ),
+                    details={
+                        "person_cm_id": person.campminder_id,
+                        "person_name": person.name,
+                        "bunk_name": bunk.name if bunk else None,
+                    },
+                    affected_ids=[person.campminder_id],
+                )
+            )
 
     def _validate_grade_ratios(
         self,

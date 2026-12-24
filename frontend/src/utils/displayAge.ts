@@ -69,8 +69,9 @@ export function getDisplayAge(
     return months < 0 ? null : monthsToCampMinderAge(months)
   }
 
-  // Approximate fallback: the snapshot, shifted by the year gap.
-  if (person.age !== undefined) {
+  // Approximate fallback: the snapshot, shifted by the year gap. PocketBase stores a missing number as 0, so 0 is
+  // no age (the 0 of a camper with no birthdate), not a newborn.
+  if (person.age) {
     const adjustedAge = person.age - (today.year - viewingYear)
     return Math.round(adjustedAge * 100) / 100
   }
