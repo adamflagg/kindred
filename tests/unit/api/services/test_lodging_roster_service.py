@@ -2252,19 +2252,24 @@ class TestAdultGuestIdentity:
         assert guest.retired_at == "2026-11-03 08:00:00.000Z"
 
     @pytest.mark.asyncio
-    async def test_a_family_camp_board_carries_none(self) -> None:
-        """Its panel does not change, a lone Adult Reg adult's card included."""
+    async def test_a_family_camp_board_carries_it_for_a_lone_adult_only(self) -> None:
+        """A lone Adult Reg adult's panel ends in a CampMinder button (kindred#2756), so it needs the
+        retired stamp. A family's has no such button."""
+        lone = _adult_reg(1000060, "Quiana", "Voss", "hh_9", 2000009)
+        lone.expand["person"].retired_at = "2026-11-03 08:00:00.000Z"
         repo = _repo(
             fetch_session=FAMILY_SESSION,
             fetch_households={"hh_1": _household(), "hh_9": _household("hh_9", 2000009, "The Voss Family")},
             fetch_attendees_for_session=[_child()],
-            fetch_adult_reg_attendees=[_adult_reg(1000060, "Quiana", "Voss", "hh_9", 2000009)],
+            fetch_adult_reg_attendees=[lone],
         )
 
         roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
 
-        assert sorted(p.grain for p in roster.parties) == ["household", "person"]
-        assert [p.guest for p in roster.parties] == [None, None]
+        guests = {party.grain: party.guest for party in roster.parties}
+        assert guests["household"] is None
+        assert guests["person"] is not None
+        assert guests["person"].retired_at == "2026-11-03 08:00:00.000Z"
 
 
 # A 2025 adult weekend sharing the board's program id: CampMinder reuses a

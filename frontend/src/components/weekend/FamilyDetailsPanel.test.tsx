@@ -1065,6 +1065,13 @@ describe('adult weekend guest journey', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
+  it('says a lone adult CampMinder no longer returns is not in CampMinder, with no link there', () => {
+    const retired = { ...guest(), guest: { retired_at: '2026-11-03 08:00:00.000Z' } }
+    render(<FamilyDetailsPanel party={retired} year={2026} onClose={vi.fn()} />, { wrapper })
+    expect(screen.getByText('Not in CampMinder')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /CampMinder/ })).toBeNull()
+  })
+
   it("does not link a household's name", () => {
     render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
     expect(screen.queryByRole('link', { name: /Johnson/ })).toBeNull()
