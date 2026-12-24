@@ -72,6 +72,7 @@ const METRICS: MetricsSessionContextType = {
   compareYear: null,
   setCompareYear: noop,
   isComparing: false,
+  sessionsRun: undefined,
   includeTeenPipeline: false,
   setIncludeTeenPipeline: noop,
   scopeHasTeens: false,

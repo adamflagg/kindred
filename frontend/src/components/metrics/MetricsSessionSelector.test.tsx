@@ -80,6 +80,7 @@ const baseMockContext = {
   compareYear: null,
   setCompareYear: vi.fn(),
   isComparing: false,
+  sessionsRun: undefined,
   includeTeenPipeline: false,
   setIncludeTeenPipeline: vi.fn(),
   scopeHasTeens: false,

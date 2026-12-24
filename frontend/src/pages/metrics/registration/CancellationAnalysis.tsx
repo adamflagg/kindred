@@ -44,7 +44,7 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -149,6 +149,7 @@ export default function CancellationAnalysis() {
     isComparing,
     durationParam,
     filterOptions,
+    sessionsRun,
   } = useMetricsSession()
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
@@ -230,12 +231,8 @@ export default function CancellationAnalysis() {
         : null,
     [lineages.data, currentYear, compareYear]
   )
-  // The one compare-year row each session pairs with; rows are never added together.
-  const comparedRows = useMemo(() => {
-    if (!seasons || !primarySession || !compSessionData) return null
-    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSessionData.sorted, seasons)
-    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
-  }, [seasons, primarySession, compSessionData])
+  // Each session with the one compare-year row it pairs with (rows are never added together), at 0 in a season that
+  // ran it with no cancellations.
   const sessionSummary = useMemo(
     () =>
       seasons && primarySession && compSessionData
@@ -243,10 +240,11 @@ export default function CancellationAnalysis() {
             primarySession.sorted,
             compSessionData.sorted,
             seasons,
-            (s) => s.total_cancelled
+            (s) => s.total_cancelled,
+            sessionsRun
           )
         : null,
-    [seasons, primarySession, compSessionData]
+    [seasons, primarySession, compSessionData, sessionsRun]
   )
 
   const primaryGrade = useMemo(() => (data ? transformCancelGradeData(data.by_grade) : []), [data])
@@ -750,7 +748,7 @@ export default function CancellationAnalysis() {
                               compData &&
                               (() => {
                                 // "was" when the one match is named differently.
-                                const matched = comparedRows?.get(session)
+                                const matched = sessionSummary?.priorOf.get(session)
                                 return matched && matched.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
                                     (was: {matched.session_name})
@@ -801,7 +799,7 @@ export default function CancellationAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const compTotal = comparedRows?.get(session)?.total_cancelled ?? null
+                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
                               const delta =
                                 compTotal !== null ? session.total_cancelled - compTotal : null
                               return (

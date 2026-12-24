@@ -35,7 +35,7 @@ import { genderNote, shownFallbackSeasons } from '../../../components/metrics/ge
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -155,6 +155,7 @@ export default function WaitlistAnalysis() {
     compareYear: pickedCompareYear,
     durationParam,
     filterOptions,
+    sessionsRun,
   } = useMetricsSession()
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
@@ -229,12 +230,8 @@ export default function WaitlistAnalysis() {
         : null,
     [lineages.data, currentYear, compareYear]
   )
-  // The one compare-year row each session pairs with; rows are never added together.
-  const comparedRows = useMemo(() => {
-    if (!seasons || !primarySession || !compSession) return null
-    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSession.sorted, seasons)
-    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
-  }, [seasons, primarySession, compSession])
+  // Each session with the one compare-year row it pairs with (rows are never added together), at 0 in a season that
+  // ran it with no waitlist.
   const sessionSummary = useMemo(
     () =>
       seasons && primarySession && compSession
@@ -242,10 +239,11 @@ export default function WaitlistAnalysis() {
             primarySession.sorted,
             compSession.sorted,
             seasons,
-            (s) => s.waitlisted
+            (s) => s.waitlisted,
+            sessionsRun
           )
         : null,
-    [seasons, primarySession, compSession]
+    [seasons, primarySession, compSession, sessionsRun]
   )
 
   const primaryGrade = useMemo(
@@ -598,7 +596,7 @@ export default function WaitlistAnalysis() {
                               compData &&
                               (() => {
                                 // "was" when the one match is named differently.
-                                const matched = comparedRows?.get(session)
+                                const matched = sessionSummary?.priorOf.get(session)
                                 return matched && matched.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
                                     (was: {matched.session_name})
@@ -630,7 +628,7 @@ export default function WaitlistAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const compTotal = comparedRows?.get(session)?.waitlisted ?? null
+                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
                               const delta =
                                 compTotal !== null ? session.waitlisted - compTotal : null
                               return (

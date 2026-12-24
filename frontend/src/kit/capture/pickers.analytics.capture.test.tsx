@@ -373,6 +373,7 @@ describe('plan 05 capture: metrics selectors', () => {
     compareYear: null,
     setCompareYear: vi.fn(),
     isComparing: false,
+    sessionsRun: undefined,
     includeTeenPipeline: false,
     setIncludeTeenPipeline: vi.fn(),
     scopeHasTeens: false,

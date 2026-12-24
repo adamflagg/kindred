@@ -19,13 +19,14 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useCurrentYear } from '../hooks/useCurrentYear'
-import { useMetricsSessions } from '../hooks/useMetricsSessions'
+import { useMetricsSessions, type MetricsSession } from '../hooks/useMetricsSessions'
 import { metricsFilter } from '../hooks/useMetrics'
 import { useSessionLineages } from '../hooks/useSessionLineages'
 import { matchStaleSession } from '../utils/resolveSessionForYear'
 import { MetricsSessionContext, type MetricsSessionContextType } from '../hooks/useMetricsSession'
 import {
   sortSessionsByDate,
+  getSessionLengthCategory,
   groupSessionsByDuration,
   type DurationCategory,
   DURATION_CATEGORIES,
@@ -114,10 +115,12 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     return parseDurationParam(searchParams.get(DURATION_PARAM))
   }, [searchParams])
 
-  // Get compare year from URL param
+  // Get compare year from URL param. The season on screen is no comparison (it would read 0 change everywhere): a
+  // Season change keeps the URL's other params, so ?compare= can name it. The param stays, for going back.
   const compareYear = useMemo(() => {
-    return parseSessionParam(searchParams.get(COMPARE_PARAM))
-  }, [searchParams])
+    const year = parseSessionParam(searchParams.get(COMPARE_PARAM))
+    return year === currentYear ? null : year
+  }, [searchParams, currentYear])
 
   // Get selected teen type from URL param
   const selectedTeenType = useMemo(() => {
@@ -227,6 +230,37 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     if (viewMode === 'quests') return QUEST_SESSION_TYPES
     return AT_CAMP_TYPES
   }, [selectedTeenSessionType, selectedSessionCmId, selectedTeenType, selectedDuration, viewMode])
+
+  // The sessions each season ran in this scope. keepPreviousData can hand back another season's list while one
+  // loads: neither is used until both are their own.
+  const { data: compareSessions, isPlaceholderData: compareIsPlaceholder } = useMetricsSessions(
+    compareYear ?? 0
+  )
+  const sessionsRun = useMemo(() => {
+    if (compareYear === null || !loadedSessions || !compareSessions) return undefined
+    if (isPlaceholderData || compareIsPlaceholder) return undefined
+    const types: readonly string[] = activeSessionTypes
+    const inScope = (s: MetricsSession) =>
+      !s.retired_at &&
+      types.includes(s.session_type) &&
+      (selectedDuration === null ||
+        getSessionLengthCategory(s.start_date, s.end_date) === selectedDuration)
+    return {
+      current: loadedSessions.filter(
+        (s) => inScope(s) && (selectedSessionCmId === null || s.cm_id === selectedSessionCmId)
+      ),
+      prior: compareSessions.filter(inScope),
+    }
+  }, [
+    compareYear,
+    loadedSessions,
+    isPlaceholderData,
+    compareSessions,
+    compareIsPlaceholder,
+    activeSessionTypes,
+    selectedDuration,
+    selectedSessionCmId,
+  ])
 
   const sessionTypesParam = useMemo(() => {
     return activeSessionTypes.join(',')
@@ -439,6 +473,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       compareYear,
       setCompareYear,
       isComparing,
+      sessionsRun,
       includeTeenPipeline,
       setIncludeTeenPipeline,
       scopeHasTeens,
@@ -470,6 +505,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
       compareYear,
       setCompareYear,
       isComparing,
+      sessionsRun,
       includeTeenPipeline,
       setIncludeTeenPipeline,
       scopeHasTeens,
