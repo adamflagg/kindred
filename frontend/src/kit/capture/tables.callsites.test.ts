@@ -45,7 +45,7 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'pages/summer/SolverDebugPage/SolverRunsTable.tsx', looks: ['grid'] },
   { file: 'pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx', looks: ['grid'] },
   { file: 'components/SolverDiagnosticsModal.tsx', looks: ['diagnostics'] },
-  { file: 'components/SolverDebugImpossibilityModal.tsx', looks: ['diagnostics'] },
+  { file: 'components/SolverDebugImpossibilityModal.tsx', looks: ['grid'] },
   { file: 'components/RequestReviewPanel.tsx', looks: ['requestGrid'] },
   { file: 'components/RequestRowDesktop.tsx', looks: ['requestGrid'] },
   { file: 'components/pipeline-debug/NewTraceModal.tsx', looks: ['grid'] },

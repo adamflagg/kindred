@@ -131,7 +131,6 @@
     "components/PreValidationResultsModal.tsx": 37,
     "components/RequestReviewPanel.tsx": 1,
     "components/SocialNetworkGraph.tsx": 1,
-    "components/SolverDebugImpossibilityModal.tsx": 15,
     "components/SolverDiagnosticsModal.tsx": 11,
     "components/SolverProgressModal.tsx": 11,
     "components/SplitRequestModal.tsx": 2,

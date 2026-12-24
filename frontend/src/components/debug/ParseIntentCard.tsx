@@ -9,7 +9,7 @@
 import { KIT_SMALL } from '../../kit/tokens'
 import { AlertCircle, Clock, Hash, MessageSquare, Target, Zap } from 'lucide-react'
 import { Chip } from '../../kit/Chip'
-import { REQUEST_TYPE_COLORS } from './types'
+import { REQUEST_TYPE_INK } from './types'
 import type { ParsedIntent } from './types'
 import { Card } from '../../kit/CardSurface'
 
@@ -18,12 +18,8 @@ interface ParseIntentCardProps {
   index: number
 }
 
-const DEFAULT_COLORS = {
-  text: 'text-foreground',
-}
-
 export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
-  const colors = REQUEST_TYPE_COLORS[intent.request_type] ?? DEFAULT_COLORS
+  const ink = REQUEST_TYPE_INK[intent.request_type] ?? 'text-foreground'
 
   const formatRequestType = (type: string) => {
     return type
@@ -36,7 +32,7 @@ export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
     <Card surface="flat" className="px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground font-mono text-xs">#{index + 1}</span>
-        <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${colors.text}`}>
+        <span className={`inline-flex items-center gap-1.5 text-sm font-semibold ${ink}`}>
           <Target className="h-4 w-4" />
           {formatRequestType(intent.request_type)}
         </span>

@@ -3,8 +3,6 @@
  *
  * A full-featured prompt editor with CodeMirror for syntax highlighting,
  * unsaved changes detection, and save functionality.
- *
- * Design: Sierra Lodge aesthetic with warm, nature-inspired tones
  */
 
 import { formatDateLook } from '../../kit/dateFormats'
