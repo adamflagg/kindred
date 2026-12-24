@@ -656,7 +656,7 @@ export default function AllCampersView() {
           </div>
 
           {/* Results List */}
-          {isLoading || waitingFor !== null || !isTableVisible ? (
+          {isLoading || sessionsPending || waitingFor !== null || !isTableVisible ? (
             <LoadingBlock>Loading campers...</LoadingBlock>
           ) : filteredCampers.length === 0 ? (
             <EmptyPanel

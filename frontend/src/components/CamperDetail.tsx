@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Calendar } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
@@ -30,6 +30,7 @@ import {
 import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
 import { buildSatisfactionLookup } from '../utils/satisfactionLookup'
+import { queryKeys } from '../utils/queryKeys'
 import { isRetired } from '../utils/retired'
 import { RecordCardHead } from '../kit/RecordHero'
 import { RetiredMark } from '../kit/RetiredMark'
@@ -85,7 +86,7 @@ interface CamperDetailBodyProps {
    * exact-match filter every enrollment query uses).
    */
   appCurrentYear: number
-  person: PersonsResponse | undefined
+  person: PersonsResponse | null | undefined
   allBunkRequests: EnhancedBunkRequest[]
   /** The read failed and there are no rows to show in its place. */
   requestsFailed: boolean
@@ -322,6 +323,8 @@ export default function CamperDetail() {
   const { hasPermission, isAdmin } = usePermissions()
   const canManageBunking = hasPermission(Permission.BUNKING_MANAGE)
 
+  const queryClient = useQueryClient()
+
   // Parse and validate the person CampMinder ID
   const personCmId = camperId ? parseInt(camperId, 10) : null
   const isValidPersonId = !!personCmId && !isNaN(personCmId)
@@ -350,11 +353,8 @@ export default function CamperDetail() {
         filter: `cm_id = ${personCmId} && year = ${currentYear}`,
       })
 
-      if (persons.items.length === 0) {
-        throw new Error(`Person with CampMinder ID ${personCmId} not found`)
-      }
-
-      return persons.items[0]
+      // No such person is an answer, not a failed read
+      return persons.items[0] ?? null
     },
     enabled: isValidPersonId,
     staleTime: 0,
@@ -411,19 +411,25 @@ export default function CamperDetail() {
   const retryPage = () => {
     void refetchCamper()
     if (personFailed || siblingsError) retrySiblings()
+    if (journeyError) {
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.camperJourney(personCmId ?? 0, currentYear),
+      })
+    }
   }
 
-  // Loading state
-  if (camperLoading) {
+  // Loading state. With no enrollments the person is all there is to show, so the page waits for it and fails with it.
+  if (camperLoading || (!camper && !camperError && personLoading)) {
     return <LoadingBlock />
   }
 
   // Error state
-  if (camperError) {
+  const pageError = camperError ?? (!camper && personFailed ? personError : null)
+  if (pageError) {
     return (
       <ErrorPanel
         title="Error loading person details"
-        detail={camperError.message || 'Unable to load person information.'}
+        detail={pageError.message || 'Unable to load person information.'}
         action={
           <button type="button" className={KIT_BTN} onClick={retryPage}>
             Try again
@@ -490,7 +496,7 @@ export default function CamperDetail() {
       allBunkRequests={allBunkRequests}
       requestsFailed={requestsError !== null && allBunkRequests.length === 0}
       originalBunkData={originalBunkData}
-      originalBunkDataFailed={originalBunkDataError !== null && !originalBunkData}
+      originalBunkDataFailed={originalBunkDataError !== null}
       siblings={siblings}
       // The household comes from the person, so siblings wait for that read and fail with it.
       siblingsLoading={siblingsLoading || personLoading}

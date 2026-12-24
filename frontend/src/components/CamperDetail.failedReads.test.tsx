@@ -57,7 +57,13 @@ vi.mock('../contexts/AuthContext', () => ({
 }))
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
-    fetchWithAuth: () => Promise.resolve(new Response('{"campers":{}}')),
+    fetchWithAuth: (url: string) => {
+      if (!reads.down.has('journey') || !url.includes('/journey')) {
+        return Promise.resolve(new Response('{"campers":{}}'))
+      }
+      reads.failed += 1
+      return Promise.reject(new Error('read timed out'))
+    },
     isAuthenticated: true,
     isAuthLoading: false,
   }),
@@ -114,6 +120,51 @@ describe('CamperDetail when a read fails', () => {
     await waitFor(() =>
       expect(screen.queryByText(/^Failed to load siblings data/)).not.toBeInTheDocument()
     )
+  })
+
+  it('reads the camp journey again too, when it failed with the enrollments', async () => {
+    reads.down.add('attendees').add('journey')
+    open()
+    expect(await screen.findByText('read timed out')).toBeInTheDocument()
+    await waitFor(() => expect(reads.failed).toBe(2)) // the enrollments, then the journey
+    await act(() => Promise.resolve())
+
+    reads.down.clear()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Camp Journey')).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50))) // the note is hidden while this year loads
+    expect(screen.queryByText("Couldn't load past years")).not.toBeInTheDocument()
+  })
+
+  describe('with no enrollments to show', () => {
+    beforeEach(async () => {
+      const { rows } = (await import('../lib/pocketbase')) as unknown as {
+        rows: Record<string, unknown[]>
+      }
+      rows['attendees'] = []
+    })
+
+    it('says the person could not be read, never "Person #", and names them once Try again works', async () => {
+      reads.down.add('persons')
+      open()
+      expect(await screen.findByText('read timed out')).toBeInTheDocument()
+      expect(screen.queryByText(/Person #/)).not.toBeInTheDocument()
+
+      reads.down.clear()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByText('Emma Johnson')).toBeInTheDocument()
+      expect(screen.getByText(/no active enrollments/)).toBeInTheDocument()
+    })
+
+    it('still shows the bare number when the read worked and there is no such person', async () => {
+      const { rows } = (await import('../lib/pocketbase')) as unknown as {
+        rows: Record<string, unknown[]>
+      }
+      rows['persons'] = []
+      open()
+      expect(await screen.findByText('Person #1000001')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    })
   })
 
   it('says the siblings could not be read when the household is not known', async () => {

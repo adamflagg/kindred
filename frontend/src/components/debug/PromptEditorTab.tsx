@@ -296,6 +296,9 @@ export function PromptEditorTab() {
                         )
                         if (!confirmSwitch) return
                       }
+                      // The old prompt's edits go here, not when the new text arrives: if that read fails, Save would
+                      // write them over the new prompt.
+                      setHasUnsavedChanges(false)
                       // Reset the loaded prompt name so content will load for the new prompt
                       setLastLoadedPromptName(null)
                       setUserSelectedPrompt(prompt.name)

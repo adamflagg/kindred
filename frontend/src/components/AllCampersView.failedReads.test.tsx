@@ -96,6 +96,20 @@ describe('AllCampersView when a read fails', () => {
     expect(await screen.findByText('1 assigned')).toBeInTheDocument()
   })
 
+  it('says it is loading, not that nobody was found, while the sessions are read again', async () => {
+    reads.sessions.mockImplementationOnce(failing) // the page's own read; the campers' read of them works
+    open()
+    expect(await screen.findByText(FAILED)).toBeInTheDocument()
+
+    reads.sessions.mockImplementation(() => new Promise(() => undefined))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Loading campers...')).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150))) // past the table's own 100 ms wait
+    expect(reads.attendees).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Loading campers...')).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument()
+  })
+
   it('still says no campers were found when the read worked and brought none', async () => {
     reads.attendees.mockResolvedValue([])
     open()

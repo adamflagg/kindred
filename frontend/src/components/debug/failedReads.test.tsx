@@ -1,6 +1,7 @@
 /** The debug pages say a failed list failed, where the list would be: never a blank editor or "no results". */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { EditorView } from '@codemirror/view'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -24,6 +25,7 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth, isAuthenticated: true, isAuthLoading: false }),
 }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
+vi.mock('../../kit/confirm', () => ({ askConfirm: () => true }))
 vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 
 let client: QueryClient
@@ -78,6 +80,24 @@ describe('Prompt Editor', () => {
 
     expect(await screen.findByText(/^Failed to load prompt data/)).toBeInTheDocument()
     expect(container.querySelector('.cm-editor')).toBeNull()
+  })
+
+  it('offers no Save for a prompt that could not be read: it would write the last one over it', async () => {
+    server.answers = {
+      'prompts/disambiguate': null,
+      ...server.answers,
+      prompts: { prompts: [PROMPT, { ...PROMPT, name: 'disambiguate' }] },
+    }
+    const { container } = open(<PromptEditorTab />)
+    await screen.findByText('You read requests.')
+    const editor = EditorView.findFromDOM(container)
+    act(() => editor?.dispatch({ changes: { from: 0, insert: 'Edited. ' } }))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: /parse requests/i }))
+    fireEvent.click(screen.getByRole('button', { name: /disambiguate/i }))
+    expect(await screen.findByText(/^Failed to load prompt data/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('keeps the editor when only a later refresh fails', async () => {
