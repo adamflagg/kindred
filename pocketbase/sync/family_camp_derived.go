@@ -1373,31 +1373,29 @@ var adultSlotDigits = strings.NewReplacer("1", "#", "2", "#")
 // crossedLikeSiblings places a form that names fewer than two parents by the
 // answers it shares with siblings whose order is known: the same email in the
 // same slot means the same order, in the other slot the opposite one. An
-// answer both parents gave alike says nothing. Every shared answer has to
-// agree; unclear reports that they did not.
+// answer both parents gave alike says nothing. The majority decides, so one
+// mistyped answer does not; unclear reports a tie.
 func crossedLikeSiblings(form parentAnswers, siblings []judgedAdultForm) (crossed, unclear bool) {
-	var saysCrossed, saysInOrder bool
+	var forCrossed, forInOrder int
 	for _, sibling := range siblings {
 		for question, theirs := range sibling.answers {
 			if theirs[0] == theirs[1] {
 				continue
 			}
 			for slot, answer := range form[question] {
-				if answer == "" {
+				sameSlot := answer == theirs[slot]
+				if answer == "" || !sameSlot && answer != theirs[1-slot] {
 					continue
 				}
-				switch answer {
-				case theirs[slot]:
-					saysCrossed = saysCrossed || sibling.crossed
-					saysInOrder = saysInOrder || !sibling.crossed
-				case theirs[1-slot]:
-					saysCrossed = saysCrossed || !sibling.crossed
-					saysInOrder = saysInOrder || sibling.crossed
+				if sameSlot == sibling.crossed {
+					forCrossed++
+				} else {
+					forInOrder++
 				}
 			}
 		}
 	}
-	return saysCrossed && !saysInOrder, saysCrossed && saysInOrder
+	return forCrossed > forInOrder, forCrossed == forInOrder && forCrossed > 0
 }
 
 // comparableAdultAnswer folds the spellings of one answer together, as the

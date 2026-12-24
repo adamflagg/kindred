@@ -4518,8 +4518,28 @@ func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
 	}
 }
 
+// TestCrossedAdultFormsOutvotesOneMistypedAnswer: the nameless form says "Male"
+// for both parents, so one answer points the other way. The rest still agree.
+func TestCrossedAdultFormsOutvotesOneMistypedAnswer(t *testing.T) {
+	t.Parallel()
+
+	details := map[string]string{
+		"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Adult 2 Email": "olivia@example.com",
+		"Family Camp Gender 1": "Male", "Family Camp Gender 2": "Female",
+	}
+	named := maps.Clone(details)
+	named["Family Camp-P1 First Name"], named["Family Camp-P2 First Name"] = crossedAdultB, crossedAdultA
+	details["Family Camp Gender 2"] = "Male"
+
+	crossed, unclear := crossedAdultForms(crossedHouseholdNames(),
+		append(adultForm("p_unnamed", 1, details), adultForm("p_named", 2, named)...))
+	if !crossed[adultFormKey{"hh_1", "p_unnamed"}] || unclear != 0 {
+		t.Errorf("crossed = %v, unclear = %d; want both forms swapped, none unclear", crossed, unclear)
+	}
+}
+
 // TestProcessAdultsLeavesANamelessFormItCannotMatch: no sibling repeats its
-// answers, or they point both ways. The form stays as typed.
+// answers, or they point both ways equally. The form stays as typed.
 func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
 	t.Parallel()
 
@@ -4537,7 +4557,7 @@ func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
 	}{
 		{"nothing in common", map[string]string{"Family Camp Adult 1 Email": "noah@example.com"}, 0},
 		{"only an answer both parents share", map[string]string{"Family Camp-Relationship to 1": "Parent"}, 0},
-		{"answers point both ways", map[string]string{
+		{"answers point both ways equally", map[string]string{
 			"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Gender 1": "Female"}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
