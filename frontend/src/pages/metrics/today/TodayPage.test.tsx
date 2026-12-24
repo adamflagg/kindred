@@ -133,13 +133,13 @@ const SESSIONS: ApiTodaySessions = {
       session_type: 'embedded',
       enrolled: 109,
       waitlisted: 6,
-      beds: 120,
+      max: 120,
       goal: 115,
       prior: 104,
       parts: [
-        { label: 'Girls', enrolled: 51, waitlisted: 2, beds: 54, prior: 50 },
-        { label: 'Boys', enrolled: 47, waitlisted: 4, beds: 54, prior: 54 },
-        { label: 'AG', enrolled: 11, waitlisted: 0, beds: 12, prior: 0 },
+        { label: 'Girls', enrolled: 51, waitlisted: 2, prior: 50 },
+        { label: 'Boys', enrolled: 47, waitlisted: 4, prior: 54 },
+        { label: 'AG', enrolled: 11, waitlisted: 0, prior: 0 },
       ],
     },
     {
@@ -148,13 +148,13 @@ const SESSIONS: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 277,
       waitlisted: 28,
-      beds: 288,
+      max: 288,
       goal: null,
       prior: 268,
       parts: [
-        { label: 'Girls', enrolled: 134, waitlisted: 10, beds: 138, prior: 130 },
-        { label: 'Boys', enrolled: 131, waitlisted: 16, beds: 138, prior: 126 },
-        { label: 'AG', enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
+        { label: 'Girls', enrolled: 134, waitlisted: 10, prior: 130 },
+        { label: 'Boys', enrolled: 131, waitlisted: 16, prior: 126 },
+        { label: 'AG', enrolled: 12, waitlisted: 2, prior: 12 },
       ],
     },
   ],
@@ -441,12 +441,12 @@ describe('Today › Session fill', () => {
       session_type: 'main',
       enrolled: 60,
       waitlisted: 0,
-      beds: 72,
+      max: 72,
       goal: 70,
       prior: null,
       parts: [
-        { label: 'Girls' as const, enrolled: 30, waitlisted: 0, beds: 36, prior: null },
-        { label: 'Boys' as const, enrolled: 30, waitlisted: 0, beds: 36, prior: null },
+        { label: 'Girls' as const, enrolled: 30, waitlisted: 0, prior: null },
+        { label: 'Boys' as const, enrolled: 30, waitlisted: 0, prior: null },
       ],
       ...over,
     })
@@ -567,7 +567,7 @@ describe('Today › Session fill', () => {
       session_type: 'main',
       enrolled: 50,
       waitlisted: 0,
-      beds: 60,
+      max: 60,
       goal: null,
       prior: 50,
       merged: true,
@@ -576,7 +576,7 @@ describe('Today › Session fill', () => {
         { name: 'Session 6 West', prior: 50, folded: false },
         { name: 'in more than one', prior: -50, folded: false },
       ],
-      parts: [{ label: '', enrolled: 50, waitlisted: 0, beds: 60, prior: null }],
+      parts: [{ label: '', enrolled: 50, waitlisted: 0, prior: null }],
     }
     vi.mocked(useTodaySessions).mockReturnValue(
       q({ ...SESSIONS, rows: [...SESSIONS.rows, merged] }) as unknown as ReturnType<
@@ -606,12 +606,12 @@ describe('Today › Session fill', () => {
             session_type: 'main',
             enrolled: 20,
             waitlisted: 0,
-            beds: 40,
+            max: 40,
             goal: null,
             prior: null,
             parts: [
-              { label: 'Girls', enrolled: 10, waitlisted: 0, beds: 20, prior: null },
-              { label: 'Boys', enrolled: 10, waitlisted: 0, beds: 20, prior: null },
+              { label: 'Girls', enrolled: 10, waitlisted: 0, prior: null },
+              { label: 'Boys', enrolled: 10, waitlisted: 0, prior: null },
             ],
           },
         ],
@@ -645,13 +645,13 @@ describe('Today › Session fill', () => {
         .queryAllByRole('listitem')
         .find((line) => words.test(line.textContent.replace(/^\d+\.\s*/, ''))) ?? null
 
-    it('keeps its order: Bunk plan, then Budget goal', () => {
+    it('keeps its order: Max, then Budget goal', () => {
       renderPage()
       const names = within(fill())
         .getAllByRole('button')
         .map((button) => button.textContent)
-        .filter((name) => name === 'Budget goal' || name === 'Bunk plan')
-      expect(names).toEqual(['Bunk plan', 'Budget goal'])
+        .filter((name) => name === 'Budget goal' || name === 'Max')
+      expect(names).toEqual(['Max', 'Budget goal'])
     })
 
     it('defaults to Budget goal, with goals and no open places', () => {
@@ -659,7 +659,7 @@ describe('Today › Session fill', () => {
       pressed('Budget goal')
       expect(within(fill()).getByRole('columnheader', { name: /Goal/ })).toBeInTheDocument()
       expect(within(fill()).queryByRole('columnheader', { name: /Open places/ })).toBeNull()
-      expect(fill()).not.toHaveTextContent('AG full')
+      expect(fill()).not.toHaveTextContent('11 left')
       expect(within(fill()).getByRole('link', { name: /Forecast/ })).toHaveAttribute(
         'href',
         '/analytics/registration/forecast'
@@ -667,17 +667,18 @@ describe('Today › Session fill', () => {
       expect(note(/^Fill: Goal is the participant goal/)).toBeInTheDocument()
     })
 
-    it('a season with no goal entered opens on Bunk plan, with beds and open places', () => {
+    it('a season with no goal entered opens on Max, with open places for the whole session', () => {
       answer(NO_GOALS)
       renderPage()
-      pressed('Bunk plan')
-      expect(within(fill()).getByRole('columnheader', { name: /Beds/ })).toBeInTheDocument()
-      expect(fill()).toHaveTextContent('AG full')
+      pressed('Max')
+      expect(within(fill()).getByRole('columnheader', { name: /^Max/ })).toBeInTheDocument()
+      expect(within(fill()).getAllByRole('row')[2]!).toHaveTextContent('11 left')
+      expect(fill()).not.toHaveTextContent(/Girls|Boys|AG/)
       expect(within(fill()).getByRole('link', { name: /Availability/ })).toHaveAttribute(
         'href',
         '/analytics/registration/availability'
       )
-      expect(note(/^Fill: Beds are the bunk plan/)).toBeInTheDocument()
+      expect(note(/^Fill: Max is the most campers/)).toBeInTheDocument()
     })
 
     it("a pick that shows no goal stays on Budget goal: the season's goals decide", () => {
@@ -688,20 +689,25 @@ describe('Today › Session fill', () => {
     })
 
     it('an explicit fill in the address wins, either way', () => {
-      renderPage('/analytics/today?fill=plan')
-      pressed('Bunk plan')
+      renderPage('/analytics/today?fill=max')
+      pressed('Max')
       cleanup()
       answer(NO_GOALS)
       renderPage('/analytics/today?fill=goal')
       pressed('Budget goal')
     })
 
-    it('a choice is written to the address, Bunk plan and Budget goal both', () => {
+    it('a link kept from when it read Bunk plan opens on Max', () => {
+      renderPage('/analytics/today?fill=plan')
+      pressed('Max')
+    })
+
+    it('a choice is written to the address, Max and Budget goal both', () => {
       renderPage()
       expect(screen.getByTestId('where')).not.toHaveTextContent('fill=')
-      fireEvent.click(within(fill()).getByRole('button', { name: 'Bunk plan' }))
-      expect(screen.getByTestId('where')).toHaveTextContent('fill=plan')
-      pressed('Bunk plan')
+      fireEvent.click(within(fill()).getByRole('button', { name: 'Max' }))
+      expect(screen.getByTestId('where')).toHaveTextContent('fill=max')
+      pressed('Max')
       fireEvent.click(within(fill()).getByRole('button', { name: 'Budget goal' }))
       expect(screen.getByTestId('where')).toHaveTextContent('fill=goal')
       pressed('Budget goal')
@@ -733,9 +739,49 @@ describe('Today › Session fill', () => {
 
     it('while Session fill loads, an explicit fill is described at once', () => {
       answer(undefined, { isLoading: true })
-      renderPage('/analytics/today?fill=plan')
-      expect(note(/^Fill: Beds are the bunk plan/)).toBeInTheDocument()
+      renderPage('/analytics/today?fill=max')
+      expect(note(/^Fill: Max is the most campers/)).toBeInTheDocument()
     })
+  })
+
+  it('a session with no Max reads "Max not set", with no pill, and stays out of the total', () => {
+    const rows = SESSIONS.rows.map((r) => (r.session_cm_id === 1000200 ? { ...r, max: null } : r))
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({ ...SESSIONS, rows }) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage('/analytics/today?fill=max')
+    const [, , s2, total] = within(fill()).getAllByRole('row')
+    expect(s2!).toHaveTextContent('Max not set')
+    expect(s2!).not.toHaveTextContent(/left|full/)
+    expect(total!).toHaveTextContent('38612091%')
+  })
+
+  it("one session picked: its cabin groups have no Max, and its total is the session's", () => {
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        selectedSessionCmId: 1000200,
+        selectedSession: { cm_id: 1000200, name: 'Session 2' },
+      })
+    )
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({ ...SESSIONS, total: null, rows: [SESSIONS.rows[1]!] }) as unknown as ReturnType<
+        typeof useTodaySessions
+      >
+    )
+    renderPage('/analytics/today?fill=max')
+    const [, girls, , , total] = within(fill()).getAllByRole('row')
+    expect(girls!).toHaveTextContent('Girls134Max is set per session')
+    expect(total!).toHaveTextContent('Session 227728896%11 left')
+  })
+
+  it('a season with no Max typed says so once, in the head', () => {
+    const rows = SESSIONS.rows.map((r) => ({ ...r, max: null }))
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({ ...SESSIONS, rows }) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage('/analytics/today?fill=max')
+    expect(screen.getAllByText(/· Max not set/)).toHaveLength(1)
+    expect(within(fill()).queryByRole('columnheader', { name: /^Max/ })).toBeNull()
   })
 
   it('a session with no goal reads "goal not set yet"', () => {
@@ -847,7 +893,7 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
 
   it('a session keeps its own match and the length its own figure, one row each and no total', () => {
     pick('2-week', byLength({}))
-    renderPage('/analytics/today?fill=plan')
+    renderPage('/analytics/today?fill=max')
     const [sessions] = tables()
     expect(rowTexts(sessions!)).toHaveLength(1)
     expect(rowTexts(sessions!)[0]!.at(-1)).toBe('▲ 9 · 268')
@@ -861,11 +907,11 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   })
 
   it('the row is the one with nothing picked', () => {
-    renderPage('/analytics/today?fill=plan')
+    renderPage('/analytics/today?fill=max')
     const whole = rowTexts(tables()[0]!).find((r) => r[0] === 'Session 2')
     cleanup()
     pick('2-week', byLength({}))
-    renderPage('/analytics/today?fill=plan')
+    renderPage('/analytics/today?fill=max')
     expect(rowTexts(tables()[0]!)[0]).toEqual(whole)
   })
 
@@ -892,11 +938,11 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   })
 
   it('each table says what it compares, only while a length is picked', () => {
-    renderPage('/analytics/today?fill=plan')
+    renderPage('/analytics/today?fill=max')
     expect(fill()).not.toHaveTextContent('beside')
     cleanup()
     pick('2-week', byLength({}))
-    renderPage('/analytics/today?fill=plan')
+    renderPage('/analytics/today?fill=max')
     expect(fill()).toHaveTextContent(
       /1 session · counted in camper-sessions\d · each beside its own match in 2026/
     )
@@ -1157,8 +1203,8 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
   })
 
   it("follows the Fill switch, and its total is Session fill's", async () => {
-    show(WITH_LENGTHS, '/analytics/today?fill=plan')
-    expect(within(table()).getByRole('columnheader', { name: /Beds/ })).toBeInTheDocument()
+    show(WITH_LENGTHS, '/analytics/today?fill=max')
+    expect(within(table()).getByRole('columnheader', { name: /^Max/ })).toBeInTheDocument()
     const total = () => cells('At Camp')
     expect(total().slice(0, 3)).toEqual(['At Camp', '386', '408'])
     expect(total().at(-1)).toBe('▲ 14 · 372')
@@ -1430,7 +1476,6 @@ const S2_FOLDED = {
       label: 'Girls' as const,
       enrolled: 134,
       waitlisted: 10,
-      beds: 138,
       prior: 193,
       prior_parts: [
         { name: 'Session 2', prior: 130, folded: false },
@@ -1442,7 +1487,6 @@ const S2_FOLDED = {
       label: 'Boys' as const,
       enrolled: 131,
       waitlisted: 16,
-      beds: 138,
       prior: 187,
       prior_parts: [
         { name: 'Session 2', prior: 126, folded: false },
@@ -1450,7 +1494,7 @@ const S2_FOLDED = {
         { name: 'Session 2b', prior: 33, folded: true },
       ],
     },
-    { label: 'AG' as const, enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
+    { label: 'AG' as const, enrolled: 12, waitlisted: 2, prior: 12 },
   ],
 }
 const FOLDED: ApiTodaySessions = {

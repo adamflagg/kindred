@@ -163,12 +163,12 @@ const FILL: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 46,
       waitlisted: 2,
-      beds: 48,
+      max: 48,
       goal: 50,
       prior: 36,
       parts: [
-        { label: 'Girls', enrolled: 24, waitlisted: 1, beds: 24, prior: null },
-        { label: 'Boys', enrolled: 22, waitlisted: 1, beds: 24, prior: null },
+        { label: 'Girls', enrolled: 24, waitlisted: 1, prior: null },
+        { label: 'Boys', enrolled: 22, waitlisted: 1, prior: null },
       ],
     },
     {
@@ -177,12 +177,12 @@ const FILL: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 20,
       waitlisted: 0,
-      beds: 48,
+      max: 48,
       goal: 50,
       prior: 18,
       parts: [
-        { label: 'Girls', enrolled: 10, waitlisted: 0, beds: 24, prior: null },
-        { label: 'Boys', enrolled: 10, waitlisted: 0, beds: 24, prior: null },
+        { label: 'Girls', enrolled: 10, waitlisted: 0, prior: null },
+        { label: 'Boys', enrolled: 10, waitlisted: 0, prior: null },
       ],
     },
   ],
@@ -265,7 +265,7 @@ describe('chip capture 03b: registration and Today', () => {
         <SessionFillTable
           data={FILL}
           oneSession={null}
-          basis="plan"
+          basis="max"
           notes={{ same: 1, sessions: 2, fill: 3 }}
         />
       </MemoryRouter>

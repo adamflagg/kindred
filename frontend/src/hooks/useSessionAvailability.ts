@@ -12,52 +12,48 @@ export interface WaitlistedPerson {
   position: number
 }
 
-interface GenderAvailability {
-  min_grade: number | null
-  max_grade: number | null
-  enrolled: number
+/** How full a session's enrolled campers make its Max; `not_set` while staff have typed none. Never the bunk plan's. */
+export type MaxStatus = 'not_set' | 'open' | 'limited' | 'full'
+
+export interface Waiting {
   waitlisted: number
-  capacity: number | null
-  status: 'open' | 'limited' | 'full'
   waitlisted_by_grade: Record<number, number>
   waitlisted_persons: WaitlistedPerson[]
 }
 
-export interface SessionAvailabilityData {
+/** One gender's campers: its session has one Max and one status, so a gender has neither. */
+interface GenderAvailability extends Waiting {
+  enrolled: number
+}
+
+/** One group judged whole against its typed Max. */
+export interface GroupAvailability extends Waiting {
   session_cm_id: number
   session_name: string
+  min_grade: number | null
+  max_grade: number | null
+  enrolled: number
+  max: number | null
+  /** The ones with no Max, when only some of a session and its all-gender cabins have one. */
+  max_missing?: string[] | null
+  status: MaxStatus
+}
+
+export interface SessionAvailabilityData extends GroupAvailability {
   session_type: string
   sort_order: number
+  /** How many of `enrolled` are in its all-gender cabins. */
+  cabins_enrolled: number
   girls: GenderAvailability
   boys: GenderAvailability
 }
 
-export interface AGSessionAvailabilityData {
-  session_cm_id: number
-  session_name: string
+export interface AGSessionAvailabilityData extends GroupAvailability {
   parent_session_name: string | null
-  min_grade: number | null
-  max_grade: number | null
-  enrolled: number
-  waitlisted: number
-  capacity: number | null
-  status: 'open' | 'limited' | 'full'
-  waitlisted_by_grade: Record<number, number>
-  waitlisted_persons: WaitlistedPerson[]
 }
 
-export interface TeenSessionAvailabilityData {
-  session_cm_id: number
-  session_name: string
+export interface TeenSessionAvailabilityData extends GroupAvailability {
   session_type: string
-  min_grade: number | null
-  max_grade: number | null
-  enrolled: number
-  waitlisted: number
-  capacity: number | null
-  status: 'open' | 'limited' | 'full'
-  waitlisted_by_grade: Record<number, number>
-  waitlisted_persons: WaitlistedPerson[]
 }
 
 export interface SessionAvailabilityResponse {

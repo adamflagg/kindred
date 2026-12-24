@@ -39,13 +39,13 @@ export type AgSessionAvailability = {
    */
   waitlisted?: number
   /**
-   * Capacity
+   * Max
    */
-  capacity?: number | null
+  max?: number | null
   /**
    * Status
    */
-  status?: string
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   /**
    * Waitlisted By Grade
    */
@@ -5716,15 +5716,27 @@ export type ForecastLengthRow = {
    */
   pct_of_goal?: number | null
   /**
-   * Beds
+   * Max
    *
-   * Availability's beds added up; None when any session has none planned
+   * The sessions' Maxes added up; None when any has none
    */
-  beds?: number | null
+  max?: number | null
   /**
-   * Prior Beds
+   * Max Enrolled
+   *
+   * On the total: the campers in the sessions with a Max, which `places_left` counts
    */
-  prior_beds?: number | null
+  max_enrolled?: number | null
+  /**
+   * Places Left
+   *
+   * As on the session table's rows
+   */
+  places_left?: number | null
+  /**
+   * Prior Max
+   */
+  prior_max?: number | null
   /**
    * By Session
    *
@@ -7277,17 +7289,9 @@ export type GapsResponse = {
 /**
  * GenderAvailability
  *
- * Availability data for one gender within a session.
+ * One gender's campers in a session. No Max and no status: those are the whole session's.
  */
 export type GenderAvailability = {
-  /**
-   * Min Grade
-   */
-  min_grade?: number | null
-  /**
-   * Max Grade
-   */
-  max_grade?: number | null
   /**
    * Enrolled
    */
@@ -7296,14 +7300,6 @@ export type GenderAvailability = {
    * Waitlisted
    */
   waitlisted?: number
-  /**
-   * Capacity
-   */
-  capacity?: number | null
-  /**
-   * Status
-   */
-  status?: string
   /**
    * Waitlisted By Grade
    */
@@ -10952,11 +10948,11 @@ export type LengthOwnComparison = {
    */
   prior_sessions: Array<string>
   /**
-   * Prior Beds
+   * Prior Max
    *
-   * Their beds; None when any of them has none planned
+   * Their Maxes added up; None when any of them has none
    */
-  prior_beds?: number | null
+  prior_max?: number | null
   /**
    * Split With
    *
@@ -19667,7 +19663,7 @@ export type SessionAttributionConflictsResponse = {
 /**
  * SessionAvailability
  *
- * Availability for one non-AG session.
+ * One non-AG session, judged whole: its enrolled campers against its typed Max.
  */
 export type SessionAvailability = {
   /**
@@ -19686,6 +19682,62 @@ export type SessionAvailability = {
    * Sort Order
    */
   sort_order?: number
+  /**
+   * Min Grade
+   */
+  min_grade?: number | null
+  /**
+   * Max Grade
+   */
+  max_grade?: number | null
+  /**
+   * Enrolled
+   *
+   * Enrolled campers, its all-gender cabins' included
+   */
+  enrolled?: number
+  /**
+   * Cabins Enrolled
+   *
+   * How many of `enrolled` are in its all-gender cabins
+   */
+  cabins_enrolled?: number
+  /**
+   * Waitlisted
+   *
+   * Waitlisted campers, its all-gender cabins' included
+   */
+  waitlisted?: number
+  /**
+   * Max
+   *
+   * The Max typed for it, its all-gender cabins' added; None when any has none
+   */
+  max?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Status
+   *
+   * How full `enrolled` makes `max`; not_set without one
+   */
+  status?: 'not_set' | 'open' | 'limited' | 'full'
+  /**
+   * Waitlisted By Grade
+   *
+   * The session's own waitlist, every gender together (cabins have their own rows)
+   */
+  waitlisted_by_grade?: {
+    [key: string]: number
+  }
+  /**
+   * Waitlisted Persons
+   */
+  waitlisted_persons?: Array<WaitlistedPerson>
   girls?: GenderAvailability
   boys?: GenderAvailability
 }
@@ -19747,15 +19799,27 @@ export type SessionBreakdown = {
   /**
    * Capacity
    *
-   * Session capacity (if available)
+   * The session's Max, its all-gender cabins' added, as Availability, Today and Forecast read it. None when not set (never the bunk plan's beds), and on a teen program's later sessions (`max_with`)
    */
   capacity?: number | null
   /**
    * Utilization
    *
-   * Capacity utilization percentage
+   * The enrolled campers as a percent of `capacity`
    */
   utilization?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Max With
+   *
+   * A teen program has one Max for all its sessions. On the row that carries it: the others counted in `utilization`; on each other row: that row's name
+   */
+  max_with?: Array<string> | null
 }
 
 /**
@@ -19862,6 +19926,30 @@ export type SessionForecast = {
    * On a total: the campers in the sessions whose goal is complete, the figure `participant_goal` is compared with (as on Today's total). `enrolled` stays everyone. None on a session row and when no session has a goal
    */
   goal_enrolled?: number | null
+  /**
+   * Max
+   *
+   * The most campers staff would enroll, typed on Manage > Registration. A session's adds its all-gender cabins'; None when any of them has none (`max_missing`), never a partial total or the bunk plan's beds
+   */
+  max?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Max Enrolled
+   *
+   * On a total: the campers in the sessions with a Max, the figure `max` is compared with
+   */
+  max_enrolled?: number | null
+  /**
+   * Places Left
+   *
+   * max - enrolled (a total's: max - max_enrolled); below zero when over it. A waitlist never counts
+   */
+  places_left?: number | null
   /**
    * Price
    *
@@ -21624,13 +21712,13 @@ export type TeenSessionAvailability = {
    */
   waitlisted?: number
   /**
-   * Capacity
+   * Max
    */
-  capacity?: number | null
+  max?: number | null
   /**
    * Status
    */
-  status?: string
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   /**
    * Waitlisted By Grade
    */
@@ -22441,7 +22529,8 @@ export type TodayResponse = {
 /**
  * TodaySessionPart
  *
- * One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program ("").
+ * One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program (""). The session's Max is
+ * never split between them.
  */
 export type TodaySessionPart = {
   /**
@@ -22462,12 +22551,6 @@ export type TodaySessionPart = {
    * Waitlisted camper-sessions
    */
   waitlisted: number
-  /**
-   * Beds
-   *
-   * Bunk-plan beds (or the places set in Manage); None when none are set
-   */
-  beds: number | null
   /**
    * Prior
    *
@@ -22513,11 +22596,17 @@ export type TodaySessionRow = {
    */
   waitlisted: number
   /**
-   * Beds
+   * Max
    *
-   * Bunk-plan beds or Manage's places; None when none are set
+   * The session's Max, its all-gender cabins' added, as Availability reads it; None when any has none
    */
-  beds: number | null
+  max: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none (`max` is None)
+   */
+  max_missing?: Array<string> | null
   /**
    * Goal
    *
@@ -22603,7 +22692,7 @@ export type TodaySessionsResponse = {
   /**
    * Season Has Goals
    *
-   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on the bunk plan only in a season with none
+   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on Max only in a season with none
    */
   season_has_goals: boolean
   /**

@@ -120,6 +120,8 @@ export const AVAIL_TONE = {
   limited: 'bg-amber-200 dark:bg-amber-800/50',
   full: 'bg-red-200 dark:bg-red-900/50',
   na: 'bg-neutral-200 dark:bg-neutral-700',
+  /** No Max typed: nothing to colour by, so no colour, and never the open green. */
+  notSet: 'bg-transparent',
 } as const
 export const HERO_KEY_TONE = {
   done: 'bg-forest-700 dark:bg-forest-500',
