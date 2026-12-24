@@ -113,8 +113,9 @@ class TodayReasonOut(BaseModel):
 
 class TodayNextUpOut(BaseModel):
     """One household Today's home page names on a queue line (spec 2026-10-10 §5.5): the household once, at its oldest
-    request on the line. `days` is on the line's own clock (Needs an offer: since asked; Waiting on the family: since
-    posted; Pending approval: since keyed for approval) and None on a line that has no clock. Casework and finance only:
+    request on the line. `days` is on the line's own clock (Needs an offer: since asked, or for Round 1 since the later
+    of the aid deadline and the day the request came in; Waiting on the family: since posted; Pending approval: since
+    keyed for approval) and None on a line that has no clock, or before Round 1's starts. Casework and finance only:
     the development section never carries one (§9.4)."""
 
     household_cm_id: int
@@ -154,6 +155,9 @@ class TodayLineOut(BaseModel):
     due_soon: bool = False  # refund_grant, from Oct 1 to its Oct 30 deadline: ranked right after the overdue lines
     overdue_after_days: int | None = None  # the line's TODAY_OVERDUE_DAYS threshold; None on a line without one
     next_up: list[TodayNextUpOut] = Field(default_factory=list)  # oldest first, at most NEXT_UP_CAP households
+    # needs_offer, waiting_on_family, pending_approval: every household on the line in next_up's order, by cm id, which
+    # is the order Start Queue Walk steps through. Empty on every other line; never on a development line (§9.4).
+    walk_order: list[int] = Field(default_factory=list)
     names: list[str] = Field(
         default_factory=list
     )  # development lines: the funders or descriptions it counts, by name; no family data (§9.4)

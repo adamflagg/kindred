@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Protocol
 
+from api.constants.collections import AID_REQUESTS
 from api.schemas.financial_aid import UnclassifiedSource
 from api.schemas.financial_aid_decisions import GridRowOut, QueueOut, RoundOut
 from api.schemas.financial_aid_grants import (
@@ -71,15 +72,18 @@ from api.services.financial_aid_queues import (
     row_late_match_to_offer,
 )
 from api.services.financial_aid_raised_holds import RaisedHold, latest_posted_round
+from api.services.financial_aid_reports_service import FIRST_RECEIVED_SEASON
 from api.services.financial_aid_rules_service import (
     SECTIONS_NOT_APPROVED_ON_RULES_TAB,
     RulesNotFoundError,
     RulesVersion,
 )
 from api.services.financial_aid_to_place_service import NO_OPEN_LINES, OpenToPlace, ToPlaceCounts, open_to_place
+from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.holds import MANUAL_HOLD
 from bunking.financial_aid.decisions.pricing import NO_APPROVED_RULES
 from bunking.financial_aid.decisions.rounds import DecisionEvent
+from bunking.financial_aid.received import edit_predecessors, received_dates
 from bunking.financial_aid.rules.schema import AidRules
 from bunking.logging_config import get_logger
 
@@ -149,6 +153,8 @@ class TodayInputs:
     # The season's rules `grants.offset_programs`; None: not read (every program counts). Only a late grant on one of
     # these can have lowered an award (the calculator's not_offset_program case).
     offset_programs: frozenset[str] | None = None
+    # The season's aid application deadline; None: not set. Round 1's clock on Needs an offer starts no earlier.
+    deadline: date | None = None
 
 
 def _families(rows: Iterable[GridRowOut]) -> int:
@@ -188,6 +194,7 @@ def _line(
     overdue: bool = False,
     due_soon: bool = False,
     next_up: list[TodayNextUpOut] | None = None,
+    walk_order: list[int] | None = None,
 ) -> TodayLineOut:
     """A line counting grid rows: families and requests. `listed` lines that are no Requests view name their
     request ids, so Open › shows exactly what was counted (D21; plan review I4)."""
@@ -206,6 +213,7 @@ def _line(
         due_soon=due_soon,
         overdue_after_days=TODAY_OVERDUE_DAYS.get(key),
         next_up=next_up or [],
+        walk_order=walk_order or [],
     )
 
 
@@ -251,23 +259,50 @@ def waiting_overdue_on(row: GridRowOut) -> date | None:
     return since + timedelta(days=WAITING_TOO_LONG_DAYS + 1) if since is not None else None
 
 
-def _asked_clock(row: GridRowOut) -> tuple[date | None, RoundOut | None]:
-    """Needs an offer's clock: the oldest ask among the rounds the queue holds."""
-    return _clocked(offer_rounds(row), lambda r: r.asked_on)
+def with_round_one_asks(rows: Iterable[GridRowOut], season: Season, log: Sequence[LogRow]) -> list[GridRowOut]:
+    """`rows` with each Round 1 dated by the day its request was received (received.received_dates, camp time). Only
+    Rounds 2 and 3 are asked for by an event of their own: Round 1's ask is the request itself, so no round date says
+    when. A request the log never saw created stays undated."""
+    received = received_dates(season.requests.keys(), log, predecessors=edit_predecessors(season.requests.values()))
+
+    def dated(row: GridRowOut) -> GridRowOut:
+        at = received.get(row.request_id)
+        if at is None:
+            return row
+        day = at.astimezone(CAMP_TZ).date()
+        return row.model_copy(
+            update={"rounds": [r.model_copy(update={"asked_on": day}) if r.round == 1 else r for r in row.rounds]}
+        )
+
+    return [dated(row) for row in rows]
 
 
-def _asked_since(row: GridRowOut) -> date | None:
-    return _asked_clock(row)[0]
+def _asked_clock(deadline: date | None) -> Clock:
+    """Needs an offer's clock: the oldest ask among the rounds the queue holds. Round 1's starts on the later of the
+    season's aid deadline and the day the request was received (owner, 2026-12-23): Round 1 is offered after the
+    deadline, so nothing waits on the camp before it. With no deadline set it starts the day the request came in."""
+
+    def started(r: RoundOut) -> date | None:
+        if r.round != 1 or r.asked_on is None or deadline is None:
+            return r.asked_on
+        return max(r.asked_on, deadline)
+
+    return lambda row: _clocked(offer_rounds(row), started)
 
 
-def _pending_clock(row: GridRowOut, keyed: Mapping[tuple[str, int], date]) -> tuple[date | None, RoundOut | None]:
+def _days_since(started: date | None, today: date) -> int | None:
+    """Days on a line's clock; None when it has not started (undated, or Round 1's before the deadline)."""
+    return (today - started).days if started is not None and started <= today else None
+
+
+def _pending_clock(keyed: Mapping[tuple[str, int], date]) -> Clock:
     """Pending approval's clock: when the oldest of the row's pending rounds was keyed for approval."""
-    pending = [r for r in row.rounds if r.status == "pending_approval"]
-    return _clocked(pending, lambda r: keyed.get((row.request_id, r.round)))
 
+    def clock(row: GridRowOut) -> tuple[date | None, RoundOut | None]:
+        pending = [r for r in row.rounds if r.status == "pending_approval"]
+        return _clocked(pending, lambda r: keyed.get((row.request_id, r.round)))
 
-def _pending_since(row: GridRowOut, keyed: Mapping[tuple[str, int], date]) -> date | None:
-    return _pending_clock(row, keyed)[0]
+    return clock
 
 
 def _posted_clock(row: GridRowOut) -> tuple[date | None, RoundOut | None]:
@@ -330,27 +365,39 @@ def _grid_name(camper_name: str, household: str) -> str:
     return camper_name or household
 
 
-def _next_up(rows: Sequence[GridRowOut], today: date, clock: Clock | None) -> list[TodayNextUpOut]:
-    """Each household once, at its oldest request, oldest first (ties by household id), capped. On a clocked line the
-    dated households come first, by their clock, and the undated after them (by first ask) with `days` None; the
-    round and ask named are the round that set the clock. With no clock the order is the first ask, `days` is None and
+def _oldest_first(
+    rows: Sequence[GridRowOut], clock: Clock | None
+) -> list[tuple[date | None, RoundOut | None, GridRowOut]]:
+    """Each household once, at its oldest request, oldest first: (its clock's start, the round to name, the request).
+    On a clocked line the dated households come first, by their clock, and the undated after them; the same day is by
+    first ask, then household id. The round is the one that set the clock. With no clock the order is the first ask and
     the round is the newest."""
-    best: dict[int, tuple[tuple[bool, date], date | None, RoundOut | None, GridRowOut]] = {}
+    best: dict[int, tuple[tuple[bool, date, date], date | None, RoundOut | None, GridRowOut]] = {}
     for row in rows:
         when, rnd = clock(row) if clock is not None else (None, None)
-        order = (when is None, when or _first_ask(row))
+        order = (when is None, when or date.max, _first_ask(row))
         held = best.get(row.household_cm_id)
         if held is None or order < held[0]:
             best[row.household_cm_id] = (order, when, rnd or _newest_round(row), row)
-    ordered = sorted(best.values(), key=lambda entry: (entry[0], entry[3].household_cm_id))[:NEXT_UP_CAP]
+    ordered = sorted(best.values(), key=lambda entry: (entry[0], entry[3].household_cm_id))
+    return [(when, rnd, row) for _, when, rnd, row in ordered]
+
+
+def _walk_order(rows: Sequence[GridRowOut], clock: Clock) -> list[int]:
+    """Every household on a walkable line, in Next up's order: what Start Queue Walk steps through."""
+    return [row.household_cm_id for _, _, row in _oldest_first(rows, clock)]
+
+
+def _next_up(rows: Sequence[GridRowOut], today: date, clock: Clock | None) -> list[TodayNextUpOut]:
+    """The line's first NEXT_UP_CAP households, `_oldest_first`. `days` is None where the clock has not started."""
     out: list[TodayNextUpOut] = []
-    for _, when, rnd, row in ordered:
+    for when, rnd, row in _oldest_first(rows, clock)[:NEXT_UP_CAP]:
         out.append(
             TodayNextUpOut(
                 household_cm_id=row.household_cm_id,
                 label=_grid_name(row.camper_name, row.household_label or row.family_name),
                 tiebreak="" if row.camper_name else row.household_label_tiebreak,
-                days=(today - when).days if when is not None else None,
+                days=_days_since(when, today),
                 camper_name=row.camper_name,
                 session_name=row.session_name,
                 session_type=row.session_type,
@@ -518,8 +565,9 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
     holds = _in(rows, "holds")
     waiting = _in(rows, "waiting_on_family")
     since = [d for d in (_waiting_since(row) for row in waiting) if d is not None]
-    asked = [d for d in (_asked_since(row) for row in needs_offer) if d is not None]
-    offer_oldest = (inputs.today - min(asked)).days if asked else None
+    asked_clock = _asked_clock(inputs.deadline)
+    asked = [d for d in (asked_clock(row)[0] for row in needs_offer) if d is not None]
+    offer_oldest = _days_since(min(asked), inputs.today) if asked else None
     waiting_oldest = (inputs.today - min(since)).days if since else None
     unreconciled = _in(rows, "not_reconciled")
     asks_reason = _in(rows, "cancel_reason")
@@ -543,7 +591,8 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             ),
             oldest_days=offer_oldest,
             overdue=_overdue("needs_offer", offer_oldest),
-            next_up=_next_up(needs_offer, inputs.today, _asked_clock),
+            next_up=_next_up(needs_offer, inputs.today, asked_clock),
+            walk_order=_walk_order(needs_offer, asked_clock),
         ),
         "holds": _line(
             "holds",
@@ -560,6 +609,7 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             ),
             overdue=_overdue("waiting_on_family", waiting_oldest),
             next_up=_next_up(waiting, inputs.today, _waiting_clock),
+            walk_order=_walk_order(waiting, _waiting_clock),
         ),
         "not_reconciled": _line(
             "not_reconciled",
@@ -682,7 +732,8 @@ def _finance(inputs: TodayInputs) -> list[TodayLineOut]:
         (Decimal(str(r.pending_approval)) for row in pending for r in row.rounds if r.pending_approval is not None),
         Decimal(0),
     )
-    keyed = [d for d in (_pending_since(row, inputs.pending_since) for row in pending) if d is not None]
+    pending_clock = _pending_clock(inputs.pending_since)
+    keyed = [d for d in (pending_clock(row)[0] for row in pending) if d is not None]
     pending_oldest = (inputs.today - min(keyed)).days if keyed else None
     intake_codes = (FLAG_AWAITING_RULES, NO_APPROVED_RULES)
     intake = [row for row in rows if any(h.code in intake_codes for h in row.holds)]
@@ -694,7 +745,8 @@ def _finance(inputs: TodayInputs) -> list[TodayLineOut]:
             amount=money(pending_amount),
             oldest_days=pending_oldest,
             overdue=_overdue("pending_approval", pending_oldest),
-            next_up=_next_up(pending, inputs.today, lambda row: _pending_clock(row, inputs.pending_since)),
+            next_up=_next_up(pending, inputs.today, pending_clock),
+            walk_order=_walk_order(pending, pending_clock),
         ),
         "rules_sections": TodayLineOut(
             key="rules_sections",
@@ -1121,10 +1173,13 @@ class TodayService:
             rows = [decisions.row_of(live, names, request_id) for request_id in live.priced]
             if done:  # CLOSED-SEASONS-DONE: history, so every row-derived line and the bar count nothing
                 rows = [close_row(row) for row in rows]
+            elif named and year >= FIRST_RECEIVED_SEASON:  # before it, every request was recorded on its load day
+                rows = with_round_one_asks(rows, live, await self._store.fetch_change_log(year, AID_REQUESTS))
             hold_since = hold_dates(live, await self._store.fetch_raised_holds(year) if casework else ())
             if casework and self._to_place is not None and not done:
                 open_lines = await open_to_place(live, self._to_place)
         look = await self._form_intake(year) if casework and self._form_intake is not None and not done else None
+        document = season[0].rules.document if season is not None and season[0].rules is not None else None
         inputs = TodayInputs(
             year=year,
             rows=rows,
@@ -1142,9 +1197,8 @@ class TodayService:
             descriptions={key: named.description for key, named in named_sources.items()},
             source_ids={key: named.source_id for key, named in named_sources.items()},
             form_intake=look,
-            offset_programs=frozenset(season[0].rules.document.grants.offset_programs)
-            if season is not None and season[0].rules is not None
-            else None,
+            offset_programs=frozenset(document.grants.offset_programs) if document is not None else None,
+            deadline=document.milestones.application_deadline if document is not None else None,
         )
         if done:
             inputs = _closed_inputs(inputs)
