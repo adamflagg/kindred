@@ -1074,11 +1074,3 @@ async def invalidate_metrics_cache(
 ) -> dict[str, int]:
     """Clear the server caches (browser callers). Requires `registration.manage` (admin passes): whoever edits a screen that triggers the clear; see `invalidate_server_caches`."""
     return invalidate_server_caches(sync_type)
-
-
-@router.get("/cache/stats")
-async def get_cache_stats(
-    user: AuthUser = Depends(get_current_user),
-) -> dict[str, int | float]:
-    """Get metrics cache statistics (hit rate, size, etc.)."""
-    return metrics_cache.get_stats()

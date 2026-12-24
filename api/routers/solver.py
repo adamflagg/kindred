@@ -6,9 +6,7 @@ This router handles:
 - Getting solver run status
 - Pre-validation of solver inputs
 - Applying solver results
-- Multi-session solving
 - Solver logs
-- Clearing session assignments
 """
 
 import asyncio
@@ -50,8 +48,6 @@ from ..constants.collections import (
 from ..dependencies import graph_cache, pb, solver_runs
 from ..schemas import (
     ApplySolverResponse,
-    ClearAssignmentsRequest,
-    MultiSessionSolverRequest,
     SkippedCamper,
     SolverRequest,
     SolverResponse,
@@ -230,7 +226,7 @@ async def post_run_sweep(
             )
 
     # Single-flight guard: reject duplicate in-progress sweeps/runs against the
-    # same session or scenario. Mirrors /solver/run and /solver/run-multi-session.
+    # same session or scenario. Mirrors /solver/run.
     for run in solver_runs.values():
         if run.get("status") not in {"pending", "running"}:
             continue
@@ -612,14 +608,6 @@ async def pre_validate_solver(
         raise
 
 
-@router.post("/solver/run/{run_id}/analyze")
-async def analyze_solver_run(
-    run_id: SolverRunKey, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
-) -> None:
-    """Analyze an existing solver run results."""
-    raise HTTPException(status_code=501, detail="Analysis functionality is being reimplemented")
-
-
 @router.post("/solver/apply/{run_id}")
 async def apply_solver_results(
     run_id: SolverRunKey, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
@@ -827,195 +815,7 @@ async def _camper_names(person_cm_ids: Iterable[int], year: int) -> dict[int, st
 
 
 # ========================================
-# Multi-Session Solver
-# ========================================
-
-
-@router.post("/solver/run-multi-session")
-async def run_multi_session_solver(
-    request: MultiSessionSolverRequest,
-    background_tasks: BackgroundTasks,
-    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
-) -> dict[str, Any]:
-    """Run the bunking solver for multiple child sessions of a parent session."""
-    # Same rule as /solver/run: every child run must have a scenario to land in.
-    _require_scenario(request.scenario)
-
-    time_limit = _resolve_time_limit(request.time_limit_per_session)
-
-    try:
-        child_sessions = await asyncio.to_thread(
-            pb.collection(CAMP_SESSIONS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f"parent_id = {request.parent_session_cm_id} && year = {request.year}"},
-        )
-
-        if not child_sessions:
-            child_sessions = await asyncio.to_thread(
-                pb.collection(CAMP_SESSIONS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"cm_id = {request.parent_session_cm_id} && year = {request.year}"},
-            )
-
-        if not child_sessions:
-            raise HTTPException(
-                status_code=404, detail=f"No sessions found for parent ID {request.parent_session_cm_id}"
-            )
-
-        session_groups: dict[str, list[Any]] = {}
-        if request.solve_by_sex:
-            for session in child_sessions:
-                sex_eligible = getattr(session, "sex_eligible", "all")
-                if sex_eligible not in session_groups:
-                    session_groups[sex_eligible] = []
-                session_groups[sex_eligible].append(session)
-        else:
-            session_groups["all"] = child_sessions
-
-        # Single-flight guard: check all child sessions before dispatching any run.
-        # Reject the entire request if any child session already has a pending/running solve.
-        for session in child_sessions:
-            candidate_cm_id = getattr(session, "cm_id", 0)
-            for run in solver_runs.values():
-                if run.get("session_cm_id") == candidate_cm_id and run.get("status") in {"pending", "running"}:
-                    raise HTTPException(
-                        status_code=409,
-                        detail={
-                            "detail": f"Solver already running for session {candidate_cm_id}",
-                            "in_progress_run_id": run["id"],
-                        },
-                    )
-
-        run_ids: dict[str, list[dict[str, Any]]] = {}
-        for sex_group, sessions in session_groups.items():
-            for session in sessions:
-                run_id = str(uuid4())
-                session_cm_id = getattr(session, "cm_id", 0)
-                session_name = getattr(session, "name", "")
-
-                solver_runs[run_id] = {
-                    "id": run_id,
-                    "session_cm_id": session_cm_id,
-                    "parent_session_cm_id": request.parent_session_cm_id,
-                    "sex_group": sex_group,
-                    "status": "pending",
-                    "created_at": datetime.now(UTC),
-                    "config": {
-                        "time_limit": time_limit,
-                        "parent_session_cm_id": request.parent_session_cm_id,
-                        "sex_group": sex_group,
-                    },
-                    "scenario": request.scenario,
-                }
-
-                background_tasks.add_task(
-                    run_solver_task_v2,
-                    run_id,
-                    session_cm_id,
-                    request.year,
-                    time_limit,
-                    request.scenario,
-                    respect_locks=request.respect_locks,
-                )
-
-                if sex_group not in run_ids:
-                    run_ids[sex_group] = []
-                run_ids[sex_group].append(
-                    {"run_id": run_id, "session_cm_id": session_cm_id, "session_name": session_name}
-                )
-
-        return {
-            "parent_session_cm_id": request.parent_session_cm_id,
-            "total_sessions": len(child_sessions),
-            "solver_runs": run_ids,
-            "message": f"Started solver for {len(child_sessions)} sessions",
-        }
-
-    except HTTPException:
-        raise
-    except Exception:
-        logger.error("Multi-session solver failed", exc_info=True)
-        raise
-
-
-# ========================================
-# Session Management
-# ========================================
-
-
-@router.post("/sessions/{session_cm_id}/clear-assignments")
-async def clear_session_assignments(
-    session_cm_id: int,
-    request: ClearAssignmentsRequest,
-    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
-) -> dict[str, Any]:
-    """Clear all assignments for a session and its related sessions' scenario draft."""
-    # Refuse before touching PocketBase: clearing is a delete, and production
-    # bunk assignments are read-only for the solver, same as writes (kindred#2473).
-    scenario = _require_scenario(request.scenario)
-
-    try:
-        # Build session context from request (validates session exists for year)
-        ctx = await build_session_context(session_cm_id, request.year, pb)
-        logger.info(f"Session {session_cm_id} - Found related sessions for clearing: {ctx.related_session_ids}")
-
-        deletions_by_session: defaultdict[int, int] = defaultdict(int)
-        total_deleted = 0
-
-        collection_name = BUNK_ASSIGNMENTS_DRAFT
-        base_filter = f'scenario = "{pb_escape(scenario)}"'
-
-        for sid in ctx.related_session_ids:
-            filter_str = f"{base_filter} && session.cm_id = {int(sid)} && year = {ctx.year}"
-
-            assignments = await asyncio.to_thread(
-                pb.collection(collection_name).get_full_list, batch=PB_PAGE_SIZE, query_params={"filter": filter_str}
-            )
-
-            for assignment in assignments:
-                await asyncio.to_thread(pb.collection(collection_name).delete, assignment.id)
-                deletions_by_session[sid] += 1
-                total_deleted += 1
-
-        session_names = {}
-        all_sessions = await asyncio.to_thread(
-            pb.collection(CAMP_SESSIONS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
-                "filter": f"({' || '.join([f'cm_id = {int(sid)}' for sid in ctx.related_session_ids])}) && year = {ctx.year}"
-            },
-        )
-        for s in all_sessions:
-            cm_id = getattr(s, "cm_id", 0)
-            name = getattr(s, "name", "")
-            session_names[cm_id] = name
-
-        breakdown = []
-        for sid, count in deletions_by_session.items():
-            breakdown.append(
-                {"session_cm_id": sid, "session_name": session_names.get(sid, f"Session {sid}"), "deleted_count": count}
-            )
-
-        # Clearing assignments materially changes the social graph, so any
-        # cached rendering would be stale.
-        graph_cache.invalidate_scenario(int(ctx.year), scenario)
-
-        return {
-            "message": f"Cleared {total_deleted} assignments across {len(ctx.related_session_ids)} related sessions",
-            "total_deleted": total_deleted,
-            "scenario": scenario,
-            "session_breakdown": breakdown,
-        }
-
-    except HTTPException:
-        raise
-    except Exception:
-        logger.error("Error clearing assignments", exc_info=True)
-        raise
-
-
-# ========================================
-# Solver Logs
+# Solver Logs (no screen calls these; they are read by hand)
 # ========================================
 
 

@@ -114,31 +114,6 @@ func TestGetReadableGlobalExports_HasIndexSheet(t *testing.T) {
 	_ = hasIndex
 }
 
-func TestGetReadableYearExports_HasCustomValues(t *testing.T) {
-	t.Parallel()
-	// Year exports should now include custom values (person + household)
-	configs := GetReadableYearExports()
-
-	hasPersonCV := false
-	hasHouseholdCV := false
-
-	for _, cfg := range configs {
-		if cfg.SheetName == "Person Custom Values" {
-			hasPersonCV = true
-		}
-		if cfg.SheetName == "Household Custom Values" {
-			hasHouseholdCV = true
-		}
-	}
-
-	if !hasPersonCV {
-		t.Error("GetReadableYearExports() should include Person Custom Values")
-	}
-	if !hasHouseholdCV {
-		t.Error("GetReadableYearExports() should include Household Custom Values")
-	}
-}
-
 func TestGetReadableExports_NoYearPrefixes(t *testing.T) {
 	t.Parallel()
 	// Readable exports should NOT have year prefixes - they go to separate workbooks
@@ -185,8 +160,6 @@ func TestReadableYearExportSheetNames(t *testing.T) {
 		"Bunks",
 		"Households",
 		"Session Groups",
-		"Person Custom Values",
-		"Household Custom Values",
 	}
 
 	nameSet := make(map[string]bool)

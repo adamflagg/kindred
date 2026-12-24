@@ -242,7 +242,6 @@ tmp/
 !**/sample_*.csv
 !config/staff_list.example.json
 !config/nicknames_override.example.json
-!config/sheets_export.example.json
 !config/sheets_sharing.example.json
 !config/session_lineages.example.json
 !config/branding.json
