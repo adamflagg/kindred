@@ -15,6 +15,13 @@ if TYPE_CHECKING:
     from .base import SolverContext
 
 
+def age_to_months(age: float) -> int:
+    """Convert a CampMinder age (years.months: 12.11 is 12 years 11 months) to total months."""
+    years = int(age)
+    months = round((age - years) * 100)
+    return years * 12 + months
+
+
 def extract_bunk_level(bunk_name: str) -> str | None:
     """Extract level from bunk name (e.g., 'B-3' -> '3', 'B-Aleph' -> 'Aleph', 'G-6A' -> '6').
 
