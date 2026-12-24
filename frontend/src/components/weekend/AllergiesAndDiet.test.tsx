@@ -192,16 +192,18 @@ describe('Allergies and diet — what is asked for, and what is kept', () => {
     })
   })
 
-  it('leaves a failed read to the one line Housing needs prints', async () => {
-    authedFetch.mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: async () => ({}),
+  it('says on its own heading that the answers could not be read, even with Housing needs shut', async () => {
+    const { rerender } = render(sections(family(SANTANGELO)))
+    // Folds stay as staff leave them from one family to the next, so Housing needs' own line is hidden.
+    await userEvent.click(await screen.findByRole('button', { name: 'Housing needs' }))
+    authedFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    rerender(sections(family(GYAMFI)))
+
+    const failed = await screen.findByRole('button', {
+      name: /^Allergies and diet\s*Couldn't load$/,
     })
-    render(sections(family(SANTANGELO, { flags: {} })))
-    expect(await screen.findByTestId('housing-need-fetch-error')).toHaveTextContent(
-      'Failed to load medical details'
-    )
-    expect(heading()).toBeNull()
+    expect(screen.queryByText(/Failed to load medical details/)).toBeNull()
+    await userEvent.click(failed)
+    expect(screen.getByText(/Failed to load medical details/)).toBeVisible()
   })
 })

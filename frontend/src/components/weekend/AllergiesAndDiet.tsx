@@ -6,14 +6,17 @@
  * THE READ IS THE PANEL'S OWN. Whether there is anything to open is itself one of the gated answers:
  * the roster carries no such flag, on purpose (kindred#1889), so this cannot wait for the click. It
  * watches the `useHouseholdMedical` query `HousingNeedDetails` already makes for the open family, so
- * it adds no request, opening it adds none, and the answers leave the cache with the panel. A failed
- * read is that section's line to print: "Failed to load medical details".
+ * it adds no request, opening it adds none, and the answers leave the cache with the panel.
+ *
+ * A FAILED READ HAS A HEADING TOO, "Couldn't load": no section means the family has nothing here, and
+ * Housing needs' own error line is out of sight when staff have shut that section.
  */
 import { AlertTriangle, Utensils, type LucideIcon } from 'lucide-react'
 
 import { Permission } from '../../constants/permissions'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useHouseholdMedical } from '../../hooks/useWeekendRoster'
+import { StateLine } from '../../kit/States'
 import type { HouseholdMedical } from '../../types/lodging'
 import { PanelFold } from './PanelFold'
 
@@ -44,10 +47,12 @@ function allergyAndDietAnswers(medical: HouseholdMedical | undefined): Answer[] 
 export function AllergiesAndDiet({ householdCmId, year }: { householdCmId: number; year: number }) {
   const { hasPermission } = usePermissions()
   const mayRead = hasPermission(Permission.BUNKING_MANAGE)
-  const { data } = useHouseholdMedical(year, householdCmId, mayRead)
-  const answers = allergyAndDietAnswers(mayRead ? data : undefined)
-  const [first] = answers
-  if (first === undefined) return null
+  const { data, error } = useHouseholdMedical(year, householdCmId, mayRead)
+  if (!mayRead) return null
+  const answers = allergyAndDietAnswers(data)
+  const failed = data === undefined && error !== null
+  if (answers.length === 0 && !failed) return null
+  const only = answers.length === 1 ? answers[0] : undefined
 
   return (
     <PanelFold
@@ -56,20 +61,24 @@ export function AllergiesAndDiet({ householdCmId, year }: { householdCmId: numbe
       title="Allergies and diet"
       icon={Utensils}
       tone="stone"
-      note={answers.length === 1 ? `${first.label} only` : undefined}
+      note={failed ? "Couldn't load" : only && `${only.label} only`}
       startsOpen={false}
     >
-      <ul className="flex flex-col gap-2.5">
-        {answers.map(({ label, Icon, words }) => (
-          <li key={label} className="flex flex-col gap-1">
-            <div className="flex items-center gap-2 text-sm">
-              <Icon className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-              <span className="text-foreground font-semibold">{label}</span>
-            </div>
-            <p className="text-foreground/85 pl-6 text-sm whitespace-pre-wrap">{words}</p>
-          </li>
-        ))}
-      </ul>
+      {failed ? (
+        <StateLine tone="red600SmPaired">{error.message}</StateLine>
+      ) : (
+        <ul className="flex flex-col gap-2.5">
+          {answers.map(({ label, Icon, words }) => (
+            <li key={label} className="flex flex-col gap-1">
+              <div className="flex items-center gap-2 text-sm">
+                <Icon className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+                <span className="text-foreground font-semibold">{label}</span>
+              </div>
+              <p className="text-foreground/85 pl-6 text-sm whitespace-pre-wrap">{words}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </PanelFold>
   )
 }
