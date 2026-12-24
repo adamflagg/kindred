@@ -522,8 +522,8 @@ export const queryKeys = {
   //   ['social-graph', 'scoped', sessionCmId, year, ...filterSig]    — scoped (live graph)
   //   ['bunk-social-graph', bunkCmId, sessionCmId, year, scenarioId] — bunk subgraph
   // The `'scoped'` variant lives under the same root so a single
-  // `socialGraphPrefix()` invalidation refreshes both useSocialGraphData and
-  // useScopedGraphData. SocialNetworkGraph.tsx renders from the latter.
+  // `socialGraphPrefix()` invalidation refreshes useScopedGraphData, which
+  // SocialNetworkGraph.tsx renders from.
   socialGraphPrefix: () => ['social-graph'] as const,
   bunkSocialGraphPrefix: () => ['bunk-social-graph'] as const,
 

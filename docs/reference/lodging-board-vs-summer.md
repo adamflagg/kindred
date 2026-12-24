@@ -546,8 +546,7 @@ pipeline cannot take that filename.
 | **Push placements to CampMinder** | none — summer has no write-back path | `POST /api/lodging/push`, `/push/preview`, `/push/{push_id}/unpush` (`api/routers/lodging.py`), `PushWriteInsModal.tsx` | ⬅️ **REVERSE — weekend leads summer** |
 
 Bulk actions are not a row: summer has no bulk-action surface on the board
-to carry over either (`BunkingBoardByArea.tsx`, `UnassignedCampers.tsx`,
-`AllCampersView.tsx` — none).
+to carry over either (`BunkingBoardByArea.tsx`, `AllCampersView.tsx` — none).
 
 **Findability's mark is deliberately not summer's mark, and that is the
 divergence worth being precise about.** The board's signal vocabulary

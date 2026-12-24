@@ -43,7 +43,6 @@ import {
   buildKidProgramSessionTypeFilter,
 } from '../sessionTypePredicates'
 import type { Session } from '../../types/app-types'
-import { CampSessionsSessionTypeSchema } from '../../schemas/session'
 import { CampSessionsSessionTypeOptions } from '../../types/pocketbase-types'
 
 // ============================================================================
@@ -133,8 +132,7 @@ describe('typed set exports', () => {
     expect(SESSION_TYPE_LITERALS).not.toContain('taste')
   })
 
-  it('the literals, the zod enum and the generated PocketBase options name the same types', () => {
-    expect([...CampSessionsSessionTypeSchema.options].sort()).toEqual([...ALL_TYPES].sort())
+  it('the literals and the generated PocketBase options name the same types', () => {
     expect(Object.values(CampSessionsSessionTypeOptions).sort()).toEqual([...ALL_TYPES].sort())
   })
 

@@ -1,8 +1,7 @@
 /**
  * Tests for FloatingUnassignedBadge prod-mode gating.
  *
- * The floating unassigned popover is the actual drop target in the live UI
- * (UnassignedCampers.tsx exists but isn't rendered in the bunking board).
+ * The floating unassigned popover is the actual drop target in the live UI.
  * In prod mode the droppable must be disabled and the inner CamperCards
  * must be non-draggable.
  */

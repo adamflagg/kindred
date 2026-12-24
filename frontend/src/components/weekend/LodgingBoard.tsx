@@ -591,9 +591,7 @@ export function LodgingBoard({
   // `mergeDragActive` gate) and every non-sibling card sits dimmed and
   // unclickable (`pointer-events-none`) until staff happen to start another
   // drag. The same resets `handleDragEnd` opens with — the collision hold and
-  // both drag states — see
-  // `useLockGroupDragDrop.tsx`'s `handleDragCancel` for the same shape on
-  // summer's own drag gesture.
+  // both drag states.
   const handleDragCancel = () => {
     collisionDetection.reset()
     setDragging(null)

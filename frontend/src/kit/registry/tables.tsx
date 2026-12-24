@@ -96,7 +96,6 @@ export const entries: KitEntry[] = [
     [
       'frontend/src/components/metrics/SessionDetailsTable.tsx',
       'frontend/src/components/metrics/ComparisonSummaryTable.tsx',
-      'frontend/src/components/metrics/ComparisonTable.tsx',
       'frontend/src/components/velocity/SessionBreakdownTable.tsx',
       'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
       'frontend/src/pages/metrics/trends/VelocityPage.tsx',

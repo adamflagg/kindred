@@ -7,7 +7,7 @@ import type { CamperSatisfaction } from '../types/satisfaction'
  * PocketBase for. Rows are typed from this list, so a reader that touches any other column
  * fails `tsc`: a column a reader needs goes in here, never behind a cast.
  *
- * - `requester_id`: `hasRequests` (BunkCard, UnassignedCampers, FloatingUnassignedBadge).
+ * - `requester_id`: `hasRequests` (BunkCard, FloatingUnassignedBadge).
  */
 export const BOARD_BUNK_REQUEST_FIELDS = ['requester_id'] as const
 
