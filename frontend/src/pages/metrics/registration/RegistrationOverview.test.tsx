@@ -576,6 +576,12 @@ describe('RegistrationOverview: the length bar counts a camper once per session,
     expect(screen.queryByText(/camper-sessions/)).not.toBeInTheDocument()
   })
 
+  it('carries it for a picked length whatever view the link names, as the page counts At Camp then', () => {
+    // ?view=all&duration=2-week: the session picker reads "At Camp · 2 Week" (scopeWords), so the bar does too
+    show(season(2027, 110, 120), null, { viewMode: 'all', durationParam: '2-week' })
+    expect(within(chart('Enrollment by Session Length')).getByText(line(110))).toBeInTheDocument()
+  })
+
   it('says nothing in All Summer, as under the table: Total Enrolled counts Quests and Teens too', () => {
     show(season(2027, 150, 120), null, {
       viewMode: 'all',

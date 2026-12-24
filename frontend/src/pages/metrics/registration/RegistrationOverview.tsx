@@ -346,8 +346,6 @@ export default function RegistrationOverview() {
           samePairs?.pairs
         )
       : null
-  // Total Enrolled and the session table count every program in All Summer, so only At Camp's lengths compare with them
-  const atCamp = viewMode === 'sessions'
   // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
   // scope with a single length) only repeats the cards, so the table waits for two.
   const lengthTable = (() => {
@@ -364,6 +362,8 @@ export default function RegistrationOverview() {
     if (merged.length < 2) return null
     // All Summer reads At Camp too: its lengths hold camp sessions only, as Forecast's table does
     const label = 'At Camp'
+    // Total Enrolled and the session table count every program in All Summer, so only At Camp compares with them
+    const atCamp = viewMode === 'sessions'
     return {
       ...rows,
       label,
@@ -432,20 +432,17 @@ export default function RegistrationOverview() {
   const groupLine = (rows: ReadonlyArray<{ by_gender: Record<string, number> }> | undefined) => (
     <AnotherIdentityLine counts={(rows ?? []).map((r) => r.by_gender)} />
   )
+  const everyLength = activeSessionTypes.every((t) => hasLength(t))
   // Under each length chart while the page also counts programs that have no length
-  const lengthScopeLine = activeSessionTypes.some((t) => !hasLength(t)) && (
+  const lengthScopeLine = !everyLength && (
     <p className={CHART_LINE}>At Camp sessions only: Quests and Teens have no length here.</p>
   )
-  // Under the length bar, which counts a camper once per session on purpose (owner, 2026-12-23), as the table does
+  // Under the length bar, which counts a camper once per session on purpose (owner, 2026-12-23), as the table does. It
+  // compares with Total Enrolled only where that counts the same sessions: At Camp, or a picked length in any view
   const lengthBarFooter = (bars: ReadonlyArray<{ total: number }>, campers: number) => {
-    const line =
-      atCamp && camperSessionsLine([{ places: bars.reduce((n, b) => n + b.total, 0), campers }])
-    return (
-      <>
-        {lengthScopeLine}
-        {line && <p className={CHART_LINE}>{line}</p>}
-      </>
-    )
+    if (!everyLength) return lengthScopeLine
+    const line = camperSessionsLine([{ places: bars.reduce((n, b) => n + b.total, 0), campers }])
+    return line && <p className={CHART_LINE}>{line}</p>
   }
   const pageNotes = [
     ...OVERVIEW_NOTES,
