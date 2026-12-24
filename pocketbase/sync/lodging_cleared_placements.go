@@ -44,6 +44,9 @@ type cabinValueRead struct {
 	parties map[int]bool
 	// held have a cabin value, whether or not it resolves to a unit.
 	held map[int]bool
+	// heldThere are the cards a cabin value reaches, weekend by weekend. A card can take its
+	// cabin from another household (lodging_two_households.go), and only at some weekends.
+	heldThere map[householdSessionKey]bool
 	// blank have a stored cabin answer that is empty.
 	blank map[int]bool
 	// unknownOwner is set when a value's owner has no CampMinder id: that owner is some party
@@ -54,7 +57,7 @@ type cabinValueRead struct {
 func newCabinValueRead(fieldCMID int, cmIDByPBID map[string]int) *cabinValueRead {
 	r := &cabinValueRead{
 		fieldCMID: fieldCMID, parties: make(map[int]bool, len(cmIDByPBID)),
-		held: make(map[int]bool), blank: make(map[int]bool),
+		held: make(map[int]bool), heldThere: make(map[householdSessionKey]bool), blank: make(map[int]bool),
 	}
 	for _, cmID := range cmIDByPBID {
 		if cmID != 0 {
@@ -62,6 +65,20 @@ func newCabinValueRead(fieldCMID int, cmIDByPBID map[string]int) *cabinValueRead
 		}
 	}
 	return r
+}
+
+// holdCards records the cards one household's cabin value reaches, by weekend.
+func (r *cabinValueRead) holdCards(cards map[int][]int) {
+	for session, households := range cards {
+		for _, card := range households {
+			r.heldThere[householdSessionKey{card, session}] = true
+		}
+	}
+}
+
+// holds reports whether a party's placement at a weekend still has a cabin value behind it.
+func (r *cabinValueRead) holds(party, sessionCMID int) bool {
+	return r.held[party] || r.heldThere[householdSessionKey{party, sessionCMID}]
 }
 
 // sweepClearedPlacements removes the placements of parties whose cabin was cleared, for the
@@ -107,9 +124,10 @@ func (s *LodgingAssignmentsSync) sweepClearedPlacements(year int, read *cabinVal
 		if weekends[session] == nil {
 			weekends[session] = &cabinCoverage{}
 		}
-		season.count(read.held[party])
-		weekends[session].count(read.held[party])
-		if read.held[party] || !upcoming[session] {
+		held := read.holds(party, session)
+		season.count(held)
+		weekends[session].count(held)
+		if held || !upcoming[session] {
 			continue
 		}
 		if keep := s.whyKeepUnvalued(rec, party, read, byHousehold); keep != "" {
@@ -168,31 +186,34 @@ func (s *LodgingAssignmentsSync) whyKeepUnvalued(
 		return "staff moved it"
 	case !read.parties[party]:
 		return "its party is not in this season's records"
-	case byHousehold && s.householdPointersDiffer(party):
+	case byHousehold && s.onlyDrawnElsewhere(party, rec.GetInt("session_cm_id")):
 		return "its people point at two households"
-	case !s.cabinCleared(read, party, byHousehold):
+	case !s.cabinCleared(read, party, rec.GetInt("session_cm_id"), byHousehold):
 		return "no recorded clear"
 	}
 	return ""
 }
 
-// householdPointersDiffer reports whether anyone listed in the household is drawn on another
-// one's card (lodging_two_households.go). A row under the listed household is then the orphan
-// sweep's to replace, not this sweep's to clear.
-func (s *LodgingAssignmentsSync) householdPointersDiffer(householdCMID int) bool {
-	return len(s.cardsOfTyped[householdCMID]) > 0
+// onlyDrawnElsewhere reports whether the household has people drawn on another household's card
+// (lodging_two_households.go) and no card of its own at the weekend. A row under it is then the
+// orphan sweep's to replace, not this sweep's to clear.
+func (s *LodgingAssignmentsSync) onlyDrawnElsewhere(householdCMID, sessionCMID int) bool {
+	return s.drawnElsewhere[householdCMID] &&
+		!sessionIndexHasWindow(s.householdIndexes.Attribution[householdCMID], sessionCMID)
 }
 
 // cabinCleared reports whether the party's cabin was positively cleared: its stored answer is
 // blank, or the newest captured write is a clear. A value row that is merely missing proves
 // nothing: a household record that is recreated takes its values with it.
 //
-// A card can take its cabin from another household its people are listed in. Then one of the
-// households must have cleared it, and none may have a cabin that is merely missing.
-func (s *LodgingAssignmentsSync) cabinCleared(read *cabinValueRead, party int, byHousehold bool) bool {
+// A card can take its cabin from another household its people at the weekend are listed in. Then
+// one of the households must have cleared it, and none may have a cabin that is merely missing.
+func (s *LodgingAssignmentsSync) cabinCleared(
+	read *cabinValueRead, party, sessionCMID int, byHousehold bool,
+) bool {
 	sources := []int{party}
 	if byHousehold {
-		sources = append(sources, s.typedOfCard[party]...)
+		sources = append(sources, s.householdIndexes.lendersTo(party, sessionCMID)...)
 	}
 	cleared := false
 	for _, source := range sources {

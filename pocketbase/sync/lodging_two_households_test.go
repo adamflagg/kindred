@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -457,5 +458,55 @@ func TestTwoHouseholds_AnAdultsHouseholdCabinIsNotLentToAFamilysCard(t *testing.
 	assertLflPlacements(t, lflPlacements(t, f.app), map[lflParty]string{})
 	if kinds := openIssues(t, f.app); !slices.Equal(kinds, []string{issueNoSession}) {
 		t.Errorf("open queue rows = %v, want [%s]", kinds, issueNoSession)
+	}
+}
+
+// A family drawn on two cards leaves both when its cabin is cleared, not only the card that is
+// another household's.
+func TestTwoHouseholds_AClearedCabinLeavesBothCards(t *testing.T) {
+	t.Parallel()
+	for _, staffTouched := range []bool{false, true} {
+		t.Run(fmt.Sprintf("staff touched %v", staffTouched), func(t *testing.T) {
+			t.Parallel()
+			const card = 9003
+			f := seedClearedFixture(t, clearedFutureStart, clearedFutureEnd)
+			cardPBID := addHousehold(t, f.app, card, clearedYear)
+			sibling := addPerson(t, f.app, 5003, clearedHousehold, clearedYear, cardPBID)
+			addAttendee(t, f.app, sibling, f.weekend, 5003, statusIDActiveEnrolled, clearedYear)
+			runLodgingSync(t, f.app, clearedYear, false)
+			if f.placement(t, clearedHousehold) == "" || f.placement(t, card) == "" {
+				t.Fatal("both cards should be placed before anything is cleared")
+			}
+			setField(t, f.app, "lodging_assignments", f.householdPlaced, "staff_touched", staffTouched)
+
+			f.clear(t)
+			runLodgingSync(t, f.app, clearedYear, false)
+
+			if got := f.placement(t, clearedHousehold) != ""; got != staffTouched {
+				t.Errorf("the family's own card placed = %v, want %v", got, staffTouched)
+			}
+			if f.placement(t, card) != "" {
+				t.Error("the other card is still placed")
+			}
+		})
+	}
+}
+
+// Another household's cabin holds a card's placement only where it is that card's cabin too: a
+// person who is linked to the card but not at the weekend does not keep a cleared cabin there.
+func TestTwoHouseholds_AnAbsentRelativesCabinDoesNotHoldAClearedCard(t *testing.T) {
+	t.Parallel()
+	const other = 9003
+	f := seedClearedFixture(t, clearedFutureStart, clearedFutureEnd)
+	otherPBID := addHousehold(t, f.app, other, clearedYear)
+	addPerson(t, f.app, 5003, other, clearedYear, f.household) // not enrolled
+	addHouseholdValue(t, f.app, otherPBID, f.cabinDef, histCabinA, clearedTyped, clearedYear)
+	recordCabin(t, f.app, cmIDFamilyCampCabin, other, 0, "", histCabinA, clearedTyped)
+
+	f.clear(t)
+	runLodgingSync(t, f.app, clearedYear, false)
+
+	if f.placement(t, clearedHousehold) != "" {
+		t.Error("the cleared cabin is still on the card")
 	}
 }

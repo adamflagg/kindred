@@ -121,11 +121,9 @@ func cabinHolder(idx *sessionIndexes, typed map[int]typedCabin, lent *lentWindow
 		return lent.Card
 	}
 	winner := 0
-	for household, lends := range idx.Lent {
+	for _, household := range idx.lendersTo(lent.Card, lent.Window.CMID) {
 		cabin, ok := typed[household]
-		if !ok || !slices.ContainsFunc(lends, func(l lentWindow) bool {
-			return l.Card == lent.Card && l.Window.CMID == lent.Window.CMID
-		}) {
+		if !ok {
 			continue
 		}
 		newer := cabin.At.Compare(typed[winner].At)
@@ -184,15 +182,17 @@ func (s *LodgingAssignmentsSync) loadTypedCabins(idx *sessionIndexes, year int) 
 	return s.typedCabins(idx, values, householdCMIDs, year), nil
 }
 
-// linkHouseholds records that a person is listed in one household and drawn on another's card.
-func (s *LodgingAssignmentsSync) linkHouseholds(hh personHouseholds) {
-	if hh.Typed == hh.Card {
-		return
+// lendersTo returns the other households whose cabin can be this card's at a weekend.
+func (idx *sessionIndexes) lendersTo(card, sessionCMID int) []int {
+	var out []int
+	for household, lends := range idx.Lent {
+		if slices.ContainsFunc(lends, func(l lentWindow) bool {
+			return l.Card == card && l.Window.CMID == sessionCMID
+		}) {
+			out = append(out, household)
+		}
 	}
-	if !slices.Contains(s.cardsOfTyped[hh.Typed], hh.Card) {
-		s.cardsOfTyped[hh.Typed] = append(s.cardsOfTyped[hh.Typed], hh.Card)
-		s.typedOfCard[hh.Card] = append(s.typedOfCard[hh.Card], hh.Typed)
-	}
+	return out
 }
 
 // keepTypedHouseholdRow reports whether the orphan sweep must leave a household row alone

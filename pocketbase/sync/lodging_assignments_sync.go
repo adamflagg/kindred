@@ -95,10 +95,9 @@ type LodgingAssignmentsSync struct {
 	// from the same persons scan. The cabin conflict check
 	// (lodging_cabin_conflict.go) reads it to find an Adult Reg adult's family.
 	householdOfPerson map[int]int
-	// cardsOfTyped and typedOfCard link the households of people whose two
-	// household pointers differ, both ways (lodging_two_households.go).
-	cardsOfTyped map[int][]int
-	typedOfCard  map[int][]int
+	// drawnElsewhere holds the households with someone who is drawn on another
+	// household's card (lodging_two_households.go).
+	drawnElsewhere map[int]bool
 
 	// plannedHouseholdUnits is what a dry run's household grain would have
 	// placed, so the person grain can compare against this run's plan rather
@@ -447,11 +446,8 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 			continue
 		}
 		read.held[hhCMID] = true
-		for _, card := range s.cardsOfTyped[hhCMID] {
-			read.held[card] = true // its placement can come from this value
-		}
-
 		reach := cabinReachOf(&indexes, typed, hhCMID)
+		read.holdCards(reach.Cards)
 		if len(reach.Windows) == 0 && reach.SameCabinElsewhere {
 			continue // the family is in this cabin already, through the card's own value
 		}
@@ -1345,14 +1341,16 @@ func (s *LodgingAssignmentsSync) buildPartySizeIndexes(year int) error {
 	}
 	s.personsByHouseholdCMID = make(map[int][]*core.Record)
 	s.householdOfPerson = make(map[int]int, len(persons))
-	s.cardsOfTyped, s.typedOfCard = make(map[int][]int), make(map[int][]int)
+	s.drawnElsewhere = make(map[int]bool)
 	for _, p := range persons {
 		hh := householdsOf(p, householdCMIDs)
 		if hh.Card > 0 {
 			s.personsByHouseholdCMID[hh.Card] = append(s.personsByHouseholdCMID[hh.Card], p)
 			s.householdOfPerson[p.GetInt("cm_id")] = hh.Card
 		}
-		s.linkHouseholds(hh)
+		if hh.Typed != hh.Card {
+			s.drawnElsewhere[hh.Typed] = true
+		}
 	}
 
 	attendees, err := findAllRecords(s.App, "attendees",
