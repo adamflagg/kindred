@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { X, Trash2, Users, ChevronRight, AlertTriangle, Plus } from 'lucide-react'
 import clsx from 'clsx'
+import { toast } from '../kit/toast'
 import { pb } from '../lib/pocketbase'
 import {
   SearchPanel,
@@ -22,6 +23,7 @@ import type {
 } from '../types/pocketbase-types'
 
 import type { Camper } from '../types/app-types'
+import { queryKeys } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { askConfirm } from '../kit/confirm'
@@ -433,7 +435,7 @@ function LockGroupPanel({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
+        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
       })
       void queryClient.invalidateQueries({
         queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
@@ -454,8 +456,18 @@ function LockGroupPanel({
       return await pb.collection('locked_groups').delete(groupId)
     },
     onSuccess: (_data, deletedGroupId) => {
+      if (deletedGroupId === selectedGroupId) {
+        onGroupSelect?.(null)
+      }
+    },
+    onError: (error) => {
+      console.error('Failed to delete group:', error)
+      toast.error('Failed to delete friend group')
+    },
+    // After a failure too: members go one at a time, so some may already be gone.
+    onSettled: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
+        queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
       })
       void queryClient.invalidateQueries({
         queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
@@ -466,9 +478,6 @@ function LockGroupPanel({
       void queryClient.invalidateQueries({
         queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
       })
-      if (deletedGroupId === selectedGroupId) {
-        onGroupSelect?.(null)
-      }
     },
   })
 

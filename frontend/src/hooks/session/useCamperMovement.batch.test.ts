@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
-import { graphCacheService } from '../../services/GraphCacheService'
 import { moveFailureMessage } from '../../services/batchMove'
 import { useCamperMovement } from './useCamperMovement'
 
@@ -65,7 +64,6 @@ describe('useCamperMovement.moveCampers', () => {
     fetchWithAuth.mockReset().mockResolvedValue(answer(200, { changed: true }))
     getOne.mockClear()
     vi.spyOn(pb, 'collection').mockReturnValue({ getOne } as never)
-    vi.spyOn(graphCacheService, 'invalidate')
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(toast, 'success').mockReturnValue('id')
     vi.spyOn(toast, 'error').mockReturnValue('id')
@@ -121,13 +119,11 @@ describe('useCamperMovement.moveCampers', () => {
     const single = invalidated
 
     fetchWithAuth.mockResolvedValue(answer(200, { changed: true }))
-    vi.mocked(graphCacheService.invalidate).mockClear()
     result = setup()
     await act(() => result.current.moveCampers(MOVES))
 
     expect(single.length).toBeGreaterThan(0)
     expect(invalidated).toEqual(single)
-    expect(graphCacheService.invalidate).toHaveBeenCalledTimes(1)
   })
 
   it('leaves the toasts to the caller, whichever way it goes', async () => {

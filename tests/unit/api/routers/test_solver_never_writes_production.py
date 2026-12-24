@@ -25,6 +25,7 @@ branch into a working write, which is the outcome being prevented.
 
 import ast
 import inspect
+import json
 import textwrap
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -32,6 +33,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -80,8 +82,8 @@ class RecordingPB:
     """PocketBase client stand-in that records every mutating call by collection.
 
     ``mutations`` holds ``(collection_name, method)`` for each create/update/
-    delete, which is what the class guard asserts on — the *target* of the
-    write, never the payload's shape.
+    delete, sent alone or inside a batch, which is what the class guard asserts
+    on — the *target* of the write, never the payload's shape.
     """
 
     def __init__(
@@ -95,6 +97,17 @@ class RecordingPB:
         self._lists = lists or {}
         self._records = records or {}
         self._write_error = write_error
+        self.base_url = "http://pocketbase.test"
+        self.auth_store = SimpleNamespace(token="superuser-token")
+        self.http_client = httpx.Client(transport=httpx.MockTransport(self._batch))
+
+    def _batch(self, request: httpx.Request) -> httpx.Response:
+        items = json.loads(request.content)["requests"]
+        verbs = {"POST": "create", "PATCH": "update", "DELETE": "delete"}
+        self.mutations += [(item["url"].split("/")[3], verbs[item["method"]]) for item in items]
+        if self._write_error is not None:
+            return httpx.Response(400, json={"status": 400, "message": "Batch transaction failed.", "data": {}})
+        return httpx.Response(200, json=[{"status": 200, "body": {}} for _ in items])
 
     def collection(self, name: str) -> MagicMock:
         col = MagicMock(name=f"collection({name})")
@@ -135,7 +148,6 @@ def _id_cache_stub() -> MagicMock:
     cache.get_person_pb_id = AsyncMock(return_value="person_pb")
     cache.get_bunk_pb_id = AsyncMock(return_value="bunk_pb")
     cache.get_session_pb_id = AsyncMock(return_value="sess_pb")
-    cache.get_bunk_plan_id = AsyncMock(return_value="bp_pb")
     return cache
 
 
@@ -152,7 +164,8 @@ def _pb_with_one_assignable_camper(**kwargs: Any) -> RecordingPB:
         year=YEAR,
         expand={"session": SimpleNamespace(id="sess_pb", cm_id=SESSION_CM_ID)},
     )
-    lists: dict[str, list[Any]] = {"bunks": [bunk], "attendees": [attendee]}
+    plan = SimpleNamespace(id="bp_pb", bunk="bunk_pb", session="sess_pb", year=YEAR)
+    lists: dict[str, list[Any]] = {"bunks": [bunk], "attendees": [attendee], "bunk_plans": [plan]}
     lists.update(kwargs.pop("lists", {}))
     return RecordingPB(lists=lists, **kwargs)
 

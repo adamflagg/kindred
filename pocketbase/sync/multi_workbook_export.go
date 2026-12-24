@@ -4,9 +4,21 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/search"
+)
+
+const (
+	// workbookTypeYear is the type identifier for a season's workbook.
+	workbookTypeYear = "year"
+
+	// The sheets_workbooks statuses an export stores.
+	workbookStatusOK    = "ok"
+	workbookStatusError = "error"
 )
 
 // WorkbookManagerInterface defines the interface for workbook management.
@@ -131,11 +143,12 @@ func (m *MultiWorkbookExport) SetDryRun(dryRun bool) {
 // sync_runs row and a completion toast for THIS run alone -- a fully failed year-data export
 // has to surface as a failure, not report green. So Sync() keeps its own body and its own
 // asymmetry, matching what it has always done: a globals failure is soft (log, continue to
-// year data -- the shared globals workbook lagging by one run is tolerable), a year-data
-// failure is hard (return the error -- this run's own workbook did not get written, and that
-// has to be visible). Do not "simplify" this by routing through SyncForYears; that
-// reintroduces the exact defect this comment exists to prevent. Pinned by
-// TestSyncGlobalsFailureIsSoftYearDataFailureIsHard.
+// year data -- the shared globals workbook lagging by one run is tolerable; it is still counted
+// in Stats.Errors), a year-data failure, one tab included, is hard (return the error -- this
+// run's own workbook did not get written, and that has to be visible). Do not "simplify" this by
+// routing through SyncForYears; that reintroduces the exact defect this comment exists to
+// prevent. Pinned by TestSyncGlobalsFailureIsSoftYearDataFailureIsHard and
+// TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne.
 func (m *MultiWorkbookExport) Sync(ctx context.Context) error {
 	start := time.Now()
 	m.Stats = Stats{}
@@ -165,29 +178,47 @@ func (m *MultiWorkbookExport) Sync(ctx context.Context) error {
 	}
 
 	// 2. Export year-specific tables to this run's year workbook.
-	if err := m.SyncYearData(ctx, m.year, m.changed); err != nil {
-		return fmt.Errorf("exporting year-specific data: %w", err)
+	yearErr := m.SyncYearData(ctx, m.year, m.changed)
+
+	// 3. Older seasons' workbooks lose the retired tabs too, once a night like the globals.
+	if m.year == currentSeason {
+		m.deleteRetiredTabsFromOtherSeasons(ctx)
 	}
 
-	// 3. Update master index in globals workbook.
+	// 4. Update master index in globals workbook, after a failure too: it shows each workbook's
+	// status.
 	if err := m.workbookManager.UpdateMasterIndex(ctx); err != nil {
 		slog.Warn("Failed to update master index", "error", err)
 		// Don't fail the sync if index update fails
 	}
 
-	m.SyncSuccessful = true
 	m.Stats.Duration = int(time.Since(start).Seconds())
+	if yearErr != nil {
+		return fmt.Errorf("exporting year-specific data: %w", yearErr)
+	}
+	m.SyncSuccessful = true
 	return nil
 }
 
 // SyncGlobalsOnly exports only global tables to the globals workbook.
-// If changedCollections is non-nil, only exports collections in the map.
+// If changedCollections is non-nil, only exports collections in the map, unless the workbook's
+// last export left a tab unwritten (exportEverythingAfterAFailure). A tab that fails is counted
+// in Stats.Errors, does not stop the others, and is returned.
 func (m *MultiWorkbookExport) SyncGlobalsOnly(ctx context.Context, changedCollections ...map[string]bool) error {
 	slog.Info("Starting globals-only export to globals workbook")
+
+	// Extract changedCollections from variadic param (nil means export all)
+	var changed map[string]bool
+	if len(changedCollections) > 0 {
+		changed = changedCollections[0]
+	}
+	// Before GetOrCreate, which gives a workbook that has no row yet an "ok" one.
+	changed = m.exportEverythingAfterAFailure(ctx, workbookTypeGlobals, 0, changed)
 
 	// Get/create globals workbook
 	globalsID, err := m.workbookManager.GetOrCreateGlobalsWorkbook(ctx)
 	if err != nil {
+		m.Stats.Errors++
 		return fmt.Errorf("getting globals workbook: %w", err)
 	}
 
@@ -200,57 +231,13 @@ func (m *MultiWorkbookExport) SyncGlobalsOnly(ctx context.Context, changedCollec
 		return nil
 	}
 
-	// Extract changedCollections from variadic param (nil means export all)
-	var changed map[string]bool
-	if len(changedCollections) > 0 {
-		changed = changedCollections[0]
-	}
-
 	// Create resolver with global lookups
 	resolver := NewFieldResolver()
 	if err := m.preloadGlobalLookups(resolver); err != nil {
 		slog.Warn("Failed to preload global lookups", "error", err)
 	}
 
-	// Export each global table
-	exporter := NewTableExporter(m.sheetsWriter, resolver, globalsID, 0)
-	globalsRecordsExported := 0
-	tablesExported := 0
-
-	for _, config := range configs {
-		// Skip if collection had no changes (when filter is provided)
-		if changed != nil && !changed[config.Collection] {
-			slog.Info("Skipping export - no sync changes",
-				"collection", config.Collection,
-				"sheet", config.SheetName)
-			continue
-		}
-
-		slog.Info("Exporting global table", "collection", config.Collection, "sheet", config.SheetName)
-
-		// Query records from PocketBase
-		records, err := m.queryCollection(config.Collection, config.Filter, 0)
-		if err != nil {
-			slog.Error("Failed to query collection",
-				"collection", config.Collection,
-				"error", err,
-			)
-			continue
-		}
-
-		// Export to sheet
-		if err := exporter.Export(ctx, &config, records); err != nil {
-			slog.Error("Failed to export collection",
-				"collection", config.Collection,
-				"error", err,
-			)
-			continue
-		}
-
-		globalsRecordsExported += len(records)
-		m.Stats.Created += len(records)
-		tablesExported++
-	}
+	result := m.exportTabs(ctx, NewTableExporter(m.sheetsWriter, resolver, globalsID, 0), configs, changed)
 
 	// Delete default "Sheet1" that Google creates when spreadsheet is made
 	if err := m.sheetsWriter.DeleteSheet(ctx, globalsID, "Sheet1"); err != nil {
@@ -262,36 +249,36 @@ func (m *MultiWorkbookExport) SyncGlobalsOnly(ctx context.Context, changedCollec
 		slog.Warn("Failed to reorder globals workbook tabs", "error", err)
 	}
 
-	// Update workbook stats in database
-	if wm, ok := m.workbookManager.(*WorkbookManager); ok {
-		// Get actual tab count from Google Sheets
-		tabs, _ := m.sheetsWriter.GetSheetMetadata(ctx, globalsID)
-		tabCount := len(tabs)
-
-		globals, _ := wm.GetWorkbookByType(ctx, workbookTypeGlobals, 0)
-		if globals != nil {
-			if err := wm.UpdateWorkbookStats(ctx, globals.ID, tabCount, globalsRecordsExported, "ok", ""); err != nil {
-				slog.Warn("Failed to update globals workbook stats", "error", err)
-			}
-		}
-	}
+	m.storeExportResult(ctx, globalsID, workbookTypeGlobals, 0, &result)
 
 	slog.Info("Globals-only export complete",
-		"tables_exported", tablesExported,
-		"tables_skipped", len(configs)-tablesExported,
+		"tables_exported", result.written,
+		"tables_failed", len(result.failed),
+		"tables_skipped", len(configs)-result.written-len(result.failed),
 	)
 
-	return nil
+	return result.err()
 }
 
 // SyncYearData exports year-specific tables to the year workbook.
-// If changedCollections is non-nil, only exports collections in the map.
+// If changedCollections is non-nil, only exports collections in the map, unless the workbook's
+// last export left a tab unwritten (exportEverythingAfterAFailure). A tab that fails is counted
+// in Stats.Errors, does not stop the others, and is returned.
 func (m *MultiWorkbookExport) SyncYearData(ctx context.Context, year int, changedCollections ...map[string]bool) error {
 	slog.Info("Starting year data export", "year", year)
+
+	// Extract changedCollections from variadic param (nil means export all)
+	var changed map[string]bool
+	if len(changedCollections) > 0 {
+		changed = changedCollections[0]
+	}
+	// Before GetOrCreate, which gives a workbook that has no row yet an "ok" one.
+	changed = m.exportEverythingAfterAFailure(ctx, workbookTypeYear, year, changed)
 
 	// Get/create year workbook
 	yearID, err := m.workbookManager.GetOrCreateYearWorkbook(ctx, year)
 	if err != nil {
+		m.Stats.Errors++
 		return fmt.Errorf("getting year %d workbook: %w", year, err)
 	}
 
@@ -304,66 +291,13 @@ func (m *MultiWorkbookExport) SyncYearData(ctx context.Context, year int, change
 		return nil
 	}
 
-	// Extract changedCollections from variadic param (nil means export all)
-	var changed map[string]bool
-	if len(changedCollections) > 0 {
-		changed = changedCollections[0]
-	}
-
 	// Create resolver with preloaded lookup data
 	resolver := NewFieldResolver()
 	if err := m.preloadLookups(resolver, year); err != nil {
 		slog.Warn("Failed to preload some lookups", "error", err)
 	}
 
-	// Export each table
-	exporter := NewTableExporter(m.sheetsWriter, resolver, yearID, year)
-	yearRecordsExported := 0
-	tablesExported := 0
-
-	for _, config := range configs {
-		// Skip if collection had no changes (when filter is provided)
-		if changed != nil && !changed[config.Collection] {
-			slog.Info("Skipping export - no sync changes",
-				"collection", config.Collection,
-				"sheet", config.SheetName,
-				"year", year)
-			continue
-		}
-
-		slog.Info("Exporting table", "collection", config.Collection, "sheet", config.SheetName, "year", year)
-
-		// Build year filter
-		filter := fmt.Sprintf("year = %d", year)
-		if config.Filter != "" {
-			filter = fmt.Sprintf("%s && %s", filter, config.Filter)
-		}
-
-		// Query records
-		records, err := m.queryCollection(config.Collection, filter, 0)
-		if err != nil {
-			slog.Error("Failed to query collection",
-				"collection", config.Collection,
-				"year", year,
-				"error", err,
-			)
-			continue
-		}
-
-		// Export to sheet
-		if err := exporter.Export(ctx, &config, records); err != nil {
-			slog.Error("Failed to export collection",
-				"collection", config.Collection,
-				"year", year,
-				"error", err,
-			)
-			continue
-		}
-
-		yearRecordsExported += len(records)
-		m.Stats.Created += len(records)
-		tablesExported++
-	}
+	result := m.exportTabs(ctx, NewTableExporter(m.sheetsWriter, resolver, yearID, year), configs, changed)
 
 	// Delete default "Sheet1" that Google creates when spreadsheet is made
 	if err := m.sheetsWriter.DeleteSheet(ctx, yearID, "Sheet1"); err != nil {
@@ -378,27 +312,146 @@ func (m *MultiWorkbookExport) SyncYearData(ctx context.Context, year int, change
 		slog.Warn("Failed to reorder year workbook tabs", "error", err, "year", year)
 	}
 
-	// Update workbook stats in database
-	if wm, ok := m.workbookManager.(*WorkbookManager); ok {
-		// Get actual tab count from Google Sheets
-		tabs, _ := m.sheetsWriter.GetSheetMetadata(ctx, yearID)
-		tabCount := len(tabs)
-
-		yearWB, _ := wm.GetWorkbookByType(ctx, "year", year)
-		if yearWB != nil {
-			if err := wm.UpdateWorkbookStats(ctx, yearWB.ID, tabCount, yearRecordsExported, "ok", ""); err != nil {
-				slog.Warn("Failed to update year workbook stats", "error", err, "year", year)
-			}
-		}
-	}
+	m.storeExportResult(ctx, yearID, workbookTypeYear, year, &result)
 
 	slog.Info("Year data export complete",
 		"year", year,
-		"tables_exported", tablesExported,
-		"tables_skipped", len(configs)-tablesExported,
+		"tables_exported", result.written,
+		"tables_failed", len(result.failed),
+		"tables_skipped", len(configs)-result.written-len(result.failed),
 	)
 
-	return nil
+	return result.err()
+}
+
+// exportResult is what one workbook's export did.
+type exportResult struct {
+	tabs     int      // tabs the workbook is meant to have
+	written  int      // tabs written this run
+	records  int      // rows across every tab, the ones this run left alone included
+	failed   []string // names of the tabs that could not be read or written
+	firstErr error    // why the first of them failed; every cause is logged
+}
+
+// message says which tabs failed, for staff on Manage > Sheets. "" when none did.
+func (r *exportResult) message() string {
+	if len(r.failed) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d of %d tabs were not written: %s. The next export tries them again.",
+		len(r.failed), r.tabs, strings.Join(r.failed, ", "))
+}
+
+func (r *exportResult) err() error {
+	if len(r.failed) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d of %d tabs were not written (%s): %w",
+		len(r.failed), r.tabs, strings.Join(r.failed, ", "), r.firstErr)
+}
+
+// exportTabs writes each config's tab, or every tab when changed is nil. A tab that fails is
+// counted in Stats.Errors and the rest go ahead.
+func (m *MultiWorkbookExport) exportTabs(
+	ctx context.Context, exporter *TableExporter, configs []ExportConfig, changed map[string]bool,
+) exportResult {
+	result := exportResult{tabs: len(configs)}
+	for i := range configs {
+		config := &configs[i]
+		log := slog.With("collection", config.Collection, "sheet", config.SheetName, "year", exporter.year)
+
+		filter := config.Filter
+		if !config.IsGlobal {
+			filter = fmt.Sprintf("year = %d", exporter.year)
+			if config.Filter != "" {
+				filter = fmt.Sprintf("%s && %s", filter, config.Filter)
+			}
+		}
+
+		// Skip if collection had no changes (when filter is provided)
+		if changed != nil && !changed[config.Collection] {
+			log.Info("Skipping export - no sync changes")
+			result.records += m.countCollection(config.Collection, filter)
+			continue
+		}
+
+		log.Info("Exporting table")
+		records, err := m.queryCollection(config.Collection, filter, 0)
+		if err == nil {
+			err = exporter.Export(ctx, config, records)
+		}
+		if err != nil {
+			log.Error("Failed to export collection", "error", err)
+			m.Stats.Errors++
+			result.failed = append(result.failed, config.SheetName)
+			if result.firstErr == nil {
+				result.firstErr = err
+			}
+			// The tab still holds its last good write, so it counts toward the total.
+			result.records += m.countCollection(config.Collection, filter)
+			continue
+		}
+
+		result.written++
+		result.records += len(records)
+		m.Stats.Created += len(records)
+	}
+	return result
+}
+
+// exportEverythingAfterAFailure widens changed to nil, "export everything", for a workbook whose
+// last export left a tab unwritten (its row says error), or that no export has filled: it has no
+// row yet, or a row with no tabs, which GetOrCreate saved as ok before an export finished
+// (UpdateMasterIndex makes the globals one that way). The row outlives a restart, and
+// storeExportResult puts it back to ok only when a run wrote every tab it tried, which after a
+// failure is all of them.
+func (m *MultiWorkbookExport) exportEverythingAfterAFailure(
+	ctx context.Context, workbookType string, year int, changed map[string]bool,
+) map[string]bool {
+	wm, ok := m.workbookManager.(*WorkbookManager)
+	if !ok || changed == nil {
+		return changed
+	}
+	wb, err := wm.GetWorkbookByType(ctx, workbookType, year)
+	if err != nil {
+		slog.Warn("Failed to read the workbook's last status", "type", workbookType, "year", year, "error", err)
+		return changed
+	}
+	if wb == nil || wb.Status == workbookStatusError || wb.TabCount == 0 {
+		slog.Info("Exporting every tab: the last export did not finish", "type", workbookType, "year", year)
+		return nil
+	}
+	return changed
+}
+
+// storeExportResult records an export on its workbook's row, for Manage > Sheets and the Index tab.
+func (m *MultiWorkbookExport) storeExportResult(
+	ctx context.Context, spreadsheetID, workbookType string, year int, result *exportResult,
+) {
+	wm, ok := m.workbookManager.(*WorkbookManager)
+	if !ok {
+		return
+	}
+	wb, _ := wm.GetWorkbookByType(ctx, workbookType, year)
+	if wb == nil {
+		return
+	}
+
+	// The actual tab count from Google Sheets, or the last one known when it cannot be read.
+	tabCount := wb.TabCount
+	if tabs, err := m.sheetsWriter.GetSheetMetadata(ctx, spreadsheetID); err != nil {
+		slog.Warn("Failed to count workbook tabs", "type", workbookType, "year", year, "error", err)
+	} else {
+		tabCount = len(tabs)
+	}
+
+	status := workbookStatusOK
+	if len(result.failed) > 0 {
+		status = workbookStatusError
+	}
+	if err := wm.UpdateWorkbookStats(ctx, wb.ID, tabCount, result.records, status, result.message()); err != nil {
+		slog.Error("Failed to update workbook stats", "type", workbookType, "year", year, "error", err)
+	}
 }
 
 // SyncForYears exports year-specific tables for the specified years.
@@ -477,6 +530,32 @@ func (m *MultiWorkbookExport) queryCollection(collection, filter string, limit i
 	}
 
 	return result, nil
+}
+
+// countCollection counts the rows queryCollection would return, without loading them. It feeds a
+// status figure only, so a count that fails is logged and reads as 0.
+func (m *MultiWorkbookExport) countCollection(collection, filter string) int {
+	count := func() (int64, error) {
+		col, err := m.App.FindCachedCollectionByNameOrId(collection)
+		if err != nil {
+			return 0, fmt.Errorf("finding collection: %w", err)
+		}
+		if filter == "" {
+			return m.App.CountRecords(col)
+		}
+		resolver := core.NewRecordFieldResolver(m.App, col, nil, true)
+		expr, err := search.FilterData(filter).BuildExpr(resolver)
+		if err != nil {
+			return 0, fmt.Errorf("building filter: %w", err)
+		}
+		return m.App.CountRecords(col, expr)
+	}
+	n, err := count()
+	if err != nil {
+		slog.Warn("Failed to count rows", "collection", collection, "error", err)
+		return 0
+	}
+	return int(n)
 }
 
 // preloadLookups preloads lookup data for relations (year-scoped).
@@ -583,13 +662,6 @@ func (m *MultiWorkbookExport) preloadLookups(resolver *FieldResolver, year int) 
 	if err == nil {
 		resolver.SetLookupData("households", householdLookup)
 		resolver.SetCMIDLookupData("households", householdCMIDs)
-	}
-
-	// Load custom field definitions (names and CM IDs, global)
-	customFieldLookup, customFieldCMIDs, err := m.loadLookupWithCMID("custom_field_defs", "name", "")
-	if err == nil {
-		resolver.SetLookupData("custom_field_defs", customFieldLookup)
-		resolver.SetCMIDLookupData("custom_field_defs", customFieldCMIDs)
 	}
 
 	return nil
@@ -735,8 +807,10 @@ func (m *MultiWorkbookExport) loadSimpleLookup(collection, field, filter string)
 // The exporter never deletes a tab it stopped writing, so each retired tab is
 // removed from existing workbooks by exact name (owner ruling 2026-12-10: the
 // raw ledger and the aid applications must not sit in the wider-audience
-// Exports folder). Exact names only, never a pattern.
-var retiredExportTabs = []string{"Financial Transactions", "FA Applications"}
+// Exports folder; 2026-12-23: nor every custom answer). Exact names only, never a pattern.
+var retiredExportTabs = []string{
+	"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
+}
 
 // deleteRetiredTabs deletes each retired tab from a year workbook. DeleteSheet is
 // idempotent, so a workbook without them is a no-op. Failures are logged and do
@@ -748,5 +822,44 @@ func deleteRetiredTabs(ctx context.Context, w SheetsWriter, spreadsheetID string
 			continue
 		}
 		slog.Info("Retired export tab delete requested (no-op if absent)", "tab", name, "spreadsheet", spreadsheetID)
+	}
+}
+
+// deleteRetiredTabsFromOtherSeasons deletes the retired tabs from every season workbook but this
+// run's, whose own export does it. A nightly run exports two seasons, so an older one would keep a
+// retired tab until somebody exported that season again. A workbook with none costs one read. A
+// failure is logged and tried again by the next run.
+func (m *MultiWorkbookExport) deleteRetiredTabsFromOtherSeasons(ctx context.Context) {
+	wm, ok := m.workbookManager.(*WorkbookManager)
+	if !ok {
+		return
+	}
+	workbooks, err := wm.ListAllWorkbooks(ctx)
+	if err != nil {
+		slog.Warn("Failed to list workbooks for retired tabs", "error", err)
+		return
+	}
+	isRetired := func(tab SheetInfo) bool { return slices.Contains(retiredExportTabs, tab.Title) }
+	for i := range workbooks {
+		wb := &workbooks[i]
+		if wb.WorkbookType != workbookTypeYear || wb.Year == m.year {
+			continue
+		}
+		tabs, err := m.sheetsWriter.GetSheetMetadata(ctx, wb.SpreadsheetID)
+		if err != nil {
+			slog.Warn("Failed to look for retired tabs", "year", wb.Year, "error", err)
+			continue
+		}
+		if !slices.ContainsFunc(tabs, isRetired) {
+			continue
+		}
+		deleteRetiredTabs(ctx, m.sheetsWriter, wb.SpreadsheetID)
+
+		if tabs, err = m.sheetsWriter.GetSheetMetadata(ctx, wb.SpreadsheetID); err == nil {
+			err = wm.UpdateTabCount(ctx, wb.ID, len(tabs))
+		}
+		if err != nil {
+			slog.Warn("Failed to store the tab count", "year", wb.Year, "error", err)
+		}
 	}
 }

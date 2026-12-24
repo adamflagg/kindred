@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import type { SavedScenario } from '../types/app-types'
 import { clearScenario as clearScenarioRequest } from '../services/scenariosApi'
+import { invalidateAssignmentDerivedQueries } from '../utils/queryInvalidation'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 
@@ -75,9 +76,13 @@ export function useClearScenario() {
     mutationFn: async ({ scenarioId, year }: ClearScenarioParams) => {
       return await clearScenarioRequest(fetchWithAuth, scenarioId, year)
     },
-    onSuccess: (_result, { scenarioId, year, sessionCmId }) => {
-      // Summer: unchanged from before this hook moved server-side.
-      void queryClient.invalidateQueries({ queryKey: ['bunk-assignments'] })
+    // After a failure too: rows go one at a time, so part of the clear may have landed.
+    onSettled: (_result, _error, { scenarioId, year, sessionCmId }) => {
+      // Summer: what the board reads out of the drafts, as a camper move refreshes it. By prefix, because
+      // the board's key also names its all-gender sessions and this hook does not know them.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.campersPrefix() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() })
+      invalidateAssignmentDerivedQueries(queryClient)
       // Weekend: a no-op for a summer sessionCmId, since nothing is cached
       // under these keys for one. Required for the same reason
       // useCreateScenario invalidates them (CLAUDE.md §4: a 30-minute

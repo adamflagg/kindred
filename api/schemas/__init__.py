@@ -39,8 +39,10 @@ from .social_graph import (
     SocialGraphResponse,
 )
 from .solver import (
+    ApplySolverResponse,
     ClearAssignmentsRequest,
     MultiSessionSolverRequest,
+    SkippedCamper,
     SolverRequest,
     SolverResponse,
 )
@@ -60,8 +62,10 @@ __all__ = [  # noqa: RUF022 — grouped by feature for navigability over alphabe
     "BunkRequestUpdate",
     "BunkRequestUpload",
     # Solver
+    "ApplySolverResponse",
     "ClearAssignmentsRequest",
     "MultiSessionSolverRequest",
+    "SkippedCamper",
     "SolverConfigUpdate",
     "SolverRequest",
     "SolverResponse",

@@ -194,6 +194,8 @@ Go process_requests.go
 
 **Go wrapper** (`process_requests.go`): Calls Python with a 120-minute timeout (`PROCESS_REQUESTS_TIMEOUT_MINUTES` overrides it). Passes year, session, source_fields, limit, force, clear_existing, debug, trace.
 
+**Off the event loop** (`shared/own_thread.py`): `process_bunk_requests()` does all of its work on a thread, in an event loop of its own, so the API answers other requests while a run reads and saves. Code in a run must not use an asyncio object made outside it.
+
 ### 3a. Loading from Database
 
 **File:** `bunking/sync/bunk_request_processor/process_requests.py` → `integration/original_requests_loader.py`
