@@ -1,7 +1,6 @@
 /**
- * The slide-in side panel of a Jotform-linked write-in (kindred#2759
- * follow-up), the user and role drawers, and the lineage history. A panel
- * about a person or a family is a `SlideOverPanel` instead.
+ * The slide-in side panel of the user and role drawers and the lineage
+ * history. A panel about a person or a family is a `SlideOverPanel` instead.
  *
  * What it owns is the interaction contract: `{ onClose, requestClose }` with
  * `requestClose` driving an animated close, the `pointer-events-none fixed
@@ -31,7 +30,7 @@ export interface SlideInPanelProps {
   /**
    * Sets the title in the bold sans the subtitle uses, not the global serif
    * h2 (`styles/fonts.css`, unlayered, hence the `!`). The Users page drawers
-   * opt in; the weekend panels keep the serif title.
+   * opt in.
    */
   sansTitle?: boolean
   /** A small line above the title: what kind of thing this is. */

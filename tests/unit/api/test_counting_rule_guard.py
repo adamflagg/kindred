@@ -23,6 +23,7 @@ GONE = (
 READS_RAW_DATES = {
     "services/day_enrolled.py": "turns them into the day enrolled",
     "services/day1_service.py": "counts who applied",
+    "services/forecast_programs.py": "the day a program's first family applied; everyone counted goes through by_day_enrolled",
     "services/velocity_service.py": "Applications counts who applied; Enrolled converts with by_day_enrolled",
     "services/metrics_repository.py": "the read itself",
     "services/metrics_sql_repository.py": "the read itself",

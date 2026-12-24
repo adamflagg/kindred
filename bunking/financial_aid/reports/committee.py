@@ -19,8 +19,9 @@ percentage and every over/under; nothing typed is a percentage except a target b
   RPT-2 / RPT-6     Round 1 applications and asks received by a cutoff date (default: the season's application
                     deadline), "received since", and the season's end, per pool and in total; the change against the
                     season before; for r rows, "headline − Σ pools" where the typed pools don't sum (O-930-14).
-  RPT-7 / RPT-24    per pool and in total: budget, awarded, the over/under, % of budget, the pool's share of the
-                    season's awarded money, the rules' split as a reference (D119), and finance's note.
+  RPT-7 / RPT-24    per pool and in total: budget, awarded (and, on a P row, its split by round, #3542), the
+                    over/under, % of budget, the pool's share of the season's awarded money, and the rules' split as
+                    a reference (D119). Finance's note is not here: the table carries no notes (owner 2026-12-23).
   RPT-8             applications (received, cancelled included) and appeals (any Round 2 or later ask), the rate.
   RPT-13            Round 1 awarded ÷ the live requests' Round 1 asks, end of season, per pool and in total. The
                     start-of-season basis is Scenarios › Compare's rules column (RPT-17, SP9c), not repeated here.
@@ -37,7 +38,7 @@ from typing import Final, Literal
 
 from bunking.financial_aid.decisions import allocations
 from bunking.financial_aid.money import ZERO
-from bunking.financial_aid.reports.facts import AsksBasis, ReportRequest, appeals, average, capped_ask
+from bunking.financial_aid.reports.facts import REPORT_ROUNDS, AsksBasis, ReportRequest, appeals, average, capped_ask
 from bunking.financial_aid.reports.history import PHASES, ReportedFigure
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.scenarios.committee import pct
@@ -149,8 +150,11 @@ class BudgetRow:
     pct_of_budget: Decimal | None
     pool_share: Decimal | None  # the pool's share of the season's awarded money
     rules_split_pct: Decimal | None  # the rules' pool split, a reference only (D119)
-    note: str
     kind: RowKind = "pool"
+    # `awarded` split by round (Rounds 1, 2 and 3, summing to it) and each round's % of it (#3542). None on a typed row:
+    # a season's rounds were not recorded before the dashboard priced it, which is blank, never $0.
+    rounds: tuple[Decimal, ...] | None = None
+    rounds_pct: tuple[Decimal | None, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -605,42 +609,55 @@ def with_changes(rows: Sequence[ApplicationsRow]) -> list[ApplicationsRow]:
 # --- RPT-7 / RPT-24 ---------------------------------------------------------------------------------------------
 
 
-def _split_pct(document: AidRules | None, pool: str) -> Decimal | None:
+def _split_pct(document: AidRules | None, pool: str | None) -> Decimal | None:
     if document is None or pool not in document.budget.pools:
         return None
     return document.budget.pools[pool].share_pct
 
 
-def native_budget(season: NativeSeason, typed: _Typed | None) -> list[BudgetRow]:
+def native_budget(season: NativeSeason) -> list[BudgetRow]:
     document = season.document
     allocated = allocations(document) if document is not None else {}
-    awarded: dict[str | None, Decimal] = defaultdict(lambda: ZERO)
+    awarded: dict[str | None, dict[int, Decimal]] = defaultdict(lambda: dict.fromkeys(REPORT_ROUNDS, ZERO))
     for request in season.requests:
         if not request.live:
             continue
         for facts in request.rounds:
             if facts.posted is not None:
-                awarded[facts.pool] += facts.posted
-    total_awarded = sum(awarded.values(), ZERO)
+                awarded[facts.pool][facts.round] += facts.posted
+    every_round = tuple(sum((split[n] for split in awarded.values()), ZERO) for n in REPORT_ROUNDS)
+    total_awarded = sum(every_round, ZERO)  # pragma: no mutate  # three Decimals: the start only types the sum
     pools = sorted(set(allocated) | {p for p in awarded if p is not None})
     rows: list[BudgetRow] = []
     for pool in [*pools, *([None] if None in awarded else [])]:
         budget = allocated.get(pool) if pool is not None else None
+        rounds = tuple(awarded[pool].values())
         rows.append(
             _budget_row(
                 season.year,
                 "P",
                 pool or "",
                 budget,
-                awarded.get(pool, ZERO),
+                sum(rounds, ZERO),  # pragma: no mutate  # three Decimals: the start only types the sum
                 total_awarded,
                 document,
-                typed,
                 no_pool=pool is None,
+                rounds=rounds,
             )
         )
     total_budget = document.budget.total if document is not None else None
-    rows.append(_budget_row(season.year, "P", None, total_budget, total_awarded, total_awarded, document, typed))
+    rows.append(
+        _budget_row(
+            season.year,
+            "P",
+            None,
+            total_budget,
+            total_awarded,
+            None,  # the headline is no pool, so it has no share of the season
+            None,  # nor a rules split
+            rounds=every_round,
+        )
+    )
     return rows
 
 
@@ -652,15 +669,11 @@ def _budget_row(
     awarded: Decimal | None,
     total_awarded: Decimal | None,
     document: AidRules | None,
-    typed: _Typed | None,
     *,
     no_pool: bool = False,
+    rounds: tuple[Decimal, ...] | None = None,
 ) -> BudgetRow:
     variance = awarded - budget if awarded is not None and budget is not None else None
-    note = ""
-    if typed is not None and not no_pool:
-        figure = typed.get("budget", pool=pool or "")
-        note = figure.note if figure is not None else ""
     return BudgetRow(
         year=year,
         basis=basis,
@@ -671,9 +684,10 @@ def _budget_row(
         side=_side(variance),
         pct_of_budget=pct(awarded, budget) if awarded is not None else None,
         pool_share=pct(awarded, total_awarded) if pool is not None and awarded is not None else None,
-        rules_split_pct=_split_pct(document, pool) if pool else None,
-        note=note,
+        rules_split_pct=_split_pct(document, pool),
         kind="no_pool" if no_pool else "headline" if pool is None else "pool",
+        rounds=rounds,
+        rounds_pct=tuple(pct(n, awarded) for n in rounds) if rounds is not None else None,
     )
 
 
@@ -689,12 +703,11 @@ def typed_budget(year: int, typed: _Typed) -> list[BudgetRow]:
             typed.value("awarded", pool=pool),
             total_awarded,
             None,
-            typed,
         )
         for pool in pools
     ]
     if typed.get("budget") is not None or total_awarded is not None:
-        rows.append(_budget_row(year, "r", None, typed.value("budget"), total_awarded, total_awarded, None, typed))
+        rows.append(_budget_row(year, "r", None, typed.value("budget"), total_awarded, None, None))
     return rows
 
 
@@ -782,7 +795,7 @@ def committee_tables(natives: Sequence[NativeSeason], figures: Iterable[Reported
         mine = typed.get(season.year)
         phases.append(native_phases(season, mine))
         applications.extend(native_applications(season))
-        budget.extend(native_budget(season, mine))
+        budget.extend(native_budget(season))
         appeal_rows.append(native_appeals(season))
         round1.extend(native_round1_pct(season))
     for year, mine in typed.items():

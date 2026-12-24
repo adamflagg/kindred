@@ -2,7 +2,13 @@ import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
 import { sameSessionIn } from '../../utils/sessionLineage'
-import { pairSessions, type PairingSeasons } from '../../utils/sessionPairing'
+import {
+  pairSessions,
+  sessionsWithNobody,
+  type PairingSeasons,
+  type RunSession,
+  type SessionsRun,
+} from '../../utils/sessionPairing'
 import { rollUpTliSessions } from '../../utils/tliRollup'
 
 /** One row of the Overview's Session Details table. */
@@ -238,6 +244,48 @@ export function buildSessionDetailRows(
     })
   }
   return rows
+}
+
+/**
+ * The rows to add, at 0, for sessions that run with nobody enrolled: this season's that match a row Session Details
+ * would call "not offered", and last season's that match a row it would compare with nothing. For Session Details and
+ * the Session Enrollment Comparison only: the charts and the length table show the sessions somebody is in. Rows that
+ * already pair, last year's embedded sessions added to a row, and a split's other parts need none. An added row has
+ * no capacity, so the Total row's capacity and utilization stay the same.
+ */
+export function sessionsAtZero(
+  currentRows: readonly SessionBreakdown[],
+  priorRows: readonly SessionBreakdown[],
+  seasons: PairingSeasons,
+  run: SessionsRun | undefined,
+  serverPairs?: readonly ApiOverviewPair[]
+): { current: SessionBreakdown[]; prior: SessionBreakdown[] } {
+  if (!run) return { current: [], prior: [] }
+  const rows = buildSessionDetailRows(currentRows, priorRows, true, seasons, undefined, serverPairs)
+  const notOffered = new Set(rows.filter((r) => r.retired).map((r) => r.priorCmId))
+  const comparedWithNothing = new Set(
+    rows.filter((r) => !r.retired && !r.partOfLead && r.priorEnrolled === null).map((r) => r.cmId)
+  )
+  const added = sessionsWithNobody(
+    { current: currentRows, prior: priorRows },
+    {
+      current: rollUpTliSessions(currentRows).filter((r) =>
+        comparedWithNothing.has(r.session_cm_id)
+      ),
+      prior: rollUpTliSessions(priorRows).filter((r) => notOffered.has(r.session_cm_id)),
+    },
+    seasons,
+    run
+  )
+  const atZero = (s: RunSession): SessionBreakdown => ({
+    session_cm_id: s.cm_id,
+    session_name: s.name,
+    session_type: s.session_type,
+    count: 0,
+    capacity: null,
+    utilization: null,
+  })
+  return { current: added.current.map(atZero), prior: added.prior.map(atZero) }
 }
 
 /**

@@ -405,7 +405,7 @@ Staff employment records from CampMinder `/staff` endpoint.
 | `employment_end_date` | date | End date |
 | `international` | select | domestic/international |
 | `years` | number | Years on staff |
-| `salary` | number | Salary amount |
+| `salary` | number | Unused: no longer collected, and nothing reads it |
 
 **Unique**: `(year, person)`
 

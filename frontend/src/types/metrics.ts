@@ -465,8 +465,11 @@ export interface DrilldownFilter {
   statusOverride?: string[]
   /** When true, drilldown from waitlist tab shows waitlist columns (Waitlisted For, Enrolled In) */
   waitlistContext?: boolean
-  /** Retention context: base year and compare year for retention drilldowns */
-  retentionContext?: { baseYear: number; compareYear: number }
+  /**
+   * Retention context: base year and compare year for retention drilldowns. `returnedOnly` lists just the campers
+   * who returned, for a figure that counts them ("Returning Campers by Gender").
+   */
+  retentionContext?: { baseYear: number; compareYear: number; returnedOnly?: boolean }
   /** Open at Rows: Enrollments, newest first (Analytics › Today's "View all", #3207 PR 8). */
   initialRows?: 'enrollments'
   /** Keep only enrollments whose Enrolled on camp day is this YYYY-MM-DD or later (Today's 7-day window). */

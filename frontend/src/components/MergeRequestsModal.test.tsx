@@ -209,6 +209,44 @@ describe('MergeRequestsModal', () => {
       // Should have a way to select final type
       expect(screen.getByLabelText(/final.*type/i)).toBeInTheDocument()
     })
+
+    describe('starts as the type of the request being kept', () => {
+      const requests = [
+        createMockRequest({
+          id: 'req_1',
+          request_type: BunkRequestsRequestTypeOptions.bunk_with,
+        }),
+        createMockRequest({
+          id: 'req_2',
+          request_type: BunkRequestsRequestTypeOptions.not_bunk_with,
+        }),
+      ]
+      const open = () =>
+        renderWithQueryClient(
+          <MergeRequestsModal
+            isOpen={true}
+            onClose={() => {}}
+            requests={requests}
+            onMergeComplete={() => {}}
+          />
+        )
+
+      // The merge saves this type, so keeping the "not bunk with" one must not quietly turn it around.
+      it('follows the kept request when staff pick the other one', () => {
+        open()
+        fireEvent.click(screen.getByDisplayValue('req_2'))
+        expect(screen.getByLabelText(/final.*type/i)).toHaveValue('not_bunk_with')
+      })
+
+      it('stays on the type staff picked themselves', () => {
+        open()
+        fireEvent.change(screen.getByLabelText(/final.*type/i), {
+          target: { value: 'age_preference' },
+        })
+        fireEvent.click(screen.getByDisplayValue('req_2'))
+        expect(screen.getByLabelText(/final.*type/i)).toHaveValue('age_preference')
+      })
+    })
   })
 
   describe('merge preview', () => {

@@ -49,6 +49,7 @@ from api.services.financial_aid_to_place import (
     SyncRemoval,
     changed_since,
 )
+from bunking.financial_aid.change_log import change_row
 from bunking.financial_aid.rules.lifecycle import SectionStatus
 from bunking.financial_aid.rules.schema import AidRules
 from tests.unit.api.services.decisions_fakes import (
@@ -120,6 +121,40 @@ def _place(*parts: tuple[str, str], expected: str | None = None) -> PlaceLineIn:
 
 def _codes(reasons: Sequence[ChangedReason]) -> list[str]:
     return [r.code for r in reasons]
+
+
+def _logged(
+    entity: str, entity_id: str, action: str, before: dict[str, Any] | None, after: dict[str, Any] | None
+) -> SinceLog:
+    """A log row as the write layer stores it: `change_row` keeps only the fields that changed, so an update seldom
+    names the household, the person or the line it is about."""
+    row = change_row(
+        entity=entity,
+        entity_id=entity_id,
+        year=YEAR,
+        action=action,
+        before=before,
+        after=after,
+        actor=ACTOR,
+        reason="Fictional reason",
+        operation_id="op0000000000001",
+    )
+    return SinceLog(entity, entity_id, action, AFTER, row["before"], row["after"])
+
+
+def _override(txn: int, person: int = 0, session: int = 0, **fields: Any) -> dict[str, Any]:
+    """An aid_attribution_overrides row, whole, as the writers snapshot it."""
+    return {
+        "transaction_cm_id": txn,
+        "year": YEAR,
+        "attributed_person_cm_id": person,
+        "attributed_session_cm_id": session,
+        "program_family": "",
+        "source_key_override": "",
+        "source": "staff",
+        "note": "",
+        **fields,
+    }
 
 
 def _grant(request_id: str = EMMA, **fields: object) -> RegisterRow:
@@ -319,15 +354,50 @@ async def test_another_request_of_the_same_camper_changing_refuses() -> None:
 @pytest.mark.asyncio
 async def test_a_grant_moved_off_the_camper_refuses() -> None:
     season = await _season()
-    moved = SinceLog(
-        "aid_attribution_overrides",
-        "ovr000000007001",
-        "update",
-        AFTER,
-        before={"transaction_cm_id": 7001, "attributed_person_cm_id": 1000011},
-        after={"transaction_cm_id": 7001, "attributed_person_cm_id": 1000012},
+    moved = _logged(
+        "aid_attribution_overrides", "ovr000000007001", "update", _override(7001, 1000011), _override(7001, 1000012)
     )
     assert _codes(changed_since(season, TICK, _since(log=(moved,)))) == ["grant"]
+
+
+@pytest.mark.asyncio
+async def test_a_grant_moved_to_another_session_only_refuses() -> None:
+    """The log row holds only the session, naming neither the line nor the camper: the override itself says whose it
+    is. Naming no line is not naming a camp-aid line."""
+    before, after = _override(7001, 1000011, 1000101), _override(7001, 1000011, 1000104)
+    tables = _tables(_logged("aid_attribution_overrides", "ovr000000007001", "place_grant", before, after), after)
+    assert await _reasons_from(tables, register=()) == ["grant"]
+    other = _override(7001, 1000091, 1000104)  # another family's camper
+    elsewhere = {**tables, "aid_attribution_overrides": [_as_row("ovr000000007001", other)]}
+    assert await _reasons_from(elsewhere, register=()) == []
+
+
+@pytest.mark.asyncio
+async def test_a_camp_aid_line_moved_to_another_session_only_does_not_refuse() -> None:
+    """Camp aid never prices a request (D81/D146), and the override says the line is camp aid's (9001)."""
+    before, after = _override(9001, 1000011, 1000101), _override(9001, 1000011, 1000104)
+    tables = _tables(_logged("aid_attribution_overrides", "ovr000000009001", "place_line", before, after), after)
+    assert await _reasons_from(tables) == []
+
+
+@pytest.mark.asyncio
+async def test_a_note_on_a_grants_placement_does_not_refuse() -> None:
+    """A note moves no money: the grant sits where it sat on the posting day."""
+    before, after = _override(7001, 1000011, 1000101), _override(7001, 1000011, 1000101, note="Called the family")
+    tables = _tables(_logged("aid_attribution_overrides", "ovr000000007001", "update", before, after), after)
+    assert await _reasons_from(tables) == []
+
+
+@pytest.mark.asyncio
+async def test_a_note_on_a_commitment_does_not_refuse() -> None:
+    """The same for a commitment's note; its amount does move the price."""
+    fields: dict[str, Any] = {"household_cm_id": 1000001, "person_cm_id": 1000011, "amount": 300.0, "note": ""}
+    noted = {**fields, "note": "Called the family"}
+    tables = _tables(_logged("aid_grants", "grt000000000001", "update", fields, noted), noted)
+    assert await _reasons_from(tables) == []
+    raised = {**fields, "amount": 400.0}
+    tables = _tables(_logged("aid_grants", "grt000000000001", "update", fields, raised), raised)
+    assert await _reasons_from(tables) == ["grant"]
 
 
 @pytest.mark.asyncio
@@ -350,7 +420,9 @@ async def test_a_grant_posted_or_reversed_after_the_posting_day_refuses() -> Non
     assert _codes(changed_since(posted_later, TICK, _since())) == ["grant"]
     reversed_later = await _season(register=[_grant(is_reversed=True, reversal_date="2027-03-10 18:00:00.000Z")])
     reasons = changed_since(reversed_later, TICK, _since())
-    assert [(r.code, r.text) for r in reasons] == [("grant", "an outside grant was posted, reversed or moved (Mar 10)")]
+    assert [(r.code, r.text) for r in reasons] == [
+        ("grant", "an outside grant was posted, reversed, moved or withdrawn (Mar 10)")
+    ]
 
 
 @pytest.mark.asyncio
@@ -363,16 +435,19 @@ async def test_a_grant_line_campminder_changed_after_the_posting_day_refuses() -
 
 @pytest.mark.asyncio
 async def test_a_commitment_withdrawn_after_the_posting_day_refuses() -> None:
-    season = await _season()
-    withdrawn = SinceLog(
+    """A withdrawn commitment has left today's register, and its log row holds only the status and the day, as
+    withdraw_commitment writes it: the commitment itself says whose it was."""
+    withdrawn = _logged(
         "aid_grants",
         "grt000000000001",
         "withdraw",
-        AFTER,
-        before={"household_cm_id": 1000001, "person_cm_id": 1000011, "status": "open"},
-        after={"status": "withdrawn"},
+        {"status": "open", "withdrawn_at": ""},
+        {"status": "withdrawn", "withdrawn_at": LATE},
     )
-    assert _codes(changed_since(season, TICK, _since(log=(withdrawn,)))) == ["grant"]
+    tables = _tables(withdrawn, {"household_cm_id": 1000001, "person_cm_id": 1000011})
+    assert await _reasons_from(tables, register=()) == ["grant"]
+    elsewhere = _tables(withdrawn, {"household_cm_id": 1000009, "person_cm_id": 1000091})  # another family's
+    assert await _reasons_from(elsewhere, register=()) == []
 
 
 @pytest.mark.asyncio
@@ -762,18 +837,13 @@ async def test_a_grant_line_reclassified_into_camp_aid_after_the_posting_day_ref
     store = _store()
     seed_line(store, 9002, "300", person=0, posted=BEFORE)  # camp aid today, in Emma's household
     season = await _season(store=store)
-    reclassified = SinceLog(
-        "aid_attribution_overrides",
-        "ovr000000009002",
-        "reclassify",
-        AFTER,
-        before={"transaction_cm_id": 9002, "source_key_override": ""},
-        after={"transaction_cm_id": 9002, "source_key_override": "camp fa"},
-    )
-    assert _codes(changed_since(season, TICK, _since(log=(reclassified,)))) == ["grant"]
+    after = _override(9002, source_key_override="camp fa")
+    reclassified = _logged("aid_attribution_overrides", "ovr000000009002", "reclassify", _override(9002), after)
+    now = {("aid_attribution_overrides", "ovr000000009002"): after}
+    assert _codes(changed_since(season, TICK, _since(log=(reclassified,), today=now))) == ["grant"]
     elsewhere = _store()
     seed_line(elsewhere, 9002, "300", household=1000009, person=0, posted=BEFORE)  # another family's line
-    assert changed_since(await _season(store=elsewhere), TICK, _since(log=(reclassified,))) == ()
+    assert changed_since(await _season(store=elsewhere), TICK, _since(log=(reclassified,), today=now)) == ()
 
 
 @pytest.mark.asyncio
@@ -791,7 +861,9 @@ async def test_a_line_posted_after_the_posting_day_that_fulfils_an_earlier_commi
     posted = datetime(2027, 3, 10, 18, 0, tzinfo=UTC)
     season = await _season(register=[_grant(fulfils_commitment_id="grt000000000001", posted_at=posted)])
     reasons = changed_since(season, TICK, _since())
-    assert [(r.code, r.text) for r in reasons] == [("grant", "an outside grant was posted, reversed or moved (Mar 10)")]
+    assert [(r.code, r.text) for r in reasons] == [
+        ("grant", "an outside grant was posted, reversed, moved or withdrawn (Mar 10)")
+    ]
 
 
 @pytest.mark.asyncio
@@ -942,11 +1014,23 @@ def _terms(year: int, changed_at: str, *, fund: str = "regional_fund") -> Simple
     return SimpleNamespace(fund_key=fund, year=year, changed_at=changed_at, created=EARLY, updated=changed_at)
 
 
-async def _reasons_from(tables: dict[str, list[Any]]) -> list[str]:
-    """What D16b says about Emma's Round 1 (posted Mar 8, an outside grant of the regional fund in scope) when the
-    repository reads `tables` (and nothing else changed)."""
+def _as_row(record_id: str, record: dict[str, Any]) -> SimpleNamespace:
+    return SimpleNamespace(id=record_id, created=EARLY, updated=LATE, **record)
+
+
+def _tables(log: SinceLog, today: dict[str, Any]) -> dict[str, list[Any]]:
+    """PocketBase holding one log row and the record it is about, as that record stands today."""
+    row = SimpleNamespace(
+        entity=log.entity, entity_id=log.entity_id, action=log.action, created=LATE, before=log.before, after=log.after
+    )
+    return {"aid_change_log": [row], log.entity: [_as_row(log.entity_id, today)]}
+
+
+async def _reasons_from(tables: dict[str, list[Any]], register: Sequence[RegisterRow] | None = None) -> list[str]:
+    """What D16b says about Emma's Round 1 (posted Mar 8, an outside grant of the regional fund in scope unless
+    `register` says otherwise) when the repository reads `tables` (and nothing else changed)."""
     records = await _changed_since_reading(tables).fetch_changed_since(YEAR, CUT, persons=False)
-    season = await _season(register=[_grant()])
+    season = await _season(register=[_grant()] if register is None else register)
     return _codes(changed_since(season, TICK, _since(**{f.name: getattr(records, f.name) for f in fields(records)})))
 
 

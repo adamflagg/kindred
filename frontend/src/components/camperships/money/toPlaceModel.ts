@@ -20,6 +20,7 @@ import { formatShortDate } from '../../../kit/dates'
 import { labelWords } from '../household/householdModel'
 import { familyLabel } from './familyLabel'
 import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { matchesSearch } from '../../../kit/table'
 import { aidSessionName } from '../sessions/sessionShort'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { grantLineWords } from '../grants/needsModel'
@@ -774,6 +775,26 @@ export function grantLinesFor<T extends { readonly grant: { readonly household_c
     ? [...needs]
     : needs.filter((n) => n.grant.household_cm_id === householdCmId)
 }
+
+/** What the page's search reads on a grant line: its three worded cells, the ids and every candidate. */
+export const grantSearch = (
+  n: ApiAidNeedsCamper,
+  sessions: ReadonlyMap<number, string> | undefined
+): ReadonlyArray<string | number> => [
+  familyLabel(n.grant, n.grant.family_name).text,
+  grantLineWords(n),
+  suggestionCell(n, sessions),
+  n.grant.household_cm_id,
+  n.grant.transaction_cm_id,
+  ...n.candidates.map((c) => c.name),
+]
+
+/** The grant lines the search leaves: the group's table, its heading and the CSV all show these. */
+export const grantLinesMatching = (
+  needs: readonly ApiAidNeedsCamper[],
+  sessions: ReadonlyMap<number, string> | undefined,
+  query: string
+): ApiAidNeedsCamper[] => needs.filter((n) => matchesSearch(grantSearch(n, sessions), query))
 
 /**
  * "7 lines open · $6,920 camp aid · $2,000 outside grants", as the toolbar's lead and its muted rest

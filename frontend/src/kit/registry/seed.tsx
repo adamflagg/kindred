@@ -1,9 +1,10 @@
 import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Pencil, Tent } from 'lucide-react'
 import { createElement, useState } from 'react'
 
+import { BandTable } from '../BandTable'
 import { ChoiceRow } from '../ChoiceRow'
 import { ConfirmPopover } from '../ConfirmPopover'
-import { FigureCards, FoldCard, SwatchLegend } from '../Cards'
+import { FigureCards, FoldCard, Meter, SwatchLegend } from '../Cards'
 import { CopyButton, CsvButton } from '../CsvButton'
 import { Cut } from '../Cut'
 import { DataTable, type DataColumn } from '../DataTable'
@@ -245,6 +246,72 @@ function make(
 }
 
 export const entries: KitEntry[] = [
+  make(
+    'table.band-table',
+    'table',
+    'BandTable',
+    'rows under green bands in a white card, headings over column groups, cells that run over several columns; no sort or search',
+    ['table.household', 'table.data-table'],
+    () => (
+      <BandTable
+        label="Seasons"
+        minWidth={420}
+        columns={[
+          { key: 'season', head: 'Season', width: 80 },
+          { key: 'camper', head: 'Camper', width: 160 },
+          { key: 'r1', head: 'Round 1', width: 90, num: true, rule: true, group: 'Camp aid' },
+          { key: 'total', head: 'Total', width: 90, num: true },
+        ]}
+        sections={[
+          {
+            key: 'summer',
+            band: 'At Camp',
+            rows: [
+              {
+                key: '2027',
+                joined: true,
+                cells: [
+                  { content: '2027' },
+                  { content: 'Emma' },
+                  { content: '$900' },
+                  { content: '$900', strong: true },
+                ],
+              },
+              {
+                key: 'note',
+                cells: [{ content: '' }, { content: 'Emma is new.', span: 3, note: true }],
+              },
+              {
+                key: '2025',
+                cells: [
+                  { content: '2025' },
+                  { content: 'Emma' },
+                  { content: 'rounds not recorded', words: true },
+                  { content: '$700', strong: true },
+                ],
+              },
+            ],
+          },
+        ]}
+      />
+    )
+  ),
+  make(
+    'chart.meter-who-paid',
+    'chart',
+    'Meter',
+    "who paid a price: the camp's green, outside grants' amber, the family's part left as the bare track",
+    ['chart.meter'],
+    () => (
+      <Meter
+        title="40% camp, 10% grants, 50% family"
+        segments={[
+          { tone: 'r1', left: 0, width: 40 },
+          { tone: 'grants', left: 40, width: 10 },
+        ]}
+      />
+    )
+  ),
   make(
     'switch.segmented-flagged',
     'switch',

@@ -39,6 +39,7 @@ export function useDrilldownAttendees({
   const effectiveStatusFilter = filter?.statusOverride ?? statusFilter
   const statusFilterParam = effectiveStatusFilter?.join(',')
   const compareYear = filter?.retentionContext?.compareYear
+  const returnedOnly = filter?.retentionContext?.returnedOnly
 
   return useQuery({
     queryKey: queryKeys.drilldown(
@@ -51,7 +52,8 @@ export function useDrilldownAttendees({
       compareYear,
       duration,
       includeTeenPipeline,
-      allParts
+      allParts,
+      returnedOnly
     ),
     queryFn: async (): Promise<DrilldownAttendee[]> => {
       if (!filter) {
@@ -78,6 +80,9 @@ export function useDrilldownAttendees({
       }
       if (compareYear) {
         params.set('compare_year', String(compareYear))
+      }
+      if (returnedOnly) {
+        params.set('returned_only', 'true')
       }
       if (duration) {
         params.set('duration', duration)

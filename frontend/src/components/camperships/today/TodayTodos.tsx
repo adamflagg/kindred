@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidTodayLine, ApiAidTodayNextUp } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
+import { OLDEST_FIRST } from '../household/queueWalk'
 import { aidHref, type AidView } from '../view/asOf'
 import { FoldCard } from '../../../kit/Cards'
 import { KIT_BTN, KIT_EMPTY, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
@@ -292,7 +293,7 @@ function Drawer({
             {first !== undefined && (
               <Link
                 className={KIT_BTN}
-                to={householdHref(first.household_cm_id, view, { from: slug })}
+                to={householdHref(first.household_cm_id, view, { from: slug, ...OLDEST_FIRST })}
                 title="Walk this queue one household at a time, oldest first"
               >
                 Start Queue Walk

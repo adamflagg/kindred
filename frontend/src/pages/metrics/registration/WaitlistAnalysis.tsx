@@ -35,7 +35,7 @@ import { genderNote, shownFallbackSeasons } from '../../../components/metrics/ge
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -155,6 +155,10 @@ export default function WaitlistAnalysis() {
     compareYear: pickedCompareYear,
     durationParam,
     filterOptions,
+    sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
@@ -178,7 +182,11 @@ export default function WaitlistAnalysis() {
   const compData = compareView.comparable ? comparison?.data : undefined
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const busyYear = isPlaceholderData || pickedCompareYear === null ? currentYear : pickedCompareYear
 
   // #2898 ruling 58: campers with no identity answer count by the Gender field; a visible line under each
@@ -222,6 +230,7 @@ export default function WaitlistAnalysis() {
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
+  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -229,12 +238,8 @@ export default function WaitlistAnalysis() {
         : null,
     [lineages.data, currentYear, compareYear]
   )
-  // The one compare-year row each session pairs with; rows are never added together.
-  const comparedRows = useMemo(() => {
-    if (!seasons || !primarySession || !compSession) return null
-    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSession.sorted, seasons)
-    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
-  }, [seasons, primarySession, compSession])
+  // Each session with the one compare-year row it pairs with (rows are never added together), at 0 in a season that
+  // ran it with no waitlist.
   const sessionSummary = useMemo(
     () =>
       seasons && primarySession && compSession
@@ -242,10 +247,11 @@ export default function WaitlistAnalysis() {
             primarySession.sorted,
             compSession.sorted,
             seasons,
-            (s) => s.waitlisted
+            (s) => s.waitlisted,
+            sessionsRun
           )
         : null,
-    [seasons, primarySession, compSession]
+    [seasons, primarySession, compSession, sessionsRun]
   )
 
   const primaryGrade = useMemo(
@@ -257,12 +263,12 @@ export default function WaitlistAnalysis() {
     [compData]
   )
 
-  if (lineagesNeeded && lineages.error && !isLoading && !error) {
+  if (pairingError && !isLoading && !error) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
       />
     )
   }
@@ -598,7 +604,7 @@ export default function WaitlistAnalysis() {
                               compData &&
                               (() => {
                                 // "was" when the one match is named differently.
-                                const matched = comparedRows?.get(session)
+                                const matched = sessionSummary?.priorOf.get(session)
                                 return matched && matched.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
                                     (was: {matched.session_name})
@@ -630,7 +636,7 @@ export default function WaitlistAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const compTotal = comparedRows?.get(session)?.waitlisted ?? null
+                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
                               const delta =
                                 compTotal !== null ? session.waitlisted - compTotal : null
                               return (

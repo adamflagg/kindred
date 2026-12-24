@@ -25,6 +25,8 @@ import { SessionChip } from '../../../kit/SessionChip'
 import { formatMoney } from '../../../kit/money'
 import { AdultFormPanels } from './AdultFormPanels'
 import {
+  andList,
+  askedWeekend,
   becameFlag,
   formChangeToReview,
   gridAmberAid,
@@ -34,6 +36,7 @@ import {
   responseCamper,
   responseNoRequestLine,
   type IntakeGridRow,
+  type RowForm,
 } from './adultFormModel'
 import {
   amberAid,
@@ -264,21 +267,31 @@ function campminderTitle(row: FormIntakeRowOut, names: SessionIndex): string {
 const allAid = (row: FormIntakeRowOut) =>
   (row.campminder_aid ?? []).reduce((sum, a) => sum + Math.round(a.amount * 100), 0) / 100
 
+/** "Adult aid form filed Nov 5", or every day one came: "Adult aid forms filed Nov 4 and Nov 12". A deleted one's
+ * day only when no live one is left, as its answer is off the row. */
+function filedWords(responses: readonly FormResponseOut[]): string {
+  const live = responses.filter((r) => r.form_status !== 'deleted')
+  const said = live.length > 0 ? live : responses
+  const days = said
+    .map((r) => r.submitted_at ?? '')
+    .filter((at) => at !== '')
+    .sort()
+    .map(campDayOf)
+  return `Adult aid ${said.length > 1 ? 'forms' : 'form'} filed${days.length === 0 ? '' : ` ${andList([...new Set(days)])}`}`
+}
+
 /** The opened row: its evidence on two lines (as Requests' detail line), then the editor open on it, if any. */
 function IntakeDetail({
   row,
-  response,
-  flagged,
+  forms,
   names,
   programs,
   view,
   editor,
 }: {
   row: FormIntakeRowOut
-  /** The row's live adult aid form response: its three panels follow the evidence. */
-  response: FormResponseOut | null
-  /** A second response after a decision, flagged and not applied. */
-  flagged: FormResponseOut | null
+  /** The adult's aid forms: each one's three panels follow the evidence. */
+  forms: readonly RowForm[]
   names: SessionIndex
   programs: Readonly<Record<string, string>>
   view: AidView
@@ -292,21 +305,19 @@ function IntakeDetail({
   const campminder = (row.answers ?? []).filter((a) => a.form_source !== 'google_form')
   // A decided request whose response is gone (deleted in Google, or unlinked) has no answers left, yet its row still
   // reads as the adult aid form it was decided on, with the flag (mock v2 step 3), never "no aid form".
-  const gone = adult.length === 0 && (response !== null || formChangeToReview(row) !== undefined)
+  const gone = adult.length === 0 && (forms.length > 0 || formChangeToReview(row) !== undefined)
   if (shown.noForm !== null && !gone) evidence.push(shown.noForm)
   if (gone) {
     const flag = (row.became ?? []).map(becameFlag).find((f) => f !== null) ?? null
     evidence.push(
       <>
-        {response === null
-          ? 'Adult aid form'
-          : `Adult aid form filed${response.submitted_at ? ` ${campDayOf(response.submitted_at)}` : ''}`}
-        {response !== null && (
-          <span>
-            {` · ${programLabel(programs, response.program_key ?? '')} “${response.program_choice ?? ''}” `}
+        {forms.length === 0 && 'Adult aid form'}
+        {forms.map(({ response }, i) => (
+          <span key={response.response_id}>
+            {`${i > 0 ? ' · ' : ''}${filedWords([response])} · ${programLabel(programs, response.program_key ?? '')} “${response.program_choice ?? ''}” `}
             <b>{response.ask == null ? 'ask unknown' : formatMoney(response.ask)}</b>
           </span>
-        )}
+        ))}
         {flag !== null && <span className={AMBER} title={flag.title}>{` · ⚠ ${flag.words}`}</span>}
       </>
     )
@@ -315,7 +326,7 @@ function IntakeDetail({
     const flag = (row.became ?? []).map(becameFlag).find((f) => f !== null) ?? null
     evidence.push(
       <>
-        {`Adult aid form filed${response?.submitted_at ? ` ${campDayOf(response.submitted_at)}` : ''}`}
+        {filedWords(forms.map((f) => f.response))}
         {adult.map((a) => (
           <span key={`${a.program_key}:${a.option_text}`}>
             {` · ${answerProgram(a, names, programs)} “${a.option_text}” `}
@@ -418,15 +429,17 @@ function IntakeDetail({
           </>
         )}
       </div>
-      {response !== null && (
+      {forms.map((form) => (
         <AdultFormPanels
-          response={response}
+          key={form.response.response_id}
+          response={form.response}
           year={view.year}
           names={names}
-          change={formChangeToReview(row)?.form_change ?? null}
-          flagged={flagged}
+          change={form.change}
+          flagged={form.flagged}
+          weekend={forms.length > 1 ? askedWeekend(form.response, names) : ''}
         />
-      )}
+      ))}
       {editor}
     </div>
   )
@@ -461,7 +474,7 @@ function ResponseDetail({
           {ignored ? 'Link… on the row undoes it' : 'Link… or Ignore… on the row'}
         </span>
       </div>
-      <div className={KIT_POPEN_META}>{responseNoRequestLine(response)}</div>
+      <div className={KIT_POPEN_META}>{responseNoRequestLine(response, year)}</div>
       <AdultFormPanels response={response} year={year} names={names} />
       {editor}
     </div>
@@ -479,8 +492,8 @@ const CSV_EXTRA: ReadonlyArray<TableCsvExtra<IntakeGridRow>> = [
 const DASH = <span className={MUTED}>—</span>
 
 /** The Camper cell of a response no person holds: the typed name in quotes, a dashed "not linked" chip. */
-function ResponseCamperCell({ response }: { response: FormResponseOut }) {
-  const c = responseCamper(response)
+function ResponseCamperCell({ response, year }: { response: FormResponseOut; year: number }) {
+  const c = responseCamper(response, year)
   return (
     <NameWithChip
       name={<span>{c.name}</span>}
@@ -508,9 +521,12 @@ function ResponseAskedCell({
   )
 }
 
-/** A row whose answers are gone (its response deleted in Google or unlinked) still reads as what its response asked. */
-const askedByResponse = (r: IntakeGridRow): FormResponseOut | null =>
-  r.kind === 'row' && (r.row.answers ?? []).length === 0 ? r.response : null
+/** What a response asked for: one no person holds, or those of a row whose answers are gone (deleted in Google or
+ * unlinked), which still reads as what its forms asked. Empty on a row that has its answers. */
+const askedByResponses = (r: IntakeGridRow): readonly FormResponseOut[] => {
+  if (r.kind === 'response') return [r.response]
+  return (r.row.answers ?? []).length === 0 ? r.forms.map((f) => f.response) : []
+}
 
 /** Each column's reading of a grid row: a Form intake row as ever, or a response no person holds. */
 const onRow =
@@ -581,11 +597,11 @@ export function IntakeTable({
         width: 240,
         // The search finds a camper by their own name (and, through searchExtra, their household's).
         searchable: true,
-        value: onRow(camperLabel, (r) => responseCamper(r).name),
-        title: onRow(camperTitle, (r) => responseCamper(r).title),
+        value: onRow(camperLabel, (r) => responseCamper(r, view.year).name),
+        title: onRow(camperTitle, (r) => responseCamper(r, view.year).title),
         render: onRow(
           (r) => <CamperCell row={r} view={view} />,
-          (r) => <ResponseCamperCell response={r} />
+          (r) => <ResponseCamperCell response={r} year={view.year} />
         ),
       },
       {
@@ -595,47 +611,46 @@ export function IntakeTable({
         wrap: true,
         mark: marks.asked,
         value: (g) => {
-          const held = askedByResponse(g)
-          if (held !== null) return responseAsked(held, names, programs).main
-          return onRow(
-            (r) =>
-              onFormLines(r, names, programs)
+          const asked = askedByResponses(g)
+          return g.kind === 'response' || asked.length > 0
+            ? asked.map((r) => responseAsked(r, names, programs).main).join('; ')
+            : onFormLines(g.row, names, programs)
                 .map((l) => l.text)
-                .join('; '),
-            (r) => responseAsked(r, names, programs).main
-          )(g)
+                .join('; ')
         },
         title: (g) => {
-          const held = askedByResponse(g)
-          if (held !== null) return responseAsked(held, names, programs).title
-          return onRow(
-            (r) => askedTitle(r, names, programs),
-            (r) => responseAsked(r, names, programs).title
-          )(g)
+          const asked = askedByResponses(g)
+          return g.kind === 'response' || asked.length > 0
+            ? asked.map((r) => responseAsked(r, names, programs).title).join('; ')
+            : askedTitle(g.row, names, programs)
         },
         render: (g) => {
-          const held = askedByResponse(g)
-          return onRow(
-            (r) => {
-              const adult = (r.answers ?? []).some((a) => a.form_source === 'google_form')
-              return (
-                <span className="flex flex-col">
-                  {onFormLines(r, names, programs).map((l, i) => (
-                    <span key={i} className={l.muted ? MUTED : undefined}>
-                      {/* The adult aid form's mark sits before its words (design-language §6). */}
-                      {adult && i === 0 && (
-                        <span className="mr-[5px] align-[1px]">
-                          <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
-                        </span>
-                      )}
-                      <span>{l.text}</span>
+          const asked = askedByResponses(g)
+          if (g.kind === 'response' || asked.length > 0)
+            return asked.map((r) => (
+              <ResponseAskedCell
+                key={r.response_id}
+                response={r}
+                names={names}
+                programs={programs}
+              />
+            ))
+          const adult = (g.row.answers ?? []).some((a) => a.form_source === 'google_form')
+          return (
+            <span className="flex flex-col">
+              {onFormLines(g.row, names, programs).map((l, i) => (
+                <span key={i} className={l.muted ? MUTED : undefined}>
+                  {/* The adult aid form's mark sits before its words (design-language §6). */}
+                  {adult && i === 0 && (
+                    <span className="mr-[5px] align-[1px]">
+                      <FormSourceMark source="google_form" title={ADULT_FORM_TITLE} />
                     </span>
-                  ))}
+                  )}
+                  <span>{l.text}</span>
                 </span>
-              )
-            },
-            (r) => <ResponseAskedCell response={r} names={names} programs={programs} />
-          )(held === null ? g : { kind: 'response', key: g.key, response: held })
+              ))}
+            </span>
+          )
         },
       },
       {
@@ -647,7 +662,7 @@ export function IntakeTable({
         value: onRow(
           (r) => sessionsText(r, names),
           (r) => {
-            const b = responseBecame(r, names)
+            const b = responseBecame(r, names, view.year)
             return `${b.words} · ${b.why}`
           }
         ),
@@ -656,12 +671,12 @@ export function IntakeTable({
             sessionLines(r, names)
               .map((l) => l.title)
               .join(' '),
-          (r) => responseBecame(r, names).title
+          (r) => responseBecame(r, names, view.year).title
         ),
         render: onRow(
           (r) => <SessionsCell row={r} names={names} programs={programs} onChip={onChip} />,
           (r) => {
-            const b = responseBecame(r, names)
+            const b = responseBecame(r, names, view.year)
             return (
               <span>
                 <StatusPill tone={b.tone} title={b.title}>
@@ -748,8 +763,7 @@ export function IntakeTable({
       r.kind === 'row' ? (
         <IntakeDetail
           row={r.row}
-          response={r.response}
-          flagged={r.flagged ?? null}
+          forms={r.forms}
           names={names}
           programs={programs}
           view={view}

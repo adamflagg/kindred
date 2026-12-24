@@ -189,7 +189,7 @@ class TestCancellationCounts:
         ) -> list[Any]:
             if old_status is None:
                 return all_to_cancelled
-            if old_status == "cancelled" and new_statuses and "enrolled" in new_statuses:
+            if new_statuses and "enrolled" in new_statuses:
                 return []  # no re-enrollments
             return []
 
@@ -274,7 +274,7 @@ class TestReEnrolled:
         async def fetch_history_side_effect(
             year: int, old_status: str | None = None, new_statuses: list[str] | None = None
         ) -> list[Any]:
-            if old_status == "cancelled" and new_statuses and "enrolled" in new_statuses:
+            if new_statuses and "enrolled" in new_statuses:
                 return re_enrolled_history
             return []
 
@@ -300,7 +300,7 @@ class TestReEnrolled:
         async def fetch_history_side_effect(
             year: int, old_status: str | None = None, new_statuses: list[str] | None = None
         ) -> list[Any]:
-            if old_status == "cancelled" and new_statuses and "enrolled" in new_statuses:
+            if new_statuses and "enrolled" in new_statuses:
                 return re_enrolled_history
             return []
 

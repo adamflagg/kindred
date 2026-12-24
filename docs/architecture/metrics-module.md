@@ -21,6 +21,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 | `registration_service.py` | `/registration` | Single-year enrollment by gender, grade, session, demographics |
 | `velocity_service.py` | `/velocity` | Week-over-week enrollment curves with prior year overlay |
 | `forecast_service.py` | `/forecast`, `/forecast/week-options` | Budget goals, revenue projections, by session and by program length |
+| `forecast_programs.py`, `family_camp_people.py` | `/forecast/programs` | Forecast's weekend and Bay Area programs, apart from every summer number |
 | `day1_service.py` | `/registration/day1` | Enrollments signed up for in the first 24 hours of each registration tier (opening day to 9am the next morning) |
 | `cancellation_service.py` | `/cancellations` | Prior status + re-enrollment analysis |
 | `waitlist_service.py` | `/waitlist` | Four-category waitlist analysis |
@@ -59,25 +60,27 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 |--------|--------------|
 | Retention | `attendees` + `persons` + `bunk_assignments` + `camp_sessions` |
 | Registration | `attendees` + `persons` + `bunk_plans` |
-| Velocity, Day 1 | `attendees` for every season, with the day applied from `attendees.created` or the registration form's time (`applications.py`); never the nightly `enrollment_snapshots`. Velocity's Enrolled view: also each camper-session's first charge in `financial_transactions` (`day_enrolled.py`) |
+| Velocity, Day 1 | `attendees` for every season, with the day applied from `attendees.created`, the time an unfinished form was sent in (`attendee_status_history`) or the registration form's time (`applications.py`); never the nightly `enrollment_snapshots`. Velocity's Enrolled view: also each camper-session's first charge in `financial_transactions` (`day_enrolled.py`) |
 | Cancellation Velocity (Trends > Cancellations) | `attendees` for every season: a cancelled or withdrawn record's `enrollment_date`; never the snapshots or status history, which start in 2026 |
 | Waitlist/Cancellations | `attendee_status_history` + `attendees` |
 | Trends (yearly Cancelled, Cancel %) | `attendees` final status `cancelled`, the same count as Overview (decision 10, #3207); never status history, which starts in 2026 |
 | Forecast | `attendees` + `financial_transactions` (the day a camper was enrolled) + `bunk_plans` + `config` (budget goals, session fees) |
+| Forecast's weekend and Bay Area programs | `attendees` + `financial_transactions` (the day enrolled, and who was billed an infant's fee) + `persons` + `person_custom_values` (the adults a family says are coming) + `family_camp_adults` + `camp_sessions` (prices) + `config` (goals) |
 
 ## Metrics-Specific Patterns
 
 - **Parallel fetches**: Services use `asyncio.gather()` for all independent repository calls; repository uses `asyncio.to_thread()` for synchronous PocketBase SDK
 - **Batched queries**: Large person ID sets split into batches: `BATCH_SIZE = 100` in `MetricsRepository` (PocketBase filter length), `500` in `MetricsSQLRepository` (SQLite parameter limit)
 - **Session type constants** (`api/utils/session_metrics.py`): `DISPLAY_SESSION_TYPES` (main, embedded, ag, quest, scit, tli — teens gated to the summer window), `BUNK_SESSION_TYPES` (main, embedded, ag — cabin heatmaps only), `SUMMER_PROGRAM_SESSION_TYPES` (main, embedded, ag, quest — counts toward years at camp). Family Camp (`family`, `family_adult`) is never in summer metrics
-- **The view, length and picked session choose LAST year's group only** (Retention, owner 2026-12-22): a camper of that group has returned when they are in any summer program this year (camp, quest or teen, with the summer-window gate), whatever is picked. `RetentionService` reads the returned pool from `resolve_cohort_session_ids(..., None)` (the pool "Retention by <last year> Session" and Session Flow already used), `RetentionTrendsService` reads a transition's year-returned-to through `returned_to_ids` (while `cohort_ids`, the group a rate follows, stays narrowed, and so does `enrollment_by_year`, which with a session picked also adds the embedded sessions that ran inside it), and `DrilldownService._gated_returned_person_ids` takes no scope, so a card's list holds its card's people (a picked session narrows every list's base by lineage, as the page does). Aged-out rules are unchanged.
+- **The view, length and picked session choose LAST year's group only** (Retention, owner 2026-12-22): a camper of that group has returned when they are in any summer program this year (camp, quest or teen, with the summer-window gate), whatever is picked. `RetentionService` reads the returned pool from `resolve_cohort_session_ids(..., None)` (the pool "Retention by <last year> Session" and Session Flow already used), `RetentionTrendsService` reads a transition's year-returned-to through `returned_to_ids` (while `cohort_ids`, the group a rate follows, stays narrowed, and so does `enrollment_by_year`, which with a session picked also adds the embedded sessions that ran inside it), and `DrilldownService._gated_returned_person_ids` takes no scope, so a card's list holds its card's people (a picked session narrows every list's base by lineage, with its all-gender cabins, as the page does: `match_with_cabins`). "Returning Campers by Gender" counts the campers who returned, so its click sends `returned_only`. Aged-out rules are unchanged.
 - **Every pick has Retention's camp to teen transition** (owner, 2026-12-22, #3659): any summer program this year counts as a return, so a rising 10th grader of an At Camp, Quests, length or one-session group can go on to a teen program. The "Include camp → teen transition" box is usable for every pick (`scopeHasTeens` in `MetricsSessionContext` is always true), `RetentionService`, `RetentionTrendsService` and `DrilldownService` read the flag with no scope test, and Retention by Grade always has its grade 10 point. With the box off every headline is unchanged (grade 10 aged out). A length's group is still camp sessions only (no teen camper in it), and with a length picked "Retention by <this year> Session" lists the teen programs again (`_compare_types`).
 - **Trends' Total Change and Avg. Annual Growth with a session or a length picked** read from the first season that ran it (`trendChange`, `pages/metrics/trends/trendChange.ts`): a season before it has no campers, so the first season is not a gain from nothing. With only one such season both cards show a dash and "First season of this session" (or "length"). With neither picked they read the first season shown, as before. The Year-by-Year table follows it: that first season's **vs final** is a dash (`onePick` in `buildYearRows`).
 - **Trends' live row waits for its own figure**: while last year's same-day read is loading, failed, or still the last pick's (`isPlaceholderData`), this season's **vs final** cell is blank (`changeWaitsYear` in `buildYearRows`), never against last year's final. A finished season (`prior_basis` `final`) doesn't wait. The page dims (`Busy`) until both the by-year and the retention reads show the current pick, because the Year-by-Year table mixes them; `steady` keeps the table's sort and the ticked box through it.
 - **Aged-out logic**: Grade >= 10 excluded from retention base (no eligible session to return to)
-- **Demographics**: Use normalized fields when available (`normalized_school`, `normalized_city`, `normalized_congregation`), fall back to raw fields
+- **Demographics**: Use normalized fields when available (`normalized_school`, `normalized_city`, `normalized_congregation`), fall back to raw fields. A school or city list reads the same extractor as its chart, so a camper counted under the name as typed is on that name's list
 - **AG sessions**: Linked to parent via `parent_id`; metrics for AG fold into parent main session
-- **Card and list count the same campers**: each Cancellations card opens a `/drilldown` breakdown that reads the card's own rule. The four "status before cancelling" lists share `classify_prior_status`, and a picked session goes through `resolve_scope_ids`, as the card's does. Re-enrolled follows the pick too: its card counts who re-enrolled and is enrolled in the picked scope, as its list does. The Waitlist page's lists ask for `all_parts` when a session is picked, so they hold every part of a program, as its cards count. Overview's Total Cancelled opens the same breakdown with a filter of `cancelled` only, and its card and list count every part through `all_parts`. On Retention a picked session chooses last year's group on the lists by lineage, as it does on the page (its id is this year's and means nothing last year). The list behind a "Retention by <this year> Session" bar follows the bar: that session and its AG cabins this year, any summer program last year, aged-out campers left out; the view, length and session picked don't narrow it. `test_card_equals_list.py` holds the clickable figures on Overview, Waitlist, Cancellations and Retention to their lists, and names the four that wait for a ruling
+- **Card and list count the same campers**: each Cancellations card opens a `/drilldown` breakdown that reads the card's own rule. The four "status before cancelling" lists share `classify_prior_status`, and a picked session goes through `resolve_scope_ids`, as the card's does. Status history holds every program's changes, so both read only the changes on the sessions in scope: leaving another session, or Family Camp, is not this one's "Was Enrolled". Re-enrolled follows the pick too: its card counts who came back (from cancelled, withdrawn or dismissed) at any summer or teen session and is enrolled in the picked scope, as its list does. The Waitlist page's lists ask for `all_parts` when a session is picked, so they hold every part of a program, as its cards count. Overview's Total Cancelled opens the same breakdown with a filter of `cancelled` only, and its card and list count every part through `all_parts`. On Retention a picked session chooses last year's group on the lists by lineage, as it does on the page (its id is this year's and means nothing last year). The list behind a "Retention by <this year> Session" bar follows the bar: that session and its AG cabins this year, any summer program last year, aged-out campers left out; the view, length and session picked don't narrow it. `test_card_equals_list.py` holds the clickable figures on Overview, Waitlist, Cancellations and Retention to their lists, and names the one that waits for a ruling
+- **A waitlist wait is read from the session the offer was for** (`WaitlistService._compute_waitlist_duration`): from the day the camper applied for that session to the day of its record's latest status, or the day the change was seen when that is earlier (the status has moved since, even if it came back to the same one). A camper with several offers counts once, by the first answered
 - **Session swaps** (`api/utils/session_swap.py`): a cancelled camper with any enrolled record in the season, no time window (decision 46). Swaps + true departures split the cancelled exactly as still-enrolled / not-enrolled do, on the caller's scope. Registration > Cancellations counts campers; Trends > Cancellations counts cancellations, so its note's `session_swap_count` is cancellations whose camper swapped, a share of `cancelled_to_date`, and `departed_camper_count` is the campers behind the rest, each once
 - **Number formatting** (frontend): every displayed number goes through `utils/numberFormat.ts` (separators, one-decimal percent, U+2212 minus; decision 43). Definitions are numbered notes via the kit's `DefinitionNotes`/`DefRef`, never hover text (decision 11)
 
@@ -156,6 +159,11 @@ the season, prior seasons are compared at their final. Two questions, one place 
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
   one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows
   its sessions' own comparisons. Not shown with a session picked. A past week reads every table on that day; goals and beds stay today's plan.
+- **Forecast's weekend and Bay Area programs** (`forecast_programs.py`, #3696): a row is a session lineage, a weekend with
+  its Adult Reg, or every Hebrew class. Last year is as many days after the program's own opening (`_opening`), and its
+  final once this year's has started; each row says its own `prior_as_of_date`. Earlier programs no row continues are in
+  `not_offered` and in the total. Goals are the `budget` config's `session_<id>` rows, and `type_hebrew`. `all_programs`
+  adds the cached `/forecast` total for all of summer to the two sections.
 - **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
   of them has none, the session has none and says which is missing, never a partial total.
 - **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day record by
@@ -202,11 +210,17 @@ the season, prior seasons are compared at their final. Two questions, one place 
 2026-12-22), and both read `api/services/applications.py`, so they can't drift:
 
 - **Who:** everyone who sent an application in, whatever happened next: enrolled, waitlisted, waiting for approval,
-  cancelled, withdrawn, dismissed or none. Only `incomplete` is left out (`is_applicant`).
+  cancelled, withdrawn, dismissed or none. Only `incomplete` is left out (`is_applicant`), and, in a
+  season synced live, a form the sync saw go from `incomplete` straight to `none` (`fetch_cleared_forms`): nobody sent it
+  in (owner, 2026-12-23). It still counts if its `effective_date` moved to the day it was cleared, because CampMinder
+  moves that date when a form is sent in.
 - **When:** the day the family signed up, not the day the office got to it. `effective_date` cannot say alone: it has
   no time, and bulk approvals overwrote it in 2023 and 2025. A season the hourly sync was already running for (any
   attendee of it `created` before registration opened, `synced_live`) reads `attendees.created`, less the sync's hour.
-  An older one reads the registration form's `last_updated` (`fetch_application_times`), from up to four days before
+  An application counts from when it was sent in, not from when the form was started (owner, 2026-12-23), so one the sync
+  first saw `incomplete` reads the time it left that status instead (`attendee_status_history.detected_at`,
+  `fetch_sent_in_times`, less the same hour), and `effective_date`, which on some rows keeps the start day, is not asked.
+  An older season reads the registration form's `last_updated` (`fetch_application_times`), from up to four days before
   the application date to the end of that day. Velocity takes the earlier of that day and `effective_date`
   (`applied_on`), and `effective_date` alone when nothing on file has a time. The day is never later than the camper's
   first charge for that session (`fetch_first_charges`): the 2020-21 bulk cancellations wrote their own day over
@@ -214,7 +228,8 @@ the season, prior seasons are compared at their final. Two questions, one place 
 - **Day 1** counts the moments from midnight of a phase's opening date to 9am the next morning. For an older season the
   application date must also be the opening date or the next day; with no form time it must be the opening date. Each
   camper counts once per category and once in the total, in every phase they applied in. Nothing here waits for
-  approval.
+  approval. With one session picked, each earlier season counts its match plus the embedded sessions added to it
+  (`scope_across_seasons`), which `added_in` names.
 
 **Velocity has two counts, never one taken from the other** (owner, 2026-12-22). Both come from one read of the camper
 records, for every season, the current one included; neither reads `enrollment_snapshots` (the nightly job keeps writing

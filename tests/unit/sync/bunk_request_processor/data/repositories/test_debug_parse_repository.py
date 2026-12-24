@@ -9,9 +9,11 @@ Following TDD: These tests are written FIRST to define expected behavior.
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
+
+from pocketbase import PocketBase  # here, not in the test: conftest swaps in a mock while one runs
 
 if TYPE_CHECKING:
     from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import (
@@ -359,22 +361,28 @@ class TestDebugParseRepositoryListWithOriginals:
         filter_str = call_args[1]["query_params"]["filter"]
         assert 'original_request.field = "bunking_notes"' in filter_str
 
-    def test_list_with_originals_applies_pagination(
-        self, repository: DebugParseRepository, mock_pb_client: tuple[Mock, Mock]
-    ) -> None:
-        """Test that list_with_originals applies limit and offset."""
-        _, mock_collection = mock_pb_client
+    def test_list_with_originals_applies_pagination(self) -> None:
+        """The limit and offset reach PocketBase, through the real SDK.
 
-        mock_result = Mock()
-        mock_result.items = []
-        mock_result.total_items = 100
-        mock_collection.get_list.return_value = mock_result
+        The SDK writes its own page and perPage over any in query_params, so a mocked
+        get_list cannot show whether the page asked for is the page requested.
+        """
+        from bunking.sync.bunk_request_processor.data.repositories.debug_parse_repository import (
+            DebugParseRepository,
+        )
 
-        repository.list_with_originals(limit=25, offset=50)
+        client = PocketBase("http://pocketbase.test")
+        sent: list[dict[str, Any]] = []
 
-        call_args = mock_collection.get_list.call_args
-        # PocketBase uses page/perPage, offset needs to be converted
-        assert call_args[1]["query_params"]["perPage"] == 25
+        def send(_path: str, req: dict[str, Any]) -> dict[str, Any]:
+            sent.append(dict(req["params"]))
+            return {"page": 3, "perPage": 100, "totalItems": 250, "totalPages": 3, "items": []}
+
+        with patch.object(client, "send", side_effect=send):
+            _, total = DebugParseRepository(client).list_with_originals(limit=100, offset=200)
+
+        assert [(p["page"], p["perPage"]) for p in sent] == [(3, 100)]
+        assert total == 250
 
 
 class TestDebugParseRepositoryClearAll:

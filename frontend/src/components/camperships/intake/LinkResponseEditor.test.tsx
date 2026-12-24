@@ -51,6 +51,7 @@ function renderEditor(extra: Partial<Parameters<typeof LinkResponseEditor>[0]> =
       <LinkResponseEditor
         response={DANA}
         link={DANA_LINK}
+        year={2027}
         names={names}
         onLink={onLink}
         onCancel={onCancel}
@@ -72,6 +73,23 @@ describe('Link…', () => {
     expect(typed).toHaveTextContent(
       'Typed: “Dana Okafor” · born 1986-03-12 · sam.lee@example.com · chose Family Camp 4: Labor Day (Sep 3-6)'
     )
+  })
+
+  it("names the page's season for a response sent in September or later, never the next one", () => {
+    // The 2027 form offers weekends through October.
+    renderEditor({
+      response: { ...CASEY, submitted_at: '2027-09-15T18:00:00Z' },
+      link: NOBODY,
+      year: 2027,
+    })
+    expect(
+      screen.getByText(
+        'No 2027 registration matches “Casey Sam” by name, birthdate or email. Checked every hour.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByPlaceholderText('Search 2027 registrations: a name, birthdate or CampMinder id')
+    ).toBeInTheDocument()
   })
 
   it('K3 a: shows the candidates first, with their registration and each clue checked or not', () => {
@@ -148,6 +166,7 @@ describe('Link…', () => {
     } satisfies LinkCandidatesOut
     const props = {
       response: DANA,
+      year: 2027,
       names,
       onLink: vi.fn(() => Promise.resolve()),
       onCancel: vi.fn(),

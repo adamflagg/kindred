@@ -13,17 +13,20 @@ export interface TabItem {
   icon: LucideIcon
 }
 
+/** A count is undefined when its read failed: the tab then shows no number, never "(0)". */
 interface CreateTabsOptions {
-  camperCount: number
-  requestCount: number
+  camperCount: number | undefined
+  requestCount: number | undefined
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- Utility function for tab creation
 export function createTabs({ camperCount, requestCount }: CreateTabsOptions): TabItem[] {
+  const withCount = (label: string, count: number | undefined) =>
+    count === undefined ? label : `${label} (${count})`
   return [
     { id: 'bunks', label: 'Bunks', icon: Home },
-    { id: 'campers', label: `Campers (${camperCount})`, icon: Users },
-    { id: 'requests', label: `Requests (${requestCount})`, icon: Link2 },
+    { id: 'campers', label: withCount('Campers', camperCount), icon: Users },
+    { id: 'requests', label: withCount('Requests', requestCount), icon: Link2 },
     { id: 'friends', label: 'Graph', icon: UsersRound },
   ]
 }
@@ -31,8 +34,8 @@ export function createTabs({ camperCount, requestCount }: CreateTabsOptions): Ta
 interface SessionTabsProps {
   sessionId: string
   activeTab: ValidTab
-  camperCount: number
-  requestCount: number
+  camperCount: number | undefined
+  requestCount: number | undefined
   canManage?: boolean
   sessionCmId?: number
   agSessionCmIds?: number[]

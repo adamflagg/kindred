@@ -1,6 +1,9 @@
 /**
  * Session data fetching hooks
  * Extracted from SessionView.tsx for better separation of concerns
+ *
+ * A read that fails throws, in any session it covers: React Query then retries it and SessionView
+ * says it failed. Caught and returned as [] or 0, it would be cached as an empty board.
  */
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -181,7 +184,7 @@ export function useSessionBunks({
       // Fetch AG bunks from AG sessions if they exist
       if (agSessions.length > 0) {
         const agBunkPromises = agSessions.map((agSession) =>
-          fetchBunksForSession(queryClient, agSession.cm_id, currentYear).catch(() => [])
+          fetchBunksForSession(queryClient, agSession.cm_id, currentYear)
         )
         const agBunksArrays = await Promise.all(agBunkPromises)
         const agBunks = agBunksArrays.flat()
@@ -286,17 +289,12 @@ export function useBunkRequestsCount({
       if (!selectedSession) return 0
 
       const getRequestsCount = async (sessionCmId: number): Promise<number> => {
-        try {
-          const filter = buildBunkRequestsFilter(sessionCmId, currentYear, false)
-          // Count-only query — paginated metadata avoids fetching every row.
-          const page = await pb.collection<BunkRequest>('bunk_requests').getList(1, 1, {
-            filter,
-          })
-          return page.totalItems
-        } catch (error) {
-          console.error('Error fetching bunk requests:', error)
-          return 0
-        }
+        const filter = buildBunkRequestsFilter(sessionCmId, currentYear, false)
+        // Count-only query — paginated metadata avoids fetching every row.
+        const page = await pb.collection<BunkRequest>('bunk_requests').getList(1, 1, {
+          filter,
+        })
+        return page.totalItems
       }
 
       // For non-main sessions, just return their count

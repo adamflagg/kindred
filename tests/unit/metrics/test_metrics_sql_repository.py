@@ -721,6 +721,81 @@ class TestFetchApplicationTimes:
         assert all("value" not in sql.replace("person_custom_values", "") for sql in read)
 
 
+class TestFetchSentInTimes:
+    """When the sync first saw an application it had seen unfinished sent in (a live season's clock)."""
+
+    @pytest.mark.asyncio
+    async def test_the_first_time_each_application_left_unfinished(self, sql_db: sqlite3.Connection) -> None:
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("h1", 1001, 2025, "incomplete", "enrolled", "2025-01-20 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h2", 1001, 2025, "incomplete", "applied", "2025-01-12 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h3", 1001, 2025, "incomplete", "applied", "2025-02-01 18:00:03.000Z", "ses_s2", "per_emma"),
+                # No persons row linked yet
+                ("h4", 1002, 2025, "incomplete", "applied", "2025-01-13 18:00:03.000Z", "ses_s1", ""),
+                ("h5", 1001, 2025, "applied", "enrolled", "2025-01-10 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h6", 1001, 2024, "incomplete", "applied", "2024-01-10 18:00:03.000Z", "ses_s1", "per_emma"),
+                ("h7", 1003, 2025, "incomplete", "applied", "", "ses_s1", ""),
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_sent_in_times(2025) == {
+            (1001, 1000001): "2025-01-12 18:00:03.000Z",
+            (1001, 1000002): "2025-02-01 18:00:03.000Z",
+            (1002, 1000001): "2025-01-13 18:00:03.000Z",
+        }
+
+    @pytest.mark.asyncio
+    async def test_one_cleared_and_sent_in_after_all_was_sent_in_then(self, sql_db: sqlite3.Connection) -> None:
+        """Clearing a form does not send it in. One the sync never saw sent in still reads when it was cleared: it can
+        have gone in between two syncs (``applications.py``)."""
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                ("r1", 1001, 2025, "incomplete", "none", "2025-01-12 18:00:03.000Z", "ses_s1", ""),
+                ("r2", 1001, 2025, "none", "applied", "2025-01-20 18:00:03.000Z", "ses_s1", ""),
+                ("r3", 1002, 2025, "incomplete", "none", "2025-01-12 18:00:03.000Z", "ses_s1", ""),
+                ("r4", 1002, 2025, "none", "incomplete", "2025-01-15 18:00:03.000Z", "ses_s1", ""),
+                ("r5", 1002, 2025, "incomplete", "applied", "2025-01-21 18:00:03.000Z", "ses_s1", ""),
+                ("r6", 1003, 2025, "incomplete", "none", "2025-01-13 18:00:03.000Z", "ses_s1", ""),
+                # Never seen unfinished
+                ("r7", 1004, 2025, "none", "applied", "2025-01-14 18:00:03.000Z", "ses_s1", ""),
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_sent_in_times(2025) == {
+            (1001, 1000001): "2025-01-20 18:00:03.000Z",
+            (1002, 1000001): "2025-01-21 18:00:03.000Z",
+            (1003, 1000001): "2025-01-13 18:00:03.000Z",
+        }
+
+
+class TestFetchClearedForms:
+    """The forms the sync saw go from unfinished straight to none, and never saw sent in."""
+
+    @pytest.mark.asyncio
+    async def test_a_form_with_any_other_status_on_record_was_sent_in(self, sql_db: sqlite3.Connection) -> None:
+        steps = [
+            (1001, 2025, "incomplete", "none", "ses_s1"),
+            (1001, 2025, "incomplete", "applied", "ses_s2"),
+            (1001, 2025, "applied", "none", "ses_s2"),
+            (1002, 2025, "incomplete", "none", "ses_s1"),
+            (1002, 2025, "none", "applied", "ses_s1"),  # cleared, then sent in after all
+            (1002, 2025, "applied", "none", "ses_s1"),
+            (1003, 2025, "applied", "incomplete", "ses_s1"),  # sent in, then opened again
+            (1003, 2025, "incomplete", "none", "ses_s1"),
+            (1004, 2025, "applied", "none", "ses_s1"),
+            (1005, 2024, "incomplete", "none", "ses_s1"),
+        ]
+        sql_db.executemany(
+            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
+            [
+                (f"c{n}", pid, year, old, new, f"2025-01-{n + 1:02d} 18:00:03.000Z", session, "")
+                for n, (pid, year, old, new, session) in enumerate(steps)
+            ],
+        )
+        assert await _make_repo(sql_db).fetch_cleared_forms(2025) == {(1001, 1000001)}
+
+
 class TestFetchFirstCharges:
     """The first positive charge of each camper's session: the day they were given a spot (Forecast's past days)."""
 

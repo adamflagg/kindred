@@ -411,9 +411,11 @@ class _Layout:
         if before is not None:
             attended = {session for camper in before[1].campers for session, _ in camper.sessions}
             length = self._sessions.length_before(year, cm_id, before[0], attended)
+        session = self._sessions.get(year, cm_id)
         return PastSessionOut(
             session_cm_id=cm_id,
-            name=str(getattr(self._sessions.get(year, cm_id), "name", "") or ""),
+            name=str(getattr(session, "name", "") or ""),
+            session_type=str(getattr(session, "session_type", "") or ""),
             nights=self._sessions.nights(year, cm_id),
             price=_money(fee.price) if fee is not None else None,
             price_missing="no_fee_billed" if fee is None else None,
@@ -422,17 +424,25 @@ class _Layout:
             nights_before_year=before[0] if before is not None and length is not None else None,
         )
 
-    def _changed(self, own: ProgramSeason, before: tuple[int, ProgramSeason] | None) -> PastCampersChangedOut | None:
+    def _ever_before(self, program: PastProgramKey, year: int) -> set[int]:
+        earlier = (w.lines.programs.get(program) for y, w in self._years.items() if y < year)
+        return {c.person_cm_id for own in earlier if own is not None for c in own.campers}
+
+    def _changed(
+        self, program: PastProgramKey, own: ProgramSeason, before: tuple[int, ProgramSeason] | None
+    ) -> PastCampersChangedOut | None:
         if before is None or not own.campers:
             return None
         now = {c.person_cm_id for c in own.campers}
         then = {c.person_cm_id for c in before[1].campers}
         if now == then:
             return None
+        back = (now - then) & self._ever_before(program, before[0])
         return PastCampersChangedOut(
             year=before[0],
             count=len(then),
-            added=[self._first_name(p) for p in self._oldest_first(now - then)],
+            added=[self._first_name(p) for p in self._oldest_first(now - then - back)],
+            back=[self._first_name(p) for p in self._oldest_first(back)],
             gone=[self._first_name(p) for p in self._oldest_first(then - now)],
         )
 
@@ -469,7 +479,7 @@ class _Layout:
                 )
                 for person in self._oldest_first(campers)
             ],
-            campers_before=self._changed(own, before),
+            campers_before=self._changed(program, own, before),
             aid_without_program=money(own.without_program),
             camp_not_split=money(own.camp_not_split),
             outside_not_split=money(own.outside_not_split),

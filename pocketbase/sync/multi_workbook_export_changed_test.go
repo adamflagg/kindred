@@ -615,6 +615,97 @@ func TestNightlyWritesTheTabsTheHourlyRunChanged(t *testing.T) {
 	}
 }
 
+// TestSundayExportWritesEveryTabOfBothSeasons: a sync a staff member runs in the daytime saves its
+// rows without exporting them, the nightly then finds nothing left to change, and the tab stays
+// stale. Sunday's run writes every tab, changed or not, for whichever two seasons are active that
+// Sunday (owner, 2026-12-23: "both active years, every sunday").
+func TestSundayExportWritesEveryTabOfBothSeasons(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
+
+	for _, tt := range []struct {
+		name           string
+		saturday       time.Time
+		primary, prior int
+	}{
+		{"after the October rollover", time.Date(2026, time.December, 26, 11, 0, 0, 0, time.UTC), 2027, 2026},
+		{"the next summer", time.Date(2028, time.July, 8, 10, 0, 0, 0, time.UTC), 2028, 2027},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			withNow(t, tt.saturday)
+			o, _ := newRecordingOrchestrator(t, nil, newTestCampMinderClient(t, tt.primary), "attendees")
+			app, w, manager := newExportSchemaApp(t), newGridSheets(), NewMockWorkbookManager()
+			manager.YearWorkbookIDs = map[int]string{tt.primary: "book-primary", tt.prior: "book-prior"}
+			exportFor := func(year int) *MultiWorkbookExport {
+				exp, err := NewMultiWorkbookExport(app, w, manager, year)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return exp
+			}
+			unchanged := &setStatsService{stats: Stats{Skipped: 5}}
+			o.RegisterService("attendees", unchanged)
+			o.RegisterService("multi_workbook_export", exportFor(tt.primary))
+			o.yearServicesFn = func(year int, _ bool) map[string]Service {
+				return map[string]Service{"attendees": unchanged, "multi_workbook_export": exportFor(year)}
+			}
+
+			if err := o.RunDailySync(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if w.wrote("book-primary", "Bunks") || w.wrote("book-prior", "Bunks") {
+				t.Fatal("the nightly wrote a tab nothing changed, so this proves nothing about Sunday")
+			}
+
+			withNow(t, tt.saturday.AddDate(0, 0, 1))
+			(&Scheduler{app: app, orchestrator: o}).runWeeklySync()
+
+			for _, book := range []string{"book-primary", "book-prior"} {
+				for _, cfg := range GetReadableYearExports() {
+					if !w.wrote(book, cfg.SheetName) {
+						t.Errorf("%s: Sunday's export skipped the %s tab", book, cfg.SheetName)
+					}
+				}
+			}
+			for _, cfg := range GetReadableGlobalExports() {
+				if !w.wrote(manager.GlobalsWorkbookID, cfg.SheetName) {
+					t.Errorf("globals: Sunday's export skipped the %s tab", cfg.SheetName)
+				}
+			}
+		})
+	}
+}
+
+// TestSundayRunIsBusyBetweenItsTwoSeasons: no job is running in the moment between the primary's
+// export and the prior season's, and a staff press let in there would run beside the second one.
+func TestSundayRunIsBusyBetweenItsTwoSeasons(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
+	withNow(t, time.Date(2026, time.December, 27, 10, 0, 0, 0, time.UTC)) // primary 2027
+
+	o, _ := newRecordingOrchestrator(t, nil, newTestCampMinderClient(t, 2027), "multi_workbook_export")
+	seasonServices := o.yearServicesFn
+	var asked, idle bool
+	o.yearServicesFn = func(year int, debug bool) map[string]Service {
+		asked = true
+		idle = idle || !o.IsAnyQueueBusy()
+		return seasonServices(year, debug)
+	}
+	_ = o.RunWeeklySync(context.Background())
+
+	if !asked {
+		t.Fatal("the prior season's export never started")
+	}
+	if idle {
+		t.Error("the queues read as idle between Sunday's two exports: a staff press would start beside the second")
+	}
+	if o.IsAnyQueueBusy() {
+		t.Error("the queues still read as busy after the run")
+	}
+}
+
 // TestExportFilterAddsTheHourlyJobsTabs pins which runs get the hourly tabs added, and that the
 // list follows the hourly jobs: a job added to that cadence brings its exported tables with it,
 // and the aid Google Form's, which must never reach a sheet, stay out.
@@ -660,8 +751,8 @@ func TestExportFilterAddsTheHourlyJobsTabs(t *testing.T) {
 			t.Errorf("%s run where nothing changed: filter %v, want the hourly tables %v", trigger, got, hourly)
 		}
 	}
-	if got := filterOf(triggerWeekly, true); got == nil || len(got) != 0 {
-		t.Errorf("weekly globals run: filter %v, want only what it changed (nothing)", got)
+	if got := filterOf(triggerWeekly, true); got != nil {
+		t.Errorf("Sunday's run: filter %v, want nil (export everything)", got)
 	}
 	if got := filterOf(triggerManual, false); got != nil {
 		t.Errorf("a single-job run must still export everything (nil), got %v", got)

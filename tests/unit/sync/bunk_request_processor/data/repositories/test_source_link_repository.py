@@ -341,37 +341,32 @@ class TestSourceLinkRepositoryMergeScenarios:
 
         assert mock_collection.create.call_count == 2
 
-    def test_merge_links_transfers_all_sources(self, repository, mock_pb_client):
-        """Test transferring all source links from one request to another.
-
-        When merging request B into request A:
-        - Keep A's sources
-        - Transfer B's sources to A (as non-primary)
-        - Delete B's original links
-        """
-        mock_client, mock_collection = mock_pb_client
-
-        # Mock: B has 2 sources
-        mock_result_b_sources = Mock()
-        mock_result_b_sources.items = [
-            Mock(id="b_link1", original_request="or_b1", is_primary=True),
-            Mock(id="b_link2", original_request="or_b2", is_primary=False),
+    def test_merge_moves_all_links(self, repository, mock_pb_client):
+        """When merging request B into request A: keep A's links, move B's to A as non-primary."""
+        _, mock_collection = mock_pb_client
+        mock_collection.get_full_list.return_value = [
+            Mock(id="blink1", original_request="orb1"),
+            Mock(id="blink2", original_request="orb2"),
         ]
-        mock_result_b_sources.total_items = 2
-        mock_collection.get_list.return_value = mock_result_b_sources
-        mock_collection.create.return_value = Mock(id="new_link")
 
-        # Transfer sources from B to A
-        transferred = repository.transfer_all_sources(
-            from_request_id="br_to_delete",
-            to_request_id="br_to_keep",
-        )
+        links = repository.get_links("brabsorbed")
+        already_linked = {"ora1", "orb2"}
+        writes = repository.move_link_writes(links, "brkept", already_linked)
 
-        assert transferred == 2
+        # The second original is behind A already, and a request links to an original once.
+        assert [(w.method, w.url.rsplit("/", 1)[1], w.body) for w in writes] == [
+            ("PATCH", "blink1", {"bunk_request": "brkept", "is_primary": False}),
+            ("DELETE", "blink2", None),
+        ]
+        assert already_linked == {"ora1", "orb1", "orb2"}
 
-        # Should have created 2 new links (for A) and deleted 2 old links (from B)
-        assert mock_collection.create.call_count == 2
-        assert mock_collection.delete.call_count == 2
+    def test_links_that_cannot_be_read_raise(self, repository, mock_pb_client):
+        """A merge that took a failed read for "no links" would lose them."""
+        _, mock_collection = mock_pb_client
+        mock_collection.get_full_list.side_effect = RuntimeError("unavailable")
+
+        with pytest.raises(RuntimeError):
+            repository.get_links("brabsorbed")
 
 
 class TestSourceLinkRepositoryPartialInvalidation:

@@ -266,7 +266,10 @@ class BudgetRowOut(BaseModel):
     pct_of_budget: float | None
     pool_share: float | None
     rules_split_pct: float | None
-    note: str
+    # `awarded` split by round (Rounds 1, 2 and 3, summing to it) and each round's % of it (#3542). None on a typed (r)
+    # row: its rounds were never recorded, so they read blank, not $0.
+    rounds: list[float] | None
+    rounds_pct: list[float | None] | None
 
 
 class AppealsRowOut(BaseModel):

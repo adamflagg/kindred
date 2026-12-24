@@ -23,14 +23,15 @@ import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { hiddenTicks } from '../requests/ticks'
 import { labelWords } from '../household/householdModel'
-import { GRANT_DOES, grantLinesFor } from './toPlaceModel'
+import { GRANT_DOES, grantLinesFor, grantLinesMatching, grantSearch } from './toPlaceModel'
 import { GroupDoes, GroupHeading } from './ToPlaceParts'
 
-const needsSearch = (n: ApiAidNeedsCamper) => [
-  n.grant.household_cm_id,
-  n.grant.transaction_cm_id,
-  ...n.candidates.map((c) => c.name),
-]
+/** The page's one walk over both tables: which grant line is open, and the group's rows as drawn. */
+export interface GrantWalk {
+  readonly highlighted: string | null
+  readonly onHighlight: (key: string | null) => void
+  readonly onRowOrderChange: (keys: readonly string[]) => void
+}
 
 /** The opened-row caret before the family (mock `.cf-caret`): ▸ shut, ▾ open. */
 const CARET = 'text-muted-foreground w-3 flex-none text-[10px]'
@@ -41,28 +42,28 @@ function GrantLinesBody({
   view,
   canWork,
   query,
+  walk,
   onDone,
+  onRefused,
 }: {
   needs: readonly ApiAidNeedsCamper[]
   year: number
   view: AidView
   canWork: boolean
   query: string
+  walk: GrantWalk | undefined
   onDone: (words: string) => void
+  onRefused: ((words: string) => void) | undefined
 }) {
   const sessions = useAidSessionNames(year)
   const [folded, setFolded] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
-  const [matching, setMatching] = useState<ReadonlySet<string> | null>(null)
   // The keys ticked at the click while the dialog is open; the plan is derived from the read below.
   const [atClick, setAtClick] = useState<ReadonlySet<string> | null>(null)
-  const onMatchingChange = useCallback(
-    (keys: ReadonlySet<string>) =>
-      setMatching((prev) =>
-        prev?.size === keys.size && [...keys].every((k) => prev.has(k)) ? prev : keys
-      ),
-    []
-  )
+  // What the search leaves, by the page's own matcher: right for view-only staff and while folded too.
+  const shown = useMemo(() => grantLinesMatching(needs, sessions, query), [needs, sessions, query])
+  const matching = useMemo(() => new Set(shown.map(needsKey)), [shown])
+  const searchExtra = useCallback((n: ApiAidNeedsCamper) => grantSearch(n, sessions), [sessions])
   const keys = useMemo(() => new Set(needs.map(needsKey)), [needs])
   const ticked = useMemo(() => [...selected].filter((k) => keys.has(k)), [selected, keys])
   const hidden = useMemo(() => hiddenTicks(ticked, matching, keys), [ticked, matching, keys])
@@ -96,7 +97,6 @@ function GrantLinesBody({
             </Link>
           </span>
         ),
-        searchable: true,
       },
       {
         key: 'line',
@@ -105,7 +105,6 @@ function GrantLinesBody({
         value: grantLineWords,
         title: (n) => grantLineWords(n),
         render: grantLineCell,
-        searchable: true,
       },
       {
         key: 'suggested',
@@ -124,7 +123,6 @@ function GrantLinesBody({
           ) : (
             <span className="font-bold">{suggestionShort(n, sessions)}</span>
           ),
-        searchable: true,
       },
       {
         key: 'amount',
@@ -147,9 +145,10 @@ function GrantLinesBody({
         sessions={sessions}
         canWork={canWork}
         onDone={onDone}
+        onRefused={onRefused}
       />
     ),
-    [year, view, sessions, canWork, onDone]
+    [year, view, sessions, canWork, onDone, onRefused]
   )
   const bulkDone = useCallback(
     (words: string, placed: readonly number[]) => {
@@ -162,7 +161,6 @@ function GrantLinesBody({
   )
 
   // The heading counts what the search leaves, as the camp-aid sections do (scan #3117 D).
-  const shown = matching === null ? needs : needs.filter((n) => matching.has(needsKey(n)))
   const total = shown.reduce((sum, n) => sum + Math.round(n.grant.amount * 100), 0) / 100
   // The group's own bulk button, on its heading row, right: the single, exact suggestions, or the
   // checked lines with Clear (mock `gright`).
@@ -200,7 +198,11 @@ function GrantLinesBody({
         title="Outside grant posted to the family"
         meta={`${String(shown.length)} ${shown.length === 1 ? 'line' : 'lines'} · ${formatMoney(total)}`}
         folded={folded}
-        onToggle={() => setFolded((f) => !f)}
+        onToggle={() => {
+          // Folding the group closes the line open in it, as the camp-aid groups do.
+          if (!folded && walk !== undefined && walk.highlighted !== null) walk.onHighlight(null)
+          setFolded(!folded)
+        }}
         right={right}
       />
       {!folded && <GroupDoes spec={GRANT_DOES} />}
@@ -218,17 +220,18 @@ function GrantLinesBody({
           rows={needs}
           columns={columns}
           rowKey={needsKey}
-          searchExtra={needsSearch}
+          searchExtra={searchExtra}
           csvFilename={`camperships-money-to-place-grants-${String(year)}.csv`}
           hideToolbar
           nowrapHeaders
           urlPrefix="needs_"
           query={query}
           renderDetail={renderDetail}
-          arrowKeys
+          highlighted={walk?.highlighted}
+          onHighlight={walk?.onHighlight}
+          onRowOrderChange={walk?.onRowOrderChange}
           selected={canWork ? selected : undefined}
           onSelectedChange={canWork ? setSelected : undefined}
-          onMatchingChange={canWork ? onMatchingChange : undefined}
           emptyText="No outside-grant line matches the search."
         />
       )}
@@ -249,14 +252,20 @@ export function GrantLinesGroup({
   householdCmId,
   canWork,
   query = '',
+  walk,
   onDone,
+  onRefused,
 }: {
   view: AidView
   householdCmId: number | null
   canWork: boolean
   /** The page's search box: the grant lines answer it too. */
   query?: string
+  /** The page's one opened row and its ↑/↓ (ToPlaceTable owns the keys); without it a click opens a row, with no keys. */
+  walk?: GrantWalk | undefined
   onDone: (words: string) => void
+  /** Where the page says a refusal once the opened row that got it is gone. */
+  onRefused?: ((words: string) => void) | undefined
 }) {
   const grants = useAidGrants()
   const needs = useMemo(
@@ -271,7 +280,9 @@ export function GrantLinesGroup({
       view={view}
       canWork={canWork}
       query={query}
+      walk={walk}
       onDone={onDone}
+      onRefused={onRefused}
     />
   )
 }
