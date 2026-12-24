@@ -8,7 +8,10 @@ import { ParseAnalysisTab } from './ParseAnalysisTab'
 import { PromptEditorTab } from './PromptEditorTab'
 
 /** The server: a path's part to its answer, or null for a refusal. */
-const server = vi.hoisted(() => ({ answers: {} as Record<string, unknown>, asked: [] as string[] }))
+const server = vi.hoisted((): { answers: Record<string, unknown>; asked: string[] } => ({
+  answers: {},
+  asked: [],
+}))
 const fetchWithAuth = (url: string) => {
   server.asked.push(url)
   const key = Object.keys(server.answers).find((part) => url.includes(part))

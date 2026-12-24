@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '../test/testUtils'
 import EditableRequestTarget from './EditableRequestTarget'
 
-const camperPersons = vi.hoisted(() => ({ list: [] as unknown[], read: {} as object }))
+const camperPersons = vi.hoisted((): { list: unknown[]; read: object } => ({ list: [], read: {} }))
 const refetch = vi.fn()
 
 vi.mock('../hooks/useSessionCamperPersons', () => ({
