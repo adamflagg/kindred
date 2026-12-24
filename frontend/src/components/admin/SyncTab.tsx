@@ -583,8 +583,8 @@ export function SyncTab() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Unified Sync Panel */}
-      <div className="space-y-2">
+      {/* Unified Sync Panel, closer to the tabs than a card would sit */}
+      <div className="-mt-2 space-y-2">
         {/* The header: one line on the page itself, no card (owner, 2026-12-23, #3805) */}
         <div
           data-testid="sync-header"
