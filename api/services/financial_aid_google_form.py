@@ -29,8 +29,9 @@ The rulings it carries:
     adult switched), it is their one enrolled weekend of the program; two or more are recorded as the choices for
     staff's Settle Session…, never guessed. A DECIDED request is never carried to another weekend: it stays where it
     was decided while the adult is enrolled there. Once they leave, it holds no session and their other weekends are
-    only offered as choices; when they come back to the weekend it was decided at, it has that weekend again
-    (`last_sessions` reads which one from the request's own history).
+    only offered as choices (with none, a weekend CampMinder cancelled is kept, so the request reads as cancelled);
+    when they come back to the weekend it was decided at, it has that weekend again (`last_sessions` reads which one
+    from the request's own history).
   - Two forms of one adult that land on one weekend: the one that chose it holds it, and a form that only followed the
     registration there waits as a possible duplicate (RequestSpec.gives_way), unless it is decided or staff settled it.
   - IN-FORM-ONLY / IN-BUCKETS (registrar: "only enrolled can apply or be processed"): aid is judged per bucket from
@@ -280,16 +281,21 @@ def form_response_specs(
     requests: Sequence[RequestRecord] = (),
     decided: Collection[str] = frozenset(),
     held: Mapping[str, int] = MappingProxyType({}),
+    cancelled: Sequence[AttendeeRow] = (),
 ) -> FormSpecs:
     """Intake's request specs from the adult aid form, by household (module docstring). `requests` are the season's
     (the decided ones keep what they were decided on); `decided` the request ids with a decision;
-    `held` the last session of each decided request that holds none now (last_sessions of lost_sessions)."""
+    `held` the last session of each decided request that holds none now (last_sessions of lost_sessions);
+    `cancelled` the registrations CampMinder cancelled or withdrew (each spec's cancelled_session_ids)."""
     if year < GOOGLE_FORM_FIRST_SEASON:
         return FormSpecs()
     enrolled: dict[int, set[int]] = defaultdict(set)
     for a in attendees:
         if a.status_id == ACTIVE_ENROLLED_STATUS_ID:
             enrolled[a.person_cm_id].add(a.session_cm_id)
+    gone: dict[int, set[int]] = defaultdict(set)
+    for a in cancelled:
+        gone[a.person_cm_id].add(a.session_cm_id)
     chosen = linked_by_key(responses)
     live_by_id = {r.response_id: r for r in responses if r.linked}
     deleted_in_google = {
@@ -367,6 +373,7 @@ def form_response_specs(
             ),
             sessions,
             frozenset(enrolled.get(request.person_cm_id, set())),
+            frozenset(gone.get(request.person_cm_id, set())),
             flags,
             decided_on.get(key),
         )
@@ -396,6 +403,7 @@ def form_response_specs(
                 OwnAnswers(own_answers(row), ANSWERS_SOURCE_GOOGLE_FORM, row.response_id, row.last_submitted_at),
                 sessions,
                 person_enrolled,
+                frozenset(gone.get(row.person_cm_id, set())),
                 [],
                 decided_on.get(key),
             )
@@ -461,6 +469,7 @@ def _spec(
     own: OwnAnswers,
     sessions: Sequence[SessionRow],
     person_enrolled: frozenset[int],
+    person_cancelled: frozenset[int],
     extra: list[Flag],
     decided_on: int | None,
 ) -> RequestSpec:
@@ -469,6 +478,7 @@ def _spec(
     ask = _ask(ask_value)
     resolution = response_session(year, program_key, text, weekend, sessions, person_enrolled, decided_on)
     decided = decided_on is not None
+    counted = counted_enrollments(program_key, sessions, person_enrolled)
     return RequestSpec(
         household_cm_id,
         person_cm_id,
@@ -477,10 +487,11 @@ def _spec(
         option_key,
         ask,
         resolution,
-        counted_enrollments(program_key, sessions, person_enrolled),
+        counted,
         (*_ask_flags(ask), *extra),
         weekend,
         own,
+        cancelled_session_ids=counted_enrollments(program_key, sessions, person_cancelled) - counted,
         decided=decided,
         gives_way=not decided and weekend > 0 and resolution.session_cm_id not in (0, weekend),
     )

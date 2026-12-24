@@ -114,6 +114,16 @@ def session_named_by(option_text: str, program_key: str, sessions: Sequence[Sess
     return named[0] if len(named) == 1 else 0
 
 
+def counted_session(session_cm_id: int, sessions: Mapping[int, SessionRow]) -> int:
+    """The session aid counts this one as: an Adult Reg session (`family_adult`) counts as the Family Camp weekend its
+    parent_id names, since that is where its guests' requests are (owner ruling 2026-10-14). Any other session, and an
+    Adult Reg one paired with no weekend (parent 0), is itself. `sessions` is the season's, by CampMinder id."""
+    session = sessions.get(session_cm_id)
+    if session is not None and session.session_type == FAMILY_ADULT and session.parent_cm_id > 0:
+        return session.parent_cm_id
+    return session_cm_id
+
+
 def counted_enrollments(program_key: str, sessions: Sequence[SessionRow], enrolled: frozenset[int]) -> frozenset[int]:
     """The enrolled sessions as the program counts them. For family camp an Adult Reg
     enrollment (`family_adult`, kindred#3213, owner ruling 2026-10-14) counts as the
@@ -123,8 +133,8 @@ def counted_enrollments(program_key: str, sessions: Sequence[SessionRow], enroll
     as one the household is `not_enrolled` in."""
     if program_key != PROGRAM_FAMILY_CAMP:
         return enrolled
-    weekends = {s.parent_cm_id for s in sessions if s.session_type == FAMILY_ADULT and s.cm_id in enrolled}
-    return enrolled | (weekends - {0})
+    by_id = {s.cm_id: s for s in sessions}
+    return enrolled | {counted_session(sid, by_id) for sid in enrolled}
 
 
 def _candidate(option_text: str, session: SessionRow, year: int) -> bool:
