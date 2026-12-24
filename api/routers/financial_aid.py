@@ -148,6 +148,7 @@ from api.schemas.financial_aid_money_ledger import (
     MoneyLedgerLinesOut,
     MoneyLedgerOut,
 )
+from api.schemas.financial_aid_past_seasons import PastSeasonsResponse
 from api.schemas.financial_aid_reports import (
     CommitteeResponse,
     DatedColumn,
@@ -293,6 +294,8 @@ from api.services.financial_aid_ledger_service import (
 from api.services.financial_aid_march_file import MarchFileService
 from api.services.financial_aid_money_ledger import LedgerFilters
 from api.services.financial_aid_money_ledger_service import MoneyLedgerService
+from api.services.financial_aid_past_seasons_repository import PastSeasonsRepository
+from api.services.financial_aid_past_seasons_service import PastSeasonsService
 from api.services.financial_aid_payer_shares import ShareSpec
 from api.services.financial_aid_program_labels import program_labels, section_words
 from api.services.financial_aid_reconciliation import split_placed
@@ -2575,6 +2578,16 @@ async def get_household_page(
         return await service.read(year, household_cm_id)
     except HouseholdNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/household-page/{year}/{household_cm_id}/past-seasons", response_model=PastSeasonsResponse)
+async def get_household_past_seasons(
+    year: _Year, household_cm_id: Annotated[int, Path(gt=0)], user: AuthUser = _VIEW
+) -> PastSeasonsResponse:
+    """The household page's past seasons (#3526): the family's aid from 2022 to this season, per program. Its own
+    read, so the page never waits on it. A household with none answers empty lists."""
+    corrections = partial(FinancialAidDecisionsRepository(pb).fetch_corrections, application_id=None)
+    return await PastSeasonsService(PastSeasonsRepository(pb), _decisions(), corrections).read(year, household_cm_id)
 
 
 @router.post("/requests/{request_id}/preview", response_model=EditorPreviewOut)
