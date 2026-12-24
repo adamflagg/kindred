@@ -320,6 +320,32 @@ describe('authoring a group', () => {
     )
     expect(screen.queryByTestId('friend-group-action-bar')).not.toBeInTheDocument()
   })
+
+  it('drops the picks and the name when the season changes under the same weekend id', async () => {
+    // CampMinder reuses a weekend's id across seasons, and the other season's
+    // roster is already cached: nothing loads in between, so nothing remounts.
+    // Without the year in the check, Create saved the households enrolled in
+    // both seasons as a partial group on the wrong one.
+    const user = userEvent.setup()
+    const { rerender } = renderTab()
+    await user.click(householdToggle(/Johnson/))
+    await user.click(householdToggle(/Garcia/))
+    await user.click(householdToggle(/Chen/))
+    await user.type(screen.getByLabelText('Group name'), 'Lake pals')
+
+    rerender(
+      <WeekendFriendGroups
+        year={2025}
+        sessionCmId={1000001}
+        parties={[JOHNSON, GARCIA]}
+        canManage
+        sessionType="family"
+      />
+    )
+    expect(screen.queryByTestId('friend-group-action-bar')).not.toBeInTheDocument()
+    await user.click(householdToggle(/Johnson/))
+    expect(screen.getByLabelText('Group name')).toHaveValue('')
+  })
 })
 
 describe('existing groups', () => {
