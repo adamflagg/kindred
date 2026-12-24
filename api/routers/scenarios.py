@@ -866,13 +866,14 @@ async def clear_scenario(
         )
 
         deleted_count = 0
-        for assignment in assignments:
-            await asyncio.to_thread(pb.collection(target_collection).delete, assignment.id)
-            deleted_count += 1
-
-        # Drop this scenario's cache slot so the next graph request rebuilds
-        # against the now-empty draft set.
-        graph_cache.invalidate_scenario(int(request.year), scenario_id)
+        try:
+            for assignment in assignments:
+                await asyncio.to_thread(pb.collection(target_collection).delete, assignment.id)
+                deleted_count += 1
+        finally:
+            # Drop this scenario's cache slot so the next graph request rebuilds against what is left. After a
+            # failure too: rows go one at a time, so some cabins may already be empty.
+            graph_cache.invalidate_scenario(int(request.year), scenario_id)
 
         return {
             "message": f"Cleared {deleted_count} assignments from scenario for year {request.year}",

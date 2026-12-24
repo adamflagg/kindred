@@ -253,14 +253,7 @@ export function useSolverOperations({
   const handleClearAssignments = useCallback(async () => {
     if (!currentScenario) return
 
-    try {
-      const result = await solverService.clearScenarioAssignments(
-        currentScenario.id,
-        currentYear,
-        fetchWithAuth
-      )
-
-      // Invalidate queries to refresh the UI
+    const refreshBoard = async () => {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['campers', selectedSession],
@@ -271,6 +264,13 @@ export function useSolverOperations({
       ])
       // Issue #1040 / #1041 — graph borders + satisfaction must refresh after clear.
       invalidateAssignmentDerivedQueries(queryClient)
+    }
+
+    try {
+      // After a failure too: rows go one at a time, so part of the clear may have landed.
+      const result = await solverService
+        .clearScenarioAssignments(currentScenario.id, currentYear, fetchWithAuth)
+        .finally(refreshBoard)
 
       const message = result.message || 'Assignments cleared successfully'
       toast.success(message)

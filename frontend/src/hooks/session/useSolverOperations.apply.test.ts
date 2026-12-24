@@ -171,3 +171,15 @@ describe('a delayed save: the run has already reported, so only a toast is left'
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
+
+describe("clearing the scenario from the board's own button", () => {
+  it('refreshes the board after a failure too, because part of the clear may have landed', async () => {
+    answer = () => Promise.resolve(json(500, { detail: 'Internal error' }))
+    const result = solver()
+    await act(() => result.current.handleClearAssignments())
+
+    expect(toast.error).toHaveBeenCalledWith('Failed to clear assignments')
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(staleKeys()).toEqual(BOARD_KEYS)
+  })
+})

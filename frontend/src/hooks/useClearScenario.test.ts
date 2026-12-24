@@ -130,6 +130,25 @@ describe('useClearScenario', () => {
     expect(qc.getQueryState(queryKey)?.isInvalidated).toBe(true)
   })
 
+  it('makes the board read again after a failure too, because part of the clear may have landed', async () => {
+    mockFetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'))
+    const qc = new QueryClient()
+    const board = queryKeys.campersForSession('1000001', ['1000002'], 2026, 'scn_1')
+    qc.setQueryData(board, [])
+    const { result } = renderHook(() => useClearScenario(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: qc }, children),
+    })
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ scenarioId: 'scn_1', year: 2026, sessionCmId: 1000001 })
+      ).rejects.toThrow()
+    })
+
+    expect(qc.getQueryState(board)?.isInvalidated).toBe(true)
+  })
+
   it('rejects with the server detail on a non-ok response', async () => {
     mockFetchWithAuth.mockResolvedValue({
       ok: false,

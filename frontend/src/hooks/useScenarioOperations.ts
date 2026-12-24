@@ -76,7 +76,8 @@ export function useClearScenario() {
     mutationFn: async ({ scenarioId, year }: ClearScenarioParams) => {
       return await clearScenarioRequest(fetchWithAuth, scenarioId, year)
     },
-    onSuccess: (_result, { scenarioId, year, sessionCmId }) => {
+    // After a failure too: rows go one at a time, so part of the clear may have landed.
+    onSettled: (_result, _error, { scenarioId, year, sessionCmId }) => {
       // Summer: what the board reads out of the drafts, as a camper move refreshes it. By prefix, because
       // the board's key also names its all-gender sessions and this hook does not know them.
       void queryClient.invalidateQueries({ queryKey: queryKeys.campersPrefix() })

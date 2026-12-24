@@ -531,3 +531,20 @@ def test_a_clear_empties_the_all_gender_cabins_too(board: Harness) -> None:
     assert resp.json()["message"].startswith("Cleared 5 ")
     assert board.pb.drafts == kept
     assert [cache.get_bunk_graph(AG8, session, YEAR, scenario_id=SCENARIO) for session in (MAIN, AG)] == [None, None]
+
+
+def test_a_clear_that_stops_partway_still_drops_the_graph(board: Harness) -> None:
+    """Rows go one at a time, so the cabins emptied before the failure are already empty."""
+    delete, started_with = _Collection.delete, len(board.pb.drafts)
+
+    def refuse_the_second(collection: _Collection, record_id: str) -> None:
+        if len(board.pb.drafts) < started_with:
+            raise ClientResponseError("gone", url="", status=404, data={})
+        delete(collection, record_id)
+
+    with patch.object(_Collection, "delete", refuse_the_second):
+        resp = board.clear()
+
+    assert resp.status_code == 404, resp.text
+    assert len(board.pb.drafts) == started_with - 1
+    board.cache.invalidate_scenario.assert_called_once_with(YEAR, SCENARIO)
