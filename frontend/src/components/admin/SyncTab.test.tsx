@@ -1148,6 +1148,47 @@ describe('SyncTab Cancel button', () => {
   })
 })
 
+// The import refuses a file older than the notes it would delete, and only a log line said so.
+describe('SyncTab says when the import kept newer notes over an older file', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  const run = (csv?: Record<string, unknown>) => ({
+    status: 'success',
+    end_time: '2026-12-24T11:05:00Z',
+    summary: {
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      duration: 0,
+      ...(csv && { sub_stats: { csv: { created: 0, updated: 0, skipped: 0, errors: 0, ...csv } } }),
+    },
+  })
+  const refused = {
+    refused: { file_uploaded_at: '2026-12-12T17:02:00Z', kept_uploaded_at: '2026-12-20T23:15:00Z' },
+  }
+
+  it('on the Intake Requests card only, with both upload times at camp', () => {
+    seasonStatusFields = { bunk_requests: run(refused) }
+    renderSyncTab()
+    const line = screen.getByText(/^Kept the notes from/)
+    expect(line).toHaveTextContent(
+      /^Kept the notes from the Dec 20, 3:15 PM upload\. The file on this server is older \(Dec 12, 9:02 AM\)\.$/
+    )
+    expect(line.closest('.flex.flex-col')).toHaveTextContent('Intake Requests')
+  })
+
+  it.each([
+    ['imported a file', { upload: { uploaded_at: '2026-12-24T11:00:00Z', content_hash: 'new' } }],
+    ['found no file', undefined],
+  ])('says nothing once a run %s', (_, csv) => {
+    seasonStatusFields = { bunk_requests: run(csv) }
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('Kept the notes')
+  })
+})
+
 // Every season's stopped run shares ONE row, closed to start: it counts the jobs and never names them.
 describe('SyncTab row for runs that stopped early', () => {
   afterEach(() => {

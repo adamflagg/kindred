@@ -854,7 +854,7 @@ imported a file: it is how the next import knows which upload the notes came fro
 | `duration` | number | Run length in seconds |
 | `started` / `ended` | date | Run window |
 | `error` | text | Failure reason, truncated to 20,000 runes |
-| `sub_stats` | json | Per-sub-entity counters for combined syncs. On `bunk_requests` runs, `csv.upload` names the uploaded file the run imported (when it was uploaded, a hash of its contents) |
+| `sub_stats` | json | Per-sub-entity counters for combined syncs. On `bunk_requests` runs, `csv.upload` names the uploaded file the run imported (when it was uploaded, a hash of its contents); `csv.refused` is there instead when the run refused the file as older (when that file, and the one whose notes were kept, were uploaded) |
 
 **Indexes**: `started`, `(service, started)`, `batch_id`, `year`
 

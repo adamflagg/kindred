@@ -117,6 +117,8 @@ Multipart POST received
 
 **An older file is never imported** (`bunk_upload_guard.go`). The import records the upload it filled the season from on its own `sync_runs` row (`sub_stats.csv.upload`), which travels with the database. If the file on disk was uploaded earlier than that, as after copying a database down from another server or restoring an old disk, the run changes nothing, logs one warning naming both upload times, and ends as a success with no counts. Nothing is purged, and the scheduled or upload-chained `process_requests` stands down too; Process Requests pressed by hand still runs. The same contents are never "older", an older export uploaded again counts as new, and a database with no upload on record imports as before.
 
+The refused run's `sync_runs` row keeps both upload times (`sub_stats.csv.refused`), and the Intake Requests card on Manage > Sync says which notes were kept until a later run no longer refuses the file.
+
 ### 2b. CSV Column Mapping
 
 **5 CSV columns → 5 internal fields** (`csvFieldMap`, `bunk_requests.go:39-45`). Two wire values were renamed in #1142 (migration `1500000106`) so they no longer collide with the `RequestType` names `bunk_with` / `not_bunk_with`:

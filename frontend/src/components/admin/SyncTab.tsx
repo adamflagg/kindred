@@ -81,6 +81,7 @@ const stoppedWhy = (run: StoppedRun) =>
   run.reason === 'cancelled' ? 'canceled' : 'ran out of time'
 const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at), 'usMonthDayTime')
 const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
+const uploadedWhen = (at: string) => formatDateLook(new Date(at), 'usMonthDayTime')
 
 /**
  * One row for every season whose last full run stopped early, closed to start (owner, 2026-12-23): a
@@ -346,6 +347,7 @@ export function SyncTab() {
       statusValue && typeof statusValue === 'object' && 'status' in statusValue
         ? statusValue
         : ({ status: 'idle' } satisfies SyncStatus)
+    const refusedFile = status.summary?.sub_stats?.['csv']?.refused
     const Icon = syncType.icon
     const isRunning = status.status === 'running'
     const isPending = status.status === 'pending'
@@ -516,6 +518,12 @@ export function SyncTab() {
                 {status.summary.duration !== undefined && status.end_time && ' · '}
                 {status.end_time && formatDateLook(new Date(status.end_time), 'usMonthDayTime')}
               </div>
+              {refusedFile && (
+                <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                  Kept the notes from the {uploadedWhen(refusedFile.kept_uploaded_at)} upload. The
+                  file on this server is older ({uploadedWhen(refusedFile.file_uploaded_at)}).
+                </p>
+              )}
             </div>
           ) : (
             <div className="text-muted-foreground text-xs sm:text-sm">Not run yet</div>
