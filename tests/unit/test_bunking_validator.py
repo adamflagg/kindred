@@ -3569,6 +3569,13 @@ def test_age_flow_allows_half_a_year_across_a_birthday(lower_age: float) -> None
     assert [i for i in result.issues if i.type == "age_flow_inversion"] == []
 
 
+def test_age_flow_allows_exactly_half_a_year_when_the_averages_are_not_whole_months() -> None:
+    """Averages of 128 1/3 and 122 1/3 months are six apart; rounding must not push them over the limit."""
+    result = _validate_cabins({"B-3": [10.08, 10.08, 10.09], "B-4": [10.02, 10.02, 10.03]})
+
+    assert [i for i in result.issues if i.type == "age_flow_inversion"] == []
+
+
 def test_validated_at_carries_its_utc_offset() -> None:
     """Without an offset the browser reads the time as its own local time, hours off."""
     stamp = _validate_cabins({}).model_dump()["validated_at"]

@@ -8,6 +8,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from fractions import Fraction
 from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
@@ -1621,7 +1622,7 @@ class BunkingValidator:
                     if level:
                         bunk_avg_ages[bunk.campminder_id] = {
                             "bunk": bunk,
-                            "avg_age_months": sum(ages_in_months) / len(ages_in_months),
+                            "avg_age_months": Fraction(sum(ages_in_months), len(ages_in_months)),
                             "level": level,
                         }
 
@@ -1636,9 +1637,9 @@ class BunkingValidator:
                 higher = sorted_bunks[i + 1]
 
                 # Violation: lower-level bunk has HIGHER avg age than higher-level bunk
-                # Allow half a year of tolerance
-                lower_avg_months = float(lower["avg_age_months"])
-                higher_avg_months = float(higher["avg_age_months"])
+                # Allow half a year of tolerance. Exact fractions: as floats, a gap of exactly six months can read as more.
+                lower_avg_months: Fraction = lower["avg_age_months"]
+                higher_avg_months: Fraction = higher["avg_age_months"]
                 if lower_avg_months > higher_avg_months + 6:
                     lower_bunk: Bunk = lower["bunk"]
                     higher_bunk: Bunk = higher["bunk"]
@@ -1647,9 +1648,9 @@ class BunkingValidator:
                             "bunk_name": lower_bunk.name,
                             "gender": "Boys" if gender == "M" else "Girls",
                             "lower_bunk": lower_bunk.name,
-                            "lower_avg_age": round(lower_avg_months / 12, 1),
+                            "lower_avg_age": round(float(lower_avg_months / 12), 1),
                             "higher_bunk": higher_bunk.name,
-                            "higher_avg_age": round(higher_avg_months / 12, 1),
+                            "higher_avg_age": round(float(higher_avg_months / 12), 1),
                         }
                     )
 
