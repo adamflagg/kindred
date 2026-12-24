@@ -201,8 +201,10 @@ export interface PriorFigure {
 export interface PairedSessionRow<T> {
   key: string
   session_name: string
-  /** False for a session this season does not run ("not offered"). */
+  /** False for a session this season does not run, or runs outside what the page shows (`otherLength`). */
   offered: boolean
+  /** Not `offered`, but only because it runs at another length than the one picked. */
+  otherLength?: boolean
   /** This season's row; undefined when nobody is in the session, or it is not offered. */
   current: T | undefined
   /** What it compares with; undefined for a session the other season did not run. */
@@ -298,12 +300,22 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
       prior: match && priorFigure(match),
     }
   })
+  // Both seasons' rows are cut to the picked length, so a session whose length changed is left without its match
+  const shown = new Set([
+    ...currentRows.map((r) => r.session_cm_id),
+    ...(run?.current ?? []).map((s) => s.cm_id),
+  ])
+  const atOtherLength = (p: Figure) => {
+    const ids = sameSessionIn(seasons.lineages, seasons.priorYear, p.session_cm_id, seasons.year)
+    return run !== undefined && ids.length > 0 && !ids.some((id) => shown.has(id))
+  }
   priorRows.forEach((p, j) => {
     if (pairOfPrior.has(p)) return
     rows.push({
       key: `retired-${j}`,
       session_name: p.session_name,
       offered: false,
+      ...(atOtherLength(p) && { otherLength: true }),
       current: undefined,
       prior: priorFigure(p),
     })

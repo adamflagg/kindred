@@ -383,39 +383,41 @@ export default function WaitlistAnalysis() {
             </div>
 
             {/* Session Chart */}
-            {data.by_session.length > 0 && primarySession && (
+            {detailRows.length > 0 && primarySession && (
               <div data-tour="reg-waitlist-sessions">
-                <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <StackedHorizontalBarChart
-                    data={primarySession.data}
-                    segments={primarySession.segments}
-                    title={
-                      isComparing ? `${currentYear} Waitlist by Session` : 'Waitlist by Session'
-                    }
-                    labelWidth={SESSION_LABEL_WIDTH}
-                    height={waitlistSessionChartHeight(primarySession.data.length)}
-                    onBarClick={(item) =>
-                      setFilter({
-                        type: 'waitlist_total',
-                        // Bars carry the short name; find the row by position, not by name.
-                        value: String(
-                          primarySession.sorted[primarySession.data.indexOf(item)]?.session_cm_id ??
-                            ''
-                        ),
-                        label: item.name,
-                      })
-                    }
-                  />
-                  {isComparing && compSession && (
+                {data.by_session.length > 0 && (
+                  <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
                     <StackedHorizontalBarChart
-                      data={compSession.data}
-                      segments={compSession.segments}
-                      title={`${compareYear} Waitlist by Session`}
+                      data={primarySession.data}
+                      segments={primarySession.segments}
+                      title={
+                        isComparing ? `${currentYear} Waitlist by Session` : 'Waitlist by Session'
+                      }
                       labelWidth={SESSION_LABEL_WIDTH}
-                      height={waitlistSessionChartHeight(compSession.data.length)}
+                      height={waitlistSessionChartHeight(primarySession.data.length)}
+                      onBarClick={(item) =>
+                        setFilter({
+                          type: 'waitlist_total',
+                          // Bars carry the short name; find the row by position, not by name.
+                          value: String(
+                            primarySession.sorted[primarySession.data.indexOf(item)]
+                              ?.session_cm_id ?? ''
+                          ),
+                          label: item.name,
+                        })
+                      }
                     />
-                  )}
-                </div>
+                    {isComparing && compSession && (
+                      <StackedHorizontalBarChart
+                        data={compSession.data}
+                        segments={compSession.segments}
+                        title={`${compareYear} Waitlist by Session`}
+                        labelWidth={SESSION_LABEL_WIDTH}
+                        height={waitlistSessionChartHeight(compSession.data.length)}
+                      />
+                    )}
+                  </div>
+                )}
                 {compareYear !== null && sessionSummary && (
                   <ComparisonSummaryTable
                     title="Waitlist by Session Comparison"
@@ -554,7 +556,7 @@ export default function WaitlistAnalysis() {
             )}
 
             {/* Session Details Table */}
-            {data.by_session.length > 0 && (
+            {detailRows.length > 0 && (
               <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>

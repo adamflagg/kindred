@@ -261,6 +261,20 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     })
   })
 
+  it('names the list of campers with no grade "Unknown", as Registration does', () => {
+    render(<RetentionOverview />)
+    charts.get('Retention by Grade')?.onDotClick?.({
+      name: 'Unknown',
+      retentionRate: 0.5,
+      baseCount: 4,
+      returnedCount: 2,
+      id: 'null',
+    })
+    expect(setFilterMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'grade', value: 'null', label: 'Unknown' })
+    )
+  })
+
   it('lists the basis note first and the gender note after it', () => {
     render(<RetentionOverview />)
     expect(

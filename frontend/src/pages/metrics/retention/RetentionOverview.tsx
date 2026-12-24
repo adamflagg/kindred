@@ -429,7 +429,9 @@ export default function RetentionOverview() {
               title="Retention by Grade"
               tooltipLabelPrefix="Grade "
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('grade', item, 'Grade '))}
+              onDotClick={(item) =>
+                setFilter(makeRetentionFilter('grade', item, item.id === 'null' ? '' : 'Grade '))
+              }
             />
           )}
         </div>

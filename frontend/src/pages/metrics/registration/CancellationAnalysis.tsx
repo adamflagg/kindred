@@ -539,56 +539,54 @@ export default function CancellationAnalysis() {
 
             {/* Session Chart */}
             {data.by_session.length > 0 && primarySession && (
-              <>
-                <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <StackedHorizontalBarChart
-                    data={primarySession.data}
-                    segments={CANCEL_SEGMENTS}
-                    title={
-                      comparing
-                        ? `${currentYear} Cancellations by Session`
-                        : 'Cancellations by Session'
+              <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
+                <StackedHorizontalBarChart
+                  data={primarySession.data}
+                  segments={CANCEL_SEGMENTS}
+                  title={
+                    comparing
+                      ? `${currentYear} Cancellations by Session`
+                      : 'Cancellations by Session'
+                  }
+                  labelWidth={SESSION_LABEL_WIDTH}
+                  height={cancelSessionChartHeight(primarySession.data.length)}
+                  onBarClick={(item) => {
+                    // Bars carry the short name; find the row by position, not by name.
+                    const session = primarySession.sorted[primarySession.data.indexOf(item)]
+                    if (session) {
+                      setFilter({
+                        type: 'cancellation_total',
+                        value: String(session.session_cm_id),
+                        label: item.name,
+                      })
                     }
+                  }}
+                />
+                {comparing && compSessionData && (
+                  <StackedHorizontalBarChart
+                    data={compSessionData.data}
+                    segments={CANCEL_SEGMENTS}
+                    title={`${compareYear} Cancellations by Session`}
                     labelWidth={SESSION_LABEL_WIDTH}
-                    height={cancelSessionChartHeight(primarySession.data.length)}
-                    onBarClick={(item) => {
-                      // Bars carry the short name; find the row by position, not by name.
-                      const session = primarySession.sorted[primarySession.data.indexOf(item)]
-                      if (session) {
-                        setFilter({
-                          type: 'cancellation_total',
-                          value: String(session.session_cm_id),
-                          label: item.name,
-                        })
-                      }
-                    }}
-                  />
-                  {comparing && compSessionData && (
-                    <StackedHorizontalBarChart
-                      data={compSessionData.data}
-                      segments={CANCEL_SEGMENTS}
-                      title={`${compareYear} Cancellations by Session`}
-                      labelWidth={SESSION_LABEL_WIDTH}
-                      height={cancelSessionChartHeight(
-                        Math.max(primarySession.data.length, compSessionData.data.length)
-                      )}
-                    />
-                  )}
-                </div>
-                {compareYear !== null && sessionSummary && (
-                  <ComparisonSummaryTable
-                    title="Cancellations by Session Comparison"
-                    sortable
-                    sentiment="inverse"
-                    primaryYear={currentYear}
-                    compareYear={compareYear}
-                    primaryData={sessionSummary.primaryData}
-                    compareData={sessionSummary.compareData}
-                    matchKey="pairKey"
-                    categoryLabel="Session"
+                    height={cancelSessionChartHeight(
+                      Math.max(primarySession.data.length, compSessionData.data.length)
+                    )}
                   />
                 )}
-              </>
+              </div>
+            )}
+            {compareYear !== null && sessionSummary && detailRows.length > 0 && (
+              <ComparisonSummaryTable
+                title="Cancellations by Session Comparison"
+                sortable
+                sentiment="inverse"
+                primaryYear={currentYear}
+                compareYear={compareYear}
+                primaryData={sessionSummary.primaryData}
+                compareData={sessionSummary.compareData}
+                matchKey="pairKey"
+                categoryLabel="Session"
+              />
             )}
 
             {/* Grade + Gender Charts Row */}
@@ -711,7 +709,7 @@ export default function CancellationAnalysis() {
             )}
 
             {/* Session Details Table */}
-            {data.by_session.length > 0 && (
+            {detailRows.length > 0 && (
               <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>

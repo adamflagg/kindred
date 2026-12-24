@@ -17,13 +17,13 @@ vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: 
 vi.mock('../../../hooks/useOverviewPairs', () => ({
   useOverviewPairs: () => ({ data: undefined }),
 }))
-// Kept: 1 (camp), 2 (camp), 5 (a teen program). Only 2027: 3. Only 2026: 4.
+// Kept: 1 (camp), 2 (camp), 5 (a teen program), 6 (camp, at another length in 2027). Only 2027: 3. Only 2026: 4.
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
   const lineages = loadedLineages(
     lineageMap([
-      ...[1, 2, 3].map((n) => ({ year: 2027, cm_id: 9100000 + n })),
-      ...[1, 2, 4].map((n) => ({ year: 2026, cm_id: 9100000 + n })),
+      ...[1, 2, 3, 6].map((n) => ({ year: 2027, cm_id: 9100000 + n })),
+      ...[1, 2, 4, 6].map((n) => ({ year: 2026, cm_id: 9100000 + n })),
       { year: 2027, cm_id: 9100005, type: 'scit' },
       { year: 2026, cm_id: 9100005, type: 'scit' },
     ])
@@ -51,6 +51,7 @@ const NAMES: Record<number, string> = {
   9100003: 'Session 7',
   9100004: 'Session 8',
   9100005: 'Counselors',
+  9100006: 'Session 9',
 }
 const ran = (...ids: number[]) =>
   ids.map((cm_id) => ({
@@ -286,6 +287,24 @@ describe('Registration › Cancellations', () => {
     ])
   })
 
+  it('Session Details says a session runs at another length, not that it is not offered', () => {
+    // A length is picked: Session 9 ran it last season, and runs another one this season
+    show([cancelled(9100001, 4)], [cancelled(9100006, 3), cancelled(9100004, 1)])
+    expect(cells('Session Details', 'Session 9')).toEqual([
+      'Session 9 another length in 2027',
+      ...Array<string>(8).fill('—'),
+      '3',
+      '−3',
+    ])
+    expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+  })
+
+  it('keeps both session tables when nobody is on any session this season', () => {
+    show([], [cancelled(9100002, 6)])
+    expect(cells(TABLE, 'Session 3').slice(1)).toEqual(['0', '6', '−6(−100.0%)'])
+    expect(cells('Session Details', 'Session 3').slice(-3)).toEqual(['0', '6', '−6'])
+  })
+
   it('Session Details adds no row with Compare off', () => {
     scope()
     vi.mocked(useMetricsSession).mockReturnValue({
@@ -374,6 +393,24 @@ describe('Registration › Waitlist', () => {
       '1',
       '−1',
     ])
+  })
+
+  it('Session Details says a session runs at another length, not that it is not offered', () => {
+    // A length is picked: Session 9 ran it last season, and runs another one this season
+    show([waitlisted(9100001, 4)], [waitlisted(9100006, 3), waitlisted(9100004, 1)])
+    expect(cells('Session Details', 'Session 9')).toEqual([
+      'Session 9 another length in 2027',
+      ...Array<string>(5).fill('—'),
+      '3',
+      '−3',
+    ])
+    expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+  })
+
+  it('keeps both session tables when nobody is on any session this season', () => {
+    show([], [waitlisted(9100002, 6)])
+    expect(cells(TABLE, 'Session 3').slice(1)).toEqual(['0', '6', '−6(−100.0%)'])
+    expect(cells('Session Details', 'Session 3').slice(-3)).toEqual(['0', '6', '−6'])
   })
 
   it('pairs a session with no waitlist in one season, and still says NEW for a real one', () => {
