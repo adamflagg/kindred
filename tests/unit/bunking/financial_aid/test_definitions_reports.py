@@ -213,7 +213,8 @@ def test_the_year_over_year_note_texts_are_the_approved_mock() -> None:
     )
     assert BY_KEY["committee_apps"].text == (
         "Applications: camper × session (household × session for Family Camp), cancelled ones included. "
-        "Asks are Round 1 asks only, as they stood at the cutoff."
+        "Asks are Round 1 asks only, as they stood at the cutoff, each counted at no more than its session's cost, as "
+        "Statistics does. An r season's asks are as typed."
     )
     assert BY_KEY["as_reported"].text == (
         "P and r: P = the dashboard's Posted; r = as reported, finance's own figures typed once from the "

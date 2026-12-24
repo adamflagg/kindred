@@ -166,16 +166,6 @@ class ReportRequest:
         that is no longer live; a round outside the budget (D121, `locked` None) is not in it."""
         return sum((facts.locked or ZERO for n in rounds if (facts := self.round(n)) is not None), ZERO)
 
-    def asked_in_budget(self, rounds: Iterable[int] = REPORT_ROUNDS) -> Decimal | None:
-        """`asked`, less any round outside the budget (owner (c), RULED 2026-10-02): % of ask's denominator. A round
-        paid wholly by an outside funder is never awarded, so dividing by its ask would read as a shortfall."""
-        asks = [
-            facts.ask
-            for n in rounds
-            if (facts := self.round(n)) is not None and facts.ask is not None and not facts.outside_budget
-        ]
-        return sum(asks, ZERO) if asks else None
-
     def asked(self, rounds: Iterable[int] = REPORT_ROUNDS) -> Decimal | None:
         """The asks as keyed on the rounds named, summed (D80's "asked $"); None when none of them has one."""
         asks = [facts.ask for n in rounds if (facts := self.round(n)) is not None and facts.ask is not None]

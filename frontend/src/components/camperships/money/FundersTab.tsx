@@ -38,6 +38,8 @@ import {
 } from './fundersModel'
 import { LineOpenRow } from './LineOpenRow'
 import { poolsOfGroups } from './sourcesModel'
+import { REPORT_NOTE } from '../../../kit/reportStyles'
+import { groupsFromWords } from '../reports/developmentModel'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const rowKey = (row: FundersRow) => row.id
@@ -153,6 +155,7 @@ export function FundersTab({ view }: { view: AidView }) {
   const fundList = funds.data?.funds
   const terms = useMemo(() => fundTermsOf(fundList ?? []), [fundList])
   const pools = useMemo(() => poolsOfGroups(funding.data?.groups ?? []), [funding.data])
+  const groupsFrom = funding.data === undefined ? null : groupsFromWords(funding.data)
   const poolsState: PoolsState =
     funding.data !== undefined ? 'ready' : funding.isError ? 'error' : 'loading'
   const fundNames = useMemo(
@@ -542,6 +545,7 @@ export function FundersTab({ view }: { view: AidView }) {
                   : 'No funders yet.'
             }
           />
+          {groupsFrom !== null && <p className={REPORT_NOTE}>{groupsFrom}</p>}
           <AidDefinitionNotes surface="money-sources" />
         </div>
       )}
