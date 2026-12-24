@@ -1328,8 +1328,9 @@ export function LodgingMap({
             </div>
           </div>
 
-          {/* A merge carries no unit code, and an assignment can name a
-              container or a unit the map has no coordinate for. Those
+          {/* An assignment can name a unit the map has no coordinate for, or
+              one the board draws no card for (a merge whose rooms resolve is
+              in its rooms' pins, not here). Those
               parties ARE placed, so the unplaced queue would be a lie if it
               counted them — and dropping them would make the map quietly
               disagree with the roster. Mirrors `LodgingBoard`'s "Placed
@@ -1343,7 +1344,8 @@ export function LodgingMap({
                 Placed, off the map
               </h3>
               <p className="text-muted-foreground mb-2 text-xs">
-                Assigned to a merged slot or to a room with no position on the map yet.
+                Assigned to a room with no position on the map yet, or one the board does not draw a
+                card for.
               </p>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] items-start gap-2.5">
                 {model.offMap.map((entry) => (

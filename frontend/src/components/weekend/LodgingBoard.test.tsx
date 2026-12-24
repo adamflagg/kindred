@@ -571,6 +571,10 @@ describe('LodgingBoard — nobody disappears', () => {
       { wrapper }
     )
     expect(screen.getByText(/Placed outside the board/i)).toBeInTheDocument()
+    // A merge whose rooms the board has is drawn on each of them, so "merged" is not the reason.
+    expect(
+      screen.getByText('Assigned to a room the board does not draw a card for.')
+    ).toBeInTheDocument()
     // kindred#2074 removed the household salutation from the card -- it
     // leads with the children instead, so the identity check moves there.
     expect(screen.getByText(/Noah Johnson/)).toBeInTheDocument()

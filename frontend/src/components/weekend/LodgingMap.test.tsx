@@ -267,6 +267,37 @@ describe('LodgingMap', () => {
     expect(screen.queryByTestId('map-unplaced-rail')).not.toBeInTheDocument()
   })
 
+  // A merged space's family is in its rooms' pins, so the note must not list it as off the map.
+  it('names an unmapped room, not a merged space, as the reason a party is off the map', () => {
+    const merged = party({
+      household_cm_id: 101,
+      display_name: 'Chen',
+      unit_code: '',
+      unit_codes: ['cedar-1', 'cedar-2'],
+      unit_name: 'Cedar 1 + Cedar 2',
+      is_merged_slot: true,
+    })
+    const unmapped = party({
+      household_cm_id: 102,
+      display_name: 'Garcia',
+      unit_code: 'attic-1',
+      unit_name: 'Attic 1',
+    })
+    const attic = unit({
+      unit_id: 'u9',
+      code: 'attic-1',
+      name: 'Attic 1',
+      map_x: null,
+      map_y: null,
+    })
+    render(<LodgingMap parties={[merged, unmapped]} units={[...UNITS, attic]} year={2026} />)
+
+    const section = screen.getByTestId('map-offmap-section')
+    expect(within(section).getAllByTestId('family-card-name')).toHaveLength(1)
+    expect(section).toHaveTextContent('Assigned to a room with no position on the map yet')
+    expect(section).not.toHaveTextContent(/merged/i)
+  })
+
   it('grades the need glyphs of a party placed off the map, against its real cabin', () => {
     /*
      * ⚠️ THIS PINS A PROP THAT WAS LOAD-BEARING AND UNDEFENDED (post-merge
