@@ -240,15 +240,14 @@ describe('GuestDetailsPanel — the strip', () => {
       is_container: true,
       is_combined: true,
     } as LodgingUnitRow
-    const room = (code: string, name: string): LodgingUnitRow =>
-      ({
-        ...CABIN,
-        unit_id: `u_${code}`,
-        code,
-        name,
-        parent_code: 'maple',
-        area_name: 'Fern Hollow',
-      }) as LodgingUnitRow
+    const room = (code: string, name: string): LodgingUnitRow => ({
+      ...CABIN,
+      unit_id: `u_${code}`,
+      code,
+      name,
+      parent_code: 'maple',
+      area_name: 'Fern Hollow',
+    })
     const units = [maple, room('maple-front', 'Maple Front'), room('maple-back', 'Maple Back')]
     const inRoom = (code: string, name: string) =>
       guest({ unit_code: code, unit_name: name, unit_codes: [code] })
