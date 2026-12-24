@@ -44,7 +44,14 @@ import { Tooltip } from '../../kit/Tooltip'
 import { guestsAndBeds, occupancyClaim } from './adultCapacity'
 import { capAmenityMarks, type AmenityMark, type AmenityMarkKey } from './amenityCap'
 import { startAmenityCapCueBreath, type AmenityCapCueBreath } from './amenityCapCue'
-import { overlappingPartyKeys, partySize, slotOccupancy, type BoardSlot } from './boardLayout'
+import {
+  occupiedCodes,
+  overlappingPartyKeys,
+  partySize,
+  roomNamerFor,
+  slotOccupancy,
+  type BoardSlot,
+} from './boardLayout'
 import { AssignFamilyModal, type JotformFilingChoice } from './AssignFamilyModal'
 import { isValidMergeTarget, mergeDragId, unitDroppableId } from './dragPlacement'
 import { FamilyCard } from './FamilyCard'
@@ -682,6 +689,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   // room" — the em-dash occupancy figure and the open-space to-do tint — and
   // none of them is a refusal.
   const writtenInto = writeIns.length > 0
+  // Who is in which room, once a building drawn as one card holds more than
+  // one occupant (kindred#2458). Families and write-ins alike, or neither.
+  const roomNames = writeIns.length + parties.length > 1 ? roomNamerFor(unit, units) : () => ''
 
   // Whether THIS card's Assign modal is open. Per-card state rather than
   // board-level: the modal names one cabin and writes to one cabin, and
@@ -1726,12 +1736,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             // cover -- see `WriteInEntry.key` -- so nothing moves today.
             key={entry.key}
             occupant={entry.occupant}
-            // WHOSE row it is, and undefined whenever it is this card's own —
-            // so the common case says nothing extra. Restored during review of
-            // kindred#2381: a merged container's well can hold four occupants
-            // sleeping in four DIFFERENT rooms, and a split building's rooms
-            // each draw a card for the one row the building holds, so without
-            // this a name in the well names no space at all.
+            rooms={roomNames([entry.source.unitCode])}
             // BOUND TO THIS ROW, which is the whole point of the per-card X:
             // the strip's single "Clear Write-in" named whichever row the
             // server resolved first, so on a merged building a click removed
@@ -1912,6 +1917,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
             party={party}
             unit={unit}
             sharedSlot={overlappingKeys.has(partyKey(party))}
+            rooms={roomNames(occupiedCodes(party))}
             isDraggable={canPlace}
             sessionType={sessionType}
             noteSlots={partyNoteSlots?.(party)}
