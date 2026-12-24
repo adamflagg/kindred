@@ -20,6 +20,7 @@ project_root = test_dir.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from bunking.auth_middleware import AuthUser, get_current_user
+from tests.unit.api.request_store_fake import OTHER_TARGET, FakeRequestStore, client_for, merge
 
 
 def _override_auth(app: FastAPI) -> None:
@@ -66,6 +67,19 @@ class TestMergeEndpointValidation:
         error_detail = str(response.json()["detail"]).lower()
         assert "at least 2" in error_detail
 
+    def test_merge_needs_two_different_requests(self, client: TestClient) -> None:
+        response = client.post(
+            "/api/requests/merge",
+            json={
+                "request_ids": ["singleid0000000", "singleid0000000"],
+                "keep_target_from": "singleid0000000",
+                "final_type": "bunk_with",
+            },
+        )
+
+        assert response.status_code == 422
+        assert "at least 2" in str(response.json()["detail"]).lower()
+
     def test_merge_requires_valid_keep_target_from(self, client: TestClient) -> None:
         """Test that keep_target_from must be one of the request_ids."""
         response = client.post(
@@ -95,401 +109,172 @@ class TestMergeEndpointValidation:
 
 
 class TestMergeEndpointSuccess:
-    """Test successful merge operations."""
+    """What a merge leaves in the database."""
 
     @pytest.fixture
-    def mock_repos(self) -> tuple[Mock, Mock]:
-        """Create mock repositories for testing."""
-        mock_request_repo = Mock()
-        mock_source_link_repo = Mock()
-        return mock_request_repo, mock_source_link_repo
+    def store(self) -> FakeRequestStore:
+        return FakeRequestStore()
 
     @pytest.fixture
-    def client_with_mocks(self, mock_repos: tuple[Mock, Mock]) -> Generator[tuple[TestClient, Mock, Mock]]:
-        """Create test client with mocked repositories."""
-        mock_request_repo, mock_source_link_repo = mock_repos
+    def client(self, store: FakeRequestStore, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+        return client_for(store, monkeypatch)
 
-        with patch("api.routers.requests.get_request_repository") as mock_get_req_repo:
-            with patch("api.routers.requests.get_source_link_repository") as mock_get_sl_repo:
-                mock_get_req_repo.return_value = mock_request_repo
-                mock_get_sl_repo.return_value = mock_source_link_repo
+    @pytest.fixture
+    def form(self, store: FakeRequestStore) -> str:
+        return store.request("form", "bunk_request_form")
 
-                from api.routers.requests import router
+    @pytest.fixture
+    def note(self, store: FakeRequestStore) -> str:
+        return store.request("note", "bunking_notes", requestee_id=OTHER_TARGET)
 
-                app = FastAPI()
-                app.include_router(router)
-                _override_auth(app)
+    def test_merge_combines_source_links(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        """Every source link ends up on the kept request, whose own stays the primary one."""
+        assert merge(client, form, note).status_code == 200
 
-                yield TestClient(app), mock_request_repo, mock_source_link_repo
+        assert store.links_of(form) == [("bunk_request_form", True), ("bunking_notes", False)]
+        assert store.links_of(note) == []
 
-    def test_merge_combines_source_links(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that merge transfers all source links to kept request."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
+    def test_merge_keeps_the_notes_on_a_moved_link(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        merge(client, form, note)
 
-        # Setup mock data
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
+        notes = {row["source_field"]: row["parse_notes"] for row in store.rows("bunk_request_sources")}
+        assert notes["bunking_notes"] == "notes on bunking_notes"
 
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
+    def test_merge_links_a_shared_original_once(self, store: FakeRequestStore, client: TestClient, form: str) -> None:
+        """Two requests read from one answer share an original, and a request may link to it only once."""
+        second = store.request("second", "bunk_request_form", requestee_id=OTHER_TARGET)
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
+        assert merge(client, form, second).status_code == 200
 
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
+        assert store.links_of(form) == [("bunk_request_form", True)]
+        assert store.links_of(second) == []
+
+    def test_merge_links_requests_older_than_source_links(self, store: FakeRequestStore, client: TestClient) -> None:
+        """They have no link, so the original is found by camper and field."""
+        kept = store.request("kept", "bunk_request_form", linked=False)
+        other = store.request("other", "bunking_notes", requestee_id=OTHER_TARGET, linked=False)
+        store.original("bunk_request_form")
+        store.original("bunking_notes")
+
+        assert merge(client, kept, other).status_code == 200
+
+        assert store.links_of(kept) == [("bunk_request_form", True), ("bunking_notes", False)]
+
+    def test_merge_a_request_typed_in_by_hand(self, store: FakeRequestStore, client: TestClient, form: str) -> None:
+        """It has no original anywhere, and that does not stop a merge."""
+        manual = store.request("manual", "manual", requestee_id=OTHER_TARGET, linked=False)
+
+        assert merge(client, form, manual).status_code == 200
+        assert store.links_of(form) == [("bunk_request_form", True)]
+
+    def test_merge_combines_source_fields(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        response = merge(client, form, note)
+
+        assert store.row(form)["source_fields"] == ["bunk_request_form", "bunking_notes"]
+        assert response.json()["source_fields"] == ["bunk_request_form", "bunking_notes"]
+
+    def test_merging_again_keeps_the_earlier_source_fields(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        third = store.request("third", "internal_notes", requestee_id=0)
+        merge(client, form, note)
+
+        assert merge(client, form, third).status_code == 200
+
+        assert store.row(form)["source_fields"] == ["bunk_request_form", "bunking_notes", "internal_notes"]
+
+    def test_merging_again_remembers_the_earlier_merge(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        """The review table offers Split while this list has anything in it."""
+        third = store.request("third", "internal_notes", requestee_id=0)
+        merge(client, form, note)
+        merge(client, form, third)
+
+        assert store.row(form)["metadata"]["merged_from"] == [note, third]
+
+    def test_merge_keeps_the_kept_requests_own_notes(self, store: FakeRequestStore, client: TestClient) -> None:
+        """The split dialog shows this text as the kept request's. A merge only adds what it did not have."""
+        first = store.request("first", "bunk_request_form", metadata={"original_text": "first", "note": "added"})
+        second = store.request(
+            "second", "bunking_notes", requestee_id=OTHER_TARGET, metadata={"original_text": "second"}
         )
 
-        assert response.status_code == 200
+        merge(client, first, second, keep=second)
 
-        # Verify source links were transferred
-        mock_source_link_repo.transfer_all_sources.assert_called_once_with(
-            from_request_id="req200000000000",
-            to_request_id="req100000000000",
-        )
+        metadata = store.row(second)["metadata"]
+        assert (metadata["original_text"], metadata["note"]) == ("second", "added")
 
-    def test_merge_combines_source_fields(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that merge combines source_fields arrays."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
+    def test_a_request_listed_twice_is_merged_once(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        response = merge(client, form, form, note)
 
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
+        assert response.json()["merged_request_ids"] == [note]
+        assert store.live() == [form]
 
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
+    def test_merge_preserves_highest_confidence(self, store: FakeRequestStore, client: TestClient) -> None:
+        low = store.request("low", "bunk_request_form", confidence_score=0.75)
+        high = store.request("high", "bunking_notes", requestee_id=OTHER_TARGET, confidence_score=0.98)
 
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
+        assert merge(client, low, high).json()["confidence_score"] == 0.98
+        assert store.row(low)["confidence_score"] == 0.98
 
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
+    def test_merge_soft_deletes_merged_requests(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        """The merged-away request is hidden behind the kept one, with everything it held."""
+        before = store.everything()["bunk_requests"][note]
 
-        assert response.status_code == 200
+        merge(client, form, note)
 
-        # Check update was called with combined source_fields
-        mock_request_repo.update_for_merge.assert_called_once()
-        call_kwargs = mock_request_repo.update_for_merge.call_args.kwargs
-        source_fields = call_kwargs.get("source_fields", [])
-        assert "share_bunk_with" in source_fields
-        assert "bunking_notes" in source_fields
+        assert store.row(note) == {**before, "merged_into": form}
 
-    def test_merge_preserves_highest_confidence(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that merge keeps the highest confidence score."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
+    def test_merge_returns_merged_request_id(
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
+    ) -> None:
+        body = merge(client, form, note).json()
 
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.75  # Lower
-        request_1.metadata = {}
-
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.98  # Higher
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-
-        # Check confidence was set to max
-        call_kwargs = mock_request_repo.update_for_merge.call_args.kwargs
-        assert call_kwargs.get("confidence_score") == 0.98
-
-    def test_merge_soft_deletes_merged_requests(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that merged requests are soft-deleted after merge."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
-
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
-
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-        mock_request_repo.soft_delete_for_merge.return_value = True
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-
-        # Verify req_2 was soft-deleted (not hard-deleted)
-        mock_request_repo.soft_delete_for_merge.assert_called_once_with("req200000000000", "req100000000000")
-        mock_request_repo.delete.assert_not_called()
-
-    def test_merge_returns_merged_request_id(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that merge returns the ID of the merged request."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
-
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
-
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-        assert response.json()["merged_request_id"] == "req100000000000"
+        assert body["merged_request_id"] == form
+        assert body["merged_request_ids"] == [note]
+        assert "deleted_request_ids" not in body
 
     def test_merge_promotes_winning_source_field_by_priority(
-        self, client_with_mocks: tuple[TestClient, Mock, Mock]
+        self, store: FakeRequestStore, client: TestClient, form: str, note: str
     ) -> None:
         """Kept record's source_field is upgraded to the highest-priority source.
 
         Mirrors the sync-merge fix (#1666): the surviving row must reflect the
         most-authoritative origin even when staff kept the lower-priority request.
         """
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
+        assert merge(client, note, form).status_code == 200
 
-        # Kept request is a low-priority staff note (bunking_notes = priority 2)
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["bunking_notes"]
-        request_1.source_field = "bunking_notes"
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
-
-        # Deleted request is the high-priority parent form (bunk_request_form = priority 4)
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunk_request_form"]
-        request_2.source_field = "bunk_request_form"
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-        call_kwargs = mock_request_repo.update_for_merge.call_args.kwargs
-        assert call_kwargs.get("source_field") == "bunk_request_form"
+        assert store.live() == [note]
+        assert store.row(note)["source_field"] == "bunk_request_form"
 
     def test_merge_keeps_source_field_when_kept_is_highest_priority(
-        self, client_with_mocks: tuple[TestClient, Mock, Mock]
+        self, store: FakeRequestStore, client: TestClient, note: str
     ) -> None:
         """A high-priority kept request retains its own source_field after merge."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
+        manual = store.request("manual", "manual")
 
-        # Kept request is admin-UI manual entry (manual = priority 4)
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["manual"]
-        request_1.source_field = "manual"
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
+        assert merge(client, manual, note).status_code == 200
+        assert store.row(manual)["source_field"] == "manual"
 
-        # Deleted request is a low-priority staff note (bunking_notes = priority 2)
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.source_field = "bunking_notes"
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-        call_kwargs = mock_request_repo.update_for_merge.call_args.kwargs
-        assert call_kwargs.get("source_field") == "manual"
-
-    def test_merge_source_field_tie_favors_kept_request(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
+    def test_merge_source_field_tie_favors_kept_request(
+        self, store: FakeRequestStore, client: TestClient, form: str
+    ) -> None:
         """On a priority tie, the staff-kept request's source_field wins."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
+        manual = store.request("manual", "manual", confidence_score=0.99)
 
-        # Both sources are priority 4; kept request is the parent form
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["bunk_request_form"]
-        request_1.source_field = "bunk_request_form"
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
-
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["manual"]
-        request_2.source_field = "manual"
-        request_2.confidence_score = 0.99
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-        call_kwargs = mock_request_repo.update_for_merge.call_args.kwargs
-        assert call_kwargs.get("source_field") == "bunk_request_form"
+        assert merge(client, form, manual).status_code == 200
+        assert store.row(form)["source_field"] == "bunk_request_form"
 
 
 class TestMergeEndpointErrors:

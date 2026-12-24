@@ -4,21 +4,31 @@ Requests Router - Bunk request management endpoints.
 This router provides endpoints for merging and splitting bunk_requests.
 """
 
-import json
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pocketbase.errors import ClientResponseError
 from pydantic import BaseModel, field_validator
 
+from api.utils.pb_error import batch_error_to_http, pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from bunking.auth_middleware import AuthUser
 from bunking.logging_config import get_logger
 from bunking.pb_ids import PBRecordId
+from bunking.pocketbase_batch import (
+    BatchError,
+    BatchRequest,
+    BatchRequestFailedError,
+    refused_as_not_unique,
+    send_batch,
+)
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
-from bunking.satisfaction.request_registry import would_downgrade_hard_separation
+from bunking.satisfaction.request_registry import is_hard_separation, rule_for, would_downgrade_hard_separation
 from bunking.sync.bunk_request_processor.core.models import (
     BunkRequest,
+    RequestStatus,
     RequestType,
 )
 from bunking.sync.bunk_request_processor.data.repositories.request_repository import (
@@ -48,82 +58,161 @@ def get_source_link_repository() -> SourceLinkRepository:
     return SourceLinkRepository(pb)
 
 
-def ensure_source_link_exists(
-    bunk_request_id: str,
-    requester_cm_id: int,
-    source_field: str,
-    year: int,
-    session_id: int,
-    source_link_repo: SourceLinkRepository,
-    is_primary: bool = True,
-    parse_notes: str | None = None,
-) -> bool:
-    """Ensure a source link exists for a bunk_request.
+def _source_fields(request: BunkRequest) -> list[str]:
+    """Every source field behind a request. One that was never merged has only its own."""
+    return request.source_fields or ([request.source_field] if request.source_field else [])
 
-    If the request doesn't have any source links, find the corresponding
-    original_bunk_request and create a link.
 
-    Args:
-        bunk_request_id: PocketBase ID of the bunk_request
-        requester_cm_id: CampMinder ID of the requester
-        source_field: V2 internal field name (e.g., "bunk_with")
-        year: Year of the request
-        session_id: Session ID
-        source_link_repo: SourceLinkRepository instance
-        is_primary: Whether this should be the primary source
-        parse_notes: Optional AI parse notes from the bunk_request
+def _find_original(request: BunkRequest) -> tuple[str, str] | None:
+    """(record id, source field) of what the family or staff wrote, for a request with no source link of its own.
 
-    Returns:
-        True if link exists or was created, False if couldn't find original
+    Requests made before source links were tracked have none, and neither does one staff typed in by hand, which
+    has no original at all.
     """
-    # Check if link already exists
-    existing_sources = source_link_repo.get_sources_for_request(bunk_request_id)
-    if existing_sources:
-        return True
+    people = pb.collection(PERSONS).get_list(
+        1, 1, {"filter": f"cm_id = {int(request.requester_cm_id)} && year = {int(request.year)}"}
+    )
+    if not people.items:
+        logger.warning(f"Person not found for cm_id={request.requester_cm_id}, year={request.year}")
+        return None
+    for source_field in _source_fields(request):
+        # The session on original_bunk_requests may be empty, so the person and the field have to do.
+        originals = pb.collection(ORIGINAL_BUNK_REQUESTS).get_list(
+            1, 1, {"filter": f'requester = "{pb_escape(people.items[0].id)}" && field = "{pb_escape(source_field)}"'}
+        )
+        if originals.items:
+            return originals.items[0].id, source_field
+    return None
 
-    db_field = source_field  # V2: source_field IS the DB field name
 
+def _source_link_writes(
+    kept: BunkRequest, absorbed: list[BunkRequest], links: SourceLinkRepository
+) -> list[BatchRequest]:
+    """Put every original behind the merged requests behind the kept one. Reads only; raises if a read fails."""
+    writes: list[BatchRequest] = []
+    linked: set[str] = set()
+    for request in [kept, *absorbed]:
+        existing = links.get_links(_record_id(request))
+        if existing:
+            if request is kept:
+                linked |= {link.original_request_id for link in existing}
+            else:
+                writes += links.move_link_writes(existing, _record_id(kept), linked)
+            continue
+        original = _find_original(request)
+        if original is None or original[0] in linked:
+            continue
+        linked.add(original[0])
+        writes.append(
+            links.new_link_write(
+                _record_id(kept),
+                original[0],
+                is_primary=request is kept,
+                source_field=original[1],
+                parse_notes=(request.metadata or {}).get("parse_notes"),
+            )
+        )
+    return writes
+
+
+def _record_id(request: BunkRequest) -> str:
+    if request.id is None:
+        raise ValueError("Database record missing ID")
+    return request.id
+
+
+def _strongest_source_field(kept: BunkRequest, absorbed: list[BunkRequest]) -> str:
+    """The source that counts, by SOURCE_FIELD_PRIORITY as in the sync merge (#1666). A tie goes to the kept one."""
+    return max([kept, *absorbed], key=lambda r: SOURCE_FIELD_PRIORITY.get(r.source_field, 0)).source_field
+
+
+def _pick_survivor(chosen: BunkRequest, others: list[BunkRequest], final_type: str) -> tuple[BunkRequest, str]:
+    """The request that stays live, and its source field: the one staff chose, unless another already is the result.
+
+    PocketBase allows one request per camper, target, type and source, and a merged-away one still holds its place.
+    So when another merged request has the chosen target, the final type and the strongest source, the chosen one
+    cannot be turned into it. That other one stays instead: same person, same type, same source.
+    """
+    source_field = _strongest_source_field(chosen, others)
+    twin = next(
+        (
+            r
+            for r in others
+            if (r.requested_cm_id or 0, r.request_type.value, r.source_field)
+            == (chosen.requested_cm_id or 0, final_type, source_field)
+        ),
+        None,
+    )
+    if twin is None:
+        return chosen, source_field
+    if chosen.requested_cm_id:
+        return twin, source_field
+    # No target: two age preferences look alike here but may ask for opposite things. Keep the chosen one's own source.
+    return chosen, chosen.source_field
+
+
+def _staff_separations(requests: list[BunkRequest]) -> list[BunkRequest]:
+    """The merged requests that are a staff "do not bunk with": a rule for the solver, not a wish."""
+    return [r for r in requests if is_hard_separation(r.source_field, r.request_type.value)]
+
+
+def _merged_status(requests: list[BunkRequest], chosen: BunkRequest) -> str:
+    """The status of the request staff chose, but a staff separation that is in force stays in force."""
+    if any(r.status == RequestStatus.RESOLVED for r in _staff_separations(requests)):
+        return RequestStatus.RESOLVED.value
+    return chosen.status.value
+
+
+def _refuse_unsafe_type(requests: list[BunkRequest], chosen: BunkRequest, final_type: str, source_field: str) -> None:
+    """Refuse a merge whose result (``final_type`` from ``source_field``, about the chosen target) would weaken a
+    staff separation, or that the solver has no rule for.
+
+    A separation whose camper was never found (no id, or a negative one) may take the chosen target: naming them is
+    what such a merge is for.
+    """
+    separations = _staff_separations(requests)
+    about_someone_else = any(
+        (r.requested_cm_id or 0) > 0 and r.requested_cm_id != chosen.requested_cm_id for r in separations
+    )
+    if separations and (about_someone_else or not is_hard_separation(source_field, final_type)):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "This merge would weaken a staff 'do not bunk with', so nothing was changed. "
+                "Leave that request on its own and decline the one you don't want."
+            ),
+        )
+    if final_type == chosen.request_type.value:
+        return
     try:
-        # Find the person record by cm_id
-        person_result = pb.collection(PERSONS).get_list(
-            query_params={
-                "filter": f"cm_id = {requester_cm_id} && year = {year}",
-                "perPage": 1,
-            }
-        )
-        if not person_result.items:
-            logger.warning(f"Person not found for cm_id={requester_cm_id}, year={year}")
-            return False
+        rule_for(source_field, final_type)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"A request from this source can't be '{final_type.replace('_', ' ')}', so nothing was changed. "
+                "Pick another type."
+            ),
+        ) from None
 
-        person_id = person_result.items[0].id
 
-        # Find the original_bunk_request
-        # Note: session field on original_bunk_requests may not be populated,
-        # so we match by requester + field only
-        orig_result = pb.collection(ORIGINAL_BUNK_REQUESTS).get_list(
-            query_params={
-                "filter": f'requester = "{pb_escape(person_id)}" && field = "{pb_escape(db_field)}"',
-                "perPage": 1,
-            }
-        )
-        if not orig_result.items:
-            logger.warning(f"Original request not found for person={person_id}, field={db_field}, session={session_id}")
-            return False
-
-        original_request_id = orig_result.items[0].id
-
-        # Create the source link
-        return source_link_repo.add_source_link(
-            bunk_request_id=bunk_request_id,
-            original_request_id=original_request_id,
-            is_primary=is_primary,
-            source_field=source_field,
-            parse_notes=parse_notes,
-        )
-
-    except Exception as e:
-        logger.warning(f"Error ensuring source link: {e}")
-        return False
+async def _save_together(writes: list[BatchRequest]) -> None:
+    """Send every write as one transaction. ``writes[0]`` is the request that stays live."""
+    try:
+        await asyncio.to_thread(send_batch, pb, writes)
+    except BatchRequestFailedError as error:
+        if error.index == 0 and refused_as_not_unique(error):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "This camper already has a request for the same person, with the same type and source, so nothing "
+                    "was changed. Merge that one too, or pick another type. If you can't see it, it was merged away "
+                    "earlier: split it off first."
+                ),
+            ) from error
+        raise batch_error_to_http(error) from error
+    except BatchError as error:
+        raise batch_error_to_http(error) from error
 
 
 class MergeRequestsRequest(BaseModel):
@@ -137,7 +226,7 @@ class MergeRequestsRequest(BaseModel):
     @classmethod
     def validate_request_ids(cls, v: list[str]) -> list[str]:
         """Validate that at least 2 request IDs are provided."""
-        if len(v) < 2:
+        if len(set(v)) < 2:
             raise ValueError("at least 2 request IDs required to merge")
         return v
 
@@ -208,14 +297,17 @@ async def merge_requests(
 ) -> MergeRequestsResponse:
     """Merge multiple bunk_requests into a single request.
 
-    Combines source links, source_fields arrays, and metadata from all
-    requests into the one specified by keep_target_from. Deletes the others.
+    The result has the target of keep_target_from and the type in final_type,
+    with the source links, source_fields and metadata of all of them. The others
+    are hidden behind it (merged_into), so a split can bring them back. It is one
+    save: all of it lands or none does.
 
     Args:
         request: Merge request with request_ids, keep_target_from, and final_type
 
     Returns:
-        MergeRequestsResponse with the merged request ID and deleted IDs
+        MergeRequestsResponse with the ID of the request that stays (another one than
+        keep_target_from when that one already said exactly this) and the hidden IDs
     """
     # Validate keep_target_from is in request_ids
     if request.keep_target_from not in request.request_ids:
@@ -225,11 +317,10 @@ async def merge_requests(
         )
 
     request_repo = get_request_repository()
-    source_link_repo = get_source_link_repository()
 
     # Load all requests
-    requests_to_merge = []
-    for req_id in request.request_ids:
+    requests_to_merge: list[BunkRequest] = []
+    for req_id in dict.fromkeys(request.request_ids):
         req = request_repo.get_by_id(req_id)
         if req is None:
             raise HTTPException(
@@ -268,131 +359,60 @@ async def merge_requests(
             ),
         )
 
-    # Find the request to keep
-    keep_request = next(r for r in requests_to_merge if r.id == request.keep_target_from)
-    requests_to_delete = [r for r in requests_to_merge if r.id != request.keep_target_from]
+    chosen = next(r for r in requests_to_merge if r.id == request.keep_target_from)
+    kept, source_field = _pick_survivor(chosen, [r for r in requests_to_merge if r is not chosen], request.final_type)
+    _refuse_unsafe_type(requests_to_merge, chosen, request.final_type, source_field)
+    absorbed = [r for r in requests_to_merge if r is not kept]
 
-    # Type guard: IDs are guaranteed to exist for database records
-    if keep_request.id is None:
-        raise ValueError("Database record missing ID")
-    for req in requests_to_delete:
-        if req.id is None:
-            raise ValueError("Database record missing ID")
-
-    # Combine source_fields from all requests
-    # Fall back to source_field (singular) if source_fields is empty
-    combined_source_fields: list[str] = []
-    for req in requests_to_merge:
-        fields = getattr(req, "source_fields", None) or []
-        if isinstance(fields, str):
-            # Handle case where it's stored as JSON string
-            try:
-                fields = json.loads(fields)
-            except json.JSONDecodeError:
-                fields = [fields]
-
-        # If source_fields is empty, fall back to source_field (singular)
-        if not fields:
-            single_field = getattr(req, "source_field", None)
-            if single_field:
-                fields = [single_field]
-
-        for field in fields:
-            if field and field not in combined_source_fields:
-                combined_source_fields.append(field)
+    combined_source_fields = list(dict.fromkeys(field for r in requests_to_merge for field in _source_fields(r)))
 
     # Get the highest confidence score
     max_confidence = max(r.confidence_score for r in requests_to_merge)
 
-    # Combine metadata
+    # Combine metadata. The kept request's own comes first, so the others only add to it.
     combined_metadata: dict[str, Any] = {}
-    for req in requests_to_merge:
+    for req in [kept, *absorbed]:
         metadata = req.metadata or {}
         for key, value in metadata.items():
             if key not in combined_metadata:
                 combined_metadata[key] = value
 
-    # Get IDs (guaranteed to exist for DB records, asserted above)
-    kept_id: str = keep_request.id
-    delete_ids: list[str] = [r.id for r in requests_to_delete]  # type: ignore[misc]
+    kept_id = _record_id(kept)
+    absorbed_ids = [_record_id(r) for r in absorbed]
 
-    # Track merge in metadata
-    combined_metadata["merged_from"] = delete_ids
+    # Track merge in metadata, after what an earlier merge left there
+    combined_metadata["merged_from"] = [*(kept.metadata or {}).get("merged_from", []), *absorbed_ids]
     combined_metadata["merge_timestamp"] = str(__import__("datetime").datetime.now().isoformat())
 
-    # Ensure source links exist for all requests before merging
-    # This handles legacy requests that were created before source_link tracking
-    for req in requests_to_merge:
-        if req.id is None:
-            raise ValueError("Database record missing ID")
-        # Get source field - from source_fields array or fall back to source_field
-        req_source_fields = getattr(req, "source_fields", None) or []
-        if isinstance(req_source_fields, str):
-            try:
-                req_source_fields = json.loads(req_source_fields)
-            except json.JSONDecodeError:
-                req_source_fields = [req_source_fields]
+    # What staff decided about the request itself: its type and its status.
+    decided = {"request_type": request.final_type, "status": _merged_status(requests_to_merge, chosen)}
+    stored = {"request_type": kept.request_type.value, "status": kept.status.value}
 
-        if not req_source_fields:
-            single_field = getattr(req, "source_field", None)
-            if single_field:
-                req_source_fields = [single_field]
+    try:
+        link_writes = _source_link_writes(kept, absorbed, get_source_link_repository())
+    except ClientResponseError as error:
+        raise pb_error_to_http(error) from error
 
-        # Create source links for each source field
-        # Include parse_notes from the original request for context in split modal
-        req_parse_notes = getattr(req, "parse_notes", None)
-        is_first = True
-        for sf in req_source_fields:
-            ensure_source_link_exists(
-                bunk_request_id=req.id,
-                requester_cm_id=req.requester_cm_id,
-                source_field=sf,
-                year=req.year,
-                session_id=req.session_cm_id,
-                source_link_repo=source_link_repo,
-                is_primary=is_first,
-                parse_notes=req_parse_notes,
-            )
-            is_first = False
-
-    # Transfer source links from deleted requests to kept request
-    for del_id in delete_ids:
-        source_link_repo.transfer_all_sources(
-            from_request_id=del_id,
-            to_request_id=kept_id,
-        )
-
-    # Pick the winning source_field by SOURCE_FIELD_PRIORITY (mirrors the sync
-    # merge / #1666): the surviving row reflects the most-authoritative origin
-    # even when staff kept a lower-priority request. Ties favor the kept request.
-    winning_source_field = keep_request.source_field
-    winning_priority = SOURCE_FIELD_PRIORITY.get(keep_request.source_field, 0)
-    for req in requests_to_delete:
-        req_priority = SOURCE_FIELD_PRIORITY.get(req.source_field, 0)
-        if req_priority > winning_priority:
-            winning_source_field = req.source_field
-            winning_priority = req_priority
-
-    # Update the kept request
-    request_repo.update_for_merge(
-        record_id=kept_id,
-        source_fields=combined_source_fields,
-        confidence_score=max_confidence,
-        metadata=combined_metadata,
-        source_field=winning_source_field,
+    await _save_together(
+        [
+            request_repo.kept_request_write(
+                kept_id,
+                source_fields=combined_source_fields,
+                confidence_score=max_confidence,
+                metadata=combined_metadata,
+                source_field=source_field,
+                staff_changes={name: value for name, value in decided.items() if value != stored[name]},
+            ),
+            *(request_repo.absorb_write(absorbed_id, kept_id) for absorbed_id in absorbed_ids),
+            *link_writes,
+        ]
     )
 
-    # Soft-delete the merged requests (set merged_into instead of deleting)
-    merged_ids: list[str] = []
-    for merge_id in delete_ids:
-        if request_repo.soft_delete_for_merge(merge_id, kept_id):
-            merged_ids.append(merge_id)  # noqa: PERF401 — loop has side effect
-
-    logger.info(f"Merged {len(merged_ids)} requests into {kept_id}. Source fields: {combined_source_fields}")
+    logger.info(f"Merged {len(absorbed_ids)} requests into {kept_id}. Source fields: {combined_source_fields}")
 
     return MergeRequestsResponse(
         merged_request_id=kept_id,
-        merged_request_ids=merged_ids,
+        merged_request_ids=absorbed_ids,
         source_fields=combined_source_fields,
         confidence_score=max_confidence,
     )
@@ -404,11 +424,9 @@ async def split_requests(
 ) -> SplitRequestsResponse:
     """Split a merged bunk_request into separate requests.
 
-    For each source to split off:
-    - First tries to restore a soft-deleted request (preserves all original data)
-    - Falls back to creating a new request for legacy merges
-    - Transfers source links appropriately
-    - Updates original's source_fields to remove split sources
+    Each request split off comes back as it was before the merge, and its source
+    field leaves the kept request. It is one save: all of it lands or none does.
+    Source links stay on the kept request.
 
     Args:
         request: Split request with request_id and split_sources config
@@ -458,47 +476,30 @@ async def split_requests(
                 detail=f"Request '{split_config.original_request_id}' is not a merged request of '{request.request_id}'",
             )
 
-    # Track restored requests and their source fields
-    restored_request_ids: list[str] = []
-    removed_source_fields: list[str] = []
+    restored_request_ids = list(dict.fromkeys(c.original_request_id for c in request.split_sources))
 
-    # Process each split source (now using absorbed request IDs directly)
-    for split_config in request.split_sources:
-        absorbed_request = merged_by_id.get(split_config.original_request_id)
+    # A source field goes with the requests split off, unless the kept request or one still merged into it has it too.
+    leaving = {merged_by_id[rid].source_field for rid in restored_request_ids}
+    staying = {kept_request.source_field} | {
+        r.source_field for rid, r in merged_by_id.items() if rid not in restored_request_ids
+    }
+    updated_source_fields = [f for f in _source_fields(kept_request) if f in staying or f not in leaving]
 
-        if absorbed_request is not None and absorbed_request.id is not None:
-            # Get source_field from the absorbed request
-            source_field = getattr(absorbed_request, "source_field", None)
-            if source_field:
-                removed_source_fields.append(source_field)
-
-            # Restore the soft-deleted request (preserves all original AI data)
-            if request_repo.restore_from_merge(absorbed_request.id):
-                restored_request_ids.append(absorbed_request.id)
-                logger.info(f"Restored absorbed request {absorbed_request.id}")
-        else:
-            logger.warning(f"Could not find absorbed request {split_config.original_request_id}")
-
-    # Update kept request's source_fields (remove split sources)
-    kept_source_fields = getattr(kept_request, "source_fields", None) or []
-    if isinstance(kept_source_fields, str):
-        try:
-            kept_source_fields = json.loads(kept_source_fields)
-        except json.JSONDecodeError:
-            kept_source_fields = [kept_source_fields]
-
-    updated_source_fields = [f for f in kept_source_fields if f not in removed_source_fields]
-    request_repo.update_source_fields(
-        record_id=kept_request.id,
-        source_fields=updated_source_fields,
-    )
-
-    # Update merged_from metadata on kept request (remove split request IDs)
-    metadata = getattr(kept_request, "metadata", {}) or {}
+    metadata = kept_request.metadata or {}
     merged_from = metadata.get("merged_from", [])
     if merged_from:
-        updated_merged_from = [rid for rid in merged_from if rid not in restored_request_ids]
-        request_repo.update_merged_from(kept_request.id, updated_merged_from)
+        metadata = {**metadata, "merged_from": [rid for rid in merged_from if rid not in restored_request_ids]}
+
+    await _save_together(
+        [
+            request_repo.kept_request_write(
+                kept_request.id,
+                source_fields=updated_source_fields,
+                metadata=metadata if merged_from else None,
+            ),
+            *(request_repo.restore_write(rid) for rid in restored_request_ids),
+        ]
+    )
 
     logger.info(
         f"Split {len(restored_request_ids)} sources from {request.request_id}. "

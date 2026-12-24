@@ -78,6 +78,32 @@ import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
 import { Checkbox } from '../kit/Checkbox'
 
+/** How many requesters a partly failed bulk action names before "and N more". */
+const MAX_FAILED_NAMES = 5
+
+/**
+ * Save each staff edit on its own, letting the rest finish when one fails.
+ * `staff_touched` marks every one of them as a GUI edit (Issue #1458).
+ */
+async function updateEachRequest(
+  edits: Array<{ id: string; updates: Partial<BunkRequestsResponse> }>
+): Promise<{ saved: string[]; failed: string[] }> {
+  const saved: string[] = []
+  const failed: string[] = []
+  await Promise.all(
+    edits.map(async ({ id, updates }) => {
+      try {
+        await pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
+        saved.push(id)
+      } catch (error) {
+        console.error('Failed to update request', id, error)
+        failed.push(id)
+      }
+    })
+  )
+  return { saved, failed }
+}
+
 export default function RequestReviewPanel({
   sessionId,
   relatedSessionIds = [],
@@ -590,6 +616,16 @@ export default function RequestReviewPanel({
   // Simple scroll container ref
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
+  const requesterNameOf = useCallback(
+    (requesterId: number) => {
+      const person = personMap.get(requesterId)
+      return person
+        ? `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim()
+        : `#${requesterId}`
+    },
+    [personMap]
+  )
+
   // Mutations
   interface UpdateRequestVars {
     id: string
@@ -630,25 +666,35 @@ export default function RequestReviewPanel({
       // = "a human actually changed this row," not "a human clicked while
       // this row was in the selection"). Issue #1458.
       const updateKeys = Object.keys(updates) as Array<keyof BunkRequestsResponse>
-      return Promise.all(
+      return updateEachRequest(
         ids
           .filter((id) => {
             const current = requests.find((r: BunkRequestsResponse) => r.id === id)
             if (!current) return true // unknown row — let server decide
             return updateKeys.some((k) => current[k] !== updates[k])
           })
-          .map((id) =>
-            pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
-          )
+          .map((id) => ({ id, updates }))
       )
     },
-    onSuccess: () => {
+    onSuccess: ({ saved, failed }) => {
+      // Refresh even when some failed: the others are saved.
       invalidateRequestQueries(queryClient)
-      toast.success('Requests updated')
-      setSelectedRequests(new Set())
-    },
-    onError: () => {
-      toast.error('Failed to update requests')
+      // What failed stays selected, so the same button tries it again.
+      setSelectedRequests(new Set(failed))
+      if (failed.length === 0) {
+        toast.success('Requests updated')
+        return
+      }
+      const names = failed.map((id) => {
+        const requesterId = requests.find((r: BunkRequestsResponse) => r.id === id)?.requester_id
+        return requesterId === undefined ? 'a request' : requesterNameOf(requesterId)
+      })
+      const shown = names.slice(0, MAX_FAILED_NAMES).join(', ')
+      const more = names.length - MAX_FAILED_NAMES
+      toast.error(
+        `${failed.length} of ${saved.length + failed.length} requests not updated: ` +
+          `${shown}${more > 0 ? ` and ${more} more` : ''}. Still selected, so you can try again.`
+      )
     },
   })
 
@@ -668,10 +714,7 @@ export default function RequestReviewPanel({
       if (!req) return
       const priorStatus = req.status
 
-      const requesterPerson = personMap.get(req.requester_id)
-      const requesterName = requesterPerson
-        ? `${requesterPerson.first_name ?? ''} ${requesterPerson.last_name ?? ''}`.trim()
-        : `#${req.requester_id}`
+      const requesterName = requesterNameOf(req.requester_id)
 
       updateRequestMutation.mutate(
         { id, updates, suppressToast: true },
@@ -691,7 +734,7 @@ export default function RequestReviewPanel({
         }
       )
     },
-    [requests, personMap, undoStack, updateRequestMutation, queryClient]
+    [requests, requesterNameOf, undoStack, updateRequestMutation, queryClient]
   )
 
   const handleApprove = (id: string) =>
@@ -727,20 +770,19 @@ export default function RequestReviewPanel({
       bulkUpdateMutation.mutate(
         { ids, updates },
         {
-          onSuccess: () => {
-            if (priors.length === 0) return
+          onSuccess: ({ saved }) => {
+            // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
+            const undo = priors
+              .filter((p) => saved.includes(p.id))
+              .map((p) => ({ id: p.id, updates: { status: p.status } }))
+            if (undo.length === 0) return
             undoStack.push({
               id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-              label: `Reverted ${labelVerb} of ${priors.length} request${priors.length === 1 ? '' : 's'}`,
+              label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
               inverse: async () => {
-                await Promise.all(
-                  priors.map((p) =>
-                    pb
-                      .collection('bunk_requests')
-                      .update(p.id, { status: p.status, staff_touched: true })
-                  )
-                )
+                const { failed } = await updateEachRequest(undo)
                 invalidateRequestQueries(queryClient)
+                if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
               },
             })
           },

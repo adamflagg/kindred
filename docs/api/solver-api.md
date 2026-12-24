@@ -483,8 +483,14 @@ Per-camper request satisfaction for a session and scenario. Query: `session` (Ca
 #### POST /api/requests/merge
 Merge several `bunk_requests` into one. Body: `request_ids` (at least 2), `keep_target_from` (must be one of them), `final_type`. Returns `merged_request_id`, `merged_request_ids` (the soft-deleted ones), `source_fields`, `confidence_score`.
 
+The result has the target of `keep_target_from` and the type `final_type`. It is one transaction: everything is saved or nothing is. If another of the merged requests already is that result (same target, type and source), that one stays and `merged_request_id` is its id.
+
+- **400**: the merge would weaken a staff "do not bunk with" (another type, a source the solver treats as a wish, or another camper), or `final_type` can't come from that source
+- **409**: a request outside the merge already says exactly this, or someone else changed one of them first
+- **504**: the save may or may not have gone through
+
 #### POST /api/requests/split
-Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`.
+Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge: `new_type` and `new_target_id` are accepted and not applied.
 
 ---
 

@@ -1,42 +1,22 @@
-"""Test-Driven Development for Soft Delete Merge/Split
+"""Soft delete in the request repository, for merge and split.
 
-Tests the soft delete approach for merge/split operations:
-- Merge: soft-deletes absorbed requests by setting merged_into field
-- Split: restores merged requests by clearing merged_into field
+- Merge hides an absorbed request by setting merged_into
+- Split brings it back by clearing merged_into
 
-Following TDD: These tests are written FIRST to define expected behavior.
+What the two endpoints leave behind is in test_requests_merge.py, test_requests_split.py and
+test_requests_all_or_nothing.py.
 """
 
 import sys
-from collections.abc import Generator
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 test_dir = Path(__file__).resolve().parent
 project_root = test_dir.parent.parent.parent
 sys.path.insert(0, str(project_root))
-
-from bunking.auth_middleware import AuthUser, get_current_user
-
-
-def _override_auth(app: FastAPI) -> None:
-    """Override auth dependency to provide an admin user for testing."""
-
-    def _mock_admin_user() -> AuthUser:
-        return AuthUser(
-            username="TestAdmin",
-            email="test@example.com",
-            display_name="Test Admin",
-            groups=["admin"],
-            is_admin=True,
-        )
-
-    app.dependency_overrides[get_current_user] = _mock_admin_user
 
 
 class TestRequestRepositorySoftDelete:
@@ -60,70 +40,17 @@ class TestRequestRepositorySoftDelete:
         mock_client, _ = mock_pb_client
         return RequestRepository(mock_client)
 
-    def test_soft_delete_for_merge_sets_merged_into(self, repository: Any, mock_pb_client: tuple[Mock, Mock]) -> None:
-        """Test that soft_delete_for_merge sets merged_into field."""
-        _, mock_collection = mock_pb_client
+    def test_absorb_write_sets_only_merged_into(self, repository: Any) -> None:
+        write = repository.absorb_write("absorbedreq0000", "keptreq00000000")
 
-        # Mock successful update
-        mock_collection.update.return_value = Mock()
+        assert (write.method, write.url) == ("PATCH", "/api/collections/bunk_requests/records/absorbedreq0000")
+        assert write.body == {"merged_into": "keptreq00000000"}
 
-        result = repository.soft_delete_for_merge(
-            record_id="absorbed_req_123",
-            merged_into_id="kept_req_456",
-        )
+    def test_restore_write_clears_only_merged_into(self, repository: Any) -> None:
+        write = repository.restore_write("mergedreq000000")
 
-        assert result is True
-
-        # Verify update was called with merged_into field
-        mock_collection.update.assert_called_once()
-        call_args = mock_collection.update.call_args
-        assert call_args[0][0] == "absorbed_req_123"  # record_id
-        update_data = call_args[0][1]
-        assert update_data["merged_into"] == "kept_req_456"
-
-    def test_soft_delete_for_merge_returns_false_on_error(
-        self, repository: Any, mock_pb_client: tuple[Mock, Mock]
-    ) -> None:
-        """Test that soft_delete_for_merge returns False on error."""
-        _, mock_collection = mock_pb_client
-
-        mock_collection.update.side_effect = Exception("DB error")
-
-        result = repository.soft_delete_for_merge(
-            record_id="absorbed_req_123",
-            merged_into_id="kept_req_456",
-        )
-
-        assert result is False
-
-    def test_restore_from_merge_clears_merged_into(self, repository: Any, mock_pb_client: tuple[Mock, Mock]) -> None:
-        """Test that restore_from_merge clears merged_into field."""
-        _, mock_collection = mock_pb_client
-
-        mock_collection.update.return_value = Mock()
-
-        result = repository.restore_from_merge(record_id="merged_req_123")
-
-        assert result is True
-
-        # Verify update was called with empty merged_into
-        mock_collection.update.assert_called_once()
-        call_args = mock_collection.update.call_args
-        assert call_args[0][0] == "merged_req_123"
-        update_data = call_args[0][1]
-        assert update_data["merged_into"] == ""
-
-    def test_restore_from_merge_returns_false_on_error(
-        self, repository: Any, mock_pb_client: tuple[Mock, Mock]
-    ) -> None:
-        """Test that restore_from_merge returns False on error."""
-        _, mock_collection = mock_pb_client
-
-        mock_collection.update.side_effect = Exception("DB error")
-
-        result = repository.restore_from_merge(record_id="merged_req_123")
-
-        assert result is False
+        assert (write.method, write.url) == ("PATCH", "/api/collections/bunk_requests/records/mergedreq000000")
+        assert write.body == {"merged_into": ""}
 
     def test_get_merged_requests_returns_requests_merged_into_kept(
         self, repository: Any, mock_pb_client: tuple[Mock, Mock]
@@ -243,280 +170,6 @@ class TestGetByIdExcludesMerged:
         # The merged_into field should be accessible
         # (if the model supports it - for now we verify the request is returned)
         assert result.id == "req_123"
-
-
-class TestMergeEndpointSoftDelete:
-    """Test that merge endpoint uses soft delete instead of hard delete."""
-
-    @pytest.fixture
-    def mock_repos(self) -> tuple[Mock, Mock]:
-        """Create mock repositories for testing."""
-        mock_request_repo = Mock()
-        mock_source_link_repo = Mock()
-        return mock_request_repo, mock_source_link_repo
-
-    @pytest.fixture
-    def client_with_mocks(self, mock_repos: tuple[Mock, Mock]) -> Generator[tuple[TestClient, Mock, Mock]]:
-        """Create test client with mocked repositories."""
-        mock_request_repo, mock_source_link_repo = mock_repos
-
-        with patch("api.routers.requests.get_request_repository") as mock_get_req_repo:
-            with patch("api.routers.requests.get_source_link_repository") as mock_get_sl_repo:
-                mock_get_req_repo.return_value = mock_request_repo
-                mock_get_sl_repo.return_value = mock_source_link_repo
-
-                from api.routers.requests import router
-
-                app = FastAPI()
-                app.include_router(router)
-                _override_auth(app)
-
-                yield TestClient(app), mock_request_repo, mock_source_link_repo
-
-    def test_merge_soft_deletes_absorbed_requests(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that merge uses soft_delete_for_merge instead of delete."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
-
-        # Setup mock data
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
-
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-        mock_request_repo.soft_delete_for_merge.return_value = True
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-
-        # Verify soft_delete_for_merge was called instead of delete
-        mock_request_repo.soft_delete_for_merge.assert_called_once_with("req200000000000", "req100000000000")
-        # Verify delete was NOT called
-        mock_request_repo.delete.assert_not_called()
-
-    def test_merge_response_uses_merged_not_deleted_terminology(
-        self, client_with_mocks: tuple[TestClient, Mock, Mock]
-    ) -> None:
-        """Test that merge response uses 'merged_request_ids' terminology."""
-        client, mock_request_repo, mock_source_link_repo = client_with_mocks
-
-        request_1 = Mock()
-        request_1.id = "req100000000000"
-        request_1.requester_cm_id = 12345
-        request_1.requested_cm_id = 67890
-        request_1.session_cm_id = 1000002
-        request_1.request_type = Mock(value="bunk_with")
-        request_1.source_fields = ["share_bunk_with"]
-        request_1.confidence_score = 0.95
-        request_1.metadata = {}
-
-        request_2 = Mock()
-        request_2.id = "req200000000000"
-        request_2.requester_cm_id = 12345
-        request_2.requested_cm_id = 67890
-        request_2.session_cm_id = 1000002
-        request_2.request_type = Mock(value="bunk_with")
-        request_2.source_fields = ["bunking_notes"]
-        request_2.confidence_score = 0.85
-        request_2.metadata = {}
-
-        mock_request_repo.get_by_id.side_effect = lambda id: {
-            "req100000000000": request_1,
-            "req200000000000": request_2,
-        }.get(id)
-        mock_request_repo.soft_delete_for_merge.return_value = True
-
-        response = client.post(
-            "/api/requests/merge",
-            json={
-                "request_ids": ["req100000000000", "req200000000000"],
-                "keep_target_from": "req100000000000",
-                "final_type": "bunk_with",
-            },
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-
-        # Check response uses new terminology
-        assert "merged_request_ids" in data
-        assert "req200000000000" in data["merged_request_ids"]
-        # Old terminology should NOT be present
-        assert "deleted_request_ids" not in data
-
-
-class TestSplitEndpointRestore:
-    """Test that split endpoint restores merged requests instead of creating new.
-
-    Updated: Now uses absorbed request IDs directly (soft-deleted bunk_requests)
-    instead of original_bunk_request IDs from source links.
-    """
-
-    @pytest.fixture
-    def mock_repos(self) -> tuple[Mock, Mock]:
-        """Create mock repositories for testing."""
-        mock_request_repo = Mock()
-        mock_source_link_repo = Mock()
-        return mock_request_repo, mock_source_link_repo
-
-    @pytest.fixture
-    def client_with_mocks(self, mock_repos: tuple[Mock, Mock]) -> Generator[tuple[TestClient, Mock, Mock]]:
-        """Create test client with mocked repositories."""
-        mock_request_repo, mock_source_link_repo = mock_repos
-
-        with patch("api.routers.requests.get_request_repository") as mock_get_req_repo:
-            with patch("api.routers.requests.get_source_link_repository") as mock_get_sl_repo:
-                mock_get_req_repo.return_value = mock_request_repo
-                mock_get_sl_repo.return_value = mock_source_link_repo
-
-                from api.routers.requests import router
-
-                app = FastAPI()
-                app.include_router(router)
-                _override_auth(app)
-
-                yield TestClient(app), mock_request_repo, mock_source_link_repo
-
-    def test_split_restores_merged_request_when_available(
-        self, client_with_mocks: tuple[TestClient, Mock, Mock]
-    ) -> None:
-        """Test that split restores a soft-deleted request by absorbed request ID."""
-        client, mock_request_repo, _mock_source_link_repo = client_with_mocks
-
-        # The kept (surviving) request
-        kept_request = Mock()
-        kept_request.id = "reqmerged000000"
-        kept_request.source_fields = ["share_bunk_with", "bunking_notes"]
-        kept_request.metadata = {"merged_from": ["reqsoftdeleted0"]}
-
-        # Soft-deleted (merged) request that should be restored
-        merged_request = Mock()
-        merged_request.id = "reqsoftdeleted0"
-        merged_request.source_field = "bunking_notes"
-
-        mock_request_repo.get_by_id.return_value = kept_request
-        mock_request_repo.get_merged_requests.return_value = [merged_request]
-        mock_request_repo.restore_from_merge.return_value = True
-
-        response = client.post(
-            "/api/requests/split",
-            json={
-                "request_id": "reqmerged000000",
-                "split_sources": [
-                    {
-                        "original_request_id": "reqsoftdeleted0",  # Now uses absorbed request ID directly
-                        "new_type": "bunk_with",
-                        "new_target_id": None,
-                    }
-                ],
-            },
-        )
-
-        assert response.status_code == 200
-
-        # Verify restore_from_merge was called
-        mock_request_repo.restore_from_merge.assert_called_once_with("reqsoftdeleted0")
-        # Verify create was NOT called (we restored, didn't create new)
-        mock_request_repo.create.assert_not_called()
-
-    def test_split_fails_when_no_merged_requests(self, client_with_mocks: tuple[TestClient, Mock, Mock]) -> None:
-        """Test that split fails when there are no merged requests (can't split unmerged request)."""
-        client, mock_request_repo, _mock_source_link_repo = client_with_mocks
-
-        # A request that was never merged (no absorbed requests)
-        kept_request = Mock()
-        kept_request.id = "reqsingle000000"
-        kept_request.source_fields = ["share_bunk_with"]
-        kept_request.metadata = {}
-
-        mock_request_repo.get_by_id.return_value = kept_request
-        mock_request_repo.get_merged_requests.return_value = []  # No absorbed requests
-
-        response = client.post(
-            "/api/requests/split",
-            json={
-                "request_id": "reqsingle000000",
-                "split_sources": [
-                    {
-                        "original_request_id": "someid000000000",
-                        "new_type": "bunk_with",
-                        "new_target_id": None,
-                    }
-                ],
-            },
-        )
-
-        # Should fail because there are no merged requests to split off
-        assert response.status_code == 400
-        assert "no merged requests" in response.json()["detail"].lower()
-
-    def test_split_response_uses_restored_not_created_terminology(
-        self, client_with_mocks: tuple[TestClient, Mock, Mock]
-    ) -> None:
-        """Test that split response uses 'restored_request_ids' terminology."""
-        client, mock_request_repo, _mock_source_link_repo = client_with_mocks
-
-        kept_request = Mock()
-        kept_request.id = "reqmerged000000"
-        kept_request.source_fields = ["share_bunk_with", "bunking_notes"]
-        kept_request.metadata = {"merged_from": ["reqsoftdeleted0"]}
-
-        merged_request = Mock()
-        merged_request.id = "reqsoftdeleted0"
-        merged_request.source_field = "bunking_notes"
-
-        mock_request_repo.get_by_id.return_value = kept_request
-        mock_request_repo.get_merged_requests.return_value = [merged_request]
-        mock_request_repo.restore_from_merge.return_value = True
-
-        response = client.post(
-            "/api/requests/split",
-            json={
-                "request_id": "reqmerged000000",
-                "split_sources": [
-                    {
-                        "original_request_id": "reqsoftdeleted0",  # Now uses absorbed request ID directly
-                        "new_type": "bunk_with",
-                        "new_target_id": None,
-                    }
-                ],
-            },
-        )
-
-        assert response.status_code == 200
-        data = response.json()
-
-        # Check response uses new terminology
-        assert "restored_request_ids" in data
-        assert "reqsoftdeleted0" in data["restored_request_ids"]
-        # Old terminology should NOT be present
-        assert "created_request_ids" not in data
 
 
 if __name__ == "__main__":

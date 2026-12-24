@@ -22,6 +22,8 @@ from fastapi import HTTPException
 
 import api.routers.requests as requests_router
 from api.routers.requests import MergeRequestsRequest, merge_requests
+from bunking.sync.bunk_request_processor.core.models import RequestStatus, RequestType
+from bunking.sync.bunk_request_processor.data.repositories.source_link_repository import SourceLink
 
 
 def _nbw_record(
@@ -42,7 +44,8 @@ def _nbw_record(
         requested_cm_id=requested_cm_id,
         session_cm_id=session_cm_id,
         year=year,
-        request_type="not_bunk_with",
+        request_type=RequestType.NOT_BUNK_WITH,
+        status=RequestStatus.RESOLVED,
         source_field=source_field,
         source_fields=None,
         confidence_score=confidence_score,
@@ -54,22 +57,20 @@ def _nbw_record(
 def _patch_repos(monkeypatch: pytest.MonkeyPatch, records: dict[str, SimpleNamespace]) -> tuple[Mock, Mock]:
     """Monkeypatch the module-level repo factories; return (request_repo, source_link_repo) Mocks.
 
-    `get_by_id` resolves from the `records` map. Downstream mutation methods are
-    mocked generously so the negative test can run to completion.
+    `get_by_id` resolves from the `records` map. The save itself is stubbed out, so
+    the negative test can run to completion.
     """
     request_repo = Mock()
     request_repo.get_by_id.side_effect = lambda rid: records.get(rid)
-    request_repo.update_for_merge.return_value = None
-    request_repo.soft_delete_for_merge.return_value = True
 
     source_link_repo = Mock()
-    # ensure_source_link_exists() short-circuits to True when this is truthy,
-    # so it never touches the global `pb`. A Mock() return value is truthy.
-    source_link_repo.get_sources_for_request.return_value = ["existing-link"]
-    source_link_repo.transfer_all_sources.return_value = None
+    # Requests that have a link are never looked up through the global `pb`.
+    source_link_repo.get_links.return_value = [SourceLink(id="link", original_request_id="original")]
+    source_link_repo.move_link_writes.return_value = []
 
     monkeypatch.setattr(requests_router, "get_request_repository", lambda: request_repo)
     monkeypatch.setattr(requests_router, "get_source_link_repository", lambda: source_link_repo)
+    monkeypatch.setattr(requests_router, "send_batch", Mock())
     return request_repo, source_link_repo
 
 
@@ -103,7 +104,13 @@ def test_merge_allows_two_parent_nbw(monkeypatch: pytest.MonkeyPatch) -> None:
     guard — a safe merge proceeds without the guard's 400."""
     records = {
         "r10000000000000": _nbw_record("r10000000000000", "bunk_request_form", confidence_score=0.95),
-        "r20000000000000": _nbw_record("r20000000000000", "bunk_request_form", confidence_score=0.80),
+        "r20000000000000": _nbw_record(
+            # Another target: the database holds one request per camper, target, type and source.
+            "r20000000000000",
+            "bunk_request_form",
+            requested_cm_id=201,
+            confidence_score=0.80,
+        ),
     }
     _patch_repos(monkeypatch, records)
 
