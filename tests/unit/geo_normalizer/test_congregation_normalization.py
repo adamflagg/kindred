@@ -1,9 +1,11 @@
 """Tests for congregation name normalization using canonical lookup.
 
-Tests that normalize_congregation_value() uses a canonical JSON lookup
-(like cities) for exact and fuzzy matching with token_set_ratio
-to handle prefix variations ("Congregation" / "Temple" prefixes).
+Tests that normalize_congregation_value() finds the listed name behind an
+answer's prefix ("Congregation" / "Temple"), town and spelling, and leaves
+every other answer alone.
 """
+
+import pytest
 
 
 class TestCongregationCanonicalLookup:
@@ -70,12 +72,8 @@ class TestCongregationNormalizationWithLookup:
         result = normalize_congregation_value("First Church of the Quantum Realm")
         assert result == "First Church of the Quantum Realm"
 
-    def test_congregation_uses_token_set_ratio(self) -> None:
-        """Congregation fuzzy matching uses token_set_ratio for prefix handling.
-
-        token_set_ratio treats tokens as sets, so "Congregation Beth Shalom"
-        contains all tokens of "Beth Shalom" -> high match score.
-        """
+    def test_congregation_prefix_is_optional(self) -> None:
+        """A listed name is found without its "Temple" or "Congregation"."""
         from bunking.geo_normalizer.normalizer import (
             _load_congregation_lookup,
             normalize_congregation_value,
@@ -91,16 +89,8 @@ class TestCongregationNormalizationWithLookup:
                 # Try matching without the prefix
                 short_name = canonical.split(" ", 1)[1] if " " in canonical else canonical
                 result = normalize_congregation_value(short_name)
-                # token_set_ratio should match the prefix variation
-                # Result might be the canonical or the short name depending on score
                 assert result != ""
                 break
-
-    def test_congregation_threshold_is_80(self) -> None:
-        """Congregation fuzzy match uses threshold 80."""
-        from bunking.geo_normalizer.normalizer import CONGREGATION_FUZZY_THRESHOLD
-
-        assert CONGREGATION_FUZZY_THRESHOLD == 80
 
 
 class TestCongregationNormalizationBulk:
@@ -155,3 +145,178 @@ class TestStateAwareCongregationNormalization:
         items: list[dict[str, str]] = [{"value": "Temple Isaiah", "state": "CA"}]
         result = normalize_congregations(items)
         assert "Temple Isaiah" in result
+
+
+def _curated_names() -> list[str]:
+    from bunking.geo_normalizer.normalizer import _load_congregation_lookup
+
+    lookup, _ = _load_congregation_lookup()
+    return sorted(set(lookup.values()))
+
+
+def _bulk(*names: str) -> dict[str, str]:
+    """original answer -> stored name, through the bulk call the sync makes."""
+    from bunking.geo_normalizer import normalize_congregations
+
+    return {name: entry["canonical"] for name, entry in normalize_congregations(list(names)).items()}
+
+
+class TestDifferentCongregationsStayDifferent:
+    """Two synagogues that share common words ("Beth", "Congregation") are not one synagogue."""
+
+    def test_every_curated_name_keeps_itself_in_one_bulk_call(self) -> None:
+        names = _curated_names()
+
+        assert _bulk(*names) == {name: name for name in names}
+
+    def test_beth_names_are_not_folded_into_beth_am(self) -> None:
+        names = [
+            "Congregation Beth Am",
+            "Congregation Beth Sholom",
+            "Congregation Beth Jacob",
+            "Congregation Beth Israel",
+            "Congregation Beth David",
+        ]
+
+        assert _bulk(*names) == {name: name for name in names}
+
+    @pytest.mark.parametrize(
+        ("answer", "stored"),
+        [
+            # A shared "Shalom" is not a match.
+            ("Adat Shalom", "Adat Shalom"),
+            ("Valley Beth Shalom", "Valley Beth Shalom"),
+            ("Affiliated with Rodef Shalom", "Congregation Rodef Sholom"),
+            # Several towns have a Beth Shalom, so a bare one is not Sacramento's.
+            ("Beth Shalom", "Beth Shalom"),
+            # Beth El on the list is Berkeley's.
+            ("Beth El in Aptos", "Temple Beth El Aptos"),
+            ("Temple Beth El, Aptos, CA", "Temple Beth El Aptos"),
+            ("Temple Beth El (Santa Cruz)", "Temple Beth El Aptos"),
+            ("Beth El in San Diego", "Beth El in San Diego"),
+            ("Beth El in San Mateo", "Peninsula Temple Beth El"),
+            ("Beth El San Mateo", "Peninsula Temple Beth El"),
+            # The same name in another city or state.
+            ("Temple Isaiah (Los Angeles)", "Temple Isaiah Los Angeles"),
+            ("Temple Isaiah, Massachusetts", "Temple Isaiah, Massachusetts"),
+            ("Temple Isaiah, CA (Los Angeles)", "Temple Isaiah Los Angeles"),
+            ("Temple Emanuel, Denver, CO", "Temple Emanuel, Denver, CO"),
+            ("Congregation Beth Israel, Portland, OR", "Congregation Beth Israel, Portland, OR"),
+            # Another word in the name makes it another synagogue.
+            ("Kehillat Israel", "Kehillat Israel"),
+            ("Temple Israel of Hollywood", "Temple Israel of Hollywood"),
+            ("Kol Tikvah", "Kol Tikvah"),
+            ("Am Tikvah", "Congregation Am Tikvah"),
+            ("Ner Shalom", "Congregation Ner Shalom"),
+            ("North Tahoe Hebrew Congregation", "North Tahoe Hebrew Congregation"),
+        ],
+    )
+    def test_a_near_miss_is_not_given_another_congregations_name(self, answer: str, stored: str) -> None:
+        assert _bulk(answer) == {answer: stored}
+
+    def test_same_name_in_two_unlisted_towns_stays_two_congregations(self) -> None:
+        stored = _bulk("Beth El in Eureka", "Temple Beth El, Eureka, CA", "Beth El in San Diego", "Beth El Berkeley")
+
+        assert stored["Beth El in Eureka"] == stored["Temple Beth El, Eureka, CA"]
+        assert len(set(stored.values())) == 3
+        assert stored["Beth El Berkeley"] == "Congregation Beth El"
+
+
+class TestSameCongregationStaysOne:
+    """Spellings, prefixes, the home town and small typos still find the listed name."""
+
+    @pytest.mark.parametrize(
+        ("one", "other", "stored"),
+        [
+            ("Beth El", "Congregation Beth El", "Congregation Beth El"),
+            ("Or Shalom", "Or Shalom Jewish Community", "Or Shalom Jewish Community"),
+            ("Temple Emanu-El", "Congregation Emanu-El", "Congregation Emanu-El"),
+        ],
+    )
+    def test_the_three_names_that_were_listed_twice_are_one(self, one: str, other: str, stored: str) -> None:
+        assert _bulk(one, other) == {one: stored, other: stored}
+        assert stored in _curated_names()
+
+    def test_the_san_jose_emanu_el_is_its_own(self) -> None:
+        assert _bulk("Temple Emanu-El San Jose", "Temple Emanuel, San Jose", "Temple Emanu-El") == {
+            "Temple Emanu-El San Jose": "Temple Emanu-El San Jose",
+            "Temple Emanuel, San Jose": "Temple Emanu-El San Jose",
+            "Temple Emanu-El": "Congregation Emanu-El",
+        }
+
+    @pytest.mark.parametrize(
+        ("answer", "stored"),
+        [
+            ("Rodef Shalom", "Congregation Rodef Sholom"),
+            ("Peninsula Temple Shalom", "Peninsula Temple Sholom"),
+            ("Emanuel", "Congregation Emanu-El"),
+            ("Temple Emmanuel", "Congregation Emanu-El"),
+            ("Temple Emanuel SF", "Congregation Emanu-El"),
+            ("Congregation Emanu-el, San Francisco, CA", "Congregation Emanu-El"),
+            ("Temple Isiah", "Temple Isaiah"),
+            ("Sherith Isreal", "Congregation Sherith Israel"),
+            ("Shaar Zahav", "Congregation Sha'ar Zahav"),
+            ("Bnai Tikva, Walnut Creek", "Congregation B'nai Tikvah"),
+            ("Temple Sinai (Oakland, CA)", "Temple Sinai"),
+            ("Temple Sinai - Oakland", "Temple Sinai"),
+            ("Beth Am, Los Altos", "Congregation Beth Am"),
+            ("Kehilla", "Kehilla Community Synagogue"),
+            ("Kehilla (Oakland)", "Kehilla Community Synagogue"),
+            ("the kitchen, sf", "The Kitchen"),
+            ("Ikar", "IKAR"),
+            ("Chochmat Ha Lev", "Chochmat HaLev"),
+            ("Kehilla Synagogue", "Kehilla Community Synagogue"),
+            ("Peninsula Temple Beth El (San Mateo)", "Peninsula Temple Beth El"),
+            ("Congragation Beth Jacob", "Congregation Beth Jacob"),
+            ("Netivot", "Congregation Netivot Shalom"),
+            ("Shir Hadash, San Jose", "Congregation Shir Hadash"),
+            ("Beth Am in Palo Alto", "Congregation Beth Am"),
+            ("Wilshire Blvd Temple", "Wilshire Boulevard Temple"),
+            ("Previously part of Temple Sinai", "Temple Sinai"),
+            ("I work at Temple Beth Abraham", "Temple Beth Abraham"),
+            ("Temple Sinai Preschool", "Temple Sinai"),
+        ],
+    )
+    def test_a_spelling_of_a_listed_name_finds_it(self, answer: str, stored: str) -> None:
+        assert _bulk(answer) == {answer: stored}
+
+    def test_an_answer_naming_two_congregations_takes_the_first(self) -> None:
+        assert _bulk("Temple Sinai and Kehilla") == {"Temple Sinai and Kehilla": "Temple Sinai"}
+        assert _bulk("Kehilla, Temple Sinai") == {"Kehilla, Temple Sinai": "Kehilla Community Synagogue"}
+
+
+class TestCongregationListData:
+    """The checked-in list and the script that writes it."""
+
+    def test_emeth_and_kol_emeth_are_two_places(self) -> None:
+        from bunking.geo_normalizer.normalizer import _load_congregation_lookup
+
+        _, coords = _load_congregation_lookup()
+        assert coords["Congregation Emeth"] != coords["Congregation Kol Emeth"]
+
+    def test_the_checked_in_list_is_what_the_seed_script_writes(self) -> None:
+        import json
+        from importlib.resources import files
+
+        from scripts.data.seed_congregation_coords import build_json
+
+        checked_in = json.loads(files("bunking.geo_normalizer.data").joinpath("congregations.json").read_text())
+        assert checked_in == build_json()
+
+    def test_the_map_has_the_same_pins(self) -> None:
+        """The Geographic page's map reads its own copy of the coordinates."""
+        import re
+        from pathlib import Path
+
+        from bunking.geo_normalizer.normalizer import _load_congregation_lookup
+
+        source = Path(__file__).parents[3] / "frontend" / "src" / "data" / "congregationGeo.ts"
+        pins = {
+            single or double or bare: [float(lat), float(lng)]
+            for single, double, bare, lat, lng in re.findall(
+                r"""^  (?:'([^']+)'|"([^"]+)"|(\w+)): \[(-?[\d.]+), (-?[\d.]+)\]""", source.read_text(), re.MULTILINE
+            )
+        }
+        _, coords = _load_congregation_lookup()
+
+        assert pins == coords

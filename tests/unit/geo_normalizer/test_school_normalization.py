@@ -5,6 +5,8 @@ Tests that normalize_school_value() uses a canonical JSON lookup
 original value for unknown schools.
 """
 
+import pytest
+
 
 class TestSchoolCanonicalLookup:
     """Tests for school canonical lookup from schools.json."""
@@ -331,3 +333,126 @@ class TestStateAwareSchoolNormalization:
         items: list[dict[str, str]] = [{"value": "Acalanes High School", "state": "CA"}]
         result = normalize_schools(items)
         assert "Acalanes High School" in result
+
+
+def _bulk(*names: str) -> dict[str, str]:
+    """original answer -> stored name, through the bulk call the sync makes."""
+    from bunking.geo_normalizer import normalize_schools
+
+    return {name: entry["canonical"] for name, entry in normalize_schools(list(names)).items()}
+
+
+class TestDifferentSchoolsStayDifferent:
+    """A school is never given another school's name because they share a common word."""
+
+    @pytest.mark.parametrize(
+        ("answer", "stored"),
+        [
+            # On the list, without the trailing word "School".
+            ("Berkeley High School", "Berkeley High"),
+            ("Carlmont High School", "Carlmont High"),
+            ("Presidio Middle School", "Presidio Middle"),
+            ("Marina Middle School", "Marina Middle"),
+            ("Edison Elementary School", "Edison Elementary"),
+            ("glenview elementary school", "Glenview Elementary"),
+            # On the list with it, answered without it.
+            ("Park Day", "Park Day School"),
+            ("Head Royce", "Head Royce School"),
+        ],
+    )
+    def test_the_word_school_does_not_hide_a_listed_school(self, answer: str, stored: str) -> None:
+        assert _bulk(answer) == {answer: stored}
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "Bacich Elementary",
+            "Clarendon Elementary",
+            "Willett Elementary",
+            "Otis Elementary",
+            # One letter from "Standley Middle", but Stanley is a word on the
+            # list in its own right, so it is not a typo.
+            "Stanley Middle School",
+            # "Emerson Middle" is another town's.
+            "Emerson Junior High",
+        ],
+    )
+    def test_a_school_that_is_not_listed_keeps_its_own_name(self, answer: str) -> None:
+        assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        ("listed", "answer"),
+        [
+            ("quillfeather hall school", "Quillfeather High School"),
+            ("quillfeather hills school", "Quillfeather High School"),
+            ("quillfeather hill school", "Quillfeather Middle School"),
+            ("los quillos high", "Los Quintos High School"),
+            ("quillfeather elementary", "Quillfeather Preparatory"),
+            ("quillfeather elementary", "Quillfeather Intermediate"),
+        ],
+    )
+    def test_a_shared_word_is_not_enough(self, monkeypatch: pytest.MonkeyPatch, listed: str, answer: str) -> None:
+        """Made-up list with one entry, so nothing but the rule decides."""
+        from bunking.geo_normalizer import normalizer
+
+        monkeypatch.setattr(normalizer, "_SCHOOL_LOOKUP", {listed: listed.title()})
+        monkeypatch.setattr(normalizer, "_SCHOOL_COORDS", {})
+        monkeypatch.setattr(normalizer, "_SCHOOL_KEYS", None)
+        monkeypatch.setattr(normalizer, "_SCHOOL_WORDS", None)
+        monkeypatch.setattr(normalizer, "SCHOOL_FUZZY_THRESHOLD", 50)
+
+        assert normalizer.normalize_school_value(answer) == answer
+
+    def test_the_closest_spelling_wins_when_word_order_is_all_that_differs(self) -> None:
+        """ "The Center For Early Education" and "Early Education Center" are both listed."""
+        assert _bulk("Center for Early Education") == {"Center for Early Education": "The Center For Early Education"}
+
+    def test_king_is_not_irving(self) -> None:
+        names = ["King Middle School", "Irving Middle School", "Kingston Middle School"]
+
+        assert _bulk(*names) == {name: name for name in names}
+
+    def test_different_levels_of_one_unlisted_name_stay_apart(self) -> None:
+        stored = _bulk("Quillfeatherstone Elementary School", "Quillfeatherstone Middle School")
+
+        assert len(set(stored.values())) == 2
+
+
+class TestSchoolTyposStillMatch:
+    @pytest.mark.parametrize(
+        ("answer", "stored"),
+        [
+            ("Heavens Elementary", "Havens Elementary"),
+            ("Head-Royce School", "Head Royce School"),
+            ("Head-Royce", "Head Royce School"),
+            ("Riverside Elem", "Riverside Elementary"),
+            ("Kensignton Elementary", "Kensington Elementary"),
+        ],
+    )
+    def test_a_typo_finds_the_listed_school(self, answer: str, stored: str) -> None:
+        assert _bulk(answer) == {answer: stored}
+
+    def test_spellings_of_one_unlisted_school_still_cluster(self) -> None:
+        stored = _bulk("Quillfeather Academy", "Quilfeather Academy", "Quillfeather Academy School")
+
+        assert len(set(stored.values())) == 1
+
+    def test_an_unlisted_school_is_labelled_with_its_plainest_spelling(self) -> None:
+        """Each season is normalized on its own, so the label must not hang on which odd forms a season has."""
+        one_season = _bulk("Quillfeather", "Quillfeather School", "QUILLFEATHER", "The QuillFeather School - for")
+        another = _bulk("quillfeather", "Quillfeather", "quillfeather school")
+
+        assert set(one_season.values()) == set(another.values()) == {"Quillfeather"}
+
+    def test_a_misspelling_is_not_the_label(self) -> None:
+        """ "Lilienthal" is a word on the school list; "Lilenthal" is not."""
+        stored = _bulk("Claire Lilenthal", "Claire Lilienthal", "Claire Lillienthal")
+
+        assert set(stored.values()) == {"Claire Lilienthal"}
+
+    def test_the_label_keeps_its_apostrophe_and_its_spaces(self) -> None:
+        assert set(_bulk("Quillfeathers Nest", "Quillfeather's Nest").values()) == {"Quillfeather's Nest"}
+        assert set(_bulk("HollowQuarnet", "Hollow Quarnet").values()) == {"Hollow Quarnet"}
+
+    def test_an_abbreviated_level_is_not_the_label(self) -> None:
+        assert set(_bulk("Bacich ES", "Bacich Elem", "Bacich Elementary").values()) == {"Bacich Elementary"}

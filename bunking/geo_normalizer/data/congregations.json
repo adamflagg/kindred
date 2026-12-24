@@ -1,5 +1,6 @@
 {
   "lookup": {
+    "am tikvah": "Congregation Am Tikvah",
     "b'nai israel": "Congregation B'nai Israel",
     "b'nai israel sacramento": "Congregation B'nai Israel Sacramento",
     "b'nai shalom": "Congregation B'nai Shalom",
@@ -7,9 +8,13 @@
     "beth abraham": "Temple Beth Abraham",
     "beth am": "Congregation Beth Am",
     "beth am los angeles": "Congregation Beth Am Los Angeles",
+    "beth am palo alto": "Congregation Beth Am",
     "beth ami": "Congregation Beth Ami",
     "beth david": "Congregation Beth David",
-    "beth el": "Beth El",
+    "beth el": "Congregation Beth El",
+    "beth el aptos": "Temple Beth El Aptos",
+    "beth el san mateo": "Peninsula Temple Beth El",
+    "beth el santa cruz": "Temple Beth El Aptos",
     "beth hillel": "Temple Beth Hillel",
     "beth israel": "Congregation Beth Israel",
     "beth jacob": "Congregation Beth Jacob",
@@ -17,6 +22,8 @@
     "beth shalom sacramento": "Congregation Beth Shalom Sacramento",
     "beth sholom": "Congregation Beth Sholom",
     "chabad of the east bay": "Chabad of the East Bay",
+    "chochmat halev": "Chochmat HaLev",
+    "congregation am tikvah": "Congregation Am Tikvah",
     "congregation b'nai israel": "Congregation B'nai Israel",
     "congregation b'nai israel sacramento": "Congregation B'nai Israel Sacramento",
     "congregation b'nai shalom": "Congregation B'nai Shalom",
@@ -35,6 +42,7 @@
     "congregation etz chayim": "Congregation Etz Chayim",
     "congregation kol emeth": "Congregation Kol Emeth",
     "congregation kol shofar": "Congregation Kol Shofar",
+    "congregation ner shalom": "Congregation Ner Shalom",
     "congregation ner tamid": "Congregation Ner Tamid",
     "congregation netivot shalom": "Congregation Netivot Shalom",
     "congregation rodef sholom": "Congregation Rodef Sholom",
@@ -45,49 +53,67 @@
     "congregation sinai": "Congregation Sinai",
     "emanu-el": "Congregation Emanu-El",
     "emanu-el san jose": "Temple Emanu-El San Jose",
+    "emanuel": "Congregation Emanu-El",
     "emeth": "Congregation Emeth",
     "etz chayim": "Congregation Etz Chayim",
+    "ikar": "IKAR",
     "isaiah": "Temple Isaiah",
+    "isaiah los angeles": "Temple Isaiah Los Angeles",
     "israel": "Temple Israel",
+    "israel of hollywood": "Temple Israel of Hollywood",
     "keddem congregation": "Keddem Congregation",
+    "kehilla": "Kehilla Community Synagogue",
     "kehilla community synagogue": "Kehilla Community Synagogue",
+    "kehilla oakland": "Kehilla Community Synagogue",
+    "kehillat israel": "Kehillat Israel",
     "kol emeth": "Congregation Kol Emeth",
+    "kol emeth los altos": "Congregation Kol Emeth",
     "kol shofar": "Congregation Kol Shofar",
     "marin jewish community center": "Marin Jewish Community Center",
+    "ner shalom": "Congregation Ner Shalom",
     "ner tamid": "Congregation Ner Tamid",
+    "netivot": "Congregation Netivot Shalom",
     "netivot shalom": "Congregation Netivot Shalom",
     "of the arts": "Temple of the Arts",
     "or chadash": "Or Chadash",
-    "or shalom": "Or Shalom",
+    "or shalom": "Or Shalom Jewish Community",
+    "or shalom community": "Or Shalom Jewish Community",
     "or shalom jewish community": "Or Shalom Jewish Community",
     "peninsula sinai congregation": "Peninsula Sinai Congregation",
     "peninsula temple beth el": "Peninsula Temple Beth El",
+    "peninsula temple shalom": "Peninsula Temple Sholom",
     "peninsula temple sholom": "Peninsula Temple Sholom",
+    "ptbe": "Peninsula Temple Beth El",
+    "rodef": "Congregation Rodef Sholom",
+    "rodef shalom": "Congregation Rodef Sholom",
     "rodef sholom": "Congregation Rodef Sholom",
     "sha'ar zahav": "Congregation Sha'ar Zahav",
     "sherith israel": "Congregation Sherith Israel",
     "shir hadash": "Congregation Shir Hadash",
+    "shir hadash san jose": "Congregation Shir Hadash",
     "shomrei torah": "Congregation Shomrei Torah",
     "sinai": "Temple Sinai",
+    "stephen s. wise temple": "Stephen Wise Temple",
     "stephen wise temple": "Stephen Wise Temple",
     "temple beth abraham": "Temple Beth Abraham",
     "temple beth am": "Temple Beth Am",
+    "temple beth el aptos": "Temple Beth El Aptos",
     "temple beth hillel": "Temple Beth Hillel",
     "temple beth sholom": "Temple Beth Sholom",
-    "temple emanu-el": "Temple Emanu-El",
+    "temple emanu-el": "Congregation Emanu-El",
     "temple emanu-el san jose": "Temple Emanu-El San Jose",
     "temple isaiah": "Temple Isaiah",
+    "temple isaiah los angeles": "Temple Isaiah Los Angeles",
     "temple israel": "Temple Israel",
+    "temple israel of hollywood": "Temple Israel of Hollywood",
     "temple of the arts": "Temple of the Arts",
     "temple sinai": "Temple Sinai",
+    "the kitchen": "The Kitchen",
     "tri-valley cultural jews": "Tri-Valley Cultural Jews",
+    "wilshire blvd temple": "Wilshire Boulevard Temple",
     "wilshire boulevard temple": "Wilshire Boulevard Temple"
   },
   "coords": {
-    "Beth El": [
-      37.8716,
-      -122.2727
-    ],
     "Beth Jacob Oakland": [
       37.8244,
       -122.2317
@@ -95,6 +121,14 @@
     "Chabad of the East Bay": [
       37.8716,
       -122.2727
+    ],
+    "Chochmat HaLev": [
+      37.8537,
+      -122.2635
+    ],
+    "Congregation Am Tikvah": [
+      37.7131,
+      -122.4745
     ],
     "Congregation B'nai Israel": [
       37.9101,
@@ -153,20 +187,24 @@
       -122.441
     ],
     "Congregation Emeth": [
-      37.4419,
-      -122.143
+      37.134,
+      -121.6582
     ],
     "Congregation Etz Chayim": [
       37.4419,
       -122.143
     ],
     "Congregation Kol Emeth": [
-      37.4419,
-      -122.143
+      37.3965,
+      -122.1328
     ],
     "Congregation Kol Shofar": [
       37.9249,
       -122.5339
+    ],
+    "Congregation Ner Shalom": [
+      38.3278,
+      -122.7064
     ],
     "Congregation Ner Tamid": [
       37.7237,
@@ -200,13 +238,21 @@
       37.3382,
       -121.8863
     ],
+    "IKAR": [
+      34.0522,
+      -118.2437
+    ],
     "Keddem Congregation": [
       37.455,
       -122.173
     ],
     "Kehilla Community Synagogue": [
-      37.843,
-      -122.2545
+      37.8202,
+      -122.2438
+    ],
+    "Kehillat Israel": [
+      34.0489,
+      -118.5345
     ],
     "Marin Jewish Community Center": [
       37.94,
@@ -216,17 +262,13 @@
       37.6624,
       -121.8747
     ],
-    "Or Shalom": [
-      37.747,
-      -122.453
-    ],
     "Or Shalom Jewish Community": [
       37.747,
       -122.453
     ],
     "Peninsula Sinai Congregation": [
-      37.3688,
-      -122.0363
+      37.5408,
+      -122.2722
     ],
     "Peninsula Temple Beth El": [
       37.5529,
@@ -248,29 +290,37 @@
       34.0522,
       -118.2437
     ],
+    "Temple Beth El Aptos": [
+      36.978,
+      -121.9008
+    ],
     "Temple Beth Hillel": [
-      37.8771,
-      -122.1797
+      37.9769,
+      -122.3146
     ],
     "Temple Beth Sholom": [
       37.3382,
       -121.8863
-    ],
-    "Temple Emanu-El": [
-      37.7862,
-      -122.441
     ],
     "Temple Emanu-El San Jose": [
       37.3382,
       -121.8863
     ],
     "Temple Isaiah": [
-      37.8791,
-      -122.5157
+      37.8888,
+      -122.1364
+    ],
+    "Temple Isaiah Los Angeles": [
+      34.0479,
+      -118.415
     ],
     "Temple Israel": [
-      37.6688,
-      -122.0808
+      37.7378,
+      -122.2421
+    ],
+    "Temple Israel of Hollywood": [
+      34.1013,
+      -118.3492
     ],
     "Temple Sinai": [
       37.8044,
@@ -279,6 +329,10 @@
     "Temple of the Arts": [
       34.0522,
       -118.2437
+    ],
+    "The Kitchen": [
+      37.7749,
+      -122.4194
     ],
     "Tri-Valley Cultural Jews": [
       37.6624,
@@ -290,16 +344,20 @@
     ]
   },
   "location": {
-    "Beth El": {
-      "city": "Berkeley",
-      "state": "CA"
-    },
     "Beth Jacob Oakland": {
       "city": "Oakland",
       "state": "CA"
     },
     "Chabad of the East Bay": {
       "city": "Berkeley",
+      "state": "CA"
+    },
+    "Chochmat HaLev": {
+      "city": "Berkeley",
+      "state": "CA"
+    },
+    "Congregation Am Tikvah": {
+      "city": "San Francisco",
       "state": "CA"
     },
     "Congregation B'nai Israel": {
@@ -359,7 +417,7 @@
       "state": "CA"
     },
     "Congregation Emeth": {
-      "city": "Palo Alto",
+      "city": "Morgan Hill",
       "state": "CA"
     },
     "Congregation Etz Chayim": {
@@ -372,6 +430,10 @@
     },
     "Congregation Kol Shofar": {
       "city": "Tiburon",
+      "state": "CA"
+    },
+    "Congregation Ner Shalom": {
+      "city": "Cotati",
       "state": "CA"
     },
     "Congregation Ner Tamid": {
@@ -406,12 +468,20 @@
       "city": "San Jose",
       "state": "CA"
     },
+    "IKAR": {
+      "city": "Los Angeles",
+      "state": "CA"
+    },
     "Keddem Congregation": {
       "city": "Palo Alto",
       "state": "CA"
     },
     "Kehilla Community Synagogue": {
-      "city": "San Francisco",
+      "city": "Piedmont",
+      "state": "CA"
+    },
+    "Kehillat Israel": {
+      "city": "Pacific Palisades",
       "state": "CA"
     },
     "Marin Jewish Community Center": {
@@ -420,10 +490,6 @@
     },
     "Or Chadash": {
       "city": "Pleasanton",
-      "state": "CA"
-    },
-    "Or Shalom": {
-      "city": "San Francisco",
       "state": "CA"
     },
     "Or Shalom Jewish Community": {
@@ -454,16 +520,16 @@
       "city": "Los Angeles",
       "state": "CA"
     },
+    "Temple Beth El Aptos": {
+      "city": "Aptos",
+      "state": "CA"
+    },
     "Temple Beth Hillel": {
       "city": "Richmond",
       "state": "CA"
     },
     "Temple Beth Sholom": {
       "city": "San Jose",
-      "state": "CA"
-    },
-    "Temple Emanu-El": {
-      "city": "San Francisco",
       "state": "CA"
     },
     "Temple Emanu-El San Jose": {
@@ -474,8 +540,16 @@
       "city": "Lafayette",
       "state": "CA"
     },
+    "Temple Isaiah Los Angeles": {
+      "city": "Los Angeles",
+      "state": "CA"
+    },
     "Temple Israel": {
       "city": "Alameda",
+      "state": "CA"
+    },
+    "Temple Israel of Hollywood": {
+      "city": "Los Angeles",
       "state": "CA"
     },
     "Temple Sinai": {
@@ -484,6 +558,10 @@
     },
     "Temple of the Arts": {
       "city": "Los Angeles",
+      "state": "CA"
+    },
+    "The Kitchen": {
+      "city": "San Francisco",
       "state": "CA"
     },
     "Tri-Valley Cultural Jews": {
