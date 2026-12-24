@@ -8,7 +8,7 @@ import { Fragment, useState, useMemo, useEffect } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
-import { useForecast } from '../../../hooks/useForecast'
+import { useForecast, useForecastPrograms } from '../../../hooks/useForecast'
 import { metricsFilter } from '../../../hooks/useMetrics'
 import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
 import { useWeekOptions } from '../../../hooks/useWeekOptions'
@@ -33,6 +33,7 @@ import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
 import {
   PRIOR_FIELDS,
+  SUMMER_TOTAL,
   countsLessThanEnrolled,
   forecastCsvHeaders,
   forecastCsvRows,
@@ -42,6 +43,8 @@ import {
 } from './forecastRows'
 import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
+import { ForecastPrograms } from './ForecastPrograms'
+import { csvBasisOf, programCsvRows, sectionsOf } from './forecastPrograms'
 import { ForecastSessionNotes, GoalCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
@@ -52,6 +55,7 @@ export default function ForecastPage() {
     selectedTeenType,
     selectedDuration,
     sessionTypesParam,
+    viewMode,
     sessions: metricsSessions,
   } = useMetricsSession()
   const [picked, setPicked] = useState<ForecastPoint>(null)
@@ -90,6 +94,15 @@ export default function ForecastPage() {
     duration: length,
     hold: !offered && optionsPending,
   })
+
+  // The weekend and Bay Area programs stand below all of summer, so no narrower pick shows them
+  const allSummer =
+    viewMode === 'all' && selectedSessionCmId === null && !selectedTeenType && !selectedDuration
+  const programs = useForecastPrograms(
+    currentYear,
+    point,
+    allSummer && (offered || !optionsPending)
+  )
 
   // Beside today's count only: a past week does not rise. A picked session lists every part, so all are counted
   const waiting = useWaitingForApproval(
@@ -195,9 +208,15 @@ export default function ForecastPage() {
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
   const grandGoalNote = showGrandTotal && countsLessThanEnrolled(grand_total)
+  const shown = allSummer ? (programs.data ?? null) : null
+  const withInfants = shown !== null && sectionsOf(shown).length > 0
+  const csvColumns = { withSection: showSectionHeadings || withInfants, showPrior, withInfants }
 
   return (
-    <Busy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy
+      busy={isPlaceholderData || (allSummer && programs.isPlaceholderData)}
+      what={String(currentYear)}
+    >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <div data-tour="reg-forecast-snapshot">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -220,13 +239,22 @@ export default function ForecastPage() {
             <div className="ml-auto flex items-center gap-3">
               <TableExportButtons
                 filename={csvFilename(currentYear, 'Enrollment Forecast')}
-                headers={forecastCsvHeaders(data.prior_basis, showSectionHeadings)}
-                rows={forecastCsvRows(sections, {
-                  year: currentYear,
-                  withSection: showSectionHeadings,
-                  grandTotal: showGrandTotal ? grand_total : null,
-                  showPrior,
-                })}
+                headers={forecastCsvHeaders(
+                  csvBasisOf(data.prior_basis, shown),
+                  csvColumns.withSection,
+                  withInfants
+                )}
+                rows={[
+                  ...forecastCsvRows(sections, {
+                    ...csvColumns,
+                    year: currentYear,
+                    grandTotal: showGrandTotal ? grand_total : null,
+                  }),
+                  ...(shown ? programCsvRows(shown, csvColumns) : []),
+                ]}
+                waitingFor={
+                  allSummer && programs.isLoading ? 'the weekend and Bay Area programs' : null
+                }
               />
               <div data-app-chrome>
                 <SnapshotDateSelector
@@ -285,11 +313,11 @@ export default function ForecastPage() {
             </Fragment>
           ))}
 
-          {/* Grand total (standalone row when 2+ sections visible) */}
+          {/* Summer total (standalone row when 2+ sections visible) */}
           {showGrandTotal && (
             <ForecastFrame>
               <tbody>
-                <SessionRow row={grand_total} name="Grand Total" kind="total" read={read} />
+                <SessionRow row={grand_total} name={SUMMER_TOTAL} kind="total" read={read} />
               </tbody>
             </ForecastFrame>
           )}
@@ -307,6 +335,19 @@ export default function ForecastPage() {
                   ),
                 },
               ]}
+            />
+          )}
+          {shown && <ForecastPrograms data={shown} summerBasis={data.prior_basis} />}
+          {allSummer && programs.isLoading && (
+            <LoadingBlock variant="pageMuted">
+              Loading weekend and Bay Area programs...
+            </LoadingBlock>
+          )}
+          {allSummer && programs.error && !shown && (
+            <LoadError
+              label="weekend and Bay Area"
+              error={programs.error}
+              onRetry={() => void programs.refetch()}
             />
           )}
         </div>

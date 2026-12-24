@@ -270,6 +270,9 @@ import type {
   RecentSignupsResponse,
   TodaySessionPart,
   TodayPriorPart,
+  ForecastProgramSection,
+  ForecastProgramsResponse,
+  ProgramForecast,
   TodayLengthComparison,
   TodayLengths,
   TodayTotal,
@@ -710,6 +713,11 @@ export type ApiAidZipGroup = ZipGroupOut
  * Analytics › Today (#3207 PR 8): Session fill and Recent sign-ups. Mirrors Python `api/schemas/today.py`.
  */
 export type ApiTodaySessions = TodaySessionsResponse
+
+/** Forecast's Weekend and Bay Area sections (#3696). Mirrors Python `api/schemas/forecast.py`. */
+export type ApiForecastPrograms = ForecastProgramsResponse
+export type ApiForecastProgramSection = ForecastProgramSection
+export type ApiProgramForecast = ProgramForecast
 
 /** Registration › Overview's Session Details: the sessions a split or a merge links. Mirrors `api/schemas/overview_pairs.py`. */
 export type ApiOverviewPairs = OverviewPairsResponse

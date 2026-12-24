@@ -15395,6 +15395,12 @@ export type ProgramNotOffered = {
    */
   name: string
   /**
+   * Program Type
+   *
+   * As on the rows, so the page names it as it names them
+   */
+  program_type: string
+  /**
    * Prior
    */
   prior: number
