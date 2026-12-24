@@ -442,3 +442,20 @@ func TestTwoHouseholds_AClearedCabinLeavesTheCard(t *testing.T) {
 		})
 	}
 }
+
+// The other direction: an Adult Reg adult who joins a family's card does not bring the cabin
+// typed on their own household to it. The family has none, and the value is queued.
+func TestTwoHouseholds_AnAdultsHouseholdCabinIsNotLentToAFamilysCard(t *testing.T) {
+	t.Parallel()
+	f := seedTwoHouseholds(t, atFC1)
+	own := addHousehold(t, f.app, 9506, 2026)
+	f.addChild(t, 5507, 9506, f.card, f.ar1)
+	f.typeCabin(t, own, histCabinB, lflBeforeFC1)
+
+	runLodgingSync(t, f.app, 2026, false)
+
+	assertLflPlacements(t, lflPlacements(t, f.app), map[lflParty]string{})
+	if kinds := openIssues(t, f.app); !slices.Equal(kinds, []string{issueNoSession}) {
+		t.Errorf("open queue rows = %v, want [%s]", kinds, issueNoSession)
+	}
+}

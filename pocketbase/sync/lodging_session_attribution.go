@@ -337,7 +337,9 @@ func buildSessionIndexes(
 		}
 	}
 	for _, l := range lends {
-		if !l.direct && hasFamily(l.typed) {
+		// An Adult Reg adult carries a cabin only between two adults-only households: a
+		// family's is not theirs, and theirs is not the family's.
+		if !l.direct && (hasFamily(l.typed) || hasFamily(l.window.Card)) {
 			continue
 		}
 		// The card has to be able to hold a cabin there: the mirror sweep judges its row by this.

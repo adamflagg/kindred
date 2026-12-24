@@ -99,7 +99,7 @@ func cabinReachOf(idx *sessionIndexes, typed map[int]typedCabin, household int) 
 		out.Cards[w.CMID] = []int{household}
 	}
 	for _, l := range idx.Lent[household] {
-		if holder := cabinHolder(idx, typed, l); holder != 0 && holder != household {
+		if holder := cabinHolder(idx, typed, &l); holder != 0 && holder != household {
 			if strings.TrimSpace(typed[holder].Raw) == strings.TrimSpace(typed[household].Raw) {
 				out.SameCabinElsewhere = true
 			}
@@ -116,7 +116,7 @@ func cabinReachOf(idx *sessionIndexes, typed map[int]typedCabin, household int) 
 
 // cabinHolder returns the household whose cabin a lent card takes at a weekend, or 0 when none
 // holds one.
-func cabinHolder(idx *sessionIndexes, typed map[int]typedCabin, lent lentWindow) int {
+func cabinHolder(idx *sessionIndexes, typed map[int]typedCabin, lent *lentWindow) int {
 	if _, ok := typed[lent.Card]; ok {
 		return lent.Card
 	}

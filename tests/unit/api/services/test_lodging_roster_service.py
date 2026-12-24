@@ -1775,6 +1775,25 @@ class TestAdultRegOnFamilyBoard:
         assert lone.placement_household_cm_id == 0
 
     @pytest.mark.asyncio
+    async def test_a_family_card_reads_the_row_of_its_household_relation(self) -> None:
+        # Bug 57: the ingest and the draft cleanup key a placement by the same
+        # household (`pocketbase/sync/lodging_two_households.go`). A row under
+        # the child's legacy `household_id` would leave the family unplaced.
+        child = _child()
+        child.expand["person"].household_id = 2000009
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={"hh_1": _household(), "hh_9": _household("hh_9", 2000009, "The Garcia Family")},
+            fetch_attendees_for_session=[child],
+            fetch_assignments=[_placement_row(household_cm_id=2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert [(p.household_cm_id, p.unit_code) for p in roster.parties] == [(2000001, "ridge-a")]
+
+    @pytest.mark.asyncio
     async def test_a_lone_card_carries_its_household_relation_row(self) -> None:
         # The household card it used to be was keyed by the RELATION's
         # household, so that is the row it keeps -- not the legacy column's.

@@ -51,6 +51,7 @@ import type {
 } from '../../../hooks/useSessionAttributionQueue'
 import { Card } from '../../../kit/CardSurface'
 import { Chip, ChipButton } from '../../../kit/Chip'
+import { formatCampDateTime } from '../../../kit/dates'
 
 export interface SessionAttributionRowProps {
   item: SessionAttributionQueueItem
@@ -167,7 +168,7 @@ export function SessionAttributionRow({
               ) : (
                 partyLabel
               )}{' '}
-              · seen {item.occurrences}× · last checked {item.lastSeen}
+              · seen {item.occurrences}× · last checked {formatCampDateTime(item.lastSeen)}
             </p>
           </div>
           <div className="text-right">
