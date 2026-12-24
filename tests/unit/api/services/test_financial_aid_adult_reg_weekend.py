@@ -37,6 +37,7 @@ from api.services.financial_aid_intake_service import FinancialAidIntakeService
 from api.services.financial_aid_intake_types import (
     STATUS_ACTIVE,
     STATUS_UNMATCHED,
+    STATUS_WITHDRAWN,
     AttendeeRow,
     RequestRecord,
     SessionRow,
@@ -344,6 +345,35 @@ async def test_an_adult_reg_guests_aid_is_on_their_request_and_nowhere_else(pers
     assert aid_on_request(lines, _reads(request)) == {(GRACE_HOUSEHOLD, person, FAMILY_CAMP_6): Decimal(500)}
     ledger = build_ledger(lines, {}, [placeable(request, BY_ID, ())], None)
     assert [ln.transaction_cm_id for ln in ledger.lines(request.id)] == [9001]
+
+
+@pytest.mark.asyncio
+async def test_a_partners_own_request_does_not_hold_the_other_guests_aid() -> None:
+    """Only Olivia filed. The aid is posted on Grace, so it is hers (#49, PER CAMPER), and the ledger places it on
+    nothing: it waits on no request, on the household's row, instead of showing nowhere."""
+    lines = await _lines(ADULT_REG_6)
+    olivias = _request(person=OLIVIA)
+    (found,) = aid_on_no_request_lines(lines, _reads(olivias))
+    assert found.group == (GRACE_HOUSEHOLD, FAMILY_CAMP_6)
+    assert aid_on_request(lines, _reads(olivias)) == {}
+    ledger = build_ledger(lines, {}, [placeable(olivias, BY_ID, ())], None)
+    assert ledger.lines(olivias.id) == ()
+    # Beside the household's own request, it is on that one.
+    both = _reads(olivias, replace(_request(person=0), id="reqhousehold001"))
+    assert aid_on_request(lines, both) == {(GRACE_HOUSEHOLD, 0, FAMILY_CAMP_6): Decimal(500)}
+
+
+@pytest.mark.asyncio
+async def test_a_guests_closed_request_does_not_take_aid_the_households_live_one_holds() -> None:
+    """The ledger places it on the live household request; Form intake shows on-request aid on live requests only."""
+    lines = await _lines(ADULT_REG_6)
+    withdrawn = replace(_request(), status=STATUS_WITHDRAWN)
+    household = replace(_request(person=0), id="reqhousehold001")
+    assert aid_on_request(lines, _reads(withdrawn, household)) == {(GRACE_HOUSEHOLD, 0, FAMILY_CAMP_6): Decimal(500)}
+    ledger = build_ledger(lines, {}, [placeable(r, BY_ID, ()) for r in (withdrawn, household)], None)
+    assert [ln.transaction_cm_id for ln in ledger.lines(household.id)] == [9001]
+    # With no other request there, her closed one still holds it (a request of any status takes its session).
+    assert aid_on_no_request_lines(lines, _reads(withdrawn)) == []
 
 
 @pytest.mark.asyncio
