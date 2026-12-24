@@ -8,7 +8,9 @@ const GROUP = { id: 'g1', name: 'Birdsong, Voss', color: '#ec4899' }
 const SESSION = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main' }
 const ALL_GENDER = { id: 's9', cm_id: 1009, name: 'All-Gender Cabin', session_type: 'ag' }
 
+/** What the board has loaded, and what is saved. */
 const read = vi.hoisted(() => ({ members: [] as unknown[] }))
+const getFullList = vi.hoisted(() => vi.fn())
 const create = vi.hoisted(() => vi.fn())
 const checkConflict = vi.hoisted(() => vi.fn())
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
@@ -21,7 +23,11 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
 }))
 vi.mock('../lib/pocketbase', () => ({
-  pb: { collection: () => ({ create }), authStore: { record: null } },
+  pb: {
+    filter: (text: string, values: object) => `${text} ${JSON.stringify(values)}`,
+    collection: () => ({ create, getFullList }),
+    authStore: { record: null },
+  },
 }))
 vi.mock('../kit/toast', () => ({ toast }))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
@@ -64,6 +70,7 @@ function add(joining: Camper) {
 beforeEach(() => {
   vi.clearAllMocks()
   create.mockResolvedValue({ id: 'new' })
+  getFullList.mockImplementation(() => Promise.resolve(read.members))
 })
 
 it('refuses a boy for a group of girls, and says why', async () => {
@@ -74,6 +81,27 @@ it('refuses a boy for a group of girls, and says why', async () => {
   expect(toast.error).toHaveBeenCalledWith(
     "Can't add Tariq Castellanos to Birdsong, Voss. Cross-gender: Cannot group M and F campers together"
   )
+})
+
+it('refuses a boy for a group of girls the board has not loaded yet', async () => {
+  read.members = []
+  getFullList.mockResolvedValue([member('F')])
+
+  expect(await add(camper('Tariq Castellanos', 'M'))).toBe(false)
+  expect(getFullList).toHaveBeenCalledWith(
+    expect.objectContaining({ filter: 'group = {:group} {"group":"g1"}' })
+  )
+  expect(create).not.toHaveBeenCalled()
+})
+
+it('adds nobody when who is in the group cannot be read', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  read.members = []
+  getFullList.mockRejectedValue(new Error('down'))
+
+  expect(await add(camper('Tariq Castellanos', 'M'))).toBe(false)
+  expect(create).not.toHaveBeenCalled()
+  expect(toast.error).toHaveBeenCalledWith('Failed to add camper to group')
 })
 
 it("refuses a camper from another session's cabins", async () => {

@@ -308,7 +308,19 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
       // A group whose name was cleared has '' here
       const targetGroup = groups.find((g) => g.id === groupId)
       const groupName = (targetGroup?.name ?? '') || 'this group'
-      const members = membersByGroup[groupId] ?? []
+      // Who is in the group is read as saved, not as loaded here: the board's copy is empty until its read lands,
+      // and after a failed one, and it is a step behind right after an add.
+      let members: ExpandedMember[]
+      try {
+        members = await pb.collection('locked_group_members').getFullList<ExpandedMember>({
+          filter: pb.filter('group = {:group}', { group: groupId }),
+          expand: 'attendee,attendee.person,attendee.session',
+        })
+      } catch (error) {
+        console.error('Failed to read friend group members:', error)
+        toast.error('Failed to add camper to group')
+        return false
+      }
       const [problem] = groupProblems([...members.map(memberAsMate), camperAsMate(camper)])
       if (problem) {
         toast.error(`Can't add ${resolveCamperName(camper)} to ${groupName}. ${problem}`)
@@ -366,7 +378,6 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
       sessionPbId,
       currentYear,
       groups,
-      membersByGroup,
       conflictConfirm,
     ]
   )
