@@ -1227,7 +1227,7 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     it('names every compared year that ran none of it', () => {
       showLength({
         prior_years: [
-          ...comparedData.prior_years,
+          ...comparedData.prior_years.filter((py) => py.year !== 2024),
           { year: 2024, daily: [], weekly: [], length_not_run: true },
         ],
       })

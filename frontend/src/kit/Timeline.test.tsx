@@ -64,6 +64,65 @@ describe('Timeline', () => {
     )
   })
 
+  it('draws an end action on the row’s own line, in the badge column', () => {
+    render(
+      <TimelineGrid
+        variant="compact"
+        rows={[
+          row({ key: 'a', isCurrentYear: false, showNow: false, endAction: <button>Open</button> }),
+          row({ key: 'b', cabin: 'Birch', showNow: false }),
+        ]}
+      />
+    )
+    const [cabin] = screen.getAllByTestId('journey-cabin-cell')
+    const cell = screen.getByRole('button', { name: 'Open' }).parentElement!
+    expect(cell).toHaveAttribute('data-col', 'badge')
+    expect(cabin!.nextElementSibling).toBe(cell)
+    expect(cell).toHaveClass('opacity-75')
+    // One line: the cabin keeps its own column, and the action never drops to a second row.
+    expect(cabin).not.toHaveClass('col-span-2')
+    expect(cell).not.toHaveClass('col-start-4')
+    expect(screen.getByTestId('journey-rows').querySelectorAll('[data-col="badge"]')).toHaveLength(
+      2
+    )
+  })
+
+  it('says what is so where there is no cabin, quietly and with no house icon', () => {
+    render(
+      <TimelineGrid
+        variant="compact"
+        rows={[
+          row({ key: 'a', cabin: undefined, noCabin: 'No cabin on file', isCurrentYear: false }),
+          row({ key: 'b' }),
+        ]}
+      />
+    )
+    const [without, withCabin] = screen.getAllByTestId('journey-cabin-cell')
+    expect(without).toHaveTextContent(/^No cabin on file$/)
+    expect(without!.querySelector('svg')).toBeNull()
+    expectSuperset(
+      screen.getByText('No cabin on file'),
+      'text-muted-foreground italic text-xs min-w-0'
+    )
+    expect(withCabin!.querySelector('svg.lucide-house')).not.toBeNull()
+  })
+
+  it('wraps a cabin name when asked, since a lodging name ends in the room', () => {
+    render(
+      <TimelineGrid
+        variant="compact"
+        rows={[
+          row({ key: 'a', cabin: 'Fernwood Lodge - West Wing Room 12B', wrapCabin: true }),
+          row({ key: 'b', cabin: 'Birch' }),
+        ]}
+      />
+    )
+    const wrapped = screen.getByText('Fernwood Lodge - West Wing Room 12B')
+    expect(wrapped).toHaveClass('min-w-0', 'break-words')
+    expect(wrapped).not.toHaveClass('truncate')
+    expect(screen.getByText('Birch')).toHaveClass('truncate')
+  })
+
   it('full: one grid with the full template', () => {
     render(<TimelineGrid rows={[row()]} />)
     expectSuperset(
@@ -92,7 +151,7 @@ describe('Timeline', () => {
     expect(screen.getByText('Spring Weekend')).toBeTruthy()
   })
 
-  it('rail gradient matches the household line token for token', () => {
+  it('rail gradient is the line it was captured with, token for token', () => {
     const { container } = render(
       <TimelineRail line="gradient">
         <span>x</span>
@@ -130,23 +189,18 @@ describe('Timeline', () => {
       { tone: 'current', dimmed: false },
       'relative z-10 h-3 w-3 rounded-full  bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2',
     ],
-    [
-      'household row',
-      { tone: 'pastFull', className: 'flex-shrink-0' },
-      'relative z-10 h-3 w-3 flex-shrink-0 rounded-full bg-forest-400 dark:bg-forest-600',
-    ],
   ])('dot: %s keeps its origin class string verbatim', (_name, props, exact) => {
     const { container } = render(<TimelineDot {...props} />)
     expect(container.firstElementChild!.getAttribute('class')).toBe(exact)
   })
 
-  it('dot: no data-col unless asked, extra class passes through', () => {
-    const { container } = render(<TimelineDot tone="current" className="flex-shrink-0" />)
+  it('dot: no data-col unless asked', () => {
+    const { container } = render(<TimelineDot tone="current" />)
     const el = container.firstElementChild!
     expect(el.hasAttribute('data-col')).toBe(false)
     expectClasses(
       el,
-      'relative z-10 h-3 w-3 rounded-full flex-shrink-0 bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2'
+      'relative z-10 h-3 w-3 rounded-full bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2'
     )
   })
 

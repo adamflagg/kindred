@@ -122,6 +122,20 @@ const landerTone: LanderTone = {
 // className is a required prop but a specimen passes no class strings (registry.guard), so it is spread.
 const noExtras = { className: '' }
 
+const seasonRow = (year: number, session: string): TimelineRow => ({
+  key: String(year),
+  year,
+  showYear: true,
+  isCurrentYear: false,
+  session,
+  subtitle: undefined,
+  cabin: undefined,
+  cabinRecorded: undefined,
+  status: undefined,
+  showNow: false,
+  endAction: <button type="button">See members</button>,
+})
+
 export const entries: KitEntry[] = [
   {
     id: 'avatar.user',
@@ -216,15 +230,31 @@ export const entries: KitEntry[] = [
     specimen: () => <TimelineGrid variant="compact" rows={journeyRows} />,
   },
   {
+    id: 'timeline.grid-end-action',
+    family: 'timeline',
+    export: 'TimelineGrid',
+    variant: 'compact',
+    status: 'final',
+    origin: ['frontend/src/components/weekend/HouseholdHistorySection.tsx'],
+    nearest: ['timeline.grid-compact'],
+    note: 'one line a season: a control at the end of the line, words where there is no cabin',
+    specimen: () => (
+      <TimelineGrid
+        variant="compact"
+        rows={[
+          { ...seasonRow(2026, 'FC1'), cabin: 'Cedar Lodge', isCurrentYear: true },
+          { ...seasonRow(2025, 'FC2'), noCabin: 'No cabin on file' },
+        ]}
+      />
+    ),
+  },
+  {
     id: 'timeline.rail-gradient',
     family: 'timeline',
     export: 'TimelineRail',
     variant: 'gradient',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
-      'frontend/src/components/camper/JourneyRows.tsx',
-    ],
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
     nearest: ['timeline.rail-flat'],
     note: "identical line to grid-full's",
     specimen: () => (
@@ -253,12 +283,9 @@ export const entries: KitEntry[] = [
     family: 'timeline',
     export: 'TimelineDot',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/camper/JourneyRows.tsx',
-      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
-    ],
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
     nearest: [],
-    note: 'four tones; household adds flex-shrink-0',
+    note: 'four tones',
     specimen: () => <TimelineDot tone="current" />,
   },
   {

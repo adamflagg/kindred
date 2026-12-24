@@ -148,7 +148,7 @@ async def run_solver(
         "session_cm_id": request.session_cm_id,
         "status": "pending",
         "created_at": datetime.now(UTC),
-        "config": request.dict(),
+        "config": request.model_dump(),
     }
 
     # Start solver in background

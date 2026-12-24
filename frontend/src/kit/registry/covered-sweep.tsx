@@ -572,7 +572,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   lodgeGhostTall: { origin: [c('BunkRequestsUpload.tsx')], note: 'btn-ghost at py-2.5' },
   lodgeGhostPy2: { origin: [c('ScenarioManagementModal.tsx')], note: 'btn-ghost at py-2' },
   lodgeGhostPy2Sm: {
-    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
+    origin: [c('CamperDetailsPanel.tsx'), 'frontend/src/kit/PanelHead.tsx'],
     note: 'btn-ghost at py-2 text-sm',
   },
   lodgeGhostPad: {
@@ -1032,7 +1032,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'bordered extra-small plain outline: unplaced badge',
   },
   forestLinkXsHouseholdJourney: {
-    origin: [c('weekend/HouseholdJourneyCard.tsx')],
+    origin: [c('weekend/HouseholdHistorySection.tsx')],
     note: 'forest extra-small link: household journey',
   },
   mutedOutlineXsLodgingUnit: {
@@ -1144,7 +1144,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'icon face drawn in Summer (CamperDetailsPanel)',
   },
   onDarkIconMd: {
-    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
+    origin: [c('CamperDetailsPanel.tsx'), 'frontend/src/kit/PanelHead.tsx'],
     note: 'icon face drawn in Summer (CamperDetailsPanel)',
   },
   forestOutlineXs: {
@@ -1786,6 +1786,7 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       c('camper/ParsedRequestsPanel.tsx'),
       POST_VALIDATION,
       c('debug/PromptEditorTab.tsx'),
+      c('session/SessionUploadChangesModal.tsx'),
     ],
     note: 'en-US "Jul 4, 2026, 4:05 PM"',
   },

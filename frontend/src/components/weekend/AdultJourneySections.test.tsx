@@ -1,9 +1,9 @@
 /**
- * PersonJourneyCard — the Women's/Men's Weekend sidebar's camper journey.
+ * AdultJourneySection: an Adult Reg adult's own journey in Family Camp's panel.
  *
  * kindred#2812 (owner rulings 2026-09-24): every journey surface shows the
  * current year's enrolled sessions, with or without a cabin yet, and this
- * sidebar shows the SAME current-year rows the camper record does — the same
+ * panel shows the SAME current-year rows the camper record does — the same
  * build (`useCamperHistory` over `useCamperEnrollment`), not a copy of it.
  * The live attendee read and the server feed are mocked at their own hooks;
  * everything between them and the rendered rows is real.
@@ -15,7 +15,7 @@ import { createWrapper } from '../../test/testUtils'
 import type { CabinLabel } from '../../hooks/camper/teenCabinLabel'
 import type { HistoricalRecord } from '../../hooks/camper/types'
 import type { Camper } from '../../types/app-types'
-import { PersonJourneyCard } from './PersonJourneyCard'
+import { AdultJourneySection } from './AdultJourneySections'
 
 const YEAR = 2026
 const PERSON = 3000001
@@ -114,7 +114,25 @@ beforeEach(() => {
   }
 })
 
-describe('PersonJourneyCard', () => {
+describe('AdultJourneySection', () => {
+  it('is headed Camp Journey for one adult, and by name on a card for two', async () => {
+    enrollment.value = [WW_2026]
+    const { unmount } = render(<AdultJourneySection personCmId={PERSON} year={YEAR} />, {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(yearCells()).toEqual(['2026']))
+    expect(screen.getByRole('button', { name: /^Camp Journey/ })).toHaveTextContent('Camp Journey1')
+    unmount()
+
+    render(<AdultJourneySection personCmId={PERSON} year={YEAR} name="Emma Johnson" />, {
+      wrapper: createWrapper(),
+    })
+    await waitFor(() => expect(yearCells()).toEqual(['2026']))
+    expect(screen.getByRole('button', { name: /^Emma Johnson/ })).toHaveTextContent(
+      "Emma Johnson's journey1"
+    )
+  })
+
   // Owner ruling 2026-09-24 (on #2814): a family weekend the guest is
   // enrolled on themself shows the household's cabin, as a parent row does.
   it("shows the household's cabin on a family weekend the guest is enrolled on this year", async () => {
@@ -135,7 +153,7 @@ describe('PersonJourneyCard', () => {
       ]),
     }
 
-    render(<PersonJourneyCard personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
+    render(<AdultJourneySection personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
 
     await waitFor(() => expect(cabinCells()).toEqual(['', 'Meadow House 1']))
   })
@@ -153,7 +171,9 @@ describe('PersonJourneyCard', () => {
       ]),
     }
 
-    render(<PersonJourneyCard personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
+    render(<AdultJourneySection personCmId={PERSON} year={YEAR} name="Emma Johnson" />, {
+      wrapper: createWrapper(),
+    })
 
     await waitFor(() => expect(yearCells()).toEqual(['2026', '2025']))
     expect(enrollmentCalls).toContainEqual([PERSON, YEAR])
@@ -167,7 +187,7 @@ describe('PersonJourneyCard', () => {
     enrollment.value = [WW_2026]
     feed.value = { ...feed.value, counts: { summers: 0, familyWeekends: 0, adultWeekends: 1 } }
 
-    render(<PersonJourneyCard personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
+    render(<AdultJourneySection personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
 
     await waitFor(() => expect(yearCells()).toEqual(['2026']))
     expect(cabinCells()).toEqual([''])
@@ -200,11 +220,12 @@ describe('PersonJourneyCard', () => {
       ]),
     }
 
-    render(<PersonJourneyCard personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
+    render(<AdultJourneySection personCmId={PERSON} year={YEAR} />, { wrapper: createWrapper() })
 
     await waitFor(() => expect(cabinCells()).toEqual(['Cedar Lodge', 'River F', 'Meadow House 1']))
     expect(yearCells()).toEqual(['2026', '', ''])
-    expect(screen.getByText('2 family weekends · 1 adult weekend')).toBeInTheDocument()
     expect(screen.getAllByText(/^Family Camp/)).toHaveLength(feed.value.counts.familyWeekends)
+    // On their own the panel's strip has the count, so it is not said twice.
+    expect(screen.queryByText('2 family weekends · 1 adult weekend')).toBeNull()
   })
 })

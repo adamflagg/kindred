@@ -501,7 +501,14 @@ describe('CancellationVelocityPage week-over-week table', () => {
   it('stops last year at the same day in the week still running, as the card above does', () => {
     const weeks = [
       wk({ week_number: 1, week_label: 'Wk 1', enrolled: 30, delta: 30 }),
-      wk({ week_number: 2, week_label: 'Wk 2', enrolled: 42, delta: 12, is_partial: true }),
+      wk({
+        week_start: '2026-01-12',
+        week_number: 2,
+        week_label: 'Wk 2',
+        enrolled: 42,
+        delta: 12,
+        is_partial: true,
+      }),
     ]
     serveComparison({
       ...comparedData,
