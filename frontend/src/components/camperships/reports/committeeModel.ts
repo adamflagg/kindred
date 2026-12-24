@@ -28,7 +28,7 @@ import {
   type ReportRow,
   type ReportValue,
 } from '../../../kit/report'
-import { askWithNow, bandedPct, noteCell, poolCell, seasonCell } from './committeeCells'
+import { askWithNow, bandedPct, moneyWithShare, poolCell, seasonCell } from './committeeCells'
 import type { NoteOf } from './statisticsModel'
 
 export { seasonWords } from './committeeCells'
@@ -335,33 +335,59 @@ export function applicationsUnder(committee: ApiAidCommitteeReport): string | nu
 
 // --- the budget table (RPT-7, RPT-24) -----------------------------------------------------------
 
+/** Rounds 1, 2 and 3 in the read's order: `rounds` and `rounds_pct` hold one figure for each. */
+const ROUNDS = [1, 2, 3] as const
+const ROUND_TITLES = [
+  'Posted in Round 1, net of cancellations, and its share of All rounds',
+  'Posted in Round 2 (appeals), net of cancellations, and its share of All rounds',
+  'Posted in Round 3 (appeals), net of cancellations, and its share of All rounds',
+] as const
+
 export function budgetColumns(noteOf: NoteOf): ReportColumn[] {
   return [
     { key: 'season', header: 'Season', width: 128 },
-    { key: 'pool', header: 'Pool', align: 'left', width: 150 },
+    { key: 'pool', header: 'Pool', align: 'left', width: 158 },
     {
       key: 'budget',
       header: 'Budget',
       note: noteOf('finance_budget'),
       divider: 'before',
-      width: 112,
+      width: 104,
     },
-    { key: 'awarded', header: 'Awarded', note: noteOf('committee_awarded'), width: 112 },
-    { key: 'overUnder', header: 'Over / under', width: 134 },
+    ...ROUNDS.flatMap((round, index): ReportColumn[] => [
+      {
+        key: `round${String(round)}`,
+        header: `Round ${String(round)}`,
+        group: 'Awarded',
+        title: ROUND_TITLES[index],
+        width: 140,
+        ...(index === 0 ? { groupNote: noteOf('committee_awarded'), divider: 'before' } : {}),
+      },
+      // the screen draws the % inside the round's own cell; Copy and the CSV get it as a column
+      {
+        key: `round${String(round)}Pct`,
+        header: `Round ${String(round)} %`,
+        group: 'Awarded',
+        exportOnly: true,
+      },
+    ]),
+    { key: 'awarded', header: 'All rounds', group: 'Awarded', strong: true, width: 108 },
+    { key: 'overUnder', header: 'Over / under', divider: 'before', width: 134 },
     { key: 'pct', header: '% of budget', width: 96 },
-    { key: 'share', header: 'Pool share', divider: 'before', csvOnly: true },
+    { key: 'share', header: 'Pool share', csvOnly: true },
     { key: 'split', header: 'Rules split (a reference)', csvOnly: true },
-    {
-      key: 'note',
-      header: 'Note',
-      align: 'left',
-      divider: 'before',
-      title: "Finance's note on the budget, typed with the season",
-    },
   ]
 }
 
 type BudgetRow = ApiAidCommitteeReport['budget'][number]
+
+/** A round's dollars, its share beside them; blank, never $0, where not recorded. */
+function roundValue(row: BudgetRow, index: number): ReportValue {
+  if (row.rounds === null) {
+    return { ...moneyValue(null), title: `${String(row.year)}'s rounds were not recorded` }
+  }
+  return moneyWithShare(row.rounds[index] ?? null, row.rounds_pct?.[index] ?? null)
+}
 
 export function budgetRows(committee: ApiAidCommitteeReport, pools: PoolsView): ReportRow[] {
   const line = (row: BudgetRow, total: boolean, indent: boolean, key: string): ReportRow => ({
@@ -371,29 +397,32 @@ export function budgetRows(committee: ApiAidCommitteeReport, pools: PoolsView): 
       season(committee, row.year, row.basis),
       poolCell(row.pool_label, row.kind, indent),
       moneyValue(row.budget),
+      ...ROUNDS.flatMap((_, index) => [roundValue(row, index), pctValue(row.rounds_pct?.[index])]),
       moneyValue(row.awarded),
       overUnderValue(row.variance, row.side),
       pctValue(row.pct_of_budget),
       pctValue(row.pool_share),
       pctValue(row.rules_split_pct),
-      noteCell(row.note),
     ],
   })
   const out: ReportRow[] = []
-  const years = [...new Set(committee.budget.map((r) => r.year))]
-  for (const year of years) {
-    const rows = committee.budget.filter((r) => r.year === year)
+  // A season can carry both finance's typed figures (r) and Kindred's own (P): each is drawn on its own, as the
+  // phases table does, so a typed row never hides the rounds.
+  const seasons = new Map<string, BudgetRow[]>()
+  for (const row of committee.budget) {
+    const key = `budget-${String(row.year)}${row.basis === 'r' ? '-r' : ''}`
+    seasons.set(key, [...(seasons.get(key) ?? []), row])
+  }
+  for (const [key, rows] of seasons) {
     const headline = rows.find((r) => r.kind === 'headline')
     const split = rows.filter((r) => r.kind === 'pool' || r.kind === 'no_pool')
     // This season always shows its pools; past seasons only under By pool.
-    const showPools = split.length > 0 && (pools === 'pool' || year === committee.year)
+    const showPools = split.length > 0 && (pools === 'pool' || rows[0]?.year === committee.year)
     if (showPools) {
-      split.forEach((row, index) =>
-        out.push(line(row, false, true, `budget-${String(year)}-${String(index)}`))
-      )
-      if (headline) out.push(line(headline, true, false, `budget-${String(year)}-all`))
+      split.forEach((row, index) => out.push(line(row, false, true, `${key}-${String(index)}`)))
+      if (headline) out.push(line(headline, true, false, `${key}-all`))
     } else if (headline) {
-      out.push(line(headline, false, false, `budget-${String(year)}-all`))
+      out.push(line(headline, false, false, `${key}-all`))
     }
   }
   return out

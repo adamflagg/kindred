@@ -61,6 +61,7 @@ import { setBoardMorphHint } from './boardMorph'
 import { BoardMorphBoundary } from './BoardMorphBoundary'
 import { indexUnitsByCode } from './unitLevel'
 import { createBoardCollisionDetection } from './boardCollision'
+import { cabinOnBoard } from './cabinMates'
 import {
   mergeDragUnit,
   resolveDrop,
@@ -222,12 +223,10 @@ export function LodgingBoard({
   // weekend+scenario, and the board re-renders rather than remounting on a
   // switch — so an in-flight override from weekend A would paint weekend B's
   // identical unit as merged, forever (B's payload never agrees, so the
-  // prune never fires). Same render-time reset pattern as `lastSessionCmId`
-  // below.
-  const [lastOverrideContext, setLastOverrideContext] = useState(
-    `${String(sessionCmId)}:${scenario}`
-  )
-  const overrideContext = `${String(sessionCmId)}:${scenario}`
+  // prune never fires). Same render-time reset pattern as `lastWeekend` below,
+  // the year included for the same reason.
+  const overrideContext = `${String(year)}:${String(sessionCmId)}:${scenario}`
+  const [lastOverrideContext, setLastOverrideContext] = useState(overrideContext)
   if (overrideContext !== lastOverrideContext) {
     setLastOverrideContext(overrideContext)
     if (drawOverrides.size > 0) setDrawOverrides(new Map())
@@ -326,7 +325,7 @@ export function LodgingBoard({
 
   /*
    * kindred#2759 follow-up, ADULT WEEKENDS ONLY. A write-in linked to a
-   * Jotform filing opens its own bare-bones panel. Held as the row's address
+   * Jotform filing opens its own panel. Held as the row's address
    * (unit + occupant name) rather than a snapshot, so a roster refetch
    * updates it and a write-in that leaves the board closes it. One side panel
    * at a time: opening either closes the other.
@@ -343,7 +342,11 @@ export function LodgingBoard({
           entry.occupant.name === writeInPanel.name &&
           entry.bunkingRequest !== undefined
         ) {
-          return { name: entry.occupant.name, request: entry.bunkingRequest }
+          return {
+            name: entry.occupant.name,
+            cabin: cabinOnBoard([entry.source.unitCode], entry.source.unitName, units),
+            request: entry.bunkingRequest,
+          }
         }
       }
     }
@@ -460,10 +463,17 @@ export function LodgingBoard({
   // add a paint the way an Effect would — React discards this render's
   // output and re-renders synchronously with the corrected state before
   // anything commits, so nobody ever sees the stale mid-render frame.
-  const [lastSessionCmId, setLastSessionCmId] = useState(sessionCmId)
-  if (sessionCmId !== lastSessionCmId) {
-    setLastSessionCmId(sessionCmId)
+  //
+  // THE YEAR AND THE ID: CampMinder reuses a weekend's id across seasons.
+  const weekend = `${String(year)}:${String(sessionCmId)}`
+  const [lastWeekend, setLastWeekend] = useState(weekend)
+  if (weekend !== lastWeekend) {
+    setLastWeekend(weekend)
     closePanel()
+    // The write-in panel too: the same name can be linked in the same cabin
+    // on both weekends, so its own lookup would keep it open.
+    setWriteInPanel(null)
+    setWriteInClosing(false)
   }
 
   const { move } = useLodgingPlacement({ year, sessionCmId, scenario })
@@ -823,7 +833,7 @@ export function LodgingBoard({
           <div className="flex flex-col gap-5 p-3">
             {board.areas.length === 0 ? (
               <StateLine tone="mutedSm">
-                No lodging units in the registry yet. Add them in Manage → Family Camp Lodging.
+                No lodging units in the registry yet. Add them in Weekend → Setup.
               </StateLine>
             ) : (
               board.areas.map((area) => {
@@ -882,6 +892,7 @@ export function LodgingBoard({
                             key={slot.unit.unit_id}
                             slot={slot}
                             sessionType={sessionType}
+                            maleOnly={maleOnly}
                             // The registry, so the card's per-party sharing
                             // chip expands a container code to its rooms —
                             // the same `overlappingPartyKeys` the slot flag
@@ -1016,7 +1027,7 @@ export function LodgingBoard({
         <FloatingUnplacedBadge
           parties={board.unplaced}
           onOpenParty={openParty}
-          isPanelOpen={panelParty !== null}
+          isPanelOpen={panelParty !== null || panelWriteIn !== null}
           canPlace={canPlace}
           sessionType={sessionType}
           maleOnly={maleOnly}
@@ -1043,6 +1054,7 @@ export function LodgingBoard({
         {panelWriteIn !== null && (
           <WriteInDetailsPanel
             name={panelWriteIn.name}
+            cabin={panelWriteIn.cabin}
             request={panelWriteIn.request}
             requestClose={writeInClosing}
             onClose={() => {

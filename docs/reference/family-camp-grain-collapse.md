@@ -281,10 +281,12 @@ every site above. Both `#2255` and `#2275` name it.
    either** — it closed 2026-08-13 by adding the dedup-and-join directly to
    `processRegistrations`, since its six columns are plain free text with no gate/narrative
    split to unpick. Step 0 shipped with it: `customValueEntry` now carries `personPBID`.
-4. **Add `session_cm_id`** to `family_camp_registrations`. **The grain triple must move in
-   one PR:** the write key in `upsertRegistrations`, the orphan key `ProcessedRegKeys`
-   (`family_camp_derived.go:45`), and `idx_fc_reg_unique` (migration `1500000035:288`).
-   Then switch `fetch_family_camp_registrations(year)` → `(year, session_cm_id)`.
+4. ~~**Add `session_cm_id`** to `family_camp_registrations`.~~ **Ruled out 2026-12-23
+   (kindred#2561): the three tables keep one row per household per year.** CampMinder asks
+   every one of these questions once a year. The two facts that differ by weekend live
+   elsewhere: who is enrolled in `attendees`, and each weekend's cabin in
+   `lodging_assignments`. For a family at two or more weekends, the sync works out which
+   cabin was for which from `lodging_value_history`, from the 2026 season on (kindred#2784).
 5. **Point the weekend medical panel** at the per-answer table and wire
    `original_bunk_requests` into the roster — the two things staff asked for directly.
 
@@ -320,6 +322,8 @@ which of the two it is before anything is written.
   - **71** rows belong to households that registered but had nobody actively enrolled — the
     enrollment-status defect, which also affects `family_camp_registrations` (51) and
     `family_camp_adults` (46). That is **kindred#2305**.
+    Nothing ever read the `enrollment_status` column it added, and kindred#2561 dropped it: ask
+    `attendees` instead.
   Owner ruling 2026-08-13 on the first: **filter at read, do not narrow the write.** It matches
   kindred#2159's precedent — a read-side filter is scoped to the view's own year and leaves the
   record intact — and it is reversible, where narrowing plus an unguarded sweep is not.

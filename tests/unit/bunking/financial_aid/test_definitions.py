@@ -313,6 +313,14 @@ def test_today_notes_cite_the_main_specs_today_section_and_its_rulings() -> None
         assert BY_KEY[key].rulings == rulings, key
 
 
+def test_the_to_dos_note_says_when_a_round_1_request_starts_to_wait() -> None:
+    """Owner ruling 2026-12-23: the later of the aid deadline and the day the request came in."""
+    assert (
+        "A Round 1 request starts to wait at the aid deadline, or the day it came in if that is later."
+        in BY_KEY["today_todos"].text
+    )
+
+
 def test_developments_today_note_explains_campers_helped_not_awards() -> None:
     """CSTATE-CSS-X2 (owner 12-08, A): the headline and the funder keys count campers helped, as mock today-v2's note
     says, so the note explains campers helped rather than awards."""

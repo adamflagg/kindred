@@ -8,13 +8,24 @@ Uses token_sort_ratio which:
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from importlib.resources import files
 from typing import TypedDict
 
 from rapidfuzz import fuzz, process
 
 from api.constants.geo import GeoCategory
+from bunking.geo_normalizer.names import (
+    SCHOOL_LEVEL_ABBREVIATIONS,
+    congregation_words,
+    is_other_level,
+    is_same_congregation,
+    is_same_name,
+    is_same_school,
+    is_same_word,
+    school_key,
+    split_words,
+)
 
 
 class NormalizedResult(TypedDict):
@@ -30,12 +41,9 @@ DEFAULT_THRESHOLD = 90
 # Threshold for city typo correction (slightly lower to catch typos)
 CITY_FUZZY_THRESHOLD = 85
 
-# Threshold for school fuzzy match (with token overlap filter, 85 prevents
-# false positives while still catching abbreviations like "Elem" vs "Elementary")
+# Threshold for school fuzzy match. The score only shortlists: is_same_school
+# decides, because shared words alone score "Bacich Elementary" 88 on "Beach Elementary".
 SCHOOL_FUZZY_THRESHOLD = 85
-
-# Threshold for congregation fuzzy match
-CONGREGATION_FUZZY_THRESHOLD = 80
 
 
 def _extract_items(values: list[str] | list[dict[str, str]]) -> list[tuple[str, str]]:
@@ -56,10 +64,13 @@ _CITY_LOCATION: dict[str, dict[str, str]] | None = None
 # Module-level caches for school lookup + coords (loaded once on first use)
 _SCHOOL_LOOKUP: dict[str, str] | None = None
 _SCHOOL_COORDS: dict[str, list[float]] | None = None
+_SCHOOL_KEYS: dict[str, list[str]] | None = None
+_SCHOOL_WORDS: frozenset[str] | None = None
 
 # Module-level caches for congregation lookup + coords (loaded once on first use)
 _CONGREGATION_LOOKUP: dict[str, str] | None = None
 _CONGREGATION_COORDS: dict[str, list[float]] | None = None
+_CONGREGATION_ENTRIES: list[tuple[str, str, set[str], list[str], bool]] | None = None
 
 
 def _load_city_lookup_multi() -> dict[str, list[str]]:
@@ -115,6 +126,27 @@ def _load_school_lookup() -> tuple[dict[str, str], dict[str, list[float]]]:
     _SCHOOL_LOOKUP = lookup
     _SCHOOL_COORDS = coords
     return lookup, coords
+
+
+def _load_school_keys() -> dict[str, list[str]]:
+    """The school list by school_key: key -> canonical names, more than one when only punctuation differs."""
+    global _SCHOOL_KEYS
+    if _SCHOOL_KEYS is None:
+        lookup, _ = _load_school_lookup()
+        keys: dict[str, list[str]] = {}
+        for canonical in lookup.values():
+            keys.setdefault(school_key(canonical), []).append(canonical)
+        _SCHOOL_KEYS = keys
+    return _SCHOOL_KEYS
+
+
+def _load_school_words() -> frozenset[str]:
+    """Every full word used on the school list: such a word is spelled right, so it is not a typo of another."""
+    global _SCHOOL_WORDS
+    if _SCHOOL_WORDS is None:
+        lookup, _ = _load_school_lookup()
+        _SCHOOL_WORDS = frozenset(word for name in lookup for word in split_words(name)) - SCHOOL_LEVEL_ABBREVIATIONS
+    return _SCHOOL_WORDS
 
 
 def _load_congregation_lookup() -> tuple[dict[str, str], dict[str, list[float]]]:
@@ -290,25 +322,16 @@ def strip_school_grade_annotation(school: str) -> str:
     return school
 
 
-def _school_match_has_token_overlap(query: str, candidate: str) -> bool:
-    """Check that a fuzzy match shares at least one exact token.
-
-    Prevents false positives like "Highland" matching "Leland High"
-    where token_sort_ratio gives a high score but the names share
-    no actual words.
-    """
-    query_tokens = set(query.lower().split())
-    candidate_tokens = set(candidate.lower().split())
-    return bool(query_tokens & candidate_tokens)
+def _is_same_school(a: str, b: str) -> bool:
+    return is_same_school(a, b, _load_school_words())
 
 
 def normalize_school_value(school: str) -> str:
     """Normalize a single school value using canonical lookup.
 
-    Uses a static list of California schools (from NCES data) to resolve
-    names to canonical spelling. Falls back to the original value for
-    unknown schools. Uses token_sort_ratio with threshold 85 to accommodate
-    common variations like "Elem" vs "Elementary".
+    Uses a static list of California schools (from NCES data) to resolve names
+    to canonical spelling. A school that is not on the list keeps its own name,
+    unless every word of it reads as a small typo of a listed one.
 
     Grade annotations like "(2nd)" are stripped before matching to prevent
     false positives (e.g., "Highland (2nd)" matching "Leland High").
@@ -325,61 +348,146 @@ def normalize_school_value(school: str) -> str:
     lookup, _ = _load_school_lookup()
     lower = stripped.lower()
 
-    # Exact match (case-insensitive)
-    if lower in lookup:
-        return lookup[lower]
+    # Exact match (case-insensitive), then again without or with the trailing word
+    # "School": the list says "Berkeley High" where families write "Berkeley High School".
+    for spelling in (lower, lower.removesuffix(" school"), f"{lower} school"):
+        if spelling in lookup:
+            return lookup[spelling]
 
-    # Fuzzy match with lower threshold for school name variations
-    match = process.extractOne(
-        lower,
-        lookup.keys(),
+    # Fuzzy match: the score shortlists, best first, and the word check decides.
+    keys = _load_school_keys()
+    shortlist = process.extract(
+        school_key(stripped),
+        keys.keys(),
         scorer=fuzz.token_sort_ratio,
         score_cutoff=SCHOOL_FUZZY_THRESHOLD,
+        limit=None,
     )
-
-    if match:
-        matched_key, _score, _ = match
-        # Validate that the match shares meaningful tokens to prevent
-        # false positives like "Highland" -> "Leland High"
-        if _school_match_has_token_overlap(stripped, lookup[matched_key]):
-            return lookup[matched_key]
+    same = [
+        (score, fuzz.ratio(lower, canonical.lower()), canonical)
+        for key, score, _ in shortlist
+        for canonical in keys[key]
+        if _is_same_school(stripped, canonical)
+    ]
+    if same:
+        return max(same)[2]
 
     # No match - return stripped value (preserves unknown schools)
     return stripped
 
 
-def normalize_congregation_value(congregation: str) -> str:
-    """Normalize a single congregation value using canonical lookup.
+# Where one part of a typed synagogue answer ends and the next begins:
+# "Temple Sinai (Oakland)", "Temple Sinai - Oakland", "Temple Sinai and Kehilla".
+# A hyphen inside a word (Emanu-El) does not split, and neither does "or" (Or Shalom)
+# or the dot of "St. Louis".
+_ANSWER_PARTS = re.compile(r"[,;/&+()\[\]\n]|(?<!\bst)\.\s|\.$|\s-+|-+\s|--+|\s(?:and|but)\s", re.IGNORECASE)
 
-    Uses a curated list of Bay Area congregations to resolve names to
-    canonical spelling. Uses token_set_ratio to handle prefix variations
-    like "Congregation Beth Shalom" vs "Beth Shalom".
+# How families shorten the towns on the congregation list.
+_TOWN_SHORT_FORMS = {"San Francisco": "sf", "Los Angeles": "la", "Redwood City": "rwc"}
+
+_OTHER_STATE = re.compile(
+    r"a[lkzr]|c[ot]|d[ec]|fl|ga|hi|i[dlna]|k[sy]|la|m[eadinsot]|n[evhjmycd]|o[hkr]|pa|ri|s[cd]|t[nx]|ut|v[ta]|w[aviy]"
+    r"|alabama|alaska|arizona|arkansas|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana"
+    r"|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana"
+    r"|nebraska|nevada|new (?:hampshire|jersey|mexico|york)|(?:north|south) (?:carolina|dakota)|ohio|oklahoma|oregon"
+    r"|pennsylvania|rhode island|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming"
+    r"|mass|conn|uk|england|canada"
+)
+
+
+def _place_words(part: str) -> list[str] | None:
+    """The town words of one part of an answer that is only a place; None when it is not one.
+
+    California itself and a ZIP code add nothing, so "CA 94611" is an empty list.
+    """
+    words = [word for word in split_words(part) if word not in {"in", "ca", "california"} and not word.isdigit()]
+    text = " ".join(words)
+    if not words or text in CITY_ALIASES or _OTHER_STATE.fullmatch(text):
+        return words
+    towns = _load_city_lookup_multi()
+    # "New York City" and "St. Louis" are on the city list as "new york" and "st. louis".
+    spellings = (text, text.removesuffix(" city"), re.sub(r"^st ", "st. ", text))
+    if any(spelling in towns for spelling in spellings) or (
+        _OTHER_STATE.fullmatch(words[-1]) and " ".join(words[:-1]) in towns
+    ):
+        return words
+    return None
+
+
+def _load_congregation_entries() -> list[tuple[str, str, set[str], list[str], bool]]:
+    """Every name on the congregation list, split into words once.
+
+    Each is (name, canonical name, words of its town, words of the name
+    without the town, whether the name itself includes the town).
+    """
+    global _CONGREGATION_ENTRIES
+    if _CONGREGATION_ENTRIES is None:
+        lookup, _ = _load_congregation_lookup()
+        data_file = files("bunking.geo_normalizer.data").joinpath("congregations.json")
+        location: dict[str, dict[str, str]] = json.loads(data_file.read_text()).get("location", {})
+        entries = []
+        for name, canonical in lookup.items():
+            city = location.get(canonical, {}).get("city", "")
+            town = {*split_words(city)} | ({_TOWN_SHORT_FORMS[city]} if city in _TOWN_SHORT_FORMS else set())
+            words = congregation_words(name)
+            own_words = [word for word in words if not _is_any_word(word, town)]
+            entries.append((name, canonical, town, own_words, len(own_words) < len(words)))
+        _CONGREGATION_ENTRIES = entries
+    return _CONGREGATION_ENTRIES
+
+
+def _match_congregation(answer: str) -> str | None:
+    """The listed congregation an answer names, or None.
+
+    The name has to match word for word (spelling aside), and the only thing
+    an answer may add is the congregation's own town. "Beth El in San Diego"
+    is therefore not Berkeley's Beth El, and "Kehillat Israel" is not Temple
+    Israel. An answer that names several congregations goes to the first one.
+    """
+    parts = [part for part in _ANSWER_PARTS.split(answer) if split_words(part)]
+
+    for i, part in enumerate(parts):
+        words = congregation_words(part)
+        # The town often follows as its own part: "Temple Sinai (Oakland, CA)".
+        for following in parts[i + 1 :]:
+            place = _place_words(following)
+            if place is None:
+                break
+            words = [*words, *place]
+
+        best: tuple[tuple[bool, bool, float], str] | None = None
+        for name, canonical, town, listed_own_words, needs_town in _load_congregation_entries():
+            own_words = [word for word in words if not _is_any_word(word, town)]
+            names_town = len(own_words) < len(words)
+            # "Temple Emanu-El San Jose" is not named by an answer that leaves San Jose out.
+            if needs_town and not names_town:
+                continue
+            if not is_same_name(own_words, listed_own_words):
+                continue
+            rank = (names_town, part.strip().lower() == name, fuzz.token_sort_ratio(part.lower(), name))
+            if best is None or rank > best[0]:
+                best = (rank, canonical)
+        if best:
+            return best[1]
+    return None
+
+
+def _is_any_word(word: str, options: set[str]) -> bool:
+    return any(is_same_word(word, option) for option in options)
+
+
+def normalize_congregation_value(congregation: str) -> str:
+    """Normalize a single congregation value using the curated list.
+
+    An answer that names no listed congregation is returned as typed.
     """
     congregation = preprocess_value(congregation)
     if not congregation:
         return ""
 
     lookup, _ = _load_congregation_lookup()
-    lower = congregation.lower()
-
-    # Exact match (case-insensitive)
-    if lower in lookup:
-        return lookup[lower]
-
-    # Fuzzy match using token_set_ratio for prefix handling
-    match = process.extractOne(
-        lower,
-        lookup.keys(),
-        scorer=fuzz.token_set_ratio,
-        score_cutoff=CONGREGATION_FUZZY_THRESHOLD,
-    )
-
-    if match:
-        matched_key, _score, _ = match
-        return lookup[matched_key]
-
-    # No match - return original (preserves unknown congregations)
-    return congregation
+    exact = lookup.get(congregation.lower())
+    return exact or _match_congregation(congregation) or congregation
 
 
 def cluster_similar_values(
@@ -452,6 +560,56 @@ def cluster_similar_values(
                 confidence=score / 100.0,  # Convert to 0.0-1.0 scale
             )
 
+    return result
+
+
+def cluster_same_names(
+    values: list[str],
+    threshold: int,
+    *,
+    key: Callable[[str], str],
+    is_same: Callable[[str, str], bool],
+    conflicts: Callable[[str, str], bool] = lambda a, b: False,
+    real_words: Collection[str] = (),
+) -> dict[str, NormalizedResult]:
+    """Group spellings of one unlisted school or synagogue under its plainest spelling.
+
+    The similarity score of the keys shortlists; is_same decides against the
+    label. conflicts is asked of every member too: a label without a level must
+    not bring a middle and a high school together. The plainest
+    spelling is the label because each season is clustered on its own, and it is
+    the one most likely to turn up in all of them.
+    """
+
+    def plainness(value: str) -> tuple[int, int, int, int, str]:
+        words = split_words(value)
+        misspelled = sum(len(word) for word in words if word not in real_words) if real_words else 0
+        odd_capitals = sum(word != word.capitalize() for word in value.split())
+        # Of two equal ones, the one that keeps its spaces and apostrophe
+        marks = len(words) + value.count("'")
+        return misspelled, sum(map(len, words)), odd_capitals, -marks, value
+
+    result: dict[str, NormalizedResult] = {}
+    label_keys: dict[str, str] = {}
+    members: dict[str, list[str]] = {}
+    for value in sorted(set(values), key=plainness):
+        value_key = key(value)
+        shortlist = process.extract(
+            value_key, label_keys, scorer=fuzz.token_sort_ratio, score_cutoff=threshold, limit=None
+        )
+        match = next(
+            (
+                (label, score)
+                for _, score, label in shortlist
+                if is_same(value, label) and not any(conflicts(value, member) for member in members[label])
+            ),
+            None,
+        )
+        if match is None:
+            label_keys[value] = value_key
+            match = (value, 100.0)
+        members.setdefault(match[0], []).append(value)
+        result[value] = NormalizedResult(canonical=match[0], confidence=match[1] / 100.0)
     return result
 
 
@@ -561,7 +719,14 @@ def normalize_schools(
             unknown_values.append(normalized)
 
     # Step 2: Only cluster unknown values (not in canonical lookup)
-    unknown_clusters = cluster_similar_values(unknown_values, threshold=85)
+    unknown_clusters = cluster_same_names(
+        unknown_values,
+        SCHOOL_FUZZY_THRESHOLD,
+        key=school_key,
+        is_same=_is_same_school,
+        conflicts=is_other_level,
+        real_words=_load_school_words(),
+    )
 
     # Step 3: Build final result
     result: dict[str, NormalizedResult] = {}
@@ -588,85 +753,16 @@ def _is_canonical_match(value: str, lookup: dict[str, str]) -> bool:
     return value in lookup.values()
 
 
-def cluster_similar_values_token_set(
-    values: list[str],
-    threshold: int = DEFAULT_THRESHOLD,
-) -> dict[str, NormalizedResult]:
-    """Cluster using token_set_ratio which handles subset relationships.
-
-    token_set_ratio treats tokens as sets, so:
-    - "Congregation Beth Shalom" contains all tokens of "Beth Shalom" -> 100
-    - Handles prefix/suffix variations well
-
-    Args:
-        values: List of values to cluster
-        threshold: Minimum similarity score (0-100) to consider a match
-
-    Returns:
-        Dict mapping original values to {canonical, confidence}
-    """
-    if not values:
-        return {}
-
-    # Remove empty strings and deduplicate while preserving order
-    seen: set[str] = set()
-    unique: list[str] = []
-    for v in values:
-        if v and v not in seen:
-            seen.add(v)
-            unique.append(v)
-
-    if not unique:
-        return {}
-
-    # Sort for deterministic clustering order (idempotency)
-    unique.sort()
-
-    # Build clusters using token_set_ratio
-    clusters: dict[str, list[tuple[str, float]]] = {}
-
-    for value in unique:
-        if not clusters:
-            clusters[value] = [(value, 100.0)]
-            continue
-
-        # Find best matching cluster using token_set_ratio
-        match = process.extractOne(
-            value,
-            list(clusters.keys()),
-            scorer=fuzz.token_set_ratio,
-        )
-
-        if match and match[1] >= threshold:
-            canonical, score, _ = match
-            clusters[canonical].append((value, score))
-        else:
-            clusters[value] = [(value, 100.0)]
-
-    # Build result
-    result: dict[str, NormalizedResult] = {}
-    for canonical, members in clusters.items():
-        for original, score in members:
-            result[original] = NormalizedResult(
-                canonical=canonical,
-                confidence=score / 100.0,
-            )
-
-    return result
-
-
 def normalize_congregations(
     values: list[str] | list[dict[str, str]],
 ) -> dict[str, NormalizedResult]:
     """Normalize a list of congregation values with optional state context.
 
-    Uses token_set_ratio for fuzzy matching which handles:
-    - Word reordering ("Temple Beth Israel" vs "Beth Israel Temple")
-    - Prefix variations ("Congregation Beth Shalom" vs "Beth Shalom")
-    - Case differences
-
-    token_set_ratio treats tokens as sets, so "Congregation Beth Shalom"
-    contains all tokens of "Beth Shalom" -> matches at 100%.
+    An answer that names a congregation on the curated list is stored under the
+    listed name and is never clustered, so two listed names cannot be folded
+    together. Only the other answers are clustered, among themselves, and only
+    when their names match word for word ("Beth El in Aptos" with "Temple Beth
+    El, Aptos, CA", never with "Beth El in San Diego").
 
     Args:
         values: List of congregation names (strings) or dicts with {value, state}.
@@ -677,32 +773,26 @@ def normalize_congregations(
     if not values:
         return {}
 
-    items = _extract_items(values)
+    lookup, _ = _load_congregation_lookup()
+    listed = set(lookup.values())
 
-    # Step 1: Normalize each value (minimal preprocessing)
     normalized_map: dict[str, str] = {}
-    normalized_values: list[str] = []
-
-    for original, _state in items:
+    for original, _state in _extract_items(values):
         normalized = normalize_congregation_value(original)
         if normalized:
             normalized_map[original] = normalized
-            normalized_values.append(normalized)
 
-    # Step 2: Cluster using token_set_ratio for better prefix handling
-    clusters = cluster_similar_values_token_set(normalized_values, threshold=90)
+    unknown_clusters = cluster_same_names(
+        [normalized for normalized in normalized_map.values() if normalized not in listed],
+        DEFAULT_THRESHOLD,
+        key=lambda name: " ".join(congregation_words(name)),
+        is_same=is_same_congregation,
+    )
 
-    # Step 3: Build final result
-    result: dict[str, NormalizedResult] = {}
-    for original, normalized in normalized_map.items():
-        if normalized in clusters:
-            cluster_result = clusters[normalized]
-            result[original] = NormalizedResult(
-                canonical=cluster_result["canonical"],
-                confidence=cluster_result["confidence"],
-            )
-
-    return result
+    return {
+        original: unknown_clusters.get(normalized) or NormalizedResult(canonical=normalized, confidence=1.0)
+        for original, normalized in normalized_map.items()
+    }
 
 
 def normalize_values(

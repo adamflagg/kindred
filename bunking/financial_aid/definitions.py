@@ -985,7 +985,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         term="To-dos",
         text=(
             "To-dos: overdue lines first (Needs an offer past 10 days, Waiting on the family past 14, "
-            "Cancelled: refund once past Oct 30), then that refund line from Oct 1, then a fixed order. Next up names the oldest households."
+            "Cancelled: refund once past Oct 30), then that refund line from Oct 1, then a fixed order. Next up names the oldest households. "
+            "A Round 1 request starts to wait at the aid deadline, or the day it came in if that is later."
         ),
         spec="§7.4",
         rulings=("D24",),

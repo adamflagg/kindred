@@ -2,17 +2,15 @@
 
 One made-up pair of seasons is served to each page and to the list behind it (`DrilldownService`), and the page's own
 click is replayed for every figure, in every kind of pick the session filter offers. The seasons hold what has parted a
-card from its list before: all-gender cabins, a session that runs in two parts, a teen trip outside the summer, campers
-in several sessions, moves within a program, aged-out grades, and returners from outside the picked group.
+card from its list before: all-gender cabins, a session that runs in two parts, a teen trip outside the summer, a Family
+Camp weekend, campers in several sessions, moves within a program, campers back after withdrawing, aged-out grades, schools
+and cities with no tidied name, and returners from outside the picked group.
 
 A new clickable figure needs its line in the page's function below: the breakdown type and value its click sends.
 
-Not held here, because which side is right is a question for staff, not for a test: Retention's "Returning Campers by
-Gender" counts the campers who returned and lists the whole gender, marking who did (its two counts are held instead),
-and Re-enrolled's list also holds a camper who was withdrawn or dismissed, which its card does not count. "Enrollment by
-Session Length" stacks sessions, so a camper in two sessions of one length counts twice on its bar and is one row on its
-list: the bar is held to the sessions named on the rows instead. A school chart shows the school as typed when there is no
-tidied name and its list matches tidied names only; every made-up school here has one.
+One bar is longer than its list on purpose (owner, 2026-12-23): "Enrollment by Session Length" counts a camper once per
+session, as Overview's length table does, so a camper in two sessions of one length counts twice on its bar and is one row
+on its list. On At Camp a line under the bar says so. The bar is held to the sessions named on the rows (`by_session`).
 """
 
 import random
@@ -27,6 +25,7 @@ from api.services.cancellation_service import CancellationService
 from api.services.drilldown_service import DrilldownService
 from api.services.registration_service import RegistrationService
 from api.services.retention_service import RetentionService
+from api.services.session_availability_service import SessionAvailabilityService
 from api.services.waitlist_service import WaitlistService
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_session, wire_session_lineages
@@ -35,7 +34,7 @@ LAST, THIS = 2026, 2027
 CAMP = ["main", "embedded", "ag"]
 QUEST, TEENS = ["quest"], ["scit", "tli"]
 CANCELLED = ["cancelled", "withdrawn", "dismissed"]
-ONE, TWO, CABIN, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER = range(1, 11)
+ONE, TWO, CABIN, TASTE, NORTH, SOUTH, TRIP, LEADERS, STAFF, WINTER, FAMILY = range(1, 12)
 IN_BOTH = 1  # this camper holds a spot in Session 2 and in its all-gender cabin, in both seasons
 
 
@@ -52,6 +51,7 @@ def _sessions(year: int) -> dict[int, Any]:
         (LEADERS, "Teen Leaders", "tli", "06-20", "07-17", None),
         (STAFF, "Counselors in Training", "scit", "07-04", "07-24", None),
         (WINTER, "Winter City Trip", "scit", "02-14", "02-20", None),  # outside the summer: counted nowhere
+        (FAMILY, "Family Weekend", "family", "08-28", "08-31", None),  # another program: counted nowhere
     ]
     return {
         _sid(year, n): create_mock_session(
@@ -85,7 +85,11 @@ def _persons(year: int, rng: random.Random) -> dict[int, Any]:
     out = {}
     for pid in range(1, 241):
         born = rng.choice([None, *range(2009, 2020)])
-        school, city = rng.choice(["Riverside", "Oak Valley", "Hillcrest", ""]), rng.choice(["Springfield, IL", ""])
+        # As the family typed it, and the tidied name: some have only the first
+        typed_school, school = rng.choice(
+            [("riverside elem", "Riverside"), ("Oak Valley", "Oak Valley"), ("Hillcrest", ""), ("", "")]
+        )
+        typed_city, city = rng.choice([("Springfield", "Springfield, IL"), ("Shelbyville", ""), ("", "")])
         out[pid] = SimpleNamespace(
             cm_id=pid,
             year=year,
@@ -98,9 +102,9 @@ def _persons(year: int, rng: random.Random) -> dict[int, Any]:
             gender_identity_write_in="",
             years_at_camp=rng.choice([None, 0, 1, 1, 2, 5]),
             birthdate=f"{born}-04-02" if born else "",
-            school=school,
+            school=typed_school,
             normalized_school=school,
-            address_city=city[:11],
+            address_city=typed_city,
             address_state=city[-2:],
             normalized_city=city,
             normalized_congregation=rng.choice(["Beth Test", ""]),
@@ -115,7 +119,7 @@ def _season(year: int, rng: random.Random) -> tuple[list[Any], list[Any]]:
     """The season's records and the status changes behind them: most campers in one session, some in up to three."""
     records, changes = [], []
     for pid in range(1, 241):
-        picks = rng.sample(range(1, 11), rng.choice([0, 1, 1, 1, 2, 3]))
+        picks = rng.sample(range(1, 12), rng.choice([0, 1, 1, 1, 2, 3]))
         for n in [TWO, CABIN] if pid == IN_BOTH else picks:
             status = rng.choice(["enrolled", "enrolled", "enrolled", "waitlisted", *CANCELLED, "applied"])
             status = "enrolled" if pid == IN_BOTH else status
@@ -130,8 +134,8 @@ def _season(year: int, rng: random.Random) -> tuple[list[Any], list[Any]]:
                     expand={"session": session},
                 )
             )
-            before = rng.choice(["", "waitlisted", "applied", "enrolled", "incomplete", "cancelled"])
-            if before and before != status and (status in CANCELLED or before in ("waitlisted", "cancelled")):
+            before = rng.choice(["", "waitlisted", "applied", "enrolled", "incomplete", *CANCELLED])
+            if before and before != status and (status in CANCELLED or before in ("waitlisted", *CANCELLED)):
                 changes.append(
                     SimpleNamespace(
                         person_id=pid, year=year, old_status=before, new_status=status, expand={"session": session}
@@ -159,11 +163,21 @@ def repo() -> Any:
     def changes(year: int, old_status: str | None = None, new_statuses: Any = None) -> list[Any]:
         return [r for r in seasons[year][1] if old_status in (None, r.old_status) and r.new_status in new_statuses]
 
-    def sessions(year: int, types: Any = None) -> dict[int, Any]:
-        return {sid: s for sid, s in SESSIONS.get(year, {}).items() if not types or s.session_type in types}
+    def sessions(year: int, session_types: Any = None) -> dict[int, Any]:
+        return {
+            sid: s for sid, s in SESSIONS.get(year, {}).items() if not session_types or s.session_type in session_types
+        }
+
+    def with_persons(year: int, status_filter: Any = None) -> list[Any]:
+        found = attendees(year, status_filter)
+        return [
+            SimpleNamespace(**vars(r) | {"expand": r.expand | {"person": persons[year][r.person_id]}}) for r in found
+        ]
 
     fake = AsyncMock()
     fake.fetch_attendees.side_effect = attendees
+    fake.fetch_attendees_with_persons.side_effect = with_persons
+    fake.fetch_availability_config.return_value = []
     fake.fetch_status_history.side_effect = changes
     fake.fetch_sessions.side_effect = sessions
     fake.fetch_persons.side_effect = lambda year: persons[year]
@@ -276,7 +290,10 @@ async def _retention(repo: Any, pick: dict[str, Any], transition: bool = False) 
     for bar in page.by_session:
         yield Click("retention_session", str(bar.session_cm_id), bar.returned_count, ask, bar.returned_count)
     for gender in page.by_gender:
-        yield Click("gender", gender.gender, gender.base_count, ask, gender.returned_count)
+        # The pie holds the campers who returned, and so does the list its click opens
+        yield Click(
+            "gender", gender.gender, gender.returned_count, ask | {"returned_only": True}, gender.returned_count
+        )
     for grade in page.by_grade:
         yield Click("grade", _or_null(grade.grade), grade.base_count, ask, grade.returned_count)
     for summers in page.by_summer_years:
@@ -335,3 +352,34 @@ async def test_every_clickable_figure_is_the_length_of_its_list(repo: Any, page:
             parted.append((click.type, click.value, listed, shown))
     assert checked >= 5, "the made-up season must give this page figures to check"
     assert parted == [], "(click, value, list, figure)"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pick", ["a session with an all-gender cabin", "an embedded session"])
+async def test_a_session_picked_on_retention_reads_as_its_own_bar(repo: Any, pick: str) -> None:
+    """The cards and "Retention by <last year> Session" count one group: last year's session and its all-gender cabins.
+
+    An embedded session that ran inside the picked one is another session, and stays out (analytics-counting-rules.md).
+    """
+    page = await RetentionService(repo).calculate_retention(LAST, THIS, **PICKS[pick])
+    [bar] = page.by_prior_session
+    assert (page.base_year_total, page.returned_count) == (bar.base_count, bar.returned_count)
+
+    group = {_sid(LAST, TWO), _sid(LAST, CABIN)} if "all-gender" in pick else {_sid(LAST, TASTE)}
+    rows = await DrilldownService(repo).get_attendees_for_breakdown(
+        LAST, "retention_all", "all", compare_year=THIS, **PICKS[pick]
+    )
+    assert {s.session_cm_id for r in rows for s in r.sessions} == group
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("view", ["all summer", "teens"])
+async def test_a_teen_waitlist_number_on_availability_lists_its_campers(repo: Any, view: str) -> None:
+    """Teen rows are gated to the summer, which the camp sessions define: the Teens view asks for none of those."""
+    page = await SessionAvailabilityService(repo).calculate_availability(THIS, **PICKS[view])
+    assert {row.session_type for row in page.teen_sessions} == set(TEENS)
+    for row in page.teen_sessions:
+        rows = await DrilldownService(repo).get_attendees_for_breakdown(
+            THIS, "waitlist_teen_program", row.session_type, status_filter=["waitlisted"], **PICKS[view]
+        )
+        assert len(rows) == row.waitlisted > 0

@@ -142,7 +142,7 @@
     "components/SolverProgressModal.tsx": 11,
     "components/SplitRequestModal.tsx": 2,
     "components/ValidateBunkingButton.tsx": 3,
-    "components/weekend/LodgingMap.tsx": 3,
+    "components/weekend/LodgingMap.tsx": 2,
     "components/weekend/LodgingUnitCard.tsx": 1,
     "components/weekend/MapUnitPopover.tsx": 3,
     "components/weekend/PrintableLodgingBoard.tsx": 1,

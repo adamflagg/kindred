@@ -577,6 +577,7 @@ def _make_br(
     status: str = "resolved",
     disposition_reason: str = "",
     requester_id: int | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> MagicMock:
     """Build a MagicMock bunk_requests record."""
     br = MagicMock()
@@ -586,6 +587,7 @@ def _make_br(
     br.session_id = session_id
     br.status = status
     br.disposition_reason = disposition_reason
+    br.metadata = metadata
     return br
 
 
@@ -685,6 +687,47 @@ class TestRunTargetReconcilePhase:
         pb_client.collection.return_value.update.assert_called_once_with(
             "br1", {"status": "declined", "disposition_reason": "session_mismatch"}
         )
+
+    def test_leaves_a_request_the_session_move_job_will_put_back(self) -> None:
+        """The requester left and came back, and so far only the hourly sync has seen it. The nightly
+        reconcile_request_lifecycle puts the request back as it stood, staff's approval included;
+        an upload's run that reopened it first would leave it pending for good."""
+        attendees = [_make_attendee(cm_id, status_id=2, session_cm_id=100) for cm_id in (1001, 1002)]
+        before = {"before_session_move": {"status": "resolved", "disposition_reason": "exact_match"}}
+        brs = [
+            _make_br("br1", 1002, 100, "declined", "session_mismatch", requester_id=1001, metadata=before),
+            _make_br("br2", 1002, 100, "declined", "session_mismatch", requester_id=1001, metadata={}),
+        ]
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
+
+        run_target_reconcile_phase(pb_client, year=2025)
+
+        pb_client.collection.return_value.update.assert_called_once_with(
+            "br2", {"status": "pending", "disposition_reason": "enrollment_change"}
+        )
+
+    @pytest.mark.parametrize(
+        ("named", "reopened"),
+        [
+            pytest.param({}, True, id="set aside before staff merged it"),
+            pytest.param({"staff_request": "br9"}, True, id="note copied from the other request"),
+            pytest.param({"staff_request": "br1"}, False, id="its own note"),
+        ],
+    )
+    def test_reopens_a_request_merged_while_set_aside(self, named: dict[str, str], reopened: bool) -> None:
+        """Merging makes a request staff's own and can copy the other one's note onto it. The session-move
+        job puts back only a staff request its note names, so skipping the rest here too would leave them
+        declined for good."""
+        attendees = [_make_attendee(cm_id, status_id=2, session_cm_id=100) for cm_id in (1001, 1002)]
+        metadata = {"merged_from": ["br9"], "before_session_move": {"status": "resolved", **named}}
+        kept = _make_br("br1", 1002, 100, "declined", "session_mismatch", requester_id=1001, metadata=metadata)
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, [kept]]
+
+        stats = run_target_reconcile_phase(pb_client, year=2025)
+
+        assert stats["reopened_count"] == int(reopened)
 
     def test_fully_cancelled_person_gets_target_not_attending(self) -> None:
         """All status_id != 2 rows → person never enters active_sessions_by_cm_id."""

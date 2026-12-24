@@ -122,7 +122,7 @@ const COUNTS: Record<
     weekly: 'New applications',
     note: {
       n: 1,
-      text: "Applications: everyone who applied, each camper once, from the day they applied. Campers who are waitlisted, not approved yet or since cancelled all count. An unfinished registration doesn't. In By Session a camper counts once in each session they applied to, so the rows can add up to more than the total.",
+      text: "Applications: everyone who applied, each camper once, from the day the family sent the application in. Campers who are waitlisted, not approved yet or since cancelled all count. An unfinished registration doesn't. In By Session a camper counts once in each session they applied to, so the rows can add up to more than the total.",
     },
   },
   enrolled: {

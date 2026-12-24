@@ -81,9 +81,9 @@ TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun`.
 hardcoded `RunSyncWithOptions` epilogue that used to run it after a unified run's service loop
 is deleted. A full or historical run now produces a `sync_runs` row, a status transition, and a
 completion toast for the export, same as any other job; the daily cron's changed-collections
-skip now applies to the export at every trigger, not only the daily one; and the Sunday-2am
-global cron (`CadenceWeeklyGlobal`) now exports the four global tables it just refreshed, which
-nothing did before.
+skip now applies to every full or historical run's export, not only the daily one; and the
+Sunday-2am global cron (`CadenceWeeklyGlobal`) now exports too, every tab, the four global tables it
+just refreshed included, which nothing did before.
 
 **Four exported tables, five global jobs — both numbers are right.** `GetReadableGlobalExports()`
 returns four `ExportConfig`s (`person_tag_defs`, `custom_field_defs`, `financial_categories`,
@@ -195,7 +195,7 @@ For jobs with other custom parameters (session, etc.), similar pattern applies.
 
 **Export skip optimization**: When a sync job has no changes (Created=0, Updated=0, Deleted=0, Errors=0), its corresponding sheet export is skipped. The `SyncJobToCollections` map links sync job names to their PocketBase collections so the export system knows which sheets can be skipped.
 
-Two exceptions rewrite a tab whose own job changed nothing. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
+Three exceptions rewrite a tab whose own job changed nothing. Sunday's 02:00 run writes every tab of both synced seasons and of the globals workbook: a job a staff member runs on its own saves its rows without exporting them, the nightly then finds nothing left to change, and this is what brings that tab up to date within a week. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
 
 **Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next nightly run deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`).
 
@@ -395,7 +395,7 @@ global job, so an N−1 failure never costs the primary.
 | ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
 | Hourly, `0 * * * *` (not 03:00 or 04:00)   | `sessions`, `attendees`, `persons`, `bunk_assignments` | the same four                                                               |
 | Daily, `0 3 * * *`                         | every daily job                                        | every daily job except `financial_transactions`, `aid_postings` and globals |
-| Sunday 02:00, `0 2 * * 0`                  | the global tables + workbook export                    | `multi_workbook_export` only (when `google.WritesAllowed`)                  |
+| Sunday 02:00, `0 2 * * 0`                  | the global tables + export of every tab                | `multi_workbook_export` only, every tab (when `google.WritesAllowed`)       |
 | Sunday 04:00, `0 4 * * 0`                  | full person/household custom values                    | none: the scoped daily `*_family_camp` passes keep N−1 current              |
 
 **The hourly run** (`RunHourlySync`, epic #3207 PR 5) keeps enrollments, people and sessions as fresh
@@ -423,8 +423,7 @@ of the other queues:
   row.
 - **It holds a flag of its own** (`hourlySyncRunning`). The all-seasons re-sync waits on it before it
   starts, and the API's admission checks count it, so a staff press during the hourly run is queued
-  instead of starting into its next job. Every scheduled run starts the staff queue when it ends
-  (`processQueuedSyncs` in `scheduler.go`); before PR 5 only an API-started run did.
+  instead of starting into its next job. Every run starts the staff queue when it ends (below).
 
 Each hourly run clears FastAPI's caches per job as any run does: six of its eight jobs (sessions,
 attendees, persons, each season) clear the Camperships, lodging, Form intake, development-history and
@@ -447,6 +446,33 @@ still recorded in `sync_runs` and published as before. **Adding a job to the lis
 audit**: `aid_postings` and `financial_transactions` date the Camperships ledger through their
 `sync_runs` rows, and the Jotform pull stamps `jotform_forms` uncounted, so neither is a no-op when
 `IsNoOp` says so.
+
+**Cancel, time limits and the staff queue** (`sync/run_controls.go`):
+
+- **Cancel means "finish the job that is running, start nothing else".** No job is interrupted
+  (`runJobToEnd`). The run keeps its running flag, and the staff queue waits, until that job ends, so
+  two jobs never share CampMinder's rate limit because of a cancel. The nightly can be cancelled too:
+  its later jobs and the N−1 pass do not start. Each run clears only its own entry
+  (`SetActiveSyncCancel`) and running flag (`endDailyRunLocked`), because the nightly can start beside a
+  staff run; one press cancels both.
+  Manage > Sync shows the button when a full run is on and the payload's `_cancelable` is true. A
+  cancelled nightly drops its list of changed tables, so the Sheets tabs of tables only the nightly
+  writes wait for the next change to them, or for a press on the Sheets export card.
+- **Time limits end a run the same way:** a full run gets 60 minutes, or 3 hours with custom values
+  (those two passes alone take over an hour), and a phase 2 hours, pressed or queued. The job that is
+  running at the limit still finishes, so a run can end later than its limit.
+- **A full run that stopped early is remembered in memory only** (`recordStoppedRun`, the payload's
+  `_stopped_runs`): the season, why, and the jobs that never ran. It is never written to `sync_runs`,
+  where a row can only say success or failed: a failed `financial_transactions` row, for one, marks the
+  aid ledger stale. The season's next full run to finish clears it, and so does a restart. Manage > Sync
+  shows every stopped season in one closed row that counts the jobs; it opens to their names by season.
+- **Dry run and debug belong to the job, not to the caller** (`switchRunOptionsOn`): on once the job
+  holds its slot and off inside the run, so a dry run whose caller has gone stays dry to its last row.
+- **The queue starts when the last run in flight ends** (`takeQueuedSync`), whichever run that is: a card,
+  a phase, a refresh, an upload, Process Requests or a scheduled run. It never starts in the gap between
+  two jobs of one run. Refresh Bunking, Refresh Housing, the upload's two jobs and Sunday's custom-values
+  pass have no running flag, so they hold a queue slot for their whole length (`holdRunSlot`), which
+  counts them without making them wait.
 
 **Seasons older than N−1** get one more cron: **Saturday 05:00 (`0 5 * * 6`), the all-seasons re-sync**
 (`sync/all_seasons_resync.go`). For each season from N−2 back to 2017, newest first, it re-runs
@@ -583,7 +609,8 @@ nightly sync stops deleting what CampMinder stops returning.
   re-sync and a replay) is retired; one of N or N−1 is still deleted. Every Go reader that counts or
   lists enrollments reads only live rows, so a retired enrollment counts nowhere, exactly as a
   deleted one did: the enrollment snapshot, the bunk-assignment and bunk-request rosters, the
-  weekend session indexes, party sizes, enrollment status and roster, aid attribution, the persons
+  weekend session indexes, party sizes and roster, the adult-weekend guests whose answers stay off a
+  Family Camp card, aid attribution, the persons
   job's list of people to ask CampMinder for, the transportation, dietary, Quest and geographic
   transforms, the stranded-assignment check, and the session resolver. The upsert and the sweep
   still find a retired row (that is how it is un-retired), and the person-link backfill still links
@@ -635,9 +662,12 @@ empty or far shorter than what is stored is **not swept**. The run fails with
 > FA applications. `CAMPMINDER_SEASON_ID`, when set, overrides the primary and moves **every**
 > season-scoped sync with it, not just FA.
 
-**Backfill 2017–2026 (once, after the SP1 migrations deploy).** Use the existing route,
-**one season at a time**. The route runs the season in a background goroutine that is not
-registered as running, so parallel calls are not refused and would race each other. Avoid
+**Backfill of the closed seasons, 2017 to N−2 (once, after the SP1 migrations deploy).** Use the existing
+route, **one season at a time**. For a season that is not synced, the route runs it in a background
+goroutine that is not registered as running, so parallel calls are not refused and would race each
+other. **N and N−1 are not part of this loop**: for them the route is the Financial Transactions card on
+Manage > Sync, which queues, shows as running and leaves a `sync_runs` row, and logs none of the lines
+the loop waits for. Avoid
 02:30–04:30 in the container's time zone (`TZ`, `America/Los_Angeles` by default), when the
 daily cron's rolling run touches N−1.
 
@@ -651,7 +681,7 @@ TOKEN='<admin user token>'
 BASE='http://127.0.0.1:8090'          # inside the host that runs kindred-pocketbase
 # The loop runs in a subshell, so its `exit 1` stops the backfill without closing a pasted shell.
 (
-for y in $(seq 2017 2026); do
+for y in $(seq 2017 2025); do   # stop at N−2; run N−1 and N from their cards
   # Capture the start time before the request, so a retry of a failed season (within the
   # same 10-minute window) can't match the PREVIOUS attempt's completed/failed line.
   START=$(date -u +%Y-%m-%dT%H:%M:%SZ)

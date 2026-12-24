@@ -409,6 +409,16 @@ describe('the visual audit (2026-10-15)', () => {
     const blank = effects.find((e) => `${e.lead}${e.rest}`.startsWith('No aid form'))
     expect(blank).toMatchObject({ lead: '', rest: 'No aid form: a blank application is made' })
   })
+
+  it('sends staff to the button the household page really has: Correct… on each answer', () => {
+    const draft = { session: S3, ask: '2500', reason: '', recordRound1: true }
+    const effects = addEffects(targetFromRow(RILEY), draft, names, 'Camp & Quest')
+    const blank = effects.find((e) => `${e.lead}${e.rest}`.startsWith('No aid form'))
+    expect(blank?.then).toBe(
+      '→ type income later on the household: Income, then Correct… on each answer'
+    )
+    expect(JSON.stringify(effects)).not.toContain('Income correction…')
+  })
 })
 
 describe("linesInPool: Season's ?pool= scopes the D170 lines it opens onto", () => {

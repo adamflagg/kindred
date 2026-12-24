@@ -198,6 +198,7 @@ jobs:
             - 'frontend/src/components/camperships/season/rules/rulesModel.ts'
             - 'frontend/src/components/weekend/householdIdentity.ts'
             - 'frontend/src/constants/permissions.ts'
+            - 'frontend/src/data/congregationGeo.ts'
             - 'frontend/src/help/helpKeys.json'
             - 'frontend/src/help/resolveHelpKey.ts'
             - 'frontend/src/types/pocketbase-types.ts'
@@ -278,7 +279,6 @@ jobs:
             - 'frontend/Caddyfile'
             - 'config/session_lineages.example.json'
             - 'api/services/lodging_repository.py'
-            - 'frontend/src/utils/enrollmentFilter.ts'
             - 'frontend/src/components/admin/syncTypes.ts'
             # The module files, at their real path. These used to read 'go.mod'
             # and 'go.sum' -- the repo root, where no Go module has ever lived.

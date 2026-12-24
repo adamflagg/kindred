@@ -233,6 +233,9 @@ const UNITS = [
 /** One party in cedar-1, so a mark has an occupant to open. */
 const PLACED = party({ display_name: 'Johnson', unit_code: 'cedar-1', unit_name: 'Cedar 1' })
 
+/** The drawn `?` on the one mark on screen, or null. */
+const unknownGlyph = () => within(screen.getByTestId('map-mark')).queryByTestId('map-mark-unknown')
+
 describe('LodgingMap', () => {
   it('draws a mark for every positioned room', () => {
     render(<LodgingMap parties={[]} units={UNITS} year={2026} />)
@@ -716,12 +719,38 @@ describe('LodgingMap', () => {
 
   it('marks an unmeasured room with a ?, so it is findable without clicking', () => {
     render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
-    expect(screen.getByTestId('map-mark')).toHaveTextContent('?')
+    expect(unknownGlyph()).toBeInTheDocument()
+  })
+
+  it('draws the ? of an empty room in its area colour, not white on white', () => {
+    render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
+    const face = screen.getByTestId('map-mark').querySelector('span')
+    expect(face?.style.backgroundColor).toBe('white')
+    expect(face?.style.color).not.toBe('')
+    expect(face?.style.color).toBe(face?.style.borderColor)
+  })
+
+  it('keeps the ? white on an occupied room, where the area colour fills the pin', () => {
+    render(<LodgingMap parties={[PLACED]} units={[unit({ sleeps: null })]} year={2026} />)
+    const face = screen.getByTestId('map-mark').querySelector('span')
+    expect(unknownGlyph()).toBeInTheDocument()
+    expect(face?.style.backgroundColor).toBe(face?.style.borderColor)
+    expect(face?.style.color).toBe('white')
+  })
+
+  it('draws the ? as a shape filling the face, so no font can push it off centre', () => {
+    // A letter sits where its font's metrics put it, nearly 2px low in a
+    // 12px face. A shape in a square box is centred by the box.
+    render(<LodgingMap parties={[]} units={[unit({ sleeps: null })]} year={2026} />)
+    const glyph = unknownGlyph()
+    expect(glyph?.tagName).toBe('svg')
+    expect(glyph).toHaveAttribute('viewBox', '0 0 12 12')
+    expect(screen.getByTestId('map-mark')).toHaveTextContent(/^$/)
   })
 
   it('does not put a ? on a room whose capacity is known', () => {
     render(<LodgingMap parties={[]} units={[unit({ sleeps: 4 })]} year={2026} />)
-    expect(screen.getByTestId('map-mark')).not.toHaveTextContent('?')
+    expect(unknownGlyph()).not.toBeInTheDocument()
   })
 
   it('fits the map when the bare canvas is double-clicked', () => {
@@ -908,6 +937,34 @@ describe('LodgingMap legend', () => {
     render(<LodgingMap parties={[]} units={withContainer} year={2026} />)
     const legend = screen.getByTestId('map-legend')
     expect(legend).toHaveTextContent(/2 rooms/)
+    expect(legend).toHaveTextContent(/1 container not drawn/)
+  })
+
+  it('does not call a combined house "not drawn" while drawing it', () => {
+    // Drawn as one card, so it is already one of the rooms. A combined HALF
+    // under it is a container too, and that one really has no mark of its own.
+    const house = [
+      unit({
+        unit_id: 'h0',
+        code: 'oak',
+        name: 'Oak House',
+        is_container: true,
+        is_combined: true,
+      }),
+      unit({
+        unit_id: 'h1',
+        code: 'oak-up',
+        name: 'Oak Upstairs',
+        is_container: true,
+        is_combined: true,
+        parent_code: 'oak',
+      }),
+      unit({ unit_id: 'h2', code: 'oak-1', name: 'Oak 1', parent_code: 'oak-up' }),
+    ]
+    render(<LodgingMap parties={[]} units={house} year={2026} />)
+    expect(screen.getAllByTestId('map-mark')).toHaveLength(1)
+    const legend = screen.getByTestId('map-legend')
+    expect(legend).toHaveTextContent(/1 room ·/)
     expect(legend).toHaveTextContent(/1 container not drawn/)
   })
 
@@ -1216,6 +1273,97 @@ describe('LodgingMap — isPanelOpen and useDismissOnDeadSpace track panelParty,
   })
 })
 
+/**
+ * The board, the peek and the marks answer "is somebody in this room" the same
+ * way (owner ruling on kindred#2499): a write-in is somebody.
+ */
+describe('LodgingMap — a room holding only a write-in is occupied', () => {
+  const cover = (code: string) => ({
+    unit_id: code,
+    unit_code: code,
+    unit_name: code,
+    occupant_name: 'Soledad Upchurch',
+    note: '',
+    party_size: 2,
+    relation: 'own' as const,
+  })
+  const face = () => screen.getByTestId('map-mark').firstElementChild as HTMLElement
+
+  it('leaves a room nobody is in white', () => {
+    render(<LodgingMap parties={[]} units={[unit()]} year={2026} />)
+    expect(face().style.backgroundColor).toBe('white')
+  })
+
+  it('fills its mark, like a room a family is in', () => {
+    render(
+      <LodgingMap parties={[]} units={[unit({ write_ins: [cover('cedar-1')] })]} year={2026} />
+    )
+    expect(face().style.backgroundColor).not.toBe('white')
+  })
+
+  it('keeps it on the map when Empty rooms is off', async () => {
+    const [first, second] = UNITS as [LodgingUnitRow, LodgingUnitRow]
+    render(
+      <LodgingMap
+        parties={[]}
+        units={[{ ...first, write_ins: [cover('cedar-1')] }, second]}
+        year={2026}
+      />
+    )
+    await userEvent.click(screen.getByLabelText('Empty rooms'))
+    expect(screen.getAllByTestId('map-mark').map((mark) => mark.title)).toEqual(['Cedar 1'])
+  })
+
+  it("counts it in a building's tooltip", () => {
+    const house = [
+      unit({ unit_id: 'h0', code: 'oak', name: 'Oak House', is_container: true }),
+      unit({
+        unit_id: 'h1',
+        code: 'oak-1',
+        name: 'Oak 1',
+        parent_code: 'oak',
+        write_ins: [cover('oak-1')],
+      }),
+      unit({ unit_id: 'h2', code: 'oak-2', name: 'Oak 2', parent_code: 'oak' }),
+    ]
+    render(<LodgingMap parties={[]} units={house} year={2026} />)
+    expect(screen.getByTestId('map-mark').title).toBe('Oak House · 2 rooms · 1 occupied')
+  })
+})
+
+/**
+ * A combined house's own `sleeps` is a delta over its rooms (kindred#2041),
+ * null on most of them. The mark reads the total the peek prints.
+ */
+describe('LodgingMap — a combined house and its capacity', () => {
+  const house = (roomSleeps: number | null) => [
+    unit({
+      unit_id: 'h0',
+      code: 'oak',
+      name: 'Oak House',
+      is_container: true,
+      is_combined: true,
+      sleeps: null,
+    }),
+    unit({ unit_id: 'h1', code: 'oak-1', name: 'Oak 1', parent_code: 'oak', sleeps: roomSleeps }),
+    unit({ unit_id: 'h2', code: 'oak-2', name: 'Oak 2', parent_code: 'oak', sleeps: roomSleeps }),
+  ]
+
+  it('wears no "?" once its rooms are measured', () => {
+    render(<LodgingMap parties={[]} units={house(4)} year={2026} />)
+    const mark = screen.getByTestId('map-mark')
+    expect(mark.title).toBe('Oak House')
+    expect(unknownGlyph()).not.toBeInTheDocument()
+  })
+
+  it.each([null, 0])('still says capacity unknown when its rooms record %s', (sleeps) => {
+    render(<LodgingMap parties={[]} units={house(sleeps)} year={2026} />)
+    const mark = screen.getByTestId('map-mark')
+    expect(mark.title).toBe('Oak House · capacity unknown')
+    expect(unknownGlyph()).toBeInTheDocument()
+  })
+})
+
 describe('LodgingMap — clears a stale pin/dwell when its cluster dissolves (kindred#2137 bug 4)', () => {
   // `openCluster` itself already derives correctly (a fresh `.find` against
   // the current `clusters` every render) -- what was missing is resetting
@@ -1261,6 +1409,22 @@ describe('LodgingMap — clears the selection on a SESSION change (kindred#2138)
     rerender(
       <LodgingMap parties={johnsonInBothWeekends()} units={UNITS} year={2026} sessionCmId={202} />
     )
+    expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
+  })
+
+  // CampMinder reuses a weekend's id from one season to the next, so the id
+  // alone does not say the weekend changed. The other season's roster is
+  // already cached here: nothing loads in between, so nothing remounts.
+  it('closes the panel when the season changes under the same weekend id', async () => {
+    const { rerender } = render(
+      <LodgingMap parties={[PLACED]} units={UNITS} year={2026} sessionCmId={101} />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getAllByTestId('map-mark')[0] as HTMLElement)
+    await userEvent.click(screen.getByRole('button', { name: /Johnson/ }))
+    expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+
+    rerender(<LodgingMap parties={[PLACED]} units={UNITS} year={2025} sessionCmId={101} />)
     expect(screen.queryByTestId('family-details-panel')).not.toBeInTheDocument()
   })
 

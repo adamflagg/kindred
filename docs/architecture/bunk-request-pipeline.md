@@ -77,7 +77,7 @@ BunkRequest → saved to PocketBase bunk_requests table
 
 ### 2a. Upload Handler
 
-**Function:** `handleBunkRequestsUpload` (`api.go:1104-1248`)
+**Function:** `handleBunkRequestsUpload` (`api.go:1196-1343`)
 
 ```text
 Multipart POST received
@@ -104,7 +104,8 @@ Multipart POST received
     │   ├─ Save to pb_data/bunk_requests/{year}_latest.csv
     │   └─ Backup existing file as {year}_backup_{timestamp}.csv
     │
-    ├─ Write upload_metadata.json (filename, timestamp, size, header count)
+    ├─ Write upload_metadata.json (filename, timestamp, size, header count; each season's own upload time)
+    │   └─ A failed write answers 500 and imports nothing: the file could be refused as older
     │
     └─ IF run_sync=true:
         └─ goroutine:
@@ -113,6 +114,8 @@ Multipart POST received
             └─ IF run_process_requests=true AND sync succeeded:
                 └─ NewRequestProcessor(app).Sync(ctx), Year = the upload's season → calls Python API
 ```
+
+**An older file is never imported** (`bunk_upload_guard.go`). The import records the upload it filled the season from on its own `sync_runs` row (`sub_stats.csv.upload`), which travels with the database. If the file on disk was uploaded earlier than that, as after copying a database down from another server or restoring an old disk, the run changes nothing, logs one warning naming both upload times, and ends as a success with no counts. Nothing is purged, and the scheduled or upload-chained `process_requests` stands down too; Process Requests pressed by hand still runs. The same contents are never "older", an older export uploaded again counts as new, and a database with no upload on record imports as before.
 
 ### 2b. CSV Column Mapping
 
@@ -128,7 +131,7 @@ Multipart POST received
 
 ### 2c. Per-Row Processing and Delta Detection
 
-**Function:** `processRow` (`bunk_requests.go:243-375`)
+**Function:** `processRow` (`bunk_requests.go:264-397`)
 
 ```text
 For each CSV row:
@@ -578,14 +581,19 @@ A request belongs to one session, and the solver reads only the session it is so
 | A request in a session the camper is no longer in | Declines it as `session_mismatch`; never deletes it. What it was is kept in `metadata.before_session_move` |
 | An answer with such a request (declined already or not) and no request in any session the camper is in | Clears `processed`, so the answer is read again for the new session |
 | The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming a friend waits until the friend is in the session too |
-| A request staff edited, made by hand or merged | Never writes it. The answer behind it is still read again, and the run logs how many stand in a session their camper has left (`staff_requests_left`) |
+| A request staff edited, made by hand or merged | The same as the rows above (owner ruling 2026-12-23): nothing but its status and reason changes, so a merged pair still points at each other. The run logs how many (`staff_requests_declined`) |
+| A request already declined, by staff or by the pipeline | Never writes it, so nothing brings it back |
 | No summer session left, or an enrollment whose session cannot be read | Skips the camper; the upload's purge handles campers who left |
 
 An answer is always read again on the night one of its requests is declined here. After that, an answer already read since the camper's enrollment last changed is not read again, whatever that read produced. That is what stops a declined leftover sending the same answer to the AI every night.
 
 Each camper is handled in one transaction that reads their requests afresh, so a staff edit made while the job runs is kept, and a request is never declined without its answer being cleared.
 
-The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`): it declines requests whose *requestee* left the session and reopens them if the requestee returns, but only while the requester is still in that session.
+**Staff can still overrule it.** Saving one of these declined requests in Kindred (Approve, Reject or an edit) makes it staff's own again: a hook in `pocketbase/bunk_requests/hooks.go` drops the note and the `session_mismatch` reason, so nothing puts the request back after staff rejected it. The hook is needed because a Reject on a declined row changes nothing the job could see. The bulk Reject sends nothing for a row that is already declined, so it does not count as a save: reject such a request on its own row. While the camper is still away, a request staff approve again is declined again by the next run, with a fresh note.
+
+A request staff made by hand has no form answer behind it, so nothing re-creates it in the new session. Staff have to add it there.
+
+The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`): it declines requests whose *requestee* left the session and reopens them if the requestee returns, but only while the requester is still in that session. It also leaves alone a request this job will put back itself. Phase C runs on uploads too, and there it could reach a returned camper's request first and leave staff's approval waiting for review. A request staff merged while it was set aside is the exception: unless its `before_session_move` note is its own (a merge can copy the other request's), this job leaves it and Phase C reopens it as pending.
 
 ---
 

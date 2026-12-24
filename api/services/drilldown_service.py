@@ -8,6 +8,7 @@ individual attendee records instead of aggregated counts.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from api.schemas.metrics import DrilldownAttendee, DrilldownSession
@@ -15,7 +16,10 @@ from api.services.cancellation_service import CANCELLED_STATUSES, PriorStatus, c
 from api.services.extractors import (
     counted_by_binary_field,
     extract_age_band,
+    extract_city,
     extract_gender_identity,
+    extract_school,
+    extract_synagogue,
     extract_years_at_camp,
     filter_aged_out_attendees,
     is_new_camper,
@@ -35,10 +39,8 @@ from api.utils.session_metrics import (
     find_ag_sessions_for_parent,
     get_person_from_expand,
     get_session_from_expand,
-    get_summer_window,
-    is_summer_teen_session,
     lineage_row_map,
-    match_lineage_in_year,
+    match_with_cabins,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
@@ -123,6 +125,13 @@ PRIOR_STATUS_BREAKDOWNS: dict[str, PriorStatus] = {
     "cancellation_other_prior": "other",
 }
 
+
+# The charts that name a place, and how each reads a camper's
+_PLACE_EXTRACTORS: dict[str, Callable[[Any], str]] = {
+    "school": extract_school,
+    "city": extract_city,
+    "synagogue": extract_synagogue,
+}
 
 # Where "Enrolled In" / "Has Other Sessions" look for a camper's other enrollments: every summer
 # type plus the teen programs, whatever scope is picked. WaitlistService and CancellationService
@@ -214,6 +223,7 @@ class DrilldownService:
         duration: str | None = None,
         include_teen_pipeline: bool = False,
         all_parts: bool = False,
+        returned_only: bool = False,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria (see ``_list_attendees``).
 
@@ -231,6 +241,7 @@ class DrilldownService:
             duration=duration,
             include_teen_pipeline=include_teen_pipeline,
             all_parts=all_parts,
+            returned_only=returned_only,
         )
         return await self._with_person_fields(year, rows)
 
@@ -306,6 +317,7 @@ class DrilldownService:
         duration: str | None = None,
         include_teen_pipeline: bool = False,
         all_parts: bool = False,
+        returned_only: bool = False,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria.
 
@@ -323,6 +335,8 @@ class DrilldownService:
                 Only meaningful in retention context (compare_year set).
             all_parts: Today's, Overview's and Geo's lists: a picked session that runs in parts lists every part, as its card counts
                 them (RegistrationService.calculate_registration).
+            returned_only: Retention's "Returning Campers by Gender", whose slices count the campers who returned: the
+                list holds only them. Needs compare_year.
 
         Returns:
             List of DrilldownAttendee records matching the criteria.
@@ -355,13 +369,13 @@ class DrilldownService:
             scope_session_ids = cohort_session_ids & duration_ids
 
         # On every Retention list a picked session chooses last year's group as the page does: the pick is this
-        # year's, found in the base year by its session lineage (match_lineage_in_year, the page's own resolver).
-        # Its id means nothing in the base year, so nothing below filters by it.
+        # year's, found in the base year by its session lineage with its all-gender cabins (match_with_cabins, the
+        # page's own resolver). Its id means nothing in the base year, so nothing below filters by it.
         retention_pick = (
             None if compare_year is None else await load_session_pick(self.repo, compare_year, session_cm_id)
         )
         if retention_pick is not None:
-            picked = match_lineage_in_year(await self.repo.fetch_sessions(year, None), retention_pick, year)
+            picked = match_with_cabins(await self.repo.fetch_sessions(year, None), retention_pick, year)
             scope_session_ids = picked if scope_session_ids is None else scope_session_ids & picked
             session_cm_id, ag_session_ids = None, set()
 
@@ -421,7 +435,6 @@ class DrilldownService:
             return await self._handle_waitlist_teen_program(
                 year=year,
                 breakdown_value=breakdown_value,
-                sessions=sessions,
                 session_types=session_types,
                 scope_session_ids=scope_session_ids,
             )
@@ -540,6 +553,8 @@ class DrilldownService:
                     if self._matches_session_types(a, session_types):
                         enrolled_attendee_groups.setdefault(pid_int, []).append(a)
             self._add_returned_elsewhere(enrolled_attendee_groups, compare_attendees, returned_person_ids)
+            if returned_only:
+                filtered_attendees = [a for a in filtered_attendees if a.person_id in returned_person_ids]
 
         # Build response
         return self._build_response(
@@ -680,23 +695,10 @@ class DrilldownService:
                     if session_name == breakdown_value:
                         filtered.append(a)
 
-            elif breakdown_type == "school":
-                if person:
-                    normalized = getattr(person, "normalized_school", None)
-                    if normalized and normalized == breakdown_value:
-                        filtered.append(a)
-
-            elif breakdown_type == "city":
-                if person:
-                    normalized = getattr(person, "normalized_city", None)
-                    if normalized and normalized == breakdown_value:
-                        filtered.append(a)
-
-            elif breakdown_type == "synagogue":
-                if person:
-                    normalized = getattr(person, "normalized_congregation", None)
-                    if normalized and normalized == breakdown_value:
-                        filtered.append(a)
+            elif breakdown_type in _PLACE_EXTRACTORS:
+                # The charts' own reading: the tidied name, else the one the family typed. No name lists nobody.
+                if person and breakdown_value and _PLACE_EXTRACTORS[breakdown_type](person) == breakdown_value:
+                    filtered.append(a)
 
             elif breakdown_type in ("years_at_camp", "summer_years"):
                 # Summers at Camp is Years At Camp (decision 36). A missing value reads
@@ -1294,7 +1296,6 @@ class DrilldownService:
         self,
         year: int,
         breakdown_value: str,
-        sessions: dict[int, Any],
         session_types: list[str] | None,
         scope_session_ids: set[int] | None,
     ) -> list[DrilldownAttendee]:
@@ -1313,12 +1314,8 @@ class DrilldownService:
             return []
         target_grade = int(parts[1]) if len(parts) > 1 and parts[1] else None
 
-        window = get_summer_window(sessions)
-        match_cm_ids = {
-            int(sid)
-            for sid, s in sessions.items()
-            if getattr(s, "session_type", "") == teen_type and is_summer_teen_session(s, window)
-        }
+        # Read from all of the year's sessions: the camp ones define the summer, and the Teens view asks for none
+        match_cm_ids = resolve_cohort_session_ids(await self.repo.fetch_sessions(year, None), [teen_type])
         if not match_cm_ids:
             return []
 
@@ -1639,8 +1636,8 @@ class DrilldownService:
         enrolled_attendee_groups = _group_enrolled_by_person(enrolled_attendees, ENROLLED_ELSEWHERE_TYPES)
         enrolled_person_ids = set(enrolled_attendee_groups.keys())
 
-        # Who had this card's status before cancelling, read as the card reads it: any change to a cancelled
-        # status this season. "Other" is every status that is not one of the three, so it has none to ask for.
+        # Who had this card's status before cancelling, read as the card reads it: any change to a cancelled status
+        # on a session the list covers. "Other" is every status that is not one of the three, so it has none to ask for.
         prior_status = PRIOR_STATUS_BREAKDOWNS.get(breakdown_type)
         prior_status_persons: set[int] = set()
         if prior_status is not None:
@@ -1649,7 +1646,9 @@ class DrilldownService:
             )
             prior_status_persons = {
                 int(getattr(record, "person_id", 0))
-                for record in history
+                for record in filter_attendees_by_session(
+                    history, session_types, session_cm_id, ag_session_ids, session_cm_ids=scope_session_ids
+                )
                 if prior_status != "other" or classify_prior_status(getattr(record, "old_status", "") or "") == "other"
             }
 
@@ -1697,30 +1696,20 @@ class DrilldownService:
     ) -> list[DrilldownAttendee]:
         """Handle cancellation_re_enrolled breakdown.
 
-        Re-enrolled campers are currently enrolled and have a status history
-        transition from a cancelled status back to enrolled.
+        Re-enrolled campers are currently enrolled and have a status history transition
+        from a cancelled status back to enrolled, on any summer or teen session (as the card reads it).
         """
-        # Fetch enrolled attendees, persons, and status history for each cancelled status
-        enrolled_attendees: list[Any]
-        persons: dict[int, Any]
-        enrolled_attendees, persons = await asyncio.gather(
+        enrolled_attendees, persons, history = await asyncio.gather(
             self.repo.fetch_attendees(year, ["enrolled"]),
             self.repo.fetch_persons(year),
+            self.repo.fetch_status_history(year, old_status=None, new_statuses=["enrolled"]),
         )
 
-        history_tasks = [
-            self.repo.fetch_status_history(year, old_status=status, new_statuses=["enrolled"])
-            for status in CANCELLED_STATUSES
-        ]
-        history_lists: list[list[Any]] = await asyncio.gather(*history_tasks)
-
-        # Find person IDs with cancelled->enrolled transitions
-        re_enrolled_person_ids: set[int] = set()
-        for history in history_lists:
-            for record in history:
-                pid = int(getattr(record, "person_id", 0))
-                if pid:
-                    re_enrolled_person_ids.add(pid)
+        re_enrolled_person_ids = {
+            int(getattr(record, "person_id", 0))
+            for record in filter_attendees_by_session(history, list(ENROLLED_ELSEWHERE_TYPES))
+            if getattr(record, "old_status", None) in CANCELLED_STATUSES
+        }
 
         # Filter enrolled attendees by session
         filtered_enrolled = filter_attendees_by_session(

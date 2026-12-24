@@ -175,10 +175,7 @@ func (o *Orchestrator) RunAllSeasonsResync(ctx context.Context) error {
 func (o *Orchestrator) holdQueuesForAllSeasons(ctx context.Context) (release func(), err error) {
 	for {
 		o.mu.Lock()
-		busy := o.dailySyncRunning || o.historicalSyncRunning || o.weeklySyncRunning ||
-			o.customValuesSyncRunning || o.hourlySyncRunning || o.runSlots > 0 ||
-			o.anyJobRunningLocked()
-		if !busy {
+		if !o.runInFlightLocked() {
 			hold := make(chan struct{})
 			o.allSeasonsHold = hold
 			o.mu.Unlock()
@@ -247,9 +244,14 @@ func (o *Orchestrator) IsAnyQueueBusy() bool {
 
 // anyQueueBusyLocked is IsAnyQueueBusy for a caller that holds o.mu.
 func (o *Orchestrator) anyQueueBusyLocked() bool {
+	return o.allSeasonsHold != nil || o.runInFlightLocked()
+}
+
+// runInFlightLocked reports whether any run is going, the gaps between its jobs included. The
+// all-seasons re-sync's hold is not a run of its own here; its jobs are. The caller holds o.mu.
+func (o *Orchestrator) runInFlightLocked() bool {
 	return o.dailySyncRunning || o.weeklySyncRunning || o.historicalSyncRunning ||
-		o.customValuesSyncRunning || o.hourlySyncRunning || o.allSeasonsHold != nil ||
-		o.runSlots > 0 || o.anyJobRunningLocked()
+		o.customValuesSyncRunning || o.hourlySyncRunning || o.runSlots > 0 || o.anyJobRunningLocked()
 }
 
 // claimPhaseRun holds a queue slot for one phase run (Run Phase, immediate or dequeued) for its

@@ -116,6 +116,13 @@ import type {
   NotTickedOut,
   OptionOut,
   ApiVersionResponse,
+  PastAcrossOut,
+  PastCamperOut,
+  PastFiguresOut,
+  PastProgramOut,
+  PastSeasonOut,
+  PastSeasonsResponse,
+  PastSessionOut,
   PermissionEntry,
   PermissionRegistryResponse,
   PermissionScreen,
@@ -380,6 +387,14 @@ export type ApiAidReceipt = ReceiptOut
 export type ApiAidIncome = IncomeOut
 export type ApiAidAnswer = AnswerOut
 export type ApiAidHistoryEntry = HistoryEntryOut
+/** The family's seasons side by side, read when the Past seasons tab opens (#3526). Mirrors Python `PastSeasonsResponse`. */
+export type ApiAidPastSeasons = PastSeasonsResponse
+export type ApiAidPastProgram = PastProgramOut
+export type ApiAidPastSeason = PastSeasonOut
+export type ApiAidPastCamper = PastCamperOut
+export type ApiAidPastSession = PastSessionOut
+export type ApiAidPastFigures = PastFiguresOut
+export type ApiAidPastAcross = PastAcrossOut
 export type ApiAidPostingLine = AidPostingLine
 export type ApiAidGrantRow = GrantRowOut
 export type ApiAidExpected = ExpectedOut

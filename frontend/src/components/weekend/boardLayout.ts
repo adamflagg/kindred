@@ -51,6 +51,7 @@ import {
   coveredCodes,
   drawnUnits,
   indexUnitsByCode,
+  mapBuildingChain,
   representingCodes,
   wholeBuildingHeld,
 } from './unitLevel'
@@ -912,6 +913,33 @@ export function boardPlacementNamer(units: LodgingUnitRow[]): (codes: readonly s
  */
 export function placementUnitNamer(units: LodgingUnitRow[]): (codes: readonly string[]) => string {
   return joinUnitNames(units, (code) => [code])
+}
+
+/**
+ * The rooms of ONE card that a placement names -- what each occupant of a
+ * building drawn as one card has over its name (kindred#2458). The same names
+ * as `placementUnitNamer`, kept to the units beneath `unit` at any depth, so a
+ * placement in two buildings names each building's rooms on its own card.
+ *
+ * "" for a placement on the card itself or on a building above it: it names no
+ * room, and the owner struck the card's "Whole building" words (kindred#2072).
+ * Always "" on a single room, which has nothing beneath it.
+ *
+ * NOT `occupiedLeafCodes`, which turns a whole-building placement into every
+ * room and would print them all.
+ */
+export function roomNamerFor(
+  unit: LodgingUnitRow,
+  units: LodgingUnitRow[]
+): (codes: readonly string[]) => string {
+  const unitsByCode = indexUnitsByCode(units)
+  const nameUnits = placementUnitNamer(units)
+  const isBeneath = (code: string) => {
+    const named = unitsByCode.get(code)
+    if (named === undefined || named.code === unit.code) return false
+    return mapBuildingChain(named, unitsByCode).some((above) => above.code === unit.code)
+  }
+  return (codes) => (codes.includes(unit.code) ? '' : nameUnits(codes.filter(isBeneath)))
 }
 
 /**

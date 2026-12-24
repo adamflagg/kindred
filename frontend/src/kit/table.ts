@@ -118,14 +118,27 @@ export function groupRows<Row>(
   return found.sort((a, b) => rank(a) - rank(b))
 }
 
-/** ↑/↓ (D13, D31): from nothing, ↓ takes the first row and ↑ the last; the ends hold. */
+/**
+ * ↑/↓ (D13, D31): from nothing, ↓ takes the first row and ↑ the last; the ends hold. A row that is gone
+ * starts over too, unless `was` is the order it was last in: then ↓ takes the first row still here that
+ * was under it, and ↑ the first that was above.
+ */
 export function stepHighlight(
   order: readonly string[],
   current: string | null,
-  step: 1 | -1
+  step: 1 | -1,
+  was: readonly string[] = []
 ): string | null {
   if (order.length === 0) return null
   const at = current === null ? -1 : order.indexOf(current)
+  const left = at === -1 && current !== null ? was.indexOf(current) : -1
+  if (left !== -1) {
+    const here = new Set(order)
+    const above = was.slice(0, left).findLast((key) => here.has(key))
+    const below = was.slice(left + 1).find((key) => here.has(key))
+    const next = step === 1 ? (below ?? above) : (above ?? below)
+    if (next !== undefined) return next
+  }
   if (at === -1) return (step === 1 ? order[0] : order[order.length - 1]) ?? null
   return order[Math.min(order.length - 1, Math.max(0, at + step))] ?? null
 }

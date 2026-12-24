@@ -189,6 +189,20 @@ describe('YearOverYear (spec §9.7; approved final mock reports-yoy.html)', () =
   })
 })
 
+describe('YearOverYear: awarded by round (#3542)', () => {
+  it('draws the rounds under Awarded with their shares, and no notes', async () => {
+    renderView('/aid/reports/year-over-year?pools=pool')
+    const budget = await screen.findByRole('table', { name: BUDGET })
+    for (const header of ['Awarded', 'Round 1', 'Round 2', 'Round 3', 'All rounds']) {
+      expect(within(budget).getByRole('columnheader', { name: header })).toBeInTheDocument()
+    }
+    expect(within(budget).getAllByText('100.0%').length).toBe(2)
+    expect(within(budget).queryByRole('columnheader', { name: 'Note' })).toBeNull()
+    // two header rows, then one line per budget row: nothing else is drawn
+    expect(within(budget).getAllByRole('row')).toHaveLength(2 + COMMITTEE.budget.length)
+  })
+})
+
 describe('YearOverYear: the one controls row', () => {
   it('draws the phases switch as a segmented well, % of budget chosen', async () => {
     renderView()

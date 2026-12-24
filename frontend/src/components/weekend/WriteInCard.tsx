@@ -62,31 +62,12 @@
  * display-name convention to fall back on — the same argument #2253 made
  * for a housing name, stronger here because there is no shorter form at all.
  *
- * ## WHOSE row it is, printed when it is not this card's own
+ * ## Which room it is in, on a building drawn as one card
  *
- * Restored during review of kindred#2381 after being deleted with it. The
- * line had TWO reasons in the code that carried it and only one of them —
- * "go and find the Clear on the card the merge took away" — died with the
- * per-card X. The other is identity, and the plural well makes it sharper
- * rather than redundant:
- *
- *   - MERGE. The one 2026 container carrying four write-ins holds them on
- *     four different rooms — a loft, a side room, a back room and a laundry.
- *     Four names in one well with no room beside them does not tell a staff
- *     member where anybody is sleeping.
- *   - SPLIT. Split a written-into building and every room draws a card for
- *     the SAME row. Without this line each room asserts its own row names
- *     that person, and each card's X — all of them pointed at the one
- *     building row — empties all the others too, with nothing on screen
- *     saying why.
- *   - Two rows whose occupants are named alike, or both unnamed (`UNNAMED_OCCUPANT`
- *     below is a state a legacy row can be in), otherwise render as two
- *     identical cards. That is the same objection kindred#2431 above makes
- *     to truncating a name, one card over.
- *
- * Undefined on the card whose own row it is, which is the overwhelmingly
- * common case — a line restating the card's own name on every written-into
- * card is chrome staff learn to read past.
+ * Several write-ins can sit in one merged card's well, each on a different
+ * room. `rooms` is the line above the name that says which, and the families
+ * beside them carry the same one (kindred#2458). `LodgingUnitCard` leaves it
+ * out for a lone occupant and for a write-in on the building itself.
  *
  * ## The edit control, kindred#2430
  *
@@ -109,6 +90,7 @@ import type { BunkingRequest } from '../../types/lodging'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
 import { MarkRuns } from './MarkRun'
+import { OccupantRooms } from './OccupantRooms'
 import { partySizeOptions, writeInOccupantLabel, type WriteInOccupant } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
@@ -119,6 +101,8 @@ export const WRITE_IN_FRAME =
 
 export interface WriteInCardProps {
   occupant: WriteInOccupant
+  /** Its room, on a building drawn as one card with other occupants (kindred#2458). */
+  rooms?: string
   /**
    * Remove THIS write-in — omitted for a reader who cannot, which is what
    * hides the control rather than a second permission flag here.
@@ -192,6 +176,7 @@ export interface WriteInCardProps {
 
 export function WriteInCard({
   occupant,
+  rooms = '',
   onRemove,
   onEdit,
   isSaving = false,
@@ -286,6 +271,7 @@ export function WriteInCard({
   if (isEditing) {
     return (
       <div data-write-in-card className={`${WRITE_IN_FRAME} bg-background`}>
+        <OccupantRooms rooms={rooms} />
         <form
           className="flex w-full flex-col gap-1"
           onSubmit={(event) => {
@@ -398,6 +384,7 @@ export function WriteInCard({
 
   return (
     <div data-write-in-card className={`${WRITE_IN_FRAME} bg-background`}>
+      <OccupantRooms rooms={rooms} />
       {/* The name line and the corner controls, in `FamilyCard`'s own flex row
           — which this card used to drop because it had no party-size badge to
           share it with. It has a control to share it with now. */}
@@ -477,14 +464,10 @@ export function WriteInCard({
         // migration onward. That emptiness is correct, not a bug.
         <span className="text-muted-foreground text-xs leading-tight">{occupant.note}</span>
       )}
-      {/* NO "Written in at …" LINE — struck by the owner, 2026-08-18.
-          It said WHERE the row lives, for a merged well holding several
-          occupants from several rooms. The room dimension is real and still
-          worth showing; what was wrong was showing it once per write-in card
-          and nowhere else, so a merged building explained its write-ins' rooms
-          while saying nothing about its FAMILIES' rooms. That belongs to one
-          shorthand covering every occupant of a merged card — filed as
-          kindred#2458 — and this line was the half-built version of it. */}
+      {/* NO "Written in at …" LINE — struck by the owner, 2026-08-18, for
+          naming the write-ins' rooms while saying nothing about the FAMILIES'.
+          The room is `OccupantRooms` above now, on every occupant of a
+          building drawn as one card (kindred#2458). */}
     </div>
   )
 }
