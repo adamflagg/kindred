@@ -227,6 +227,13 @@ describe('LodgingBoard — swapping', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('closes the dialog when the season changes under the same weekend id', () => {
+    const { rerender } = render(board(), { wrapper })
+    openSwap('Cedar')
+    rerender(board({ year: 2025 }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('closes the dialog when a refresh empties the space', () => {
     const { rerender } = render(board(), { wrapper })
     openSwap('Cedar')

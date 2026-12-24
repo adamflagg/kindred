@@ -1061,7 +1061,8 @@ class FinancialAidCaseworkService:
         """Keep the pending request of a possible-duplicate pair instead of the active one (owner 2026-10-05):
         the two trade places as ONE operation. The active one is written first, because PocketBase allows
         one active request per camper and session. The newly active one gets the default share intake gives
-        a live request (a pending one has none). Posted money never moves to another request."""
+        a live request (a pending one has none). Posted money never moves to another request, and neither does the
+        camp's match recorded on it."""
         if not reason.strip():
             raise CaseworkValidationError("a reason is required")
         rounds = sorted(fold_rounds(await self._store.fetch_request_events(active.id)).get(active.id, {}).items())
@@ -1069,7 +1070,17 @@ class FinancialAidCaseworkService:
             if state.posted:
                 raise CaseworkValidationError(f"Round {n} is posted: keep this request, or undo Posted first")
         for n, state in rounds:
-            # An ask or an award not yet posted would be left behind on the request that closes.
+            # A match, an ask or an award not yet posted would be left behind on the request that closes. The lock is
+            # read first: it carries `match` too, and staff can't remove that one.
+            if state.match_in_lock > 0:
+                raise CaseworkValidationError(
+                    f"Round {n}'s match is already posted in CampMinder: keep this request, because the match changes "
+                    "in CampMinder, not here"
+                )
+            if state.match is not None:
+                raise CaseworkValidationError(
+                    f"Round {n} has a match on record: keep this request, or remove the match first"
+                )
             if state.ask is not None or state.award is not None or state.discretionary is not None:
                 raise CaseworkValidationError(
                     f"Round {n} has a decision on record: keep this request, so no recorded decision is left behind"
