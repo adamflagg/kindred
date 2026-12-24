@@ -1505,6 +1505,7 @@ def grid_row(
             match_recorded_fund_name=_recorded_fund(v, rounds, names),
             match_fund_key=_recorded_fund_key(v, rounds),
             match_posted=money(_held_match(v)),
+            match_posted_on=rounds[v.round].match_lock_on if _held_match(v) > 0 and v.round in rounds else None,
             match_in_campminder=money(v.match_in_campminder if v.status != "posted" else ZERO),
         )
         for v in priced.rounds

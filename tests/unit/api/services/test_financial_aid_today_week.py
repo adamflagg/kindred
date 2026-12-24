@@ -807,3 +807,128 @@ async def test_an_unpost_of_round_1_takes_back_its_late_matchs_tick_too(
     _event(store, "reqjohnson00001", "unpost", _at(4, 16, 19), amount=None)
     week = await _service(store, grants).read(2031, casework=True, finance=False, development=False)
     assert next(f for f in week.registrar or [] if f.key == "posted").value == 1
+
+
+# --- A match CampMinder posted is no offer (big push 130) ----------------------------------------------------------
+
+_MATCH_ONLY = {"round": 1, "decided": "500", "result": None, "match": "500", "match_fund": "riverbend_match"}
+_CONVERTED = {"round": 1, "match": "500", "match_fund": "riverbend_match", "regular_open": True}
+
+
+def _match_post(store: FakeDecisionsStore, request_id: str, created: datetime, snapshot: dict[str, Any]) -> None:
+    """The nightly match job's own post: CampMinder posted the camp's match, and staff offered nothing."""
+    _event(store, request_id, "post", created, amount="500")
+    store.events[-1] = replace(store.events[-1], snapshot=snapshot, lock_source="campminder_added")
+
+
+def _week_figures(week: Any) -> dict[str, tuple[float, float]]:
+    return {f.key: (f.value, f.previous) for f in [*(week.registrar or []), *(week.finance or [])]}
+
+
+@pytest.mark.asyncio
+async def test_a_match_campminder_posted_on_its_own_is_no_offer_this_week_or_last() -> None:
+    """Nobody offered the family anything, so Offers posted, Queue cleared, Avg award and the feed leave it out, in
+    both windows. Families helped keeps it: the money stands."""
+    store = _Store()
+    for request_id, household, person in (
+        ("reqmatch0000001", 1000001, 1000011),
+        ("reqmatch0000002", 1000002, 1000012),
+        ("reqoffer0000001", 1000003, 1000013),
+    ):
+        seed_request(store, request_id, household=household, person=person)
+    _match_post(store, "reqmatch0000001", _at(4, 7), _MATCH_ONLY)
+    _match_post(store, "reqmatch0000002", _at(4, 15), _MATCH_ONLY)
+    _event(store, "reqoffer0000001", "post", _at(4, 15, 18), amount="1500")
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    figures = _week_figures(week)
+    assert (figures["posted"], figures["cleared"]) == ((1, 0), (1, 0))
+    assert figures["avg"] == (1500, 0)
+    assert figures["helped"] == (3, 1)
+    assert [f.words for f in week.feed if f.kind == "posted"] == ["Chen · R1 $1,500"]
+
+
+@pytest.mark.asyncio
+async def test_a_form_taking_over_a_match_is_no_new_offer_and_the_real_round_1_counts_once() -> None:
+    """The nightly conversion undoes the match-only post and writes the match lock on the form's request. Neither is an
+    offer; the family stays helped; staff's own Round 1 later that week is the one offer."""
+    store = _Store()
+    seed_request(store, "reqmatch0000001", household=1000001, person=1000011)
+    seed_request(store, "reqform00000001", household=1000001, person=1000011)
+    _match_post(store, "reqmatch0000001", _at(4, 7), _MATCH_ONLY)
+    _event(store, "reqmatch0000001", "unpost", _at(4, 14), amount=None)
+    _match_post(store, "reqform00000001", _at(4, 14), _CONVERTED)
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    figures = _week_figures(week)
+    assert (figures["posted"], figures["cleared"], figures["avg"]) == ((0, 0), (0, 0), (0, 0))
+    assert figures["helped"] == (1, 1)
+    assert [f for f in week.feed if f.kind == "posted"] == []
+    _event(store, "reqform00000001", "post", _at(4, 15), amount="1500")
+    store.events[-1] = replace(store.events[-1], snapshot={"result": {"r1": "1000"}, "match": "500"})
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=True, development=False)
+    figures = _week_figures(week)
+    assert (figures["posted"], figures["cleared"], figures["avg"]) == ((1, 0), (1, 0), (1500, 0))
+    assert [f.words for f in week.feed if f.kind == "posted"] == ["Johnson · R1 $1,500"]
+
+
+# --- Outside grants in counts a grant posted to the whole household (big push 231) ---------------------------------
+
+
+def _household_grant(amount: str, recorded: datetime, **over: Any) -> Any:
+    """An outside line CampMinder posted to a household whose camper nobody has named: the register counts it for no
+    request, but it is money in, and Awards counts it."""
+    row = replace(grant_row("reqjohnson00001", amount), recorded_at=recorded, counts=False, requests=())
+    return replace(row, person_cm_id=0, session_cm_id=0, **over)
+
+
+def _outside_in(week: Any) -> tuple[float, float]:
+    figure = next(f for f in week.development or [] if f.key == "outside_in")
+    return figure.value, figure.previous
+
+
+@pytest.mark.asyncio
+async def test_a_grant_posted_to_the_household_is_in_outside_grants_in_and_developments_feed() -> None:
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    grants = _Grants([_household_grant("800", _at(4, 15)), _household_grant("300", _at(4, 8))])
+    week = await _service(store, grants).read(2031, casework=False, finance=False, development=True)
+    assert _outside_in(week) == (800, 300)
+    assert [f.words for f in week.feed if f.kind == "grant"] == ["Regional Fund grant · $800 posted"]
+
+
+@pytest.mark.asyncio
+async def test_an_undecided_reversed_or_withdrawn_line_is_no_outside_grant_in() -> None:
+    """Only a live outside line CampMinder posted joins: not a line nobody has decided who pays (it isn't outside yet),
+    not a reversed one, and not a commitment that no longer counts (its camper cancelled)."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    grants = _Grants(
+        [
+            _household_grant("800", _at(4, 15), side="undecided"),
+            _household_grant("700", _at(4, 15), is_reversed=True),
+            _household_grant("600", _at(4, 15), kind="commitment"),
+        ]
+    )
+    week = await _service(store, grants).read(2031, casework=False, finance=False, development=True)
+    assert _outside_in(week) == (0, 0)
+    assert [f for f in week.feed if f.kind == "grant"] == []
+
+
+@pytest.mark.asyncio
+async def test_an_open_commitment_still_counts_in_outside_grants_in() -> None:
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    open_one = replace(grant_row("reqjohnson00001", "900"), kind="commitment", recorded_at=_at(4, 15))
+    week = await _service(store, _Grants([open_one])).read(2031, casework=False, finance=False, development=True)
+    assert _outside_in(week) == (900, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_household_grant_stays_out_of_the_registrars_feed_and_grants_entered() -> None:
+    """The registrar's Grants entered counts grants on a camper, and the family feed lists the same ones."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    grants = _Grants([_household_grant("800", _at(4, 15))])
+    week = await _service(store, grants).read(2031, casework=True, finance=False, development=True)
+    assert _week_figures(week)["grants"] == (0, 0)
+    assert [f for f in week.feed if f.kind == "grant"] == []
+    assert _outside_in(week) == (800, 0)

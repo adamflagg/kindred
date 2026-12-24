@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from bunking.financial_aid.decisions import DecisionEvent, EventKind, RoundState, fold_rounds, needs_finance
-from bunking.financial_aid.decisions.rounds import late_match_due, only_a_match
+from bunking.financial_aid.decisions.rounds import late_match_due, offers_nothing, only_a_match
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, with_lever
 
 T0 = datetime(2031, 3, 1, 17, 0, tzinfo=UTC)
@@ -821,3 +821,26 @@ def test_a_round_1_with_the_camps_own_part_in_it_is_not_only_a_match() -> None:
 def test_a_zero_round_1_with_no_match_is_not_only_a_match() -> None:
     assert not only_a_match(_round_1("0", {"result": None}))
     assert not only_a_match(_round_1("0", None))
+
+
+def test_a_post_of_the_camps_match_alone_offers_the_family_nothing() -> None:
+    """Two posts the nightly match job writes are no offer: a match-only request's (nothing priced it, all of it is the
+    match) and a converted Round 1's match lock (`regular_open`)."""
+    assert offers_nothing(ev("post", amount=Decimal(500), snapshot={"result": None, "match": "500"}))
+    assert offers_nothing(ev("post", amount=Decimal("0.75"), snapshot={"match": "0.75"}))
+    assert offers_nothing(ev("post", amount=Decimal(500), snapshot={"match": "500", "regular_open": True}))
+
+
+def test_a_post_with_the_camps_own_part_or_a_price_is_an_offer() -> None:
+    priced = {"result": {"r1": "0"}, "match": "500"}
+    assert not offers_nothing(ev("post", amount=Decimal(500), snapshot=priced))  # the match covers a priced Round 1
+    assert not offers_nothing(ev("post", amount=Decimal(800), snapshot={"result": None, "match": "500"}))
+    assert not offers_nothing(ev("post", amount=Decimal(500), snapshot={"result": None}))
+    assert not offers_nothing(ev("post", amount=Decimal(0), snapshot=None))
+
+
+def test_only_a_round_1_post_can_be_the_match_alone() -> None:
+    """A late match's own tick is an offer posted (spec A v2), and no later round holds the camp's match."""
+    match = {"result": None, "match": "500", "regular_open": True}
+    assert not offers_nothing(ev("match_post", amount=Decimal(500), snapshot=match))
+    assert not offers_nothing(ev("post", 2, amount=Decimal(500), snapshot=match))

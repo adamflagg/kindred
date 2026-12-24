@@ -36,7 +36,7 @@ from api.services.financial_aid_today import (
     week_start,
 )
 from bunking.financial_aid.change_replay import LogRow
-from bunking.financial_aid.decisions.rounds import DecisionEvent
+from bunking.financial_aid.decisions.rounds import DecisionEvent, offers_nothing
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 
 FEED_SIZE: Final = 6
@@ -93,6 +93,19 @@ def _amount(event: DecisionEvent) -> Decimal:
 
 def _live_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
     return [r for r in register if r.counts and not r.is_reversed and r.recorded_at is not None]
+
+
+def _development_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
+    """Development's grants: the live ones above, plus every live outside line CampMinder posted that sits on no camper
+    (`counts` False: a grant to the whole household). It pays for no request yet, but it is money given, and Awards
+    beside it counts it. A line nobody has decided who pays is not outside, so it is not one."""
+    return [
+        r
+        for r in register
+        if (r.counts or (r.kind == "ledger" and r.side == "outside"))
+        and not r.is_reversed
+        and r.recorded_at is not None
+    ]
 
 
 # A tick -> the undos that take it back. As the fold reads it (rounds._latest_undo): an `unpost` of the round also
@@ -221,7 +234,7 @@ def _development(
     funder_log: Sequence[LogRow],
     awards: Mapping[date, int],
 ) -> list[WeekFigureOut]:
-    outside = [r for r in _live_grants(register) if r.side == "outside"]  # who pays, by the who-pays rule
+    outside = [r for r in _development_grants(register) if r.side == "outside"]  # who pays, by the who-pays rule
     now, before = windows.split(outside, _recorded_day)
     edits, edits_before = windows.split(funder_log, lambda r: _day(r.created))
     one_day = timedelta(days=1)
@@ -372,7 +385,9 @@ class TodayWeekService:
         request_household = {r.id: r.household_cm_id for r in requests}
         request_person = {r.id: r.person_cm_id for r in requests}
 
-        standing = _without_undone(events)
+        # A match CampMinder posted on its own is no offer: Offers posted, Queue cleared, Avg award and the feed leave its
+        # post out. Families helped replays `events` whole, so the family whose money stands stays counted.
+        standing = [e for e in _without_undone(events) if not offers_nothing(e)]
         kept = self._feed(
             windows,
             now,
@@ -520,7 +535,7 @@ class TodayWeekService:
                     )
                 )
         if families or development:  # a caller with no section sees no funder or grant item
-            for row in _live_grants(register):
+            for row in _live_grants(register) if families else _development_grants(register):
                 grantor = grantor_names.get(row.grantor_key, UNMATCHED)
                 at = row.recorded_at or now
                 if families:

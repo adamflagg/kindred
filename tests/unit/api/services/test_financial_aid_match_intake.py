@@ -27,9 +27,11 @@ from api.services.financial_aid_intake_types import (
     AttendeeRow,
 )
 from api.services.financial_aid_match_intake import MatchOnly, MatchRecord, plan_campminder_matches
-from api.services.financial_aid_queues import row_queues
+from api.services.financial_aid_queues import close_row, row_queues
+from api.services.financial_aid_reports_facts import report_requests
 from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
 from bunking.financial_aid.payer import Fund, FundTerms, PayerIndex
+from bunking.financial_aid.reports.statistics import outcome_kinds
 from tests.unit.api.services.decisions_fakes import (
     EMMA,
     T0,
@@ -318,6 +320,47 @@ async def test_a_match_only_request_is_in_no_queue_and_no_today_line() -> None:
     today = build_today(_inputs([row]), casework=True, finance=False)
     assert today.casework is not None
     assert [(line.key, line.items) for line in today.casework if line.items] == []
+    # The season bar's segments mirror those lists, so it counts the request nowhere either.
+    assert today.stages is not None
+    assert (today.stages.waiting_on_family, today.stages.live, today.stages.offered, today.stages.families) == (
+        0,
+        0,
+        0,
+        0,
+    )
+    finished = build_today(_inputs([close_row(row)]), casework=True, finance=False).stages
+    assert finished is not None
+    assert finished.closed == 0  # a done season: it was never a request anyone closed
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_request_campminder_disagrees_with_still_shows_its_flag() -> None:
+    """The bar skips a match-only request, its flag chips do not: once CampMinder's money disagrees with it, it is on
+    Not reconciled, and the chip is the count of that list (D21)."""
+    store = _store()
+    request_id = await _match_only(store)
+    row = (await _grid_row(store, request_id)).model_copy(update={"queues": ["not_reconciled", "to_reverse"]})
+    from api.services.financial_aid_today import build_today
+    from tests.unit.api.services.test_financial_aid_today import _inputs
+
+    stages = build_today(_inputs([row]), casework=True, finance=False).stages
+    assert stages is not None
+    assert (stages.flags.not_reconciled, stages.flags.to_reverse, stages.live) == (1, 1, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_match_only_or_converted_round_1_is_not_waiting_for_a_response() -> None:
+    """RPT-23: nobody offered either family anything. A match-only Round 1 is CampMinder's match alone; a converted one
+    still needs its offer. The match stays Awarded on both (N10)."""
+    only = _store()
+    only_id = await _match_only(only)
+    converted = _store()
+    await _converted(converted)
+    for store, request_id in ((only, only_id), (converted, LIAM)):
+        season = await _service(store).season(YEAR)
+        (request,) = [r for r in report_requests(season, received={}, corrections=[]) if r.request_id == request_id]
+        assert outcome_kinds(request) == frozenset()
+        assert request.awarded() == Decimal(400)
 
 
 @pytest.mark.asyncio

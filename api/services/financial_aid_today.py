@@ -807,7 +807,8 @@ def week_start(day: date) -> date:
 
 def _stages(inputs: TodayInputs) -> TodayStagesOut:
     """The bar: each live request once, by its own Stage. The chips: each flag's queue membership, every row the strip
-    counts for it (D21)."""
+    counts for it (D21). A match-only request is on the chips alone: nobody offered the family anything, so it is in no
+    list a segment opens (row_queues), and no request anyone closed in a done season."""
     segments: dict[str, int] = dict.fromkeys(BAR_SEGMENTS, 0)
     flags: dict[str, int] = dict.fromkeys(FLAG_STAGES, 0)
     households: set[int] = set()
@@ -815,6 +816,8 @@ def _stages(inputs: TodayInputs) -> TodayStagesOut:
     for row in inputs.rows:
         for flag in FLAG_STAGES:
             flags[flag] += bool(row.queues and flag in row.queues)
+        if row.match_only:
+            continue
         if row.closed:
             # A done season (CSD-4): nothing is live. A request that keeps a finished word in the grid (Posted, Accepted,
             # Refused by finance) is still counted here, so it does not vanish from the bar; Cancelled stays out.
@@ -848,11 +851,15 @@ def _stages(inputs: TodayInputs) -> TodayStagesOut:
 def _posted_parts(rows: Iterable[GridRowOut]) -> Iterable[tuple[date | None, Decimal]]:
     """Each posted round's money as budget.py's `_tally_round` counts it in Posted, with its `posted_on`: nothing when
     clawed back (D54), and otherwise only its inside part, the round's amount less the money below the line
-    (`outside_budget`, the grid's tag of counted_part's second half)."""
+    (`outside_budget`, the grid's tag of counted_part's second half). A round not posted may hold a converted match
+    lock (`match_posted`, N10): the budget counts it as Posted whatever the round waits on, so it is here too, on the
+    day CampMinder posted the match. It is wholly the camp's, or wholly below the line on a type that doesn't count."""
     for row in rows:
         for r in row.rounds:
             if r.status == "posted" and not r.clawed_back:
                 yield r.posted_on, Decimal(str(r.posted or 0)) - Decimal(str(r.outside_budget or 0))
+            elif r.match_posted > 0 and r.counts_toward_budget:
+                yield r.match_posted_on, Decimal(str(r.match_posted))
 
 
 POSTS_UNDATED_TITLE: Final = (
