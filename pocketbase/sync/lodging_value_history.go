@@ -90,7 +90,7 @@ type lodgingValueObservation struct {
 	// elsewhere in this repo has produced 7+ formats, and a strict parse that
 	// fails would discard the change rather than the timestamp. The one entry
 	// that is not CampMinder's is a swept clear: an answer it stopped returning
-	// has no change time, so that is when the sweep saw it gone.
+	// has no change time, so that is when the sync asked and found it gone.
 	SourceChangedAt string
 
 	// IsGenesis marks the first observation of a value rather than a transition.

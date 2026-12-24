@@ -261,13 +261,18 @@ func (s *LodgingAssignmentsSync) removePlacement(rec *core.Record, sourceField s
 type cabinClears struct {
 	// fields maps the cabin questions' definition PB ids to their CampMinder ids.
 	fields map[string]int
-	// unanswered owners came back with nothing at all although Kindred holds several of their
-	// answers. That is a short read, not a cleared cabin, so their cabin is not judged.
+	// unanswered owners came back with nothing at all although Kindred holds a cabin and other
+	// answers of theirs. That is a short read, not a cleared cabin, so none of their answers is
+	// judged: dropping the others would make the next empty answer look like a cleared cabin.
 	unanswered map[string]bool
+	// askedAt is when each owner's answers were asked for.
+	askedAt map[string]time.Time
 }
 
 func newCabinClears(fieldDefMapping map[int]string) *cabinClears {
-	c := &cabinClears{fields: make(map[string]int), unanswered: make(map[string]bool)}
+	c := &cabinClears{
+		fields: make(map[string]int), unanswered: make(map[string]bool), askedAt: make(map[string]time.Time),
+	}
 	for fieldCMID := range lodgingRetainedHistoryFields {
 		if def := fieldDefMapping[fieldCMID]; def != "" {
 			c.fields[def] = fieldCMID
@@ -276,34 +281,40 @@ func newCabinClears(fieldDefMapping map[int]string) *cabinClears {
 	return c
 }
 
-// noteAnswer records how many answers one successful fetch returned for an owner Kindred holds
-// `stored` answers of. An owner whose cabin was their only stored answer is still judged:
-// clearing it leaves CampMinder with nothing to return.
-func (c *cabinClears) noteAnswer(ownerPBID string, answers, stored int) {
+// noteAnswer records one successful fetch, asked for at askedAt: how many answers it returned for
+// an owner with `stored` answers in Kindred (storedWithCabin). An owner whose cabin was their
+// only stored answer is still judged: clearing it leaves CampMinder with nothing to return.
+func (c *cabinClears) noteAnswer(ownerPBID string, askedAt time.Time, answers, stored int) {
+	c.askedAt[ownerPBID] = askedAt
 	if answers == 0 && stored > 1 {
 		c.unanswered[ownerPBID] = true
+		slog.Warn("Custom values kept: CampMinder returned none of the stored answers of an owner with a cabin",
+			"owner", ownerPBID, "stored", stored)
 	}
 }
 
-// unjudged reports whether the orphan sweep must leave this value alone.
-func (c *cabinClears) unjudged(ownerPBID, fieldDefPBID string) bool {
-	if c == nil || !c.unanswered[ownerPBID] || c.fields[fieldDefPBID] == 0 {
-		return false
-	}
-	slog.Warn("Cabin value kept: CampMinder returned none of its owner's stored answers", "owner", ownerPBID)
-	return true
+// unjudged reports whether the orphan sweep must leave this owner's values alone.
+func (c *cabinClears) unjudged(ownerPBID string) bool {
+	return c != nil && c.unanswered[ownerPBID]
 }
 
 // deleteRow returns the sweep's delete for a custom-values collection whose owner relation is
-// ownerField, living in ownerCollection. A cabin value is deleted together with the ” entry
+// ownerField, living in ownerCollection. A cabin value is deleted together with the empty entry
 // that records the clear, or not at all: with the entry missing, the placement would stay on the
 // board for good, and a cabin typed later for a second weekend would put the old one back on the
 // first.
 func (c *cabinClears) deleteRow(app core.App, ownerField, ownerCollection string) func(*core.Record) error {
 	return func(record *core.Record) error {
 		var fieldCMID int
+		// CampMinder gives no time for an answer it stopped returning. The clear is timed by the
+		// request that found it gone, not by this sweep, which runs only after every owner was
+		// read: a cabin typed in between must sort after the clear.
+		seenAt := time.Now()
 		if c != nil {
 			fieldCMID = c.fields[record.GetString("field_definition")]
+			if asked, ok := c.askedAt[record.GetString(ownerField)]; ok {
+				seenAt = asked
+			}
 		}
 		oldValue := record.GetString("value")
 		if fieldCMID == 0 || oldValue == "" {
@@ -319,10 +330,7 @@ func (c *cabinClears) deleteRow(app core.App, ownerField, ownerCollection string
 		}
 		obs := lodgingValueObservation{
 			Year: record.GetInt("year"), FieldCMID: fieldCMID, OldValue: oldValue,
-			// CampMinder gives no time for an answer it stopped returning, so the clear is timed
-			// by when it was seen. That can only be late, which keeps a cabin on a weekend that
-			// started in between rather than taking it off.
-			SourceChangedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			SourceChangedAt: seenAt.UTC().Format(time.RFC3339Nano),
 		}
 		if ownerField == "household" {
 			obs.HouseholdCMID = cmID
@@ -338,15 +346,34 @@ func (c *cabinClears) deleteRow(app core.App, ownerField, ownerCollection string
 	}
 }
 
-// storedAnswersByOwner counts the stored answers a run could see again, per owner: every
-// preloaded row except those of questions Kindred no longer collects.
-func storedAnswersByOwner(
+// storedWithCabin counts the stored answers a run could see again, for each owner with a cabin
+// value: every preloaded row except those of questions Kindred no longer collects.
+func (c *cabinClears) storedWithCabin(
 	existing map[string]*core.Record, ownerField string, uncollected map[string]bool,
 ) map[string]int {
 	out := make(map[string]int)
 	for _, r := range existing {
-		if !uncollected[r.GetString("field_definition")] {
-			out[r.GetString(ownerField)]++
+		if c.fields[r.GetString("field_definition")] != 0 && r.GetString("value") != "" {
+			out[r.GetString(ownerField)] = 0
+		}
+	}
+	for _, r := range existing {
+		owner := r.GetString(ownerField)
+		if _, ok := out[owner]; ok && !uncollected[r.GetString("field_definition")] {
+			out[owner]++
+		}
+	}
+	return out
+}
+
+// withoutContradictedClears drops the captured clears CampMinder has since contradicted: a cabin
+// it returns today, last changed before the clear was seen, was never cleared. Keeping such an
+// entry would leave a weekend that started after it without the cabin.
+func withoutContradictedClears(history []valueWrite, current valueWrite) []valueWrite {
+	out := make([]valueWrite, 0, len(history))
+	for _, w := range history {
+		if w.Value != "" || !w.At.After(current.At) {
+			out = append(out, w)
 		}
 	}
 	return out

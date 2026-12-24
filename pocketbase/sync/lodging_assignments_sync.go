@@ -696,8 +696,9 @@ func (s *LodgingAssignmentsSync) historyWeekends(in *ingestContext) ([]weekendVa
 	}
 
 	key := valueHistoryKey{FieldCMID: fieldCMID, HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID}
-	weekends := attributeFromHistory(in.Candidates, s.valueHistory[key],
-		valueWrite{At: in.LastUpdated, Value: in.Raw}, in.Now, s.location())
+	current := valueWrite{At: in.LastUpdated, Value: in.Raw}
+	weekends := attributeFromHistory(in.Candidates, withoutContradictedClears(s.valueHistory[key], current),
+		current, in.Now, s.location())
 	for i := range weekends {
 		if weekends[i].placed() {
 			return weekends, true

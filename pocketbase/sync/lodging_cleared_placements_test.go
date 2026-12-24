@@ -273,6 +273,47 @@ func TestClearedCabinKeepsAStartedWeekend(t *testing.T) {
 	}
 }
 
+// TestAClearCampMinderContradictsIsIgnored: a cabin that comes back with a change time from before
+// the captured clear was never cleared, so a weekend that started in between keeps it. A cabin
+// typed after the clear leaves that weekend empty.
+func TestAClearCampMinderContradictsIsIgnored(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, lastUpdated string
+		placed            bool
+	}{
+		{name: "same change time as before the clear", lastUpdated: clearedTyped, placed: true},
+		{name: "typed after the clear", lastUpdated: "2024-06-10T09:00:00.0000000+00:00"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := seedClearedFixture(t, clearedStartedStart, clearedStartedEnd)
+			later := addSession(t, f.app, cmIDFamilyCamp2, "Family Camp 2", sessionTypeFamily,
+				clearedFutureStart, clearedFutureEnd, clearedYear)
+			child, err := f.app.FindFirstRecordByData("persons", "cm_id", 5001)
+			if err != nil {
+				t.Fatalf("find child: %v", err)
+			}
+			addAttendee(t, f.app, child.Id, later, 5001, statusIDActiveEnrolled, clearedYear)
+			// The clear took the placement off before the first weekend started.
+			recordCabin(t, f.app, cmIDFamilyCampCabin, clearedHousehold, 0, histCabinA, "", clearedObserved)
+			deleteRecord(t, f.app, "lodging_assignments", f.householdPlaced)
+			setField(t, f.app, "household_custom_values", f.value, "last_updated", tc.lastUpdated)
+
+			runLodgingSync(t, f.app, clearedYear, false)
+
+			rows, err := f.app.FindRecordsByFilter("lodging_assignments",
+				fmt.Sprintf("household_cm_id = %d && session_cm_id = %d", clearedHousehold, cmIDFamilyCamp1), "", 0, 0)
+			if err != nil {
+				t.Fatalf("find placements: %v", err)
+			}
+			if got := len(rows) == 1; got != tc.placed {
+				t.Errorf("first weekend placed = %v, want %v", got, tc.placed)
+			}
+		})
+	}
+}
+
 // TestClearedSweepKeepsWhatItCannotBeSureOf: each case leaves the household without a readable
 // cabin value and must still keep its placement.
 func TestClearedSweepKeepsWhatItCannotBeSureOf(t *testing.T) {
@@ -433,7 +474,7 @@ func TestClearedSweepDryRunListsWhatItWouldRemove(t *testing.T) {
 	}
 }
 
-// TestSweptCabinValueRecordsTheClear drives the real custom-values sweeps. The ” entry is what
+// TestSweptCabinValueRecordsTheClear drives the real custom-values sweeps. The empty entry is what
 // stops a cabin cleared before weekend 1 and typed again for weekend 2 from landing on weekend
 // 1, and what tells the board's sweep the cabin was cleared rather than unread.
 func TestSweptCabinValueRecordsTheClear(t *testing.T) {
@@ -584,6 +625,21 @@ func newCabinSweepFixture(t *testing.T, tc *cabinSweepCase) *cabinSweepFixture {
 	return f
 }
 
+// timedReplies notes when each path was last asked for.
+type timedReplies struct {
+	http.RoundTripper
+	asked map[string]time.Time
+}
+
+func (r timedReplies) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.asked[req.URL.Path] = time.Now()
+	resp, err := r.RoundTripper.RoundTrip(req)
+	if err != nil {
+		return nil, fmt.Errorf("asking for %s: %w", req.URL.Path, err)
+	}
+	return resp, nil
+}
+
 // garbledReply answers one path with a body that is not JSON, and the rest from replies.
 type garbledReply struct {
 	replies fakeCampMinder
@@ -602,7 +658,9 @@ func (g garbledReply) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // TestCustomValuesSyncClearsOnlyWhatCampMinderAnswered drives each custom-values Sync against a
 // stand-in for CampMinder. An answer that comes back without the cabin clears it. An answer
-// that comes back with nothing at all, or that cannot be read, says nothing about the cabin.
+// that comes back with nothing at all, or that cannot be read, says nothing about the cabin,
+// however many nights in a row it comes. A clear is timed no later than the request that found
+// the cabin gone: a cabin typed after that request must sort after the clear.
 //
 // Not parallel: t.Setenv for the client, and serveCampMinder swaps a global.
 func TestCustomValuesSyncClearsOnlyWhatCampMinderAnswered(t *testing.T) {
@@ -649,23 +707,43 @@ func TestCustomValuesSyncClearsOnlyWhatCampMinderAnswered(t *testing.T) {
 				if tc.garbled {
 					http.DefaultTransport = garbledReply{replies, "/" + fmt.Sprintf(path, 1)}
 				}
+				timed := timedReplies{http.DefaultTransport, map[string]time.Time{}}
+				http.DefaultTransport = timed
 				client := newTestCampMinderClient(t, uncollectedTestYear)
-				var service interface{ Sync(context.Context) error }
-				if collection == "person_custom_values" {
-					service = NewPersonCustomFieldValuesSync(f.app, client)
-				} else {
-					service = NewHouseholdCustomFieldValuesSync(f.app, client)
-				}
-				if err := service.Sync(context.Background()); err != nil {
-					t.Fatalf("Sync: %v", err)
-				}
+				var firstAsked time.Time
+				for night := 1; night <= 2; night++ {
+					var service interface{ Sync(context.Context) error }
+					if collection == "person_custom_values" {
+						service = NewPersonCustomFieldValuesSync(f.app, client)
+					} else {
+						service = NewHouseholdCustomFieldValuesSync(f.app, client)
+					}
+					if err := service.Sync(context.Background()); err != nil {
+						t.Fatalf("Sync, night %d: %v", night, err)
+					}
+					if night == 1 {
+						firstAsked = timed.asked["/"+fmt.Sprintf(path, 1)]
+					}
 
-				kept, captured := len(f.values(t, collection, owner, cabin)), len(historyRows(t, f.app))
-				if tc.cleared && (kept != 0 || captured != 1) {
-					t.Errorf("cabin rows = %d, captured clears = %d, want 0 and 1", kept, captured)
+					kept, captured := len(f.values(t, collection, owner, cabin)), len(historyRows(t, f.app))
+					if tc.cleared && (kept != 0 || captured != 1) {
+						t.Errorf("night %d: cabin rows = %d, captured clears = %d, want 0 and 1", night, kept, captured)
+					}
+					if !tc.cleared && (kept != 1 || captured != 0) {
+						t.Errorf("night %d: cabin rows = %d, captured clears = %d, want 1 and 0", night, kept, captured)
+					}
 				}
-				if !tc.cleared && (kept != 1 || captured != 0) {
-					t.Errorf("cabin rows = %d, captured clears = %d, want 1 and 0", kept, captured)
+				if firstAsked.IsZero() {
+					t.Fatal("the owner was never asked for")
+				}
+				for _, row := range historyRows(t, f.app) {
+					at, err := time.Parse(time.RFC3339Nano, row.GetString("source_changed_at"))
+					if err != nil {
+						t.Fatalf("parse the clear's time: %v", err)
+					}
+					if at.After(firstAsked) {
+						t.Errorf("the clear is timed %v after its owner was asked for", at.Sub(firstAsked))
+					}
 				}
 			})
 		}

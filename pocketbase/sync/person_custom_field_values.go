@@ -159,7 +159,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("preloading existing records: %w", err)
 	}
-	storedAnswers := storedAnswersByOwner(existingRecords, "person", s.uncollectedDefs)
+	storedAnswers := s.cabinClears.storedWithCabin(existingRecords, "person", s.uncollectedDefs)
 
 	s.SyncSuccessful = true
 
@@ -194,7 +194,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		// Fetch custom field values for this person (paginated)
-		answeredBefore := len(s.ProcessedKeys)
+		askedAt, answeredBefore := time.Now(), len(s.ProcessedKeys)
 		err := s.syncPersonCustomFieldValues(
 			ctx, personCMID, personPBId, year, fieldDefMapping, existingRecords)
 		if err != nil {
@@ -208,7 +208,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		sweptOwners[personPBId] = true
-		s.cabinClears.noteAnswer(personPBId, len(s.ProcessedKeys)-answeredBefore, storedAnswers[personPBId])
+		s.cabinClears.noteAnswer(personPBId, askedAt, len(s.ProcessedKeys)-answeredBefore, storedAnswers[personPBId])
 	}
 
 	// Delete orphans (values no longer present in API response)
@@ -702,7 +702,7 @@ func (s *PersonCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map[st
 			if s.uncollectedDefs[record.GetString("field_definition")] {
 				return "", false
 			}
-			if s.cabinClears.unjudged(personPBId, record.GetString("field_definition")) {
+			if s.cabinClears.unjudged(personPBId) {
 				return "", false
 			}
 

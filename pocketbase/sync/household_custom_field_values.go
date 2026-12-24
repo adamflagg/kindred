@@ -154,7 +154,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("preloading existing records: %w", err)
 	}
-	storedAnswers := storedAnswersByOwner(existingRecords, "household", s.uncollectedDefs)
+	storedAnswers := s.cabinClears.storedWithCabin(existingRecords, "household", s.uncollectedDefs)
 
 	s.SyncSuccessful = true
 
@@ -189,7 +189,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		// Fetch custom field values for this household
-		answeredBefore := len(s.ProcessedKeys)
+		askedAt, answeredBefore := time.Now(), len(s.ProcessedKeys)
 		err := s.syncHouseholdCustomFieldValues(
 			ctx, householdCMID, householdPBId, year, fieldDefMapping, existingRecords)
 		if err != nil {
@@ -203,7 +203,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		sweptOwners[householdPBId] = true
-		s.cabinClears.noteAnswer(householdPBId, len(s.ProcessedKeys)-answeredBefore, storedAnswers[householdPBId])
+		s.cabinClears.noteAnswer(householdPBId, askedAt, len(s.ProcessedKeys)-answeredBefore, storedAnswers[householdPBId])
 	}
 
 	// Delete orphans
@@ -656,7 +656,7 @@ func (s *HouseholdCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map
 			if s.uncollectedDefs[record.GetString("field_definition")] {
 				return "", false
 			}
-			if s.cabinClears.unjudged(householdPBId, record.GetString("field_definition")) {
+			if s.cabinClears.unjudged(householdPBId) {
 				return "", false
 			}
 
