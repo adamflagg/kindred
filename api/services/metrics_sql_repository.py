@@ -25,7 +25,15 @@ from bunking.session_fees import (
 from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
-from .metrics_repository import APPLICATION_FORM_FIELDS, PERSON_FIELDS, DrilldownHousehold
+from .metrics_repository import (
+    APPLICATION_FORM_FIELDS,
+    PERSON_FIELDS,
+    TOTAL_ADULTS_FIELD,
+    DrilldownHousehold,
+    FamilyRate,
+    adult_name,
+    family_rate,
+)
 from .metrics_sql_connection import get_connection
 
 logger = get_logger(__name__)
@@ -718,6 +726,45 @@ class MetricsSQLRepository:
         )
         return {(int(r["person_cm_id"]), int(r["session_cm_id"])): r["posted"] for r in rows}
 
+    async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
+        holds it (``family_camp_people.py``)."""
+        rows = self._query(
+            """SELECT p.cm_id, v.value
+               FROM person_custom_values v
+               JOIN persons p ON p.id = v.person
+               WHERE v.year = ? AND v.value != ''
+                 AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name = ?)""",
+            (year, TOTAL_ADULTS_FIELD),
+        )
+        return {int(r["cm_id"]): r["value"] for r in rows}
+
+    async def fetch_family_camp_adult_names(self, year: int) -> dict[int, list[str]]:
+        """Household CampMinder id → the names in its Family Camp adult slots, blank ones and placeholders included
+        (``family_camp_people.py`` counts the real ones)."""
+        rows = self._query(
+            """SELECT h.cm_id, a.name, a.first_name, a.last_name
+               FROM family_camp_adults a
+               JOIN households h ON h.id = a.household
+               WHERE a.year = ?""",
+            (year,),
+        )
+        names: dict[int, list[str]] = {}
+        for r in rows:
+            names.setdefault(int(r["cm_id"]), []).append(adult_name(r["name"], r["first_name"], r["last_name"]))
+        return names
+
+    async def fetch_billed_infants(self, year: int) -> set[int]:
+        """The CampMinder ids of everyone CampMinder billed a Family Camp infant's fee and has not reversed."""
+        rows = self._query(
+            """SELECT DISTINCT person_cm_id
+               FROM financial_transactions
+               WHERE year = ? AND amount > 0 AND NOT is_reversed AND person_cm_id > 0
+                 AND description LIKE '%- Infant'""",
+            (year,),
+        )
+        return {int(r["person_cm_id"]) for r in rows}
+
     # ------------------------------------------------------------------
     # 14. fetch_budget_config
     # ------------------------------------------------------------------
@@ -771,6 +818,16 @@ class MetricsSQLRepository:
         ]
         inherited = inherit_ag_fees(prices, ag_fee_parents(s[:3] for s in sessions))
         return inherit_weekend_fees(inherited, adult_reg_weekends(sessions), per_adult)
+
+    async def fetch_family_rates(self, year: int) -> dict[int, FamilyRate]:
+        """Each priced Family Camp weekend's two fees, keyed by cm_id."""
+        rows = self._query(
+            """SELECT cm_id, family_rate_standard, family_rate_infant
+               FROM camp_sessions WHERE year = ? AND session_type = 'family'""",
+            (year,),
+        )
+        found = {int(r["cm_id"]): family_rate(r["family_rate_standard"], r["family_rate_infant"]) for r in rows}
+        return {cm_id: rate for cm_id, rate in found.items() if rate is not None}
 
     # ------------------------------------------------------------------
     # 16. fetch_registration_dates
