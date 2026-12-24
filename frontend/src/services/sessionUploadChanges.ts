@@ -27,6 +27,7 @@ const REQUEST_FIELDS = [
   'status',
   'source_field',
   'source_fields',
+  'metadata.merged_sources.source_field',
   'requested_person_name',
   'age_preference_target',
   'disposition_reason',
@@ -39,8 +40,10 @@ export interface UploadedRequest {
   request_type: string
   status: string
   source_field: string
-  /** Every field a merged request came from. */
+  /** Every field a request staff merged came from. */
   source_fields: string[] | null
+  /** The same for a request the reader folded together itself: one friend named in two answers. */
+  metadata?: { merged_sources?: Array<{ source_field: string }> } | null
   requested_person_name: string
   age_preference_target: string
   disposition_reason: string
@@ -110,7 +113,8 @@ export async function fetchUploadedRequests(
 const cameFrom = (request: UploadedRequest, answer: UploadAnswer) =>
   request.requester_id === answer.requester_cm_id &&
   (request.source_field === answer.source_field ||
-    (request.source_fields ?? []).includes(answer.source_field))
+    (request.source_fields ?? []).includes(answer.source_field) ||
+    (request.metadata?.merged_sources ?? []).some((s) => s.source_field === answer.source_field))
 
 const isStaffRequest = (request: UploadedRequest) =>
   safeSourceFromField(request.source_field) === 'staff'

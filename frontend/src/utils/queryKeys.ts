@@ -154,15 +154,24 @@ export const queryKeys = {
   /** Admin > Sync's session matching audit; a finished `sessions` sync invalidates it. */
   sessionLineageAudit: () => ['session-lineage-audit'] as const,
   csvPipelineStatus: () => ['csv-pipeline-status'] as const,
+  lastUploadSummaryPrefix: () => ['lastUploadSummary'] as const,
   lastUploadSummary: (year: number) => ['lastUploadSummary', year] as const,
+  sessionUploadChangesPrefix: () => ['sessionUploadChanges'] as const,
   // sessionCmIds is sorted so cache identity is stable regardless of the
   // caller's [sessionCmId, ...agSessionCmIds] order (matches cohortBunkAssignments).
   sessionUploadChanges: (runId: string, sessionCmIds: number[]) =>
     ['sessionUploadChanges', runId, sessionCmIds.toSorted((a, b) => a - b)] as const,
   // The live requests behind that upload's answers. Under the 'bunk-requests' prefix, so every
-  // decision staff make on a request refreshes the "N new" button and its window.
-  uploadedRequests: (runId: string, sessionCmIds: number[]) =>
-    ['bunk-requests', 'uploaded', runId, sessionCmIds.toSorted((a, b) => a - b)] as const,
+  // decision staff make on a request refreshes the "N new" button and its window. The campers are in
+  // the key because the read names them, and a run still being written gains campers.
+  uploadedRequests: (runId: string, sessionCmIds: number[], camperCmIds: number[]) =>
+    [
+      'bunk-requests',
+      'uploaded',
+      runId,
+      sessionCmIds.toSorted((a, b) => a - b),
+      camperCmIds.toSorted((a, b) => a - b),
+    ] as const,
 
   // Users (Tier 2 - user data)
   users: () => ['users'] as const,

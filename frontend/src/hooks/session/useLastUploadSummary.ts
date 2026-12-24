@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
-import { useSyncStatusAPI } from '../useSyncStatusAPI'
+import { useSyncStatusAPI, type SyncStatus } from '../useSyncStatusAPI'
 import { fetchLatestUploadRun } from '../../services/csvPipelineStatus'
 import {
   buildUploadChanges,
@@ -13,7 +13,7 @@ import {
   type UploadChange,
   type UploadChangeCounts,
 } from '../../services/sessionUploadChanges'
-import { queryKeys } from '../../utils/queryKeys'
+import { invalidateRequestQueries, queryKeys } from '../../utils/queryKeys'
 
 export interface LastUploadSummary {
   runId: string | null
@@ -39,7 +39,24 @@ export function useLastUploadSummary(
 ): LastUploadSummary {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   const year = useYear()
+  const queryClient = useQueryClient()
   const { data: syncStatus } = useSyncStatusAPI()
+
+  // A CSV can be uploaded from the header with a board open, and nothing else tells the board when
+  // its answers have been read. The job's end is the signal, not the run's record: that is written
+  // first, and its rows after it.
+  const job: SyncStatus | undefined = syncStatus?.process_requests
+  const processing = job?.status === 'running'
+  const wasProcessing = useRef(false)
+  useEffect(() => {
+    if (wasProcessing.current && !processing) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lastUploadSummaryPrefix() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sessionUploadChangesPrefix() })
+      invalidateRequestQueries(queryClient)
+    }
+    wasProcessing.current = processing
+  }, [processing, queryClient])
+
   const { data: run } = useQuery({
     queryKey: queryKeys.lastUploadSummary(year),
     queryFn: () => fetchLatestUploadRun(fetchWithAuth, year),
@@ -56,7 +73,11 @@ export function useLastUploadSummary(
     enabled: !isAuthLoading && runId !== null && cmIds.length > 0,
   })
   const { data: requests } = useQuery({
-    queryKey: queryKeys.uploadedRequests(runId ?? '', cmIds),
+    queryKey: queryKeys.uploadedRequests(
+      runId ?? '',
+      cmIds,
+      (answers ?? []).map((a) => a.requester_cm_id)
+    ),
     queryFn: () => fetchUploadedRequests(answers ?? [], cmIds, year),
     enabled: answers !== undefined && answers.length > 0,
   })

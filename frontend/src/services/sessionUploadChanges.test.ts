@@ -90,6 +90,12 @@ describe('fetchUploadedRequests', () => {
     expect(filter).toContain('(session_id = 1000001 || session_id = 1000099)')
     expect(filter).toContain('(requester_id = 1 || requester_id = 3)')
     expect(filter).toContain('merged_into = ""')
+    // Of the metadata, only which answers were folded in: the rest is the AI's reasoning.
+    expect(
+      listArgs()
+        ['fields']?.split(',')
+        .filter((f) => f.startsWith('metadata'))
+    ).toEqual(['metadata.merged_sources.source_field'])
   })
 
   it('reads the whole session when the upload covers too many campers to name', async () => {
@@ -136,6 +142,25 @@ describe('buildUploadChanges', () => {
       null
     )
     expect(changes[0]?.requests).toHaveLength(1)
+  })
+
+  it('keeps a request the reader folded into one from another answer', () => {
+    const [folded] = buildUploadChanges(
+      [answer({ source_field: 'bunking_notes' })],
+      [
+        request({
+          source_fields: null,
+          metadata: {
+            merged_sources: [
+              { source_field: 'bunk_request_form' },
+              { source_field: 'bunking_notes' },
+            ],
+          },
+        }),
+      ],
+      null
+    )
+    expect(folded?.requests).toHaveLength(1)
   })
 
   it('leaves out a camper whose answer left no request', () => {

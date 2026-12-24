@@ -93,6 +93,7 @@ describe('invalidateSyncData', () => {
       (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
     )
     expect(invalidatedPrefixes).toContain(queryKeys.lastUploadSummary(2027)[0])
+    expect(invalidatedPrefixes).toContain(queryKeys.sessionUploadChangesPrefix()[0])
   })
 
   it('fires server-side cache invalidation', () => {

@@ -106,9 +106,9 @@ describe('queryKeys.lastUploadSummary', () => {
 describe('queryKeys.uploadedRequests', () => {
   it('is refreshed with every other bunk-request read, so a staff decision reaches the count', () => {
     const prefix = queryKeys.bunkRequestsPrefix()
-    const key = queryKeys.uploadedRequests('r1', [1000099, 1000001])
+    const key = queryKeys.uploadedRequests('r1', [1000099, 1000001], [3, 1])
     expect(key.slice(0, prefix.length)).toEqual([...prefix])
-    expect(key).toEqual(queryKeys.uploadedRequests('r1', [1000001, 1000099]))
+    expect(key).toEqual(queryKeys.uploadedRequests('r1', [1000001, 1000099], [1, 3]))
   })
 })
 

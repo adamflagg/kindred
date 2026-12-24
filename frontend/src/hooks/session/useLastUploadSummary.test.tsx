@@ -9,11 +9,17 @@ vi.mock('../useApiWithAuth', () => ({
 }))
 const season = vi.hoisted(() => ({ year: 2027 }))
 vi.mock('../useCurrentYear', () => ({ useYear: () => season.year }))
-const newest = vi.hoisted((): { uploadedAt: string | undefined } => ({ uploadedAt: undefined }))
+const newest = vi.hoisted((): { uploadedAt: string | undefined; processing: string } => ({
+  uploadedAt: undefined,
+  processing: 'idle',
+}))
 vi.mock('../useSyncStatusAPI', () => ({
   useSyncStatusAPI: () => ({
-    data: newest.uploadedAt && {
-      _bunk_requests_upload: { filename: 'requests.csv', uploaded_at: newest.uploadedAt },
+    data: {
+      process_requests: { status: newest.processing },
+      ...(newest.uploadedAt && {
+        _bunk_requests_upload: { filename: 'requests.csv', uploaded_at: newest.uploadedAt },
+      }),
     },
   }),
 }))
@@ -80,6 +86,7 @@ beforeEach(() => {
   auth.isAuthLoading = false
   season.year = 2027
   newest.uploadedAt = undefined
+  newest.processing = 'idle'
   vi.mocked(fetchUploadAnswers).mockResolvedValue([])
   vi.mocked(fetchUploadedRequests).mockResolvedValue([])
 })
@@ -167,6 +174,41 @@ describe('useLastUploadSummary', () => {
     vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a', 'resolved')])
     void client.invalidateQueries({ queryKey: queryKeys.bunkRequestsPrefix() })
     await waitFor(() => expect(result.current.session).toEqual({ total: 1, needReview: 0 }))
+  })
+
+  it('shows a new upload on an open board as soon as its answers have been read', async () => {
+    mockRun('r1')
+    vi.mocked(fetchUploadAnswers).mockResolvedValue([answer()])
+    vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a')])
+    newest.processing = 'running'
+    const { result, rerender } = render(1000001)
+    await waitFor(() => expect(result.current.session?.total).toBe(1))
+
+    mockRun('r2')
+    vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a'), request('b')])
+    newest.processing = 'success'
+    rerender()
+    await waitFor(() => expect(result.current.runId).toBe('r2'))
+    await waitFor(() => expect(result.current.session?.total).toBe(2))
+  })
+
+  it('lists every camper of a run that was still being written at the first read', async () => {
+    mockRun('r1')
+    vi.mocked(fetchUploadAnswers).mockResolvedValue([answer(1)])
+    // As the server answers: the requests of the campers it was asked for.
+    vi.mocked(fetchUploadedRequests).mockImplementation((answers) =>
+      Promise.resolve(
+        answers.map((a) => request(`r${a.requester_cm_id}`, 'resolved', a.requester_cm_id))
+      )
+    )
+    newest.processing = 'running'
+    const { result, rerender } = render(1000001)
+    await waitFor(() => expect(result.current.session?.total).toBe(1))
+
+    vi.mocked(fetchUploadAnswers).mockResolvedValue([answer(1), answer(3)])
+    newest.processing = 'success'
+    rerender()
+    await waitFor(() => expect(result.current.changes.map((c) => c.camperCmId)).toEqual([1, 3]))
   })
 
   describe('when the CSV was uploaded', () => {

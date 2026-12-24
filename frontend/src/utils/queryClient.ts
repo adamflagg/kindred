@@ -123,6 +123,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'bunk-request-status',
   // Which CSV upload the session board's "N new" button shows: processing one makes it the newest.
   'lastUploadSummary',
+  // That upload's answers: a run is on file before all its rows are, so an early read is short.
+  'sessionUploadChanges',
   // Historical (Tier 1)
   'historical-bunking',
   // Staff (Tier 1)
