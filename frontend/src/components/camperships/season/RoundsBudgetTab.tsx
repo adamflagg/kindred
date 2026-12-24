@@ -209,9 +209,12 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
       {plan !== null && (
         <div className="mb-2">
           <EditPlan
-            // Only the Total's lock is read live: an approval can lock it while the plan is open.
+            // Read live: the Total's lock (an approval can lock it while the plan is open), and the version, because a
+            // change to another section can start a new one and the server saves only onto the latest. The budget's
+            // fingerprint stays the opened one, which is what refuses a save over someone else's budget.
             draft={{
               ...plan.draft,
+              version: (draft.data ?? plan.draft).version,
               budget_total_locked: (draft.data ?? plan.draft).budget_total_locked ?? false,
             }}
             pools={plan.pools}

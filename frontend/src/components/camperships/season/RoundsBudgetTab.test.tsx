@@ -472,14 +472,15 @@ describe('Rounds & budget (spec §5)', () => {
       await userEvent.clear(screen.getByLabelText('Total'))
       await userEvent.type(screen.getByLabelText('Total'), value)
     }
-    /** The server, as `_assert_unchanged` answers: refused unless the save names the content it holds now. */
+    /** The server, as `_rules_draft` and `_assert_unchanged` answer: refused unless the save names the latest version and
+     *  the content it holds now. */
     const serverHolds = (fingerprint: string) =>
       saveSection.mockImplementation(
         (
-          vars: { body: { expected_fingerprint: string } },
+          vars: { body: { base_version: number; expected_fingerprint: string } },
           on: { onSuccess: () => void; onError: (error: Error) => void }
         ) =>
-          vars.body.expected_fingerprint === fingerprint
+          vars.body.base_version === draft.version && vars.body.expected_fingerprint === fingerprint
             ? on.onSuccess()
             : on.onError(new AidWriteError('The rules draft changed', 409))
       )
@@ -517,6 +518,19 @@ describe('Rounds & budget (spec §5)', () => {
       expect(screen.getByLabelText('Pool A')).toHaveValue('80')
       await typeTotal('1010000')
       await save()
+      expect(screen.queryByLabelText('Total')).toBeNull()
+    })
+
+    it("saves when someone else's change was to another section, though it started a new version", async () => {
+      const view = render(page())
+      await openPlan()
+      await typeTotal('1010000')
+      // The draft was the version in effect: their Awards save starts the next one and leaves the budget as it was.
+      draft = { ...draft, version: draft.version + 1 }
+      serverHolds('fp-opened')
+      view.rerender(page())
+      await save()
+      expect(saveSection).toHaveBeenCalledTimes(1)
       expect(screen.queryByLabelText('Total')).toBeNull()
     })
 

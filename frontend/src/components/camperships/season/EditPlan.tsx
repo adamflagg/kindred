@@ -52,7 +52,8 @@ export function EditPlan({
   onType,
   onClose,
 }: {
-  /** The draft as it was when the editor opened: a save is refused once anyone has changed the section since. */
+  /** The draft as it was when the editor opened, so a save is refused once anyone has changed the budget since; its
+   *  version and the Total's lock are the live ones. */
   draft: ApiAidRulesDraft
   pools: readonly PlanPool[]
   opened: TypedPlan
