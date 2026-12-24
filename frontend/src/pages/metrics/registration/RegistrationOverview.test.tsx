@@ -502,3 +502,92 @@ describe('RegistrationOverview: Length Enrollment Comparison', () => {
     expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
   })
 })
+
+describe('RegistrationOverview: the length bar counts a camper once per session, and says so (owner, 2026-12-23)', () => {
+  const season = (year: number, totalEnrolled: number, count: number) => ({
+    ...mockData,
+    year,
+    total_enrolled: totalEnrolled,
+    by_session_length_by_session: [
+      {
+        length_category: '2-week',
+        total: count,
+        sessions: [{ session_cm_id: year, session_name: 'Session 2', count, session_type: 'main' }],
+      },
+    ],
+    by_gender_by_session_length: [
+      {
+        length_category: '2-week',
+        by_gender: { 'Girl/woman': totalEnrolled },
+        total: totalEnrolled,
+      },
+    ],
+  })
+  const show = (primary: object, comparison: object | null = null, extra: object = {}) => {
+    vi.mocked(useCurrentYear).mockReturnValue({ currentYear: 2027 } as ReturnType<
+      typeof useCurrentYear
+    >)
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: comparison && 2026,
+      isComparing: comparison !== null,
+      durationParam: undefined,
+      filterOptions: {},
+      viewMode: 'sessions',
+      selectedTeenType: null,
+      ...extra,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: primary, isLoading: false, error: null },
+      comparison: comparison && { data: comparison },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages() as unknown as ReturnType<typeof useSessionLineages>
+    )
+    render(<RegistrationOverview />)
+  }
+  const chart = (title: string) => screen.getByText(title).closest('.card-lodge') as HTMLElement
+  const line = (campers: number) =>
+    `Counts camper-sessions: a camper in two sessions counts in each, so the totals run higher than Total Enrolled (${String(campers)}).`
+
+  it("carries the length table's line, with the campers Total Enrolled counts", () => {
+    show(season(2027, 110, 120))
+    expect(within(chart('Enrollment by Session Length')).getByText(line(110))).toBeInTheDocument()
+    // The gender chart beside it counts each camper once in a length, so the line is not its own
+    expect(
+      within(chart('Gender by Session Length')).queryByText(/camper-sessions/)
+    ).not.toBeInTheDocument()
+  })
+
+  it("and under each season's bar when comparing, each with its own season's campers", () => {
+    show(season(2027, 110, 120), season(2026, 55, 60))
+    expect(within(chart('2027 Session Length')).getByText(line(110))).toBeInTheDocument()
+    expect(within(chart('2026 Session Length')).getByText(line(55))).toBeInTheDocument()
+    expect(
+      within(chart('2027 Gender by Session Length')).queryByText(/camper-sessions/)
+    ).not.toBeInTheDocument()
+  })
+
+  it('says nothing when no camper is in two sessions, as under the table', () => {
+    show(season(2027, 120, 120))
+    expect(screen.getByText('Enrollment by Session Length')).toBeInTheDocument()
+    expect(screen.queryByText(/camper-sessions/)).not.toBeInTheDocument()
+  })
+
+  it('carries it for a picked length whatever view the link names, as the page counts At Camp then', () => {
+    // ?view=all&duration=2-week: the session picker reads "At Camp · 2 Week" (scopeWords), so the bar does too
+    show(season(2027, 110, 120), null, { viewMode: 'all', durationParam: '2-week' })
+    expect(within(chart('Enrollment by Session Length')).getByText(line(110))).toBeInTheDocument()
+  })
+
+  it('says nothing in All Summer, as under the table: Total Enrolled counts Quests and Teens too', () => {
+    show(season(2027, 150, 120), null, {
+      viewMode: 'all',
+      activeSessionTypes: ['main', 'embedded', 'ag', 'quest', 'scit', 'tli'],
+    })
+    expect(screen.getByText('Enrollment by Session Length')).toBeInTheDocument()
+    expect(screen.queryByText(/camper-sessions/)).not.toBeInTheDocument()
+  })
+})
