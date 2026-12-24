@@ -25,6 +25,7 @@ import toast from '../../../kit/toast'
 
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
+import { ApiError } from '../../../services/apiError'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner, StateLine } from '../../../kit/States'
@@ -61,7 +62,7 @@ export interface RollForwardPlan {
 }
 
 /** This is a PocketBase custom route, not FastAPI — errors carry `error`, not `detail`. */
-async function toError(response: Response, fallback: string): Promise<Error> {
+async function toError(response: Response, fallback: string): Promise<ApiError> {
   let message: unknown
   try {
     const body: unknown = await response.json()
@@ -71,8 +72,9 @@ async function toError(response: Response, fallback: string): Promise<Error> {
   } catch {
     message = undefined
   }
-  if (typeof message === 'string' && message.length > 0) return new Error(message)
-  return new Error(`${fallback} (HTTP ${String(response.status)})`)
+  if (typeof message === 'string' && message.length > 0)
+    return new ApiError(message, response.status)
+  return new ApiError(`${fallback} (HTTP ${String(response.status)})`, response.status)
 }
 
 async function fetchRollForwardPreview(

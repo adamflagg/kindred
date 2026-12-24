@@ -81,9 +81,16 @@ export function toAppCamper(
   return camper
 }
 
+/** One person's enrollment in one session (PocketBase session id, as both relations store it). */
+const enrollmentKey = (personCmId: number, sessionPbId: string) => `${personCmId}:${sessionPbId}`
+
 /**
  * Batch builder function to efficiently create Camper objects from fetched data
  * Uses Maps for O(1) lookups instead of nested loops
+ *
+ * Attendees that span sessions need `assignmentsByEnrollment`, so each enrollment gets its own cabin.
+ * A few past-season cabin rows sit on a session the camper is not enrolled in: when none of a camper's
+ * enrollments has a cabin of its own, they show the one they do have.
  */
 export function buildCampersFromData(
   attendees: Array<
@@ -96,9 +103,25 @@ export function buildCampersFromData(
     number,
     BunkAssignmentsResponse<{ bunk?: BunksResponse; person?: PersonsResponse }>
   >,
-  bunks: Map<number, BunksResponse>
+  bunks: Map<number, BunksResponse>,
+  assignmentsByEnrollment: Map<
+    string,
+    BunkAssignmentsResponse<{ bunk?: BunksResponse; person?: PersonsResponse }>
+  > = new Map()
 ): Camper[] {
   const campers: Camper[] = []
+
+  const withOwnCabin = new Set<number>()
+  for (const attendee of attendees) {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- as below: PB may omit expand at runtime
+    const personCmId = attendee.expand?.person?.cm_id
+    if (
+      personCmId !== undefined &&
+      assignmentsByEnrollment.has(enrollmentKey(personCmId, attendee.session))
+    ) {
+      withOwnCabin.add(personCmId)
+    }
+  }
 
   for (const attendee of attendees) {
     // Get person from expanded relation
@@ -110,8 +133,11 @@ export function buildCampersFromData(
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- ExpandType<T> makes expand required but PB may omit it at runtime; fixing cascades to ~35 files (#573 audit)
     const session = attendee.expand?.session ?? null
 
-    // Get assignment and bunk using person CM ID
-    const assignment = assignments.get(person.cm_id) ?? null
+    // This enrollment's own assignment; the person's only when no enrollment of theirs has one
+    const assignment =
+      (withOwnCabin.has(person.cm_id)
+        ? assignmentsByEnrollment.get(enrollmentKey(person.cm_id, attendee.session))
+        : assignments.get(person.cm_id)) ?? null
     let bunk: BunksResponse | null = null
 
     if (assignment) {
@@ -154,10 +180,17 @@ export function createLookupMaps(data: {
         person?: PersonsResponse
       }>
     >(),
+    assignmentsByEnrollment: new Map<
+      string,
+      BunkAssignmentsResponse<{
+        bunk?: BunksResponse
+        person?: PersonsResponse
+      }>
+    >(),
     bunks: new Map<number, BunksResponse>(),
   }
 
-  // Build assignment map by person CM ID
+  // Build assignment maps by person CM ID, and by person and session
   if (data.assignments) {
     data.assignments.forEach((assignment) => {
       // Get person CM ID from the expanded relation
@@ -167,6 +200,10 @@ export function createLookupMaps(data: {
         const personCmId = person.cm_id
         if (personCmId) {
           maps.assignments.set(personCmId, assignment)
+          maps.assignmentsByEnrollment.set(
+            enrollmentKey(personCmId, assignment.session),
+            assignment
+          )
         }
       }
     })

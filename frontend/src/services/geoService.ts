@@ -5,6 +5,8 @@
  * Handles gap analysis, canonical search, source inspection, and override CRUD.
  */
 
+import { ApiError } from './apiError'
+
 const API_BASE = '/api/geo'
 
 // ============================================================================
@@ -110,7 +112,7 @@ export async function fetchGeoGaps(
   const response = await fetchWithAuth(`${API_BASE}/gaps?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch geo gaps')
+    throw new ApiError('Failed to fetch geo gaps', response.status)
   }
   return response.json()
 }
@@ -128,7 +130,7 @@ export async function searchCanonicals(
   const response = await fetchWithAuth(`${API_BASE}/canonicals?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to search canonicals')
+    throw new ApiError('Failed to search canonicals', response.status)
   }
   return response.json()
 }
@@ -147,7 +149,7 @@ export async function fetchAllCanonicals(
   const response = await fetchWithAuth(`${API_BASE}/canonicals?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch all canonicals')
+    throw new ApiError('Failed to fetch all canonicals', response.status)
   }
   return response.json()
 }
@@ -167,7 +169,7 @@ export async function fetchSources(
   )
 
   if (!response.ok) {
-    throw new Error('Failed to fetch sources')
+    throw new ApiError('Failed to fetch sources', response.status)
   }
   return response.json()
 }
@@ -184,7 +186,7 @@ export async function fetchOverrides(
   const response = await fetchWithAuth(`${API_BASE}/overrides?${params}`)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch overrides')
+    throw new ApiError('Failed to fetch overrides', response.status)
   }
   return response.json()
 }

@@ -277,7 +277,6 @@ function CamperDetailBody({
             currentYear={currentYear}
             isLoading={journeyLoading}
             error={journeyError}
-            variant="full"
           />
 
           {/* Siblings */}
@@ -338,7 +337,6 @@ export default function CamperDetail() {
       return persons.items[0]
     },
     enabled: isValidPersonId,
-    retry: false,
     staleTime: 0,
   })
 

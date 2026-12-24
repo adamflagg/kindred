@@ -447,6 +447,8 @@ export default function SessionView() {
           sessionCmId={session.cm_id ?? undefined}
           agSessionCmIds={agSessions.map((s) => s.cm_id)}
           sessionName={session.name}
+          campers={campers}
+          bunks={bunks}
         />
 
         {/* Contextual Bar - Area filter + Stats (Bunks tab only) */}

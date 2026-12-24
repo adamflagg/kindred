@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
+import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 
@@ -35,7 +36,7 @@ export function useSessionLineageAudit() {
     queryKey: queryKeys.sessionLineageAudit(),
     queryFn: async () => {
       const res = await fetchWithAuth('/api/custom/lineage/audit')
-      if (!res.ok) throw new Error(`Session matching audit failed (${res.status})`)
+      if (!res.ok) throw new ApiError(`Session matching audit failed (${res.status})`, res.status)
       return (await res.json()) as SessionLineageAudit
     },
     enabled: isAuthenticated && !isAuthLoading,

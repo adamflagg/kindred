@@ -1,5 +1,6 @@
 /**
- * The family-camp household journey (kindred#2073).
+ * A household's Family Camp years in the side panel (kindred#2073), in the
+ * journey section every side panel shares (kindred#2756): one line a season.
  *
  * ★ THE DATA HAS FIVE STATES, NOT TWO, and conflating any pair of them is the
  * defect this file exists to prevent. Measured on the production snapshot
@@ -19,19 +20,20 @@
  *    shows adults and no children, and must not read as a childless family.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
 import type { HouseholdJourney, HouseholdJourneyRow } from '../../types/lodging'
-import { HouseholdJourneyCard } from './HouseholdJourneyCard'
+import { HouseholdHistorySection } from './HouseholdHistorySection'
 
 // A linked child's name is a `<Link>` (kindred#2329), which throws outside a
 // Router context — the modal is closed by default in most of these tests,
 // so it wouldn't render, but "see members" tests below open it.
-function renderCard(props: Parameters<typeof HouseholdJourneyCard>[0]) {
+function renderSection(props: Parameters<typeof HouseholdHistorySection>[0]) {
   return render(
     <MemoryRouter>
-      <HouseholdJourneyCard {...props} />
+      <HouseholdHistorySection {...props} />
     </MemoryRouter>
   )
 }
@@ -80,90 +82,71 @@ function show(years: HouseholdJourneyRow[], currentYear = 2026, familyName = '')
     isLoading: false,
     error: null,
   }
-  return renderCard({ householdCmId: 2000001, currentYear })
+  return renderSection({ householdCmId: 2000001, currentYear })
 }
 
-function rowFor(year: number): HTMLElement {
-  const row = document.querySelector(`[data-testid="household-journey-row"][data-year="${year}"]`)
-  if (!(row instanceof HTMLElement)) throw new Error(`no journey row for ${String(year)}`)
-  return row
+/** The grid's lines, top to bottom. It has no row elements: every cell sits straight in the one grid. */
+function lines() {
+  const grid = screen.getByTestId('journey-rows')
+  const cells = (col: string) => [...grid.querySelectorAll<HTMLElement>(`[data-col="${col}"]`)]
+  let year = ''
+  return cells('dot').map((_, index) => {
+    const shown = cells('year')[index]!.textContent
+    if (shown !== '') year = shown
+    return {
+      /** What the year column prints: blank on a season's second line. */
+      shown,
+      year: Number(year),
+      weekends: cells('session')[index]!.textContent,
+      cabin: cells('cabin')[index]!,
+      end: cells('badge')[index]!,
+    }
+  })
 }
+
+function lineFor(year: number) {
+  const line = lines().find((candidate) => candidate.year === year)
+  if (line === undefined) throw new Error(`no line for ${String(year)}`)
+  return line
+}
+const cabinFor = (year: number) => lineFor(year).cabin.textContent
+const header = () => screen.getByTestId('household-journey').firstElementChild as HTMLElement
 
 describe('the housing states', () => {
   it('shows the staff-written cabin for a placed year', () => {
     show([_row({ year: 2025, housing: 'placed', cabin_name: 'Cedar Lodge - Room 2' })])
-
-    expect(rowFor(2025).textContent).toContain('Cedar Lodge - Room 2')
+    expect(cabinFor(2025)).toBe('Cedar Lodge - Room 2')
+    expect(lineFor(2025).cabin.querySelector('svg.lucide-house')).not.toBeNull()
   })
 
-  it('calls a year that recorded no cabin for ANYBODY "housing unknown"', () => {
-    show([_row({ year: 2019, housing: 'unknown', cabin_name: '' })])
-
-    const text = rowFor(2019).textContent
-    expect(text).toContain('Housing unknown')
-    // The 2017-2021 gap is a gap in the record, and reporting it as a family
-    // who went unhoused is a statement staff cannot defend.
-    expect(text).not.toContain('Not yet placed')
-    expect(text).not.toContain('No cabin on file')
-  })
-
-  it('calls a blank in the season being worked "not yet placed"', () => {
-    show([_row({ year: 2026, housing: 'not_placed', cabin_name: '' })], 2026)
-
-    const text = rowFor(2026).textContent
-    expect(text).toContain('Not yet placed')
-    expect(text).not.toContain('Housing unknown')
-  })
-
-  it('calls a blank in a PAST year that recorded cabins "no cabin on file"', () => {
-    show([_row({ year: 2023, housing: 'not_placed', cabin_name: '' })], 2026)
-
-    const text = rowFor(2023).textContent
-    expect(text).toContain('No cabin on file')
+  it.each([
+    // The 2017-2021 gap is a gap in the RECORD: a family who went unhoused is not a thing we can say.
+    ['a year that recorded no cabin for ANYBODY', 2019, 'unknown', 'Housing unknown'],
     // A to-do is a to-do only on the season somebody is working.
-    expect(text).not.toContain('Not yet placed')
-  })
-
-  it('keeps "housing unknown" and "not yet placed" as different strings', () => {
-    show(
-      [
-        _row({ year: 2026, housing: 'not_placed', cabin_name: '' }),
-        _row({ year: 2019, housing: 'unknown', cabin_name: '' }),
-      ],
-      2026
-    )
-
-    expect(rowFor(2026).textContent).not.toEqual(rowFor(2019).textContent)
+    ['a blank in the season being worked', 2026, 'not_placed', 'Not yet placed'],
+    ['a blank in a PAST year that recorded cabins', 2023, 'not_placed', 'No cabin on file'],
+  ] as const)('says of %s (%i), with no house icon', (_, year, housing, words) => {
+    show([_row({ year, housing, cabin_name: '' })], 2026)
+    expect(cabinFor(year)).toBe(words)
+    // The house is for a cabin: beside these words it would say there is one.
+    expect(lineFor(year).cabin.querySelector('svg')).toBeNull()
   })
 
   it('lets a long lodging name wrap instead of clipping it with an ellipsis', () => {
     // kindred#2253. A unit name with a wing or sub-unit suffix loses exactly
-    // that suffix to `truncate`'s ellipsis — the half that distinguishes it
+    // that suffix to `truncate`'s ellipsis: the half that distinguishes it
     // from a same-building sibling.
-    show([
-      _row({
-        year: 2025,
-        housing: 'placed',
-        cabin_name: 'Fernwood Lodge - West Wing Room 12B',
-      }),
-    ])
-
-    const housing = screen.getByTestId('household-journey-housing')
-    // `truncate` is Tailwind's `overflow-hidden` + ellipsis + `nowrap`
-    // combined into one class. `min-w-0` is the OTHER half of the mechanism
-    // — it is what lets this flex child shrink below its content width at
-    // all — and it stays: dropping only `truncate` is what lets the name
-    // wrap instead of overflowing its row.
-    expect(housing).toHaveClass('min-w-0')
-    expect(housing).not.toHaveClass('truncate')
-    expect(housing).toHaveTextContent('Fernwood Lodge - West Wing Room 12B')
+    show([_row({ year: 2025, cabin_name: 'Fernwood Lodge - West Wing Room 12B' })])
+    const name = screen.getByText('Fernwood Lodge - West Wing Room 12B')
+    expect(name).toHaveClass('min-w-0', 'break-words')
+    expect(name).not.toHaveClass('truncate')
   })
 })
 
 describe('the enrollment states', () => {
   // kindred#2516 DELETED this chip, and deleted the state behind it. A year
   // now reaches the journey only where the household was actually enrolled,
-  // so "no enrolled child on file" is not a year the card can be handed —
+  // so "no enrolled child on file" is not a year the section can be handed —
   // the server does not publish one. The chip could only ever have rendered
   // on a row that no longer exists.
   //
@@ -172,8 +155,8 @@ describe('the enrollment states', () => {
   it('never renders a no-enrollment chip, because a non-enrolled year is not published', () => {
     show([_row({ year: 2021, children: [] }), _row({ year: 2025 })])
 
+    expect(lines()).toHaveLength(2)
     expect(screen.queryByText('No enrollment')).not.toBeInTheDocument()
-    expect(within(rowFor(2021)).queryByText('No enrollment')).not.toBeInTheDocument()
   })
 
   it('still renders a year whose children are absent, which is now an adult weekend', () => {
@@ -189,67 +172,43 @@ describe('the enrollment states', () => {
       }),
     ])
 
-    expect(rowFor(2026)).toBeInTheDocument()
+    expect(lineFor(2026).shown).toBe('2026')
   })
 })
 
 /*
- * kindred#3007 (owner ruling 2026-12-17): the heading is the server's
- * `family_name` -- the union of each shown year's weekend children, derived
- * ONCE in `bunking/households/family_name.py` (whose case table pins the
- * union, the per-year dedupe and hyphenated surnames). The card prints it and
- * never rebuilds it from the rows' children.
+ * kindred#3007 (owner ruling 2026-12-17): the family's name is the server's
+ * `family_name`, derived ONCE in `bunking/households/family_name.py`. The
+ * section never rebuilds it from the rows' children; it heads the members
+ * dialog, and the panel's own head already names the family.
  */
-describe('the family name', () => {
-  it("prints the server's family name rather than rebuilding it from the rows", () => {
-    show(
-      [
-        _row({
-          year: 2025,
-          children: [
-            {
-              person_cm_id: 1,
-              display_name: 'Emma Johnson',
-              last_name: 'Johnson',
-              age: 9,
-              grade: 4,
-            },
-          ],
-        }),
-      ],
-      2026,
-      'The Garcia & Johnson Family'
-    )
-
-    expect(screen.getByTestId('household-journey-title').textContent).toBe(
-      'The Garcia & Johnson Family'
-    )
+describe('the names', () => {
+  it('is headed Family Camp history, with no second family name', () => {
+    show([_row({ year: 2025 })], 2026, 'The Garcia & Johnson Family')
+    expect(header()).toHaveTextContent(/^Family Camp history/)
+    expect(screen.queryByText('The Garcia & Johnson Family')).toBeNull()
   })
 
-  it('lets a long family name wrap instead of clipping it with an ellipsis', () => {
-    // kindred#2253's second anchor: the header carries the same `truncate`
-    // as the year row, and a multi-surname household is exactly as likely to
-    // overflow it as a long unit name is to overflow the row.
-    show([_row({ year: 2025 })], 2026, 'The Johnson, Garcia-Lopez & Martinez Family')
-
-    expect(screen.getByTestId('household-journey-title')).not.toHaveClass('truncate')
-  })
-
-  it('falls back to a neutral heading when the server sends no family name', () => {
-    show([
-      _row({
-        year: 2021,
-        children: [
-          { person_cm_id: 1, display_name: 'Emma Johnson', last_name: 'Johnson', age: 9, grade: 4 },
-        ],
-      }),
-    ])
-
-    expect(screen.getByTestId('household-journey-title').textContent).toBe('Family Camp history')
+  it("heads the members dialog with the server's family name", () => {
+    show([_row({ year: 2025 })], 2026, 'The Garcia & Johnson Family')
+    fireEvent.click(screen.getByRole('button', { name: 'See members for 2025' }))
+    expect(screen.getByRole('dialog', { name: 'The Garcia & Johnson Family' })).toBeInTheDocument()
   })
 })
 
 describe('see members', () => {
+  it('sits at the end of the season’s one line, never on a line of its own (owner, 2026-12-23)', () => {
+    show([_row({ year: 2026 }), _row({ year: 2025 })])
+    expect(lines()).toHaveLength(2)
+    for (const year of [2026, 2025]) {
+      expect(lineFor(year).end).toContainElement(
+        screen.getByRole('button', { name: `See members for ${String(year)}` })
+      )
+      // Straight after the cabin: the same grid row.
+      expect(lineFor(year).cabin.nextElementSibling).toBe(lineFor(year).end)
+    }
+  })
+
   it('opens THAT year’s party, never an adjacent one', () => {
     show([
       _row({
@@ -297,65 +256,68 @@ describe('see members', () => {
 })
 
 describe('the four query states', () => {
-  it('renders a loading state', () => {
-    journeyResult.value = { data: undefined, isLoading: true, error: null }
-    renderCard({ householdCmId: 2000001, currentYear: 2026 })
+  const load = (isLoading: boolean, error: Error | null) => {
+    journeyResult.value = { data: undefined, isLoading, error }
+    return renderSection({ householdCmId: 2000001, currentYear: 2026 })
+  }
 
-    expect(screen.getByText(/Loading family history/)).toBeInTheDocument()
+  it('says it is loading, and claims no count it has not loaded yet', () => {
+    // "0" is a statement of fact: over a spinner it tells a staff member a
+    // returning family is a first-timer, on every open of the panel.
+    load(true, null)
+    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(header()).toHaveTextContent(/^Family Camp history$/)
   })
 
-  it('does not claim a count it has not loaded yet', () => {
-    // The band sits ABOVE the guard, so it renders while the read is in
-    // flight. "0 years on file" is a statement of fact, and printing it over
-    // a spinner tells a staff member a returning family is a first-timer —
-    // for the whole fetch, on every open of the panel.
-    journeyResult.value = { data: undefined, isLoading: true, error: null }
-    renderCard({ householdCmId: 2000001, currentYear: 2026 })
-
-    expect(screen.queryByText(/on file/)).not.toBeInTheDocument()
+  it('says a failed read in place, never as a family with no history', () => {
+    load(false, new Error('boom'))
+    expect(screen.getByText("Couldn't load past years")).toBeInTheDocument()
+    expect(screen.queryByText('No family camp history on file')).toBeNull()
+    expect(header()).toHaveTextContent(/^Family Camp history$/)
   })
 
-  it('renders the error inline rather than escalating to the page boundary', () => {
-    journeyResult.value = { data: undefined, isLoading: false, error: new Error('boom') }
-    renderCard({ householdCmId: 2000001, currentYear: 2026 })
-
-    expect(screen.getByText(/boom/)).toBeInTheDocument()
-    // Same reason as the loading case: a failed read knows nothing about how
-    // many years are on file.
-    expect(screen.queryByText(/on file/)).not.toBeInTheDocument()
+  it('counts the seasons, not the lines, once the record is in hand', () => {
+    show([
+      _row({
+        year: 2026,
+        sessions: [
+          { session_cm_id: 1000001, name: 'Family Camp 1', start_date: '2026-05-22' },
+          { session_cm_id: 1000004, name: 'Family Camp 4', start_date: '2026-09-04' },
+        ],
+        weekend_cabins: [
+          { session_cm_id: 1000001, cabin_name: 'Meadow House 1', cabin_name_raw: '' },
+          { session_cm_id: 1000004, cabin_name: 'Lake Cabin 1', cabin_name_raw: '' },
+        ],
+      }),
+      _row({ year: 2023 }),
+    ])
+    expect(lines()).toHaveLength(3)
+    expect(header()).toHaveTextContent(/^Family Camp history2$/)
   })
 
-  it('states the count once the record is in hand', () => {
-    show([_row({ year: 2025 }), _row({ year: 2023 })])
-
-    expect(screen.getByText('2 years on file')).toBeInTheDocument()
-  })
-
-  it('says "year" singular for a one-year household', () => {
-    show([_row({ year: 2025 })])
-
-    expect(screen.getByText('1 year on file')).toBeInTheDocument()
-  })
-
-  it('says a first-time family has no history rather than showing an empty rail', () => {
+  it('says a family has no history rather than showing an empty rail', () => {
     show([])
-
     expect(screen.getByText('No family camp history on file')).toBeInTheDocument()
+    expect(header()).toHaveTextContent(/^Family Camp history$/)
   })
 
-  it('renders one row per year, newest first', () => {
+  it('draws one line per year, newest first', () => {
     show([_row({ year: 2025 }), _row({ year: 2023 }), _row({ year: 2019 })])
+    expect(lines().map((line) => line.shown)).toEqual(['2025', '2023', '2019'])
+  })
 
-    const years = [...document.querySelectorAll('[data-testid="household-journey-row"]')].map(
-      (el) => el.getAttribute('data-year')
-    )
-    expect(years).toEqual(['2025', '2023', '2019'])
+  it('folds and unfolds', async () => {
+    show([_row({ year: 2025 })])
+    await userEvent.click(header())
+    expect(screen.queryByTestId('journey-rows')).toBeNull()
+    await userEvent.click(header())
+    expect(screen.getByTestId('journey-rows')).toBeInTheDocument()
   })
 })
 
 describe('a party with no household', () => {
   it('renders nothing and never fetches', () => {
-    const { container } = renderCard({ householdCmId: null, currentYear: 2026 })
+    const { container } = renderSection({ householdCmId: null, currentYear: 2026 })
 
     expect(container.textContent).toBe('')
     expect(useHouseholdJourney).toHaveBeenCalledWith(null)
@@ -384,7 +346,7 @@ describe('the raw staff-written string, as provenance', () => {
       }),
     ])
 
-    const trigger = within(rowFor(2022)).getByTestId('household-journey-housing-provenance')
+    const trigger = within(lineFor(2022).cabin).getByTestId('camp-journey-cabin-provenance')
     expect(trigger.textContent).toContain('Meadow House 1')
 
     fireEvent.pointerEnter(trigger)
@@ -405,7 +367,7 @@ describe('the raw staff-written string, as provenance', () => {
       }),
     ])
 
-    const trigger = within(rowFor(2022)).getByTestId('household-journey-housing-provenance')
+    const trigger = within(lineFor(2022).cabin).getByTestId('camp-journey-cabin-provenance')
     fireEvent.pointerEnter(trigger)
     fireEvent.click(trigger)
     fireEvent.pointerOut(trigger, { relatedTarget: document.body })
@@ -423,15 +385,15 @@ describe('the raw staff-written string, as provenance', () => {
       }),
     ])
 
-    expect(within(rowFor(2025)).queryByTestId('household-journey-housing-provenance')).toBeNull()
-    expect(rowFor(2025).textContent).toContain('Cedar Lodge 2')
+    expect(screen.queryByTestId('camp-journey-cabin-provenance')).toBeNull()
+    expect(cabinFor(2025)).toBe('Cedar Lodge 2')
   })
 
   it('says nothing extra on a year with no cabin at all', () => {
     show([_row({ year: 2019, housing: 'unknown', cabin_name: '', cabin_name_raw: '' })])
 
-    expect(within(rowFor(2019)).queryByTestId('household-journey-housing-provenance')).toBeNull()
-    expect(rowFor(2019).textContent).toContain('Housing unknown')
+    expect(screen.queryByTestId('camp-journey-cabin-provenance')).toBeNull()
+    expect(cabinFor(2019)).toBe('Housing unknown')
   })
 
   it('says nothing extra when the server sent no raw string', () => {
@@ -439,8 +401,8 @@ describe('the raw staff-written string, as provenance', () => {
     // still renders; only the provenance affordance goes away.
     show([_row({ year: 2023, housing: 'placed', cabin_name: 'Meadow House 1' })])
 
-    expect(within(rowFor(2023)).queryByTestId('household-journey-housing-provenance')).toBeNull()
-    expect(rowFor(2023).textContent).toContain('Meadow House 1')
+    expect(screen.queryByTestId('camp-journey-cabin-provenance')).toBeNull()
+    expect(cabinFor(2023)).toBe('Meadow House 1')
   })
 })
 
@@ -474,14 +436,12 @@ describe('the weekend line', () => {
   }
   const RSC = { session_cm_id: 9366768, name: 'Ready, Set, Camp', start_date: '2025-06-13' }
 
-  function weekendLineFor(year: number): HTMLElement | null {
-    return within(rowFor(year)).queryByTestId('household-journey-weekends')
-  }
+  const weekendsFor = (year: number) => lineFor(year).weekends
 
   it('names every weekend the household attended, as plain FCx text', () => {
     show([_row({ year: 2025, sessions: [FC1, FC4] })])
 
-    expect(weekendLineFor(2025)?.textContent).toBe('FC1 · FC4')
+    expect(weekendsFor(2025)).toBe('FC1 · FC4')
   })
 
   it('prints a named weekend by its ruled short label', () => {
@@ -494,7 +454,7 @@ describe('the weekend line', () => {
     // household-years. See `weekendNames.test.ts` for the season sweep.
     show([_row({ year: 2025, sessions: [RSC] })])
 
-    expect(weekendLineFor(2025)?.textContent).toBe('RSC')
+    expect(weekendsFor(2025)).toBe('RSC')
   })
 
   it('never prints a bare CampMinder id when a name has no abbreviation', () => {
@@ -505,18 +465,17 @@ describe('the weekend line', () => {
       _row({ year: 2025, sessions: [{ session_cm_id: 1379005, name: '2025', start_date: '' }] }),
     ])
 
-    expect(weekendLineFor(2025)?.textContent).toBe('2025')
-    expect(rowFor(2025).textContent).not.toContain('1379005')
+    expect(weekendsFor(2025)).toBe('2025')
+    expect(screen.getByTestId('journey-rows')).not.toHaveTextContent('1379005')
   })
 
-  it('renders no weekend line at all when no weekend is knowable', () => {
+  it('leaves the weekends blank when none is knowable', () => {
     // 2021 has no family attendee rows despite 247 registrations, and the
     // pre-kindred#2420 payload shape did not expand the session relation
-    // either. Empty is "not knowable", so the row says nothing rather than
-    // printing an empty line under the housing name.
+    // either. Empty is "not knowable", so the line says nothing.
     show([_row({ year: 2021, sessions: [] })])
 
-    expect(weekendLineFor(2021)).toBeNull()
+    expect(weekendsFor(2021)).toBe('')
   })
 
   it('prints the cabin ONCE for a multi-weekend year, never once per weekend', () => {
@@ -529,8 +488,8 @@ describe('the weekend line', () => {
       }),
     ])
 
-    const text = rowFor(2025).textContent ?? ''
-    expect(text.split('Cedar Lodge - Room 2')).toHaveLength(2)
+    expect(lines()).toHaveLength(1)
+    expect(cabinFor(2025)).toBe('Cedar Lodge - Room 2')
   })
 
   it('adds no explanatory note for a year whose cabin belongs to no one weekend', () => {
@@ -546,7 +505,7 @@ describe('the weekend line', () => {
       }),
     ])
 
-    const text = rowFor(2025).textContent ?? ''
+    const text = screen.getByTestId('household-journey').textContent
     expect(text).not.toContain('for the year')
     expect(text).not.toContain('unresolved')
   })
@@ -555,18 +514,12 @@ describe('the weekend line', () => {
 describe('per-weekend cabins from the CampMinder layer (kindred#2775)', () => {
   // For 2026 onward the server publishes `weekend_cabins` -- one per enrolled
   // weekend -- when EVERY weekend that year has a live CampMinder-layer row.
-  // The row reuses its own grammar: the housing name with its FCx weekend
-  // list, one such line per DISTINCT cabin. When every weekend shares one
-  // cabin it is exactly today's single line.
+  // A season is one line, and one more per further DISTINCT cabin, each with
+  // its own FCx weekends. When every weekend shares one cabin it is exactly
+  // the single line.
   const FC1 = { session_cm_id: 1000001, name: 'Family Camp 1', start_date: '2026-05-22' }
   const FC4 = { session_cm_id: 1000004, name: 'Family Camp 4', start_date: '2026-09-04' }
   const FC6 = { session_cm_id: 1000006, name: 'Family Camp 6', start_date: '2026-10-02' }
-
-  function textsOf(year: number, testId: string): string[] {
-    return within(rowFor(year))
-      .queryAllByTestId(testId)
-      .map((el) => el.textContent)
-  }
 
   it('draws one line per distinct cabin, each with its own weekends', () => {
     show([
@@ -583,8 +536,13 @@ describe('per-weekend cabins from the CampMinder layer (kindred#2775)', () => {
       }),
     ])
 
-    expect(textsOf(2026, 'household-journey-housing')).toEqual(['Meadow House 1', 'Lake Cabin 1'])
-    expect(textsOf(2026, 'household-journey-weekends')).toEqual(['FC1 · FC6', 'FC4'])
+    expect(lines().map((line) => [line.shown, line.weekends, line.cabin.textContent])).toEqual([
+      ['2026', 'FC1 · FC6', 'Meadow House 1'],
+      ['', 'FC4', 'Lake Cabin 1'],
+    ])
+    // The members are the season's, so they are offered once, on its first line.
+    expect(screen.getAllByRole('button', { name: 'See members for 2026' })).toHaveLength(1)
+    expect(lines()[1]!.end).toBeEmptyDOMElement()
   })
 
   it('renders identically to today’s single line when every weekend shares one cabin', () => {
@@ -595,7 +553,7 @@ describe('per-weekend cabins from the CampMinder layer (kindred#2775)', () => {
       sessions: [FC1, FC4],
     })
     const { unmount } = show([today])
-    const before = rowFor(2026).innerHTML
+    const before = screen.getByTestId('journey-rows').innerHTML
     unmount()
 
     show([
@@ -616,7 +574,7 @@ describe('per-weekend cabins from the CampMinder layer (kindred#2775)', () => {
       },
     ])
 
-    expect(rowFor(2026).innerHTML).toBe(before)
+    expect(screen.getByTestId('journey-rows').innerHTML).toBe(before)
   })
 
   it('offers a weekend’s as-typed string on hover only where it differs', () => {
@@ -635,7 +593,7 @@ describe('per-weekend cabins from the CampMinder layer (kindred#2775)', () => {
       }),
     ])
 
-    const triggers = within(rowFor(2026)).getAllByTestId('household-journey-housing-provenance')
+    const triggers = screen.getAllByTestId('camp-journey-cabin-provenance')
     expect(triggers).toHaveLength(1)
     fireEvent.pointerEnter(triggers[0] as HTMLElement)
     expect(screen.getByRole('tooltip').textContent).toContain('Old Meadow 1')
@@ -644,7 +602,7 @@ describe('per-weekend cabins from the CampMinder layer (kindred#2775)', () => {
 
 // kindred#2812 (owner rulings 2026-09-24): every journey surface shows the
 // current year's enrolled sessions, with or without a cabin yet. The family
-// board's card already did — the household journey discovers a year from its
+// board's history already did — the household journey discovers a year from its
 // ENROLLED attendees, current season included — and this pins it.
 describe('the current year (kindred#2812)', () => {
   const FC1_2026 = {
@@ -660,16 +618,13 @@ describe('the current year (kindred#2812)', () => {
       _row({ year: 2025 }),
     ])
 
-    const row = rowFor(2026)
-    expect(within(row).getByTestId('household-journey-weekends').textContent).toBe('FC1 · FC6')
-    expect(row.textContent).toContain('Not yet placed')
+    expect(lineFor(2026).weekends).toBe('FC1 · FC6')
+    expect(cabinFor(2026)).toBe('Not yet placed')
   })
 
   it('shows the season being worked with its cabin once one is placed', () => {
     show([_row({ year: 2026, sessions: [FC1_2026, FC6_2026] })])
 
-    expect(within(rowFor(2026)).getByTestId('household-journey-housing').textContent).toBe(
-      'Cedar Lodge - Room 2'
-    )
+    expect(cabinFor(2026)).toBe('Cedar Lodge - Room 2')
   })
 })

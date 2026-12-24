@@ -54,8 +54,8 @@ export function UserDrawer({ user, data, registry, onClose }: UserDrawerProps) {
       title={str(user['name']) || str(user['email'])}
       subtitle={
         <>
-          <div>{str(user['email'])}</div>
-          <div>{summary}</div>
+          <span className="block">{str(user['email'])}</span>
+          <span className="block">{summary}</span>
         </>
       }
       leading={<UserAvatar user={user} size={40} />}

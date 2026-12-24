@@ -44,11 +44,21 @@ const household: RosterPartyRow = {
   flags: { needs_power: true },
 }
 
+/** Every section folds (kindred#2754, kindred#2756), so each title is its fold's button. */
+const folds = () =>
+  [...document.querySelectorAll('section > button')].map((button) => button.textContent)
+
 describe('PartyRequestSections', () => {
   it('draws Share request then Housing needs for a household', () => {
     render(<PartyRequestSections party={household} year={2026} householdCmId={1000001} />)
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Share request', 'Housing needs'])
+    expect(folds()).toEqual(['Share request', 'Housing needs'])
+  })
+
+  it('folds each of them on its own', async () => {
+    render(<PartyRequestSections party={household} year={2026} householdCmId={1000001} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Housing needs' }))
+    expect(screen.queryByTestId('need-row-power')).toBeNull()
+    expect(screen.getByText('Yes, Share Cabin')).toBeInTheDocument()
   })
 
   it('draws no empty Housing needs heading for a household with no needs', () => {
@@ -59,8 +69,7 @@ describe('PartyRequestSections', () => {
         householdCmId={1000001}
       />
     )
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Share request'])
+    expect(folds()).toEqual(['Share request'])
   })
 })
 
@@ -202,10 +211,6 @@ const guest: RosterPartyRow = {
   bunking_request: { state: 'request', current_text: 'Emma Johnson' },
 }
 
-/** The guest's sections fold (kindred#2754), so each title is its fold's button. */
-const folds = () =>
-  [...document.querySelectorAll('section > button')].map((button) => button.textContent)
-
 describe('PartyRequestSections — adult guest (kindred#2759)', () => {
   it('draws Bunking request (Jotform) BEFORE Housing needs', () => {
     // Owner ruling 2026-10-07: "Housing needs", as on the family panel. Every
@@ -267,12 +272,22 @@ describe('PartyRequestSections — adult guest (kindred#2759)', () => {
 
   it('keeps the family sections unless the WEEKEND is adult, whatever the grain', () => {
     render(<PartyRequestSections party={guest} year={2026} householdCmId={0} />)
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Share request', 'Housing needs'])
+    expect(folds()).toEqual(['Share request', 'Housing needs'])
   })
 })
 
 describe('PartyRequestSections — Adult Reg needs text (OD-52)', () => {
+  it('folds the needs of an Adult Reg own card, which has no Share request', () => {
+    render(
+      <PartyRequestSections
+        party={{ ...household, adult_reg: true }}
+        year={2026}
+        householdCmId={1000001}
+      />
+    )
+    expect(folds()).toEqual(['Housing needs'])
+  })
+
   it('reads an adults-only Adult Reg card’s adults by person, never its household row', () => {
     canManage = true
     render(

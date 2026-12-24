@@ -9,11 +9,11 @@
  *
  * Both panels title the needs section "Housing needs" (owner ruling
  * 2026-10-07): a guest's rows carry their own Registration / Jotform tags now
- * that both sources sit there. `HousingNeedDetails` draws the heading itself,
- * so a section with no rows shows no empty heading. The guest's two fold, in the
- * guest panel's look (kindred#2754); the family's are plain headings.
+ * that both sources sit there. `HousingNeedDetails` draws the section itself,
+ * so one with no rows shows no empty heading.
  */
 import { BedDouble, MessageSquareQuote } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
@@ -21,7 +21,6 @@ import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
 import { namedAdults } from './householdIdentity'
 import { PanelFold } from './PanelFold'
-import { Section } from './PanelSection'
 import { ShareRequestPanel } from './ShareRequestPanel'
 
 export interface PartyRequestSectionsProps {
@@ -45,6 +44,12 @@ function adultRegSources(party: RosterPartyRow): AdultRegWordsSource[] {
       : []
   )
 }
+
+const needsFold = (rows: ReactNode) => (
+  <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
+    {rows}
+  </PanelFold>
+)
 
 export function PartyRequestSections({
   party,
@@ -70,11 +75,7 @@ export function PartyRequestSections({
           jotformSays={request?.jotform_says ?? []}
           jotformAccommodation={request?.accommodation ?? null}
           sourceTag="Registration"
-          frame={(rows) => (
-            <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
-              {rows}
-            </PanelFold>
-          )}
+          frame={needsFold}
         />
       </>
     )
@@ -95,20 +96,20 @@ export function PartyRequestSections({
         personCmId={isPerson && (party.person_cm_id ?? 0) > 0 ? (party.person_cm_id ?? null) : null}
         adultRegWords={isPerson ? undefined : adultRegSources(party)}
         year={year}
-        title="Housing needs"
+        frame={needsFold}
       />
     )
   }
 
   return (
     <>
-      <Section title="Share request">
+      <PanelFold title="Share request" icon={MessageSquareQuote} tone="amber">
         <ShareRequestPanel
           party={party}
           anythingElse={party.share?.anything_else}
           additionalAdults={party.share?.additional_adults}
         />
-      </Section>
+      </PanelFold>
 
       {/* ONE component now, not two. `HouseholdRosterRow` draws icons, because
           62 rows must not fetch medical; this panel shows one household, so
@@ -122,7 +123,7 @@ export function PartyRequestSections({
         householdCmId={householdCmId > 0 ? householdCmId : null}
         adultRegWords={adultRegSources(party)}
         year={year}
-        title="Housing needs"
+        frame={needsFold}
       />
     </>
   )
