@@ -943,9 +943,12 @@ export function SyncTab() {
           <div className="ml-auto flex flex-shrink-0 items-center gap-3">
             <button
               onClick={() => {
-                clearCache()
-                toast.success('Cache cleared - data will refresh', {
-                  duration: 3000,
+                void clearCache().then((cleared) => {
+                  if (cleared) {
+                    toast.success('Cache cleared - data will refresh', { duration: 3000 })
+                  } else {
+                    toast.error('Could not clear the cache, so nothing was refreshed. Try again.')
+                  }
                 })
               }}
               className={BUTTON_LOOK.lodgeGhostSm}

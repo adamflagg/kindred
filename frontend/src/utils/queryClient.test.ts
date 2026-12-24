@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { queryClient, invalidateSyncData } from './queryClient'
+import { QueryObserver, type QueryObserverOptions } from '@tanstack/react-query'
+import { clearCache, queryClient, invalidateSyncData } from './queryClient'
 import { pb } from '../lib/pocketbase'
 import { goToLogin } from './loginRedirect'
 import { queryKeys } from './queryKeys'
@@ -135,6 +136,103 @@ describe('invalidateSyncData', () => {
     )
     expect(invalidatedPrefixes).toContain('weekend-roster')
     expect(invalidatedPrefixes).toContain('weekend-summary')
+  })
+})
+
+describe('clearCache', () => {
+  const stops: Array<() => void> = []
+  let answerServer: (response: unknown) => void
+
+  // An open page's read. `reads` hands back v1, v2, ... so a second read shows in the data.
+  const onScreen = (key: string, options: Partial<QueryObserverOptions<string>> = {}) => {
+    const queryFn = vi.fn(() => Promise.resolve(`v${queryFn.mock.calls.length}`))
+    const observer = new QueryObserver<string>(queryClient, {
+      queryKey: [key],
+      queryFn,
+      ...options,
+    })
+    stops.push(observer.subscribe(() => undefined))
+    return { queryFn, observer }
+  }
+
+  beforeEach(() => {
+    vi.mocked(globalThis.fetch).mockImplementation(
+      () => new Promise((resolve) => (answerServer = resolve as (response: unknown) => void))
+    )
+  })
+
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop()
+    queryClient.clear()
+    vi.mocked(globalThis.fetch)
+      .mockReset()
+      .mockResolvedValue({} as Response)
+  })
+
+  it('reads again what is on screen, and only once the server has cleared its own cache', async () => {
+    const { queryFn, observer } = onScreen('open-page')
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('v1'))
+
+    const cleared = clearCache()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    // What is on screen stays there while the server works.
+    expect(observer.getCurrentResult().data).toBe('v1')
+
+    answerServer({ ok: true })
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('v2'))
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(await cleared).toBe(true)
+  })
+
+  it('drops the pages nobody has open, so they load fresh when opened', async () => {
+    queryClient.setQueryData(['closed-page'], 'old')
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryClient.getQueryData(['closed-page'])).toBeUndefined()
+  })
+
+  it('keeps a read that is switched off, and marks it old', async () => {
+    queryClient.setQueryData(['switched-off'], 'old')
+    const { queryFn } = onScreen('switched-off', { enabled: false })
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryFn).not.toHaveBeenCalled()
+    expect(queryClient.getQueryState(['switched-off'])).toMatchObject({
+      data: 'old',
+      isInvalidated: true,
+    })
+  })
+
+  it('does not keep the answer of a first read that began before the clear', async () => {
+    const answers: Array<(value: string) => void> = []
+    const queryFn = vi.fn(() => new Promise<string>((resolve) => answers.push(resolve)))
+    const { observer } = onScreen('still-loading', { queryFn })
+    const cleared = clearCache()
+    answerServer({ ok: true })
+    await cleared
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    answers[0]?.('old')
+    answers[1]?.('fresh')
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('fresh'))
+  })
+
+  it.each([
+    ['refuses', () => answerServer({ ok: false, status: 500 })],
+    ['cannot be reached', () => answerServer(Promise.reject(new TypeError('Failed to fetch')))],
+  ])('says no and leaves everything alone when the server %s', async (_how, answer) => {
+    const { queryFn, observer } = onScreen('open-page')
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('v1'))
+    queryClient.setQueryData(['closed-page'], 'kept')
+
+    const cleared = clearCache()
+    answer()
+    const said = await cleared
+    expect(queryClient.getQueryData(['closed-page'])).toBe('kept')
+    expect(queryFn).toHaveBeenCalledTimes(1)
+    expect(said).toBe(false)
   })
 })
 
