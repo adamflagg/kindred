@@ -359,6 +359,49 @@ def test_a_line_with_no_program_that_a_request_already_holds_is_not_counted_twic
     assert got.programs["family_camp"].totals.camp == 600
 
 
+def test_an_outside_funders_round_posted_with_no_program_is_outside_money_once() -> None:
+    requests = [
+        request(CLEMENTINE, S2, 6000, outside_round=d(6000)),
+        request(FAMILY, WEEKEND, 2500, 600, program="family_camp"),
+    ]
+    got = season_lines(priced(requests, stays=BOTH, lines=[camp(6000, None), camp(600, "family_camp")]))
+    assert got.across is None
+    assert (got.programs["summer"].totals.camp, got.programs["summer"].totals.outside) == (0, 6000)
+
+
+def test_a_line_only_covers_the_rounds_of_a_program_it_could_be_for() -> None:
+    """Year 1's round isn't in CampMinder yet. A line that could only be summer's or Family Camp's is not it."""
+    requests = [
+        request(CLEMENTINE, S2, 6000),
+        request(FAMILY, WEEKEND, 2500, program="family_camp"),
+        request(CLEMENTINE, YEAR_1, 4000, 700, program="bmitzvah"),
+    ]
+    stays = (*BOTH, Stay("bmitzvah", CLEMENTINE, YEAR_1))
+    line = camp(700, None, candidates=frozenset({"summer", "family_camp"}))
+    got = season_lines(priced(requests, stays=stays, lines=[line]))
+    assert got.across is not None
+    assert (got.across.programs, got.across.totals.camp) == (("summer", "family_camp"), 700)
+    assert got.programs["bmitzvah"].totals.camp == 700
+
+
+def test_a_request_for_somebody_not_enrolled_is_an_ask_apart_once_the_season_is_over() -> None:
+    """As in the seasons before rounds: it has no session, so it would leave the whole family with no price."""
+    requests = [request(CLEMENTINE, S2, 6000, 2000), request(BARNABY, 0, None)]
+    asks = [of("summer", CLEMENTINE, 3000), of("summer", BARNABY, 1500)]
+    over = summer(priced(requests, stays=TWO_CAMPERS[:1], asks=asks))
+    assert [c.person_cm_id for c in over.campers] == [CLEMENTINE]
+    assert (over.totals.price, over.totals.asked, over.asked_not_here) == (6000, 3000, 1500)
+    assert (over.totals.family_share, over.totals.shares) == (4000, (33, 0, 67))
+    # They can still enrol in an open season.
+    still_open = summer(priced(requests, stays=TWO_CAMPERS[:1], asks=asks, so_far=True))
+    assert [c.person_cm_id for c in still_open.campers] == [CLEMENTINE, BARNABY]
+
+
+def test_a_request_for_somebody_not_enrolled_that_holds_money_is_kept() -> None:
+    got = summer(priced([request(BARNABY, 0, None, 500)]))
+    assert (got.totals.camp, got.totals.rounds) == (500, (500, None, None))
+
+
 def test_across_a_season_with_rounds_keeps_its_rounds() -> None:
     requests = [request(CLEMENTINE, S2, 6000, 2000), request(FAMILY, WEEKEND, 2500, 600, 100, program="family_camp")]
     got = season_lines(priced(requests, stays=BOTH, lines=[camp(3000, None)]))

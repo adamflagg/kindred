@@ -56,6 +56,15 @@ def test_a_small_fee_that_names_no_session_is_never_its_price() -> None:
         assert camper_fees([line(description, amount, person=CLEMENTINE)], CLEMENTINE, [S2]) == {}
 
 
+def test_a_weekends_child_fee_is_never_a_campers_session() -> None:
+    """A Family Camp child line can name no session, and is a session's size."""
+    child = line("Family Camp 4 - Child", 645, person=CLEMENTINE)
+    assert camper_fees([child], CLEMENTINE, [S2]) == {}
+    # Nor does it stand beside the camper's own fee as a second one.
+    lines = [child, line("Teen Weekend", 1200, person=CLEMENTINE)]
+    assert camper_fees(lines, CLEMENTINE, [S2]) == {S2: Fee(Decimal(1200))}
+
+
 def test_two_sessions_without_a_fee_are_not_priced_by_one_fee() -> None:
     assert camper_fees([line("Teen Program", 6995, person=CLEMENTINE)], CLEMENTINE, [S2, S3]) == {}
 

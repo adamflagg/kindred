@@ -4,7 +4,8 @@
 price per session:
   * a camper's session is one fee line naming the camper and the session. Smaller lines beside it (canteen, occupancy
     tax, a bus, lessons) are extras, so the price is the largest line. Some sessions' lines name no session at all; a
-    camper with one clear fee among those is read by it, and one with two like-sized fees is not guessed.
+    camper with one clear fee among those is read by it, and one with two like-sized fees is not guessed. A Family
+    Camp child's line can name none either, and is never a camper's session.
   * a Family Camp weekend is priced by the head: "<weekend> - Child" lines name the child and mostly the session,
     "- Infant" names the child only, and "- Adult" names nobody and carries the number of adults. The words before the
     dash say which weekend, so a family's own lines add up to its price.
@@ -55,7 +56,14 @@ def camper_fees(lines: Sequence[FeeLine], person_cm_id: int, sessions: Sequence[
         if own:
             fees[session] = Fee(max(own))
     left = [s for s in sessions if s not in fees]
-    unnamed = sorted((ln.amount for ln in mine if not ln.session_cm_id and ln.amount >= _SESSION_SIZED), reverse=True)
+    unnamed = sorted(
+        (
+            ln.amount
+            for ln in mine
+            if not ln.session_cm_id and ln.amount >= _SESSION_SIZED and not _HEAD.match(ln.description.strip())
+        ),
+        reverse=True,
+    )
     if len(left) == 1 and unnamed and (len(unnamed) == 1 or unnamed[1] < unnamed[0] * _LIKE_SIZED):
         fees[left[0]] = Fee(unnamed[0])
     return fees

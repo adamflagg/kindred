@@ -212,13 +212,25 @@ def _posted_or_counted(row: RegisterRow) -> bool:
     return counts_as_outside(row.counts or posted, row.side)
 
 
+def _candidates(posting: Any) -> frozenset[PastProgramKey]:
+    """The programs a line with none could be for."""
+    found = (_bucket(f) for f in (posting.candidate_program_families or ()))
+    return frozenset(c for c in found if c is not None)
+
+
 def _season_with_rounds_lines(
-    season: Season, requests: Mapping[str, _Request], family: Collection[int]
+    season: Season, requests: Mapping[str, _Request], family: Collection[int], postings: Iterable[Any]
 ) -> list[AidLine]:
-    """The camp's live lines, and each grant as the grants register places it."""
+    """The camp's live lines, and each grant as the grants register places it. Neither carries the programs a line
+    could be for, so those come from the family's `postings`."""
+    could_be = {int(p.transaction_cm_id): found for p in postings if (found := _candidates(p))}
     out = [
         AidLine(
-            "camp", ln.amount, _bucket(ln.program_family), person_cm_id=ln.attributed_person_cm_id or ln.person_cm_id
+            "camp",
+            ln.amount,
+            _bucket(ln.program_family),
+            could_be.get(ln.transaction_cm_id, frozenset()),
+            ln.attributed_person_cm_id or ln.person_cm_id,
         )
         for ln in season.camp_lines
         if ln.live() and ln.household_cm_id in family
@@ -231,7 +243,8 @@ def _season_with_rounds_lines(
         left = row.amount - sum((amount for _, amount in on), _ZERO)
         if left and row.household_cm_id in family:
             program = _bucket(row.program_family) or _bucket(row.line_program_family)
-            out.append(AidLine("outside", left, program, person_cm_id=row.person_cm_id))
+            candidates = could_be.get(row.transaction_cm_id, frozenset())
+            out.append(AidLine("outside", left, program, candidates, row.person_cm_id))
     return out
 
 
@@ -244,13 +257,12 @@ def _posted_lines(postings: Iterable[Any], payers: PayerIndex, year: int) -> tup
         if meaning.side not in ("camp", "outside"):
             undecided += amount
             continue
-        candidates = (_bucket(f) for f in (posting.candidate_program_families or ()))
         out.append(
             AidLine(
                 "camp" if meaning.side == "camp" else "outside",
                 amount,
                 _bucket(posting.program_family),
-                frozenset(c for c in candidates if c is not None),
+                _candidates(posting),
                 int(posting.attributed_person_cm_id or 0) or int(posting.person_cm_id or 0),
             )
         )
@@ -277,7 +289,13 @@ class _Sessions:
         return int(getattr(session, "parent_id", 0) or 0) or cm_id if kind in FOLD_TYPES else cm_id
 
     def weekends(self, year: int) -> dict[int, str]:
-        return {c: str(s.name) for (y, c), s in self._by_id.items() if y == year and s.session_type == "family"}
+        """The season's Family Camp weekends. One CampMinder dropped can share its name with the one made in its
+        place, and fees are found by name, so it is left out."""
+        return {
+            c: str(s.name)
+            for (y, c), s in self._by_id.items()
+            if y == year and s.session_type == "family" and not s.retired_at
+        }
 
     def adult_regs(self, year: int) -> dict[int, int]:
         found = [c for (y, c), s in self._by_id.items() if y == year and s.session_type == ADULT_REG_SESSION_TYPE]
@@ -540,7 +558,7 @@ class PastSeasonsService:
             mine = [p for p in postings if int(p.year) == y and int(p.household_cm_id) in homes[y]]
             lines, undecided = _posted_lines(mine, payers, y)
             if y in seasons:
-                lines = _season_with_rounds_lines(seasons[y][0], requests[y], homes[y])
+                lines = _season_with_rounds_lines(seasons[y][0], requests[y], homes[y], mine)
                 live = [r.part for r in requests[y].values()]
                 asks = [
                     CamperAmount(r.part.program, r.part.person_cm_id, r.asked)

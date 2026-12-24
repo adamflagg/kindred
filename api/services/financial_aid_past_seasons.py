@@ -13,7 +13,8 @@ What counts, in every season alike:
                    sibling's share, as on the page's header. The rest is `over_price`.
 
 Rounds exist from FIRST_REQUEST_SEASON (2026). A season with rounds counts the rounds as posted, plus any camp money
-CampMinder holds beyond them.
+CampMinder holds beyond them. Once such a season is over, a request matched to no session for somebody who never
+enrolled is `asked_not_here`, as in the seasons before, unless it holds money.
 
 Programs are buckets and never cross. Money CampMinder holds with no program goes to the only one the family was in;
 a family in several shows that season's aid once, "across" them (owner, 2026-12-17). Then the programs' own lines
@@ -244,12 +245,19 @@ class _Program:
     def campers(self) -> tuple[int, ...]:
         return tuple(dict.fromkeys([*(s.person_cm_id for s in self.stays), *(r.person_cm_id for r in self.requests)]))
 
+    def _held_by_rounds(self) -> Decimal:
+        """What CampMinder holds, or will, for the rounds. An outside funder's round is posted under the camp's own
+        description, so it is in here though it is not the camp's."""
+        return _posted(self.requests) + sum((r.outside_round for r in self.requests), _ZERO)
+
     def beyond_rounds(self) -> Decimal:
-        """The camp's money CampMinder holds that no round accounts for. An outside funder's round is posted under the
-        camp's own description, so it is not the camp's; a round posted today isn't in CampMinder yet, and is never
-        taken off."""
-        held = _posted(self.requests) + sum((r.outside_round for r in self.requests), _ZERO)
-        return max(_ZERO, _amount(self.camp) - held)
+        """The camp's money CampMinder holds that no round accounts for. A round posted today isn't in CampMinder yet,
+        and is never taken off."""
+        return max(_ZERO, _amount(self.camp) - self._held_by_rounds())
+
+    def rounds_not_seen(self) -> Decimal:
+        """The rounds' money no line of this program accounts for."""
+        return max(_ZERO, self._held_by_rounds() - _amount(self.camp))
 
     def camp_total(self) -> Decimal:
         return _posted(self.requests) + self.beyond_rounds()
@@ -390,23 +398,40 @@ def _place(season: FamilySeason) -> tuple[dict[PastProgramKey, _Program], list[A
 
     programs = {key: build(key) for key in PROGRAMS if key in present or key in held}
     # Posted rounds already say which program their money is for, so camp money with no program first covers the rounds
-    # CampMinder doesn't show elsewhere. Only the rest is on no program.
-    covered = sum((max(_ZERO, _posted(p.requests) - _amount(p.camp)) for p in programs.values()), _ZERO)
+    # CampMinder doesn't show elsewhere, in the programs it could be for. Only the rest is on no program.
+    uncovered = {key: p.rounds_not_seen() for key, p in programs.items()}
     left: list[AidLine] = []
     could_be: set[PastProgramKey] = set()
     for ln, options in loose:
         amount = ln.amount
-        if ln.side == "camp":
-            taken = min(covered, amount)
-            covered, amount = covered - taken, amount - taken
+        for key in PROGRAMS if ln.side == "camp" else ():
+            if key in options:
+                taken = min(uncovered[key], amount)
+                uncovered[key], amount = uncovered[key] - taken, amount - taken
         if amount:
             left.append(replace(ln, amount=amount))
             could_be |= options
     return programs, left, tuple(key for key in PROGRAMS if key in could_be)
 
 
+def _came(season: FamilySeason) -> tuple[RequestPart, ...]:
+    """The requests that put somebody in the season: all of them while it is open, since they can still enrol."""
+    if season.so_far:
+        return tuple(season.requests)
+    enrolled = {(s.program, s.person_cm_id) for s in season.stays}
+    return tuple(
+        r
+        for r in season.requests
+        if r.session_cm_id
+        or (r.program, r.person_cm_id) in enrolled
+        or r.outside_round
+        or any(amount is not None for amount in r.rounds)
+    )
+
+
 def season_lines(season: FamilySeason) -> SeasonLines:
     """One season, program by program, and `across` them when some of its aid can be put on none."""
+    season = replace(season, requests=_came(season))
     programs, loose, over = _place(season)
     out = {key: _program_season(p, season, under_across=key in over) for key, p in programs.items()}
     if not loose:

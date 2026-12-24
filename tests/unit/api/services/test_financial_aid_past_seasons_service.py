@@ -455,6 +455,20 @@ async def test_a_weekend_billed_with_no_child_registered_is_still_the_familys() 
     assert [(s.name, s.people, s.price) for s in camper.sessions] == [("Family Camp 4: Labor Day Weekend", 2, 1430)]
 
 
+@pytest.mark.asyncio
+async def test_a_weekend_campminder_dropped_never_takes_its_replacements_fees() -> None:
+    """Deleted and made again under the same name: an adult's line finds its weekend by that name."""
+    dropped = SimpleNamespace(
+        **{**vars(session(2025, 800999, "Family Camp 4", "family", 3)), "retired_at": "2025-02-01"}
+    )
+    rows = FamilyRows(
+        here(2025, session_cm_id=FC4), [FeeRow(2025, FeeLine(HOME, 0, 0, "Family Camp 4 - Adult", d(1430), 2))]
+    )
+    reads = FakeReads([posting(2025, 400, "family_camp")], PILAR_ALWAYS, rows, sessions_=[*SESSIONS, dropped])
+    (camper,) = season_of(await read(reads), 2025, "family_camp").campers
+    assert [(s.session_cm_id, s.price) for s in camper.sessions] == [(FC4, 1430)]
+
+
 # --- what changed ------------------------------------------------------------------------------------
 
 
@@ -611,6 +625,30 @@ async def test_a_live_grant_line_on_no_camper_counts_as_it_did_in_the_seasons_be
     totals = season_of(await read(FakeReads(people_=PILAR_ALWAYS, rows=rows), FakeSeasons({2026: season})), 2026).totals
     assert totals is not None
     assert (totals.camp, totals.outside, totals.family_share) == (0, 700, 5990)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("side", ["camp", "outside"])
+async def test_a_line_with_no_program_goes_to_the_only_one_it_could_be_for_in_a_season_with_rounds_too(
+    side: str,
+) -> None:
+    unnamed: dict[str, Any] = {"transaction_cm_id": 77, "candidate_program_families": ["quest", "summer"]}
+    if side == "camp":
+        lines = [posting(2026, 500, "", **unnamed)]
+        season = bare_season(2026, camp_lines=(replace(camp_line(500, program_family=""), transaction_cm_id=77),))
+    else:
+        lines = [posting(2026, 500, "", key=GRANT_LINE, **unnamed)]
+        grant = RegisterRow(
+            "ledger", 77, "", HOME, 0, "none", 0, "", "community", GRANT_LINE, d(500), "2026-04-01", None, False, "",
+            False, False, "", (),
+        )  # fmt: skip
+        season = bare_season(2026, register=(grant,))
+    rows = FamilyRows([*here(2026), *here(2026, session_cm_id=FC4)], [fee(2026, 6690)])
+    got = await read(FakeReads(lines, PILAR_ALWAYS, rows), FakeSeasons({2026: season}))
+    assert got.across == []
+    totals = season_of(got, 2026).totals
+    assert totals is not None
+    assert (totals.camp, totals.outside) == ((500, 0) if side == "camp" else (0, 500))
 
 
 @pytest.mark.asyncio
