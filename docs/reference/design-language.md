@@ -104,6 +104,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 6. **Action buttons**, in Title Case, ending "…" when they open something.
 7. **Download CSV, last.**
 
+- **A page's own header with no card is `KIT_TOOLBAR_PAGE`** (Sync, owner 2026-12-23): the same row at the same size, one line on a laptop, wrapping only in a narrower window.
 - **On a `DataTable`, use its slots rather than a sibling `<div>` above the table:** `toolbarLead`, `toolbarAfterGrouping`, `toolbarBeforeSearch`, `toolbarStatus`, `toolbarActions` and `csvMenu`. `toolbarEnd` is the one control allowed after Download CSV (the Ledger lines card's Close).
 - **A `ReportTable` heading row** follows the same order: title and a one-line description on the left, and Find · Copy · Download CSV on the right.
 - **Page-level actions with no table** go in the tab row's right slot (`AidTabNav right`).

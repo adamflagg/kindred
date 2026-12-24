@@ -1,7 +1,8 @@
 /**
  * The button faces C2's one set left as they were (#3803), each exactly as its call site drew it: the Summer board's
- * header and season bar, where colour tells the actions apart, and the names, fold-out headings and one-offs. All provisional. Every other button is a token in `tokens.ts`: `KIT_BTN`, `KIT_BTN2`,
- * `KIT_BTN_DANGER`, `KIT_ROW_BTN`, `KIT_GLYPH_BTN`, `KIT_LINK*` and `KIT_QUIET_LINK*`.
+ * header and season bar, where colour tells the actions apart, and the names, fold-out headings and one-offs. All
+ * provisional. Every other button is a token in `tokens.ts`: `KIT_BTN`, `KIT_BTN_SOFT`, `KIT_BTN2`, `KIT_BTN_DANGER`,
+ * `KIT_ROW_BTN`, `KIT_GLYPH_BTN`, `KIT_LINK*` and `KIT_QUIET_LINK*`.
  * A key holds the look; placement utilities (margins, w-full, flex-1, ...) stay at the call site.
  */
 

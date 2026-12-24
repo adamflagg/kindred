@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { BUTTON_LOOK, type ButtonLook } from './buttonLooks'
 
 /**
- * What C2's one button set (#3803) left as it was: the Summer board's header with its season bar, and the names, fold-out headings and one-offs. Each literal is the captured string, verbatim.
+ * What C2's one button set (#3803) left as it was: the Summer board's header with its season bar, and the names,
+ * fold-out headings and one-offs. Each literal is the captured string, verbatim.
  */
 const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['lodgePrimaryNav', 'btn-primary nav-btn-icon-only px-4 py-2'],

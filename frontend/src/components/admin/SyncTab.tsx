@@ -1,6 +1,13 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
-import { KIT_BTN, KIT_BTN2, KIT_BTN_SOFT, KIT_POPEN_META } from '../../kit/tokens'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_BTN_SOFT,
+  KIT_POPEN_META,
+  KIT_POPEN_TEXT,
+  KIT_TOOLBAR_PAGE,
+} from '../../kit/tokens'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
 import { Spinner, SpinnerRing } from '../../kit/States'
@@ -83,7 +90,7 @@ const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at)
 const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
 
 /** The bold words of the stopped-runs row, at the header's size. */
-const STOPPED_LEAD = 'text-foreground text-[12.5px] leading-[18px] font-semibold tabular-nums'
+const STOPPED_LEAD = `text-foreground ${KIT_POPEN_TEXT} font-semibold tabular-nums`
 
 /**
  * One row for every season whose last full run stopped early, closed to start (owner, 2026-12-23): a
@@ -113,7 +120,7 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
   const total = seasons.reduce((sum, run) => sum + run.never_ran.length, 0)
 
   return (
-    <div>
+    <div className={KIT_POPEN_META}>
       <FoldToggle open={open} onToggle={() => setOpen(!open)}>
         <span className={STOPPED_LEAD}>
           The {named} {happened}
@@ -122,7 +129,7 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
       </FoldToggle>
       {open &&
         seasons.map((run) => (
-          <p key={run.year} className={`${KIT_POPEN_META} mt-1 pl-3`}>
+          <p key={run.year} className="mt-1 pl-3">
             <span className={STOPPED_LEAD}>
               {run.year}
               {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
@@ -145,7 +152,7 @@ export function SyncTab() {
   // after mount the same way it does before mount.
   const [syncYearOverride, setSyncYearOverride] = useState<number | null>(null)
   const syncYear = syncYearOverride ?? currentYear
-  const [syncService, setSyncService] = useState('all')
+  const [pickedService, setPickedService] = useState('all')
   const [includeCustomValues, setIncludeCustomValues] = useState(false)
   const [syncDebug, setSyncDebug] = useState(false)
   const [showProcessOptions, setShowProcessOptions] = useState(false)
@@ -295,6 +302,12 @@ export function SyncTab() {
     [availableSyncTypes]
   )
 
+  // The nav bar's season picker moves this tab without passing through handleYearChange, so a pick the
+  // season on screen doesn't offer reads, and runs, as All Services.
+  const syncService = runnableSyncServices.some((type) => type.id === pickedService)
+    ? pickedService
+    : 'all'
+
   // Handle year change - reset service if it becomes unavailable
   const handleYearChange = (year: number) => {
     // Re-selecting the current year clears the override, so the tab follows the live year again.
@@ -302,14 +315,14 @@ export function SyncTab() {
     // Reset a current-year-only selection when switching to a historical year. Derived from the
     // flag rather than a hand-written list of ids: the literal pair this used to name was
     // already two short of the five entries carrying syncedSeasonsOnly, and a stale selection is
-    // not merely cosmetic -- the option vanishes from the <select> while syncService still holds
+    // not merely cosmetic -- the option vanishes from the picker while the pick still holds
     // it, so Run Sync submits a current-year-only service against a historical year.
     // Looked up in the unfiltered list, not `availableSyncTypes`: that memo is still keyed to
     // the year being navigated away from, and the question here is only "is the selected
     // service current-year-only", which does not depend on the year at all.
     const selected = CURRENT_YEAR_SYNC_TYPES.find((t) => t.id === syncService)
     if (!syncedYears.includes(year) && selected && isSyncedSeasonsOnly(selected)) {
-      setSyncService('all')
+      setPickedService('all')
     }
   }
 
@@ -586,10 +599,7 @@ export function SyncTab() {
       {/* Unified Sync Panel, closer to the tabs than a card would sit */}
       <div className="-mt-2 space-y-2">
         {/* The header: one line on the page itself, no card (owner, 2026-12-23, #3805) */}
-        <div
-          data-testid="sync-header"
-          className="flex min-h-[30px] flex-wrap items-center gap-x-3.5 gap-y-2 text-[12.5px] leading-[18px]"
-        >
+        <div data-testid="sync-header" className={KIT_TOOLBAR_PAGE}>
           <div className="flex items-center gap-2">
             <Segmented
               label="Mode"
@@ -629,7 +639,7 @@ export function SyncTab() {
                   ...runnableSyncServices.map((type) => ({ value: type.id, label: type.name })),
                 ]}
                 onChange={(service) => {
-                  setSyncService(service)
+                  setPickedService(service)
                   if (service !== 'all' && service !== 'persons') {
                     setIncludeCustomValues(false)
                   }

@@ -374,6 +374,13 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     expect(classes(cs.KIT_TOOLBAR)).toEqual(expect.arrayContaining(['flex', 'flex-nowrap']))
   })
 
+  it('§5: a page header on the page itself is the same row, wrapping, with a wider gap (#3805)', () => {
+    expect(classes((cs as unknown as Record<string, string>)['KIT_TOOLBAR_PAGE'] ?? '')).toEqual([
+      ...['flex', 'min-h-[30px]', 'flex-wrap', 'items-center', 'gap-x-3.5', 'gap-y-2'],
+      ...['text-[12.5px]', 'leading-[18px]'],
+    ])
+  })
+
   it('§18: the segmented well fills the picked choice with primary', () => {
     expect(classes(cs.KIT_SEG_ON)).toContain('bg-primary')
     expect(classes(cs.KIT_SEG_OFF)).not.toContain('bg-primary')

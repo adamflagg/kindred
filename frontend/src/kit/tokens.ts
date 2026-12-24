@@ -281,6 +281,9 @@ export const KIT_BTN_TOOL = KIT_BTN_CSV
 // ── The one-row toolbar (§5; .cf-bar, .cf-status) ──
 export const KIT_TOOLBAR =
   'flex min-h-[30px] flex-nowrap items-center gap-2.5 text-[12.5px] leading-[18px]'
+/** A page's own header on the page itself, no card (Sync): the same row, wrapping, with a wider gap. */
+export const KIT_TOOLBAR_PAGE =
+  'flex min-h-[30px] flex-wrap items-center gap-x-3.5 gap-y-2 text-[12.5px] leading-[18px]'
 export const KIT_TOOLBAR_LEFT = 'flex min-w-0 flex-nowrap items-center gap-2.5'
 /** The right group may shrink only through its status slot; its controls are flex-none. */
 export const KIT_TOOLBAR_RIGHT = 'ml-auto flex min-w-0 flex-nowrap items-center gap-2'

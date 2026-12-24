@@ -11,7 +11,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { KIT_BTN, KIT_BTN2, KIT_BTN_SOFT } from '../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_SOFT, KIT_POPEN_META } from '../../kit/tokens'
 import { aidOptions, aidPicked, chooseAid } from '../../test/aidPicker'
 import { SyncTab } from './SyncTab'
 import { hasManualTrigger, YEAR_SYNC_TYPES } from './syncTypes'
@@ -772,6 +772,28 @@ describe('SyncTab clears a current-year-only service on year change (kindred#259
     )
   })
 
+  // The nav bar's own season picker moves the tab too, without passing through the header's.
+  it('falls back to All Services when the season changes from outside the tab', async () => {
+    unifiedSyncMutate.mockClear()
+    seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
+    const { rerenderSyncTab } = renderSyncTab()
+    await pickService(nameOfJob('bunk_requests'))
+
+    try {
+      currentYearMock = 2025
+      rerenderSyncTab()
+
+      expect(aidPicked('Service')).toBe('All Services')
+      fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
+      expect(unifiedSyncMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ year: 2025, service: 'all' })
+      )
+    } finally {
+      currentYearMock = 2027
+      seasonStatusFields = {}
+    }
+  })
+
   it('keeps a service that is valid for historical years', async () => {
     unifiedSyncMutate.mockClear()
     renderSyncTab()
@@ -1235,6 +1257,14 @@ describe('SyncTab row for runs that stopped early', () => {
     )
     expect(row()).toHaveAttribute('aria-expanded', 'false')
     expect(container).not.toHaveTextContent('some new job')
+  })
+
+  // The button takes its line height from the row around it, so the size belongs there, not only on the words.
+  it('sets the whole row at the header size, not only its words', () => {
+    seasonStatusFields = { _stopped_runs: [canceled] }
+    renderSyncTab()
+
+    expect(row().parentElement).toHaveClass(KIT_POPEN_META)
   })
 
   it('opens to the names, grouped by season, and closes again', () => {
