@@ -8,7 +8,7 @@ import type { CardNoteSlots } from '../types/noteSlots'
 import CamperCard from './CamperCard'
 import { useBunkRequestsFromContext } from '../hooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
-import { getDisplayAgeForYear } from '../utils/displayAge'
+import { getDisplayAgeForYear, shownAge } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
@@ -208,7 +208,9 @@ function BunkCard({
     // Check Bunking lists them (owner ruling 2026-12-23).
     let ageRange = null
     let ageGapWarning = false
-    const ages = sorted.map(displayAgeOf).filter((age) => age !== null)
+    const ages = sorted
+      .map((c) => shownAge(c, viewingYear, c.expand?.session?.start_date))
+      .filter((age) => age !== null)
     const youngest = ages[0]
     const oldest = ages.at(-1)
     if (youngest !== undefined && oldest !== undefined) {

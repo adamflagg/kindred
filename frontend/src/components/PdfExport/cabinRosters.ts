@@ -8,7 +8,7 @@ import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import { SourceField, type SourceFieldValue } from '../../types/sourceField'
 import { displayCampMinderAge } from '../../utils/age'
 import { DEFAULT_BUNK_CAPACITY } from '../../utils/capacityConstants'
-import { ageText, getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText, shownAge } from '../../utils/displayAge'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
 
@@ -143,7 +143,7 @@ export function buildCabinRosters({
     .map(([name, inCabin]) => {
       // A camper with no birthdate has no age, so the range leaves them out, as the board's does.
       const ages = inCabin
-        .map((c) => getDisplayAgeForYear(c, year, c.expand?.session?.start_date))
+        .map((c) => shownAge(c, year, c.expand?.session?.start_date))
         .filter((age) => age !== null)
       const [youngest, oldest] = [Math.min(...ages), Math.max(...ages)].map(displayCampMinderAge)
       const grades = [...new Set(inCabin.map((c) => c.grade))].sort((a, b) => a - b)

@@ -123,6 +123,16 @@ describe('BunkCard ages on a past-year board', () => {
     expect(screen.getAllByTestId('camper-card')).toHaveLength(3)
   })
 
+  it('still counts a birthdate after the day shown as age 0: it is wrong, not missing', () => {
+    const campers = [
+      camper('Riley Sam', 12.0, '2014-02-10'),
+      camper('Olivia Chen', 11.0, '2013-05-10'),
+      camper('Quiana Voss', 0, '2031-05-10'),
+    ]
+    render(<BunkCard bunk={{ ...bunk, campers }} defaultCapacity={12} />)
+    expect(screen.getByText(/^Ages:/).textContent).toBe('Ages: 0.00 - 12.01 ⚠️')
+  })
+
   it('shows no range when nobody in the cabin has a birthdate', () => {
     render(
       <BunkCard bunk={{ ...bunk, campers: [camper('Quiana Voss', 0, '')] }} defaultCapacity={12} />

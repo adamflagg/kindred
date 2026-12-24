@@ -92,6 +92,21 @@ export function getDisplayAgeForYear(
 }
 
 /**
+ * The age a page shows, as a number; null only with no birthdate and no stored age. A birthdate after the day shown is
+ * wrong, not missing, so it counts as 0 and still sets off the age warnings.
+ */
+export function shownAge(
+  person: PersonWithAge,
+  viewingYear: number,
+  sessionStart?: string | null
+): number | null {
+  return (
+    getDisplayAge(person, viewingYear, sessionStart) ??
+    (parseCalendarDay(person.birthdate) ? 0 : null)
+  )
+}
+
+/**
  * A camper's age as the page writes it, or "No birthdate" when CampMinder sent neither a birthdate nor an age.
  * Files leave that age blank instead: they read `getDisplayAgeForYear`.
  *
@@ -103,10 +118,8 @@ export function ageText(
   sessionStart: string | null | undefined,
   format: (age: number) => string
 ): string {
-  const age = getDisplayAge(person, viewingYear, sessionStart)
-  if (age === null && !parseCalendarDay(person.birthdate)) return NO_BIRTHDATE
-  // Null here is a birthdate after the day shown: a wrong birthdate, not a missing one.
-  return format(age ?? 0)
+  const age = shownAge(person, viewingYear, sessionStart)
+  return age === null ? NO_BIRTHDATE : format(age)
 }
 
 interface SessionStart {

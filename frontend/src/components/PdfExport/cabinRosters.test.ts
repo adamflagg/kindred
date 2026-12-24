@@ -119,6 +119,15 @@ describe('buildCabinRosters', () => {
     expect(rosters[0]?.campers.map((c) => c.age)).toEqual(['10.07', 'No birthdate', '11.11'])
   })
 
+  it('still counts a birthdate after the day shown as age 0, in the row and in the ages', () => {
+    const [roster] = build([
+      camper('Pilar Birdsong', 'G-1', { birthdate: '2014-11-20' }),
+      camper('Quiana Voss', 'G-1', { birthdate: '2031-08-01' }),
+    ])
+    expect(roster?.campers.map((c) => c.age)).toEqual(['10.07', '0.00'])
+    expect(roster?.summary).toContain('ages 0.00 to 10.07')
+  })
+
   it('says whether each family request was met, and where the friend is when it was not', () => {
     const asker = camper('Pilar Birdsong', 'G-1')
     const together = camper('Quiana Voss', 'G-1')
