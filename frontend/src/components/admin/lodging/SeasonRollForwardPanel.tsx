@@ -17,7 +17,7 @@
  * there is no exclusion step for that, because inventing one here would be a
  * second way to express a state the registry already has.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
@@ -198,7 +198,7 @@ export function SeasonRollForwardPanel() {
                 }}
                 aria-expanded={expanded}
                 aria-controls={UNIT_CODES_ID}
-                className={BUTTON_LOOK.outlineMd}
+                className={KIT_BTN2}
               >
                 Details
                 {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -233,7 +233,7 @@ export function SeasonRollForwardPanel() {
                 // pending state would render "Carrying forward…" while still
                 // announcing "Carry N forward". The visible text already says
                 // everything the label did.
-                className={BUTTON_LOOK.solidMd}
+                className={KIT_BTN}
               >
                 {applyMutation.isPending ? (
                   <>

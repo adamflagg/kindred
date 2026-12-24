@@ -33,7 +33,7 @@ import { CsvButton } from '../../kit/CsvButton'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
-import { KIT_BTN2 } from '../../kit/tokens'
+import { KIT_BTN2, KIT_GLYPH_BTN } from '../../kit/tokens'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
@@ -718,7 +718,7 @@ export function DrillDownModal({
             disabled={sortedAttendees.length === 0}
             note={csvNote}
           />
-          <button onClick={onClose} className={BUTTON_LOOK.mutedIconMdDrillDown}>
+          <button onClick={onClose} className={KIT_GLYPH_BTN}>
             <X className="h-5 w-5" />
           </button>
         </div>

@@ -11,7 +11,7 @@
 import { useState } from 'react'
 
 import { useUnitAvailability } from '../../../hooks/useUnitAvailability'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_LINK_SM } from '../../../kit/tokens'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 import { FilterListPicker } from '../../../kit/ListPicker'
 import type {
@@ -118,17 +118,12 @@ export function NewWriteInLine({
       />
       <button
         type="submit"
-        className={BUTTON_LOOK.outlineMd}
+        className={KIT_BTN2}
         disabled={busy || room === undefined || occupantName === ''}
       >
         {existing === undefined ? 'Create and link' : `Link to ${existing.occupant_name}`}
       </button>
-      <button
-        type="button"
-        className={BUTTON_LOOK.actionLinkPrimary}
-        disabled={busy}
-        onClick={onCancel}
-      >
+      <button type="button" className={KIT_LINK_SM} disabled={busy} onClick={onCancel}>
         Cancel
       </button>
       {existing !== undefined && (

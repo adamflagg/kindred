@@ -1,4 +1,4 @@
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import type { ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { disagreeWords, formChoices, formHint, type FormChoice } from './formsModel'
 import { HH_AMBER_NOTE, HH_NOTE } from '../../../kit/kitStyles'
@@ -34,7 +34,7 @@ function FormButtons({
         <button
           key={choice.personCmId}
           type="button"
-          className={BUTTON_LOOK.hhButton}
+          className={KIT_BTN2}
           disabled={control.busy}
           onClick={() => control.send(income, choice)}
         >

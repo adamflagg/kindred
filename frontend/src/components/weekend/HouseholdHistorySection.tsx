@@ -23,7 +23,7 @@
 import { useState } from 'react'
 
 import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../kit/tokens'
 import type { TimelineRow } from '../../kit/Timeline'
 import type { HouseholdJourneyRow } from '../../types/lodging'
 import { sessionName } from '../../utils/sessionName'
@@ -54,7 +54,7 @@ export function SeeMembersButton({
       type="button"
       onClick={onClick}
       aria-label={`See members for ${String(year)}`}
-      className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ${className} flex-shrink-0`}
+      className={`${KIT_LINK_SM} ${className} flex-shrink-0`}
     >
       See members
     </button>

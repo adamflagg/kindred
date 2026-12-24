@@ -13,7 +13,7 @@
  * rows wrapped. The add control sits in the same wrap so the whole inventory
  * reads as one assembled set, which is what it is.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_GLYPH_BTN } from '../../../kit/tokens'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -89,7 +89,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
             onClick={() => {
               setCount(bed.type, 0)
             }}
-            className={BUTTON_LOOK.mutedIconXs}
+            className={KIT_GLYPH_BTN}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -117,7 +117,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
             </option>
           ))}
         </NativeSelect>
-        <button type="button" onClick={addBed} className={BUTTON_LOOK.outlineMdTight}>
+        <button type="button" onClick={addBed} className={KIT_BTN2}>
           <Plus className="h-3.5 w-3.5" />
           Add bed
         </button>

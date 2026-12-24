@@ -8,7 +8,7 @@ import { ExternalLink, TreePine } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 import { Chip } from '../../kit/Chip'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../../kit/kitStyles'
@@ -200,7 +200,7 @@ export function PersonPanelFooter({
         to={recordUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${BUTTON_LOOK.lodgeSecondaryCentered} flex-1`}
+        className={`${KIT_BTN2} flex-1`}
       >
         Full Details
         <ExternalLink className="h-3 w-3 opacity-60" />
@@ -215,7 +215,7 @@ export function PersonPanelFooter({
           href={`https://system.campminder.com/ui/person/Record#${personCmId}:${year}`}
           target="_blank"
           rel="noopener noreferrer"
-          className={`${BUTTON_LOOK.lodgePrimaryCentered} flex-1`}
+          className={`${KIT_BTN} flex-1`}
         >
           <CampMinderIcon className="h-4 w-4" />
           <span>CampMinder</span>

@@ -22,7 +22,7 @@ import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN_DANGER2, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 
 export interface CanonicalReferenceListProps {
   category: GeoCategory
@@ -264,7 +264,7 @@ function CanonicalRow({
         {onMerge && (
           <button
             type="button"
-            className={`${BUTTON_LOOK.forestIconXs} shrink-0`}
+            className={KIT_GLYPH_BTN}
             onClick={() => {
               onMerge(entry)
             }}
@@ -351,7 +351,7 @@ function ExpandedSources({
               {isFuzzy && (
                 <button
                   type="button"
-                  className={`${BUTTON_LOOK.forestTextXsCanonicalReference} ml-1 shrink-0`}
+                  className={`${KIT_LINK_SM} ml-1 inline-flex shrink-0 items-center gap-1`}
                   onClick={(e) => {
                     e.stopPropagation()
                     onReassignSource(src.original_value)
@@ -376,7 +376,7 @@ function ExpandedSources({
               onApprove?.(entry)
             }}
             disabled={approvePending}
-            className={BUTTON_LOOK.forestXsIcon}
+            className={KIT_BTN}
             aria-label="Approve suggested canonical"
           >
             <Check className="h-3 w-3" />
@@ -389,7 +389,7 @@ function ExpandedSources({
               onReject?.(entry)
             }}
             disabled={rejectPending}
-            className={BUTTON_LOOK.redFillXs}
+            className={KIT_BTN_DANGER2}
             aria-label="Reject suggested canonical"
           >
             <X className="h-3 w-3" />

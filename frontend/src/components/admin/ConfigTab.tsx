@@ -12,7 +12,7 @@ import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { ScaleGuideSidebar } from './ScaleGuideSidebar'
 import { CONFIG_CATEGORIES } from '../../config/manageTabs'
 import { askConfirm } from '../../kit/confirm'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2 } from '../../kit/tokens'
 
 export function ConfigTab() {
   const { category: activeCategory = 'solver' } = useParams<{ category: string }>()
@@ -180,7 +180,7 @@ export function ConfigTab() {
             <button
               onClick={handleResetToDefaults}
               disabled={resetConfig.isPending}
-              className={`${BUTTON_LOOK.redTextSm} w-full`}
+              className={`${KIT_BTN_DANGER2} w-full`}
               title="Reset all settings to factory defaults"
             >
               {resetConfig.isPending ? (
@@ -233,19 +233,11 @@ export function ConfigTab() {
       {/* Floating Action Buttons */}
       {hasChanges && (
         <ToolbarRow variant="floatingSave">
-          <button
-            onClick={handleDiscard}
-            className={BUTTON_LOOK.mutedOutlineLg}
-            title="Discard unsaved changes"
-          >
+          <button onClick={handleDiscard} className={KIT_BTN2} title="Discard unsaved changes">
             <X className="h-5 w-5" />
             <span className="hidden sm:inline">Discard</span>
           </button>
-          <button
-            onClick={saveAllChanges}
-            disabled={updateConfig.isPending}
-            className={BUTTON_LOOK.forestSaveLg}
-          >
+          <button onClick={saveAllChanges} disabled={updateConfig.isPending} className={KIT_BTN}>
             {updateConfig.isPending ? (
               <>
                 <Spinner size="5" /> Saving...

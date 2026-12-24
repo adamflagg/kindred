@@ -128,6 +128,13 @@ const LINK_INK = 'text-primary font-medium hover:underline'
 export const KIT_LINK = `${LINK_INK} text-[13.5px]`
 export const KIT_LINK_SM = `${LINK_INK} text-xs`
 export const KIT_LINK_CELL = `${LINK_INK} text-sm`
+/** The one link with no size: a few words inside a sentence, drawn at the sentence's (the household card's 12.5px lines). */
+export const KIT_LINK_INLINE = LINK_INK
+/** The same in grey, for a small action that isn't the point of its line (Add member, Back to batch view). */
+const QUIET_LINK_INK =
+  'text-muted-foreground hover:text-foreground cursor-pointer font-medium hover:underline disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:no-underline'
+export const KIT_QUIET_LINK_SM = `${QUIET_LINK_INK} text-xs`
+export const KIT_QUIET_LINK_CELL = `${QUIET_LINK_INK} text-sm`
 /**
  * A person's name in a list of people, each opening that person (the guest panel's cabin-mates, owner
  * 2026-12-23): plain ink until pointed at, so a list of names doesn't read as a column of green links. 14px.
@@ -195,11 +202,36 @@ export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nu
 export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2`
 
 // ── Buttons (§4; .cf-btn, .cf-btn2, .cf-csv): 26px, 12.5/600, radius 8, Title Case words ──
-const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`
+// One set for the whole app (owner 2026-12-23, #3803), taller in a dialog: `Modal` and `DialogFrame` mark
+// themselves `data-kit-dialog`, so a call site never picks a height. `justify-center` and `shrink-0` let one be
+// stretched (`w-full`, `flex-1`), and the icon's size is the button's, not the call site's.
+const BTN_BASE =
+  'box-border inline-flex cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+const BTN_TALL = 'in-data-kit-dialog:h-8 in-data-kit-dialog:px-3.5 in-data-kit-dialog:text-[13.5px]'
+const BTN_SHAPE = `${KIT_CTL_H} ${BTN_BASE} shrink-0 justify-center [&_svg]:size-3.5 [&_svg]:flex-none ${BTN_TALL}`
+const BTN_WHITE =
+  'bg-card border-border shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-border))]'
 /** The primary action (Record a Commitment…, Save Funder). */
 export const KIT_BTN = `${BTN_SHAPE} bg-forest-700 border-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 dark:hover:bg-forest-600 dark:hover:border-forest-600`
 /** The secondary action (Close, Back, Clear). */
-export const KIT_BTN2 = `${BTN_SHAPE} bg-card border-border text-foreground shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-border))]`
+export const KIT_BTN2 = `${BTN_SHAPE} ${BTN_WHITE} text-foreground`
+/** The same in grey: nothing to do behind it, but staff may still open it (Push write-ins at 0). */
+export const KIT_BTN2_QUIET = `${BTN_SHAPE} ${BTN_WHITE} text-muted-foreground`
+/** The primary action that deletes, clears or turns down (Clear Assignments, Decline). */
+export const KIT_BTN_DANGER = `${BTN_SHAPE} border-red-700 bg-red-700 text-white dark:text-white hover:border-red-800 hover:bg-red-800 dark:border-red-600 dark:bg-red-600 dark:hover:border-red-700 dark:hover:bg-red-700`
+/** The same as a second button, for a page where it isn't the main thing to do (Sign Out, Reset to Defaults). */
+export const KIT_BTN_DANGER2 = `${BTN_SHAPE} ${BTN_WHITE} text-red-700 hover:bg-[color-mix(in_oklab,var(--color-red-500)_9%,var(--color-card))] dark:text-red-300`
+// An icon with no words: a 26px square with no box of its own, on a page and in a dialog alike.
+const GLYPH_SHAPE =
+  'box-border inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-4 [&_svg]:flex-none'
+/** A close, an edit, a row's approve (`KIT_BTN_ICON` is the boxed one, for a season's chevrons). */
+export const KIT_GLYPH_BTN = `${GLYPH_SHAPE} text-muted-foreground hover:bg-muted hover:text-foreground`
+/** The same while what it turns on is on (the graph's labels, a pinned run). */
+export const KIT_GLYPH_BTN_ON = `${GLYPH_SHAPE} bg-primary text-primary-foreground`
+/** The same when it deletes, clears or turns down. */
+export const KIT_GLYPH_BTN_DANGER = `${GLYPH_SHAPE} text-red-600 hover:bg-[color-mix(in_oklab,var(--color-red-500)_12%,transparent)] dark:text-red-400`
+/** The same on a green head, in the head's own ink. */
+export const KIT_GLYPH_BTN_ON_GREEN = `${GLYPH_SHAPE} opacity-80 hover:bg-[color-mix(in_oklab,currentColor_12%,transparent)] hover:opacity-100`
 /** The secondary button holding one icon (a season's chevrons): a 26px square. */
 export const KIT_BTN_ICON =
   'border-border bg-card text-forest-700 hover:border-forest-300 hover:bg-forest-50 dark:text-forest-300 dark:hover:border-forest-600 dark:hover:bg-forest-900/40 box-border inline-grid h-[26px] w-[26px] flex-none cursor-pointer place-items-center rounded-lg border disabled:cursor-default disabled:opacity-35 disabled:hover:border-border disabled:hover:bg-card'
@@ -209,13 +241,13 @@ export const KIT_BTN_ICON =
  * than its neighbours; this one is the cell's own 20px line, so the row stays the grid's 30px.
  */
 export const KIT_ROW_BTN =
-  'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+  'border-border bg-card text-forest-700 hover:bg-muted dark:text-forest-300 box-border inline-flex h-5 flex-none cursor-pointer items-center gap-1 rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3 [&_svg]:flex-none'
 /**
  * B4 (design-language rule 29; owner 2026-12-08): a row's MAIN action, the fix itself, as the forest row button. The
  * same 20px box as `KIT_ROW_BTN`, filled, so the one thing to do on the row is the first thing seen.
  */
 export const KIT_ROW_BTN_MAIN =
-  'border-forest-700 bg-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 box-border inline-flex h-5 flex-none cursor-pointer items-center rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
+  'border-forest-700 bg-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 box-border inline-flex h-5 flex-none cursor-pointer items-center gap-1 rounded-[7px] border px-2 text-xs leading-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3 [&_svg]:flex-none'
 /** Rule 29: Mark Reviewed under the main action, small and grey: "I looked, and nothing needs changing". */
 export const KIT_ROW_BTN_QUIET =
   'border-border bg-card text-muted-foreground hover:bg-muted box-border inline-flex h-[18px] flex-none cursor-pointer items-center rounded-[6px] border px-1.5 text-[11px] leading-[14px] font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45'
@@ -235,10 +267,12 @@ export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>
   amber: 'bg-amber-50 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800',
   stone: 'bg-stone-100 ring-1 ring-inset ring-stone-300 dark:bg-stone-800 dark:ring-stone-700',
 }
-/** Download CSV and Copy: the secondary button, the same on every page, always last on its row. */
-export const KIT_BTN_CSV = KIT_BTN2
+// A toolbar control, so it stays 26px beside the pickers of a dialog too.
+const CSV_SHAPE = `${KIT_CTL_H} ${BTN_BASE} flex-none`
+/** Download CSV and Copy: the white button, the same on every page, always last on its row. */
+export const KIT_BTN_CSV = `${CSV_SHAPE} ${BTN_WHITE} text-foreground`
 /** The same button on a WHITE surface (a dialog, a white card), in the band's green: white on white disappears. */
-export const KIT_BTN_CSV_ON_WHITE = `${BTN_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
+export const KIT_BTN_CSV_ON_WHITE = `${CSV_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
 /** @deprecated The 38px tool button; Download CSV is the small one now. */
 export const KIT_BTN_TOOL = KIT_BTN_CSV
 

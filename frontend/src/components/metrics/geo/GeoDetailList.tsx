@@ -15,6 +15,7 @@ import { csvFilename } from '../exportFilename'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_CELL } from '../../../kit/tokens'
 
 const LOOK = TABLE_LOOK.reportSticky
 
@@ -189,7 +190,7 @@ export function GeoDetailList({
           {/* Show More/Less */}
           {hasMore && (
             <div data-app-chrome className="border-border bg-muted/30 border-t px-4 py-2">
-              <button onClick={() => setShowAll(!showAll)} className={BUTTON_LOOK.primaryTextSm}>
+              <button onClick={() => setShowAll(!showAll)} className={KIT_LINK_CELL}>
                 {showAll
                   ? 'Show less'
                   : `Show all ${formatCount(data.length)} ${CATEGORY_PLURALS[category].toLowerCase()}`}

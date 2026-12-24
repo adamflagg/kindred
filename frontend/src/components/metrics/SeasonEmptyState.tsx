@@ -11,7 +11,7 @@
 import { formatPriorityDate } from '../../hooks/useRegistrationDates'
 import { campToday } from '../../kit/dates'
 import { EmptyPanel } from '../../kit/States'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_LINK_INLINE } from '../../kit/tokens'
 
 interface SeasonEmptyStateProps {
   year: number
@@ -54,7 +54,7 @@ export function SeasonEmptyState({
           <button
             type="button"
             onClick={onViewPrior}
-            className={BUTTON_LOOK.primaryLinkSeasonEmptyState}
+            className={`${KIT_LINK_INLINE} cursor-pointer`}
           >
             view {prior}
           </button>

@@ -1,6 +1,6 @@
 import type { EditorExits } from '../household/editorExits'
 import type { GrantFormOpening } from '../household/HouseholdSections'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { useAidGrants } from '../../../hooks/camperships/useAidGrants'
 import type { ApiAidHouseholdPage } from '../../../types/api-types'
 import { CommitmentForm } from './CommitmentForm'
@@ -29,7 +29,7 @@ export function HouseholdAddCommitment({
 }) {
   if (!opening.open) {
     return (
-      <button type="button" className={BUTTON_LOOK.hhButton} onClick={opener(exits, opening)}>
+      <button type="button" className={KIT_BTN2} onClick={opener(exits, opening)}>
         Add a Commitment…
       </button>
     )
@@ -72,7 +72,7 @@ export function HouseholdPlaceOnCamper({
   if (need === undefined) return null
   if (!opening.open) {
     return (
-      <button type="button" className={BUTTON_LOOK.hhButton} onClick={opener(exits, opening)}>
+      <button type="button" className={KIT_BTN2} onClick={opener(exits, opening)}>
         Place on a Camper…
       </button>
     )

@@ -32,7 +32,7 @@ import {
 } from './subjectNoteModel'
 import { SubjectNoteEditor } from './SubjectNoteEditor'
 import { useSubjectNoteEditor, type SubjectNoteEditorModel } from './useSubjectNoteEditor'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../kit/tokens'
 
 function PanelEditor({ scope, target }: { scope: SubjectNotesScopeValue; target: EditorTarget }) {
   const model = useSubjectNoteEditor(scope, target)
@@ -175,7 +175,7 @@ function ReadView({
       {!layers.standard && (
         <button
           type="button"
-          className={`${BUTTON_LOOK.noteAddLink} self-start`}
+          className={`${KIT_LINK_SM} self-start`}
           onClick={() => {
             onEdit()
           }}
@@ -186,7 +186,7 @@ function ReadView({
       {scenarioId !== '' && !layers.plan && (
         <button
           type="button"
-          className={`${BUTTON_LOOK.noteAddLink} self-start`}
+          className={`${KIT_LINK_SM} self-start`}
           onClick={() => {
             onEdit('plan')
           }}

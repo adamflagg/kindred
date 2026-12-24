@@ -16,7 +16,7 @@
  * the sync writes these rows on its own schedule rather than through a
  * mutation here.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
@@ -114,7 +114,7 @@ export function CabinConflictQueue() {
                     type="button"
                     disabled={dismissing === item.id}
                     onClick={() => void handleDismiss(item)}
-                    className={BUTTON_LOOK.outlineMd}
+                    className={KIT_BTN2}
                   >
                     Dismiss
                   </button>

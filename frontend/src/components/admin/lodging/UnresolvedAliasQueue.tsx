@@ -21,7 +21,7 @@
  * name to a unit, so offering that action against them would be a dead end.
  * They are deliberately not shown here.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Info } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -105,7 +105,7 @@ export function UnresolvedAliasQueue() {
   }
 
   const notACabin = (row: LodgingIngestIssueRecord) => (
-    <button type="button" onClick={() => void handleIgnore(row)} className={BUTTON_LOOK.outlineMd}>
+    <button type="button" onClick={() => void handleIgnore(row)} className={KIT_BTN2}>
       Not a cabin
     </button>
   )
@@ -311,7 +311,7 @@ function MappingControls({
           <AliasUnitPicker units={units} selected={members} onChange={setMembers} />
         </div>
         <div className="flex gap-2">
-          <button type="button" disabled className={BUTTON_LOOK.solidMd}>
+          <button type="button" disabled className={KIT_BTN}>
             Map to selected units
           </button>
           {secondaryAction}
@@ -388,7 +388,7 @@ function MappingControls({
             type="button"
             disabled={isSaving}
             onClick={() => void handleExtend(extendable, extendYears)}
-            className={BUTTON_LOOK.solidMd}
+            className={KIT_BTN}
           >
             Extend that alias to cover {row.year}
           </button>
@@ -397,7 +397,7 @@ function MappingControls({
             type="button"
             disabled={isSaving || members.length === 0 || yearsInvalid || missesRowYear}
             onClick={() => void handleMap()}
-            className={BUTTON_LOOK.solidMd}
+            className={KIT_BTN}
           >
             Map to selected units
           </button>

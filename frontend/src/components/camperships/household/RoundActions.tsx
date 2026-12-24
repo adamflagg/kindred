@@ -14,7 +14,7 @@ import { formatMoney } from '../../../kit/money'
 import { cancelled } from '../requests/ticks'
 import type { RoundLine } from './householdModel'
 import { HH_AMBER_NOTE as AMBER_NOTE, HH_NOTE as MUTED } from '../../../kit/kitStyles'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { ReasonForm } from './ReasonForm'
 
 /**
@@ -318,7 +318,7 @@ export function RoundNextAction({
       <div className="flex flex-col items-start gap-1">
         <button
           type="button"
-          className={BUTTON_LOOK.hhButtonPrimary}
+          className={KIT_BTN}
           disabled={posted.isPending}
           onClick={() => send(amount)}
         >
@@ -329,7 +329,7 @@ export function RoundNextAction({
         {offer !== null && (
           <button
             type="button"
-            className={BUTTON_LOOK.hhButton}
+            className={KIT_BTN2}
             disabled={posted.isPending}
             onClick={() => send(offer)}
           >
@@ -345,18 +345,10 @@ export function RoundNextAction({
     if (deciding === null) {
       return (
         <div className="flex gap-2">
-          <button
-            type="button"
-            className={BUTTON_LOOK.hhButtonPrimary}
-            onClick={() => setDeciding('approve')}
-          >
+          <button type="button" className={KIT_BTN} onClick={() => setDeciding('approve')}>
             Approve…
           </button>
-          <button
-            type="button"
-            className={BUTTON_LOOK.hhButton}
-            onClick={() => setDeciding('refuse')}
-          >
+          <button type="button" className={KIT_BTN2} onClick={() => setDeciding('refuse')}>
             Refuse…
           </button>
         </div>
@@ -412,7 +404,7 @@ export function LateMatchAction({
   }
   if (late.state === 'posted') {
     return (
-      <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => undo.set(true)}>
+      <button type="button" className={KIT_BTN2} onClick={() => undo.set(true)}>
         Undo Posted · match
       </button>
     )
@@ -431,7 +423,7 @@ export function LateMatchAction({
     <div className="flex flex-col items-start gap-1">
       <button
         type="button"
-        className={BUTTON_LOOK.hhButtonPrimary}
+        className={KIT_BTN}
         disabled={posted.isPending}
         onClick={() => {
           setError(null)

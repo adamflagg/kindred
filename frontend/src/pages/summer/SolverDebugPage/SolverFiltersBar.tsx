@@ -12,7 +12,7 @@ import {
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { ToolbarRow } from '../../../kit/ToolbarParts'
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 
 export interface SolverFiltersBarSession {
   cm_id: number
@@ -199,36 +199,23 @@ export function SolverFiltersBar({
         Hide failed
       </label>
       <div ref={pickerWrapperRef} className="relative ml-auto flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowPicker((v) => !v)}
-          className={BUTTON_LOOK.grayOutlineXsSolverFilters}
-        >
+        <button type="button" onClick={() => setShowPicker((v) => !v)} className={KIT_BTN2}>
           ⚙ Columns ({visibleColumns.length}/{ALL_COLUMNS.length})
         </button>
-        <button type="button" onClick={onExport} className={BUTTON_LOOK.grayOutlineXsSolverFilters}>
+        <button type="button" onClick={onExport} className={KIT_BTN2}>
           ⤓ Export JSON
         </button>
         {showPicker ? (
           <MenuPanel variant="solver-columns">
             <div className="mb-2 text-xs font-semibold">Configure columns</div>
             <div className="mb-3 flex gap-1.5">
-              <button
-                onClick={() => onColumnsChange(COMPACT_COLUMNS)}
-                className={BUTTON_LOOK.grayFillXs}
-              >
+              <button onClick={() => onColumnsChange(COMPACT_COLUMNS)} className={KIT_BTN2}>
                 Compact
               </button>
-              <button
-                onClick={() => onColumnsChange(DEFAULT_VISIBLE_COLUMNS)}
-                className={BUTTON_LOOK.forestXs}
-              >
+              <button onClick={() => onColumnsChange(DEFAULT_VISIBLE_COLUMNS)} className={KIT_BTN}>
                 Default
               </button>
-              <button
-                onClick={() => onColumnsChange(ALL_COLUMNS_KEYS)}
-                className={BUTTON_LOOK.grayFillXs}
-              >
+              <button onClick={() => onColumnsChange(ALL_COLUMNS_KEYS)} className={KIT_BTN2}>
                 All
               </button>
             </div>

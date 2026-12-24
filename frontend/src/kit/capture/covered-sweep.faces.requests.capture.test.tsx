@@ -178,7 +178,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
     expectFixture(
       'button',
       'request-review-panel-1636',
-      snip([bar.querySelector('button.bg-forest-600')!])
+      snip([bar.querySelector('button.bg-forest-700')!])
     )
     expectFixture(
       'button',
@@ -192,7 +192,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
     tickAll()
     await screen.findByText('2 selected', undefined, CAPTURE_WAIT)
     const bar = screen.getByRole('toolbar')
-    fireEvent.click(bar.querySelector('button.bg-forest-600')!)
+    fireEvent.click(bar.querySelector('button.bg-forest-700')!)
     const approve = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
     expectFixture(
       'button',
@@ -202,7 +202,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
       ])
     )
     fireEvent.click(screen.getByText('Cancel'))
-    fireEvent.click(bar.querySelector('button.bg-destructive')!)
+    fireEvent.click(bar.querySelector('button.bg-red-700')!)
     const decline = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
     expectFixture(
       'button',

@@ -94,6 +94,7 @@ import { OccupantRooms } from './OccupantRooms'
 import { partySizeOptions, writeInOccupantLabel, type WriteInOccupant } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_ROW_BTN, KIT_ROW_BTN_MAIN } from '../../kit/tokens'
 
 /** `FamilyCard`'s `CARD_FRAME`, verbatim. Pinned by this module's test. */
 export const WRITE_IN_FRAME =
@@ -370,10 +371,10 @@ export function WriteInCard({
             </span>
           )}
           <div className="flex items-center gap-1.5">
-            <button type="submit" disabled={isSaving} className={BUTTON_LOOK.solidXxs}>
+            <button type="submit" disabled={isSaving} className={KIT_ROW_BTN_MAIN}>
               Save
             </button>
-            <button type="button" onClick={closeEdit} className={BUTTON_LOOK.mutedTextXsWriteIn}>
+            <button type="button" onClick={closeEdit} className={KIT_ROW_BTN}>
               Cancel
             </button>
           </div>
@@ -425,7 +426,7 @@ export function WriteInCard({
             // asked four times.
             aria-label={`Edit write-in ${label}`}
             onClick={openEdit}
-            className={`${BUTTON_LOOK.mutedOutlineXxs} shrink-0`}
+            className={KIT_GLYPH_BTN}
           >
             <Pencil className="h-2.5 w-2.5" />
           </button>
@@ -441,7 +442,7 @@ export function WriteInCard({
             // repo's accessibility is meant to be.)
             aria-label={`Remove write-in ${label}`}
             onClick={onRemove}
-            className={`${BUTTON_LOOK.mutedOutlineXxs} shrink-0`}
+            className={KIT_GLYPH_BTN}
           >
             {/* MULTIPLICATION SIGN, not the letter x — the glyph the rest of
                 the board's dismissals use. */}

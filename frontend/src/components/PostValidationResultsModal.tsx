@@ -46,6 +46,7 @@ import { EmptyPanel, ErrorPanel, LoadingBlock } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from '../kit/tokens'
 
 export interface ValidationResults {
   statistics: ValidationStatistics
@@ -969,7 +970,7 @@ export function PostCheckContents({
               onClick={handlePopout}
               aria-label="Open in popout"
               title="Open this view in a separate window"
-              className={`${BUTTON_LOOK.mutedIconMd} absolute top-4 right-14`}
+              className={`${KIT_GLYPH_BTN} absolute top-[21px] right-14`}
             >
               <ExternalLink className="h-5 w-5" />
             </button>
@@ -1379,11 +1380,7 @@ export function PostCheckContents({
           {!hideCloseButton && onClose && (
             <button
               onClick={onClose}
-              className={
-                satisfactionRate >= 0.7 && errorCount === 0
-                  ? BUTTON_LOOK.outcomeGoodMd
-                  : BUTTON_LOOK.outcomeNeutralMd
-              }
+              className={satisfactionRate >= 0.7 && errorCount === 0 ? KIT_BTN : KIT_BTN2}
             >
               {satisfactionRate >= 0.7 && errorCount === 0 ? 'Looks Great!' : 'Close'}
             </button>
@@ -1417,7 +1414,7 @@ export function PostCheckContents({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={`${KIT_BTN2} mt-2`}
                   >
                     Close
                   </button>

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { KIT_BTN } from '../../kit/tokens'
 import { LazyPdfExportButton } from './LazyPdfExportButton'
 import type { ImpossibilityReport, ValidationStatistics } from '../../services/solver'
 
@@ -82,10 +83,10 @@ describe('LazyPdfExportButton', () => {
     vi.spyOn(window, 'setTimeout')
   })
 
-  it('renders a single Export PDF button matching the green primary style', () => {
+  it("renders a single Export PDF button as the kit's green button", () => {
     render(<LazyPdfExportButton {...baseProps} />)
     const btn = screen.getByRole('button', { name: /export pdf/i })
-    expect(btn.className).toContain('bg-emerald-700')
+    expect(btn.className).toBe(KIT_BTN)
   })
 
   it('triggers a single click → blob download (no two-click arm pattern)', async () => {

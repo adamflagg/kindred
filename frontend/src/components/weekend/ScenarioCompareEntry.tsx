@@ -30,7 +30,7 @@ import { GitCompare } from 'lucide-react'
 import { useState } from 'react'
 
 import { ScenarioCompareModal } from './ScenarioCompareModal'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 
 interface ScenarioCompareEntryProps {
   year: number
@@ -61,11 +61,7 @@ export function ScenarioCompareEntry({
         onClick={() => {
           setOpen(true)
         }}
-        // Summer's header-action string exactly (`SessionHeader`'s Clear
-        // button), so the two surfaces' buttons are the same size and shape.
-        // `flex-shrink-0` is the one addition: this header wraps where
-        // summer's does not, and a squashed label is worse than a wrap.
-        className={`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`}
+        className={KIT_BTN2}
       >
         <GitCompare className="h-4 w-4" />
         Compare with CampMinder

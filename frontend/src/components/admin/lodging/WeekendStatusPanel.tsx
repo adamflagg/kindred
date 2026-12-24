@@ -26,7 +26,7 @@
  * be a value addition, not a type migration); with two values a per-row button
  * is the honest control, and the day a third arrives this becomes a picker.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, RotateCcw } from 'lucide-react'
 import toast from '../../../kit/toast'
@@ -179,8 +179,8 @@ export function WeekendStatusPanel() {
                             }
                             className={
                               isCancelled
-                                ? BUTTON_LOOK.actionLinkIconPrimary
-                                : BUTTON_LOOK.actionLinkIconAmber
+                                ? `${KIT_LINK_SM} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`
+                                : `${KIT_LINK_SM} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`
                             }
                           >
                             {pending ? (

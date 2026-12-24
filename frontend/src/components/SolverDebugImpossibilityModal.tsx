@@ -10,7 +10,7 @@ import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
 import { ErrorPanel } from '../kit/States'
 
 type Bucket = 'material_parent' | 'immaterial_parent' | 'staff'
@@ -265,7 +265,7 @@ export default function SolverDebugImpossibilityModal({
         </div>
       </div>
       <div className="mr-12 flex items-center gap-2">
-        <button type="button" onClick={handleCopyJson} className={BUTTON_LOOK.grayOutlineXs}>
+        <button type="button" onClick={handleCopyJson} className={KIT_BTN2}>
           {copyStatus === 'copied'
             ? '✓ Copied'
             : copyStatus === 'failed'
@@ -488,7 +488,7 @@ export default function SolverDebugImpossibilityModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={`${KIT_BTN2} mt-2`}
                   >
                     Close
                   </button>

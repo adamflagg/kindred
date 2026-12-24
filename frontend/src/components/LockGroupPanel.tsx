@@ -26,6 +26,7 @@ import type { Camper } from '../types/app-types'
 import { queryKeys } from '../utils/queryKeys'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
@@ -214,7 +215,7 @@ function AddMemberPicker({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={BUTTON_LOOK.mutedTextSm}
+        className={`${KIT_QUIET_LINK_CELL} inline-flex items-center gap-1`}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -606,7 +607,7 @@ function LockGroupPanel({
               Keep campers together during assignments
             </p>
           </div>
-          <button onClick={handleClose} className={BUTTON_LOOK.plainIconMd}>
+          <button onClick={handleClose} className={KIT_GLYPH_BTN}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -717,7 +718,7 @@ function LockGroupPanel({
                                 deleteGroupMutation.mutate(group.id)
                               }
                             }}
-                            className={BUTTON_LOOK.quietIconXs}
+                            className={KIT_GLYPH_BTN}
                             title="Delete group"
                             aria-label="Delete group"
                           >
@@ -832,7 +833,7 @@ function LockGroupPanel({
                                     </div>
                                     <button
                                       onClick={() => removeMemberMutation.mutate(member.id)}
-                                      className={`${BUTTON_LOOK.quietIconXs} flex-shrink-0`}
+                                      className={KIT_GLYPH_BTN}
                                       title="Remove from group"
                                     >
                                       <X className="h-3 w-3" />

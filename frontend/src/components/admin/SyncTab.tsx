@@ -1,5 +1,6 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
 import { Spinner, SpinnerRing } from '../../kit/States'
@@ -538,7 +539,7 @@ export function SyncTab() {
             <button
               onClick={handleRun}
               disabled={isRunning || isPending || runIndividualSync.isPending}
-              className={`${BUTTON_LOOK.mutedSoftXs} flex-1`}
+              className={`${KIT_BTN2} flex-1`}
             >
               {isRunning || isPending ? (
                 <Spinner size="4" />
@@ -551,7 +552,7 @@ export function SyncTab() {
             <button
               onClick={() => setShowProcessOptions(true)}
               disabled={isRunning || isPending}
-              className={BUTTON_LOOK.tealFillXs}
+              className={KIT_BTN2}
               title="Advanced options"
             >
               <Settings2 className="h-4 w-4" />
@@ -567,7 +568,7 @@ export function SyncTab() {
               runOnDemandSync.isPending ||
               isTypeSyncPending
             }
-            className={`${BUTTON_LOOK.mutedSoftXs} mt-3 w-full`}
+            className={`${KIT_BTN2} mt-3 w-full`}
           >
             {isRunning || isPending ? (
               <Spinner size="4" />
@@ -1131,7 +1132,7 @@ export function SyncTab() {
                     // Global definitions have no season, so no year.
                     onClick={() => runIndividualSync.mutate({ syncType: syncType.id })}
                     disabled={isRunning || isPending || runIndividualSync.isPending}
-                    className={`${BUTTON_LOOK.mutedSoftXs} mt-3 w-full`}
+                    className={`${KIT_BTN2} mt-3 w-full`}
                   >
                     {isRunning || isPending ? (
                       <Spinner size="4" />

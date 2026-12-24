@@ -89,7 +89,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
@@ -1344,7 +1344,7 @@ export default function CamperDetailsPanel({
                 <button
                   onClick={handleClose}
                   aria-label="Close panel"
-                  className={`${BUTTON_LOOK.onDarkIconSm} -mr-1`}
+                  className={`${KIT_GLYPH_BTN_ON_GREEN} -mr-1`}
                 >
                   <X className="h-4 w-4" />
                 </button>

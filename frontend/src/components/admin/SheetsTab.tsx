@@ -10,7 +10,7 @@ import {
 } from '../../hooks/useSheetsWorkbooks'
 import { useYear } from '../../hooks/useCurrentYear'
 import { TABLE_LOOK } from '../../kit/tableLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_SM } from '../../kit/tokens'
 
 const LOOK = TABLE_LOOK.sheets
 
@@ -151,16 +151,12 @@ export function SheetsTab() {
             <button
               onClick={() => handleYearExport(currentYear)}
               disabled={multiExport.isPending}
-              className={BUTTON_LOOK.primaryTextXs}
+              className={KIT_LINK_SM}
             >
               Export {currentYear}
             </button>
           )}
-          <button
-            onClick={handleFullExport}
-            disabled={multiExport.isPending}
-            className={BUTTON_LOOK.solidXsIcon}
-          >
+          <button onClick={handleFullExport} disabled={multiExport.isPending} className={KIT_BTN}>
             <Spinner icon="refresh" size="3.5" spinning={multiExport.isPending} />
             <span>{multiExport.isPending ? 'Exporting...' : 'Full Export'}</span>
           </button>
@@ -181,11 +177,7 @@ export function SheetsTab() {
           icon={FileSpreadsheet}
           title="No workbooks yet"
           action={
-            <button
-              onClick={handleFullExport}
-              disabled={multiExport.isPending}
-              className={BUTTON_LOOK.solidXs}
-            >
+            <button onClick={handleFullExport} disabled={multiExport.isPending} className={KIT_BTN}>
               {multiExport.isPending ? 'Creating...' : 'Create Workbooks'}
             </button>
           }

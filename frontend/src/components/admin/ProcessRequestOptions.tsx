@@ -13,7 +13,7 @@ import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -329,7 +329,7 @@ export default function ProcessRequestOptions({
             type="button"
             onClick={onClose}
             disabled={isProcessing}
-            className={`${BUTTON_LOOK.plainOutlineSmProcessRequestOptions} flex-1`}
+            className={`${KIT_BTN2} flex-1`}
           >
             Cancel
           </button>
@@ -337,7 +337,7 @@ export default function ProcessRequestOptions({
             type="button"
             onClick={handleSubmit}
             disabled={isProcessing}
-            className={`${BUTTON_LOOK.tealBlock} flex-1`}
+            className={`${KIT_BTN} flex-1`}
           >
             {isProcessing ? (
               <>

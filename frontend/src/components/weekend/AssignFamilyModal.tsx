@@ -115,7 +115,7 @@ import { effectiveBeds, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, writeInEntries } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_SM } from '../../kit/tokens'
 
 /** One adult Jotform filing a write-in can be made from (kindred#2759 follow-up). */
 export interface JotformFilingChoice {
@@ -1066,7 +1066,7 @@ export function AssignFamilyModal({
                 <span>{`Looks like ${similarFiling.name}'s form`}</span>
                 <button
                   type="button"
-                  className={BUTTON_LOOK.primaryLinkAssignFamily}
+                  className={`${KIT_LINK_SM} disabled:cursor-not-allowed disabled:opacity-45`}
                   disabled={isSaving}
                   onClick={() => {
                     setFiling(similarFiling.submissionId)
@@ -1215,7 +1215,7 @@ export function AssignFamilyModal({
                   type="button"
                   onClick={writeIn}
                   disabled={isSaving || alreadyHere}
-                  className={BUTTON_LOOK.solidSmDim40}
+                  className={KIT_BTN}
                 >
                   {heldOccupant !== undefined && !alreadyHere ? `Link to ${trimmed}` : 'Write in'}
                 </button>

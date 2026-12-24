@@ -23,7 +23,7 @@ import {
   X,
   Minimize2,
 } from 'lucide-react'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_GLYPH_BTN } from '../kit/tokens'
 import { skippedHeading } from '../services/solver'
 import type { SkippedCamper } from '../types/api-generated'
 
@@ -359,12 +359,12 @@ export default function SolverProgressModal({
         </div>
         <div className="flex items-center gap-1">
           {onMinimize && isInProgress && (
-            <button onClick={onMinimize} className={BUTTON_LOOK.plainIconSm} aria-label="Minimize">
+            <button onClick={onMinimize} className={KIT_GLYPH_BTN} aria-label="Minimize">
               <Minimize2 className="text-muted-foreground h-4 w-4" />
             </button>
           )}
           {!isInProgress && (
-            <button onClick={onClose} className={BUTTON_LOOK.plainIconSm} aria-label="Close">
+            <button onClick={onClose} className={KIT_GLYPH_BTN} aria-label="Close">
               <X className="text-muted-foreground h-4 w-4" />
             </button>
           )}
@@ -546,7 +546,7 @@ export default function SolverProgressModal({
 
         {/* Action button */}
         {!isInProgress && (
-          <button onClick={onClose} className={`${BUTTON_LOOK.lodgePrimaryLg} mt-4 w-full`}>
+          <button onClick={onClose} className={`${KIT_BTN} mt-4 w-full`}>
             {isComplete ? 'Done' : 'Close'}
           </button>
         )}

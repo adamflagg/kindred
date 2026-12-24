@@ -10,7 +10,13 @@ import ScenarioEditModal from './ScenarioEditModal'
 import NewScenarioModal from './NewScenarioModal'
 import { Modal } from '../kit/Modal'
 import { toast } from '../kit/toast'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_BTN_DANGER,
+  KIT_GLYPH_BTN,
+  KIT_GLYPH_BTN_DANGER,
+} from '../kit/tokens'
 import { EmptyPanel, StateLine } from '../kit/States'
 
 interface Scenario {
@@ -173,10 +179,7 @@ export default function ScenarioManagementModal({
 
   const footerContent = (
     <div className="border-border border-t p-6">
-      <button
-        onClick={() => newScenarioDialog.open(true)}
-        className={`${BUTTON_LOOK.lodgePrimaryBlock} w-full`}
-      >
+      <button onClick={() => newScenarioDialog.open(true)} className={`${KIT_BTN} w-full`}>
         <Plus className="h-5 w-5" />
         Create New Scenario
       </button>
@@ -291,21 +294,21 @@ export default function ScenarioManagementModal({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => editDialog.open(scenario)}
-                        className={BUTTON_LOOK.lodgeGhostIcon}
+                        className={KIT_GLYPH_BTN}
                         title="Edit scenario"
                       >
                         <Edit className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => confirmDialog.open({ type: 'clear', scenario })}
-                        className={BUTTON_LOOK.lodgeGhostIcon}
+                        className={KIT_GLYPH_BTN}
                         title="Clear assignments"
                       >
                         <RotateCcw className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => confirmDialog.open({ type: 'delete', scenario })}
-                        className={BUTTON_LOOK.dangerIconMd}
+                        className={KIT_GLYPH_BTN_DANGER}
                         title="Delete scenario"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -337,7 +340,7 @@ export default function ScenarioManagementModal({
             <div className="flex gap-3">
               <button
                 onClick={() => confirmDialog.close()}
-                className={`${BUTTON_LOOK.lodgeGhostPy2} flex-1`}
+                className={`${KIT_BTN2} flex-1`}
                 disabled={isProcessing}
               >
                 Cancel
@@ -350,7 +353,7 @@ export default function ScenarioManagementModal({
                     void handleClear(confirm.scenario)
                   }
                 }}
-                className={`${BUTTON_LOOK.dangerFillScenarioManagement} flex-1`}
+                className={`${KIT_BTN_DANGER} flex-1`}
                 disabled={isProcessing}
               >
                 {isProcessing

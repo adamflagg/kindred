@@ -52,7 +52,7 @@ import { useState } from 'react'
 import { usePushPreview } from '../../hooks/usePushPreview'
 import { PushWriteInsModal } from './PushWriteInsModal'
 import { actionableRows } from './pushCounts'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2, KIT_BTN2_QUIET } from '../../kit/tokens'
 
 interface PushWriteInsEntryProps {
   year: number
@@ -93,14 +93,7 @@ export function PushWriteInsEntry({
         onClick={() => {
           setOpen(true)
         }}
-        // Summer's header-action string exactly (`SessionHeader`'s Clear
-        // button) rather than `btn-secondary`'s roomier `px-6 py-3` default, so
-        // the two surfaces' buttons are the same size and shape. This is a step
-        // narrower than the `px-4` it carried in the stats bar, which was
-        // aligned to summer's nav-bar "Refresh Bunking" instead.
-        className={`${
-          nothingToPush ? BUTTON_LOOK.lodgeSecondaryIconMuted : BUTTON_LOOK.lodgeSecondaryIcon
-        } flex-shrink-0`}
+        className={nothingToPush ? KIT_BTN2_QUIET : KIT_BTN2}
       >
         <Send className="h-4 w-4" />
         Push write-ins

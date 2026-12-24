@@ -16,7 +16,7 @@
  * whose name matches is pre-selected, never linked on its own. Filers who
  * match a registration that is not enrolled are listed apart, needing nothing.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_LINK_SM } from '../../../kit/tokens'
 import { FilterListPicker } from '../../../kit/ListPicker'
 import { FileCheck2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -189,7 +189,7 @@ function UnmatchedItem({
                   {personCmId > 0 && enrolled.has(personCmId) && (
                     <button
                       type="button"
-                      className={BUTTON_LOOK.actionLinkPrimary}
+                      className={KIT_LINK_SM}
                       disabled={busy}
                       aria-label={`Link to ${suggestion.guest_name ?? ''}`}
                       onClick={() => {
@@ -218,7 +218,7 @@ function UnmatchedItem({
                 <span>{writeInSuggestionLabel(suggestion)}</span>
                 <button
                   type="button"
-                  className={BUTTON_LOOK.actionLinkPrimary}
+                  className={KIT_LINK_SM}
                   disabled={busy}
                   aria-label={`Link write-in ${suggestion.occupant_name}`}
                   onClick={() => {
@@ -258,7 +258,7 @@ function UnmatchedItem({
         />
         <button
           type="button"
-          className={BUTTON_LOOK.outlineMd}
+          className={KIT_BTN2}
           disabled={chosen === '' || busy}
           aria-label="Link chosen guest"
           onClick={() => {
@@ -273,7 +273,7 @@ function UnmatchedItem({
         </button>
         <button
           type="button"
-          className={BUTTON_LOOK.outlineMd}
+          className={KIT_BTN2}
           disabled={busy}
           onClick={() => {
             action.mutate({ kind: 'ignore', submissionId: item.submission_id })
@@ -315,7 +315,7 @@ function UnmatchedItem({
                 />
                 <button
                   type="button"
-                  className={BUTTON_LOOK.outlineMd}
+                  className={KIT_BTN2}
                   disabled={writeIn === undefined || busy}
                   aria-label="Link chosen write-in"
                   onClick={() => {
@@ -329,7 +329,7 @@ function UnmatchedItem({
             {offersNew && (
               <button
                 type="button"
-                className={BUTTON_LOOK.actionLinkPrimary}
+                className={KIT_LINK_SM}
                 disabled={busy}
                 onClick={() => {
                   setNewWriteIn('open')
@@ -461,7 +461,7 @@ function ResolvedList({
                 {undoable && (
                   <button
                     type="button"
-                    className={`${BUTTON_LOOK.actionLinkPrimary} ml-auto shrink-0`}
+                    className={`${KIT_LINK_SM} ml-auto shrink-0`}
                     disabled={action.isPending}
                     aria-label={`${verb} ${item.submitted_name}`}
                     onClick={() => {
@@ -511,7 +511,7 @@ function SuggestedLinks({
             </span>
             <button
               type="button"
-              className={`${BUTTON_LOOK.actionLinkPrimary} ml-auto shrink-0`}
+              className={`${KIT_LINK_SM} ml-auto shrink-0`}
               disabled={action.isPending}
               aria-label={`Link ${row.occupant_name} to ${row.filer_name}'s filing`}
               onClick={() => {

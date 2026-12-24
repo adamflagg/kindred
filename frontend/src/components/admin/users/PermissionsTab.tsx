@@ -1,4 +1,5 @@
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN } from '../../../kit/tokens'
 import { Card } from '../../../kit/CardSurface'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Pencil, RotateCcw, ShieldAlert } from 'lucide-react'
@@ -209,7 +210,7 @@ function PermissionsBody({
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              className={BUTTON_LOOK.solidSm}
+                              className={KIT_BTN}
                               disabled={save.isPending}
                               onClick={() => commit(m)}
                             >
@@ -218,7 +219,7 @@ function PermissionsBody({
                             </button>
                             <button
                               type="button"
-                              className={BUTTON_LOOK.quietSm}
+                              className={KIT_BTN2}
                               onClick={() => {
                                 setEditing(null)
                                 setRowError(null)
@@ -253,7 +254,7 @@ function PermissionsBody({
                               aria-label="Reset to default"
                               disabled={save.isPending}
                               title="Reset to default"
-                              className={BUTTON_LOOK.mutedText}
+                              className={KIT_GLYPH_BTN}
                               onClick={() => reset(m)}
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
@@ -264,7 +265,7 @@ function PermissionsBody({
                               type="button"
                               aria-label="Edit description"
                               title="Edit description"
-                              className={BUTTON_LOOK.mutedText}
+                              className={KIT_GLYPH_BTN}
                               onClick={() => startEdit(m)}
                             >
                               <Pencil className="h-3.5 w-3.5" />

@@ -113,18 +113,18 @@ describe('button capture 12a: Summer dialogs and pages', () => {
 
   it('components/FeedbackModal.tsx:213 submit (btn-primary w-full disabled:*)', () => {
     render(wrap(<FeedbackModal isOpen onClose={vi.fn()} />))
-    expectFixture('button', 'feedback-modal-213', snip(q('button.btn-primary')))
+    expectFixture('button', 'feedback-modal-213', snip(q('button.bg-forest-700')))
   })
 
-  it('components/BunkRequestsUpload.tsx:117 trigger, compact and full', () => {
-    const { unmount } = render(wrap(<BunkRequestsUpload compact />))
-    const compact = snip(q('button.btn-secondary'))
+  it('components/BunkRequestsUpload.tsx:117 trigger, in the season bar and on the kit', () => {
+    const { unmount } = render(wrap(<BunkRequestsUpload look="seasonBar" />))
+    const seasonBar = snip(q('button[title="Camper report: API Bunking Info"]'))
     unmount()
     render(wrap(<BunkRequestsUpload />))
     expectFixture(
       'button',
       'bunk-requests-upload-117',
-      `${compact}\n${snip(q('button.btn-secondary'))}`
+      `${seasonBar}\n${snip(q('button[title="Camper report: API Bunking Info"]'))}`
     )
   })
 
@@ -136,7 +136,10 @@ describe('button capture 12a: Summer dialogs and pages', () => {
     expectFixture(
       'button',
       'bunk-requests-upload-184',
-      snip([...q('button.btn-ghost'), ...q('button.btn-primary')])
+      snip([
+        ...q('[data-kit-dialog] button.bg-card'),
+        ...q('[data-kit-dialog] button.bg-forest-700'),
+      ])
     )
   })
 })

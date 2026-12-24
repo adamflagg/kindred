@@ -13,6 +13,7 @@ import {
   KIT_CARD_HEADING,
   KIT_LINK_SM,
   KIT_PILL,
+  KIT_ROW_BTN,
   KIT_SMALL,
 } from '../../../../kit/tokens'
 import { CARD_SPECS, type CardRow } from './rulesCards'
@@ -113,7 +114,7 @@ export function SectionCardHead({
             <button
               type="button"
               // Greyed as the kit's other buttons are when off: KIT_BTN_SM (pinned to the slice 1 string) has no look of its own.
-              className={BUTTON_LOOK.kitBtnSmDim}
+              className={KIT_ROW_BTN}
               disabled={editOff !== null}
               title={editOff ?? undefined}
               onClick={onEdit}

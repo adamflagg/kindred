@@ -102,10 +102,10 @@ describe('button capture 12a: Summer board chrome', () => {
     expectFixture(
       'button',
       'scenario-management-modal-182',
-      snip([...byText('Create New Scenario'), ...q('button.btn-ghost')])
+      snip([...byText('Create New Scenario'), ...q('[data-kit-dialog] button[title]')])
     )
     fireEvent.click(q('button[title="Clear assignments"]')[0]!)
-    expectFixture('button', 'scenario-management-modal-343', snip(q('button.btn-ghost.flex-1')))
+    expectFixture('button', 'scenario-management-modal-343', snip(q('button.bg-card.flex-1')))
   })
 
   it('components/SolverProgressModal.tsx:521 done button', () => {

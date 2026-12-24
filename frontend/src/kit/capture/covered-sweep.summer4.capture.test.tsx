@@ -114,7 +114,7 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
       </MemoryRouter>
     )
     await screen.findByText('Try Again', undefined, CAPTURE_WAIT)
-    expectFixture('button', 'login-page-170', snip(q('button.btn-primary')))
+    expectFixture('button', 'login-page-170', snip(q('button.bg-forest-700')))
   })
 
   it('components/debug/ParseAnalysisFilters.tsx:112 reparse all', () => {
@@ -134,7 +134,7 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
         selectedCount={3}
       />
     )
-    expectFixture('button', 'parse-analysis-filters-112', snip(q('button.btn-primary')))
+    expectFixture('button', 'parse-analysis-filters-112', snip(q('button.bg-forest-700')))
   })
 
   it('components/debug/ParseAnalysisDetail.tsx:310 reparse', () => {
@@ -156,12 +156,12 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
         isReparsing={false}
       />
     )
-    expectFixture('button', 'parse-analysis-detail-310', snip(q('button.btn-primary')))
+    expectFixture('button', 'parse-analysis-detail-310', snip(q('button.bg-forest-700')))
   })
 
   it('components/debug/PromptEditorTab.tsx:319 save, idle and saved', async () => {
     const { container } = render(<PromptEditorTab />, { wrapper: createWrapper() })
-    const save = () => q('button.btn-primary')
+    const save = () => q('button.bg-forest-700')
     const idle = snip(save())
     const { EditorView } = await import('codemirror')
     const cm = container.querySelector('.cm-editor') as HTMLElement

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
-import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_QUIET_LINK_SM, KIT_SMALL } from '../../../../kit/tokens'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
 import { Picker } from '../../../../kit/Picker'
 import { campToday } from '../../../../kit/dates'
@@ -20,7 +20,6 @@ import {
 } from './controlsModel'
 import { KeepPopover } from './KeepPopover'
 import { ScenarioPopover } from './ScenarioPopover'
-import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 export interface KeptChip {
   readonly code: string
@@ -245,7 +244,7 @@ export function ScenarioControls(props: {
                   type="button"
                   aria-label={`Rename ${loadedChip.code}`}
                   title={`Rename ${loadedChip.code}`}
-                  className={BUTTON_LOOK.mutedTextXsScenarioControls}
+                  className={`${KIT_QUIET_LINK_SM} px-1`}
                   onClick={() => setRenaming(loadedChip.code)}
                 >
                   ✎

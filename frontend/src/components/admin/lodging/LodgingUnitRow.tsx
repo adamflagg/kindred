@@ -22,7 +22,7 @@
  * spacing primitive already used everywhere else on this surface.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { Bath } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
@@ -137,7 +137,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onConfirm}
             aria-label={`Confirm ${unit.name}`}
-            className={`${BUTTON_LOOK.actionLinkForest} mr-3`}
+            className={`${KIT_LINK_SM} mr-3`}
           >
             Confirm
           </button>
@@ -146,7 +146,7 @@ export function LodgingUnitRow({
           type="button"
           onClick={onEdit}
           aria-label={`Edit ${unit.name}`}
-          className={`${BUTTON_LOOK.actionLinkPrimary} mr-3`}
+          className={`${KIT_LINK_SM} mr-3`}
         >
           Edit
         </button>
@@ -155,7 +155,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onDeactivate}
             aria-label={`Deactivate ${unit.name}`}
-            className={BUTTON_LOOK.actionLinkMuted}
+            className={KIT_LINK_SM}
           >
             Deactivate
           </button>

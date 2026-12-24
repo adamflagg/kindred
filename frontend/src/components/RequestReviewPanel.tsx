@@ -39,7 +39,7 @@ import SplitRequestModal from './SplitRequestModal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER } from '../kit/tokens'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -1069,7 +1069,7 @@ export default function RequestReviewPanel({
           />
 
           {/* Create Button */}
-          <button onClick={() => createDialog.open(true)} className={BUTTON_LOOK.lodgePrimaryTouch}>
+          <button onClick={() => createDialog.open(true)} className={KIT_BTN}>
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Create</span>
           </button>
@@ -1092,7 +1092,7 @@ export default function RequestReviewPanel({
                 )
               }}
               disabled={updateRequestMutation.isPending}
-              className={BUTTON_LOOK.lodgeSecondaryTouch}
+              className={KIT_BTN2}
               title={undoStack.peek()?.label ?? 'Undo last action'}
               aria-label={`Undo (${undoStack.stackSize})`}
             >
@@ -1646,17 +1646,14 @@ export default function RequestReviewPanel({
               </div>
             </div>
             <div className="flex justify-end gap-3">
-              <button
-                onClick={handleCancelConflict}
-                className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-              >
+              <button onClick={handleCancelConflict} className={KIT_BTN2}>
                 Cancel
               </button>
-              <button onClick={handleMergeConflict} className={BUTTON_LOOK.solidMdIcon}>
+              <button onClick={handleMergeConflict} className={KIT_BTN}>
                 <GitMerge className="h-4 w-4" />
                 Merge Requests
               </button>
-              <button onClick={handleProceedDespiteConflict} className={BUTTON_LOOK.amberMd}>
+              <button onClick={handleProceedDespiteConflict} className={KIT_BTN2}>
                 Create Anyway
               </button>
             </div>
@@ -1687,7 +1684,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkApprove}
             disabled={selectedRequests.size === 0}
-            className={BUTTON_LOOK.forestTouch}
+            className={KIT_BTN}
           >
             <CheckCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Approve</span>
@@ -1695,7 +1692,7 @@ export default function RequestReviewPanel({
           {mergeEligibility.canMerge && (
             <button
               onClick={() => openMergeFor(selectedRequests)}
-              className={BUTTON_LOOK.solidTouch}
+              className={KIT_BTN}
               title="Merge these two requests into one"
             >
               <GitMerge className="h-4 w-4" />
@@ -1705,7 +1702,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkReject}
             disabled={selectedRequests.size === 0}
-            className={BUTTON_LOOK.dangerFill}
+            className={KIT_BTN_DANGER}
           >
             <XCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Reject</span>
@@ -1746,11 +1743,7 @@ export default function RequestReviewPanel({
               : `Confirm declining ${bulkConfirm.count} request${bulkConfirm.count === 1 ? '' : 's'}?`}
           </p>
           <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setBulkConfirm(null)}
-              className={BUTTON_LOOK.mutedTextSmRequestReview}
-            >
+            <button type="button" onClick={() => setBulkConfirm(null)} className={KIT_BTN2}>
               Cancel
             </button>
             <button
@@ -1759,9 +1752,7 @@ export default function RequestReviewPanel({
                 handleBulkConfirm(bulkConfirm.action)
                 setBulkConfirm(null)
               }}
-              className={
-                bulkConfirm.action === 'approve' ? BUTTON_LOOK.approveMd : BUTTON_LOOK.rejectMd
-              }
+              className={bulkConfirm.action === 'approve' ? KIT_BTN : KIT_BTN_DANGER}
             >
               {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}
             </button>

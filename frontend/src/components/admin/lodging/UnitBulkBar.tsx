@@ -6,7 +6,7 @@
  * still picking rows further down. Extracted out of `LodgingUnitsPanel` so
  * that file stays under the repo's line-count floor.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_CELL } from '../../../kit/tokens'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 
 export interface UnitBulkBarProps {
@@ -19,10 +19,10 @@ export function UnitBulkBar({ count, onConfirm, onClear }: UnitBulkBarProps) {
   return (
     <ToolbarRow variant="floatingBulk">
       <ToolbarText variant="selectedCountSemibold">{count} selected</ToolbarText>
-      <button type="button" onClick={onConfirm} className={BUTTON_LOOK.solidMd}>
+      <button type="button" onClick={onConfirm} className={KIT_BTN}>
         Confirm {count} selected
       </button>
-      <button type="button" onClick={onClear} className={BUTTON_LOOK.mutedLinkSm}>
+      <button type="button" onClick={onClear} className={KIT_LINK_CELL}>
         Clear
       </button>
     </ToolbarRow>

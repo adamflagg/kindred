@@ -9,7 +9,7 @@ import { cardEdits } from './cardEdits'
 import { camperOf, joinNames } from './householdModel'
 import { fixLink, fixWords, UNRELEASABLE_CODES } from './holds'
 import { whoWords } from './historyWords'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_LINK_INLINE } from '../../../kit/tokens'
 import { HH_HOLD_ACTIONS, HH_NOTE_WHOLE } from './householdStyles'
 import { ReasonForm } from './ReasonForm'
 
@@ -77,17 +77,17 @@ export function HoldActions({
     <div className={HH_HOLD_ACTIONS}>
       {words !== null && <span className={HH_NOTE_WHOLE}>{words}</span>}
       {fix !== null && (
-        <a href={fix.href} className={BUTTON_LOOK.hhLink}>
+        <a href={fix.href} className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}>
           {fix.label}
         </a>
       )}
       {live && code === 'manual_hold' && (
-        <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => setOpen(true)}>
+        <button type="button" className={KIT_BTN2} onClick={() => setOpen(true)}>
           Lift…
         </button>
       )}
       {releasable && (
-        <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => setOpen(true)}>
+        <button type="button" className={KIT_BTN2} onClick={() => setOpen(true)}>
           {keeps ? 'Keep This Request…' : 'Release…'}
         </button>
       )}
@@ -180,12 +180,12 @@ export function FormsHoldActions({
         <span className={HH_NOTE_WHOLE}>Income must be settled before the hold clears</span>
       )}
       {link !== null && (
-        <a href={link.href} className={BUTTON_LOOK.hhLink}>
+        <a href={link.href} className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}>
           {link.label}
         </a>
       )}
       {releasable && (
-        <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => setOpen(true)}>
+        <button type="button" className={KIT_BTN2} onClick={() => setOpen(true)}>
           Release…
         </button>
       )}
@@ -237,7 +237,7 @@ export function ReleasedHolds({
             live && (
               <button
                 type="button"
-                className={BUTTON_LOOK.hhLink}
+                className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
                 onClick={() => setPutting(held.code)}
               >
                 Put Back…

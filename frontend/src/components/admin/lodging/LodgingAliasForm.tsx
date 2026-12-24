@@ -11,7 +11,7 @@
  * renames (two different buildings once shared a name in different eras), not
  * a field staff should meet on every edit.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_SM } from '../../../kit/tokens'
 import { AlertCircle, AlertTriangle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import toast from '../../../kit/toast'
@@ -185,7 +185,7 @@ export function LodgingAliasForm({
           onClick={() => {
             setShowWindow(true)
           }}
-          className={`${BUTTON_LOOK.actionLinkMuted} w-fit`}
+          className={`${KIT_LINK_SM} w-fit`}
         >
           Set a year window (only needed when a name was reused for a different building)
         </button>
@@ -195,11 +195,11 @@ export function LodgingAliasForm({
         <button
           type="submit"
           disabled={isSaving || memberUnits.length === 0 || blocked}
-          className={BUTTON_LOOK.solidMd}
+          className={KIT_BTN}
         >
           {alias ? 'Save alias' : 'Create alias'}
         </button>
-        <button type="button" onClick={onCancel} className={BUTTON_LOOK.outlineMd}>
+        <button type="button" onClick={onCancel} className={KIT_BTN2}>
           Cancel
         </button>
       </div>
@@ -221,7 +221,7 @@ function clashLine(other: LodgingAliasRecord, onEditAlias: LodgingAliasFormProps
             onClick={() => {
               onEditAlias(other)
             }}
-            className={BUTTON_LOOK.primaryLinkLodgingAliasForm}
+            className={KIT_LINK_SM}
           >
             Edit that alias
           </button>

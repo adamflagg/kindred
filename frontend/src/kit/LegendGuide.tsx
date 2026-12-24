@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { HelpCircle } from 'lucide-react'
 
 import { BUTTON_LOOK } from './buttonLooks'
+import { KIT_BTN, KIT_GLYPH_BTN } from './tokens'
 import { Modal } from './Modal'
 
 /** One section of the Visual Guide: an icon and title head, then `content`
@@ -81,7 +82,7 @@ function VisualGuideModal({ isOpen, onClose, sections }: VisualGuideModalProps) 
       }
       footer={
         <div className="bg-muted/50 border-border flex justify-end border-t px-6 py-4">
-          <button onClick={onClose} className={BUTTON_LOOK.lodgePrimary}>
+          <button onClick={onClose} className={KIT_BTN}>
             Got it
           </button>
         </div>
@@ -104,14 +105,21 @@ function VisualGuideModal({ isOpen, onClose, sections }: VisualGuideModalProps) 
 
 /** The open/close state and trigger every Visual Guide help button shares;
  *  only the `sections` they open differ. */
-export function LegendGuideButton({ sections }: { sections: readonly LegendGuideSection[] }) {
+export function LegendGuideButton({
+  sections,
+  look,
+}: {
+  sections: readonly LegendGuideSection[]
+  /** The Summer board's header keeps its captured buttons until the owner picks its look (#3596). */
+  look?: 'boardHeader'
+}) {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className={BUTTON_LOOK.lodgeGhostIcon}
+        className={look === 'boardHeader' ? BUTTON_LOOK.lodgeGhostIcon : KIT_GLYPH_BTN}
         title="Show visual guide"
       >
         <HelpCircle className="h-5 w-5" />

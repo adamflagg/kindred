@@ -5,7 +5,7 @@ import type { AidView } from '../view/asOf'
 import { toPlaceHref } from '../money/moneyTabs'
 import { TO_PLACE_STEP } from '../requests/attention'
 import { grantHoldLinks } from './holds'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_INLINE } from '../../../kit/tokens'
 
 /**
  * CS-30 D3: the grant-before-offer hold's banner links, one per place a waiting line is attached (grantHoldLinks):
@@ -25,14 +25,18 @@ export function GrantHoldFix({
     <>
       {grantHoldLinks(page, causes).map((fix) =>
         fix.kind === 'grants' ? (
-          <a key="grants" href="#grants" className={BUTTON_LOOK.hhLink}>
+          <a
+            key="grants"
+            href="#grants"
+            className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
+          >
             Place on a Camper ↓
           </a>
         ) : (
           <Link
             key="to-place"
             to={toPlaceHref(view, fix.householdCmId)}
-            className={BUTTON_LOOK.hhLink}
+            className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
           >
             {`${TO_PLACE_STEP.label} ›`}
           </Link>

@@ -16,6 +16,7 @@ import { TABLE_LOOK } from '../kit/tableLooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { Checkbox } from '../kit/Checkbox'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -173,7 +174,7 @@ function RequestRowDesktop({
           onClick={handleExpandRow}
           aria-expanded={isExpanded}
           aria-label={isExpanded ? 'Collapse request details' : 'Expand request details'}
-          className={BUTTON_LOOK.mutedIconXxs}
+          className={KIT_GLYPH_BTN}
         >
           {isExpanded ? (
             <ChevronDown className="h-3.5 w-3.5" />
@@ -252,26 +253,14 @@ function RequestRowDesktop({
       <div className={LOOK.cellEnd}>
         <div className="flex min-w-[100px] items-center justify-end gap-1">
           {hasMultipleSources && (
-            <button
-              onClick={handleSplit}
-              className={BUTTON_LOOK.amberIconSm}
-              title="Split merged request"
-            >
+            <button onClick={handleSplit} className={KIT_GLYPH_BTN} title="Split merged request">
               <Scissors className="h-4 w-4" />
             </button>
           )}
-          <button
-            onClick={handleApprove}
-            className={BUTTON_LOOK.forestIconSmRequestRowDesktop}
-            title="Approve"
-          >
+          <button onClick={handleApprove} className={KIT_GLYPH_BTN} title="Approve">
             <CheckCircle className="h-4 w-4" />
           </button>
-          <button
-            onClick={handleDecline}
-            className={BUTTON_LOOK.dangerIconSmRequestRowDesktop}
-            title="Reject"
-          >
+          <button onClick={handleDecline} className={KIT_GLYPH_BTN_DANGER} title="Reject">
             <XCircle className="h-4 w-4" />
           </button>
         </div>

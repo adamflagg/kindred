@@ -19,9 +19,18 @@ import {
   KIT_AMBER_NOTE,
   KIT_BTN,
   KIT_BTN2,
+  KIT_BTN_DANGER,
+  KIT_BTN_DANGER2,
   KIT_BTN_SM,
+  KIT_GLYPH_BTN,
+  KIT_GLYPH_BTN_DANGER,
+  KIT_GLYPH_BTN_ON,
+  KIT_GLYPH_BTN_ON_GREEN,
+  KIT_LINK_SM,
   KIT_PHEAD,
+  KIT_QUIET_LINK_SM,
   KIT_ROW_BTN,
+  KIT_ROW_BTN_MAIN,
   KIT_SMALL,
 } from '../tokens'
 import type { KitFamily } from './families'
@@ -41,11 +50,7 @@ const LODGING = (file: string) => c(`admin/lodging/${file}.tsx`)
 const USERS = (file: string) => c(`admin/users/${file}.tsx`)
 const HOUSEHOLD = (file: string) => c(`camperships/household/${file}.tsx`)
 const AUDIT_TAB = c('admin/audit/AuditLogTab.tsx')
-const REVIEW_PANEL = c('RequestReviewPanel.tsx')
-const PRE_VALIDATION = c('PreValidationResultsModal.tsx')
 const POST_VALIDATION = c('PostValidationResultsModal.tsx')
-const GRAPH_CONTROLS = c('graph/GraphControls.tsx')
-const GRAPH_FILTER = c('graph/filter/GraphFilterButton.tsx')
 
 const buttonSpecimen = (className: string) => () =>
   createElement('button', { className }, 'Save Changes')
@@ -61,7 +66,7 @@ const FINAL_BASE: KitEntry[] = [
     status: 'final',
     origin: [],
     nearest: ['button.kit-btn2'],
-    note: 'the 26px primary button: forest fill, 12.5/600, radius 8',
+    note: 'the primary button: forest fill, 12.5/600, radius 8; 26px, 32px in a dialog',
     specimen: buttonSpecimen(KIT_BTN),
   },
   {
@@ -71,7 +76,7 @@ const FINAL_BASE: KitEntry[] = [
     status: 'final',
     origin: [],
     nearest: ['button.kit-btn'],
-    note: 'the 26px secondary button: card white with a border',
+    note: 'the secondary button: card white with a border; 26px, 32px in a dialog',
     specimen: buttonSpecimen(KIT_BTN2),
   },
   {
@@ -93,6 +98,96 @@ const FINAL_BASE: KitEntry[] = [
     nearest: ['button.kit-btn2'],
     note: 'the 20px row button inside a grid cell (design language rule 20)',
     specimen: buttonSpecimen(KIT_ROW_BTN),
+  },
+  {
+    id: 'button.kit-btn-danger',
+    family: 'button',
+    export: 'KIT_BTN_DANGER',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn'],
+    note: 'the primary button that deletes, clears or turns down: red fill',
+    specimen: buttonSpecimen(KIT_BTN_DANGER),
+  },
+  {
+    id: 'button.kit-btn-danger2',
+    family: 'button',
+    export: 'KIT_BTN_DANGER2',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn2'],
+    note: 'the white button with red words',
+    specimen: buttonSpecimen(KIT_BTN_DANGER2),
+  },
+  {
+    id: 'button.kit-row-btn-main',
+    family: 'button',
+    export: 'KIT_ROW_BTN_MAIN',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-row-btn'],
+    note: 'the 20px row button, filled (rule 29)',
+    specimen: buttonSpecimen(KIT_ROW_BTN_MAIN),
+  },
+  {
+    id: 'button.kit-glyph-btn',
+    family: 'button',
+    export: 'KIT_GLYPH_BTN',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn2'],
+    note: 'an icon with no words: a 26px square with no box',
+    specimen: buttonSpecimen(KIT_GLYPH_BTN),
+  },
+  {
+    id: 'button.kit-glyph-btn-on',
+    family: 'button',
+    export: 'KIT_GLYPH_BTN_ON',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-glyph-btn'],
+    note: 'the icon button while what it turns on is on',
+    specimen: buttonSpecimen(KIT_GLYPH_BTN_ON),
+  },
+  {
+    id: 'button.kit-glyph-btn-danger',
+    family: 'button',
+    export: 'KIT_GLYPH_BTN_DANGER',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-glyph-btn'],
+    note: 'the icon button that deletes, clears or turns down',
+    specimen: buttonSpecimen(KIT_GLYPH_BTN_DANGER),
+  },
+  {
+    id: 'button.kit-glyph-btn-on-green',
+    family: 'button',
+    export: 'KIT_GLYPH_BTN_ON_GREEN',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-glyph-btn'],
+    note: 'the icon button on a green head',
+    specimen: buttonSpecimen(KIT_GLYPH_BTN_ON_GREEN),
+  },
+  {
+    id: 'button.kit-link-sm',
+    family: 'button',
+    export: 'KIT_LINK_SM',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-quiet-link-sm'],
+    note: 'words that act or open: green, underlined on hover',
+    specimen: buttonSpecimen(KIT_LINK_SM),
+  },
+  {
+    id: 'button.kit-quiet-link-sm',
+    family: 'button',
+    export: 'KIT_QUIET_LINK_SM',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-link-sm'],
+    note: 'the same in grey, for a small action',
+    specimen: buttonSpecimen(KIT_QUIET_LINK_SM),
   },
   {
     id: 'type.kit-ok-ink',
@@ -189,331 +284,105 @@ function finalId(exportName: string): string {
 const kebab = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
 const buttonId = (key: ButtonLook) => `button.${kebab(key)}`
 
-/**
- * 12b's closest sibling for a key (section 3): a red, amber, blue or reject face → the nearest face
- * of its colour; an on/off or good/neutral pair → its other half; an x…Dim → x.
- */
+/** The other half of a pair. */
 const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
-  retryRed: 'redMd',
-  redIcon: 'redMd',
-  redMd: 'redMdRounded',
-  redMdRounded: 'redMd',
-  rejectMd: 'approveMd',
-  blueMdIcon: 'solidMdIcon',
-  amberMd: 'amber600Md',
-  amber600Md: 'amberMd',
-  amber600MdIconDim: 'amber600Md',
-  amberXs: 'amberMd',
-  solidMdIconDim: 'solidMdIcon',
-  solidSmDim40: 'solidSm',
   hubActive: 'hubIdle',
   hubIdle: 'hubActive',
-  outcomeGoodMd: 'outcomeNeutralMd',
-  outcomeNeutralMd: 'outcomeGoodMd',
-  graphLabelsOn: 'graphLabelsOff',
-  graphLabelsOff: 'graphLabelsOn',
-  graphHelpOn: 'graphHelpOff',
-  graphHelpOff: 'graphHelpOn',
-  graphExpandOn: 'graphExpandOff',
-  graphExpandOff: 'graphExpandOn',
-  graphFilterOn: 'graphFilterOff',
-  graphFilterOff: 'graphFilterOn',
   smallNoteFull: 'smallNoteCut',
   smallNoteCut: 'smallNoteFull',
-  pinOn: 'pinOff',
-  pinOff: 'pinOn',
-  reparseBusy: 'reparseIdle',
-  reparseIdle: 'reparseBusy',
   primaryLinkSm: 'primaryLinkXxsRolesMatrix',
   primaryLinkXxsRolesMatrix: 'primaryLinkSm',
 }
 
-type FaceKind = 'O' | 'S' | 'F' | 'I' | 'T'
+/** The kit part closest to a look: a filled face, an icon, or words you click. */
+const NEAREST_KIND: ReadonlyArray<
+  readonly [finals: readonly string[], keys: readonly ButtonLook[]]
+> = [
+  [
+    ['KIT_BTN'],
+    [
+      'graphZoom',
+      'graphZoomSmHidden',
+      'solidTextSm',
+      'onHeroWhite',
+      'mutedSoftSm',
+      'mutedSoftUnitAreaGroup',
+    ],
+  ],
+  [['KIT_GLYPH_BTN'], ['plainIconXxs', 'foldRowIconXs', 'amberIconXxs']],
+  [
+    ['KIT_LINK_SM', 'KIT_QUIET_LINK_SM'],
+    [
+      'foldHeadBaseline',
+      'labelFold',
+      'groupHeadingFold',
+      'pointer',
+      'smallNoteFull',
+      'smallNoteCut',
+      'amberGlyph',
+      'reportTitleFold',
+      'labelLink',
+      'pointerBlock',
+      'inkLinkSm',
+      'primaryLinkXsCancellationVelocity',
+      'plainTextXs',
+      'stoneNameRed',
+      'detailsFoldRow',
+      'nameLinkCut',
+      'dottedNameLink',
+      'inkLink',
+      'holdersCount',
+      'primaryLinkRolesMatrix',
+      'primaryLinkSm',
+      'primaryLinkXxsRolesMatrix',
+      'inkSemibold',
+      'inkTextParseAnalysisGrouped',
+      'foldRowXs',
+    ],
+  ],
+  [
+    ['KIT_BTN'],
+    [
+      'lodgePrimary',
+      'lodgePrimaryNav',
+      'lodgeSplitMain',
+      'lodgeSplitCaret',
+      'lodgeAccentIcon',
+      'loginHero',
+      'hubActive',
+      'hubIdle',
+    ],
+  ],
+  [
+    ['KIT_BTN2'],
+    [
+      'lodgeSecondary',
+      'lodgeSecondaryNav',
+      'lodgeSecondaryIcon',
+      'lodgeSecondaryIconDim',
+      'lodgeGhostSm',
+    ],
+  ],
+  [['KIT_GLYPH_BTN'], ['lodgeGhostIcon', 'lodgeGhostIconMuted']],
+]
 
-/** 12d's keys by face kind (E11); consulted first by buttonNearest. */
-const FACE_KIND: Partial<Record<ButtonLook, FaceKind>> = {
-  plainOutlineSmGroupConflict: 'O',
-  plainOutlineSmLockGroupAction: 'O',
-  hhLink: 'T',
-  hhToggle: 'T',
-  hhNoteDotted: 'T',
-  hhClear: 'T',
-  hhDetailsDim: 'S',
-  linkCellFold: 'T',
-  foldHeadBaseline: 'T',
-  labelFold: 'T',
-  groupHeadingFold: 'T',
-  mutedTextXsStatusSlot: 'T',
-  linkSmPointer: 'T',
-  pointer: 'T',
-  kitBtnSmDim: 'S',
-  smallNoteFull: 'T',
-  smallNoteCut: 'T',
-  amberGlyph: 'T',
-  smallPointer: 'T',
-  linkSmNormal: 'T',
-  mutedTextXsScenarioControls: 'T',
-  reportTitleFold: 'T',
-  labelLink: 'T',
-  mutedIconXsCompareYear: 'I',
-  compareTrigger: 'O',
-  mutedIconMdDrillDown: 'I',
-  primaryLinkSeasonEmptyState: 'T',
-  pointerBlock: 'T',
-  primaryTextSm: 'T',
-  mutedTextSmAddHouseholdPicker: 'T',
-  plainOutlineSmAddToGroupPicker: 'O',
-  primaryLinkAssignFamily: 'T',
-  plainOutlineXs: 'O',
-  forestLinkXsHouseholdJourney: 'T',
-  mutedOutlineXsLodgingUnit: 'O',
-  mutedOutlineXsLodgingUnit2: 'O',
-  mutedLinkXxs: 'T',
-  primaryLinkXsMapUnitPopover: 'T',
-  mutedLinkXsScenarioCompare: 'T',
-  plainOutlineXsWeekendFriendGroups: 'O',
-  dangerOutlineXs: 'O',
-  plainIconXsWeekendFriendGroups: 'I',
-  mutedTextXsWriteIn: 'T',
-  inkLinkSm: 'T',
-  mutedOutlineXxs: 'O',
-  mutedTextSmWeekendRoster: 'T',
-  linkSmPointerNowrap: 'T',
-  primaryLinkXsCancellationVelocity: 'T',
-  forestIconSm: 'I',
-  dangerIconSm: 'I',
-  onForestIconMd: 'I',
-  forestText: 'T',
-  campMinderIcon: 'I',
-  graphHeadIcon: 'I',
-  graphZoom: 'F',
-  graphZoomSmHidden: 'F',
-  plainOutlineSm: 'O',
-  mutedOutlineSm: 'O',
-  mutedTextXs: 'T',
-  onDarkIconSm: 'I',
-  onDarkIconMd: 'I',
-  forestOutlineXs: 'O',
-  plainIconXxs: 'I',
-  plainTextXs: 'T',
-  plainIconXs: 'I',
-  solidTextSm: 'F',
-  mutedTextSm: 'T',
-  foldRowIconXs: 'I',
-  quietIconXs: 'I',
-  plainIconMd: 'I',
-  plainOutlineSmMergeRequests: 'O',
-  mutedSoft: 'F',
-  stoneNameRed: 'T',
-  detailsFoldRow: 'T',
-  mutedIconMd: 'I',
-  dangerFill: 'F',
-  mutedTextSmRequestReview: 'T',
-  mutedIconXxs: 'I',
-  nameLinkCut: 'T',
-  amberIconSm: 'I',
-  forestIconSmRequestRowDesktop: 'I',
-  dangerIconSmRequestRowDesktop: 'I',
-  dangerIconMd: 'I',
-  dangerFillScenarioManagement: 'F',
-  grayOutlineXs: 'O',
-  plainIconSm: 'I',
-  forestTintSm: 'O',
-  forestTintMd: 'O',
-  onHeroWhite: 'F',
-  plainOutlineLg: 'O',
-  plainIconLgGraphControls: 'I',
-  mutedIconLg: 'I',
-  plainIconLg: 'I',
-  mutedSoftSmGraphDisplayMenu: 'F',
-  primaryTextXsGraphFilterTree: 'T',
-  dottedNameLink: 'T',
-  mutedIconXsSubjectNoteEditor: 'I',
-  mutedOutlineXs: 'O',
-  noteAddLink: 'T',
-  dangerFillSm: 'F',
-  redOutlineSm: 'O',
-  redTextSm: 'T',
-  mutedOutlineLg: 'O',
-  plainOutlineSmProcessRequestOptions: 'O',
-  primaryTextXs: 'T',
-  mutedSoftXs: 'F',
-  tealFillXs: 'F',
-  amberIconXxs: 'I',
-  mutedSoftSm: 'F',
-  forestTextXs: 'T',
-  forestTextXsAddCoords: 'T',
-  forestIconXs: 'I',
-  forestTextXsCanonicalReference: 'T',
-  redFillXs: 'F',
-  forestTextSm: 'T',
-  mutedIconXs: 'I',
-  primaryLinkLodgingAliasForm: 'T',
-  mutedText: 'T',
-  inkLink: 'T',
-  mutedSoftUnitAreaGroup: 'F',
-  mutedLinkSm: 'T',
-  primaryLinkUnitCapacityFields: 'T',
-  holdersCount: 'T',
-  warnLinkXs: 'T',
-  primaryLinkXxs: 'T',
-  primaryLinkRolesMatrix: 'T',
-  primaryLinkSm: 'T',
-  primaryLinkXxsRolesMatrix: 'T',
-  inkSemibold: 'T',
-  roseOutlineSm: 'O',
-  inkTextParseAnalysisGrouped: 'T',
-  roseIconSm: 'I',
-  forestIconSmParseAnalysisGrouped: 'I',
-  reparseBusy: 'I',
-  reparseIdle: 'I',
-  barkIconXs: 'I',
-  amberTextXs: 'T',
-  barkTextSm: 'T',
-  pinOn: 'I',
-  pinOff: 'I',
-  blueFillSm: 'F',
-  amberFillSm: 'F',
-  primaryTextXsRequestContext: 'T',
-  amberTextXsRequestContext: 'T',
-  mutedTextXsRequestContext: 'T',
-  foldRowXs: 'T',
-  mutedOutlineSmPipelineDebug: 'O',
-  mutedTextSmPipelineDebug: 'T',
-  grayOutlineXsDrillDownDrawer: 'O',
-  grayTextDrillDownDrawer: 'T',
-  grayOutlineXsPinnedComparison: 'O',
-  grayOutlineXsSolverFilters: 'O',
-  grayFillXs: 'F',
-  grayIconSquare: 'I',
-  grayTextSolverRuns: 'T',
-  redOutlineXs: 'O',
-  amberOutlineSm: 'O',
-  grayOutlineSm: 'O',
-  forestFillSmSweep: 'F',
-}
-
-const KIND_NEAREST: Record<FaceKind, () => string[]> = {
-  O: () => [finalId('KIT_BTN2')],
-  S: () => [finalId('KIT_BTN_SM')],
-  F: () => [finalId('KIT_BTN')],
-  I: () => [finalId('KIT_ROW_BTN'), 'button.lodge-ghost-icon'],
-  T: () => [finalId('KIT_ROW_BTN'), 'button.action-link'],
-}
-
-/** The section 3 rule for a key's nearest entries. */
 function buttonNearest(key: ButtonLook): string[] {
-  const primary = buttonId('lodgePrimary')
   const sibling = SIBLING[key]
-  const kind = FACE_KIND[key]
-  if (kind !== undefined)
-    return sibling === undefined
-      ? KIND_NEAREST[kind]()
-      : [buttonId(sibling), ...KIND_NEAREST[kind]()]
-  if (sibling !== undefined)
-    return key.startsWith('graph')
-      ? [buttonId(sibling), finalId('Segmented')]
-      : [buttonId(sibling), finalId('KIT_BTN')]
-  if (key === 'lodgePrimary') return [finalId('KIT_BTN')]
-  if (key.startsWith('lodgePrimary') || key.startsWith('lodgeSplit'))
-    return [primary, finalId('KIT_BTN')]
-  if (key === 'lodgeAccentIcon') return [primary, finalId('KIT_BTN')]
-  // x…Dim → x, plus the family's final token.
-  if (key === 'lodgeSecondaryDim') return [buttonId('lodgeSecondary'), finalId('KIT_BTN2')]
-  if (key === 'lodgeSecondaryIconDim') return [buttonId('lodgeSecondaryIcon'), finalId('KIT_BTN2')]
-  if (key.startsWith('lodgeSecondary') || key.startsWith('outline')) return [finalId('KIT_BTN2')]
-  if (key === 'hhButton' || key === 'candidateOutlineXs') return [finalId('KIT_BTN2')]
-  if (
-    key.startsWith('lodgeGhost') ||
-    key.startsWith('quiet') ||
-    key.startsWith('actionLink') ||
-    key === 'linkXs'
-  )
-    return [finalId('KIT_ROW_BTN')]
-  if (key === 'dangerSm') return [finalId('KIT_BTN'), buttonId('solidSm')]
-  return [finalId('KIT_BTN')]
+  const finals = NEAREST_KIND.find(([, keys]) => keys.includes(key))?.[0] ?? []
+  return [
+    ...(sibling === undefined ? [] : [buttonId(sibling)]),
+    ...finals.map((name) => finalId(name)),
+  ]
 }
 
 const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   lodgePrimary: {
-    origin: [
-      c('BunkRequestsUpload.tsx'),
-      'frontend/src/kit/LegendGuide.tsx',
-      c('weekend/PushDecisionDeck.tsx'),
-      c('weekend/PushWriteInsModal.tsx'),
-      c('admin/SyncTab.tsx'),
-    ],
+    origin: [c('admin/SyncTab.tsx')],
     note: 'the bare global btn-primary',
   },
-  lodgePrimarySm: { origin: ['frontend/src/pages/LoginPage.tsx'], note: 'btn-primary at text-sm' },
-  lodgePrimaryIcon: {
-    origin: ['frontend/src/pages/PermissionDeniedPage.tsx'],
-    note: 'btn-primary with an icon, gap-2',
-  },
-  lodgePrimaryDim: {
-    origin: [
-      c('CreateRequestModal.tsx'),
-      c('weekend/PushWriteInsModal.tsx'),
-      c('FeedbackModal.tsx'),
-    ],
-    note: 'btn-primary with the disabled cursor and 50% dim',
-  },
-  lodgePrimaryBlock: {
-    origin: [c('ScenarioManagementModal.tsx')],
-    note: 'btn-primary, centred icon row at py-3',
-  },
-  lodgePrimaryTouch: {
-    origin: [c('RequestReviewPanel.tsx')],
-    note: 'btn-primary with touch-manipulation, px-3 py-2 text-sm',
-  },
-  lodgePrimaryCentered: {
-    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
-    note: 'btn-primary link, centred, gap-1.5 py-2 text-sm',
-  },
-  lodgePrimaryLg: {
-    origin: [c('SolverProgressModal.tsx')],
-    note: 'btn-primary at px-4 py-3, semibold',
-  },
-  lodgePrimaryMd: {
-    origin: [
-      c('admin/geo/MergeDialog.tsx'),
-      c('admin/geo/ResolveDialog.tsx'),
-      c('weekend/RefreshHousingButton.tsx'),
-      c('weekend/RefreshJotformButton.tsx'),
-    ],
-    note: 'btn-primary at px-4 py-2 text-sm',
-  },
   lodgePrimaryNav: {
-    origin: [
-      c('weekend/RefreshHousingButton.tsx'),
-      c('weekend/RefreshJotformButton.tsx'),
-      'frontend/src/layouts/AppLayout.tsx',
-    ],
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
     note: 'btn-primary in the nav bar, icon-only below sm',
-  },
-  lodgePrimary13: {
-    origin: [USERS('RoleDrawer'), USERS('RolesMatrix')],
-    note: "btn-primary at 13px, radius 10: the users page's medium button",
-  },
-  lodgePrimaryCompact: {
-    origin: [c('notes/SubjectNoteEditor.tsx')],
-    note: "btn-primary forced to 12.5px: the note editor's Save",
-  },
-  lodgePrimaryRounded: {
-    origin: [c('debug/ParseAnalysisDetail.tsx')],
-    note: 'btn-primary forced to rounded-xl, dims when disabled',
-  },
-  lodgePrimaryRoundedLg: {
-    origin: [c('debug/ParseAnalysisFilters.tsx')],
-    note: 'btn-primary rounded-xl at px-5 py-2.5',
-  },
-  lodgePrimaryRoundedIcon: {
-    origin: [c('debug/PromptEditorTab.tsx')],
-    note: 'btn-primary rounded-xl with an icon (not yet saved)',
-  },
-  lodgePrimaryRoundedIconSaved: {
-    origin: [c('debug/PromptEditorTab.tsx')],
-    note: 'the rounded icon button turned forest once saved',
   },
   lodgeSplitMain: {
     origin: [c('OptimizeBunksButton.tsx')],
@@ -524,237 +393,37 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: "the split button's caret: btn-primary, square left edge",
   },
   lodgeSecondary: {
-    origin: [c('weekend/PushWriteInsModal.tsx'), c('admin/SyncTab.tsx')],
+    origin: [c('admin/SyncTab.tsx')],
     note: 'the bare global btn-secondary',
-  },
-  lodgeSecondaryDim: {
-    origin: [c('weekend/PushWriteInsModal.tsx')],
-    note: 'btn-secondary that dims when disabled',
-  },
-  lodgeSecondaryCompact: {
-    origin: [c('BunkRequestsUpload.tsx')],
-    note: "btn-secondary at px-3 py-1.5: the upload's compact trigger",
   },
   lodgeSecondaryNav: {
     origin: [c('BunkRequestsUpload.tsx')],
     note: 'btn-secondary in the nav bar, icon-only below sm',
   },
-  lodgeSecondaryMd: {
-    origin: [c('weekend/RefreshHousingButton.tsx'), c('weekend/RefreshJotformButton.tsx')],
-    note: 'btn-secondary at px-4 py-2 text-sm',
-  },
   lodgeSecondaryIcon: {
-    origin: [
-      c('session/SessionHeader.tsx'),
-      c('weekend/ScenarioCompareEntry.tsx'),
-      c('weekend/PushWriteInsEntry.tsx'),
-    ],
+    origin: [c('session/SessionHeader.tsx')],
     note: 'btn-secondary with an icon at px-3 py-2 text-sm',
   },
-  lodgeSecondaryIconMuted: {
-    origin: [c('weekend/PushWriteInsEntry.tsx')],
-    note: 'the secondary icon button in muted ink (nothing to push)',
-  },
   lodgeSecondaryIconDim: {
-    origin: [c('ValidateBunkingButton.tsx'), c('weekend/RosterExportButton.tsx')],
+    origin: [c('ValidateBunkingButton.tsx')],
     note: 'btn-secondary with an icon that dims when disabled',
   },
-  lodgeSecondaryTouch: {
-    origin: [c('RequestReviewPanel.tsx')],
-    note: 'btn-secondary with touch-manipulation that dims when disabled',
-  },
-  lodgeSecondaryCentered: {
-    origin: [c('CamperDetailsPanel.tsx'), c('camper/PersonPanelParts.tsx')],
-    note: 'btn-secondary link, centred, gap-1.5 py-2 text-sm',
-  },
-  lodgeGhost: { origin: [c('CreateRequestModal.tsx')], note: 'the bare global btn-ghost' },
   lodgeGhostSm: { origin: [c('admin/SyncTab.tsx')], note: 'btn-ghost at text-sm' },
-  lodgeGhostTall: { origin: [c('BunkRequestsUpload.tsx')], note: 'btn-ghost at py-2.5' },
-  lodgeGhostPy2: { origin: [c('ScenarioManagementModal.tsx')], note: 'btn-ghost at py-2' },
-  lodgeGhostPy2Sm: {
-    origin: [c('CamperDetailsPanel.tsx'), 'frontend/src/kit/PanelHead.tsx'],
-    note: 'btn-ghost at py-2 text-sm',
-  },
-  lodgeGhostPad: {
-    origin: [c('session/ClearAssignmentsDialog.tsx')],
-    note: 'btn-ghost at px-4 py-2',
-  },
-  lodgeGhostMd: {
-    origin: [c('admin/geo/MergeDialog.tsx'), c('admin/geo/ResolveDialog.tsx')],
-    note: 'btn-ghost at px-4 py-2 text-sm',
-  },
   lodgeGhostIcon: {
-    origin: [
-      c('BunkCard.tsx'),
-      c('ScenarioManagementModal.tsx'),
-      'frontend/src/kit/LegendGuide.tsx',
-    ],
-    note: "btn-ghost at p-2, the board's icon button",
+    origin: ['frontend/src/kit/LegendGuide.tsx'],
+    note: "btn-ghost at p-2: the Summer board header's guide button",
   },
-  lodgeGhostIconXs: { origin: ['frontend/src/kit/SwapDialog.tsx'], note: 'btn-ghost at p-1' },
   lodgeGhostIconMuted: {
-    origin: [c('session/SessionHeader.tsx'), c('weekend/WeekendScenarioPicker.tsx')],
+    origin: [c('session/SessionHeader.tsx')],
     note: 'btn-ghost icon at p-1.5 in muted ink',
-  },
-  lodgeGhostCompact: {
-    origin: [c('notes/SubjectNoteEditor.tsx')],
-    note: "btn-ghost forced to 12.5px: the note editor's Cancel",
   },
   lodgeAccentIcon: {
     origin: [c('PreValidateRequestsButton.tsx')],
     note: 'the global btn-accent with an icon, wider gap from sm',
   },
-  solidMd: {
-    origin: [
-      LODGING('LodgingAliasForm'),
-      LODGING('LodgingUnitsPanel'),
-      LODGING('LodgingAliasesPanel'),
-      LODGING('SeasonRollForwardPanel'),
-      LODGING('LodgingAreasDrawer'),
-      LODGING('LodgingUnitForm'),
-      LODGING('UnresolvedAliasQueue'),
-      LODGING('JotformFormCard'),
-      LODGING('UnitBulkBar'),
-      c('weekend/CabinWeekendModal.tsx'),
-    ],
-    note: "lodging admin's primary fill (was lodgingStyles BUTTON_PRIMARY)",
-  },
-  outlineMd: {
-    origin: [
-      LODGING('LodgingAliasForm'),
-      LODGING('LodgingUnitsPanel'),
-      LODGING('CabinConflictQueue'),
-      LODGING('SeasonRollForwardPanel'),
-      LODGING('JotformQueue'),
-      LODGING('NewWriteInLine'),
-      LODGING('LodgingUnitForm'),
-      LODGING('CabinWeekendsQueue'),
-      LODGING('UnresolvedAliasQueue'),
-      LODGING('UnitAmenityFieldset'),
-      c('weekend/CabinWeekendModal.tsx'),
-    ],
-    note: "lodging admin's outline button (was lodgingStyles BUTTON_SECONDARY)",
-  },
-  outlineMdTight: {
-    origin: [LODGING('BedInventoryEditor'), LODGING('UnitAmenityFieldset')],
-    note: 'the lodging outline button at px-2.5 py-1',
-  },
-  actionLink: {
-    origin: [LODGING('UnitAmenityFieldset'), c('camperships/requests/GridEditorRow.tsx')],
-    note: 'a text button at xs, underlined on hover (was lodgingStyles ACTION_LINK)',
-  },
-  actionLinkPrimary: {
-    origin: [
-      LODGING('LodgingAliasesPanel'),
-      LODGING('LodgingUnitRow'),
-      LODGING('JotformQueue'),
-      LODGING('NewWriteInLine'),
-    ],
-    note: 'the action link in primary ink',
-  },
-  actionLinkMuted: {
-    origin: [
-      LODGING('LodgingAliasesPanel'),
-      LODGING('LodgingUnitRow'),
-      LODGING('LodgingAreasDrawer'),
-      c('admin/lodging/LodgingAliasForm.tsx'),
-      c('admin/lodging/UnitIdentityFields.tsx'),
-    ],
-    note: 'the action link in muted ink',
-  },
-  actionLinkForest: {
-    origin: [LODGING('LodgingUnitRow')],
-    note: 'the action link in forest ink',
-  },
-  actionLinkIconPrimary: {
-    origin: [LODGING('WeekendStatusPanel')],
-    note: 'the action link with an icon, primary ink (reinstate)',
-  },
-  actionLinkIconAmber: {
-    origin: [LODGING('WeekendStatusPanel')],
-    note: 'the action link with an icon, amber ink (cancel)',
-  },
-  solidSm: {
-    origin: [USERS('PermissionsTab'), USERS('UserDrawer'), USERS('RoleDrawer')],
-    note: "the users page's small primary fill (was users/styles BTN_PRIMARY_SM)",
-  },
-  quietSm: {
-    origin: [USERS('PermissionsTab'), USERS('UserDrawer'), USERS('RoleDrawer')],
-    note: "the users page's small quiet button (was users/styles BTN_GHOST_SM)",
-  },
-  quietSm13: { origin: [USERS('RoleDrawer')], note: 'the small quiet button forced to 13px' },
-  dangerSm: {
-    origin: [USERS('RoleDrawer')],
-    note: 'the small primary fill forced to rose: delete a role',
-  },
-  linkXs: {
-    origin: [c('admin/audit/AuditLogTab.tsx')],
-    note: "the audit log's xs text link (was auditStyles LINK_BUTTON)",
-  },
-  hhButton: {
-    origin: [
-      c('camperships/grants/HouseholdGrantForms.tsx'),
-      HOUSEHOLD('HoldActions'),
-      HOUSEHOLD('RoundActions'),
-      HOUSEHOLD('UseFormControls'),
-      HOUSEHOLD('WorkingRequestCard'),
-      HOUSEHOLD('HouseholdTabs'),
-    ],
-    note: "the household page's outline button (was householdStyles HH_BUTTON)",
-  },
-  hhButtonPrimary: {
-    origin: [HOUSEHOLD('RoundActions')],
-    note: "the household page's forest fill (was householdStyles HH_BUTTON_PRIMARY)",
-  },
-  candidateSolidXs: {
-    origin: [LODGING('SessionAttributionRow')],
-    note: 'the suggested candidate: the lodging fill at px-3 py-1.5 text-xs',
-  },
-  candidateOutlineXs: {
-    origin: [LODGING('SessionAttributionRow')],
-    note: 'any other candidate: the lodging outline at px-3 py-1.5 text-xs',
-  },
   loginHero: {
     origin: ['frontend/src/pages/LoginPage.tsx'],
     note: "the login page's large primary fill that lifts on hover",
-  },
-  retryRed: {
-    origin: [
-      'frontend/src/pages/CamperPopout/index.tsx',
-      PRE_VALIDATION,
-      POST_VALIDATION,
-      c('SolverDebugImpossibilityModal.tsx'),
-      c('SolverDiagnosticsModal.tsx'),
-    ],
-    note: "a plain red fill at px-3 py-1: an error state's Retry",
-  },
-  forestXs: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    note: 'a forest-500 fill at px-2 py-1 text-xs',
-  },
-  redIcon: {
-    origin: [c('CampersView.tsx'), c('AllCampersView.tsx')],
-    note: 'a red-500 icon button at p-2 with a small shadow',
-  },
-  redMd: {
-    origin: [c('ManageLayout.tsx')],
-    note: 'a red-600 fill at px-4 py-2 text-sm, radius lg',
-  },
-  redMdRounded: {
-    origin: [c('ErrorBoundary.tsx')],
-    note: 'a red-600 fill at px-4 py-2 text-sm, radius md, with a colour transition',
-  },
-  blueMdIcon: {
-    origin: [c('ErrorBoundary.tsx')],
-    note: 'a blue-600 fill with an icon at px-4 py-2 text-sm',
-  },
-  solidMdBase: {
-    origin: [c('ScenarioEditModal.tsx'), c('NewScenarioModal.tsx')],
-    note: 'a primary fill at px-4 py-2 in the base size, dims when disabled',
-  },
-  solidMdShadow: {
-    origin: ['frontend/src/kit/SwapDialog.tsx'],
-    note: 'a semibold primary fill with a small lodge shadow',
   },
   hubActive: {
     origin: [c('LockGroupsHub.tsx')],
@@ -763,170 +432,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   hubIdle: {
     origin: [c('LockGroupsHub.tsx')],
     note: "the lock groups hub's trigger with no groups: muted glass",
-  },
-  approveMd: {
-    origin: [REVIEW_PANEL],
-    note: "the bulk confirm's Approve: forest-600 fill with dark partners",
-  },
-  rejectMd: {
-    origin: [REVIEW_PANEL],
-    note: "the bulk confirm's Reject: red-600 fill with dark partners",
-  },
-  solidMdIcon: {
-    origin: [REVIEW_PANEL],
-    note: 'a primary fill with an icon at px-4 py-2 text-sm',
-  },
-  solidMdIconDim: {
-    origin: [c('MergeRequestsModal.tsx'), c('SplitRequestModal.tsx')],
-    note: 'the primary icon fill that dims when disabled',
-  },
-  amberMd: {
-    origin: [REVIEW_PANEL],
-    note: 'an amber-500 fill at px-4 py-2 text-sm',
-  },
-  forestTouch: {
-    origin: [REVIEW_PANEL],
-    note: 'a 44px forest-600 touch button with an icon',
-  },
-  solidTouch: {
-    origin: [REVIEW_PANEL],
-    note: 'a 44px primary touch button with an icon',
-  },
-  solidBar: {
-    origin: [c('LockGroupActionBar.tsx'), c('weekend/FriendGroupActionBar.tsx')],
-    note: "a group action bar's primary fill at py-1.5",
-  },
-  solidXsBold: {
-    origin: [c('ViewAsSwitcher.tsx')],
-    note: 'a bold primary fill at text-xs',
-  },
-  solidMdPlain: {
-    origin: [c('GroupConflictDialog.tsx'), c('weekend/FriendGroupConflictDialog.tsx')],
-    note: 'a primary fill at px-4 py-2 text-sm, regular weight',
-  },
-  solidSmPlain: {
-    origin: [c('weekend/WeekendFriendGroups.tsx')],
-    note: 'a primary fill at px-3 py-1.5 text-sm, regular weight',
-  },
-  emeraldSm: {
-    origin: [c('PdfExport/LazyPdfExportButton.tsx')],
-    note: "the PDF export's emerald-700 fill",
-  },
-  amber600Md: {
-    origin: [c('pipeline-debug/NewTraceModal.tsx')],
-    note: 'an amber-600 fill at px-4 py-2 text-sm',
-  },
-  amber600MdIconDim: {
-    origin: [c('pipeline-debug/NewTraceModal.tsx')],
-    note: 'the amber-600 fill with an icon that dims when disabled',
-  },
-  amberXs: {
-    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
-    note: 'an amber-500 fill at px-3 py-1.5 text-xs',
-  },
-  forestSaveLg: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: "admin's large forest Save at px-6 py-3 with a shadow",
-  },
-  forestXsIcon: {
-    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
-    note: 'a forest-600 fill with an icon at text-xs',
-  },
-  solidXsIcon: {
-    origin: [c('admin/SheetsTab.tsx')],
-    note: 'a primary fill with an icon at text-xs, dims when disabled',
-  },
-  solidXs: {
-    origin: [c('admin/SheetsTab.tsx')],
-    note: 'a primary fill at px-3 py-1.5 text-xs',
-  },
-  tealBlock: {
-    origin: [c('admin/ProcessRequestOptions.tsx')],
-    note: 'a centred teal-600 fill at py-2.5',
-  },
-  solidXxs: {
-    origin: [c('weekend/WriteInCard.tsx')],
-    note: 'a primary fill at px-2 py-0.5 text-xs, dims to 40%',
-  },
-  solidSmDim40: {
-    origin: [c('weekend/AssignFamilyModal.tsx')],
-    note: 'a primary fill at px-3 py-1.5 text-sm, dims to 40%',
-  },
-  outcomeGoodMd: {
-    origin: [PRE_VALIDATION, POST_VALIDATION],
-    note: "a validation result's close button when it went well: forest fill",
-  },
-  outcomeNeutralMd: {
-    origin: [PRE_VALIDATION, POST_VALIDATION],
-    note: "a validation result's close button otherwise: muted fill",
-  },
-  graphLabelsOn: {
-    origin: [GRAPH_CONTROLS],
-    note: "the graph's labels toggle, on",
-  },
-  graphLabelsOff: {
-    origin: [GRAPH_CONTROLS],
-    note: "the graph's labels toggle, off",
-  },
-  graphHelpOn: { origin: [GRAPH_CONTROLS], note: "the graph's help toggle, on" },
-  graphHelpOff: { origin: [GRAPH_CONTROLS], note: "the graph's help toggle, off" },
-  graphExpandOn: {
-    origin: [GRAPH_CONTROLS],
-    note: "the graph's expand toggle, on",
-  },
-  graphExpandOff: {
-    origin: [GRAPH_CONTROLS],
-    note: "the graph's expand toggle, off (secondary fill)",
-  },
-  graphFilterOn: {
-    origin: [GRAPH_FILTER],
-    note: "the graph's filter button, active or open",
-  },
-  graphFilterOff: {
-    origin: [GRAPH_FILTER],
-    note: "the graph's filter button, idle",
-  },
-  plainOutlineSmGroupConflict: {
-    origin: [c('weekend/FriendGroupConflictDialog.tsx'), c('GroupConflictDialog.tsx')],
-    note: 'plain outline, roomy (px-4 py-2): the friend-group conflict dialog',
-  },
-  plainOutlineSmLockGroupAction: {
-    origin: [
-      c('weekend/FriendGroupActionBar.tsx'),
-      c('weekend/WeekendFriendGroups.tsx'),
-      c('LockGroupActionBar.tsx'),
-    ],
-    note: 'plain outline, px-3 py-1.5: lock-group actions',
-  },
-  hhLink: {
-    origin: [
-      c('camperships/household/CaseworkForms.tsx'),
-      c('camperships/household/HoldActions.tsx'),
-      c('camperships/household/GrantHoldFix.tsx'),
-      c('camperships/household/OtherRequestLink.tsx'),
-      c('camperships/household/RequestCard.tsx'),
-    ],
-    note: 'dotted-underline forest link, 12.5px: the household panel link, buttons and links alike',
-  },
-  hhToggle: {
-    origin: [c('camperships/household/HouseholdSections.tsx')],
-    note: 'forest 12.5px semibold toggle with no underline',
-  },
-  hhNoteDotted: {
-    origin: [c('camperships/household/RequestCard.tsx')],
-    note: 'household note text with a dotted underline',
-  },
-  hhClear: {
-    origin: [c('camperships/household/WorkingRequestCard.tsx')],
-    note: 'forest 12.5px clear action that underlines on hover',
-  },
-  hhDetailsDim: {
-    origin: [c('camperships/household/WorkingRequestCard.tsx')],
-    note: 'the household details button with a dimmed disabled state',
-  },
-  linkCellFold: {
-    origin: [c('camperships/money/FundersTab.tsx')],
-    note: 'a table cell link used as a fold line, indented',
   },
   foldHeadBaseline: {
     origin: [c('camperships/money/FundersTab.tsx')],
@@ -940,24 +445,9 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('camperships/money/ToPlaceParts.tsx')],
     note: 'a group heading drawn as a fold button',
   },
-  mutedTextXsStatusSlot: {
-    origin: [c('camperships/requests/StatusSlot.tsx')],
-    note: 'muted xs text button that darkens on hover: the status slot',
-  },
-  linkSmPointer: {
-    origin: [
-      c('camperships/season/HistoryPanels.tsx'),
-      'frontend/src/pages/metrics/today/RecentSignupsCard.tsx',
-    ],
-    note: 'small primary link with a pointer cursor',
-  },
   pointer: {
     origin: [c('camperships/season/RoundsTable.tsx'), c('metrics/DrillDownModal.tsx')],
     note: 'nothing but the pointer cursor',
-  },
-  kitBtnSmDim: {
-    origin: [c('camperships/season/rules/SectionCard.tsx')],
-    note: 'the small outline button with a dimmed disabled state',
   },
   smallNoteFull: {
     origin: [c('camperships/season/rules/SectionCard.tsx')],
@@ -971,18 +461,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('camperships/season/rules/TierGridCard.tsx')],
     note: 'amber warning glyph as a pointer button',
   },
-  smallPointer: {
-    origin: [c('camperships/season/rules/TierGridCard.tsx')],
-    note: 'small muted note with a pointer cursor',
-  },
-  linkSmNormal: {
-    origin: [c('camperships/season/scenarios/CompareTable.tsx')],
-    note: 'small primary link at normal weight',
-  },
-  mutedTextXsScenarioControls: {
-    origin: [c('camperships/season/scenarios/ScenarioControls.tsx')],
-    note: 'muted xs text button with side padding: scenario controls',
-  },
   reportTitleFold: {
     origin: [c('camperships/season/scenarios/SpendTable.tsx')],
     note: 'a report title as a fold button',
@@ -991,101 +469,13 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('metrics/ChartSideTable.tsx')],
     note: 'left-aligned label that underlines on hover',
   },
-  mutedIconXsCompareYear: {
-    origin: [c('metrics/CompareYearSelector.tsx')],
-    note: 'muted icon button with a soft hover fill: compare year',
-  },
-  compareTrigger: {
-    origin: [c('metrics/CompareYearSelector.tsx')],
-    note: 'dashed outline compare-year trigger',
-  },
-  mutedIconMdDrillDown: {
-    origin: [c('metrics/DrillDownModal.tsx')],
-    note: 'muted roomy icon button with a hover fill: drill-down close',
-  },
-  primaryLinkSeasonEmptyState: {
-    origin: [c('metrics/SeasonEmptyState.tsx')],
-    note: 'primary link with a pointer cursor: empty season',
-  },
   pointerBlock: {
     origin: [c('metrics/geo/GeoDetailList.tsx')],
     note: 'block left-aligned pointer button',
   },
-  primaryTextSm: {
-    origin: [c('metrics/geo/GeoDetailList.tsx')],
-    note: 'primary text button that fades on hover',
-  },
-  mutedTextSmAddHouseholdPicker: {
-    origin: [c('weekend/AddHouseholdPicker.tsx')],
-    note: 'muted text button with an icon: add household',
-  },
-  plainOutlineSmAddToGroupPicker: {
-    origin: [c('weekend/AddToGroupPicker.tsx')],
-    note: 'plain outline with an icon, dimmed when disabled: add to group',
-  },
-  primaryLinkAssignFamily: {
-    origin: [c('weekend/AssignFamilyModal.tsx')],
-    note: 'primary link that dims when disabled: assign family',
-  },
-  plainOutlineXs: {
-    origin: [c('weekend/FloatingUnplacedBadge.tsx')],
-    note: 'bordered extra-small plain outline: unplaced badge',
-  },
-  forestLinkXsHouseholdJourney: {
-    origin: [c('weekend/HouseholdHistorySection.tsx')],
-    note: 'forest extra-small link: household journey',
-  },
-  mutedOutlineXsLodgingUnit: {
-    origin: [c('weekend/LodgingUnitCard.tsx')],
-    note: 'muted pill outline: lodging unit',
-  },
-  mutedOutlineXsLodgingUnit2: {
-    origin: [c('weekend/LodgingUnitCard.tsx')],
-    note: 'muted pill outline that grabs: lodging unit drag handle',
-  },
-  mutedLinkXxs: {
-    origin: [c('weekend/MapUnitPopover.tsx')],
-    note: 'muted 11px link that underlines on hover',
-  },
-  primaryLinkXsMapUnitPopover: {
-    origin: [c('weekend/MapUnitPopover.tsx')],
-    note: 'ink link that turns primary on hover, right aligned: map popover',
-  },
-  mutedLinkXsScenarioCompare: {
-    origin: [c('weekend/ScenarioCompareModal.tsx')],
-    note: 'muted xs link that underlines on hover: scenario compare',
-  },
-  plainOutlineXsWeekendFriendGroups: {
-    origin: [c('weekend/WeekendFriendGroups.tsx')],
-    note: 'plain outline, extra small: friend groups',
-  },
-  dangerOutlineXs: {
-    origin: [c('weekend/WeekendFriendGroups.tsx')],
-    note: 'destructive outline, extra small, with an icon',
-  },
-  plainIconXsWeekendFriendGroups: {
-    origin: [c('weekend/WeekendFriendGroups.tsx')],
-    note: 'plain icon button: friend groups',
-  },
-  mutedTextXsWriteIn: {
-    origin: [c('weekend/WriteInCard.tsx')],
-    note: 'muted xs text button: write-in card',
-  },
   inkLinkSm: {
     origin: [c('weekend/WriteInCard.tsx')],
     note: 'ink link in a card, semibold, left aligned',
-  },
-  mutedOutlineXxs: {
-    origin: [c('weekend/WriteInCard.tsx')],
-    note: 'muted 18px round outline icon button',
-  },
-  mutedTextSmWeekendRoster: {
-    origin: ['frontend/src/pages/WeekendRosterPage.tsx'],
-    note: 'muted text button, roomy radius: weekend roster',
-  },
-  linkSmPointerNowrap: {
-    origin: ['frontend/src/pages/metrics/today/RecentSignupsCard.tsx'],
-    note: 'small primary link, pointer cursor, no wrapping',
   },
   primaryLinkXsCancellationVelocity: {
     origin: [
@@ -1095,30 +485,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     ],
     note: 'primary xs underlined link: velocity pages',
   },
-  forestIconSm: {
-    origin: [c('AllCamperRequestsModal.tsx')],
-    note: 'icon face drawn in Summer (AllCamperRequestsModal)',
-  },
-  dangerIconSm: {
-    origin: [c('AllCamperRequestsModal.tsx')],
-    note: 'icon face drawn in Summer (AllCamperRequestsModal)',
-  },
-  onForestIconMd: {
-    origin: [c('AllCampersView.tsx')],
-    note: 'icon face drawn in Summer (AllCampersView)',
-  },
-  forestText: {
-    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
-    note: 'text or link face drawn in Summer (AllCampersView and 1 more)',
-  },
-  campMinderIcon: {
-    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
-    note: 'icon face drawn in Summer (AllCampersView and 1 more)',
-  },
-  graphHeadIcon: {
-    origin: [c('BunkSocialGraphModal.tsx')],
-    note: 'icon face drawn in Summer (BunkSocialGraphModal)',
-  },
   graphZoom: {
     origin: [c('BunkSocialGraphModal.tsx')],
     note: 'filled face drawn in Summer (BunkSocialGraphModal)',
@@ -1126,30 +492,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   graphZoomSmHidden: {
     origin: [c('BunkSocialGraphModal.tsx')],
     note: 'filled face drawn in Summer (BunkSocialGraphModal)',
-  },
-  plainOutlineSm: {
-    origin: ['frontend/src/kit/SwapDialog.tsx'],
-    note: 'outline face drawn in Summer (the swap dialog)',
-  },
-  mutedOutlineSm: {
-    origin: [c('BunkingBoardByArea.tsx')],
-    note: 'outline face drawn in Summer (BunkingBoardByArea)',
-  },
-  mutedTextXs: {
-    origin: [c('CamperCohortsSection.tsx')],
-    note: 'text or link face drawn in Summer (CamperCohortsSection)',
-  },
-  onDarkIconSm: {
-    origin: [c('CamperDetailsPanel.tsx')],
-    note: 'icon face drawn in Summer (CamperDetailsPanel)',
-  },
-  onDarkIconMd: {
-    origin: [c('CamperDetailsPanel.tsx'), 'frontend/src/kit/PanelHead.tsx'],
-    note: 'icon face drawn in Summer (CamperDetailsPanel)',
-  },
-  forestOutlineXs: {
-    origin: [c('CamperRequestSummary.tsx')],
-    note: 'outline face drawn in Summer (CamperRequestSummary)',
   },
   plainIconXxs: {
     origin: [c('CsvPipelineIndicator.tsx')],
@@ -1159,37 +501,13 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('CsvPipelineIndicator.tsx')],
     note: 'text or link face drawn in Summer (CsvPipelineIndicator)',
   },
-  plainIconXs: {
-    origin: [c('EditableRequestTarget.tsx')],
-    note: 'icon face drawn in Summer (EditableRequestTarget)',
-  },
   solidTextSm: {
     origin: [c('LockGroupActionBar.tsx')],
     note: 'filled face drawn in Summer (LockGroupActionBar)',
   },
-  mutedTextSm: {
-    origin: [c('LockGroupPanel.tsx')],
-    note: 'text or link face drawn in Summer (LockGroupPanel)',
-  },
   foldRowIconXs: {
     origin: [c('LockGroupPanel.tsx')],
     note: 'icon face drawn in Summer (LockGroupPanel)',
-  },
-  quietIconXs: {
-    origin: [c('LockGroupPanel.tsx')],
-    note: 'icon face drawn in Summer (LockGroupPanel)',
-  },
-  plainIconMd: {
-    origin: [c('LockGroupPanel.tsx')],
-    note: 'icon face drawn in Summer (LockGroupPanel)',
-  },
-  plainOutlineSmMergeRequests: {
-    origin: [c('MergeRequestsModal.tsx'), c('RequestReviewPanel.tsx'), c('SplitRequestModal.tsx')],
-    note: 'outline face drawn in Summer (MergeRequestsModal and 2 more)',
-  },
-  mutedSoft: {
-    origin: [c('NewScenarioModal.tsx'), c('ScenarioEditModal.tsx')],
-    note: 'filled face drawn in Summer (NewScenarioModal and 1 more)',
   },
   stoneNameRed: {
     origin: [c('PostValidationResultsModal.tsx')],
@@ -1199,137 +517,17 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('PostValidationResultsModal.tsx'), c('PreValidationResultsModal.tsx')],
     note: 'text or link face drawn in Summer (PostValidationResultsModal and 1 more)',
   },
-  mutedIconMd: {
-    origin: [c('PostValidationResultsModal.tsx')],
-    note: 'icon face drawn in Summer (PostValidationResultsModal)',
-  },
-  dangerFill: {
-    origin: [c('RequestReviewPanel.tsx')],
-    note: 'filled face drawn in Summer (RequestReviewPanel)',
-  },
-  mutedTextSmRequestReview: {
-    origin: [c('RequestReviewPanel.tsx')],
-    note: 'text or link face drawn in Summer (RequestReviewPanel)',
-  },
-  mutedIconXxs: {
-    origin: [c('RequestRowDesktop.tsx')],
-    note: 'icon face drawn in Summer (RequestRowDesktop)',
-  },
   nameLinkCut: {
     origin: [c('RequestRowDesktop.tsx')],
     note: 'text or link face drawn in Summer (RequestRowDesktop)',
-  },
-  amberIconSm: {
-    origin: [c('RequestRowDesktop.tsx')],
-    note: 'icon face drawn in Summer (RequestRowDesktop)',
-  },
-  forestIconSmRequestRowDesktop: {
-    origin: [c('RequestRowDesktop.tsx')],
-    note: 'icon face drawn in Summer (RequestRowDesktop)',
-  },
-  dangerIconSmRequestRowDesktop: {
-    origin: [c('RequestRowDesktop.tsx')],
-    note: 'icon face drawn in Summer (RequestRowDesktop)',
-  },
-  dangerIconMd: {
-    origin: [c('ScenarioManagementModal.tsx')],
-    note: 'icon face drawn in Summer (ScenarioManagementModal)',
-  },
-  dangerFillScenarioManagement: {
-    origin: [c('ScenarioManagementModal.tsx')],
-    note: 'filled face drawn in Summer (ScenarioManagementModal)',
-  },
-  grayOutlineXs: {
-    origin: [c('SolverDebugImpossibilityModal.tsx')],
-    note: 'outline face drawn in Summer (SolverDebugImpossibilityModal)',
-  },
-  plainIconSm: {
-    origin: [c('SolverProgressModal.tsx')],
-    note: 'icon face drawn in Summer (SolverProgressModal)',
-  },
-  forestTintSm: {
-    origin: [c('camper/BunkingStatusPanel.tsx')],
-    note: 'outline face drawn in Summer (BunkingStatusPanel)',
-  },
-  forestTintMd: {
-    origin: [c('camper/BunkingStatusPanel.tsx')],
-    note: 'outline face drawn in Summer (BunkingStatusPanel)',
   },
   onHeroWhite: {
     origin: [c('camper/HeroHeader.tsx')],
     note: 'filled face drawn in Summer (HeroHeader)',
   },
-  plainOutlineLg: {
-    origin: [c('graph/GraphControls.tsx')],
-    note: 'outline face drawn in Summer (GraphControls)',
-  },
-  plainIconLgGraphControls: {
-    origin: [c('graph/GraphControls.tsx')],
-    note: 'icon face drawn in Summer (GraphControls)',
-  },
-  mutedIconLg: {
-    origin: [c('graph/GraphControls.tsx')],
-    note: 'icon face drawn in Summer (GraphControls)',
-  },
-  plainIconLg: {
-    origin: [c('graph/GraphControls.tsx')],
-    note: 'icon face drawn in Summer (GraphControls)',
-  },
-  mutedSoftSmGraphDisplayMenu: {
-    origin: [c('graph/GraphDisplayMenu.tsx')],
-    note: 'filled face drawn in Summer (GraphDisplayMenu)',
-  },
-  primaryTextXsGraphFilterTree: {
-    origin: [c('graph/filter/GraphFilterTree.tsx')],
-    note: 'text or link face drawn in Summer (GraphFilterTree)',
-  },
   dottedNameLink: {
     origin: [c('impossibility/CamperNameButton.tsx')],
     note: 'text or link face drawn in Summer (CamperNameButton)',
-  },
-  mutedIconXsSubjectNoteEditor: {
-    origin: [c('notes/SubjectNoteEditor.tsx')],
-    note: 'icon face drawn in Summer (SubjectNoteEditor)',
-  },
-  mutedOutlineXs: {
-    origin: [c('notes/SubjectNoteEditor.tsx')],
-    note: 'outline face drawn in Summer (SubjectNoteEditor)',
-  },
-  noteAddLink: {
-    origin: [c('notes/SubjectNoteEditor.tsx'), c('notes/SubjectNotesSection.tsx')],
-    note: 'text or link face drawn in Summer (SubjectNoteEditor and 1 more)',
-  },
-  dangerFillSm: {
-    origin: [c('session/ClearAssignmentsDialog.tsx')],
-    note: 'filled face drawn in Summer (ClearAssignmentsDialog)',
-  },
-  redOutlineSm: {
-    origin: [c('User.tsx')],
-    note: 'outline face drawn in admin (User)',
-  },
-  redTextSm: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: 'text or link face drawn in admin (ConfigTab)',
-  },
-  mutedOutlineLg: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: 'outline face drawn in admin (ConfigTab)',
-  },
-  plainOutlineSmProcessRequestOptions: {
-    origin: [c('admin/ProcessRequestOptions.tsx')],
-    note: 'outline face drawn in admin (ProcessRequestOptions)',
-  },
-  primaryTextXs: {
-    origin: [c('admin/SheetsTab.tsx')],
-    note: 'text or link face drawn in admin (SheetsTab)',
-  },
-  mutedSoftXs: {
-    origin: [c('admin/SyncTab.tsx')],
-    note: 'filled face drawn in admin (SyncTab)',
-  },
-  tealFillXs: {
-    origin: [c('admin/SyncTab.tsx')],
-    note: 'filled face drawn in admin (SyncTab)',
   },
   amberIconXxs: {
     origin: [c('admin/SyncTab.tsx')],
@@ -1339,42 +537,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('admin/SyncTab.tsx')],
     note: 'filled face drawn in admin (SyncTab)',
   },
-  forestTextXs: {
-    origin: [c('admin/geo/AddCoordsPanel.tsx')],
-    note: 'text or link face drawn in admin (AddCoordsPanel)',
-  },
-  forestTextXsAddCoords: {
-    origin: [c('admin/geo/AddCoordsPanel.tsx'), c('admin/geo/NonCanonicalsPanel.tsx')],
-    note: 'text or link face drawn in admin (AddCoordsPanel and 1 more)',
-  },
-  forestIconXs: {
-    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
-    note: 'icon face drawn in admin (CanonicalReferenceList)',
-  },
-  forestTextXsCanonicalReference: {
-    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
-    note: 'text or link face drawn in admin (CanonicalReferenceList)',
-  },
-  redFillXs: {
-    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
-    note: 'filled face drawn in admin (CanonicalReferenceList)',
-  },
-  forestTextSm: {
-    origin: [c('admin/geo/ResolveDialog.tsx')],
-    note: 'text or link face drawn in admin (ResolveDialog)',
-  },
-  mutedIconXs: {
-    origin: [c('admin/lodging/BedInventoryEditor.tsx'), c('admin/lodging/UnitAmenityFieldset.tsx')],
-    note: 'icon face drawn in admin (BedInventoryEditor and 1 more)',
-  },
-  primaryLinkLodgingAliasForm: {
-    origin: [c('admin/lodging/LodgingAliasForm.tsx')],
-    note: 'text or link face drawn in admin (LodgingAliasForm)',
-  },
-  mutedText: {
-    origin: [c('admin/lodging/LodgingAreasDrawer.tsx'), c('admin/users/PermissionsTab.tsx')],
-    note: 'text or link face drawn in admin (LodgingAreasDrawer and 1 more)',
-  },
   inkLink: {
     origin: [c('admin/lodging/SessionAttributionRow.tsx')],
     note: 'text or link face drawn in admin (SessionAttributionRow)',
@@ -1383,25 +545,9 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('admin/lodging/UnitAreaGroup.tsx')],
     note: 'filled face drawn in admin (UnitAreaGroup)',
   },
-  mutedLinkSm: {
-    origin: [c('admin/lodging/UnitBulkBar.tsx')],
-    note: 'text or link face drawn in admin (UnitBulkBar)',
-  },
-  primaryLinkUnitCapacityFields: {
-    origin: [c('admin/lodging/UnitCapacityFields.tsx')],
-    note: 'text or link face drawn in admin (UnitCapacityFields)',
-  },
   holdersCount: {
     origin: [c('admin/users/PermissionsTab.tsx')],
     note: 'text or link face drawn in admin (PermissionsTab; was file-local HOLDERS_COUNT)',
-  },
-  warnLinkXs: {
-    origin: [c('admin/users/RoleDrawer.tsx')],
-    note: 'text or link face drawn in admin (RoleDrawer)',
-  },
-  primaryLinkXxs: {
-    origin: [c('admin/users/RolesMatrix.tsx')],
-    note: 'text or link face drawn in admin (RolesMatrix)',
   },
   primaryLinkRolesMatrix: {
     origin: [c('admin/users/RolesMatrix.tsx')],
@@ -1419,125 +565,13 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('admin/users/UsersTable.tsx')],
     note: 'text or link face drawn in admin (UsersTable)',
   },
-  roseOutlineSm: {
-    origin: [c('debug/ParseAnalysisFilters.tsx')],
-    note: 'outline face drawn in debug tool (ParseAnalysisFilters)',
-  },
   inkTextParseAnalysisGrouped: {
     origin: [c('debug/ParseAnalysisGroupedList.tsx')],
     note: 'text or link face drawn in debug tool (ParseAnalysisGroupedList)',
   },
-  roseIconSm: {
-    origin: [c('debug/ParseAnalysisGroupedList.tsx')],
-    note: 'icon face drawn in debug tool (ParseAnalysisGroupedList)',
-  },
-  forestIconSmParseAnalysisGrouped: {
-    origin: [c('debug/ParseAnalysisGroupedList.tsx')],
-    note: 'icon face drawn in debug tool (ParseAnalysisGroupedList)',
-  },
-  reparseBusy: {
-    origin: [c('debug/ParseAnalysisList.tsx')],
-    note: 'icon face drawn in debug tool (ParseAnalysisList)',
-  },
-  reparseIdle: {
-    origin: [c('debug/ParseAnalysisList.tsx')],
-    note: 'icon face drawn in debug tool (ParseAnalysisList)',
-  },
-  barkIconXs: {
-    origin: [c('pipeline-debug/NewTraceModal.tsx')],
-    note: 'icon face drawn in debug tool (NewTraceModal)',
-  },
-  amberTextXs: {
-    origin: [c('pipeline-debug/NewTraceModal.tsx')],
-    note: 'text or link face drawn in debug tool (NewTraceModal)',
-  },
-  barkTextSm: {
-    origin: [c('pipeline-debug/NewTraceModal.tsx')],
-    note: 'text or link face drawn in debug tool (NewTraceModal)',
-  },
-  pinOn: {
-    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
-    note: 'icon face drawn in debug tool (PipelineRunSelector)',
-  },
-  pinOff: {
-    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
-    note: 'icon face drawn in debug tool (PipelineRunSelector)',
-  },
-  blueFillSm: {
-    origin: [c('pipeline-debug/panels/ActionButtons.tsx')],
-    note: 'filled face drawn in debug tool (ActionButtons)',
-  },
-  amberFillSm: {
-    origin: [c('pipeline-debug/panels/ActionButtons.tsx')],
-    note: 'filled face drawn in debug tool (ActionButtons)',
-  },
-  primaryTextXsRequestContext: {
-    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
-    note: 'text or link face drawn in debug tool (RequestContext)',
-  },
-  amberTextXsRequestContext: {
-    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
-    note: 'text or link face drawn in debug tool (RequestContext)',
-  },
-  mutedTextXsRequestContext: {
-    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
-    note: 'text or link face drawn in debug tool (RequestContext)',
-  },
   foldRowXs: {
     origin: [c('pipeline-debug/sidebar/StageNav.tsx')],
     note: 'text or link face drawn in debug tool (StageNav)',
-  },
-  mutedOutlineSmPipelineDebug: {
-    origin: ['frontend/src/pages/summer/PipelineDebugPage.tsx'],
-    note: 'outline face drawn in debug tool (PipelineDebugPage)',
-  },
-  mutedTextSmPipelineDebug: {
-    origin: ['frontend/src/pages/summer/PipelineDebugPage.tsx'],
-    note: 'text or link face drawn in debug tool (PipelineDebugPage)',
-  },
-  grayOutlineXsDrillDownDrawer: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
-    note: 'outline face drawn in debug tool (DrillDownDrawer)',
-  },
-  grayTextDrillDownDrawer: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
-    note: 'text or link face drawn in debug tool (DrillDownDrawer)',
-  },
-  grayOutlineXsPinnedComparison: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx'],
-    note: 'outline face drawn in debug tool (PinnedComparisonPanel)',
-  },
-  grayOutlineXsSolverFilters: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    note: 'outline face drawn in debug tool (SolverFiltersBar)',
-  },
-  grayFillXs: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    note: 'filled face drawn in debug tool (SolverFiltersBar)',
-  },
-  grayIconSquare: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx'],
-    note: 'icon face drawn in debug tool (SolverRunsTable)',
-  },
-  grayTextSolverRuns: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx'],
-    note: 'text or link face drawn in debug tool (SolverRunsTable)',
-  },
-  redOutlineXs: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    note: 'outline face drawn in debug tool (SweepPanel)',
-  },
-  amberOutlineSm: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    note: 'outline face drawn in debug tool (SweepPanel)',
-  },
-  grayOutlineSm: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    note: 'outline face drawn in debug tool (SweepPanel)',
-  },
-  forestFillSmSweep: {
-    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    note: 'filled face drawn in debug tool (SweepPanel)',
   },
 }
 
@@ -1553,15 +587,11 @@ const buttonEntries: KitEntry[] = (Object.keys(BUTTON_META) as ButtonLook[]).map
   specimen: buttonSpecimen(BUTTON_LOOK[key]),
 }))
 
-const CSV_META: Record<
-  Exclude<CsvLook, 'kit'>,
-  { id: string; button: ButtonLook; origin: string[]; note: string }
-> = {
+const CSV_META: Record<Exclude<CsvLook, 'kit'>, { id: string; origin: string[]; note: string }> = {
   ghostIcon: {
     id: 'csv.ghost-icon',
-    button: 'lodgeGhostIcon',
     origin: [c('BunkCard.tsx')],
-    note: "the board's ghost icon button, icon only: the cabin card's alone",
+    note: "the icon button with no words: the cabin card's alone",
   },
 }
 
@@ -1573,7 +603,7 @@ const csvEntries: KitEntry[] = (Object.keys(CSV_META) as Array<Exclude<CsvLook, 
     variant: look,
     status: 'final',
     origin: CSV_META[look].origin,
-    nearest: [finalId('CsvButton'), buttonId(CSV_META[look].button)],
+    nearest: [finalId('CsvButton'), finalId('KIT_GLYPH_BTN')],
     note: CSV_META[look].note,
     specimen: () => (
       <CsvButton look={look} onDownload={noop} title="Export to CSV" label="Download Postings" />

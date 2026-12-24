@@ -32,7 +32,7 @@ import NewScenarioModal from '../NewScenarioModal'
 import ScenarioManagementModal from '../ScenarioManagementModal'
 import { useScenario } from '../../hooks/useScenario'
 import { useRetainedDialog } from '../../hooks/useRetainedDialog'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN } from '../../kit/tokens'
 import { partyNoun } from './partyNoun'
 
 /** The one deliberate wording divergence from summer (CLAUDE.md §4). */
@@ -115,7 +115,7 @@ export function WeekendScenarioPicker({
           onClick={() => {
             setShowManageModal(true)
           }}
-          className={BUTTON_LOOK.lodgeGhostIconMuted}
+          className={KIT_GLYPH_BTN}
           title="Manage Scenarios"
           aria-label="Manage Scenarios"
         >

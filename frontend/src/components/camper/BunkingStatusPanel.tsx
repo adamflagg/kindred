@@ -25,7 +25,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketba
 import { SourceField } from '../../types/sourceField'
 import { Card } from '../../kit/CardSurface'
 import { StateLine } from '../../kit/States'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 
 /** Augments a request with the resolved targetPerson used for sort + display.
  *  EnhancedBunkRequest itself doesn't declare targetPerson — we attach it in
@@ -242,7 +242,7 @@ export function BunkingStatusPanel({
                       `/summer/session/${sessionNameToUrl(sess?.name ?? '')}/board`,
                       search
                     )}
-                    className={BUTTON_LOOK.forestTintSm}
+                    className={KIT_BTN2}
                   >
                     <Home className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5" />
                     <span className="text-forest-700 dark:text-forest-300 text-sm font-semibold">
@@ -267,7 +267,7 @@ export function BunkingStatusPanel({
                   `/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`,
                   search
                 )}
-                className={BUTTON_LOOK.forestTintMd}
+                className={KIT_BTN2}
               >
                 <Home className="text-forest-600 dark:text-forest-400 h-4 w-4" />
                 <span className="text-forest-700 dark:text-forest-300 hover:text-forest-800 dark:hover:text-forest-200 font-semibold">

@@ -38,7 +38,7 @@ import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { StickyNav } from '../kit/AppNav'
 import { SessionHead } from '../kit/SessionHead'
 import { TitleSwitcher } from '../kit/TitleSwitcher'
-import { KIT_TABBAR } from '../kit/tokens'
+import { KIT_QUIET_LINK_CELL, KIT_TABBAR } from '../kit/tokens'
 import { Permission } from '../constants/permissions'
 import {
   CabinWeekendEntry,
@@ -76,7 +76,6 @@ import { sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
 import { Chip } from '../kit/Chip'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 /**
  * Imported by DIRECT PATH, never through `../components/weekend` (#1964). A
@@ -610,7 +609,7 @@ export default function WeekendRosterPage() {
                         type="button"
                         data-testid="weekend-print-board"
                         onClick={() => window.print()}
-                        className={`${BUTTON_LOOK.mutedTextSmWeekendRoster} ml-auto`}
+                        className={`${KIT_QUIET_LINK_CELL} ml-auto inline-flex items-center gap-2 px-3 py-2`}
                       >
                         <Printer className="h-4 w-4" />
                         <span>Print</span>
