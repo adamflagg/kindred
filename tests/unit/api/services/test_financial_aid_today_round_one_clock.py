@@ -25,7 +25,7 @@ from tests.unit.bunking.financial_aid.fixtures import with_lever
 
 pytestmark = pytest.mark.asyncio
 
-EMMA, LIAM, OLIVIA = "reqemma00000001", "reqliam00000001", "reqolivia000001"
+PILAR, TARIQ, QUIANA = "reqpilar0000001", "reqtariq0000001", "reqquiana000001"
 DEADLINE = "2027-02-05"
 
 
@@ -86,14 +86,14 @@ async def test_a_round_one_request_received_before_the_deadline_waits_from_the_d
     on: str, days: int | None, overdue: bool
 ) -> None:
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2026-11-09"))
+    _seed(store, PILAR, 1000001, _at("2026-11-09"))
     line = await _needs_offer(store, on)
     assert (line.oldest_days, line.overdue, [n.days for n in line.next_up]) == (days, overdue, [days])
 
 
 async def test_a_round_one_request_received_after_the_deadline_waits_from_the_day_it_came_in() -> None:
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2027-02-20"))
+    _seed(store, PILAR, 1000001, _at("2027-02-20"))
     assert (await _needs_offer(store, "2027-03-02")).oldest_days == 10
     line = await _needs_offer(store, "2027-03-03")
     assert (line.oldest_days, line.overdue) == (11, True)
@@ -101,7 +101,7 @@ async def test_a_round_one_request_received_after_the_deadline_waits_from_the_da
 
 async def test_with_no_deadline_set_the_clock_starts_the_day_the_request_came_in() -> None:
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2026-11-09"))
+    _seed(store, PILAR, 1000001, _at("2026-11-09"))
     line = await _needs_offer(store, "2026-11-20", deadline=None)
     assert (line.oldest_days, line.overdue) == (11, True)
 
@@ -109,14 +109,14 @@ async def test_with_no_deadline_set_the_clock_starts_the_day_the_request_came_in
 async def test_the_day_a_request_came_in_is_the_camps_day() -> None:
     """05:00 UTC on Nov 10 is still Nov 9 at camp."""
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, datetime(2026, 11, 10, 5, 0, tzinfo=UTC))
+    _seed(store, PILAR, 1000001, datetime(2026, 11, 10, 5, 0, tzinfo=UTC))
     assert (await _needs_offer(store, "2026-11-19", deadline=None)).oldest_days == 10
 
 
 async def test_a_request_with_no_recorded_day_is_undated_and_last() -> None:
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, None)
-    _seed(store, LIAM, 1000002, _at("2027-02-20"))
+    _seed(store, PILAR, 1000001, None)
+    _seed(store, TARIQ, 1000002, _at("2027-02-20"))
     line = await _needs_offer(store, "2027-03-09")
     assert [(n.household_cm_id, n.days) for n in line.next_up] == [(1000002, 17), (1000001, None)]
 
@@ -125,7 +125,7 @@ async def test_a_season_loaded_from_history_never_dates_round_one(monkeypatch: p
     """Before FIRST_RECEIVED_SEASON every request was recorded on the day its season was loaded, not when it came in."""
     monkeypatch.setattr(financial_aid_today, "FIRST_RECEIVED_SEASON", YEAR + 1)
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2026-11-09"))
+    _seed(store, PILAR, 1000001, _at("2026-11-09"))
     line = await _needs_offer(store, "2027-03-09")
     assert (line.oldest_days, line.overdue) == (None, False)
 
@@ -133,17 +133,17 @@ async def test_a_season_loaded_from_history_never_dates_round_one(monkeypatch: p
 async def test_an_edited_answer_keeps_the_day_the_family_first_asked() -> None:
     """Intake withdraws the old request and creates a new one for an edited answer (received.edit_predecessors)."""
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2026-11-09"), status="withdrawn")
-    _seed(store, "reqemma00000002", 1000001, _at("2027-02-20"))
+    _seed(store, PILAR, 1000001, _at("2026-11-09"), status="withdrawn")
+    _seed(store, "reqpilar0000002", 1000001, _at("2027-02-20"))
     assert (await _needs_offer(store, "2027-03-09")).oldest_days == 32  # from Feb 5, not Feb 20
 
 
 async def test_next_up_before_the_deadline_names_the_first_to_come_in_first() -> None:
     """Every clock starts on the deadline, so the day each request came in decides; household ids run the other way."""
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2026-12-15"))
-    _seed(store, LIAM, 1000002, _at("2026-11-23"))
-    _seed(store, OLIVIA, 1000003, _at("2026-11-09"))
+    _seed(store, PILAR, 1000001, _at("2026-12-15"))
+    _seed(store, TARIQ, 1000002, _at("2026-11-23"))
+    _seed(store, QUIANA, 1000003, _at("2026-11-09"))
     for on in ("2027-01-20", "2027-02-10"):
         line = await _needs_offer(store, on)
         assert [n.household_cm_id for n in line.next_up] == [1000003, 1000002, 1000001]
@@ -151,11 +151,11 @@ async def test_next_up_before_the_deadline_names_the_first_to_come_in_first() ->
 
 async def test_a_round_two_ask_keeps_its_own_day_whatever_the_deadline() -> None:
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2026-11-09"))
+    _seed(store, PILAR, 1000001, _at("2026-11-09"))
     store.events += [
         DecisionEvent(
             id="d1",
-            request_id=EMMA,
+            request_id=PILAR,
             round=1,
             kind="post",
             amount=Decimal(1500),
@@ -164,7 +164,7 @@ async def test_a_round_two_ask_keeps_its_own_day_whatever_the_deadline() -> None
         ),
         DecisionEvent(
             id="d2",
-            request_id=EMMA,
+            request_id=PILAR,
             round=2,
             kind="ask",
             amount=Decimal(3000),
@@ -183,7 +183,7 @@ async def test_the_walk_order_is_every_household_once_in_next_ups_order() -> Non
     for i in range(count):
         _seed(store, f"req{i:012d}", 1000001 + i, _at(f"2026-11-{28 - i:02d}"))
     seed_request(store, "reqsecond000001", household=1000001, person=9990001)
-    _received(store, "reqsecond000001", _at("2026-11-01"))  # Emma's household asked first, for another child
+    _received(store, "reqsecond000001", _at("2026-11-01"))  # Pilar's household asked first, for another child
     line = await _needs_offer(store, "2027-02-20")
     assert line.walk_order == [1000001, *(1000001 + i for i in reversed(range(1, count)))]
     assert [n.household_cm_id for n in line.next_up] == line.walk_order[:NEXT_UP_CAP]
@@ -191,11 +191,11 @@ async def test_the_walk_order_is_every_household_once_in_next_ups_order() -> Non
 
 async def test_every_walkable_line_sends_its_walk_order_and_no_other_line_does() -> None:
     store = FakeDecisionsStore()
-    _seed(store, EMMA, 1000001, _at("2027-02-01"))
-    _seed(store, LIAM, 1000002, _at("2027-02-01"))
-    _seed(store, OLIVIA, 1000003, _at("2027-02-01"))
-    _seed(store, "reqsamuel000001", 1000004, _at("2027-02-01"), income=500.0)  # placeholder income: on hold
-    for request_id, day in ((EMMA, 20), (LIAM, 12)):  # Liam's offer went out first
+    _seed(store, PILAR, 1000001, _at("2027-02-01"))
+    _seed(store, TARIQ, 1000002, _at("2027-02-01"))
+    _seed(store, QUIANA, 1000003, _at("2027-02-01"))
+    _seed(store, "reqjasper000001", 1000004, _at("2027-02-01"), income=500.0)  # placeholder income: on hold
+    for request_id, day in ((PILAR, 20), (TARIQ, 12)):  # Tariq's offer went out first
         on = date(2027, 2, day)
         store.events.append(
             DecisionEvent(
@@ -219,7 +219,7 @@ async def test_every_walkable_line_sends_its_walk_order_and_no_other_line_does()
 
 async def test_pending_approval_walks_the_longest_waiting_award_first() -> None:
     store = FakeDecisionsStore()
-    for request_id, household, day in ((EMMA, 1000001, 20), (LIAM, 1000002, 12)):
+    for request_id, household, day in ((PILAR, 1000001, 20), (TARIQ, 1000002, 12)):
         _seed(store, request_id, household, _at("2027-02-01"))
         store.events.append(
             DecisionEvent(

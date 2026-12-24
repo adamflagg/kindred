@@ -75,22 +75,26 @@ beforeEach(() => {
 })
 
 describe("a walk started from Today steps in Today's order, oldest first (owner 2026-12-23)", () => {
-  // Needs an offer as the grid lists it: Adams, Baker, Chen. Waiting longest first: Chen, Adams, Baker.
+  // Needs an offer as the grid lists it: Achterberg, Birdsong, Castellanos. Waiting longest first: Castellanos, Achterberg, Birdsong.
   const family = (id: number, name: string) =>
     gridRow({
       request_id: `req${String(id)}`,
       household_cm_id: id,
       family_name: `The ${name} Family`,
     })
-  const [ADAMS, BAKER, CHEN] = [1000011, 1000012, 1000013] as const
-  const START = `/aid/households/${String(CHEN)}?from=needs-offer&walk=oldest`
+  const [ACHTERBERG, BIRDSONG, CASTELLANOS] = [1000011, 1000012, 1000013] as const
+  const START = `/aid/households/${String(CASTELLANOS)}?from=needs-offer&walk=oldest`
   const today = (...order: number[]): ApiAidToday => ({
     ...REGISTRAR_TODAY,
     casework: [line('needs_offer', order.length, { walk_order: order })],
   })
   beforeEach(() => {
-    rows = [family(ADAMS, 'Adams'), family(BAKER, 'Baker'), family(CHEN, 'Chen')]
-    todayData = today(CHEN, ADAMS, BAKER)
+    rows = [
+      family(ACHTERBERG, 'Achterberg'),
+      family(BIRDSONG, 'Birdsong'),
+      family(CASTELLANOS, 'Castellanos'),
+    ]
+    todayData = today(CASTELLANOS, ACHTERBERG, BIRDSONG)
   })
 
   it('reaches every family in the queue from the one that has waited longest', async () => {
@@ -99,10 +103,10 @@ describe("a walk started from Today steps in Today's order, oldest first (owner 
     expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
     await userEvent.keyboard(']')
     expect(screen.getByTestId('where')).toHaveTextContent(
-      `/aid/households/${String(ADAMS)}?from=needs-offer&walk=oldest&year=2027`
+      `/aid/households/${String(ACHTERBERG)}?from=needs-offer&walk=oldest&year=2027`
     )
     await userEvent.keyboard(']')
-    expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(BAKER)}?`)
+    expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(BIRDSONG)}?`)
     expect(screen.getByText(/3 of 3 families/)).toBeInTheDocument()
     expect(screen.getByText('end of the list')).toBeInTheDocument()
   })
@@ -111,7 +115,7 @@ describe("a walk started from Today steps in Today's order, oldest first (owner 
     render(tree(START))
     expect(screen.getByRole('link', { name: '← Back to Needs an offer' })).toHaveAttribute(
       'href',
-      `/aid/requests?view=needs-offer&row=req${String(CHEN)}&year=2027`
+      `/aid/requests?view=needs-offer&row=req${String(CASTELLANOS)}&year=2027`
     )
   })
 
@@ -125,12 +129,36 @@ describe("a walk started from Today steps in Today's order, oldest first (owner 
   it('goes on to the next longest waiting after the family is dealt with, whichever read refreshes first', () => {
     const next = () => screen.getByRole('link', { name: /›$/ })
     const { rerender } = render(tree(START))
-    todayData = today(ADAMS, BAKER)
+    todayData = today(ACHTERBERG, BIRDSONG)
     rerender(tree(START))
-    expect(next()).toHaveTextContent('The Adams Family')
-    rows = rows.filter((row) => row.household_cm_id !== CHEN)
+    expect(next()).toHaveTextContent('The Achterberg Family')
+    rows = rows.filter((row) => row.household_cm_id !== CASTELLANOS)
     rerender(tree(START))
-    expect(next()).toHaveTextContent('The Adams Family')
+    expect(next()).toHaveTextContent('The Achterberg Family')
+  })
+
+  it('keeps the place of a family that still waits on a newer request, so the walk skips nobody', async () => {
+    const { rerender } = render(tree(START))
+    // Castellanos's older request is dealt with: Today refreshes with Castellanos last, by the request still open.
+    todayData = today(ACHTERBERG, BIRDSONG, CASTELLANOS)
+    rerender(tree(START))
+    expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(ACHTERBERG)}?`)
+    // Off Castellanos's page the walk follows Today's order as it is now, so Castellanos's other request is still ahead.
+    expect(screen.getByText(/1 of 3 families/)).toBeInTheDocument()
+    await userEvent.keyboard(']')
+    await userEvent.keyboard(']')
+    expect(screen.getByTestId('where')).toHaveTextContent(`/aid/households/${String(CASTELLANOS)}?`)
+    expect(screen.getByText('end of the list')).toBeInTheDocument()
+  })
+
+  it('takes the new order when the family joins the line after the page opened', () => {
+    todayData = today(ACHTERBERG, BIRDSONG)
+    const { rerender } = render(tree(START))
+    todayData = today(ACHTERBERG, CASTELLANOS, BIRDSONG)
+    rerender(tree(START))
+    expect(screen.getByText(/2 of 3 families/)).toBeInTheDocument()
   })
 
   it("walks the grid's order for someone whose Today has no such line", () => {
@@ -140,7 +168,7 @@ describe("a walk started from Today steps in Today's order, oldest first (owner 
   })
 
   it('never reads Today for a walk started from the grid', () => {
-    render(tree(`/aid/households/${String(CHEN)}?from=needs-offer`))
+    render(tree(`/aid/households/${String(CASTELLANOS)}?from=needs-offer`))
     expect(screen.getByText(/3 of 3 families/)).toBeInTheDocument()
     expect(todayAsked.every((enabled) => enabled === false)).toBe(true)
   })

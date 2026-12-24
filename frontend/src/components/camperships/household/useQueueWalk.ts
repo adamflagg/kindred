@@ -91,27 +91,31 @@ export function useQueueWalk(
     () => gridFiltersFrom(new URLSearchParams(search)),
     [search]
   )
+  const slug = walkView === null ? null : (strip.stage?.slug ?? 'all')
+  // This household in this view: what the walk holds or remembers below belongs to it, and another starts afresh.
+  const memoryKey = `${String(householdCmId)}|${slug ?? ''}|${strip.lens}`
+  // Today's order is held while the household is on the page. A household with two requests in the queue moves
+  // back to its newer one once the oldest is dealt with, and following that would step past the families between.
+  const liveOrder = oldestFirst && todayData ? todayOrder(todayData, walkView) : null
+  const [held, setHeld] = useState<{ key: string; order: readonly number[] } | null>(null)
+  const heldOrder = held?.key === memoryKey ? held.order : null
+  if (
+    liveOrder !== null &&
+    (heldOrder === null ||
+      (!heldOrder.includes(householdCmId) && liveOrder.includes(householdCmId)))
+  ) {
+    setHeld({ key: memoryKey, order: liveOrder })
+  }
+  const households = oldestFirst ? (heldOrder ?? liveOrder) : null
   const stops = useMemo(
-    () =>
-      rows && walkView
-        ? walkStops(
-            rows,
-            walkView,
-            today,
-            filters,
-            order,
-            oldestFirst && todayData ? todayOrder(todayData, walkView) : null
-          )
-        : [],
-    [rows, walkView, today, filters, order, oldestFirst, todayData]
+    () => (rows && walkView ? walkStops(rows, walkView, today, filters, order, households) : []),
+    [rows, walkView, today, filters, order, households]
   )
   const position = useMemo(() => walkPosition(stops, householdCmId), [stops, householdCmId])
-  const slug = walkView === null ? null : (strip.stage?.slug ?? 'all')
   // The family's last index and neighbours (by household) while it was in the stops, for this
   // household and view: a refetch that drops it keeps its neighbours (I2), and they follow their
-  // household, not a position another family's leaving would shift. Another household, stage or
-  // lens starts afresh. A neighbour can leave while the family keeps its index, so the guard compares all.
-  const memoryKey = `${String(householdCmId)}|${slug ?? ''}|${strip.lens}`
+  // household, not a position another family's leaving would shift. A neighbour can leave while the
+  // family keeps its index, so the guard compares all.
   const [last, setLast] = useState<{
     key: string
     index: number
