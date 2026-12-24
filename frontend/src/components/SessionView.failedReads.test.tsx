@@ -72,10 +72,9 @@ vi.mock('../hooks/session/useLastUploadSummary', () => ({
 vi.mock('../hooks/useSolverConfig', () => ({
   useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
 }))
-vi.mock('../services/GraphCacheService', () => ({
-  graphCacheService: { getSessionGraph: () => Promise.resolve(null) },
+vi.mock('../services/socialGraph', () => ({
+  socialGraphService: { getSessionSocialGraph: () => Promise.resolve(null) },
 }))
-vi.mock('../services/socialGraph', () => ({ socialGraphService: {} }))
 vi.mock('./SolverProgressModal', () => ({
   default: () => null,
   useSolverProgress: () => ({}),
