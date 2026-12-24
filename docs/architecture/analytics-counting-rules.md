@@ -76,7 +76,8 @@ Overview, in every season it shows (`scope_across_seasons`). A page sends the pi
 and never maps it itself; the answer's `added_in` names what was added.
 
 Reads the session its lineage names, with nothing added in: Waitlist and Retention (a pick is last year's group, the campers
-followed), so the retention rate on Trends > Overview too.
+followed), so the retention rate on Trends > Overview too. The session's all-gender cabins count with it: they are part of
+the session, not added to it (`match_with_cabins`). An embedded session that ran inside its dates stays out.
 
 **A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length
 charts, Forecast's length table, and the lists behind them. With All Summer picked the charts leave Quests and Teens out and say
@@ -129,9 +130,9 @@ Update this table in the PR that changes a page. Two tests hold it:
 `tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
 
 **A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
-replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick. Four figures wait for a ruling, and the
-test names them: Overview's "Enrollment by Session Length" bar (a camper in two sessions of one length counts twice on the bar and is one
-row on the list), Retention's "Returning Campers by Gender", Re-enrolled, and a school with no tidied name.
+replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick, and the teen waitlist numbers on
+Availability. One figure waits for a ruling, and the test names it: Overview's "Enrollment by Session Length" bar (a camper in two
+sessions of one length counts twice on the bar and is one row on the list).
 
 ## Adding or changing a number
 

@@ -97,6 +97,35 @@ describe('all_parts (Today: a picked session that runs in parts)', () => {
   )
 })
 
+describe("returned_only (Retention's Returning Campers by Gender)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMetricsSession.includeTeenPipeline = false
+    mockFetchWithAuth.mockResolvedValue({ ok: true, json: async () => [] })
+  })
+
+  it('asks for the campers who returned, and never shares the whole gender list’s cache entry', async () => {
+    const { useDrilldownAttendees } = await import('./useDrilldownAttendees')
+    const years = { baseYear: 2025, compareYear: 2026 }
+    const gender = { type: 'gender' as const, value: 'Non-binary', label: 'Non-binary' }
+    renderHook(
+      () => {
+        useDrilldownAttendees({ year: 2025, filter: { ...gender, retentionContext: years } })
+        useDrilldownAttendees({
+          year: 2025,
+          filter: { ...gender, retentionContext: { ...years, returnedOnly: true } },
+        })
+      },
+      { wrapper: createWrapper() }
+    )
+    await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalledTimes(2))
+    const asked = mockFetchWithAuth.mock.calls.map(([url]) =>
+      String(url).includes('returned_only=true')
+    )
+    expect(asked).toEqual([false, true])
+  })
+})
+
 describe('useDrilldownAttendees auth', () => {
   beforeEach(() => {
     vi.clearAllMocks()

@@ -1416,7 +1416,12 @@ class TestWaitlistDuration:
 
         history = [
             create_mock_status_history(
-                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+                101,
+                session1,
+                sample_persons[101],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-02-15 20:00:00.000Z",
             ),
         ]
 
@@ -1448,7 +1453,12 @@ class TestWaitlistDuration:
         )
         history = [
             create_mock_status_history(
-                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+                101,
+                session1,
+                sample_persons[101],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-02-16 02:10:00.000Z",
             ),
         ]
         mock_repository.fetch_sessions.return_value = sample_sessions
@@ -1479,7 +1489,12 @@ class TestWaitlistDuration:
 
         history = [
             create_mock_status_history(
-                102, session1, sample_persons[102], old_status="waitlisted", new_status="cancelled"
+                102,
+                session1,
+                sample_persons[102],
+                old_status="waitlisted",
+                new_status="cancelled",
+                detected_at="2026-03-10 20:00:00.000Z",
             ),
         ]
 
@@ -1556,10 +1571,20 @@ class TestWaitlistDuration:
 
         history = [
             create_mock_status_history(
-                101, session1, sample_persons[101], old_status="waitlisted", new_status="enrolled"
+                101,
+                session1,
+                sample_persons[101],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-02-15 20:00:00.000Z",
             ),
             create_mock_status_history(
-                102, session1, sample_persons[102], old_status="waitlisted", new_status="enrolled"
+                102,
+                session1,
+                sample_persons[102],
+                old_status="waitlisted",
+                new_status="enrolled",
+                detected_at="2026-03-18 20:00:00.000Z",
             ),
         ]
 
@@ -1578,6 +1603,183 @@ class TestWaitlistDuration:
         assert result.avg_days_to_acceptance == pytest.approx(104.5, abs=1)
         # median of [89, 120] = 104.5
         assert result.median_days_to_acceptance == pytest.approx(104.5, abs=1)
+
+
+class TestWaitReadsItsOwnSession:
+    """The wait is counted on the session the offer was for, however many other sessions the camper holds."""
+
+    @staticmethod
+    def _wire(repo: Mock, sessions: dict[int, Mock], records: list[Mock], history: list[Mock]) -> None:
+        repo.fetch_sessions = AsyncMock(
+            side_effect=lambda year, types=None: {k: s for k, s in sessions.items() if s.session_type in types}
+        )
+        repo.fetch_attendees = AsyncMock(
+            side_effect=lambda year, status_filter=None: [
+                r
+                for r in records
+                if r.status in (status_filter if isinstance(status_filter, list) else [status_filter])
+            ]
+        )
+        repo.fetch_status_history = AsyncMock(
+            side_effect=lambda year, old_status=None, new_statuses=None: [
+                h for h in history if h.new_status in new_statuses
+            ]
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("other_status", ["enrolled", "cancelled", "waitlisted"])
+    async def test_an_accepted_camper_in_another_session_too(
+        self, waitlist_service, mock_repository, sample_sessions, sample_persons, other_status
+    ):
+        offered = create_mock_attendee_with_dates(
+            101, sample_sessions[1001], enrollment_date="2026-02-15", effective_date="2026-02-05"
+        )
+        other = create_mock_attendee_with_dates(
+            101,
+            sample_sessions[1002],
+            status=other_status,
+            enrollment_date="2026-03-20",
+            effective_date="2025-11-18",
+        )
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", "enrolled", "2026-02-15 20:00:00.000Z"
+        )
+        # Whichever record is read last
+        for records in ([offered, other], [other, offered]):
+            self._wire(mock_repository, sample_sessions, records, [change])
+
+            result = await waitlist_service.calculate_waitlist(year=2026)
+
+            assert (result.avg_days_to_acceptance, result.median_days_to_acceptance) == (10.0, 10)
+
+    @pytest.mark.asyncio
+    async def test_a_declined_camper_enrolled_in_another_session(
+        self, waitlist_service, mock_repository, sample_sessions
+    ):
+        records = [
+            create_mock_attendee_with_dates(
+                101, sample_sessions[1002], enrollment_date="2026-03-20", effective_date="2025-11-18"
+            ),
+            create_mock_attendee_with_dates(
+                101,
+                sample_sessions[1001],
+                status="withdrawn",
+                enrollment_date="2026-02-15",
+                effective_date="2026-02-05",
+            ),
+            create_mock_attendee_with_dates(
+                101,
+                sample_sessions[1003],
+                status="cancelled",
+                enrollment_date="2026-05-01",
+                effective_date="2025-12-01",
+            ),
+        ]
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", "withdrawn", "2026-02-15 20:00:00.000Z"
+        )
+        self._wire(mock_repository, sample_sessions, records, [change])
+
+        result = await waitlist_service.calculate_waitlist(year=2026)
+
+        assert (result.avg_days_to_decline, result.median_days_to_decline) == (10.0, 10)
+
+    @pytest.mark.asyncio
+    async def test_a_declined_teen_has_a_wait(self, waitlist_service, mock_repository, sample_sessions):
+        teens = create_mock_session(4000, "Teen Leaders", 2026, "tli")
+        sessions = {**sample_sessions, 4000: teens}
+        record = create_mock_attendee_with_dates(
+            101, teens, status="cancelled", enrollment_date="2026-02-15", effective_date="2026-02-05"
+        )
+        change = create_mock_status_history(101, teens, None, "waitlisted", "cancelled", "2026-02-15 20:00:00.000Z")
+        self._wire(mock_repository, sessions, [record], [change])
+
+        result = await waitlist_service.calculate_waitlist(year=2026, session_types=["scit", "tli"])
+
+        assert result.total_declined == 1
+        assert result.avg_days_to_decline == 10.0
+
+    @pytest.mark.asyncio
+    async def test_an_accepted_camper_who_later_cancelled_waited_until_the_offer(
+        self, waitlist_service, mock_repository, sample_sessions
+    ):
+        """Cancelling moved the record's own date, so the wait ends on the day the change was seen."""
+        record = create_mock_attendee_with_dates(
+            101,
+            sample_sessions[1001],
+            status="cancelled",
+            enrollment_date="2026-05-01 19:00:00.000Z",
+            effective_date="2026-02-05",
+        )
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", "enrolled", detected_at="2026-02-16 02:00:00.000Z"
+        )
+        self._wire(mock_repository, sample_sessions, [record], [change])
+
+        result = await waitlist_service.calculate_waitlist(year=2026)
+
+        assert result.avg_days_to_acceptance == 10.0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("answer", "wait"), [("enrolled", "acceptance"), ("cancelled", "decline")])
+    async def test_a_camper_who_left_and_came_back_waited_until_the_first_answer(
+        self, waitlist_service, mock_repository, sample_sessions, answer, wait
+    ):
+        """The record reads as it did on the answer, but its own date is the day it came back to that status."""
+        record = create_mock_attendee_with_dates(
+            101,
+            sample_sessions[1001],
+            status=answer,
+            enrollment_date="2026-05-01 19:00:00.000Z",
+            effective_date="2026-02-05",
+        )
+        change = create_mock_status_history(
+            101, sample_sessions[1001], None, "waitlisted", answer, detected_at="2026-02-16 02:00:00.000Z"
+        )
+        self._wire(mock_repository, sample_sessions, [record], [change])
+
+        result = await waitlist_service.calculate_waitlist(year=2026)
+
+        assert getattr(result, f"avg_days_to_{wait}") == 10.0
+
+    @pytest.mark.asyncio
+    async def test_a_camper_accepted_twice_counts_once_by_the_first_offer(
+        self, waitlist_service, mock_repository, sample_sessions
+    ):
+        first, second = sample_sessions[1001], sample_sessions[1002]
+        records = [
+            create_mock_attendee_with_dates(101, first, enrollment_date="2026-02-15", effective_date="2026-02-05"),
+            create_mock_attendee_with_dates(101, second, enrollment_date="2026-04-06", effective_date="2026-02-05"),
+        ]
+        changes = [
+            create_mock_status_history(101, second, None, "waitlisted", "enrolled", "2026-04-06 20:00:00.000Z"),
+            create_mock_status_history(101, first, None, "waitlisted", "enrolled", "2026-02-15 20:00:00.000Z"),
+        ]
+        self._wire(mock_repository, sample_sessions, records, changes)
+
+        result = await waitlist_service.calculate_waitlist(year=2026)
+
+        assert (result.total_accepted, result.avg_days_to_acceptance) == (1, 10.0)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("waitlisted_for", "types"), [(1001, None), (4001, ["scit", "tli"])])
+    async def test_a_teen_program_someone_is_enrolled_in_goes_by_its_name(
+        self, waitlist_service, mock_repository, sample_sessions, waitlisted_for, types
+    ):
+        sessions = {
+            **sample_sessions,
+            4000: create_mock_session(4000, "Teen Leaders", 2026, "tli"),
+            4001: create_mock_session(4001, "Counselors in Training", 2026, "scit"),
+        }
+        records = [
+            create_mock_attendee_with_dates(101, sessions[waitlisted_for], status="waitlisted"),
+            create_mock_attendee_with_dates(101, sessions[4000]),
+        ]
+        self._wire(mock_repository, sessions, records, [])
+
+        result = await waitlist_service.calculate_waitlist(year=2026, session_types=types)
+
+        assert [(e.session_cm_id, e.session_name) for e in result.by_session[0].enrolled_in] == [(4000, "Teen Leaders")]
 
 
 class TestFamilyCampIsNotEnrolledAtCamp:

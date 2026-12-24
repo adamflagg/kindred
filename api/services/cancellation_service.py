@@ -214,9 +214,17 @@ class CancellationService:
             all_to_cancelled = await self.repository.fetch_status_history(
                 year, old_status=None, new_statuses=CANCELLED_STATUSES
             )
-            re_enrolled_history = await self.repository.fetch_status_history(
-                year, old_status="cancelled", new_statuses=["enrolled"]
+            back_to_enrolled = await self.repository.fetch_status_history(
+                year, old_status=None, new_statuses=["enrolled"]
             )
+            # History holds every program's changes. A status before cancelling is one on a session counted here;
+            # Re-enrolled is anyone back at a summer or teen session, however they left.
+            all_to_cancelled = self._filter_to_sessions(all_to_cancelled, valid_session_ids)
+            re_enrolled_history = [
+                r
+                for r in self._filter_to_sessions(back_to_enrolled, enrollment_session_ids)
+                if getattr(r, "old_status", None) in CANCELLED_STATUSES
+            ]
             if cutoff is not None:
                 all_to_cancelled = [r for r in all_to_cancelled if self._detected_by(r, cutoff)]
                 re_enrolled_history = [r for r in re_enrolled_history if self._detected_by(r, cutoff)]
@@ -248,7 +256,7 @@ class CancellationService:
             if session_cmid:
                 prior_status_by_session[category][row_of.get(session_cmid, session_cmid)].add(pid)
 
-        # --- Re-enrolled (cancelled -> enrolled) ---
+        # --- Re-enrolled (cancelled, withdrawn or dismissed -> enrolled) ---
         re_enrolled_persons: set[int] = set()
         for record in re_enrolled_history:
             pid = int(getattr(record, "person_id", 0))

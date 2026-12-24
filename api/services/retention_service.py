@@ -29,12 +29,11 @@ from api.utils.session_metrics import (
     BUNK_SESSION_TYPES,
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
-    SessionPick,
     compute_first_summer_years,
     fetch_summer_windows,
     get_person_from_expand,
     get_session_from_expand,
-    match_lineage_in_year,
+    match_with_cabins,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
 )
@@ -189,14 +188,10 @@ class RetentionService:
 
         # A picked session is the compare year's (the picker lists it; a prior-season read maps the pick onto
         # its own compare year first). Its session lineage finds it in last year: a renamed session under its
-        # old id, and every part of a program that runs in parts (TLI is one program, 2026-10-14 ruling).
-        base_session_ids, _ = self._resolve_session_cm_ids(
-            await load_session_pick(self.repo, compare_year, session_cm_id),
-            base_year,
-            compare_year,
-            sessions_base_all,
-            sessions_compare_all,
-        )
+        # old id, and every part of a program that runs in parts (TLI is one program, 2026-10-14 ruling). Its
+        # all-gender cabins are part of it; an embedded session that ran inside it is not (analytics-counting-rules.md).
+        pick = await load_session_pick(self.repo, compare_year, session_cm_id)
+        base_session_ids = None if pick is None else match_with_cabins(sessions_base_all, pick, base_year)
         picked_ids_base = filtered_ids_base if base_session_ids is None else filtered_ids_base & base_session_ids
 
         # Get unique person IDs for base year, filtered by cohort (+ specific session)
@@ -454,35 +449,6 @@ class RetentionService:
                 attendee_sessions[person_id].append(attendee_session_cm_id)
 
         return person_ids, attendee_sessions
-
-    @staticmethod
-    def _resolve_session_cm_ids(
-        pick: SessionPick | None,
-        base_year: int,
-        compare_year: int,
-        sessions_base: dict[int, Any],
-        sessions_compare: dict[int, Any],
-    ) -> tuple[set[int] | None, set[int] | None]:
-        """The picked session's cm_ids in each year, by its session lineage; (None, None) when nothing is picked.
-
-        A rename is found under its new id (a lineage row ties the two); a program in parts gives every part. A
-        year without the session gives an empty set, so that side counts nobody, never the whole year.
-
-        Args:
-            pick: The picked session (its compare-year id), or None.
-            base_year, compare_year: The two seasons.
-            sessions_base: All base year sessions keyed by cm_id.
-            sessions_compare: All compare year sessions keyed by cm_id.
-
-        Returns:
-            Tuple of (base year cm_ids, compare year cm_ids).
-        """
-        if pick is None:
-            return None, None
-        return (
-            match_lineage_in_year(sessions_base, pick, base_year),
-            match_lineage_in_year(sessions_compare, pick, compare_year),
-        )
 
     def _build_retention_breakdown[T, M](
         self,
