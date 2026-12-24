@@ -9,6 +9,17 @@ import {
   TRACE_TOP_UP,
   traceStep,
 } from '../fixtures/aidFixtures'
+import {
+  MATCH_ASK,
+  MATCH_CEILING,
+  MATCH_CENTS,
+  MATCH_COVERS,
+  MATCH_LESS_THAN_MINIMUM,
+  MATCH_MINIMUM,
+  MATCH_MIN_UNTOUCHED,
+  MATCH_OUTSIDE,
+  MATCH_PLAIN,
+} from '../fixtures/matchTraces'
 import type { AidTraceStep } from '../receipt/receiptModel'
 import { chipLimit, chipText, receiptChips } from './receiptChips'
 
@@ -126,6 +137,62 @@ describe('receiptChips (household-v4 §2 (B): one line of chips, the Total pinne
   })
 })
 
+// The match is part of Round 1 (owner, 12-08): it sits inside R1's chip, never a chip of its own.
+describe("the camp's match in the R1 chip", () => {
+  it('sits beside the regular part, with the limit in its short words', () => {
+    expect(texts(MATCH_PLAIN)[1]).toBe('R1 50%, less match → $300 + match $500')
+    expect(texts(MATCH_ASK)[1]).toBe('R1 50%, cap at requested → $1,000 + match $500')
+    expect(texts(MATCH_CEILING)[1]).toBe('R1 above income ceiling → $0 + match $500')
+    expect(texts(MATCH_PLAIN)).toHaveLength(2)
+  })
+
+  it('comes before what was posted, which is the regular part alone', () => {
+    const posted = [
+      ...MATCH_PLAIN.slice(0, -1),
+      traceStep('r1_locked', 'Round 1 as posted', '280', { worked_out: '300' }, 'locked'),
+      traceStep('total', 'Total award', '780', { r1: '280', r1_match: '500' }),
+    ]
+    expect(texts(posted)[1]).toBe('R1 50%, less match → $300 + match $500 · posted $280')
+  })
+
+  it.each([
+    ['plain', MATCH_PLAIN],
+    ['ask', MATCH_ASK],
+    ['minimum', MATCH_MINIMUM],
+    ['minimum untouched', MATCH_MIN_UNTOUCHED],
+    ['less than the minimum', MATCH_LESS_THAN_MINIMUM],
+    ['outside the offset', MATCH_OUTSIDE],
+    ['covers the cost', MATCH_COVERS],
+    ['cents', MATCH_CENTS],
+    ['income ceiling', MATCH_CEILING],
+    [
+      'with Round 2, Round 3 and the extras',
+      [
+        ...MATCH_PLAIN.slice(0, -1),
+        traceStep('r2', 'Round 2 award', '100', { appeal: '100' }, 'appeal'),
+        traceStep('r3', 'Round 3 award', '50', { requested: '50' }, 'request'),
+        traceStep('total', 'Total award', '1000', {
+          r1: '300',
+          r1_match: '500',
+          r2: '100',
+          r3: '50',
+          top_up: '30',
+          discretionary: '20',
+        }),
+      ],
+    ],
+  ] as [string, readonly AidTraceStep[]][])('adds up to the Total: %s', (_, trace) => {
+    const line = receiptChips(trace)
+    const money = (text: string) => Number(text.replace(/[$,]/g, ''))
+    const sum = line.chips
+      .slice(1)
+      .map(chipText)
+      .flatMap((words) => words.match(/\$[\d,.]+/g) ?? [])
+      .reduce((total, figure) => total + money(figure), 0)
+    expect(sum).toBe(money(line.total ?? ''))
+  })
+})
+
 // Owner pass 3 (V1, 10-05): every limit the chip line can show, in its short words. None names the
 // chip's own round; the hover keeps the full sentence.
 describe("chipLimit: the chip line's short limit words", () => {
@@ -136,6 +203,7 @@ describe("chipLimit: the chip line's short limit words", () => {
     ['r1', 'grants_cover', 'grants cover the cost'],
     ['r1', 'income_ceiling', 'above income ceiling'],
     ['r1', 'no_table', 'no award table'],
+    ['r1', 'match', 'less match'],
     ['r1', 'cost_unknown', 'cost unknown'],
     ['r1', 'ask_missing', 'no ask entered'],
     ['r2', 'appeal', 'cap at requested'],
