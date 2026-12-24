@@ -6,8 +6,16 @@
  * TDD: Tests written before implementation.
  */
 import { describe, it, expect } from 'vitest'
-import { buildCamperRows, buildMovedRows } from './csvExportHelpers'
+import { buildCamperRows as buildRows, buildMovedRows } from './csvExportHelpers'
 import type { Camper, Session, Bunk } from '../types/app-types'
+import { getDisplayAgeForYear } from './displayAge'
+
+/** The rows with each fixture's own `age` as the age shown, for every test that is not about ages. */
+const buildCamperRows = (
+  campers: Camper[],
+  sessions: Session[],
+  options: { filterGender?: 'M' | 'F' | 'NB' } = {}
+) => buildRows(campers, sessions, { ageOf: (c) => c.age, ...options })
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -114,6 +122,24 @@ describe('buildCamperRows', () => {
     const row = rows[0]
     expect(row).toBeDefined()
     expect(row![4]).toBe('') // session
+  })
+
+  // An all-gender camper's session is not in a main session's own list.
+  it("falls back to the camper's own session record when the list lacks it", () => {
+    const camper = makeCamper({
+      session_cm_id: 1000005,
+      expand: { session: makeSession({ cm_id: 1000005, name: 'All-Gender Session 2' }) },
+    })
+    const rows = buildCamperRows([camper], [makeSession()])
+    expect(rows[0]![4]).toBe('All-Gender Session 2')
+  })
+
+  it("writes the age the caller's page shows, not the stored snapshot", () => {
+    const camper = makeCamper({ age: 13.02, birthdate: '2013-10-01' })
+    const rows = buildRows([camper], [makeSession()], {
+      ageOf: (c) => getDisplayAgeForYear(c, 2025, '2025-06-20'),
+    })
+    expect(rows[0]![5]).toBe('11.08')
   })
 
   it('includes age as string in row', () => {

@@ -163,10 +163,11 @@ describe('chart capture: bars', () => {
     expectFixture('chart', 'bunk-utilization-bar', normalisedHtml(container))
   })
 
+  let nextCmId = 1000001
   function paceRow(name: string, now: number, prior: number, more: Partial<PaceRow> = {}): PaceRow {
     const change = now - prior
     return {
-      cmId: name.length,
+      cmId: nextCmId++,
       name,
       now,
       prior,

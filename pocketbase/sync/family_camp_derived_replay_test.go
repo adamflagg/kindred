@@ -125,7 +125,8 @@ func buildFamilyCampReplayTestAppSchema(t *testing.T, app core.App) {
 	medical.Fields.Add(&core.NumberField{Name: "year"})
 	text(medical, "household", "cpap_info", "physician_info", "special_needs_info",
 		"allergy_info", "dietary_info", "additional_info", "bathroom_explain",
-		"accommodation_explain", enrollmentStatusColumn)
+		"accommodation_explain", enrollmentStatusColumn,
+		"cpap_gate", "allergy_gate", "dietary_gate", "special_needs_gate", "physician_gate")
 	save(medical)
 }
 

@@ -29,6 +29,7 @@ import { partyHeadcount } from './householdIdentity'
 import { NEED_GLYPHS, resolveNeedGlyphs } from './needGlyphs'
 import {
   attentionSections,
+  cabinFitAlerts,
   countUnmeasuredSpaces,
   partyAttention,
   partySpots,
@@ -610,6 +611,38 @@ describe('partyAttention — the sections agree with the need icons', () => {
     const cabin = everything({ [field]: grade })
     const red = resolveNeedGlyphs(asking, cabin).some((glyph) => glyph.isUnmet)
     expect(partyAttention(asking, cabin).level).toBe(red ? 'unmet' : 'settled')
+  })
+})
+
+describe('cabinFitAlerts — what a side panel says about the cabin', () => {
+  it('says what the cabin is missing, and what a party cannot attend without', () => {
+    const cabin = unit({ power_coverage: 'none' })
+    expect(cabinFitAlerts(party({ flags: { needs_power: true } }), cabin)).toEqual([
+      expect.objectContaining({
+        severity: 'orange',
+        label: "Cabin doesn't fit the request: no power",
+        requestRelated: false,
+      }),
+    ])
+    expect(
+      cabinFitAlerts(party({ flags: { accommodation_is_mandatory: true } }), cabin).map(
+        (alert) => alert.label
+      )
+    ).toEqual(['Needs Accommodation: cannot attend without it'])
+  })
+
+  it('is silent for a cabin that fits, a fit nobody can check, and no cabin at all', () => {
+    // `unverified` is still graded (kindred#1982) and still not said here: owner ruling, 2026-08-27.
+    const generic = party({ flags: { needs_accommodation: true } })
+    expect(partyAttention(generic, unit()).level).toBe('unverified')
+    expect(cabinFitAlerts(generic, unit())).toEqual([])
+    expect(cabinFitAlerts(party(), unit())).toEqual([])
+    expect(
+      cabinFitAlerts(
+        party({ unit_name: '', unit_code: '', flags: { needs_power: true } }),
+        undefined
+      )
+    ).toEqual([])
   })
 })
 

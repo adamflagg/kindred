@@ -256,9 +256,9 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     surface,
     notes: [
       { key: 'zip_who_counts', n: 1, text: 'Every camper: households.' },
-      { key: 'apps', n: 1, text: 'Apps: every received request.' },
-      { key: 'awarded', n: 2, text: 'Awarded: Posted.' },
-      { key: 'decided_not_offered', n: 6, text: 'Not yet offered: decided but not posted.' },
+      { key: 'apps', n: 2, text: 'Apps: every received request.' },
+      { key: 'awarded', n: 3, text: 'Awarded: Posted.' },
+      { key: 'decided_not_offered', n: 4, text: 'Not yet offered: decided but not posted.' },
     ],
   })
 

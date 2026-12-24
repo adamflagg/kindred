@@ -49,8 +49,9 @@ type LodgingAssignmentsSync struct {
 	Stats            Stats
 	SyncSuccessful   bool
 
-	// DryRunPlan and DryRunClosures are what a DryRun would have written: every
-	// placement it attributed, and every queue row it would close. Filled only
+	// DryRunPlan, DryRunClosures and DryRunRemovals are what a DryRun would have
+	// written: every placement it attributed, every queue row it would close, and
+	// every placement it would remove because its cabin was cleared. Filled only
 	// on a dry run, and reset by every Sync. They exist so a change to
 	// attribution can be previewed against a copy of production before it
 	// ships (kindred#2784's merge gate), which a Stats count cannot do.
@@ -61,6 +62,7 @@ type LodgingAssignmentsSync struct {
 	// plan the person grain compares against.
 	DryRunPlan     []PlannedPlacement
 	DryRunClosures []QueueClosure
+	DryRunRemovals []PlannedRemoval
 
 	resolver *AliasResolver
 	issues   *IssueRecorder
@@ -93,6 +95,9 @@ type LodgingAssignmentsSync struct {
 	// conflict check (lodging_cabin_conflict.go) reads it to find an Adult Reg
 	// adult's family.
 	householdOfPerson map[int]int
+	// householdCMIDs maps the season's households, PB id -> CampMinder id. Set by
+	// syncHouseholdGrain for its cleared-cabin sweep.
+	householdCMIDs map[string]int
 
 	// plannedHouseholdUnits is what a dry run's household grain would have
 	// placed, so the person grain can compare against this run's plan rather
@@ -166,6 +171,7 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	s.SyncSuccessful = false
 	s.DryRunPlan = nil
 	s.DryRunClosures = nil
+	s.DryRunRemovals = nil
 	s.plannedHouseholdUnits = nil
 	s.personGrainRan = false
 	s.householdIndexesLoaded = false
@@ -261,7 +267,8 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 			s.DryRunClosures = append(s.DryRunClosures, cleared...)
 		}
 		slog.Info("Dry run - computed but not writing", "year", year,
-			"planned_placements", len(s.DryRunPlan), "queue_rows_to_close", len(s.DryRunClosures))
+			"planned_placements", len(s.DryRunPlan), "queue_rows_to_close", len(s.DryRunClosures),
+			"cleared_placements_to_remove", len(s.DryRunRemovals))
 		if s.closedSeasonRun {
 			logClosedSeasonUpdatesLeft("lodging_assignments", year, s.Stats.WouldUpdate)
 		}
@@ -273,7 +280,8 @@ func (s *LodgingAssignmentsSync) Sync(ctx context.Context) error {
 	// session they name -- e.g. a household that cancelled after being placed.
 	// CampMinder never clears the source custom-field value on cancellation, so
 	// the ingest above never revisits an existing row once its Candidates go
-	// empty; this is the only pass that does.
+	// empty; this is the only pass that does. (A party still enrolled whose cabin
+	// was cleared is sweepClearedPlacements', run by each grain above.)
 	//
 	// GATED to the seasons this deployment syncs -- the primary and the one
 	// before it (SyncedSeasons; the prior season's attendees are synced nightly
@@ -398,6 +406,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	if err != nil {
 		return err
 	}
+	s.householdCMIDs = householdCMIDs
 
 	defIDs := defIDsForTarget(fieldTargets, targetCabinAssignmentHousehold)
 	if len(defIDs) == 0 {
@@ -405,21 +414,28 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	}
 	params := dbx.Params{}
 	values, err := findAllRecords(s.App, "household_custom_values",
-		fmt.Sprintf("year = %d && value != '' && %s", year, fieldDefClause(defIDs, params)), params)
+		fmt.Sprintf("year = %d && %s", year, fieldDefClause(defIDs, params)), params)
 	if err != nil {
 		return err
 	}
 
+	read := newCabinValueRead(cmIDFamilyCampCabin, householdCMIDs)
 	for _, v := range values {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
+		hhCMID := householdCMIDs[v.GetString("household")]
+		if v.GetString("value") == "" {
+			// An answered blank is a cleared cabin, not a value to ingest.
+			read.blank[hhCMID] = true
+			continue
+		}
 		counts[cmIDFamilyCampCabin]++
 
-		hhCMID := householdCMIDs[v.GetString("household")]
 		if hhCMID == 0 {
+			read.unknownOwner = true
 			// No CampMinder id to key a placement on. The value was still
 			// observed, and counts[] above has already counted it, so dropping
 			// it here would hide it from the field_zero_values warning too.
@@ -431,6 +447,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 			})
 			continue
 		}
+		read.held[hhCMID] = true
 
 		s.ingestValue(&ingestContext{
 			Year:                 year,
@@ -443,7 +460,9 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 			ConfirmedSessionCMID: s.confirmed.forParty(hhCMID, 0),
 		})
 	}
-	return nil
+	// Before the person grain, which compares an Adult Reg adult's cabin with their
+	// family's placement and must not find one that was just cleared.
+	return s.sweepClearedPlacements(year, read, now)
 }
 
 // syncPersonGrain ingests "Reportable Family Camp Cabin" -- partition
@@ -476,21 +495,28 @@ func (s *LodgingAssignmentsSync) syncPersonGrain(
 	}
 	params := dbx.Params{}
 	values, err := findAllRecords(s.App, "person_custom_values",
-		fmt.Sprintf("year = %d && value != '' && %s", year, fieldDefClause(defIDs, params)), params)
+		fmt.Sprintf("year = %d && %s", year, fieldDefClause(defIDs, params)), params)
 	if err != nil {
 		return err
 	}
 
+	read := newCabinValueRead(cmIDReportableFamilyCampCabin, personCMIDs)
 	for _, v := range values {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
+		personCMID := personCMIDs[v.GetString("person")]
+		if v.GetString("value") == "" {
+			// An answered blank is a cleared cabin, not a value to ingest.
+			read.blank[personCMID] = true
+			continue
+		}
 		counts[cmIDReportableFamilyCampCabin]++
 
-		personCMID := personCMIDs[v.GetString("person")]
 		if personCMID == 0 {
+			read.unknownOwner = true
 			// See the household-grain twin above: counted, unkeyable, and so
 			// invisible to every other signal unless it is queued here.
 			s.issues.Record(Issue{
@@ -501,6 +527,7 @@ func (s *LodgingAssignmentsSync) syncPersonGrain(
 			})
 			continue
 		}
+		read.held[personCMID] = true
 
 		s.ingestValue(&ingestContext{
 			Year:                 year,
@@ -514,7 +541,7 @@ func (s *LodgingAssignmentsSync) syncPersonGrain(
 		})
 	}
 	s.personGrainRan = true
-	return nil
+	return s.sweepClearedPlacements(year, read, now)
 }
 
 // defIDsForTarget returns the custom_field_defs PB ids mapped to one target
@@ -669,8 +696,9 @@ func (s *LodgingAssignmentsSync) historyWeekends(in *ingestContext) ([]weekendVa
 	}
 
 	key := valueHistoryKey{FieldCMID: fieldCMID, HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID}
-	weekends := attributeFromHistory(in.Candidates, s.valueHistory[key],
-		valueWrite{At: in.LastUpdated, Value: in.Raw}, in.Now, s.location())
+	current := valueWrite{At: in.LastUpdated, Value: in.Raw}
+	weekends := attributeFromHistory(in.Candidates, withoutContradictedClears(s.valueHistory[key], current),
+		current, in.Now, s.location())
 	for i := range weekends {
 		if weekends[i].placed() {
 			return weekends, true
@@ -1467,37 +1495,7 @@ func (s *LodgingAssignmentsSync) deleteLodgingOrphans(year int, now time.Time) e
 		mirrorPresence(&s.householdIndexes), mirrorPresence(&s.personIndexes), candidates)
 
 	for _, c := range orphans {
-		rec := byID[c.RecordID]
-		// Snapshot before Delete for the same reason upsertAssignment snapshots
-		// before its Sets: nothing guarantees a field read after the mutating
-		// call still reflects the pre-delete row.
-		oldLabel := s.labelOf(rec)
-		// The history row keeps BOTH keys, exactly as writeHistory's own
-		// comment explains: `session` so a live row joins, `session_cm_id` so a
-		// row that outlives its session can still name the weekend. Read off
-		// the record rather than the candidate, which since kindred#2042
-		// carries only the CampMinder id.
-		sessionID := rec.GetString("session")
-		sessionCMID := rec.GetInt("session_cm_id")
-
-		if delErr := s.App.Delete(rec); delErr != nil {
-			s.Stats.Errors++
-			slog.Error("lodging_assignments_sync: deleting cancelled-party mirror row",
-				"id", rec.Id, "household_cm_id", c.HouseholdCMID, "person_cm_id", c.PersonCMID, "error", delErr)
-			continue
-		}
-		s.Stats.Deleted++
-
-		if histErr := s.writeHistory(&historyInput{
-			HouseholdCMID: c.HouseholdCMID, PersonCMID: c.PersonCMID,
-			SessionID: sessionID, SessionCMID: sessionCMID, Year: year,
-			OldUnit: oldLabel, NewUnit: "",
-			SourceField: sourceFieldOrphanSweep, Now: now,
-		}); histErr != nil {
-			s.Stats.Errors++
-			slog.Error("lodging_assignments_sync: recording orphan-sweep history",
-				"id", c.RecordID, "error", histErr)
-		}
+		s.removePlacement(byID[c.RecordID], sourceFieldOrphanSweep, now)
 	}
 	return nil
 }

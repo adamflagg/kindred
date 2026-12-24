@@ -19,14 +19,10 @@ class TestOrchestratorPhase1FailureStats:
 
         mock_pb = MagicMock()
         with patch.object(RequestOrchestrator, "_initialize_components"):
-            import warnings
-
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", DeprecationWarning)
-                orchestrator = RequestOrchestrator(
-                    pb=mock_pb,
-                    year=2025,
-                )
+            orchestrator = RequestOrchestrator(
+                pb=mock_pb,
+                year=2025,
+            )
         return orchestrator
 
     def test_phase1_failed_initialized_in_stats(self):

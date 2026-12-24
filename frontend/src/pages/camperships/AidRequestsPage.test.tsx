@@ -380,12 +380,20 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it("shows the family's word, not the rules' men's / women's programs: one Adult Weekends option", async () => {
     const adult = {
       ...GRID_ROWS[0]!,
+      request_id: 'reqemmawomen001',
       program_key: 'womens_weekend',
       program_family: 'adult_weekend',
       program_family_label: 'Adult Weekends',
     }
     grid = {
-      data: { ...LIVE, rows: [...GRID_ROWS, adult, { ...adult, program_key: 'mens_weekend' }] },
+      data: {
+        ...LIVE,
+        rows: [
+          ...GRID_ROWS,
+          adult,
+          { ...adult, request_id: 'reqemmamens0001', program_key: 'mens_weekend' },
+        ],
+      },
       isLoading: false,
       error: null,
     }

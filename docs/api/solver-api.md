@@ -187,11 +187,6 @@ Check a solver request for impossible requests and capacity problems before runn
 
 ---
 
-#### POST /api/solver/run-multi-session
-Run the solver for each child session of a parent session. Body: `parent_session_cm_id`, `year`, `scenario` (required, as above), `apply_results`, `time_limit_per_session`, `solve_by_sex` (default true), `respect_locks`.
-
----
-
 #### POST /api/solver/run-sweep
 Kick off a sequential benchmark sweep across several time budgets (HTTP 202). Body: exactly one of `session_cm_id` (with `year`) or `scenario_id`; `time_budgets` (default `[30, 60, 180, 300]`, each at most 3600 seconds); optional `label`. Returns `{sweep_id, run_ids}`; poll each run with `GET /api/solver/run/{run_id}`.
 
@@ -200,18 +195,8 @@ Cancel an in-flight sweep (204; an unknown id is a no-op).
 
 ---
 
-#### POST /api/sessions/{session_cm_id}/clear-assignments
-Delete the draft assignments of a session and its related sessions in one scenario. Body: `session_cm_id`, `year`, `scenario` (required, 422 without it).
-
----
-
 #### GET /api/solver/logs and GET /api/solver/logs/{session_id}
 List the persisted solver run logs under `logs/solver/`, or fetch the logs of one session (optional `run_id` query parameter). Logs older than 30 days are pruned as new ones are written.
-
----
-
-#### POST /api/solver/run/{run_id}/analyze
-Returns 501: "Analysis functionality is being reimplemented".
 
 ---
 
@@ -363,13 +348,6 @@ Move several campers in one save: everyone moves or nobody does. The board's cab
 
 ---
 
-#### POST /api/scenarios/{scenario_id}/solve
-Run the solver on a scenario. No request body. Reads the scenario's draft assignments (not production) and produces optimized assignments for it.
-
-**Response:** `{"run_id": ..., "status": "started", "message": ...}`; poll `GET /api/solver/run/{run_id}`.
-
----
-
 #### POST /api/scenarios/{scenario_id}/clear
 Clear all assignments from a scenario.
 
@@ -389,9 +367,6 @@ Clear all assignments from a scenario.
 
 #### GET /api/scenarios/score
 Evaluate the solver objective score of a scenario or of production. Query: `session_id`, `year` (both required), `scenario_id` (omit for production). Returns the same score the optimizer would compute, so scenarios can be compared.
-
-#### POST /api/scenarios/{scenario_id}/analyze
-Returns 501: "Analysis functionality is being reimplemented".
 
 ---
 
@@ -515,7 +490,6 @@ The API uses standard HTTP status codes:
 - **404 Not Found**: Resource not found
 - **409 Conflict**: A solver run for this session is already in progress
 - **422 Unprocessable Entity**: Validation error, or a missing scenario
-- **501 Not Implemented**: The `analyze` endpoints
 - **500 Internal Server Error**: Server error
 - **503 Service Unavailable**: PocketBase could not be reached to check the session token. The token is still good, so retry; only a 401 means sign in again
 
@@ -615,8 +589,14 @@ PUT /api/scenarios/{id}/assignments
   "locked": true
 }
 
-# 3. Run solver with adjustments
-POST /api/scenarios/{id}/solve
+# 3. Run the solver on the scenario, then apply the result to it
+POST /api/solver/run
+{
+  "session_cm_id": 1000001,
+  "year": 2025,
+  "scenario": "{id}"
+}
+POST /api/solver/apply/{run_id}
 
 # 4. Review and compare results
 GET /api/scenarios/score?session_id=1000001&year=2025&scenario_id={id}

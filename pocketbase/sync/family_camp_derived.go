@@ -536,6 +536,14 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	}
 	slog.Info("Loaded household enrollment statuses", "count", len(enrollmentByHousehold))
 
+	// Step 4c: A Women's or Men's Weekend guest's own answers are not their
+	// family's (family_camp_adult_weekend_answers.go).
+	adultWeekendGuests, err := s.loadAdultWeekendGuests(year)
+	if err != nil {
+		return fmt.Errorf("loading adult weekend guests: %w", err)
+	}
+	personValues = dropAdultWeekendAnswers(personValues, adultWeekendGuests, enrollmentByHousehold)
+
 	// Step 5: Process adults data
 	adults := s.processAdults(householdValues, personValues)
 	slog.Info("Processed adults", "count", len(adults))

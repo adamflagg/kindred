@@ -761,7 +761,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               openedFromSessionCmId={sessionCmId}
               notesSlot={
                 notesSubject && selected ? (
-                  <SubjectNotesSection subject={notesSubject} label={selected.name} look="camper" />
+                  <SubjectNotesSection subject={notesSubject} label={selected.name} />
                 ) : undefined
               }
             />
