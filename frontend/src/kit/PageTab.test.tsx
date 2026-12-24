@@ -37,9 +37,9 @@ const LOOKS: readonly LookRow[] = [
   },
   {
     look: 'fold',
-    base: 'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border border-transparent px-2.5 py-[5px] text-[13.5px] font-semibold text-foreground cursor-pointer',
-    on: 'bg-forest-100 dark:bg-forest-900/40',
-    off: 'hover:bg-muted/50',
+    base: 'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-semibold text-foreground cursor-pointer',
+    on: 'bg-forest-100 border-forest-700/25 dark:bg-forest-900/40 dark:border-forest-300/30',
+    off: 'border-transparent hover:bg-muted/50',
   },
   {
     look: 'jump',

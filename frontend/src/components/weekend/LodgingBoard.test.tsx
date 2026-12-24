@@ -230,6 +230,11 @@ describe('LodgingBoard — layout', () => {
     expect(screen.getByRole('heading', { name: /North Ridge/ })).toBeInTheDocument()
   })
 
+  it("says an area heading's small size on the heading itself, so it takes the plain type (#2954)", () => {
+    render(<LodgingBoard parties={[]} units={[unit()]} year={2026} />, { wrapper })
+    expect(screen.getByRole('heading', { name: /Cedar Grove/ })).toHaveClass('text-[11px]')
+  })
+
   it('shows the building count alongside rooms and families in the area header — #2009', () => {
     // Two halves of one house are DIFFERENT buildings under the
     // immediate-parent grain ruled on #2008, so three rooms read as two

@@ -841,7 +841,7 @@ export function LodgingBoard({
                 const isCollapsed = collapsed.has(token)
                 return (
                   <section key={area.key}>
-                    <h3 className="mb-2">
+                    <h3 className="mb-2 text-[11px]">
                       <button
                         type="button"
                         onClick={() => {

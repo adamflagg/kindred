@@ -57,7 +57,7 @@ const SUB =
 const ON_BAND =
   'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors'
 const FOLD =
-  'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border border-transparent px-2.5 py-[5px] text-[13.5px] font-semibold text-foreground cursor-pointer'
+  'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-semibold text-foreground cursor-pointer'
 const JUMP =
   'inline-flex h-5 items-center gap-1 rounded-md px-2 text-xs leading-4 whitespace-nowrap no-underline'
 const TINT_STRIP =
@@ -77,8 +77,8 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
     off: `${ON_BAND} text-forest-200 hover:bg-white/10`,
   },
   fold: {
-    on: `${FOLD} bg-forest-100 dark:bg-forest-900/40`,
-    off: `${FOLD} hover:bg-muted/50`,
+    on: `${FOLD} bg-forest-100 border-forest-700/25 dark:bg-forest-900/40 dark:border-forest-300/30`,
+    off: `${FOLD} border-transparent hover:bg-muted/50`,
   },
   jump: {
     on: `${JUMP} bg-primary text-primary-foreground font-semibold`,
