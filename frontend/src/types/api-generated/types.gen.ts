@@ -13156,6 +13156,375 @@ export type PartyChild = {
 }
 
 /**
+ * PastAcrossOut
+ *
+ * A season whose aid was posted with no program while the family was in several: shown once, for all of them.
+ */
+export type PastAcrossOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * So Far
+   */
+  so_far: boolean
+  /**
+   * Programs
+   *
+   * Empty: the family was in none, so no program can be told
+   */
+  programs: Array<'summer' | 'bmitzvah' | 'family_camp' | 'adult_weekend' | 'family_school'>
+  /**
+   * Aid Without Program
+   */
+  aid_without_program: number
+  totals: PastFiguresOut
+}
+
+/**
+ * PastCamperOut
+ */
+export type PastCamperOut = {
+  /**
+   * Price
+   *
+   * The sessions' price; None when any of them has none (see price_missing), or when there is no session to price: an aid request that names none
+   */
+  price: number | null
+  /**
+   * Asked
+   *
+   * The aid form's own figure; None when no form asked. Never a later ask
+   */
+  asked: number | null
+  /**
+   * Rounds
+   *
+   * Round 1, 2 and 3 as posted (None: not posted). The whole list is None before 2026: not recorded
+   */
+  rounds: Array<number | null> | null
+  /**
+   * Camp
+   *
+   * The camp's aid. None: nothing posted yet (this season), or a camper's part was not recorded
+   */
+  camp: number | null
+  /**
+   * Outside
+   *
+   * Outside grants. None: a camper's part was not recorded
+   */
+  outside: number | null
+  /**
+   * Family Share
+   *
+   * The price less camp aid and grants, never below 0. It is not what the family has paid
+   */
+  family_share: number | null
+  /**
+   * Over Price
+   *
+   * Aid beyond the price, when camp aid and grants pass it
+   */
+  over_price?: number
+  shares: PastSharesOut | null
+  /**
+   * Person Cm Id
+   *
+   * 0 is the household itself: a Family Camp line
+   */
+  person_cm_id: number
+  /**
+   * First Name
+   */
+  first_name: string
+  /**
+   * Last Name
+   */
+  last_name: string
+  /**
+   * Sessions
+   */
+  sessions: Array<PastSessionOut>
+  /**
+   * Split Recorded
+   *
+   * False: the season's aid is known only for the family, not for each camper (camp and outside None)
+   */
+  split_recorded: boolean
+}
+
+/**
+ * PastCampersChangedOut
+ *
+ * Who is different from the last season the family was in this program.
+ */
+export type PastCampersChangedOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Added
+   */
+  added: Array<string>
+  /**
+   * Gone
+   */
+  gone: Array<string>
+}
+
+/**
+ * PastFiguresOut
+ *
+ * One line's money: a season's, or one camper's in it.
+ */
+export type PastFiguresOut = {
+  /**
+   * Price
+   *
+   * The sessions' price; None when any of them has none (see price_missing), or when there is no session to price: an aid request that names none
+   */
+  price: number | null
+  /**
+   * Asked
+   *
+   * The aid form's own figure; None when no form asked. Never a later ask
+   */
+  asked: number | null
+  /**
+   * Rounds
+   *
+   * Round 1, 2 and 3 as posted (None: not posted). The whole list is None before 2026: not recorded
+   */
+  rounds: Array<number | null> | null
+  /**
+   * Camp
+   *
+   * The camp's aid. None: nothing posted yet (this season), or a camper's part was not recorded
+   */
+  camp: number | null
+  /**
+   * Outside
+   *
+   * Outside grants. None: a camper's part was not recorded
+   */
+  outside: number | null
+  /**
+   * Family Share
+   *
+   * The price less camp aid and grants, never below 0. It is not what the family has paid
+   */
+  family_share: number | null
+  /**
+   * Over Price
+   *
+   * Aid beyond the price, when camp aid and grants pass it
+   */
+  over_price?: number
+  shares: PastSharesOut | null
+}
+
+/**
+ * PastProgramOut
+ */
+export type PastProgramOut = {
+  /**
+   * Program
+   */
+  program: 'summer' | 'bmitzvah' | 'family_camp' | 'adult_weekend' | 'family_school'
+  /**
+   * Seasons
+   *
+   * Newest first, with no year left out
+   */
+  seasons: Array<PastSeasonOut>
+}
+
+/**
+ * PastSeasonOut
+ */
+export type PastSeasonOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * So Far
+   *
+   * The season is still open: its figures can move
+   */
+  so_far: boolean
+  /**
+   * Kind
+   *
+   * away: nobody in the family was in this program that season. A season with nobody there that still holds aid is `here`, with no campers
+   */
+  kind: 'here' | 'away'
+  /**
+   * Asked Not Here
+   *
+   * What aid forms asked for anyone who was not there. It is in no `asked`
+   */
+  asked_not_here?: number | null
+  /**
+   * None for a season away
+   */
+  totals: PastFiguresOut | null
+  /**
+   * Aid Under Across
+   *
+   * Its aid is on the `across` line of the same season, so totals carry none
+   */
+  aid_under_across?: boolean
+  /**
+   * Campers
+   */
+  campers: Array<PastCamperOut>
+  campers_before?: PastCampersChangedOut | null
+  /**
+   * Aid Without Program
+   *
+   * The part CampMinder holds with no program, counted here as the family's only one
+   */
+  aid_without_program?: number
+  /**
+   * Camp Not Split
+   *
+   * Camp aid in the total that is on no camper's line
+   */
+  camp_not_split?: number
+  /**
+   * Outside Not Split
+   *
+   * Outside grants in the total that are on no camper's line
+   */
+  outside_not_split?: number
+}
+
+/**
+ * PastSeasonsResponse
+ */
+export type PastSeasonsResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Household Cm Id
+   */
+  household_cm_id: number
+  /**
+   * First Season
+   *
+   * The earliest season this reads. It is no claim about the family's first
+   */
+  first_season: number
+  /**
+   * Programs
+   *
+   * Only programs with an ask or aid in one of the seasons
+   */
+  programs: Array<PastProgramOut>
+  /**
+   * Across
+   */
+  across: Array<PastAcrossOut>
+  /**
+   * Undecided
+   */
+  undecided: Array<PastUndecidedOut>
+}
+
+/**
+ * PastSessionOut
+ */
+export type PastSessionOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Nights
+   *
+   * None for a program that meets all year
+   */
+  nights: number | null
+  /**
+   * Price
+   */
+  price: number | null
+  /**
+   * Price Missing
+   *
+   * Why there is no price: CampMinder's billing has no fee for it that season
+   */
+  price_missing?: 'no_fee_billed' | null
+  /**
+   * People
+   *
+   * Family Camp: how many people the price is for
+   */
+  people?: number | null
+  /**
+   * Nights Before
+   *
+   * Its length the last season the family was there, when it was the same session and its length has changed since
+   */
+  nights_before?: number | null
+  /**
+   * Nights Before Year
+   */
+  nights_before_year?: number | null
+}
+
+/**
+ * PastSharesOut
+ *
+ * Who paid the session price, in whole percents that always add to 100. Aid above the price fills the price in
+ * order (the camp's first, then grants), and the family's part is 0.
+ */
+export type PastSharesOut = {
+  /**
+   * Camp
+   */
+  camp: number
+  /**
+   * Outside
+   */
+  outside: number
+  /**
+   * Family
+   */
+  family: number
+}
+
+/**
+ * PastUndecidedOut
+ *
+ * Money posted under a description nobody has said who pays, so it is in no figure.
+ */
+export type PastUndecidedOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Amount
+   */
+  amount: number
+}
+
+/**
  * PayerIn
  *
  * Who pays a CampMinder line (who-pays spec §5): a live fund's key, "not_aid" (never counted) or "" (undecided).
@@ -31837,6 +32206,45 @@ export type GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResp
 
 export type GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResponse =
   GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResponses[keyof GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResponses]
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetData =
+  {
+    body?: never
+    path: {
+      /**
+       * Year
+       */
+      year: number
+      /**
+       * Household Cm Id
+       */
+      household_cm_id: number
+    }
+    query?: never
+    url: '/api/financial-aid/household-page/{year}/{household_cm_id}/past-seasons'
+  }
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError
+  }
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetError =
+  GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetErrors[keyof GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetErrors]
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: PastSeasonsResponse
+  }
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponse =
+  GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponses[keyof GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponses]
 
 export type PreviewRequestEditApiFinancialAidRequestsRequestIdPreviewPostData = {
   body: PreviewIn
