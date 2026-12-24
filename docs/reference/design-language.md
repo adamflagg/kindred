@@ -55,7 +55,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 | 6 | No sentence row that comes and goes | `FilterChip`, toolbar status, column `help` |
 | 7 | Grids: card-white cells, a rule on every column, headers on one line | `TD`, `TH`, `KIT_RULE`, `KIT_RULE_GROUP` |
 | 8 | One green band for every section row and total row. A fact true of every row in view is one band row first in the body | `KIT_BAND`, `KIT_BAND_WARN`, `TFOOT_CELL`, `ROW_TOTAL`, `DataTable bandRow` |
-| 9 | Chips are one line, 11.5px/600, in sentence case. A request's origin is one mark: "added", "from registration", or amber "from registration · review". A form's source is one mark: "adult aid form" or "CM form" | `StatusPill`, `PILL`, `OriginMark`, `FormSourceMark` |
+| 9 | Chips are one line, 11.5px/600, in sentence case. A request's origin is one mark: "added", "from registration", or amber "from registration · review". A form's source is one mark: "adult aid form" or "CM form" | `StatusPill`, `Chip`, `PILL`, `OriginMark`, `FormSourceMark` |
 | 10 | Footnote marks are 0.72em. At most 6 notes, each with its term in bold | `DefRef`, `DefinitionNotes`, `NOTES_CAP`, `notesCap.guard.test.ts` |
 | 11 | Every truncated text carries a native `title` | `Cut`, `DataColumn.title` |
 | 12 | A single-choice view filter is the segmented well. Only the Requests pipeline uses the stage strip | `Segmented`; `REQUEST_STRIP` (`kit/kitStyles.ts`) |
@@ -184,7 +184,11 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **Household chips** (`HOUSEHOLD_CHIP`) are sky, purple and plain forest (`KIT_OK_BG` / `KIT_OK_INK`) for the first three households, and neutral after. Each household card's stripe matches its chip.
 
 - **A registration's status is `RegStatusMark` (rule 27, `kit/RegStatusMark.tsx`; Form intake B3, owner 2026-12-08).** One 15px square before the session's tiny name: a white ✓ on forest for enrolled, an amber "WL" for waitlisted, a stone round ✕ for cancelled, withdrawn, dismissed or no longer registered. It is a fact, not a chip: no words beside it say the status again. Form intake's Sessions draws one line per session (mark, tiny name, then green "request" or amber "no request"), and shows a waitlisted or cancelled session only when a request is still open on it.
-- Captured, provisional (C1): `Chip`, `ChipButton`, `ChipTip` (a `Tooltip` trigger) and `ChipLink` (`kit/Chip.tsx`, each drawn by a `shape` and a `tone` from `CHIP_SHAPES` and `CHIP_TONES` in `kit/chipLooks.ts`, every key spelling the class strings its call sites wrote) and `FreshnessChip` (`kit/FreshnessChip.tsx`, the secondary bar's "synced 2h ago" line). They are listed in `kit/registry/chips.tsx` for C2 to merge; new code uses `StatusPill`. `StatusPill` takes a placement-only `className`.
+- **There is one pill and one tiny square (C2, owner 2026-12-23), app-wide.** `Chip` (`kit/Chip.tsx`) draws both, by a `shape` and a `tone` (`kit/chipLooks.ts`); `StatusPill` is the same pill. `ChipButton`, `ChipLink` and `ChipTip` (a `Tooltip` trigger) are the same shapes when a chip is pressed, linked or explained on hover.
+  - `pill` is the default. `mark` is the tiny square, 10/15 700 with 4px sides: a small word inside a dense row or beside a heading ("Now", a permission, a form field's name). `count` is the round number.
+  - Camper lists keep larger words with tight padding: `list` for a session or cabin (14/20 500) and `soft` for gender identity (12/16 500). `role` is a role's name on the Users page (13/18 500).
+  - The tones are `PILL`'s (red, amber, ok, sky, purple, stone, line) plus orange, teal, indigo and pink for sets that need more colours, `solid` and `inverse`, and the few that sit on a coloured or dark ground. One shade per colour: no lighter or outlined copy of a tone.
+  - Still provisional (`kit/registry/chips.tsx`): the three dots, the Audit Log's before/after value (it wraps, so a one-line pill would cut it), and `FreshnessChip` (`kit/FreshnessChip.tsx`, the secondary bar's "synced 2h ago" line).
 
 ## 7. Footnotes
 

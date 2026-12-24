@@ -449,7 +449,7 @@ export const entries: KitEntry[] = [
     'need-cabin',
     WEEKEND_LIST,
     ['lander.figure-badges'],
-    'w-[110px] chip column, no flex-shrink-0, no gap',
+    'w-[130px] chip column, no flex-shrink-0, no gap',
     '10 need a cabin'
   ),
   {

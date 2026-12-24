@@ -53,11 +53,10 @@ const GLYPH_UNMET = `${WARN_TONE} border-red-700 dark:border-red-300`
  * `rounded-full`: a circle around a 12px glyph reads as a bullet, and the
  * shape difference is what says "this is a need, not a preference".
  *
- * ⚠️ 20px IS THE WORD CHIPS' OWN HEIGHT, and matching it is the point. This
- * was `p-0.5`, which is 18px — two pixels shorter than every chip it shares a
- * line with, which reads as a misalignment rather than as a smaller mark. The
- * review artifact reaches 20 with 3px of padding; `h-5 w-5` reaches it on
- * Tailwind's own scale, with `justify-center` doing what the padding did.
+ * ⚠️ 20px IS THE SHARE MARK'S OWN HEIGHT, and matching it is the point. This
+ * was `p-0.5`, which is 18px — two pixels shorter than the round marks it
+ * shares a line with, which reads as a misalignment rather than as a smaller
+ * mark. The word pill beside them is 18px and centres on the same line.
  *
  * It also closes a 2px overlap: `ui/Tooltip`'s invisible 24px hit target
  * overhung an 18px glyph by 3px a side against a 4px gap, so adjacent glyphs'
