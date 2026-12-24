@@ -29,7 +29,11 @@ import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
-import { buildLengthComparisonData, lengthTotalNotes } from '../../../utils/lengthComparisonData'
+import {
+  buildLengthComparisonData,
+  camperSessionsLine,
+  lengthTotalNotes,
+} from '../../../utils/lengthComparisonData'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { SessionDetailsTable } from '../../../components/metrics/SessionDetailsTable'
@@ -342,6 +346,8 @@ export default function RegistrationOverview() {
           samePairs?.pairs
         )
       : null
+  // Total Enrolled and the session table count every program in All Summer, so only At Camp's lengths compare with them
+  const atCamp = viewMode === 'sessions'
   // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
   // scope with a single length) only repeats the cards, so the table waits for two.
   const lengthTable = (() => {
@@ -358,8 +364,6 @@ export default function RegistrationOverview() {
     if (merged.length < 2) return null
     // All Summer reads At Camp too: its lengths hold camp sessions only, as Forecast's table does
     const label = 'At Camp'
-    // Total Enrolled and the session table count every program in All Summer, so only At Camp compares with them
-    const atCamp = viewMode === 'sessions'
     return {
       ...rows,
       label,
@@ -432,6 +436,17 @@ export default function RegistrationOverview() {
   const lengthScopeLine = activeSessionTypes.some((t) => !hasLength(t)) && (
     <p className={CHART_LINE}>At Camp sessions only: Quests and Teens have no length here.</p>
   )
+  // Under the length bar, which counts a camper once per session on purpose (owner, 2026-12-23), as the table does
+  const lengthBarFooter = (bars: ReadonlyArray<{ total: number }>, campers: number) => {
+    const line =
+      atCamp && camperSessionsLine([{ places: bars.reduce((n, b) => n + b.total, 0), campers }])
+    return (
+      <>
+        {lengthScopeLine}
+        {line && <p className={CHART_LINE}>{line}</p>}
+      </>
+    )
+  }
   const pageNotes = [
     ...OVERVIEW_NOTES,
     ...(genderNoteN !== undefined
@@ -759,7 +774,7 @@ export default function RegistrationOverview() {
                       title="Enrollment by Session Length"
                       showTotalLabel
                       rotateLabels={result.chartData.length > 3}
-                      footer={lengthScopeLine}
+                      footer={lengthBarFooter(result.chartData, data.total_enrolled)}
                       height={300}
                       onBarClick={(item) =>
                         setFilter({
@@ -872,7 +887,7 @@ export default function RegistrationOverview() {
                     title={`${currentYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
-                    footer={lengthScopeLine}
+                    footer={lengthBarFooter(result.chartData, data.total_enrolled)}
                     height={300}
                     onBarClick={(item) =>
                       setFilter({
@@ -898,7 +913,7 @@ export default function RegistrationOverview() {
                     title={`${compareYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
-                    footer={lengthScopeLine}
+                    footer={lengthBarFooter(result.chartData, compData.total_enrolled)}
                     height={300}
                   />
                 )
