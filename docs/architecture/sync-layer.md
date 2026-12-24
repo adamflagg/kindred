@@ -453,7 +453,8 @@ audit**: `aid_postings` and `financial_transactions` date the Camperships ledger
   (`runJobToEnd`). The run keeps its running flag, and the staff queue waits, until that job ends, so
   two jobs never share CampMinder's rate limit because of a cancel. The nightly can be cancelled too:
   its later jobs and the N−1 pass do not start. Each run clears only its own entry
-  (`SetActiveSyncCancel`), because the nightly can start beside a staff run; one press cancels both.
+  (`SetActiveSyncCancel`) and running flag (`endDailyRunLocked`), because the nightly can start beside a
+  staff run; one press cancels both.
   Manage > Sync shows the button when a full run is on and the payload's `_cancelable` is true. A
   cancelled nightly drops its list of changed tables, so the Sheets tabs of tables only the nightly
   writes wait for the next change to them, or for a press on the Sheets export card.
