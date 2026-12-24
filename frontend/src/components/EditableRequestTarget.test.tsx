@@ -8,10 +8,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '../test/testUtils'
 import EditableRequestTarget from './EditableRequestTarget'
 
-const camperPersons = vi.hoisted(() => ({ list: [] as unknown[] }))
+const camperPersons = vi.hoisted(() => ({ list: [] as unknown[], read: {} as object }))
+const refetch = vi.fn()
 
 vi.mock('../hooks/useSessionCamperPersons', () => ({
-  useSessionCamperPersons: () => ({ data: camperPersons.list }),
+  useSessionCamperPersons: () => ({ data: camperPersons.list, refetch, ...camperPersons.read }),
 }))
 
 // Mock the pocketbase module
@@ -57,6 +58,29 @@ describe('EditableRequestTarget', () => {
       fireEvent.click(button)
 
       expect(screen.getByText('Looking for:')).toBeInTheDocument()
+    })
+  })
+
+  describe('camper list not here', () => {
+    const openWith = (read: object) => {
+      camperPersons.read = { data: undefined, ...read }
+      render(<EditableRequestTarget {...defaultProps} />)
+      fireEvent.click(screen.getByRole('button'))
+      camperPersons.read = {}
+    }
+
+    it('says the campers could not be loaded, not that there are none, and offers Try again', () => {
+      openWith({ isLoadingError: true })
+      expect(screen.getByText("Couldn't load campers.")).toBeInTheDocument()
+      expect(screen.queryByText('No campers found')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(refetch).toHaveBeenCalledOnce()
+    })
+
+    it('says they are loading, not that there are none', () => {
+      openWith({ isLoading: true })
+      expect(screen.getByText('Loading campers...')).toBeInTheDocument()
+      expect(screen.queryByText('No campers found')).not.toBeInTheDocument()
     })
   })
 

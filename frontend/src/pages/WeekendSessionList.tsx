@@ -352,9 +352,10 @@ export default function WeekendSessionList() {
 
       <QueryGuard
         isLoading={summaryQuery.isLoading}
-        error={summaryQuery.error}
+        error={summaryQuery.data ? null : summaryQuery.error}
         data={summaryQuery.data}
         label="weekend sessions"
+        onRetry={() => void summaryQuery.refetch()}
       >
         {() =>
           sessions.length === 0 ? (

@@ -28,6 +28,8 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
     data: savedScenarios = [],
     isLoading,
     error: queryError,
+    isLoadingError,
+    refetch,
   } = useSavedScenarios(currentSessionId, currentYear)
   const createScenarioMutation = useCreateScenario()
   const updateScenarioMutation = useUpdateScenario()
@@ -240,6 +242,8 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
     isLoading,
     isMutating,
     error,
+    loadError: isLoadingError ? queryError : null,
+    reloadScenarios: () => void refetch(),
     loadScenarios,
     createScenario,
     selectScenario,

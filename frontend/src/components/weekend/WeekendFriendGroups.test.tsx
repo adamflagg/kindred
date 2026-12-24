@@ -30,6 +30,7 @@ let groupsResult: {
   isLoading: boolean
   isPending: boolean
   error: unknown
+  refetch?: () => void
 }
 
 /** True while a friend-group write is in flight — see the stale-write tests. */
@@ -101,6 +102,30 @@ function renderTab(props: Partial<Parameters<typeof WeekendFriendGroups>[0]> = {
 function householdToggle(name: RegExp) {
   return within(screen.getByTestId('friend-group-households')).getByRole('button', { name })
 }
+
+describe('when the groups cannot be read', () => {
+  const failure = { isLoading: false, isPending: false, error: new Error('read timed out') }
+  const FAILED = 'Failed to load friend group data: read timed out'
+
+  it('says so, not "None yet", and offers Try again', async () => {
+    const refetch = vi.fn()
+    groupsResult = { ...failure, data: undefined, refetch }
+    renderTab()
+
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(/None yet/)).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the groups on screen when only a later refresh fails', () => {
+    groupsResult = { ...failure, data: { groups: [] } }
+    renderTab()
+
+    expect(screen.getByText(/None yet/)).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
+})
 
 describe('authoring a group', () => {
   it('says nothing is selected until a household is picked', () => {

@@ -680,9 +680,10 @@ export function WeekendFriendGroups({
         // in-flight and the not-yet-asked cases, which is what the user is
         // actually looking at.
         isLoading={groupsQuery.isPending}
-        error={groupsQuery.error}
+        error={groupsQuery.data ? null : groupsQuery.error}
         data={groupsQuery.data}
         label="friend group"
+        onRetry={() => void groupsQuery.refetch()}
         // Reached only if the server ever answers with no body. Named rather
         // than left as the generic "No data available", which reads as a fault.
         emptyMessage="No friend groups for this weekend."

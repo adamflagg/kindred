@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { QueryClientProvider, QueryClient } from '@tanstack/react-query'
@@ -74,10 +74,11 @@ vi.mock('../hooks/usePermissionDescriptions', () => ({
   useSaveDescription: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
+const usersRead = vi.fn<() => Promise<{ items: unknown[] }>>()
 vi.mock('../lib/pocketbase', () => ({
   pb: {
     collection: (name: string) => ({
-      getList: vi.fn().mockResolvedValue({ items: name === 'users' ? mockUsers : [] }),
+      getList: () => (name === 'users' ? usersRead() : Promise.resolve({ items: [] })),
       getFullList: vi.fn().mockResolvedValue([]),
     }),
     files: { getURL: vi.fn() },
@@ -88,13 +89,14 @@ const Users = (await import('./Users')).default
 
 function renderUsers(url = '/users') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <Users />
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return qc
 }
 
 describe('Users page shell', () => {
@@ -102,6 +104,7 @@ describe('Users page shell', () => {
     mockHasPermission.mockReset()
     mockHasPermission.mockReturnValue(false)
     mockIsAdmin = false
+    usersRead.mockReset().mockResolvedValue({ items: mockUsers })
   })
 
   it('shows the band with three tabs and their counts', async () => {
@@ -110,6 +113,30 @@ describe('Users page shell', () => {
     expect(await screen.findByRole('button', { name: /Users\s*3/ })).toBeInTheDocument() // stand-in excluded
     expect(screen.getByRole('button', { name: /^Roles\s*\d/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Permissions\s*11/ })).toBeInTheDocument()
+  })
+
+  it('says a failed read failed, with no counts of 0, and shows the people once Try again works', async () => {
+    usersRead.mockRejectedValueOnce(new Error('read timed out'))
+    renderUsers()
+
+    expect(
+      await screen.findByText('Failed to load access data: read timed out')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Users' })).toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Emma Johnson')).toBeInTheDocument()
+  })
+
+  it('keeps the page on screen when only a later refresh fails', async () => {
+    const client = renderUsers()
+    await screen.findByText('Emma Johnson')
+    usersRead.mockRejectedValue(new Error('read timed out'))
+    await act(() => client.invalidateQueries())
+
+    expect(usersRead).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
+    expect(screen.queryByText(/^Failed to load/)).not.toBeInTheDocument()
   })
 
   it('opens the tab named in the URL', async () => {

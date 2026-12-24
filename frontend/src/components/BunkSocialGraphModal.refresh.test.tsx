@@ -1,6 +1,6 @@
 /** A cabin's graph window asks the server again once the board's data has changed, however recently it was opened. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
@@ -67,6 +67,19 @@ it.each([
   await waitFor(() => {
     expect(graphReads()).toBe(2)
   })
+})
+
+it('says the graph could not be loaded, not that there is none, and draws it once Try again works', async () => {
+  api.fetchWithAuth.mockImplementationOnce(() =>
+    Promise.resolve(new Response('{}', { status: 500 }))
+  )
+  openGraph()
+
+  expect(await screen.findByText(/^Failed to load bunk graph data/)).toBeInTheDocument()
+  expect(screen.queryByText('No social network data available')).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('No Campers Found')).toBeInTheDocument()
 })
 
 it('keeps the graph it has when nothing changed', async () => {

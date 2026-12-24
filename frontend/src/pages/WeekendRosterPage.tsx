@@ -414,8 +414,13 @@ export default function WeekendRosterPage() {
     setOpenedViews(new Set(openedViews).add(view))
   }
 
-  // Housing first, as summer leads with Bunks.
-  const TABS: Array<{ id: View; label: string; icon: typeof Users; count: number }> = [
+  const readCount = (
+    query: { data?: unknown; error: Error | null },
+    rows: readonly unknown[] | undefined
+  ) => (query.error && !query.data ? undefined : (rows?.length ?? 0))
+
+  // Housing first, as summer leads with Bunks. A count whose read failed shows no number, never 0.
+  const TABS: Array<{ id: View; label: string; icon: typeof Users; count?: number | undefined }> = [
     // Counts the SLOT CARDS the board draws, not the raw unit count: a
     // container carries the beds its halves already report, so it never gets
     // a card and never counts.
@@ -429,7 +434,7 @@ export default function WeekendRosterPage() {
       id: 'groups',
       label: 'Groups',
       icon: Heart,
-      count: friendGroupsQuery.data?.groups?.length ?? 0,
+      count: readCount(friendGroupsQuery, friendGroupsQuery.data?.groups),
     },
     { id: 'map', label: 'Map', icon: MapIcon, count: mapUnitCount },
     // Summer's Requests tab wears the same icon and counts what needs staff;
@@ -440,7 +445,7 @@ export default function WeekendRosterPage() {
             id: 'requests' as const,
             label: 'Requests',
             icon: Link2,
-            count: requestsQuery.data?.unmatched?.length ?? 0,
+            count: readCount(requestsQuery, requestsQuery.data?.unmatched),
           },
         ]
       : []),
@@ -557,9 +562,10 @@ export default function WeekendRosterPage() {
       ) : (
         <QueryGuard
           isLoading={rosterQuery.isLoading}
-          error={rosterQuery.error}
+          error={rosterQuery.data ? null : rosterQuery.error}
           data={rosterQuery.data}
           label="weekend roster"
+          onRetry={() => void rosterQuery.refetch()}
         >
           {(roster) => (
             <>
@@ -594,7 +600,7 @@ export default function WeekendRosterPage() {
                           })
                         }}
                       >
-                        {tab.label} ({tab.count})
+                        {tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
                       </PageTab>
                     ))}
                     {view === 'housing' && (

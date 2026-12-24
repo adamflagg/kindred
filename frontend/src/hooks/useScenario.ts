@@ -37,6 +37,9 @@ export interface ScenarioContextType {
   isLoading: boolean
   isMutating: boolean
   error: string | null
+  /** Set when the list itself could not be read and none is held; `error` above also carries failed changes. */
+  loadError?: Error | null
+  reloadScenarios?: () => void
 
   // Actions
   loadScenarios: (sessionId: number) => Promise<void>

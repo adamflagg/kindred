@@ -11,6 +11,7 @@ import NewScenarioModal from './NewScenarioModal'
 import { Modal } from '../kit/Modal'
 import { toast } from '../kit/toast'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { LoadError } from '../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 interface Scenario {
@@ -66,6 +67,8 @@ export default function ScenarioManagementModal({
     deleteScenario,
     clearScenario,
     isLoading,
+    loadError,
+    reloadScenarios,
   } = useScenario()
   // Gated on `isOpen` (kindred#2538). Unlike the tier-2b dialogs that split
   // into a shell and a keyed body, this component's state cannot move below
@@ -238,6 +241,13 @@ export default function ScenarioManagementModal({
           <div className="flex-1 space-y-3 overflow-y-auto p-6 pt-4">
             {isLoading ? (
               <LoadingBlock>Loading scenarios...</LoadingBlock>
+            ) : loadError ? (
+              <LoadError
+                label="scenario"
+                error={loadError}
+                onRetry={reloadScenarios}
+                frame={false}
+              />
             ) : scenarios.length === 0 ? (
               <EmptyPanel
                 frame={false}
