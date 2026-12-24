@@ -3,7 +3,7 @@
  *
  * Each field displays as a row: field type header + source toggle + (original text | parsed intents)
  * Features a debug/prod toggle to switch between viewing debug and production results.
- * Sierra Lodge aesthetic with warm, nature-inspired styling.
+ * Each field is a white kit card under a green band.
  */
 
 import { useState, useEffect, useMemo } from 'react'
@@ -29,7 +29,7 @@ import type {
 } from './types'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
-import { KIT_BTN } from '../../kit/tokens'
+import { KIT_BAND, KIT_BTN, KIT_CARD_HEADING } from '../../kit/tokens'
 
 interface ParseAnalysisDetailProps {
   camperName: string | null
@@ -93,22 +93,6 @@ function FieldRow({
 }) {
   const fieldLabel = formatSourceField(field.source_field)
 
-  // Field type color classes
-  const fieldColorClass = (() => {
-    switch (field.source_field) {
-      case 'bunk_request_form':
-        return 'bg-forest-100 text-forest-700 dark:bg-forest-900/40 dark:text-forest-400 border-forest-200 dark:border-forest-800'
-      case 'staff_not_bunk_with':
-        return 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400 border-rose-200 dark:border-rose-800'
-      case 'bunking_notes':
-        return 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 border-amber-200 dark:border-amber-800'
-      case 'internal_notes':
-        return 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400 border-violet-200 dark:border-violet-800'
-      default:
-        return 'bg-bark-100 text-bark-600 dark:bg-bark-800 dark:text-bark-400 border-bark-200 dark:border-bark-700'
-    }
-  })()
-
   // Get current result based on view mode
   const currentResult: ParseResultData | null = useMemo(() => {
     if (!dualResult) return null
@@ -139,11 +123,13 @@ function FieldRow({
   const originalText = dualResult?.original_text ?? field.original_text
 
   return (
-    <Card className={`border-l-4 ${fieldColorClass} overflow-hidden`}>
+    <Card surface="kit" className="overflow-hidden">
       {/* Field header */}
-      <div className="bg-parchment-50/50 dark:bg-bark-900/30 border-bark-100 dark:border-bark-700 flex items-center justify-between gap-3 border-b p-3">
+      <div
+        className={`${KIT_BAND} border-border flex items-center justify-between gap-3 border-b px-3 py-1.5`}
+      >
         <div className="flex items-center gap-2">
-          <span className="text-foreground text-sm font-semibold">{fieldLabel}</span>
+          <span className={KIT_CARD_HEADING}>{fieldLabel}</span>
           {renderValidityBadge()}
         </div>
         <SourceToggle
@@ -167,14 +153,14 @@ function FieldRow({
       )}
 
       {/* Content: Original text | Parsed intents */}
-      <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 p-3 lg:grid-cols-2">
         {/* Original Text */}
         <div className="space-y-2">
           <h5 className="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold">
             <FileText className="h-3.5 w-3.5" />
             Original text
           </h5>
-          <div className="text-foreground dark:bg-bark-800/50 rounded-lg bg-white/50 p-3 font-mono text-sm leading-relaxed whitespace-pre-wrap">
+          <div className="text-foreground bg-muted rounded-lg p-3 font-mono text-sm leading-relaxed whitespace-pre-wrap">
             {originalText || <em className="text-muted-foreground">No text</em>}
           </div>
         </div>
@@ -250,11 +236,11 @@ export function ParseAnalysisDetail({
 
   if (!camperName || fields.length === 0) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-2">
         {/* Placeholder header to match left panel alignment */}
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="font-display text-foreground text-xl font-bold">Details</h3>
+        <div className="flex h-[26px] items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <h3 className={KIT_CARD_HEADING}>Details</h3>
             <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
               Select a camper
             </Chip>
@@ -272,11 +258,11 @@ export function ParseAnalysisDetail({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {/* Header with camper name and reparse button */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h3 className="font-display text-foreground text-xl font-bold">
+      <div className="flex h-[26px] items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <h3 className={KIT_CARD_HEADING}>
             {camperCmId ? (
               <a
                 href={`/camper/${camperCmId}`}
@@ -315,7 +301,7 @@ export function ParseAnalysisDetail({
       </div>
 
       {/* Field rows */}
-      <div className="space-y-4">
+      <div className="space-y-2">
         {fields.map((field, idx) => (
           <FieldRow
             key={field.original_request_id}

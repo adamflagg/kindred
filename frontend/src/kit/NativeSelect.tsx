@@ -6,18 +6,12 @@ import { ChevronDown } from 'lucide-react'
  * string a call site wore before capture, kept as-is (missing dark: partners included).
  */
 export type NativeSelectLook =
-  | 'solverFilter'
-  | 'solverField'
   | 'chartZoom'
   | 'lodgeInput'
   | 'requestType'
   | 'requestTypeSm'
   | 'forecastWeek'
   | 'compareYear'
-  | 'parseFilter'
-  | 'traceFilter'
-  | 'batchFilter'
-  | 'runSelect'
   | 'processSession'
   | 'configInput'
   | 'syncControl'
@@ -29,12 +23,6 @@ export type NativeSelectLook =
   | 'assignField'
 
 const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevron?: string }> = {
-  solverFilter: {
-    select: 'rounded-lg border border-gray-200 bg-white px-3 py-1.5',
-  },
-  solverField: {
-    select: 'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm',
-  },
   chartZoom: {
     select: 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs',
   },
@@ -54,23 +42,6 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevro
   compareYear: {
     select:
       'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none',
-  },
-  parseFilter: {
-    select:
-      'dark:bg-bark-800 border-bark-200 dark:border-bark-700 hover:border-forest-400 dark:hover:border-forest-600 focus:ring-forest-500/20 focus:border-forest-500 cursor-pointer appearance-none rounded-xl border-2 bg-white py-2.5 pr-9 pl-4 text-sm font-medium transition-all duration-200 focus:ring-2 focus:outline-none',
-    chevron: 'text-bark-400 pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2',
-  },
-  traceFilter: {
-    select:
-      'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  },
-  batchFilter: {
-    select:
-      'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none',
-  },
-  runSelect: {
-    select:
-      'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
   },
   processSession: {
     select:

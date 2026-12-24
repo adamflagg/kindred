@@ -43,9 +43,7 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
       'flex items-center justify-between gap-4',
     ],
   ],
-  ['solverFilters', ['relative mb-4 flex items-center gap-3 text-sm']],
   // the inner row only: the parchment card is kit Card's (card.tint-parchment), used around this row
-  ['pipelineFilters', ['flex flex-wrap items-center gap-3']],
   ['roster', ['mb-3 flex flex-wrap items-center justify-between gap-3']],
   [
     'bulkFriend',
@@ -108,8 +106,6 @@ const TEXTS: ReadonlyArray<readonly [ToolbarTextVariant, string, string]> = [
   ['dangerSm', 'SPAN', 'text-destructive text-sm'],
   ['dangerLine', 'DIV', 'text-destructive flex items-center gap-2 text-sm'],
   ['controlLabelXs', 'LABEL', 'text-muted-foreground text-xs font-medium'],
-  ['filtersHead', 'DIV', 'text-forest-600 dark:text-forest-400 flex items-center gap-2'],
-  ['semiboldSm', 'SPAN', 'text-sm font-semibold'],
   ['countSm', 'SPAN', 'text-muted-foreground text-sm tabular-nums'],
   ['groupHeading', 'H3', 'text-foreground mb-2 text-sm font-medium'],
   ['hintXs', 'P', 'text-muted-foreground mt-1 text-xs'],

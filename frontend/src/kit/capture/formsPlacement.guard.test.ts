@@ -105,9 +105,8 @@ describe('forms placement', () => {
         (match) => `${String(match[1])}:${String(match[2]).trim()}`
       )
     )
-    // PipelineBatchList's batch number fields; UseFormControls' reason box (two placement tokens);
+    // UseFormControls' reason box (two placement tokens);
     // SubjectNoteEditor's ternary between two looks.
-    expect(read).toContain('batchNumber:w-16')
     expect(read).toContain('reason:w-[240px] max-w-full')
     expect(read).toContain('noteSaved:w-full')
     // CreateRequestModal's bare className={KIT_FIELD_LOOKS.lodgeIcon} is not a composition.
@@ -128,8 +127,6 @@ describe('forms placement', () => {
     expect(read).toContain('lodging:mb-1')
     expect(read).toContain('column:w-[5.5rem] shrink-0')
     expect(read).toContain('compact:col-span-2')
-    // SweepPanel's bare className={KIT_CAPTION_LOOKS.upper} is not a composition.
-    expect(read.filter((entry) => entry.startsWith('upper:'))).toEqual([])
   })
 
   it('caption-look compositions append only placement', () => {

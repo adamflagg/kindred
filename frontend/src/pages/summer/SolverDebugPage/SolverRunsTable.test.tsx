@@ -44,6 +44,20 @@ const r2: SolverRun = {
 }
 
 describe('SolverRunsTable', () => {
+  it('says when a run was made in West Coast time, as its panel does', () => {
+    render(
+      <SolverRunsTable
+        runs={[r1]}
+        visibleColumns={[]}
+        pinnedRunIds={[]}
+        onTogglePin={vi.fn()}
+        onRowClick={vi.fn()}
+      />
+    )
+    // 10:14 UTC is 3:14 AM at camp.
+    expect(screen.getByText('May 8, 3:14 AM')).toBeInTheDocument()
+  })
+
   it('renders rows with default columns', () => {
     render(
       <SolverRunsTable

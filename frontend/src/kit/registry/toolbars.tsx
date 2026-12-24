@@ -105,18 +105,6 @@ const ROWS: ReadonlyArray<
     'Lock-group bulk bar: fixed, container-wide, no wrap',
   ],
   [
-    'solverFilters',
-    ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    [],
-    'Solver debug filter row, text-sm',
-  ],
-  [
-    'pipelineFilters',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['card.tint-parchment', 'toolbar.row-users'],
-    'Pipeline batch filter row, wrapping gap-3; the parchment card around it is Card (tint parchment, pad 3)',
-  ],
-  [
     'roster',
     ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
     ['toolbar.row-intro-actions'],
@@ -322,18 +310,6 @@ const TEXTS: ReadonlyArray<
     'xs medium control label, a real label element',
   ],
   [
-    'filtersHead',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    [],
-    'Parse filters heading: forest ink',
-  ],
-  [
-    'semiboldSm',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    [],
-    'semibold small words',
-  ],
-  [
     'countSm',
     ['frontend/src/components/weekend/HouseholdRosterTable.tsx'],
     ['toolbar.text-muted-sm', 'toolbar.text-muted-xs'],
@@ -531,21 +507,9 @@ const SEARCHES: ReadonlyArray<
     'Drill-down modal search',
   ],
   [
-    'parse',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['toolbar.search-pipeline', 'toolbar.search-config'],
-    'Parse analysis search: bark border, rounded-xl, with clear button',
-  ],
-  [
-    'pipeline',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['toolbar.search-parse', 'toolbar.search-kit-fixed'],
-    'Pipeline batch search: compact xs box',
-  ],
-  [
     'config',
     ['frontend/src/components/admin/ConfigTab.tsx'],
-    ['toolbar.search-hero', 'toolbar.search-parse'],
+    ['toolbar.search-hero'],
     'Config tab search: large muted box with clear button',
   ],
   [
@@ -563,13 +527,13 @@ const SEARCHES: ReadonlyArray<
   [
     'kitForm',
     ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
-    ['toolbar.search-kit-fixed', 'toolbar.search-pipeline', 'table.data-table'],
+    ['toolbar.search-kit-fixed', 'table.data-table'],
     'Camperships history search: a form carrying the grid search look',
   ],
   [
     'kitFixed',
     ['frontend/src/components/camperships/intake/FindUnlistedPanel.tsx'],
-    ['toolbar.search-kit-form', 'toolbar.search-pipeline', 'table.data-table'],
+    ['toolbar.search-kit-form', 'table.data-table'],
     'Camperships find-unlisted search: 220px box with the grid search look',
   ],
 ]

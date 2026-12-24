@@ -7,12 +7,20 @@ import type { ChipTone } from '../../../kit/chipLooks'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 import { formatMetric, getMetric } from './metricRegistry'
+import { PIN_DOT } from './pinDots'
 import { pickStat } from './pickStat'
+import { runTime } from './runTitle'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
-import { KIT_GLYPH_BTN, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
+import { KIT_GLYPH_BTN, KIT_LINK_SM, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
 
-const LOOK = TABLE_LOOK.solverRuns
+const LOOK = TABLE_LOOK.grid
+
+/** A pinned run's row, tinted to go with its dot: A blue, B orange (the comparison above uses the same two). */
+const PINNED_ROW = {
+  A: '[&>td]:bg-sky-50 dark:[&>td]:bg-sky-950',
+  B: '[&>td]:bg-orange-50 dark:[&>td]:bg-orange-950',
+} as const
 
 interface SolverRunsTableProps {
   runs: SolverRun[]
@@ -79,11 +87,11 @@ export function SolverRunsTable({
   const showCol = (k: string) => visibleColumns.includes(k)
 
   return (
-    <div className="shadow-lodge overflow-x-auto rounded-xl border border-gray-200 bg-white">
-      <table className={LOOK.table} style={{ fontVariantNumeric: 'tabular-nums' }}>
-        <thead className={LOOK.thead}>
+    <div className={LOOK.frame}>
+      <table className={LOOK.table}>
+        <thead>
           <tr>
-            <th className={LOOK.thPin}>📌</th>
+            <th className={LOOK.th}>📌</th>
             <th className={LOOK.th}>Time</th>
             {showCol('source') && <th className={LOOK.th}>Source</th>}
             {showCol('budget') && <th className={LOOK.th}>Budget</th>}
@@ -254,7 +262,7 @@ export function SolverRunsTable({
             {showCol('sweep') && <th className={LOOK.th}>Sweep</th>}
           </tr>
         </thead>
-        <tbody className={LOOK.tbody}>
+        <tbody>
           {runs.map((run, idx) => {
             const slot = pinSlot(run.id)
             const sha = run.details?.git_sha
@@ -265,36 +273,34 @@ export function SolverRunsTable({
             return (
               <Fragment key={run.id}>
                 {showDivider ? (
-                  <tr data-sha-divider className={LOOK.groupRow}>
+                  <tr data-sha-divider>
                     <td colSpan={colSpan} className={LOOK.groupCell}>
                       — {sha ? sha.slice(0, 7) : 'unknown'} —
                     </td>
                   </tr>
                 ) : null}
                 <tr
-                  className={`${LOOK.row} ${
-                    slot === 'A' ? 'bg-blue-50/40' : slot === 'B' ? 'bg-orange-50/40' : ''
-                  }`}
+                  className={`${LOOK.rowOpens} ${slot ? PINNED_ROW[slot] : ''}`}
                   onClick={() => onRowClick(run)}
                 >
-                  <td className={LOOK.tdPin} onClick={(e) => e.stopPropagation()}>
+                  <td className={LOOK.td} onClick={(e) => e.stopPropagation()}>
                     <button
                       aria-label={slot ? `Pin slot ${slot}` : `Pin run ${run.run_id}`}
                       onClick={() => onTogglePin(run.id)}
-                      className={KIT_GLYPH_BTN}
+                      className={`${KIT_GLYPH_BTN} -my-[3px]`}
                     >
                       {slot === 'A' ? (
-                        <span className="inline-block h-3 w-3 rounded-full bg-blue-600" />
+                        <span className={`inline-block h-3 w-3 rounded-full ${PIN_DOT.A}`} />
                       ) : slot === 'B' ? (
-                        <span className="inline-block h-3 w-3 rounded-full bg-orange-700" />
+                        <span className={`inline-block h-3 w-3 rounded-full ${PIN_DOT.B}`} />
                       ) : (
-                        <span className="inline-block h-3 w-3 rounded-full border-2 border-gray-300" />
+                        <span className="border-border inline-block h-3 w-3 rounded-full border-2" />
                       )}
                     </button>
                   </td>
-                  <td className={LOOK.tdText}>{run.created.slice(5, 16).replace('T', ' ')}</td>
+                  <td className={LOOK.td}>{runTime(run)}</td>
                   {showCol('source') && (
-                    <td className={LOOK.tdNowrap}>{run.details?.source_label ?? '—'}</td>
+                    <td className={LOOK.td}>{run.details?.source_label ?? '—'}</td>
                   )}
                   {showCol('budget') && (
                     <td className={LOOK.tdMuted}>
@@ -307,7 +313,7 @@ export function SolverRunsTable({
                     <td className={LOOK.td}>
                       {(() => {
                         const status = effectiveStatus(run)
-                        if (!status) return <span className="text-gray-400">—</span>
+                        if (!status) return <span className="text-muted-foreground">—</span>
                         return (
                           <Chip shape="r-2x0.5-11-sb" tone={runStatusTone(status)}>
                             {effectiveStatusLabel(status)}
@@ -381,28 +387,28 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('mp_request_rate') && (
-                    <td className={LOOK.tdFigure} title={getMetric('mp_request_rate').description}>
+                    <td className={LOOK.tdNum} title={getMetric('mp_request_rate').description}>
                       {formatMetric('mp_request_rate', pickStat(run.stats, 'mp_request_rate'))}
                     </td>
                   )}
                   {showCol('mp_camper_rate') && (
-                    <td className={LOOK.tdFigure} title={getMetric('mp_camper_rate').description}>
+                    <td className={LOOK.tdNum} title={getMetric('mp_camper_rate').description}>
                       {formatMetric('mp_camper_rate', pickStat(run.stats, 'mp_camper_rate'))}
                     </td>
                   )}
                   {showCol('all_request_rate') && (
-                    <td className={LOOK.tdFigure} title={getMetric('all_request_rate').description}>
+                    <td className={LOOK.tdNum} title={getMetric('all_request_rate').description}>
                       {formatMetric('all_request_rate', pickStat(run.stats, 'all_request_rate'))}
                     </td>
                   )}
                   {showCol('all_camper_rate') && (
-                    <td className={LOOK.tdFigure} title={getMetric('all_camper_rate').description}>
+                    <td className={LOOK.tdNum} title={getMetric('all_camper_rate').description}>
                       {formatMetric('all_camper_rate', pickStat(run.stats, 'all_camper_rate'))}
                     </td>
                   )}
                   {showCol('satisfied_request_count') && (
                     <td
-                      className={LOOK.tdFigure}
+                      className={LOOK.tdNum}
                       title={getMetric('satisfied_request_count').description}
                     >
                       {formatMetric(
@@ -412,15 +418,12 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('total_requests') && (
-                    <td className={LOOK.tdFigure} title={getMetric('total_requests').description}>
+                    <td className={LOOK.tdNum} title={getMetric('total_requests').description}>
                       {formatMetric('total_requests', pickStat(run.stats, 'total_requests'))}
                     </td>
                   )}
                   {showCol('impossible_requests') && (
-                    <td
-                      className={LOOK.tdFigure}
-                      title={getMetric('impossible_requests').description}
-                    >
+                    <td className={LOOK.tdNum} title={getMetric('impossible_requests').description}>
                       {formatMetric(
                         'impossible_requests',
                         pickStat(run.stats, 'impossible_requests')
@@ -428,30 +431,27 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('affected_campers') && (
-                    <td className={LOOK.tdFigure} title={getMetric('affected_campers').description}>
+                    <td className={LOOK.tdNum} title={getMetric('affected_campers').description}>
                       {formatMetric('affected_campers', pickStat(run.stats, 'affected_campers'))}
                     </td>
                   )}
                   {showCol('total_persons') && (
-                    <td className={LOOK.tdFigure} title={getMetric('total_persons').description}>
+                    <td className={LOOK.tdNum} title={getMetric('total_persons').description}>
                       {formatMetric('total_persons', pickStat(run.stats, 'total_persons'))}
                     </td>
                   )}
                   {showCol('total_bunks') && (
-                    <td className={LOOK.tdFigure} title={getMetric('total_bunks').description}>
+                    <td className={LOOK.tdNum} title={getMetric('total_bunks').description}>
                       {formatMetric('total_bunks', pickStat(run.stats, 'total_bunks'))}
                     </td>
                   )}
                   {showCol('num_workers') && (
-                    <td className={LOOK.tdFigure} title={getMetric('num_workers').description}>
+                    <td className={LOOK.tdNum} title={getMetric('num_workers').description}>
                       {formatMetric('num_workers', pickStat(run.stats, 'num_workers'))}
                     </td>
                   )}
                   {showCol('assignments_changed') && (
-                    <td
-                      className={LOOK.tdFigure}
-                      title={getMetric('assignments_changed').description}
-                    >
+                    <td className={LOOK.tdNum} title={getMetric('assignments_changed').description}>
                       {formatMetric(
                         'assignments_changed',
                         pickStat(run.stats, 'assignments_changed')
@@ -459,24 +459,24 @@ export function SolverRunsTable({
                     </td>
                   )}
                   {showCol('new_assignments') && (
-                    <td className={LOOK.tdFigure} title={getMetric('new_assignments').description}>
+                    <td className={LOOK.tdNum} title={getMetric('new_assignments').description}>
                       {formatMetric('new_assignments', pickStat(run.stats, 'new_assignments'))}
                     </td>
                   )}
                   {showCol('objective_value') && (
-                    <td className={LOOK.tdFigure} title={getMetric('objective_value').description}>
+                    <td className={LOOK.tdNum} title={getMetric('objective_value').description}>
                       {formatMetric('objective_value', pickStat(run.stats, 'objective_value'))}
                     </td>
                   )}
                   {/* Tier 2 plateau metrics (Stream 2, Phase 2) */}
                   {showCol('lp_root_gap') && (
-                    <td className={LOOK.tdFigure} title={getMetric('lp_root_gap').description}>
+                    <td className={LOOK.tdNum} title={getMetric('lp_root_gap').description}>
                       {formatMetric('lp_root_gap', pickStat(run.stats, 'lp_root_gap'))}
                     </td>
                   )}
                   {showCol('bound_gain_after_plateau') && (
                     <td
-                      className={LOOK.tdFigure}
+                      className={LOOK.tdNum}
                       title={getMetric('bound_gain_after_plateau').description}
                     >
                       {formatMetric(
@@ -487,7 +487,7 @@ export function SolverRunsTable({
                   )}
                   {showCol('objective_plateau_time') && (
                     <td
-                      className={LOOK.tdFigure}
+                      className={LOOK.tdNum}
                       title={getMetric('objective_plateau_time').description}
                     >
                       {formatMetric(
@@ -498,7 +498,7 @@ export function SolverRunsTable({
                   )}
                   {showCol('time_to_first_solution') && (
                     <td
-                      className={LOOK.tdFigure}
+                      className={LOOK.tdNum}
                       title={getMetric('time_to_first_solution').description}
                     >
                       {formatMetric(
@@ -509,7 +509,7 @@ export function SolverRunsTable({
                   )}
                   {showCol('presolve_compression_ratio') && (
                     <td
-                      className={LOOK.tdFigure}
+                      className={LOOK.tdNum}
                       title={getMetric('presolve_compression_ratio').description}
                     >
                       {formatMetric(
@@ -522,7 +522,7 @@ export function SolverRunsTable({
                     <td className={LOOK.td} onClick={(e) => e.stopPropagation()}>
                       {sha ? (
                         <a
-                          className="text-xs text-blue-600 hover:underline"
+                          className={KIT_LINK_SM}
                           href={`${REPO_URL}/commit/${sha}`}
                           target="_blank"
                           rel="noreferrer"
@@ -545,7 +545,7 @@ export function SolverRunsTable({
                           {run.details.sweep_label ?? run.details.sweep_id.slice(0, 8)}
                         </Chip>
                       ) : (
-                        <span className="text-xs text-gray-400">— manual</span>
+                        <span className="text-muted-foreground text-xs">— manual</span>
                       )}
                     </td>
                   )}
@@ -556,7 +556,7 @@ export function SolverRunsTable({
         </tbody>
       </table>
       {/* Footer: legend + Load more */}
-      <div className={LOOK.footer}>
+      <div className={LOOK.footBar}>
         <span>
           Showing {runs.length} of {totalItems ?? runs.length} runs &nbsp;·&nbsp;
           <Chip shape="r-1.5x0.5-inherit+f+gap-0.5" tone="yellow-100.yellow-800.nodark">

@@ -6,7 +6,13 @@ import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
 import { DialogFrame } from '../../../kit/DialogFrame'
-import { KIT_BTN, KIT_BTN2, KIT_LINK_SM, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_LINK_SM,
+  KIT_PANEL_HEAD,
+  KIT_QUIET_LINK_SM,
+} from '../../../kit/tokens'
 
 interface RequestContextProps {
   traceData: TraceData
@@ -63,9 +69,7 @@ export function RequestContext({
 
   return (
     <div className="space-y-3">
-      <p className="text-primary text-[10px] font-semibold tracking-widest uppercase">
-        Request Context
-      </p>
+      <p className={KIT_PANEL_HEAD}>Request Context</p>
 
       {/* Requester */}
       <div>
@@ -77,9 +81,7 @@ export function RequestContext({
 
       {/* Original text */}
       <div>
-        <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-          Original
-        </p>
+        <p className={KIT_PANEL_HEAD}>Original</p>
         <div className="border-primary bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
           <p className="text-foreground text-xs leading-relaxed break-words">
             {original_text || <em className="text-muted-foreground">empty</em>}
@@ -92,9 +94,7 @@ export function RequestContext({
         <div>
           {activeIntent && (
             <>
-              <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-                This BR&apos;s Fragment
-              </p>
+              <p className={KIT_PANEL_HEAD}>This BR&apos;s Fragment</p>
               <div className="border-accent bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
                 <p className="text-foreground text-xs font-medium">
                   &quot;{activeIntent.target_name}&quot;
@@ -118,9 +118,7 @@ export function RequestContext({
       {/* Final result */}
       {activeBR && (
         <div className="border-border border-t pt-2">
-          <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-            Result
-          </p>
+          <p className={KIT_PANEL_HEAD}>Result</p>
           <div className="mt-1 flex items-center gap-2">
             <Chip shape="md-1.5x0.5-10-sb+f" tone={resultTone(activeBR.status)}>
               {activeBR.status}

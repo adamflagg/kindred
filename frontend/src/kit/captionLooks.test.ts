@@ -9,9 +9,7 @@ const LOOKS: Record<CaptionLook, string> = {
   stackBold: 'block text-sm font-semibold',
   stackXs: 'block text-xs font-medium',
   stackIcon: 'text-foreground flex items-center gap-2 text-sm font-medium',
-  inline: 'text-sm font-medium',
   compact: 'text-xs font-medium',
-  upper: 'text-xs font-medium tracking-wide text-gray-600 uppercase',
   column: 'flex flex-col gap-[3px] text-xs font-medium',
   lodging: 'text-muted-foreground block text-xs font-medium',
   reason: 'inline-flex items-center gap-2 text-[12.5px] font-semibold whitespace-nowrap',
@@ -27,7 +25,7 @@ describe('KIT_CAPTION_LOOKS', () => {
     }
   )
 
-  it('has no look beyond the thirteen captured', () => {
+  it('has no look beyond the eleven captured', () => {
     expect(Object.keys(KIT_CAPTION_LOOKS).sort()).toEqual(Object.keys(LOOKS).sort())
   })
 })

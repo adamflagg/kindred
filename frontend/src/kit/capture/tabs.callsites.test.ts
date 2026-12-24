@@ -218,7 +218,6 @@ const STANDARD_TAB_ROWS = [
   'components/admin/lodging/WeekendSetupPage.tsx',
   'components/camperships/shell/AidTabNav.tsx',
   'components/debug/DebugTabs.tsx',
-  'components/pipeline-debug/panels/IntentTabs.tsx',
   'components/pipeline-debug/NewTraceModal.tsx',
 ]
 
@@ -227,6 +226,13 @@ describe('the standard tab', () => {
     const source = SOURCES[`../../${file}`] ?? ''
     const looks = [...source.matchAll(/<PageTab\b[^>]*?\blook="([^"]+)"/g)].map((m) => m[1])
     expect(looks).toEqual(['pill'])
+  })
+
+  it("draws one request's own tabs small, because they sit under the page's tab row", () => {
+    const source = SOURCES['../../components/pipeline-debug/panels/IntentTabs.tsx'] ?? ''
+    const looks = [...source.matchAll(/<PageTab\b[^>]*?\blook="([^"]+)"/g)].map((m) => m[1])
+    expect(looks).toEqual(['sub'])
+    expect(source).toContain("PAGE_TAB_BAR['sub-well']")
   })
 })
 

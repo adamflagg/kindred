@@ -35,12 +35,6 @@ export type FieldLook =
   | 'groupName'
   | 'scenario'
   | 'notePlan'
-  | 'traceSearch'
-  | 'traceArea'
-  | 'traceNumber'
-  | 'batchNumber'
-  | 'sweep'
-  | 'sweepWide'
   | 'weekendInline'
   | 'reason'
   | 'jump'
@@ -83,16 +77,6 @@ export const KIT_FIELD_LOOKS: Readonly<Record<FieldLook, string>> = {
     'bg-background focus:ring-primary/50 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none',
   scenario: SCENARIO,
   notePlan: `${NOTE} border-dashed border-yellow-400 bg-yellow-50`,
-  traceSearch:
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  traceArea:
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  traceNumber:
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  batchNumber:
-    'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none',
-  sweep: 'rounded-lg border border-gray-200 px-2 py-1 text-sm',
-  sweepWide: 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm',
   weekendInline: WEEKEND_INLINE,
   reason:
     'rounded-[7px] border border-forest-700/55 bg-white px-[9px] py-1 text-[13px] font-normal focus:border-forest-700 focus:ring-[3px] focus:ring-forest-700/20 focus:outline-none dark:border-forest-500 dark:bg-card',

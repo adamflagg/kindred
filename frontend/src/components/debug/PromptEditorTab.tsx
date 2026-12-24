@@ -3,13 +3,11 @@
  *
  * A full-featured prompt editor with CodeMirror for syntax highlighting,
  * unsaved changes detection, and save functionality.
- *
- * Design: Sierra Lodge aesthetic with warm, nature-inspired tones
  */
 
 import { formatDateLook } from '../../kit/dateFormats'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Check, ChevronDown, Clock, FileText, Save } from 'lucide-react'
+import { AlertCircle, Check, Clock, Save } from 'lucide-react'
 import { EditorView, basicSetup } from 'codemirror'
 import type { ViewUpdate } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
@@ -20,6 +18,8 @@ import { useTheme } from '../../hooks/useTheme'
 import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { Picker } from '../../kit/Picker'
+import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
 import { Card } from '../../kit/CardSurface'
 import { askConfirm } from '../../kit/confirm'
 import { KIT_BTN } from '../../kit/tokens'
@@ -83,7 +83,6 @@ export function PromptEditorTab() {
 
   // State - user-selected prompt (null means use first from list)
   const [userSelectedPrompt, setUserSelectedPrompt] = useState<string | null>(null)
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [editorContent, setEditorContent] = useState<string>('')
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
@@ -204,6 +203,18 @@ export function PromptEditorTab() {
     }
   }, [selectedPrompt, hasUnsavedChanges, editorContent, updatePromptMutation])
 
+  const handlePickPrompt = (name: string) => {
+    if (
+      hasUnsavedChanges &&
+      !askConfirm('You have unsaved changes. Are you sure you want to switch prompts?')
+    ) {
+      return
+    }
+    // Reset the loaded prompt name so content will load for the new prompt
+    setLastLoadedPromptName(null)
+    setUserSelectedPrompt(name)
+  }
+
   // Keyboard shortcut for save
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -237,107 +248,23 @@ export function PromptEditorTab() {
 
   return (
     <div className="space-y-4">
-      {/* Header row with dropdown and save button */}
-      <div className="flex items-center justify-between gap-4">
-        {/* Prompt selector dropdown */}
-        <div className="relative">
-          <button
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            disabled={isLoadingList}
-            className={`dark:bg-bark-800 border-bark-200 dark:border-bark-600 hover:border-forest-300 dark:hover:border-forest-600 flex min-w-[280px] items-center gap-3 rounded-xl border-2 bg-white px-4 py-2.5 text-left transition-all duration-200 ${isDropdownOpen ? 'ring-forest-500/30 border-forest-400 dark:border-forest-500 ring-2' : ''} `}
-          >
-            <FileText className="text-forest-600 dark:text-forest-400 h-4 w-4 flex-shrink-0" />
-            <span className="text-foreground flex-1 truncate font-medium">
-              {selectedPrompt ? formatPromptName(selectedPrompt) : 'Select a prompt...'}
-            </span>
-            {isLoadingList ? (
-              <Spinner size="4" tone="muted" />
-            ) : (
-              <ChevronDown
-                className={`text-muted-foreground h-4 w-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
+      {/* One row: the prompt, its file and when it changed; then what is unsaved, and Save */}
+      <Toolbar
+        left={
+          <>
+            <ToolbarLabel text="Prompt">
+              <Picker
+                label="Prompt"
+                value={selectedPrompt ?? ''}
+                options={(promptsData?.prompts ?? []).map((prompt) => ({
+                  value: prompt.name,
+                  label: formatPromptName(prompt.name),
+                }))}
+                placeholder="Select a prompt..."
+                disabled={isLoadingList}
+                onChange={handlePickPrompt}
               />
-            )}
-          </button>
-
-          {/* Dropdown menu */}
-          {isDropdownOpen && promptsData?.prompts && (
-            <>
-              {/* Decorative click-away overlay, aria-hidden because the
-                  dropdown trigger button above is already a real,
-                  keyboard-reachable way to close it (toggle), same as
-                  selecting any option; this div adds nothing for keyboard/AT
-                  users beyond that (matches ui/Modal.tsx's own backdrop). */}
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setIsDropdownOpen(false)}
-                aria-hidden="true"
-              />
-              <div className="dark:bg-bark-800 border-bark-200 dark:border-bark-600 shadow-lodge absolute top-full left-0 z-20 mt-2 w-full min-w-[280px] overflow-hidden rounded-xl border-2 bg-white">
-                {promptsData.prompts.map((prompt) => (
-                  <button
-                    key={prompt.name}
-                    onClick={() => {
-                      if (hasUnsavedChanges) {
-                        const confirmSwitch = askConfirm(
-                          'You have unsaved changes. Are you sure you want to switch prompts?'
-                        )
-                        if (!confirmSwitch) return
-                      }
-                      // Reset the loaded prompt name so content will load for the new prompt
-                      setLastLoadedPromptName(null)
-                      setUserSelectedPrompt(prompt.name)
-                      setIsDropdownOpen(false)
-                    }}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 ${
-                      selectedPrompt === prompt.name
-                        ? 'bg-forest-50 dark:bg-forest-900/30 text-forest-700 dark:text-forest-400'
-                        : 'hover:bg-parchment-100 dark:hover:bg-bark-700/50 text-foreground'
-                    } `}
-                  >
-                    <FileText className="h-4 w-4 flex-shrink-0" />
-                    <span className="flex-1 truncate font-medium">
-                      {formatPromptName(prompt.name)}
-                    </span>
-                    {selectedPrompt === prompt.name && (
-                      <Check className="text-forest-600 h-4 w-4" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Save button */}
-        <button
-          onClick={handleSave}
-          disabled={!hasUnsavedChanges || updatePromptMutation.isPending}
-          className={KIT_BTN}
-        >
-          {updatePromptMutation.isPending ? (
-            <>
-              <Spinner size="4" />
-              Saving...
-            </>
-          ) : saveSuccess ? (
-            <>
-              <Check className="h-4 w-4" />
-              Saved!
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4" />
-              Save
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Editor container */}
-      <Card className="overflow-hidden">
-        {/* Status bar */}
-        <div className="border-bark-200/70 dark:border-bark-700/70 bg-parchment-100/50 dark:bg-bark-900/30 flex items-center justify-between gap-4 border-b-2 px-4 py-2.5">
-          <div className="flex items-center gap-3 text-sm">
+            </ToolbarLabel>
             {selectedPromptMeta && (
               <>
                 <Chip shape="md-2x0.5-xs+mono" tone="bark-100.bark-600.d-bark-700.bark-300">
@@ -349,18 +276,45 @@ export function PromptEditorTab() {
                 </span>
               </>
             )}
-          </div>
-
-          <div className="flex items-center gap-2">
+          </>
+        }
+        right={
+          <>
             {hasUnsavedChanges && (
               <span className="flex items-center gap-1.5 text-sm font-medium text-amber-600 dark:text-amber-400">
                 <AlertCircle className="h-3.5 w-3.5" />
                 Unsaved changes
               </span>
             )}
-          </div>
-        </div>
+            {/* Save button */}
+            <button
+              onClick={handleSave}
+              disabled={!hasUnsavedChanges || updatePromptMutation.isPending}
+              className={KIT_BTN}
+            >
+              {updatePromptMutation.isPending ? (
+                <>
+                  <Spinner size="4" />
+                  Saving...
+                </>
+              ) : saveSuccess ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  Saved!
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  Save
+                </>
+              )}
+            </button>
+          </>
+        }
+      />
 
+      {/* Editor container */}
+      <Card surface="kit" className="overflow-hidden">
         {/* CodeMirror editor */}
         <div className="relative" style={{ height: '500px' }}>
           {isLoading ? (

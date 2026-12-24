@@ -10,9 +10,7 @@ export type CaptionLook =
   | 'stackBold'
   | 'stackXs'
   | 'stackIcon'
-  | 'inline'
   | 'compact'
-  | 'upper'
   | 'column'
   | 'lodging'
   | 'reason'
@@ -25,9 +23,7 @@ export const KIT_CAPTION_LOOKS: Readonly<Record<CaptionLook, string>> = {
   stackBold: 'block text-sm font-semibold',
   stackXs: 'block text-xs font-medium',
   stackIcon: 'text-foreground flex items-center gap-2 text-sm font-medium',
-  inline: 'text-sm font-medium',
   compact: 'text-xs font-medium',
-  upper: 'text-xs font-medium tracking-wide text-gray-600 uppercase',
   column: 'flex flex-col gap-[3px] text-xs font-medium',
   lodging: 'text-muted-foreground block text-xs font-medium',
   reason: 'inline-flex items-center gap-2 text-[12.5px] font-semibold whitespace-nowrap',

@@ -99,7 +99,7 @@ describe('plan 06 capture: summer filter toolbars', () => {
     expectFixture(
       'toolbar',
       'pipeline-filters',
-      outer(need(search.closest('[class~="card-lodge"]'), 'pipeline card'))
+      outer(need(search.closest('[data-testid="aid-toolbar"]'), 'pipeline row'))
     )
   })
 

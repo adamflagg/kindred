@@ -1,7 +1,7 @@
 // Kit capture 02b (cards): the summer debug tools' card surfaces (parse analysis list, grouped list,
-// field card, filter bar, intent card, prompt editor) and the pipeline debug panel, run selector and
-// batch list. Mocks follow states.debug.capture.test.tsx and PipelineBatchList.test.tsx; data is
-// fictional. Fixtures generated on the unmigrated code (commit A).
+// field card, filter bar, intent card, prompt editor) and the pipeline debug panel. The run selector and the
+// batch list's filters no longer sit in cards (#3804). Mocks follow states.debug.capture.test.tsx; data is
+// fictional.
 import { render } from '@testing-library/react'
 import { afterAll, beforeAll, describe, it, vi } from 'vitest'
 
@@ -11,14 +11,8 @@ import { ParseAnalysisGroupedList } from '../../components/debug/ParseAnalysisGr
 import { ParseAnalysisList } from '../../components/debug/ParseAnalysisList'
 import { ParseIntentCard } from '../../components/debug/ParseIntentCard'
 import { PromptEditorTab } from '../../components/debug/PromptEditorTab'
-import { PipelineBatchList } from '../../components/pipeline-debug/PipelineBatchList'
 import { PipelineDetailPanel } from '../../components/pipeline-debug/PipelineDetailPanel'
-import { PipelineRunSelector } from '../../components/pipeline-debug/PipelineRunSelector'
-import type {
-  PipelineRun,
-  PipelineSummaryItem,
-  TraceData,
-} from '../../components/pipeline-debug/types'
+import type { TraceData } from '../../components/pipeline-debug/types'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
@@ -98,43 +92,6 @@ const CAMPER = {
       has_production_result: true,
     },
   ],
-}
-
-const RUN: PipelineRun = {
-  id: 'rec1',
-  run_id: 'run-abc-123',
-  year: 2026,
-  session: 'all',
-  source_fields: ['bunk_with', 'not_bunk_with'],
-  limit_param: 0,
-  force: false,
-  trace_count: 42,
-  status_breakdown: { resolved: 30, pending: 8, declined: 4, skipped: 0 },
-  pinned: false,
-  created: '2026-03-15T10:30:00Z',
-}
-
-const ITEM: PipelineSummaryItem = {
-  id: 'sum1',
-  run_id: 'run-abc-123',
-  trace_id: 'trace-001',
-  original_request_id: 'orig-001',
-  bunk_request_id: 'br-001',
-  requester_cm_id: 12345,
-  requester_name: 'Emma Johnson',
-  target_name: 'Liam Garcia',
-  source_field: 'bunk_request_form',
-  session_cm_id: 1000001,
-  request_type: 'BUNK_WITH',
-  final_status: 'RESOLVED',
-  final_confidence: 0.95,
-  resolution_method: 'exact_match',
-  phase3_triggered: false,
-  ai_reasoning_summary: 'Clear request for named camper with exact match found in roster.',
-  pre_p1_action: 'parsed',
-  year: 2026,
-  disposition_reason: 'exact_match',
-  is_reciprocal: true,
 }
 
 const TRACE = {
@@ -225,7 +182,7 @@ describe('card surfaces: summer debug tools', () => {
         onReparse={noop}
       />
     )
-    const card = container.querySelector('div.card-lodge.border-l-4')
+    const card = container.querySelector('div.shadow-lodge-sm.rounded-xl')
     if (!card) throw new Error('field card not found')
     expectFixture('card', 'parse-analysis-detail-139', normalisedOuterHtml(card))
   })
@@ -255,7 +212,7 @@ describe('card surfaces: summer debug tools', () => {
   it('card-prompt-editor-tab', () => {
     const { container } = render(<PromptEditorTab />)
     const cards = Array.from(container.querySelectorAll('div.card-lodge'))
-    const editor = cards.find((c) => c.classList.contains('overflow-hidden'))
+    const editor = container.querySelector('div.shadow-lodge-sm.rounded-xl')
     const loadError = cards.find((c) => c.textContent.includes('Failed to Load Prompts'))
     const saveError = cards.find((c) => c.textContent.includes('Save Failed'))
     if (!editor || !loadError || !saveError) throw new Error('prompt editor cards not found')
@@ -282,37 +239,5 @@ describe('card surfaces: pipeline debug', () => {
       'pipeline-detail-panel-114',
       normalisedOuterHtml(container.firstElementChild!)
     )
-  })
-
-  it('card-pipeline-run-selector', () => {
-    const { container } = render(
-      <PipelineRunSelector
-        runs={[RUN]}
-        selectedRunId="run-abc-123"
-        onSelectRun={noop}
-        onTogglePin={noop}
-        isPinning={false}
-      />
-    )
-    const card = container.querySelector('div.card-lodge.bg-parchment-100\\/30')
-    if (!card) throw new Error('run metadata card not found')
-    expectFixture('card', 'pipeline-run-selector-98', normalisedOuterHtml(card))
-  })
-
-  it('card-pipeline-batch-list', () => {
-    const { container } = render(
-      <PipelineBatchList
-        items={[ITEM]}
-        filters={{}}
-        onFiltersChange={noop}
-        onRowClick={noop}
-        isLoading={false}
-      />
-    )
-    const filterBar = container.querySelector('div.card-lodge.bg-parchment-100\\/30')
-    const grid = container.querySelector('div.card-lodge.overflow-hidden')
-    if (!filterBar || !grid) throw new Error('batch list cards not found')
-    expectFixture('card', 'pipeline-batch-list-177', normalisedOuterHtml(filterBar))
-    expectFixture('card', 'pipeline-batch-list-338', normalisedOuterHtml(grid))
   })
 })

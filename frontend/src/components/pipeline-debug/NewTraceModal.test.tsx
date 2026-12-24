@@ -14,6 +14,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider, QueryClient } from '@tanstack/react-query'
 import { NewTraceModal } from './NewTraceModal'
+import { aidPicked } from '../../test/aidPicker'
 
 // Mock the hooks
 vi.mock('../../hooks/useSearchPersons', () => ({
@@ -85,8 +86,15 @@ describe('NewTraceModal', () => {
 
   it('renders session dropdown in run controls', () => {
     renderModal()
-    expect(screen.getByLabelText(/session/i)).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /all sessions/i })).toBeInTheDocument()
+    expect(aidPicked('Session')).toMatch(/all sessions/i)
+  })
+
+  it('lets its body shrink on a short window, so Run Trace never leaves the card', () => {
+    renderModal()
+    const body = screen.getByPlaceholderText('Search camper name...').closest('.overflow-y-auto')
+    expect(body).toHaveClass('min-h-0')
+    // The usual height sits on what scrolls, not on the box that has to give way.
+    expect(body?.firstElementChild).toHaveClass('min-h-[298px]')
   })
 
   it('renders browse tab with filter dropdowns when selected', async () => {

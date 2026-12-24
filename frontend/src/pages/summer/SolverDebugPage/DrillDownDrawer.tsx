@@ -14,8 +14,15 @@ import { buildRunTitle } from './runTitle'
 import type { SolverRun } from '../../../hooks/useSolverRuns'
 import type { RequestBucket } from '../../../types/satisfaction'
 import { AsideDrawer } from '../../../kit/AsideDrawer'
+import { Card } from '../../../kit/CardSurface'
 import { DisclosureDetails } from '../../../kit/Disclosure'
-import { KIT_BTN2, KIT_GLYPH_BTN } from '../../../kit/tokens'
+import {
+  KIT_BTN2,
+  KIT_CARD_HEADING,
+  KIT_GLYPH_BTN,
+  KIT_LINK_SM,
+  KIT_PANEL_HEAD,
+} from '../../../kit/tokens'
 
 const GROUP_LABELS: Record<MetricGroup, string> = {
   outcome_requests: 'Outcome (requests)',
@@ -79,12 +86,12 @@ export function DrillDownDrawer({ run, onClose }: Props) {
 
   return (
     <AsideDrawer titleId={titleId} onClose={onClose}>
-      <div className="flex items-center justify-between border-b border-gray-100 p-4">
+      <div className="border-border flex items-center justify-between border-b p-4">
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="text-forest-700 truncate font-sans text-sm font-semibold">
+          <h3 id={titleId} className={`${KIT_CARD_HEADING} truncate`}>
             {buildRunTitle(run)}
           </h3>
-          <div className="font-mono text-[11px] text-gray-400">{run.run_id}</div>
+          <div className="text-muted-foreground font-mono text-[11px]">{run.run_id}</div>
         </div>
         <div className="flex items-center gap-2">
           <CopyJsonButton run={run} />
@@ -97,19 +104,19 @@ export function DrillDownDrawer({ run, onClose }: Props) {
       <div className="space-y-5 p-5">
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <span className="text-gray-500">Source:</span>{' '}
+            <span className="text-muted-foreground">Source:</span>{' '}
             <span className="font-medium">{d.source_label ?? '—'}</span>
           </div>
           <div>
-            <span className="text-gray-500">Status:</span>{' '}
+            <span className="text-muted-foreground">Status:</span>{' '}
             <span className="font-medium">{s.status}</span>
           </div>
           {d.git_sha ? (
             <div className="col-span-2">
-              <span className="text-gray-500">Git SHA:</span>{' '}
+              <span className="text-muted-foreground">Git SHA:</span>{' '}
               <code className="text-xs">{d.git_sha}</code>{' '}
               <a
-                className="text-xs text-blue-600 hover:underline"
+                className={KIT_LINK_SM}
                 href={`${REPO_URL}/commit/${d.git_sha}`}
                 target="_blank"
                 rel="noreferrer"
@@ -120,7 +127,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
           ) : null}
           {d.sweep_label ? (
             <div className="col-span-2">
-              <span className="text-gray-500">Sweep label:</span>{' '}
+              <span className="text-muted-foreground">Sweep label:</span>{' '}
               <span className="font-medium">{d.sweep_label}</span>
             </div>
           ) : null}
@@ -145,11 +152,9 @@ export function DrillDownDrawer({ run, onClose }: Props) {
 
         {s.solution_info ? (
           <div className="mt-4">
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
-              Solution strategy
-            </div>
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>Solution strategy</div>
             <div
-              className="rounded bg-gray-50 px-3 py-2 font-mono text-xs text-gray-700"
+              className="bg-muted text-foreground rounded-lg px-3 py-2 font-mono text-xs"
               title={s.solution_info}
             >
               {s.solution_info}
@@ -159,7 +164,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
 
         {s.objective_trajectory?.length || s.bound_trajectory?.length ? (
           <div className="mt-4">
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>
               Best-bound trajectory
               {s.bound_trajectory_truncated || s.objective_trajectory_truncated
                 ? ' (truncated)'
@@ -174,9 +179,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
 
         {s.constraint_type_breakdown ? (
           <div>
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
-              Constraint type breakdown
-            </div>
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>Constraint type breakdown</div>
             <div className="flex flex-wrap gap-2 text-sm">
               {Object.entries(s.constraint_type_breakdown).map(([type, count]) => (
                 <Chip key={type} shape="r-3x1-inherit" tone="blue-50.blue-900.nodark">
@@ -189,9 +192,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
 
         {s.soft_constraints_by_module && Object.keys(s.soft_constraints_by_module).length > 0 ? (
           <div>
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
-              Soft constraint terms by module
-            </div>
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>Soft constraint terms by module</div>
             <div className="flex flex-wrap gap-2 text-sm">
               {Object.entries(s.soft_constraints_by_module).map(([mod, count]) => (
                 <Chip key={mod} shape="r-3x1-inherit" tone="amber-50.amber-900.nodark">
@@ -205,9 +206,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
         {s.soft_constraint_penalty_by_module &&
         Object.keys(s.soft_constraint_penalty_by_module).length > 0 ? (
           <div>
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
-              Soft constraint penalty by module
-            </div>
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>Soft constraint penalty by module</div>
             <div className="flex flex-wrap gap-2 text-sm">
               {Object.entries(s.soft_constraint_penalty_by_module).map(([mod, total]) => (
                 <Chip key={mod} shape="r-3x1-inherit" tone="rose-50.rose-900.nodark">
@@ -221,18 +220,16 @@ export function DrillDownDrawer({ run, onClose }: Props) {
         {s.request_density_histogram_by_bucket &&
         hasNonEmptyBuckets(s.request_density_histogram_by_bucket) ? (
           <div>
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
-              Request density by bucket
-            </div>
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>Request density by bucket</div>
             <div className="space-y-1">
               {BUCKET_ORDER.map((bucket) => {
                 const hist = s.request_density_histogram_by_bucket?.[bucket] ?? {}
                 const entries = Object.entries(hist).sort(([a], [b]) => Number(a) - Number(b))
                 return (
                   <div key={bucket} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="w-40 shrink-0 text-xs text-gray-500">{bucket}</span>
+                    <span className="text-muted-foreground w-40 shrink-0 text-xs">{bucket}</span>
                     {entries.length === 0 ? (
-                      <span className="text-gray-400">—</span>
+                      <span className="text-muted-foreground">—</span>
                     ) : (
                       entries.map(([count, campers]) => (
                         <Chip
@@ -254,18 +251,16 @@ export function DrillDownDrawer({ run, onClose }: Props) {
         {s.request_validation?.impossible_by_reason &&
         hasNonEmptyBuckets(s.request_validation.impossible_by_reason) ? (
           <div>
-            <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">
-              Impossible requests by bucket
-            </div>
+            <div className={`${KIT_PANEL_HEAD} mb-2`}>Impossible requests by bucket</div>
             <div className="space-y-1">
               {BUCKET_ORDER.map((bucket) => {
                 const reasons = s.request_validation?.impossible_by_reason?.[bucket] ?? {}
                 const entries = Object.entries(reasons)
                 return (
                   <div key={bucket} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="w-40 shrink-0 text-xs text-gray-500">{bucket}</span>
+                    <span className="text-muted-foreground w-40 shrink-0 text-xs">{bucket}</span>
                     {entries.length === 0 ? (
-                      <span className="text-gray-400">—</span>
+                      <span className="text-muted-foreground">—</span>
                     ) : (
                       entries.map(([reason, count]) => (
                         <Chip key={reason} shape="r-3x1-inherit" tone="red-50.red-900.nodark">
@@ -287,7 +282,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
               <>Config snapshot at run time ({Object.keys(d.config_snapshot).length} keys)</>
             }
           >
-            <pre className="overflow-x-auto px-4 pb-4 text-xs text-gray-700">
+            <pre className="text-foreground overflow-x-auto px-4 pb-4 text-xs">
               {JSON.stringify(d.config_snapshot, null, 2)}
             </pre>
           </DisclosureDetails>
@@ -325,7 +320,7 @@ function CopyJsonButton({ run }: { run: SolverRun }) {
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5 text-green-600" />
+          <Check className="text-forest-700 dark:text-forest-300 h-3.5 w-3.5" />
           Copied!
         </>
       ) : (
@@ -340,16 +335,16 @@ function CopyJsonButton({ run }: { run: SolverRun }) {
 
 function StatCard({ title, rows }: { title: string; rows: Array<[string, string]> }) {
   return (
-    <div className="rounded-lg bg-gray-50 p-4">
-      <div className="mb-2 text-xs tracking-wide text-gray-500 uppercase">{title}</div>
+    <Card surface="flat" className="px-3 py-2.5">
+      <div className={`${KIT_PANEL_HEAD} mb-2`}>{title}</div>
       <div className="space-y-1.5 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="flex justify-between">
-            <span className="text-gray-600">{label}</span>
+            <span className="text-muted-foreground">{label}</span>
             <span className="font-medium">{value}</span>
           </div>
         ))}
       </div>
-    </div>
+    </Card>
   )
 }

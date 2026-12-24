@@ -18,7 +18,7 @@ export function AsideDrawer({ titleId, onClose, children }: AsideDrawerProps): R
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="fixed top-16 right-0 bottom-0 z-40 w-[600px] overflow-y-auto border-l border-gray-200 bg-white shadow-2xl"
+        className="border-border bg-card text-foreground fixed top-16 right-0 bottom-0 z-40 w-[600px] overflow-y-auto border-l shadow-2xl"
       >
         {children}
       </aside>
