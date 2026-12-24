@@ -7,17 +7,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createWrapper } from '../test/testUtils'
 
-const session = (id: string, cm_id: number, name: string, start_date: string) => ({
+const session = (
+  id: string,
+  cm_id: number,
+  name: string,
+  start_date: string,
+  session_type = 'embedded'
+) => ({
   id,
   cm_id,
   name,
-  session_type: 'embedded',
+  session_type,
   start_date,
   end_date: start_date,
   year: 2025,
 })
 const s2a = session('s2a', 1000002, 'Session 2a', '2025-06-20')
 const s3a = session('s3a', 1000003, 'Session 3a', '2025-07-20')
+const s3 = session('s3', 1000004, 'Session 3', '2025-07-14', 'main')
+const taste = session('taste', 1000005, 'Taste of Quest', '2025-07-08', 'quest')
+const cit = session('cit', 1000006, 'Counselor In-Training', '2025-07-14', 'scit')
 const g1 = { id: 'b1', cm_id: 101, name: 'G-1', gender: 'F' }
 const g2 = { id: 'b2', cm_id: 102, name: 'G-2', gender: 'F' }
 const person = (cm_id: number, first_name: string, last_name: string) => ({
@@ -44,27 +53,35 @@ const sleeps = (p: typeof pilar, s: typeof s2a, bunk: typeof g1) => ({
   expand: { person: p, bunk },
 })
 
-const state = vi.hoisted(() => ({ assignments: [] as unknown[], csv: '' }))
+const inTwoSessions = [enrolled(pilar, s3a), enrolled(pilar, s2a), enrolled(quiana, s2a)]
+// CampMinder plans a Quest's trips and a teen program's group the way it plans cabins.
+const everyPlan = [
+  { bunk: 'b1', session: 's2a' },
+  { bunk: 'b2', session: 's3a' },
+  { bunk: 'b1', session: 's3' },
+  { bunk: 'trip', session: 'taste' },
+  { bunk: 'teens', session: 'cit' },
+]
+
+const state = vi.hoisted(() => ({
+  attendees: [] as unknown[],
+  assignments: [] as unknown[],
+  bunkPlans: [] as unknown[],
+  csv: '',
+}))
 
 vi.mock('../hooks/useSeasonIndex', () => ({
   useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
 }))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2025 }))
 vi.mock('../lib/pocketbase', () => ({
-  pb: { collection: () => ({ getFullList: () => Promise.resolve([s2a, s3a]) }) },
+  pb: { collection: () => ({ getFullList: () => Promise.resolve([s2a, s3a, s3, taste, cit]) }) },
 }))
 vi.mock('../utils/pocketbaseDataFetchers', () => ({
-  fetchAttendeesWithPersons: () =>
-    Promise.resolve([enrolled(pilar, s3a), enrolled(pilar, s2a), enrolled(quiana, s2a)]),
+  fetchAttendeesWithPersons: () => Promise.resolve(state.attendees),
   fetchAssignmentsWithBunks: () => Promise.resolve(state.assignments),
   fetchBunksWithPlansForYear: () =>
-    Promise.resolve({
-      bunks: [g1, g2],
-      bunkPlans: [
-        { bunk: 'b1', session: 's2a' },
-        { bunk: 'b2', session: 's3a' },
-      ],
-    }),
+    Promise.resolve({ bunks: [g1, g2], bunkPlans: state.bunkPlans }),
 }))
 vi.mock('../hooks/useVirtualTable', () => ({
   useVirtualTable: ({ data }: { data: unknown[] }) => ({
@@ -94,6 +111,9 @@ async function open(assignments: unknown[]) {
   state.assignments = assignments
   render(<AllCampersView />, { wrapper: createWrapper() })
   await waitFor(() => expect(names()).toEqual(['Pilar Birdsong', 'Quiana Voss']))
+  // The count settles once the cabin plans are in, which is when the cabins are on offer.
+  await pick(/All Bunks/, 'G-1')
+  await pick(/G-1/, 'All Bunks')
 }
 
 // The cabins load after the sessions, so their options can arrive after the campers do.
@@ -106,6 +126,8 @@ const inBoth = [sleeps(pilar, s2a, g1), sleeps(pilar, s3a, g2), sleeps(quiana, s
 const secondHasNone = [sleeps(pilar, s2a, g1), sleeps(quiana, s2a, g1)]
 
 beforeEach(() => {
+  state.attendees = inTwoSessions
+  state.bunkPlans = everyPlan
   state.csv = ''
 })
 
@@ -133,6 +155,31 @@ describe('AllCampersView, a camper in two sessions', () => {
     expect(names()).toEqual([])
     await pick(/Session 2a/, 'Session 3a')
     expect(names()).toEqual(['Pilar Birdsong'])
+  })
+
+  it.each([
+    ['a Quest', taste, 'Quests'],
+    ['a teen program', cit, 'Teen Programs'],
+  ])('is not unassigned for %s, which has no cabins', async (_, noCabins, group) => {
+    state.attendees = [enrolled(pilar, s3), enrolled(pilar, noCabins), enrolled(quiana, noCabins)]
+    await open([sleeps(pilar, s3, g1)])
+    // Quiana has no cabin in any session, so she still counts.
+    expect(screen.getByText('1 assigned')).toBeInTheDocument()
+    expect(screen.getByText('1 unassigned')).toBeInTheDocument()
+    await pick(/All Bunks/, 'Unassigned')
+    expect(names()).toEqual(['Quiana Voss'])
+    await pick(/All Summer/, group)
+    expect(names()).toEqual(['Quiana Voss'])
+  })
+
+  it('is not unassigned for a session with no cabins planned this season', async () => {
+    state.bunkPlans = everyPlan.filter((plan) => plan.session !== 's3a')
+    await open(secondHasNone)
+    expect(screen.getByText('2 assigned')).toBeInTheDocument()
+    await pick(/All Bunks/, 'Unassigned')
+    expect(names()).toEqual([])
+    await pick(/All Summer/, 'Session 3a')
+    expect(names()).toEqual([])
   })
 
   it("exports the age on the row, read at the camper's first session", async () => {

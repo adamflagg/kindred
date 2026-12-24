@@ -49,6 +49,7 @@ import type { BunksResponse } from '../types/pocketbase-types'
 import {
   SUMMER_CAMP_TYPES,
   TEEN_PROGRAM_TYPES,
+  isAtCampSession,
   isTeenProgram,
 } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
@@ -123,6 +124,22 @@ function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
   if (bunkName.startsWith('AG-'))
     return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
   return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
+}
+
+/**
+ * A camper with no cabin at all is unassigned, and so is one with no cabin in a session that has cabins this season
+ * (owner ruling 2026-12-23). `counts` limits the second half to a picked session.
+ */
+function isUnassigned(
+  camper: MergedCamper,
+  cabinSessionCmIds: ReadonlySet<number>,
+  counts: (enrollment: Enrollment) => boolean = () => true
+): boolean {
+  const withoutCabin = enrollmentsOf(camper).filter((e) => e.bunk_pb_id === undefined)
+  return (
+    withoutCabin.length === enrollmentsOf(camper).length ||
+    withoutCabin.some((e) => cabinSessionCmIds.has(e.session_cm_id) && counts(e))
+  )
 }
 
 export default function AllCampersView() {
@@ -233,6 +250,14 @@ export default function AllCampersView() {
   const allBunks = useMemo(() => {
     if (!bunksData) return []
     return filterSummerCampBunks(bunksData.bunks, bunksData.bunkPlans, allSessions)
+  }, [bunksData, allSessions])
+
+  // By type as well as by plan: CampMinder also plans a Quest's trips and a teen program's group, which are not cabins.
+  const cabinSessionCmIds = useMemo(() => {
+    const planned = new Set(bunksData?.bunkPlans.map((plan) => plan.session))
+    return new Set(
+      allSessions.filter((s) => isAtCampSession(s) && planned.has(s.id)).map((s) => s.cm_id)
+    )
   }, [bunksData, allSessions])
 
   const filterBunk =
@@ -368,10 +393,13 @@ export default function AllCampersView() {
 
     // Any of a camper's sessions can match, but only the picked session's when one is picked: a camper
     // with a cabin in Session 2 and none in Session 3 is not unassigned in Session 2.
-    if (filterBunk !== 'all') {
-      const wanted = filterBunk === 'unassigned' ? undefined : filterBunk
+    if (filterBunk === 'unassigned') {
       filtered = filtered.filter((camper) =>
-        enrollmentsOf(camper).some((e) => inPickedSession(e) && e.bunk_pb_id === wanted)
+        isUnassigned(camper, cabinSessionCmIds, inPickedSession)
+      )
+    } else if (filterBunk !== 'all') {
+      filtered = filtered.filter((camper) =>
+        enrollmentsOf(camper).some((e) => inPickedSession(e) && e.bunk_pb_id === filterBunk)
       )
     }
 
@@ -385,6 +413,7 @@ export default function AllCampersView() {
     filterSession,
     filterSex,
     filterBunk,
+    cabinSessionCmIds,
     sessionRelationships,
     sessionPbIdByCmId,
     campSessions,
@@ -394,7 +423,7 @@ export default function AllCampersView() {
 
   // The same rule as the Unassigned pick, so the count and the list agree
   const unassignedCount = mergedCampers.filter((camper) =>
-    enrollmentsOf(camper).some((e) => e.bunk_pb_id === undefined)
+    isUnassigned(camper, cabinSessionCmIds)
   ).length
 
   // Check if any filters are active
