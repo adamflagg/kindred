@@ -74,10 +74,9 @@ class MetricsSQLRepository:
     BATCH_SIZE = 500  # SQLite param limit ~999; 500 leaves headroom
 
     def __init__(self, conn: sqlite3.Connection | None = None) -> None:
-        if conn is not None:
-            self._conn = conn
-        else:
-            self._conn = get_connection()
+        # None: whichever thread runs a query reads through its own connection, so a repository made on the event loop
+        # can be used on a metrics thread.
+        self._conn = conn
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -85,7 +84,8 @@ class MetricsSQLRepository:
 
     def _query(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> list[sqlite3.Row]:
         """Execute a read query and return all rows."""
-        return self._conn.execute(sql, params).fetchall()
+        conn = self._conn if self._conn is not None else get_connection()
+        return conn.execute(sql, params).fetchall()
 
     @staticmethod
     def _session_ns(row: sqlite3.Row, prefix: str = "_session_") -> SimpleNamespace:
