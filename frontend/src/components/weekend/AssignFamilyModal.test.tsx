@@ -970,7 +970,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     // of `#0c3125`: 1.08:1, so the verdict would still read as one of the
     // row's facts, which is the exact defect the ruling names. `green-700` is
     // 2.87:1 against the same text. It is also the ramp the other half of
-    // this verdict already comes from (`red-800`, `NeedGlyph.WARN_TONE`).
+    // this verdict already comes from (`red-700`, `NeedGlyph.WARN_TONE`).
     // See `fitTone`.
     renderModal({ parties: [NGUYEN] })
     const verdict = screen.getByTestId('candidate-household-102-fit')
@@ -981,7 +981,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
   })
 
   it('states it in the SAME red the unmet glyph uses when it does not', () => {
-    // The warn ink `NeedGlyph` owns (`text-red-800 dark:text-red-300`), not a
+    // The warn ink `NeedGlyph` owns (`text-red-700 dark:text-red-300`), not a
     // second red. The artifact's `--warn-fg` IS those two Tailwind steps.
     //
     // `occupants: 0` isolates the dimension under test. The default fixture
@@ -998,7 +998,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     })
     const verdict = screen.getByTestId('candidate-household-105-fit')
     expect(verdict).toHaveTextContent('does not fit')
-    expect(verdict.className).toContain('text-red-800')
+    expect(verdict.className).toContain('text-red-700')
     expect(verdict.className).toContain('dark:text-red-300')
   })
 
@@ -1013,7 +1013,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     })
     const verdict = screen.getByTestId('candidate-household-106-fit')
     expect(verdict).toHaveTextContent('Over capacity')
-    expect(verdict.className).toContain('text-red-800')
+    expect(verdict.className).toContain('text-red-700')
   })
 
   it('shades the rows like the box above them, on the card’s own ground', () => {

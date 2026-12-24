@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CHIP_TONES } from '../../kit/chipLooks'
 import type { RosterPartyRow } from '../../types/lodging'
 import { HousingNeedDetails } from './HousingNeedDetails'
 
@@ -384,7 +385,7 @@ describe('Jotform says (kindred#2759)', () => {
     expect(orphan).toHaveTextContent('Yes (registration: No)')
     const chip = within(orphan).getByTestId('jotform-answer-accommodation')
     expect(chip).toHaveTextContent(/^Yes$/)
-    expect(chip.className).toContain('bg-emerald-100')
+    expect(chip.className).toContain(CHIP_TONES.ok)
     expect(within(orphan).getByText('Jotform · Aug 31')).toBeInTheDocument()
     expect(screen.getByTestId('need-row-jotform-cpap')).toHaveTextContent('Power (CPAP)')
   })

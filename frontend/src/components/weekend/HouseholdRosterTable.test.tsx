@@ -535,7 +535,7 @@ describe('HouseholdRosterTable', () => {
       flags: { needs_power: true },
     })
     render(<HouseholdRosterTable year={2026} parties={[merged]} units={rooms} />, { wrapper })
-    expect(screen.getByTestId('need-glyph-power')).toHaveClass('border-red-800')
+    expect(screen.getByTestId('need-glyph-power')).toHaveClass('border-red-700')
   })
 
   it('never nests an interactive control inside another one — checked by ROLE, not TAG (kindred#2222)', () => {

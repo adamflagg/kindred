@@ -151,7 +151,7 @@ export function NeedGlyphMark({
   const { Icon, label, hueClassName, isUnmet } = glyph
   const sentence = isUnmet ? `${label} — the cabin does not meet it` : label
   const icon = (
-    <Icon className={`h-3 w-3 ${isUnmet ? 'text-red-800 dark:text-red-300' : hueClassName}`} />
+    <Icon className={`h-3 w-3 ${isUnmet ? 'text-red-700 dark:text-red-300' : hueClassName}`} />
   )
   const className = `${GLYPH_BASE} ${isUnmet ? GLYPH_UNMET : 'border-border bg-transparent'}`
 

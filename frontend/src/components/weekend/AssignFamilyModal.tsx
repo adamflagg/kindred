@@ -400,7 +400,7 @@ function fitVerdict(candidate: PlacementCandidate): string {
  *    — no step of a palette built to sit UNDER dark-green text can carry a
  *    signal ON it.
  * 2. THE PAIR IT BELONGS TO IS ALREADY SEMANTIC. The other half of this
- *    verdict is `red-800 dark:red-300`, the warn ink `NeedGlyph` owns, and
+ *    verdict is `red-700 dark:red-300`, the warn ink `NeedGlyph` owns, and
  *    the card's First-time mark is `amber-700`. Status on this board is
  *    Tailwind's semantic ramps; `forest` is the lodge's chrome — buttons,
  *    headers, borders, the primary. Pairing a semantic red with a brand green
@@ -426,7 +426,7 @@ function fitVerdict(candidate: PlacementCandidate): string {
 function fitTone(candidate: PlacementCandidate): string {
   return candidate.fit === 'fits'
     ? 'text-green-700 dark:text-green-300'
-    : 'text-red-800 dark:text-red-300'
+    : 'text-red-700 dark:text-red-300'
 }
 
 export function AssignFamilyModal({

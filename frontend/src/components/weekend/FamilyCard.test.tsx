@@ -27,6 +27,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES } from '../../kit/chipLooks'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { FamilyCard, FamilyCardPreview } from './FamilyCard'
 
@@ -955,14 +956,14 @@ describe('FamilyCard — summer’s type scale', () => {
     expect(line).toHaveClass('text-xs')
   })
 
-  it('sets chips at summer’s meta size', () => {
+  it('draws its word chip as the kit pill', () => {
     // Retargeted TWICE now. First off the struck `Power` NEED chip onto the
     // `Near another family` word chip (kindred#2072). That word chip is
     // itself struck now (2026-08-22 — see "the marks kindred#2072 STRUCK"),
     // replaced by `ShareMarks`' icon cluster, which carries no `text-xs`
     // chip class at all — so this retarget lands on `Did not request
-    // sharing` instead (kindred#2072/#2521 pattern). The size rule is
-    // unchanged; only the chip that carried the assertion keeps moving.
+    // sharing` instead (kindred#2072/#2521 pattern). The size is the
+    // app-wide pill's since #3802 (owner, 2026-12-23), 11.5px, not summer's 12px meta size.
     render(
       <FamilyCard
         party={party({
@@ -979,7 +980,7 @@ describe('FamilyCard — summer’s type scale', () => {
         onOpen={vi.fn()}
       />
     )
-    expect(screen.getByText('Did not request sharing')).toHaveClass('text-xs')
+    expect(screen.getByText('Did not request sharing')).toHaveClass(...CHIP_SHAPES.pill.split(' '))
   })
 
   it('sets the need glyph at the chip row’s own icon size, in a chip-height box', () => {
@@ -1417,9 +1418,9 @@ describe('FamilyCard — the need glyphs (kindred#2072)', () => {
     )
     const glyph = screen.getByTestId('need-glyph-power')
     expect(glyph.className).toContain('bg-red-100')
-    expect(glyph.className).toContain('border-red-800')
+    expect(glyph.className).toContain('border-red-700')
     const icon = glyph.querySelector('svg')
-    expect(icon?.getAttribute('class')).toContain('text-red-800')
+    expect(icon?.getAttribute('class')).toContain('text-red-700')
     expect(icon?.getAttribute('class')).not.toContain('text-purple-500')
   })
 
@@ -2251,7 +2252,7 @@ describe('FamilyCard — an adult weekend guest’s need glyphs are the family�
     )
     const glyph = screen.getByTestId('need-glyph-bathroom')
     expect(glyph.className).toContain('bg-red-100')
-    expect(glyph.className).toContain('border-red-800')
+    expect(glyph.className).toContain('border-red-700')
   })
 
   it('draws the power glyph for a CPAP guest', () => {
