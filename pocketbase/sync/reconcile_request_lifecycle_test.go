@@ -77,6 +77,7 @@ func setupReconcileCollections(t *testing.T, app core.App) {
 		MaxSelect: 1,
 	})
 	brCol.Fields.Add(&core.TextField{Name: "disposition_reason"})
+	brCol.Fields.Add(&core.TextField{Name: "request_type"})
 	brCol.Fields.Add(&core.TextField{Name: "source_field"})
 	brCol.Fields.Add(&core.JSONField{Name: "source_fields"})
 	brCol.Fields.Add(&core.BoolField{Name: "staff_touched"})
@@ -979,8 +980,8 @@ func TestReconcileRequestLifecycle_RereadsAnAnswerSavedInTheOldSessionAfterTheMo
 	assertProcessed(t, app, obr, "")
 }
 
-// The friend may have left while the camper was away. Phase C would decline the restored request,
-// but it runs only on nights with an answer to read, so the solver could see it approved until then.
+// The friend may have left while the camper was away. Phase C would decline the restored request, and
+// bring it back only as pending once the friend returned, so staff would approve it a second time.
 func TestReconcileRequestLifecycle_SwitchingBackWaitsForTheFriend(t *testing.T) {
 	t.Parallel()
 	app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
@@ -1016,6 +1017,61 @@ func TestReconcileRequestLifecycle_SwitchingBackWaitsForTheFriend(t *testing.T) 
 	}
 	runReconcile(t, app)
 	assertRequest(t, app, br, "resolved", "exact_match")
+}
+
+// A request Phase C would leave standing is not kept waiting: a waitlisted friend is still a possible
+// bunkmate, and two campers in different summer sessions are apart already.
+func TestReconcileRequestLifecycle_SwitchingBackDoesNotWaitForAFriendWhoseRequestStands(t *testing.T) {
+	t.Parallel()
+	const waitlisted, cancelled = 8, 32
+	const first, second, weekend = 100, 200, 900
+	for name, tc := range map[string]struct {
+		requestType string
+		friend      map[int]int // session -> status
+		back        bool
+	}{
+		"asked for, waitlisted here":                {"bunk_with", map[int]int{first: waitlisted}, true},
+		"asked for, waitlisted here and in another": {"bunk_with", map[int]int{first: waitlisted, second: 2}, false},
+		"asked for, waitlisted for another":         {"bunk_with", map[int]int{second: waitlisted}, false},
+		"asked for, in another":                     {"bunk_with", map[int]int{second: 2}, false},
+		"kept apart, in another":                    {"not_bunk_with", map[int]int{second: 2}, true},
+		"kept apart, waitlisted for another":        {"not_bunk_with", map[int]int{second: waitlisted}, true},
+		"kept apart, waitlisted here":               {"not_bunk_with", map[int]int{first: waitlisted}, true},
+		"kept apart, only at a weekend":             {"not_bunk_with", map[int]int{weekend: 2}, false},
+		"kept apart, waitlisted only for a weekend": {"not_bunk_with", map[int]int{weekend: waitlisted}, false},
+		"kept apart, no longer coming":              {"not_bunk_with", map[int]int{first: cancelled}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			app := testapp.FromTemplate(t, "setupReconcileCollections", setupReconcileCollections)
+			defer app.Cleanup()
+
+			sessions := map[int]*core.Record{
+				first:   saveSession(t, app, first),
+				second:  saveSession(t, app, second),
+				weekend: saveTypedSession(t, app, weekend, sessionTypeFamily),
+			}
+			savePerson(t, app, 1001)
+			camper := saveEnrollment(t, app, 1001, 2, sessions[second], moveEnrolledAt)
+			for session, status := range tc.friend {
+				saveEnrollment(t, app, 1002, status, sessions[session], moveEnrolledAt)
+			}
+			br := saveRequest(t, app, 1001, first, map[string]any{"request_type": tc.requestType})
+			runReconcile(t, app)
+			assertRequest(t, app, br, "declined", "session_mismatch")
+
+			camper.Set("session", sessions[first].Id)
+			if err := app.Save(camper); err != nil {
+				t.Fatalf("switch back: %v", err)
+			}
+			runReconcile(t, app)
+			if tc.back {
+				assertRequest(t, app, br, "resolved", "exact_match")
+			} else {
+				assertRequest(t, app, br, "declined", "session_mismatch")
+			}
+		})
+	}
 }
 
 // Staff can edit a request while the job is running. The job saves whole rows, so it must decide

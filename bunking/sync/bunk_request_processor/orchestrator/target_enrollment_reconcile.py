@@ -178,7 +178,8 @@ def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> Targe
     if target.waitlisted:
         return TargetReconcileAction(br["id"], "reopen", "target_waitlisted")
     if target.elsewhere and br.get("request_type") == "not_bunk_with":
-        if (br.get("confidence_score") or 0) >= NOT_BUNK_WITH_THRESHOLD:
+        merged = _metadata(br).get("merged_from")  # staff's work: they look again, as for any merged one
+        if not merged and (br.get("confidence_score") or 0) >= NOT_BUNK_WITH_THRESHOLD:
             return TargetReconcileAction(br["id"], "reopen", "cross_session_satisfied", "resolved")
         return TargetReconcileAction(br["id"], "reopen", "needs_review")
     return None
@@ -203,6 +204,11 @@ def _action_for_live(br: dict[str, Any], target: _TargetEnrollment) -> TargetRec
     return TargetReconcileAction(br["id"], "decline", reason)
 
 
+def _metadata(br: dict[str, Any]) -> dict[str, Any]:
+    metadata = br.get("metadata")
+    return metadata if isinstance(metadata, dict) else {}
+
+
 def _session_move_will_restore(br: dict[str, Any]) -> bool:
     """Whether reconcile_request_lifecycle puts this declined request back itself.
 
@@ -210,8 +216,8 @@ def _session_move_will_restore(br: dict[str, Any]) -> bool:
     onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
     merged one comes up for review here instead. A staff save drops the note, so it needs no check.
     """
-    metadata = br.get("metadata")
-    if not isinstance(metadata, dict) or _SESSION_MOVE_KEY not in metadata:
+    metadata = _metadata(br)
+    if _SESSION_MOVE_KEY not in metadata:
         return False
     return not metadata.get("merged_from") or metadata[_SESSION_MOVE_KEY].get("staff_request") == br["id"]
 

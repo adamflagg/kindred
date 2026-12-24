@@ -616,6 +616,17 @@ class TestKeepApartAcrossSessions:
         )
         assert verdict is None
 
+    def test_one_staff_merged_while_it_was_set_aside_comes_back_for_review(self) -> None:
+        """The note it carries may be the other request's, so nothing says it was approved."""
+        verdict = _verdict(
+            "not_bunk_with",
+            "declined",
+            "session_mismatch",
+            enrolled={OTHER_SESSION},
+            metadata={"merged_from": ["br9"], "before_session_move": {"status": "resolved", "staff_request": "br9"}},
+        )
+        assert verdict == ("pending", "needs_review")
+
     @pytest.mark.parametrize(
         "sessions", [{"enrolled": {OTHER_SESSION}}, {"waitlisted": {SESSION}}], ids=["elsewhere", "waitlisted"]
     )
