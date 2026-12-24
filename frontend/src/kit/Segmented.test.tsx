@@ -118,6 +118,26 @@ describe('Segmented', () => {
       expect(well).not.toHaveAttribute('aria-label')
     })
 
+    // Parse Analysis: the one source a camper has is picked and has nothing to switch to.
+    it('keeps the picked choice at full strength when it cannot be clicked', () => {
+      render(
+        <Segmented
+          label="Source"
+          value="prod"
+          options={[
+            { value: 'debug', label: 'Debug', disabled: true },
+            { value: 'prod', label: 'Prod', disabled: true },
+          ]}
+          onChange={vi.fn()}
+        />
+      )
+      const picked = screen.getByRole('button', { name: 'Prod' })
+      expect(picked).toBeDisabled()
+      expect(picked).toHaveClass('bg-primary', 'cursor-not-allowed')
+      expect(picked).not.toHaveClass('opacity-45')
+      expect(screen.getByRole('button', { name: 'Debug' })).toHaveClass('opacity-45')
+    })
+
     it('grows a second row instead of overflowing when it may wrap', () => {
       const { rerender } = render(
         <Segmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} wrap />

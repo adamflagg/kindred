@@ -22,7 +22,7 @@ export interface SegmentedOption<V extends string> {
   readonly flagged?: { readonly count: number; readonly title: string }
   /** The words behind the choice; on a disabled one, why it is off. */
   readonly title?: string
-  /** Off: drawn dim, never reported ("Round" on Session rows). */
+  /** Off: never reported, and drawn dim unless it is the picked one ("Round" on Session rows). */
   readonly disabled?: boolean
   /** Drawn before the label. The label alone then names the choice, without its count. */
   readonly icon?: LucideIcon
@@ -110,7 +110,7 @@ export function Segmented<V extends string>({
             aria-label={option.icon ? option.label : undefined}
             title={option.title}
             disabled={option.disabled ?? false}
-            className={`${KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF} ${option.disabled ? 'cursor-not-allowed opacity-45' : ''}`}
+            className={`${KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF} ${option.disabled ? (on ? 'cursor-not-allowed' : 'cursor-not-allowed opacity-45') : ''}`}
             onClick={() => onChange(option.value)}
           >
             <Choice option={option} on={on} />

@@ -305,7 +305,7 @@ export default function SolverDebugImpossibilityModal({
           </div>
         ) : (
           <>
-            <div className="mb-3">
+            <div className="mb-3 font-sans">
               <Segmented<BucketFilter>
                 label="Bucket"
                 wrap
