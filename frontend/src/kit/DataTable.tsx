@@ -232,7 +232,8 @@ export interface DataTableProps<Row> {
    * Row keys of a second table under this one: ↑/↓ go on into them past this table's last row, as one
    * list. Hold the one highlight on the page and pass it to both tables (`highlighted`, `onHighlight`);
    * the second reports its rows through `onRowOrderChange` and sets no `arrowKeys`. A key must name one
-   * row across both tables: prefix the second's if both use the same kind of id. Memoised or state.
+   * row across both tables: prefix the second's if both use the same kind of id. Memoised or state. When
+   * an action takes the open row off the list, the next ↑/↓ goes on from its place.
    */
   readonly arrowKeysAfter?: readonly string[] | undefined
   /** The keys of the rows on screen, in screen order, fired when they change and as [] when the table goes. Stable. */
@@ -697,6 +698,19 @@ export function DataTable<Row>({
     selection.onChange(next)
   }
 
+  // What ↑/↓ walk: this table's rows, then the second's.
+  const walk = useMemo(
+    () => (arrowKeysAfter === undefined ? order : [...order, ...arrowKeysAfter]),
+    [order, arrowKeysAfter]
+  )
+  // The joined walk as it last held the open row, so when an action takes that row off the list ↑/↓ go
+  // on from its place, not from the top of the other table.
+  const lastWalk = useRef<readonly string[]>([])
+  useEffect(() => {
+    if (arrowKeysAfter !== undefined && highlighted !== null && walk.includes(highlighted))
+      lastWalk.current = walk
+  }, [arrowKeysAfter, walk, highlighted])
+
   useEffect(() => {
     if (!arrowKeys) return
     const onKey = (event: KeyboardEvent) => {
@@ -718,14 +732,14 @@ export function DataTable<Row>({
         if (highlighted !== null) setHighlight(null)
         return
       }
-      const walk = arrowKeysAfter === undefined ? order : [...order, ...arrowKeysAfter]
       if (walk.length === 0) return
       event.preventDefault()
-      setHighlight(stepHighlight(walk, highlighted, event.key === 'ArrowDown' ? 1 : -1))
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setHighlight(stepHighlight(walk, highlighted, step, lastWalk.current))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [arrowKeys, arrowKeysAfter, order, highlighted, setHighlight])
+  }, [arrowKeys, walk, highlighted, setHighlight])
 
   // The screen box: its height is what the screen leaves under its own top, measured on mount, on
   // resize and when anything above it changes height; the held header and totals' heights become

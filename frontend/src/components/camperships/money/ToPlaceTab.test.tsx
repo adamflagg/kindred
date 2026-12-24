@@ -76,6 +76,8 @@ let answers: Response[] = []
 // A write held open until the test lets it go (the in-flight traps), and reads that fail.
 let gate: Promise<Response> | null = null
 let failReads = false
+// What the server's own reads answer after a write lands.
+let afterWrite: (() => void) | null = null
 let fetchSpy: MockInstance<typeof fetch>
 // The grants read (the fourth group): none need a camper unless a test says so.
 const NO_GRANT_LINES: ApiAidGrants = { ...GRANTS, needs_camper: [] }
@@ -117,6 +119,7 @@ beforeEach(() => {
   answers = []
   gate = null
   failReads = false
+  afterWrite = null
   grantsRead = NO_GRANT_LINES
   failGrants = false
   downloadSpy.mockClear()
@@ -154,6 +157,7 @@ beforeEach(() => {
       return Promise.resolve(previewAnswer ? previewAnswer(txn) : echoPreview(lastRead, txn))
     }
     if (gate) return gate
+    afterWrite?.()
     return Promise.resolve(answers.shift() ?? json(PLACED))
   })
 })
@@ -1690,6 +1694,65 @@ describe('Money › To place › the outside-grant group (M5)', () => {
       expect(opened()).toEqual(['4000008'])
       await press('ArrowDown')
       expect(opened()).toEqual(['4000008'])
+    })
+
+    // Confirms the Garcia grant line; the grants read then answers `left`.
+    const placeGarcia = async (left: ApiAidGrants) => {
+      answers = [json({ year: 2027, placed: 1, unchanged: 0, operation_id: 'op0000000000009' })]
+      afterWrite = () => {
+        grantsRead = left
+      }
+      renderTab()
+      await userEvent.click(await screen.findByText(GARCIA_GRANT))
+      const panel = await screen.findByTestId('needs-camper-panel')
+      await userEvent.click(within(panel).getByRole('button', { name: 'Confirm' }))
+      await waitFor(() => expect(screen.queryByText(GARCIA_GRANT)).toBeNull())
+      expect(opened()).toEqual([])
+    }
+    const CHEN_ONLY: ApiAidGrants = {
+      ...WITH_LINES,
+      needs_camper: WITH_LINES.needs_camper.filter((n) => n.grant === CHEN_GRANT),
+    }
+
+    it('after a grant line is confirmed, ↓ opens the line that took its place', async () => {
+      await placeGarcia(CHEN_ONLY)
+      await press('ArrowDown')
+      expect(opened()).toEqual(['4000008'])
+    })
+
+    it('after a grant line is confirmed, ↑ opens the line above it', async () => {
+      await placeGarcia(CHEN_ONLY)
+      await press('ArrowUp')
+      expect(opened()).toEqual([campOrder()[4]])
+    })
+
+    it('after the last grant line is confirmed, ↓ holds at the end of the list', async () => {
+      grantsRead = GRANTS
+      await placeGarcia(NO_GRANT_LINES)
+      await press('ArrowDown')
+      expect(opened()).toEqual([campOrder()[4]])
+    })
+
+    it('after a camp line is confirmed, ↓ opens the line that took its place', async () => {
+      reads = [
+        TO_PLACE,
+        {
+          ...TO_PLACE,
+          groups: TO_PLACE.groups.map((g) => ({
+            ...g,
+            lines: g.lines.filter((l) => l.transaction_cm_id !== 3000003),
+          })),
+        },
+      ]
+      renderTab()
+      const panel = await openLine(CHEN_LINE)
+      const camp = campOrder()
+      const below = camp[camp.indexOf('3000003') + 1]
+      expect(camp.indexOf('3000003')).toBeGreaterThan(0)
+      await userEvent.click(within(panel).getByRole('button', { name: 'Confirm' }))
+      await waitFor(() => expect(screen.queryByText(CHEN_LINE)).toBeNull())
+      await press('ArrowDown')
+      expect(opened()).toEqual([below])
     })
   })
 

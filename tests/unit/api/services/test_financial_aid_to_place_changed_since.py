@@ -420,7 +420,9 @@ async def test_a_grant_posted_or_reversed_after_the_posting_day_refuses() -> Non
     assert _codes(changed_since(posted_later, TICK, _since())) == ["grant"]
     reversed_later = await _season(register=[_grant(is_reversed=True, reversal_date="2027-03-10 18:00:00.000Z")])
     reasons = changed_since(reversed_later, TICK, _since())
-    assert [(r.code, r.text) for r in reasons] == [("grant", "an outside grant was posted, reversed or moved (Mar 10)")]
+    assert [(r.code, r.text) for r in reasons] == [
+        ("grant", "an outside grant was posted, reversed, moved or withdrawn (Mar 10)")
+    ]
 
 
 @pytest.mark.asyncio
@@ -859,7 +861,9 @@ async def test_a_line_posted_after_the_posting_day_that_fulfils_an_earlier_commi
     posted = datetime(2027, 3, 10, 18, 0, tzinfo=UTC)
     season = await _season(register=[_grant(fulfils_commitment_id="grt000000000001", posted_at=posted)])
     reasons = changed_since(season, TICK, _since())
-    assert [(r.code, r.text) for r in reasons] == [("grant", "an outside grant was posted, reversed or moved (Mar 10)")]
+    assert [(r.code, r.text) for r in reasons] == [
+        ("grant", "an outside grant was posted, reversed, moved or withdrawn (Mar 10)")
+    ]
 
 
 @pytest.mark.asyncio

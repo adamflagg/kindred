@@ -662,7 +662,7 @@ _TEXT: Final[Mapping[ChangedCode, str]] = {
     "decision": "a round's ask, amount or decision was recorded",
     "hold": "a hold was placed or released",
     "cancellation": "the request was cancelled or reopened in the dashboard",
-    "grant": "an outside grant was posted, reversed or moved",
+    "grant": "an outside grant was posted, reversed, moved or withdrawn",
     "enrollment": "a registration changed in CampMinder",
     "equity": "the camper's equity answers changed in CampMinder",
     "session": "the session changed in CampMinder",
