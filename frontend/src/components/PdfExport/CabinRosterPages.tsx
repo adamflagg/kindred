@@ -108,7 +108,7 @@ function fitToPage(cabin: CabinRoster) {
   return {
     row: { fontSize: font, paddingVertical: ROW_PADDING * closeUp },
     // Two lines in the narrow Age column; any larger and "birthdate" runs into the next column.
-    noBirthdate: { fontSize: Math.min(8, font), color: MUTED },
+    noBirthdate: { fontSize: SMALLEST_FONT, color: MUTED },
     nextRequest: { marginTop: REQUEST_GAP * closeUp },
   }
 }
