@@ -391,7 +391,8 @@ func findOrphanedPersonIDs(csvPersonIDs map[int]bool, existingOBRPersonIDs []int
 
 // purgeOrphanedRequests deletes OBRs and BRs for persons no longer in the CSV.
 // Called after CSV sync to clean up data from campers who have cancelled/unenrolled.
-// Returns the set of OBR person cm_ids (post-purge) for use by the zombie BR sweep.
+// Returns the set of OBR person cm_ids (post-purge) for use by the zombie BR sweep, or nil when
+// this run must not sweep at all; RunSync then skips the zombie sweep as well.
 func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error) {
 	// This sweep is hand-rolled rather than routed through
 	// BaseSyncService.DeleteOrphansGuarded, so it does not pick up
@@ -402,6 +403,18 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	// to one who genuinely cancelled. Skip explicitly rather than purge on an
 	// incomplete set (kindred#2295's precondition, applied by hand here).
 	if s.skipSweepForRejections("bunk_requests", nil) {
+		return nil, nil
+	}
+
+	// A camper missing from attendees never reaches s.csvPersonIDs either, and a
+	// hand-made request is kept only while its camper is enrolled there. So an
+	// attendee sync that came back short makes an enrolled camper look gone, and
+	// staff decisions and hand-made requests do not come back with the next one.
+	// Wait for a complete sync, as the cabin cleanup does. The nil set stops the
+	// zombie sweep too.
+	if hold := enrollmentDeleteHold(s.App, year); hold != "" {
+		slog.Warn("bunk_requests: request cleanup held until a complete attendee sync",
+			"year", year, "reason", hold)
 		return nil, nil
 	}
 

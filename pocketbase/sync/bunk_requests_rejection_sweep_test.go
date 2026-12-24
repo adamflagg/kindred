@@ -27,6 +27,10 @@ import (
 // original_bunk_requests.requester (unlike newBunkRequestsTestApp's plain
 // TextField, which purgeOrphanedRequests' ExpandedOne("requester") can't
 // read) + bunk_requests, the three collections the two sweeps touch.
+//
+// Both sweeps also wait for a complete attendee sync (enrollmentDeleteHold), so
+// the fixture records one clean run. That gate reads attendees too: a test that
+// expects a sweep to run adds the table with addEnrollmentTable.
 func newBunkRequestsPurgeTestApp(t *testing.T) core.App {
 	t.Helper()
 	app, err := testapp.NewTestApp()
@@ -56,6 +60,9 @@ func newBunkRequestsPurgeTestApp(t *testing.T) core.App {
 	if saveErr := app.Save(brs); saveErr != nil {
 		t.Fatalf("save bunk_requests: %v", saveErr)
 	}
+
+	addStrandedSyncRunsCollection(t, app)
+	addAttendeeSyncRun(t, app, attendeeSyncRunSeed{Year: 2026, Started: "2026-12-01 03:00:00.000Z"})
 
 	return app
 }
@@ -96,6 +103,7 @@ func TestPurgeOrphanedRequests_SkipsWhenRunHadRejections(t *testing.T) {
 	t.Parallel()
 
 	app := newBunkRequestsPurgeTestApp(t)
+	addEnrollmentTable(t, app)
 	seedOBR(t, app, 9001, 2026)
 
 	s := NewBunkRequestsSync(app, nil)
@@ -125,6 +133,7 @@ func TestPurgeOrphanedRequests_StillPurgesWithoutRejections(t *testing.T) {
 	t.Parallel()
 
 	app := newBunkRequestsPurgeTestApp(t)
+	addEnrollmentTable(t, app)
 	seedOBR(t, app, 9001, 2026)
 
 	s := NewBunkRequestsSync(app, nil)
