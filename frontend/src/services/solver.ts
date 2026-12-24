@@ -1,8 +1,18 @@
 import type { Constraint, SolverRun } from '../types/app-types'
-import type { ScenarioAssignmentMove, SweepRequest, SweepResponse } from '../types/api-generated'
-import { sendBatchMove } from './batchMove'
+import type {
+  ApplySolverResponse,
+  ScenarioAssignmentMove,
+  SweepRequest,
+  SweepResponse,
+} from '../types/api-generated'
+import { BatchMoveError, sendBatchMove } from './batchMove'
 
 export type { SweepRequest, SweepResponse }
+
+/** The heading over a solver save's skipped campers. */
+export function skippedHeading(count: number): string {
+  return `The solver's cabin was not saved for ${count} camper${count === 1 ? '' : 's'}`
+}
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
 
@@ -440,20 +450,21 @@ export const solverService = {
   async applySolverResults(
     solverRunId: string,
     fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
-  ): Promise<void> {
-    const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/apply/${solverRunId}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    })
-
-    if (!response.ok) {
-      const error = await response.text()
-      throw new Error(`Failed to apply solver results: ${error}`)
+  ): Promise<ApplySolverResponse> {
+    const response = await sendBatchMove(
+      () =>
+        fetchWithAuth(`${SOLVER_API_URL}/solver/apply/${solverRunId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      'Failed to apply solver results'
+    )
+    try {
+      return (await response.json()) as ApplySolverResponse
+    } catch (error) {
+      // Saved, but the reply that names any skipped camper was lost on the way.
+      throw new BatchMoveError(`Unreadable apply reply: ${String(error)}`, response.status, true)
     }
-
-    await response.json()
   },
 
   // Helper to validate constraints before solving

@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
-import SolverProgressModal, { type SolverProgressState } from './SolverProgressModal'
+import type { SkippedCamper } from '../types/api-generated'
+import SolverProgressModal, {
+  type SolverProgressState,
+  useSolverProgress,
+} from './SolverProgressModal'
 
 const completedStateWithImpossibles: SolverProgressState = {
   isOpen: true,
@@ -142,5 +146,75 @@ describe('SolverProgressModal parent-NBW override (#1638 Stream C)', () => {
     }
     render(<SolverProgressModal state={noYields} onClose={() => {}} />)
     expect(screen.queryByText(/parent .*do-not-bunk.* overridden/i)).toBeNull()
+  })
+})
+
+describe('SolverProgressModal failures', () => {
+  function Failed({ how }: { how?: 'save' }) {
+    const { state, start, fail } = useSolverProgress()
+    return (
+      <>
+        <button
+          onClick={() => {
+            start(60)
+            fail('What went wrong', how)
+          }}
+        >
+          go
+        </button>
+        <SolverProgressModal state={state} onClose={() => {}} />
+      </>
+    )
+  }
+
+  it('a failed solve points at Pre-Check', () => {
+    render(<Failed />)
+    fireEvent.click(screen.getByText('go'))
+    expect(screen.getByText('What went wrong')).toBeInTheDocument()
+    expect(screen.getByText('Unable to find a solution')).toBeInTheDocument()
+    expect(screen.getByText(/Pre-Check/)).toBeInTheDocument()
+  })
+
+  it('a failed save does not say there was no solution, or send staff to Pre-Check', () => {
+    render(<Failed how="save" />)
+    fireEvent.click(screen.getByText('go'))
+    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getByText('What went wrong')).toBeInTheDocument()
+    expect(screen.getByText('Problem saving the results')).toBeInTheDocument()
+    expect(screen.queryByText('Unable to find a solution')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Pre-Check/)).not.toBeInTheDocument()
+  })
+})
+
+describe('SolverProgressModal skipped campers', () => {
+  const PILAR = {
+    person_cm_id: 101,
+    name: 'Pilar Birdsong',
+    reason: 'not enrolled in this session',
+  }
+  const TARIQ = { person_cm_id: 102, name: 'Tariq Castellanos', reason: 'cabin G-9 was not found' }
+  const show = (skipped: SkippedCamper[]) =>
+    render(
+      <SolverProgressModal
+        state={{ ...completedStateWithImpossibles, stats: { skipped_campers: skipped } }}
+        onClose={() => {}}
+      />
+    )
+
+  it('names each one, with why', () => {
+    show([PILAR, TARIQ])
+    expect(screen.getByText("The solver's cabin was not saved for 2 campers")).toBeInTheDocument()
+    expect(screen.getByText('Pilar Birdsong: not enrolled in this session')).toBeInTheDocument()
+    expect(screen.getByText('Tariq Castellanos: cabin G-9 was not found')).toBeInTheDocument()
+  })
+
+  it('says one camper, not one campers', () => {
+    show([PILAR])
+    expect(screen.getByText("The solver's cabin was not saved for 1 camper")).toBeInTheDocument()
+  })
+
+  it('says nothing when everyone was saved', () => {
+    show([])
+    expect(screen.queryByText(/was not saved/)).not.toBeInTheDocument()
   })
 })

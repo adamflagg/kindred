@@ -13,15 +13,31 @@ import { useState, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '../../kit/toast'
 import {
+  skippedHeading,
   solverService,
   type SolverDiagnostics,
   type StaffNbwYieldRaw,
   type ParentNbwYieldRaw,
 } from '../../services/solver'
+import { moveFailureMessage } from '../../services/batchMove'
 import { graphCacheService } from '../../services/GraphCacheService'
+import type { SkippedCamper } from '../../types/api-generated'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
 import { askConfirm } from '../../kit/confirm'
+
+/** What a save left undone. `failure` is what to tell staff when none of it was confirmed. */
+interface SaveOutcome {
+  failure?: string
+  skipped: SkippedCamper[]
+}
+
+/** A delayed save's problems. The run's dialog may still be open over the toast, so it stays until dismissed. */
+function toastSaveProblems({ failure, skipped }: SaveOutcome): void {
+  const people = skipped.map(({ name, reason }) => `${name} (${reason})`).join(', ')
+  const message = failure ?? (people && `${skippedHeading(skipped.length)}: ${people}`)
+  if (message) toast.error(message, { duration: Infinity })
+}
 
 /** Type for fetchWithAuth function from useApiWithAuth */
 export type FetchWithAuthFn = (
@@ -73,6 +89,10 @@ export interface UseSolverOperationsOptions {
 
 export interface SolverRunResultWithStats {
   success: boolean
+  /** The run found cabins but they were not saved; `errorMessage` says what to tell staff. */
+  saveFailed?: true
+  /** Campers the save had nowhere to put, on a success. */
+  skipped?: SkippedCamper[]
   stats?: SolverStats | undefined
   errorMessage?: string | undefined
   diagnostics?: SolverDiagnostics | undefined
@@ -111,6 +131,44 @@ export function useSolverOperations({
 
   const canClearAssignments = currentScenario !== null
 
+  /** Save a finished run to its scenario and refresh the board, whether or not the save worked. */
+  const applyResults = useCallback(
+    async (runId: string): Promise<SaveOutcome> => {
+      setIsApplyingResults(true)
+      let outcome: SaveOutcome
+      try {
+        const { skipped } = await solverService.applySolverResults(runId, fetchWithAuth)
+        outcome = { skipped }
+      } catch (error) {
+        console.error('Failed to apply solver results:', error)
+        outcome = {
+          failure: moveFailureMessage('Saving the solver results', error),
+          skipped: [],
+        }
+      }
+
+      // After a failure too: a refusal can mean the board was out of date, and an unconfirmed save may have landed.
+      const sessionCmId = parseInt(selectedSession, 10)
+      if (!isNaN(sessionCmId)) {
+        graphCacheService.invalidate(sessionCmId)
+      }
+      // Issue #1040 / #1041 — graph borders + satisfaction must refresh after re-assign.
+      invalidateAssignmentDerivedQueries(queryClient)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['campers', selectedSession] }),
+        queryClient.invalidateQueries({ queryKey: ['bunks', selectedSession] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.bunkRequestStatus() }),
+        queryClient.invalidateQueries({ queryKey: ['all-sessions'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() }),
+      ])
+
+      setIsApplyingResults(false)
+      setCapturedScenarioId(null)
+      return outcome
+    },
+    [selectedSession, fetchWithAuth, queryClient]
+  )
+
   const handleRunSolver = useCallback(
     async (timeLimit: number = 60): Promise<SolverRunResultWithStats> => {
       setIsSolving(true)
@@ -147,78 +205,24 @@ export function useSolverOperations({
             )
           }
 
-          // Auto-apply results if enabled
-          if (autoApplyEnabled) {
-            const applyResults = async () => {
-              setIsApplyingResults(true)
-
-              try {
-                await solverService.applySolverResults(solverRun.id, fetchWithAuth)
-
-                // Invalidate all related queries to force refresh
-                await Promise.all([
-                  queryClient.invalidateQueries({
-                    queryKey: ['campers', selectedSession],
-                  }),
-                  queryClient.invalidateQueries({
-                    queryKey: ['bunks', selectedSession],
-                  }),
-                  queryClient.invalidateQueries({
-                    queryKey: queryKeys.bunkRequestStatus(),
-                  }),
-                  queryClient.invalidateQueries({ queryKey: ['all-sessions'] }),
-                  queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() }),
-                ])
-                // Issue #1040 / #1041 — graph borders + satisfaction must refresh after re-assign.
-                invalidateAssignmentDerivedQueries(queryClient)
-              } catch (applyError) {
-                console.error('Failed to apply solver results:', applyError)
-              } finally {
-                setIsApplyingResults(false)
-                setCapturedScenarioId(null)
-              }
-            }
-
-            // Apply with timeout if configured
-            if (autoApplyTimeout > 0) {
-              setTimeout(() => void applyResults(), autoApplyTimeout * 1000)
-            } else {
-              await applyResults()
-            }
-          } else {
-            // Legacy behavior - ask to apply
-            if (askConfirm('Apply results? This will update all camper assignments.')) {
-              setIsApplyingResults(true)
-
-              try {
-                await solverService.applySolverResults(solverRun.id, fetchWithAuth)
-
-                // Invalidate all related queries to force refresh
-                await Promise.all([
-                  queryClient.invalidateQueries({
-                    queryKey: ['campers', selectedSession],
-                  }),
-                  queryClient.invalidateQueries({
-                    queryKey: ['bunks', selectedSession],
-                  }),
-                  queryClient.invalidateQueries({
-                    queryKey: queryKeys.bunkRequestStatus(),
-                  }),
-                  queryClient.invalidateQueries({ queryKey: ['all-sessions'] }),
-                  queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() }),
-                ])
-                // Issue #1040 / #1041 — graph borders + satisfaction must refresh after re-assign.
-                invalidateAssignmentDerivedQueries(queryClient)
-              } catch (applyError) {
-                console.error('Failed to apply solver results:', applyError)
-              } finally {
-                setIsApplyingResults(false)
-              }
-            }
+          let saved: SaveOutcome = { skipped: [] }
+          if (autoApplyEnabled && autoApplyTimeout > 0) {
+            setTimeout(
+              () => void applyResults(solverRun.id).then(toastSaveProblems),
+              autoApplyTimeout * 1000
+            )
+          } else if (
+            autoApplyEnabled ||
+            askConfirm('Apply results? This will update all camper assignments.')
+          ) {
+            saved = await applyResults(solverRun.id)
+          }
+          if (saved.failure) {
+            return { success: false, saveFailed: true, errorMessage: saved.failure }
           }
 
           // Return success with stats
-          return { success: true, stats: resultStats }
+          return { success: true, stats: resultStats, skipped: saved.skipped }
         } else {
           const errorMessage = solverRun.error_message ?? 'Optimization failed'
           // #1656 — a failed run is returned (not thrown) now that diagnostics
@@ -245,7 +249,7 @@ export function useSolverOperations({
       autoApplyEnabled,
       autoApplyTimeout,
       fetchWithAuth,
-      queryClient,
+      applyResults,
       respectLocks,
       lockedBunkCmIds,
     ]
