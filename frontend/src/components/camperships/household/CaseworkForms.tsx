@@ -213,7 +213,8 @@ function CorrectionForm({
     const y = correctionValue(kind, b)
     return x.kind === 'ok' && y.kind === 'ok' && x.value === y.value
   }
-  const picked = picks.find((pick) => same(pick.value, value))
+  // The same text is the same pick too: a form left blank has no figure to read, and is still the way back.
+  const picked = picks.find((pick) => pick.value.trim() === value.trim() || same(pick.value, value))
 
   /**
    * `raw` null is the way back to the form's figure: the one-form "The form's $X" pick. A form's

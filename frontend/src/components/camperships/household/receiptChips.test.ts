@@ -181,7 +181,7 @@ describe("the camp's match in the R1 chip", () => {
         }),
       ],
     ],
-  ] as [string, readonly AidTraceStep[]][])('adds up to the Total: %s', (_, trace) => {
+  ] as Array<[string, readonly AidTraceStep[]]>)('adds up to the Total: %s', (_, trace) => {
     const line = receiptChips(trace)
     const money = (text: string) => Number(text.replace(/[$,]/g, ''))
     const sum = line.chips

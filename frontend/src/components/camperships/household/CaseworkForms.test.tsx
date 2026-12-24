@@ -108,6 +108,53 @@ describe('IncomeCorrection (main spec §9.3)', () => {
     )
   })
 
+  it.each([
+    ['money', 'total_rent', '900.00', '900'],
+    ['count', 'num_children', '3', '3'],
+  ])(
+    'undoes a correction to a %s answer the family left blank, sending null',
+    async (_, name, effective) => {
+      const { income } = countAnswer()
+      const blank = {
+        field: name,
+        synced: '',
+        effective,
+        corrected: true,
+        changed_since_correction: false,
+        history: [],
+      }
+      render(<IncomeCorrection page={PAGE} income={income} answer={blank} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
+      await userEvent.click(screen.getByRole('button', { name: "The form's —" }))
+      expect(screen.getByRole('button', { name: "The form's —" })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Save the Correction' }))
+      expect(spies.correction).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { field: name, new_value: null, reason: '' } })
+      )
+    }
+  )
+
+  it('does not read a half-typed figure as the blank form answer', async () => {
+    const { income } = countAnswer()
+    const blank = {
+      field: 'total_rent',
+      synced: '',
+      effective: '900.00',
+      corrected: true,
+      changed_since_correction: false,
+      history: [],
+    }
+    render(<IncomeCorrection page={PAGE} income={income} answer={blank} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
+    await userEvent.clear(screen.getByLabelText('Rent'))
+    await userEvent.type(screen.getByLabelText('Rent'), '9x')
+    await userEvent.click(screen.getByRole('button', { name: 'Save the Correction' }))
+    expect(spies.correction).not.toHaveBeenCalled()
+  })
+
   it('renders a yes/no answer as a Yes/No select and sends the flag as a string (m5)', async () => {
     const { income } = countAnswer()
     const flag = {

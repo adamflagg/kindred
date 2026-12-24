@@ -831,6 +831,47 @@ describe('Correct… and the open editor (one open editor per page)', () => {
   })
 })
 
+describe('Correct… and a season switch', () => {
+  it("closes an open correction when the other season's page is already loaded", async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    const at = (year: number) => ({ data: householdPage({ year }), isLoading: false, error: null })
+    const tree = (
+      <MemoryRouter initialEntries={['/aid/households/1000001']}>
+        <Routes>
+          <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    result = at(2027)
+    const { rerender } = render(tree)
+    await userEvent.click(screen.getByRole('button', { name: /^Income/ }))
+    const answerRow = screen.getByText('Children').closest('tr') as HTMLElement
+    await userEvent.click(within(answerRow).getByRole('button', { name: 'Correct…' }))
+    await userEvent.type(screen.getByLabelText('Reason'), 'Confirmed by phone')
+
+    // A refetch of the same season keeps what is typed.
+    result = at(2027)
+    rerender(
+      <MemoryRouter initialEntries={['/aid/households/1000001']}>
+        <Routes>
+          <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    expect(screen.getByLabelText('Reason')).toHaveValue('Confirmed by phone')
+
+    result = at(2026)
+    rerender(
+      <MemoryRouter initialEntries={['/aid/households/1000001']}>
+        <Routes>
+          <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+    expect(screen.queryByLabelText('Reason')).toBeNull()
+  })
+})
+
 describe('Correct… opens in the answers column (owner bug B30)', () => {
   beforeEach(() => {
     granted = ['financial_aid.view', 'financial_aid.casework']

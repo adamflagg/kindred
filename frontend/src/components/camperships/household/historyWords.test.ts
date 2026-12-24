@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ApiAidHistoryEntry } from '../../../types/api-types'
+import type { ApiAidHistoryEntry, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { householdPage, householdRequest, receiptOut } from './householdFixtures'
 import { historyCsv } from './householdModel'
 import { historyLines, historyMeta, lineText, staffNames, whoWords } from './historyWords'
@@ -33,6 +33,23 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     expect(lines[0]!.date).toBe('Feb 2')
     expect(lines[2]!.reason).toBe('Pay stub shows the new salary')
     expect(lines[0]!.reason).toBeNull()
+  })
+
+  it("words an undone correction as the figure going back to the form's, or to blank", () => {
+    const undo = (field: string, previous_value: string, value: string) =>
+      one({
+        action: 'correct',
+        entity: 'aid_application_corrections',
+        request_id: null,
+        actor: 'test@example.com',
+        after: { field, value, previous_value },
+      })
+    expect(undo('total_gross_income', '92000.00', '84000.00')).toBe(
+      'Test corrected gross income, $92,000 → $84,000'
+    )
+    expect(undo('non_retirement_savings', '5000.00', '')).toBe(
+      'Test corrected savings (not retirement), $5,000 → —'
+    )
   })
 
   it('bolds the amounts, as the Season history does', () => {
@@ -393,6 +410,100 @@ describe('who: staff by a readable name, the system by its job', () => {
       ],
     })
     expect(staffNames(page).get('staff.one@example.com')).toBe('Jordan')
+  })
+
+  /** One request's log and receipts: `[action, sign-in, after]`, oldest first. */
+  const paged = (
+    receipts: ApiAidHouseholdRequest['receipts'],
+    log: ReadonlyArray<readonly [string, string, Record<string, unknown>]>
+  ) =>
+    householdPage({
+      requests: [householdRequest(ROW_SAMUEL, { receipts })],
+      history: log.map(([action, actor, after], i) => ({
+        ...HISTORY[0]!,
+        action,
+        entity: 'aid_decisions',
+        entity_id: `reqsamuel000005:${String(after['round'])}`,
+        request_id: 'reqsamuel000005',
+        actor,
+        operation_id: `op${String(i).padStart(13, '0')}`,
+        after,
+      })),
+    })
+
+  it('names the keyer and the approver of a Round 3 amount each as themselves', () => {
+    const page = paged(
+      [receiptOut(3, { decided_by_name: 'Pat Rivera' })],
+      [
+        ['post', 'dana@example.com', { amount: '1800', round: 1 }],
+        ['award', 'dana@example.com', { amount: '1000', round: 3 }],
+        ['approve', 'finance@example.com', { round: 3 }],
+      ]
+    )
+    expect(texts(page)).toEqual([
+      "Dana marked Samuel's Round 1 posted at $1,800",
+      "Dana entered Samuel's Round 3 amount, $1,000",
+      "Pat approved Samuel's Round 3",
+    ])
+  })
+
+  it('names the re-keyer, not the approver, when the amount was keyed again after an approval', () => {
+    const page = paged(
+      [receiptOut(3, { decided_by_name: 'Dana Chen' })],
+      [
+        ['award', 'registrar@example.com', { amount: '1000', round: 3 }],
+        ['approve', 'pat@example.com', { round: 3 }],
+        ['award', 'registrar@example.com', { amount: '900', round: 3 }],
+      ]
+    )
+    expect(texts(page)).toEqual([
+      "Dana entered Samuel's Round 3 amount, $1,000",
+      "Pat approved Samuel's Round 3",
+      "Dana entered Samuel's Round 3 amount, $900",
+    ])
+  })
+
+  it('names only the standing tick from the receipt when a round was unticked and ticked by someone else', () => {
+    const ticked = receiptOut(1, {
+      kind: 'locked',
+      lock_source: 'tick',
+      ticked_by_name: 'Blair Sam',
+    })
+    const page = paged(
+      [ticked],
+      [
+        ['post', 'alex@example.com', { amount: '1800', round: 1 }],
+        ['unpost', 'alex@example.com', { round: 1 }],
+        ['post', 'registrar@example.com', { amount: '1800', round: 1 }],
+      ]
+    )
+    expect(texts(page)).toEqual([
+      "Alex marked Samuel's Round 1 posted at $1,800",
+      "Alex unchecked Posted on Samuel's Round 1",
+      "Blair marked Samuel's Round 1 posted at $1,800",
+    ])
+  })
+
+  it("gives nobody the receipt's name when the round's latest post is the ledger's", () => {
+    const page = paged(
+      [receiptOut(1, { kind: 'locked', lock_source: 'tick', ticked_by_name: 'Blair Sam' })],
+      [
+        ['post', 'alex@example.com', { amount: '1800', round: 1 }],
+        ['post', 'system:ledger', { amount: '1800', round: 1 }],
+      ]
+    )
+    expect(staffNames(page).size).toBe(0)
+  })
+
+  it('leaves a marked award type out: it never decides a Round 3 amount', () => {
+    const page = paged(
+      [receiptOut(3, { decided_by_name: 'Pat Rivera' })],
+      [
+        ['approve', 'finance@example.com', { round: 3 }],
+        ['award', 'dana@example.com', { amount: '0', round: 3, decision_type: 'full_cost_type' }],
+      ]
+    )
+    expect([...staffNames(page)]).toEqual([['finance@example.com', 'Pat']])
   })
 
   it("falls back to the sign-in's first word, capitalised, never the whole email", () => {

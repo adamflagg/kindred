@@ -92,24 +92,37 @@ function roundOf(entry: ApiAidHistoryEntry): number | null {
   return Number.isInteger(n) && n > 0 ? n : null
 }
 
-/** Sign-in → first name, from the receipts that name who ticked or decided a round. */
+/** An `award` that marks an award type (CS-5): it decides no amount, so the receipt's decider is not its author. */
+const marksAwardType = (entry: ApiAidHistoryEntry) =>
+  textOf(field(entry.after, 'decision_type')) !== null
+
+/**
+ * Sign-in → first name, from the receipts that name who ticked or decided a round. A receipt holds one name of
+ * each kind, the one that stands now, so it belongs to the round's latest entry of that kind and to no earlier one:
+ * the tick after an undo may be someone else's, and an approval takes the place of whoever keyed the amount (a
+ * re-keyed amount takes it back).
+ */
 export function staffNames(page: ApiAidHouseholdPage): Map<string, string> {
   const names = new Map<string, string>()
-  for (const entry of page.history) {
-    if (entry.entity !== 'aid_decisions' || entry.actor.startsWith('system:')) continue
-    const round = roundOf(entry)
-    const receipt = page.requests
-      .find((r) => r.row.request_id === entry.request_id)
-      ?.receipts.find((r) => r.round === round)
-    const name =
-      entry.action === 'post' && receipt?.label.lock_source === 'tick'
-        ? receipt.label.ticked_by_name
-        : entry.action === 'award'
-          ? receipt?.label.decided_by_name
-          : null
-    // The latest tick of a round is the one its receipt names: later entries overwrite.
-    if (name !== null && name !== undefined && name.trim() !== '') {
-      names.set(entry.actor, firstWord(name))
+  const learn = (entry: ApiAidHistoryEntry | undefined, name: string | null) => {
+    if (entry === undefined || entry.actor.startsWith('system:')) return
+    if (name !== null && name.trim() !== '') names.set(entry.actor, firstWord(name))
+  }
+  for (const request of page.requests) {
+    for (const { round, label } of request.receipts) {
+      const entries = page.history.filter(
+        (entry) =>
+          entry.entity === 'aid_decisions' &&
+          entry.request_id === request.row.request_id &&
+          roundOf(entry) === round
+      )
+      const posted = entries.findLast((entry) => entry.action === 'post')
+      learn(posted, label.lock_source === 'tick' ? label.ticked_by_name : null)
+      const decided = entries.findLast(
+        (entry) =>
+          entry.action === 'approve' || (entry.action === 'award' && !marksAwardType(entry))
+      )
+      learn(decided, label.decided_by_name)
     }
   }
   return names
@@ -316,8 +329,9 @@ function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePa
       if (entry.action !== 'correct') return null
       const name = textOf(field(entry.after, 'field'))
       if (name === null) return [plain('corrected an answer')]
-      const from = textOf(field(entry.after, 'original_value')) ?? ''
-      const to = textOf(field(entry.after, 'new_value')) ?? ''
+      // The log's own names (casework correct_answer): an undo's `value` is the form's figure, blank when it was.
+      const from = textOf(field(entry.after, 'previous_value')) ?? ''
+      const to = textOf(field(entry.after, 'value')) ?? ''
       return [
         plain(`corrected ${lowerFirst(answerWords(name))}, `),
         strong(answerValue(name, from)),

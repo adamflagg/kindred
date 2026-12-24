@@ -268,6 +268,9 @@ export default function AidHouseholdPage() {
         >
           {(loaded) => (
             <HouseholdBody
+              // A new family or season starts afresh: an open correction holds the old page's figure, and saving it
+              // here would write it to this one. The loaded page's own year, so nothing closes before it lands.
+              key={`${String(loaded.year)}:${String(loaded.household_cm_id)}`}
               page={loaded}
               view={view}
               canWork={canWork}
