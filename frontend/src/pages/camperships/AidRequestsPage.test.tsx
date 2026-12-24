@@ -12,6 +12,7 @@ import {
   ROW_SAMUEL,
 } from '../../components/camperships/requests/gridFixtures'
 import { DETAIL_POSTED } from '../../components/camperships/season/historyFixtures'
+import { line, REGISTRAR_TODAY } from '../../components/camperships/today/todayFixtures'
 import type {
   ApiAidApprovedRules,
   ApiAidGrid,
@@ -19,6 +20,7 @@ import type {
   ApiAidHistoryOperationDetail,
   ApiAidReportRequestIds,
   ApiAidRound,
+  ApiAidToday,
 } from '../../types/api-types'
 import AidRequestsPage from './AidRequestsPage'
 
@@ -100,6 +102,15 @@ let reportIdsRead: {
 }
 vi.mock('../../hooks/camperships/useAidReportRequests', () => ({
   useAidReportRequests: () => reportIdsRead,
+}))
+// Today's read, for the requests one of its lines counted: set per test.
+let todayRead: { data: ApiAidToday | undefined; error: Error | null; refetch?: () => unknown }
+const todayEnabled = vi.fn()
+vi.mock('../../hooks/camperships/useAidToday', () => ({
+  useAidToday: (options: { enabled?: boolean }) => {
+    todayEnabled(options.enabled)
+    return todayRead
+  },
 }))
 // PR 3 (owner Q1-A): the band's link to Form intake counts Needs a look.
 let intakeSummary: { data: { needs_look: number } | undefined } = { data: { needs_look: 5 } }
@@ -209,6 +220,8 @@ beforeEach(() => {
   grid = { data: LIVE, isLoading: false, error: null }
   operation = { data: undefined, error: null, isLoading: false }
   reportIdsRead = { data: undefined, error: null }
+  todayRead = { data: undefined, error: null }
+  todayEnabled.mockClear()
   granted = ['financial_aid.view']
   intakeSummary = { data: { needs_look: 5 } }
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -679,6 +692,91 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       const where = screen.getByTestId('where')
       expect(where).toHaveTextContent('/aid/households/')
       expect(where).not.toHaveTextContent('report=')
+    })
+  })
+
+  describe("a Today line's requests (Today › Open)", () => {
+    const LOWER = '/aid/requests?today=lower_award'
+    const EVERYONE = ['Emma Johnson', 'Samuel Johnson', 'Liam Garcia', 'Olivia Chen', 'Riley Sam']
+    const counted = (...names: string[]): ApiAidToday => ({
+      ...REGISTRAR_TODAY,
+      casework: [
+        line('lower_award', names.length, {
+          request_ids: GRID_ROWS.filter((r) => names.includes(r.camper_name)).map(
+            (r) => r.request_id
+          ),
+        }),
+      ],
+    })
+    const shown = () => EVERYONE.filter((name) => screen.queryByText(name) !== null)
+
+    it('lists exactly the requests the line counted, with a chip that clears back to All', async () => {
+      todayRead = { data: counted('Samuel Johnson', 'Olivia Chen'), error: null }
+      renderAt(LOWER)
+      expect(shown()).toEqual(['Samuel Johnson', 'Olivia Chen'])
+      const chip = 'Over the cost: lower the award · 2'
+      expect(screen.getByText(chip)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: `Clear ${chip}` }))
+      expect(screen.getByTestId('where')).not.toHaveTextContent('today=')
+      expect(shown()).toEqual(EVERYONE)
+    })
+
+    it('narrows with the other id filters: only the rows in both', () => {
+      todayRead = { data: counted('Samuel Johnson', 'Olivia Chen'), error: null }
+      operation = {
+        data: {
+          ...DETAIL_POSTED,
+          rows: GRID_ROWS.filter((r) => r.camper_name !== 'Samuel Johnson').map((r) => ({
+            ...DETAIL_POSTED.rows[0]!,
+            request_id: r.request_id,
+          })),
+        },
+        error: null,
+        isLoading: false,
+      }
+      renderAt(`${LOWER}&op=${'o'.repeat(15)}`)
+      expect(shown()).toEqual(['Olivia Chen'])
+    })
+
+    it('shows none of the rows while Today is being read, never all of them', () => {
+      renderAt(LOWER)
+      expect(screen.getByText('Reading Today…')).toBeInTheDocument()
+      expect(shown()).toEqual([])
+    })
+
+    it('shows none of the rows when the read failed, and tries again', async () => {
+      const refetch = vi.fn()
+      todayRead = { data: undefined, error: new Error('boom'), refetch }
+      renderAt(LOWER)
+      expect(shown()).toEqual([])
+      await userEvent.click(screen.getByRole('button', { name: "Couldn't read · Try Again" }))
+      expect(refetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows none of the rows when this Today has no such line', () => {
+      todayRead = { data: { ...REGISTRAR_TODAY, casework: null }, error: null }
+      renderAt(LOWER)
+      expect(screen.getByText('Not on your Today')).toBeInTheDocument()
+      expect(shown()).toEqual([])
+    })
+
+    it('keeps the line on view links, but off the household link, which the walk would ignore', async () => {
+      todayRead = { data: counted('Emma Johnson'), error: null }
+      renderAt(LOWER)
+      expect(viewLink('Needs an offer')).toHaveAttribute(
+        'href',
+        expect.stringContaining('today=lower_award')
+      )
+      await userEvent.click(screen.getByRole('link', { name: 'Emma Johnson' }))
+      const where = screen.getByTestId('where')
+      expect(where).toHaveTextContent('/aid/households/')
+      expect(where).not.toHaveTextContent('today=')
+    })
+
+    it('reads Today only for a link that names one of its lines', () => {
+      renderAt('/aid/requests')
+      renderAt('/aid/requests?today=needs_offer')
+      expect(todayEnabled.mock.calls.every(([enabled]) => enabled === false)).toBe(true)
     })
   })
 

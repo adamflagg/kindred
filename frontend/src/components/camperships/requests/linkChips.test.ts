@@ -1,5 +1,5 @@
 /**
- * The filters a link carries (?live, ?op, ?report, ?figure) as removable toolbar chips (design-language
+ * The filters a link carries (?live, ?op, ?report, ?today, ?figure) as removable toolbar chips (design-language
  * §6; answers 1a R3–R6): the old sentence is each chip's title, a failed read is an amber chip with
  * its Try Again, and nothing sits as a row above the grid.
  */
@@ -12,6 +12,7 @@ const base = {
   figure: null,
   op: { on: false, state: 'ready', count: 0 },
   report: { on: false, state: 'ready', kind: 'statistics', count: 0, missing: 0 },
+  today: null,
 } as const
 
 describe('linkChips', () => {
@@ -105,5 +106,35 @@ describe('linkChips', () => {
       figure: { measure: 'accepted', round: 'all' },
     }).map((c) => c.key)
     expect(keys).toEqual(['live', 'figure'])
+  })
+
+  describe("a Today line's requests", () => {
+    const line = { label: 'Over the cost: lower the award', count: 3 }
+
+    it('names the line and how many it counted', () => {
+      expect(linkChips({ ...base, today: { ...line, state: 'ready' } })).toEqual([
+        {
+          key: 'today',
+          label: 'Over the cost: lower the award · 3',
+          title: 'The 3 requests Today counts under “Over the cost: lower the award”. ✕ shows all.',
+          warn: false,
+          retry: false,
+        },
+      ])
+      const [one] = linkChips({ ...base, today: { ...line, count: 1, state: 'ready' } })
+      expect(one?.title).toMatch(/^The 1 request Today counts/)
+    })
+
+    it('says it is reading, that the read failed (Try Again), or that this Today has no such line', () => {
+      const chipIn = (state: 'reading' | 'failed' | 'missing') =>
+        linkChips({ ...base, today: { ...line, count: 0, state } })[0]
+      expect(chipIn('reading')).toMatchObject({ label: 'Reading Today…', warn: false })
+      expect(chipIn('failed')).toMatchObject({
+        label: "Couldn't read · Try Again",
+        warn: true,
+        retry: true,
+      })
+      expect(chipIn('missing')).toMatchObject({ label: 'Not on your Today', warn: false })
+    })
   })
 })

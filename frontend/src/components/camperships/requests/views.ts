@@ -571,8 +571,8 @@ export interface GridFilters {
    */
   readonly round: RoundFilter | null
   /**
-   * Exactly these requests, or null for no such filter: a History operation's (`?op=`) or a Reports
-   * count's (`?report=`, slice 4 J), both read from the server's own list.
+   * Exactly these requests, or null for no such filter: a History operation's (`?op=`), a Reports
+   * count's (`?report=`, slice 4 J) or a Today line's (`?today=`), each read from the server's own list.
    */
   readonly ids: ReadonlySet<string> | null
   /** Only live requests, as the budget's demand counts them (owner, Decision 6(b)); arrives on a link. */

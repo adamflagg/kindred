@@ -13,10 +13,12 @@ import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { DefRef } from '../../../kit/DefinitionNotes'
+import { INTAKE_WORDS, originOf, originTitle } from '../intake/intakeModel'
+import { OriginMark } from '../marks/RequestMarks'
 import { NeedsAttentionCell } from './NeedsAttentionCell'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
-import { matchedId, type CellValue } from '../../../kit/table'
+import { matchedId, type CellValue, type FitContent } from '../../../kit/table'
 import { attentionFor } from './attention'
 import { awardTypeChip } from './awardType'
 import { camperLabel, camperTitle, householdLabelOf, sessionCell } from './cells'
@@ -164,6 +166,12 @@ const OUTSIDE_OF: Partial<Record<GridColumnKey, (row: ApiAidGridRow) => CellOuts
   posted: outsideOfPosted,
 }
 
+/**
+ * Session's fit while a request on the list carries an origin mark: the mark beside a tiny name is wider than the 136px
+ * a name alone may take ("S2 from registration · review"), and a mark is never cut.
+ */
+const SESSION_FIT_MARKED: FitContent = { pad: 18, min: 76, max: 260 }
+
 const NAME_LINK = 'text-primary font-medium hover:underline'
 
 const splitTitle = (payers: number) =>
@@ -250,8 +258,21 @@ function renderFor(
         )
       }
     case 'session':
-      // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
-      return (row) => <span className={KIT_CUT}>{sessionCell(row).text}</span>
+      return (row) => {
+        const { text } = sessionCell(row)
+        const from = row.came_from ?? null
+        const origin = from === null ? null : originOf(from)
+        // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
+        if (from === null || origin === null) return <span className={KIT_CUT}>{text}</span>
+        // Where it came from, the household card's own mark (design-language §6). The line keeps its natural width, so
+        // the column fits the mark whole (SESSION_FIT_MARKED); only a long name cuts.
+        return (
+          <span className="inline-flex items-center gap-1 align-bottom">
+            <span className="max-w-[72px] truncate">{text}</span>
+            <OriginMark origin={origin} title={originTitle(from, INTAKE_WORDS)} />
+          </span>
+        )
+      }
     case 'stage':
       return (row) => {
         const stage = requestStage(row)
@@ -403,7 +424,8 @@ function buildColumns(
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
-  figure: SeasonFigure | null
+  figure: SeasonFigure | null,
+  marked: boolean
 ): Array<DataColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
@@ -418,7 +440,7 @@ function buildColumns(
       flex: spec.flex,
       pinned: spec.pinned,
       pinnedRight: spec.pinnedRight,
-      fitContent: spec.fitContent,
+      fitContent: key === 'session' && marked ? SESSION_FIT_MARKED : spec.fitContent,
       inCsv: spec.inCsv,
       csv: spec.csv ? (row: ApiAidGridRow) => spec.csv?.(row, ctx) ?? '' : undefined,
       searchable: key === 'requestedBy' || key === 'camper',
@@ -485,6 +507,7 @@ export function RequestsGrid({
   onMarkPosted,
   figure,
 }: RequestsGridProps) {
+  const originShown = rows.some((row) => (row.came_from ?? null) !== null)
   const columns = useMemo(
     () =>
       buildColumns(
@@ -496,9 +519,10 @@ export function RequestsGrid({
         onTick,
         noteMarks,
         outsideMark,
-        figure ?? null
+        figure ?? null,
+        originShown
       ),
-    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure]
+    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure, originShown]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: TableRowNav) => (

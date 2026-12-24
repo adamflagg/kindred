@@ -5,10 +5,11 @@ import { parseOp } from './opFilter'
 import { parseReportParam, type ReportAddress } from './reportFilter'
 import { parseSeasonFigure, type FigureMeasure, type SeasonFigure } from './seasonFigure'
 import { resolveStrip, shownView, type RequestLens } from './strip'
+import { parseTodayLine, type ListedLine } from './todayFilter'
 import { parseRoundFilter, type RequestView, type RoundFilter } from './views'
 
 export type GridParamName =
-  'program' | 'pool' | 'round' | 'live' | FigureMeasure | 'ids' | 'row' | 'op' | 'report'
+  'program' | 'pool' | 'round' | 'live' | FigureMeasure | 'ids' | 'row' | 'op' | 'report' | 'today'
 
 export interface GridParams {
   /** What the grid shows: the stage under the lens, or the lens alone (T4). */
@@ -33,8 +34,8 @@ export interface GridParams {
   readonly group: string | null
   /** The highlighted request as the URL has it: the page seeds its state from it, once (Decision 2). */
   readonly row: string | null
-  /** A Today line whose requests the grid shows (Decision 10). */
-  readonly today: string | null
+  /** `?today=`: a Today line whose requests the grid shows (Decision 10; todayFilter.ts). */
+  readonly today: ListedLine | null
   readonly setParam: (name: GridParamName, value: string | null) => void
   /** Several at once, in one replace (the Program dropdown sets one of pool/program and clears the other). */
   readonly setParams: (changes: Partial<Record<GridParamName, string | null>>) => void
@@ -112,7 +113,7 @@ export function useGridParams(): GridParams {
     sort: params.get('sort'),
     group: params.get('group'),
     row: params.get('row'),
-    today: params.get('today'),
+    today: parseTodayLine(params.get('today')),
     setParam,
     setParams: setMany,
   }

@@ -83,7 +83,7 @@ export function reportRequestIds(
   return data === undefined ? null : new Set(data.request_ids)
 }
 
-/** Two id filters at once (a History operation and a Reports count): the rows in both. */
+/** Two id filters at once (a History operation, a Reports count, a Today line): the rows in both. */
 export function bothIds(
   a: ReadonlySet<string> | null,
   b: ReadonlySet<string> | null

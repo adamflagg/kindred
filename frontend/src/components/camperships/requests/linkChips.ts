@@ -1,13 +1,13 @@
 /**
  * The filters a link carries, as removable toolbar chips (design-language §6; answers 1a R3–R6). Each
- * chip's old sentence is its title. Pure: the page reads the URL and the two id reads, this words them.
+ * chip's old sentence is its title. Pure: the page reads the URL and the id reads, this words them.
  */
 import { OP_MISSING } from './opFilter'
 import { missingWords, REPORT_WORDS, reportWords } from './reportFilter'
 import { figureWords, type SeasonFigure } from './seasonFigure'
 
 export interface LinkChip {
-  readonly key: 'live' | 'op' | 'report' | 'figure'
+  readonly key: 'live' | 'op' | 'report' | 'today' | 'figure'
   readonly label: string
   readonly title: string
   /** A failed read: the chip is amber. */
@@ -30,6 +30,12 @@ export interface LinkChipInput {
     /** Ids the count holds that this list does not. */
     readonly missing: number
   }
+  /** A Today line's requests, in the line's own words; null: no such filter. */
+  readonly today: {
+    readonly label: string
+    readonly state: ReadState
+    readonly count: number
+  } | null
 }
 
 const SHOW_ALL = '✕ shows all.'
@@ -53,7 +59,7 @@ export function linkChips(input: LinkChipInput): LinkChip[] {
       )
     )
   }
-  const { op, report, figure } = input
+  const { op, report, today, figure } = input
   if (op.on) {
     if (op.state === 'failed') {
       out.push(
@@ -108,6 +114,31 @@ export function linkChips(input: LinkChipInput): LinkChip[] {
       const missing = gap === null ? '' : ` · ${gap}`
       out.push(
         chip('report', `${name} count · ${String(report.count)}`, `${words}${missing}. ${SHOW_ALL}`)
+      )
+    }
+  }
+  if (today !== null) {
+    const { label, state, count } = today
+    if (state === 'failed') {
+      out.push(
+        chip(
+          'today',
+          RETRY_LABEL,
+          `Couldn't read Today's “${label}”. Try Again, or ✕ to show all.`,
+          { warn: true, retry: true }
+        )
+      )
+    } else if (state === 'missing') {
+      out.push(chip('today', 'Not on your Today', `Your Today has no “${label}” line. ${SHOW_ALL}`))
+    } else if (state === 'reading') {
+      out.push(chip('today', 'Reading Today…', `Reading Today's “${label}”. ${SHOW_ALL}`))
+    } else {
+      out.push(
+        chip(
+          'today',
+          `${label} · ${String(count)}`,
+          `The ${String(count)} ${count === 1 ? 'request' : 'requests'} Today counts under “${label}”. ${SHOW_ALL}`
+        )
       )
     }
   }
