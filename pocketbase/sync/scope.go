@@ -26,8 +26,9 @@ const (
 	// NOT the same population on both sides: the PERSON pass covers family-camp weekends AND
 	// adult programs (SessionResolver.GetWeekendPersonIDsAnyStatus -- an adult weekend's cabin
 	// is a person custom field), while the HOUSEHOLD pass covers family-camp weekends and their
-	// Adult Reg guests, not adult programs (GetFamilyCampHouseholdIDsAnyStatus). The name predates the adult half and is kept so the
-	// registered job IDs, sync_runs history and the admin UI stay continuous.
+	// Adult Reg guests, not adult programs (GetFamilyCampHouseholdIDsAnyStatus). The name
+	// predates the adult half and is kept so the registered job IDs, sync_runs history and the
+	// admin UI stay continuous.
 	//
 	// Since campership SP1 the no-session (daily cron) cohort on both sides also includes
 	// the financial-aid cohort (aid_cohort.go). The name, and the registered job ids built

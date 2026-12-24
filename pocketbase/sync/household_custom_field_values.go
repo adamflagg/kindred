@@ -36,6 +36,10 @@ type HouseholdCustomFieldValuesSync struct {
 	// uncollectedDefs are the definitions this run skips and its orphan sweep must not judge
 	// (uncollected_custom_fields.go). Sync sets it on every run.
 	uncollectedDefs map[string]bool
+
+	// cabinClears handles a cabin answer CampMinder stopped returning: it is recorded as cleared,
+	// not just deleted (lodging_cleared_placements.go). Sync sets it on every run.
+	cabinClears *cabinClears
 }
 
 // NewHouseholdCustomFieldValuesSync creates a new household custom field values sync service
@@ -138,6 +142,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("preloading field definition mapping: %w", err)
 	}
 	s.uncollectedDefs = uncollectedDefIDs(fieldDefMapping)
+	s.cabinClears = newCabinClears(fieldDefMapping)
 
 	// Pre-load existing records for this year. customValuesPreloadKey
 	// (custom_values_preload_key.go) is the shared builder: KeyBuilder
@@ -149,6 +154,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("preloading existing records: %w", err)
 	}
+	storedAnswers := storedAnswersByOwner(existingRecords, "household", s.uncollectedDefs)
 
 	s.SyncSuccessful = true
 
@@ -183,6 +189,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		// Fetch custom field values for this household
+		answeredBefore := len(s.ProcessedKeys)
 		err := s.syncHouseholdCustomFieldValues(
 			ctx, householdCMID, householdPBId, year, fieldDefMapping, existingRecords)
 		if err != nil {
@@ -196,6 +203,7 @@ func (s *HouseholdCustomFieldValuesSync) Sync(ctx context.Context) error {
 		}
 
 		sweptOwners[householdPBId] = true
+		s.cabinClears.noteAnswer(householdPBId, len(s.ProcessedKeys)-answeredBefore, storedAnswers[householdPBId])
 	}
 
 	// Delete orphans
@@ -636,6 +644,7 @@ func (s *HouseholdCustomFieldValuesSync) processHouseholdCustomFieldValue(
 // household's values; anything else is invisible to the sweep, exactly as it
 // should be.
 func (s *HouseholdCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map[string]bool) error {
+	s.deleteOrphanRow = s.cabinClears.deleteRow(s.App, "household", "households")
 	return s.DeleteOrphansGuarded(
 		"household_custom_values",
 		func(record *core.Record) (string, bool) {
@@ -645,6 +654,9 @@ func (s *HouseholdCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map
 			}
 			// Skipped, so never seen: its absence says nothing about CampMinder (kindred#2624).
 			if s.uncollectedDefs[record.GetString("field_definition")] {
+				return "", false
+			}
+			if s.cabinClears.unjudged(householdPBId, record.GetString("field_definition")) {
 				return "", false
 			}
 
