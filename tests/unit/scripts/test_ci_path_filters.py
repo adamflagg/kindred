@@ -22,7 +22,11 @@ import subprocess
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import pytest
 import yaml
+
+from tests.unit.api.services.test_aid_adults_guards import ALLOWED as AID_ADULTS_FILES
+from tests.unit.scripts.python_test_reads import TestModule, may_read
 
 REPO_ROOT = Path(__file__).parents[3]
 CI_WORKFLOW = REPO_ROOT / ".github/workflows/ci.yml"
@@ -1300,3 +1304,161 @@ def test_frontend_gate_covers_every_file_outside_frontend_a_vitest_file_reads():
     assert not uncovered, f"{len(uncovered)} files read by vitest cannot trigger tests-frontend: " + "; ".join(
         f"{p} (read by {ts[0]})" for p, ts in sorted(uncovered.items())
     )
+
+
+# --- tests-python ------------------------------------------------------------
+#
+# The same hole on the Python side, and the widest: parity tests here read Go,
+# TypeScript, prompts, migrations, Dockerfiles and shell scripts. The scanner and
+# its limits are in python_test_reads.py.
+
+# (test file, folder or glob it walks) -> why the filter does not list what it
+# walks. Watching these would run the Python suite on every Go or frontend PR.
+PYTHON_TREE_SCANS = (
+    {
+        ("tests/unit/api/services/test_aid_adults_guards.py", folder): (
+            "allow-list scan of the whole tree for one field name; the files it names are asserted below"
+        )
+        for top in ("api", "bunking", "docker", "frontend/src", "pocketbase", "scripts")
+        for folder in (top, f"{top}/**/*")
+    }
+    | {
+        ("tests/unit/scripts/test_lineage_switch_order.py", walked): (
+            "looks for a second caller of one route; the one folder allowed to call it is on the filter"
+        )
+        for walked in ("frontend/src", "frontend/src/**/*.ts", "frontend/src/**/*.tsx")
+    }
+    | {
+        ("tests/setup/test_fixture_migration_pin.py", "pocketbase/**/*.go"): (
+            "looks for a migration registered in Go code, which this repo has never had"
+        ),
+        ("tests/unit/scripts/test_ci_path_filters.py", "frontend/public/**/*"): (
+            "lists file names to check docker-lint's gate, and docker-lint watches them itself"
+        ),
+    }
+)
+
+
+def _python_test_reads() -> dict[tuple[str, str], set[str]]:
+    """{(test file, the file, folder or glob it reads): the tracked files that is}."""
+    tracked = set(_all_tracked())
+    parsed: dict[str, TestModule] = {}
+
+    def parse(path: str) -> TestModule:
+        if path not in parsed:
+            parsed[path] = TestModule(path, (REPO_ROOT / path).read_text(), load)
+        return parsed[path]
+
+    def load(module: str) -> TestModule | None:
+        base = module.replace(".", "/")
+        path = next((p for p in (f"{base}.py", f"{base}/__init__.py") if p in tracked), None)
+        return parse(path) if path else None
+
+    return {
+        (test, named): hits
+        for test in sorted(t for t in tracked if t.startswith("tests/") and t.endswith(".py"))
+        if may_read((REPO_ROOT / test).read_text())
+        for named, hits in parse(test).reads(tracked).items()
+    }
+
+
+def test_tests_python_gate_covers_every_file_a_python_test_reads():
+    """A PR changing only one of these files merged green with its parity test never run."""
+    reads = _python_test_reads()
+    # Prove the scanner sees each idiom, so an empty result cannot pass vacuously.
+    named = {name for _, name in reads}
+    for path, idiom in {
+        "frontend/src/constants/permissions.ts": 'REPO_ROOT / "a" / "b"',
+        "frontend/src/components/camperships/season/rules/rulesModel.ts": 'REPO / "a/b"',
+        "config/prompts/parse_bunk_with.txt": 'open("a/b")',
+        "docker/Caddyfile": "REPO_ROOT / a parametrize argument",
+        "docker/Dockerfile.api": "a path joined inside a helper",
+        "pocketbase/jotform/*.go": "a glob",
+        "pocketbase/pb_migrations": "a folder handed to a function",
+    }.items():
+        assert path in named, f"scanner missed {idiom}: {path}"
+
+    patterns = _patterns_gating("tests-python")
+    uncovered: dict[str, str] = {}
+    for (test, name), hits in reads.items():
+        if (test, name) in PYTHON_TREE_SCANS:
+            continue
+        for hit in hits:
+            # A walk over a folder of code picks up its CLAUDE.md; no test reads one that way.
+            if not _matches(hit, patterns) and not (hit != name and hit.endswith(".md")):
+                uncovered[hit] = test
+    assert not uncovered, f"{len(uncovered)} files read by Python tests cannot trigger tests-python: " + "; ".join(
+        f"{path} (read by {test})" for path, test in sorted(uncovered.items())
+    )
+
+
+def test_every_exempt_tree_scan_still_exists():
+    """A stale exemption would hide the next read that happens to match it."""
+    stale = sorted(set(PYTHON_TREE_SCANS) - set(_python_test_reads()))
+    assert not stale, f"no longer read, remove from PYTHON_TREE_SCANS: {stale}"
+
+
+def test_tests_python_gate_covers_the_files_the_aid_adults_scan_names():
+    """Its folders are exempt above, but losing the field from a file it names fails it."""
+    patterns = _patterns_gating("tests-python")
+    uncovered = sorted(f for f in AID_ADULTS_FILES if not _matches(f, patterns))
+    assert not uncovered, f"cannot trigger tests-python: {uncovered}"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # Not refreshing the CD fixture for a new migration is what
+        # tests/setup/test_fixture_migration_pin.py exists to stop, and it runs here.
+        "pocketbase/pb_migrations/1500009999_new_table.js",
+        # Data the Python code itself loads, which the scanner cannot see.
+        "config/prompts/new_prompt.txt",
+        "bunking/geo_normalizer/data/new_places.json",
+        "config/branding.json",
+    ],
+)
+def test_tests_python_gate_covers_a_new_migration_prompt_or_data_file(path):
+    assert _matches(path, _patterns_gating("tests-python"))
+
+
+def _reads_of(source: str, tracked: set[str]) -> set[str]:
+    return set(TestModule("tests/unit/test_x.py", source, lambda _: None).reads(tracked))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'ROOT = Path(__file__).resolve().parents[2]\nX = ROOT / "a" / "b.ts"',
+        'X = Path(__file__).parent.parent.parent / "a/b.ts"',
+        'X = Path(__file__).parents[2].joinpath("a", "b.ts")',
+        'text = open("a/b.ts").read()',
+        'text = Path("a/b.ts").read_text()',
+        'ROOT = Path(__file__).parents[2]\nfor name in ("b.ts", "c.ts"):\n    (ROOT / "a" / name).read_text()',
+        'ROOT = Path(__file__).parents[2]\nNAMES = ["a/b.ts"]\nX = [ROOT / n for n in NAMES]',
+        'ROOT = Path(__file__).parents[2]\ndef read(name):\n    return (ROOT / name).read_text()\nread("a/b.ts")',
+        'def root():\n    return Path(__file__).parents[2]\ndef test_x(root):\n    (root / "a/b.ts").read_text()',
+        'ROOT = Path(__file__).parents[2]\n@pytest.mark.parametrize(("n", "f"), [(1, "a/b.ts")])\n'
+        "def test_x(n, f):\n    (ROOT / f).read_text()",
+    ],
+)
+def test_the_python_read_scanner_follows_each_way_a_test_spells_a_path(source):
+    assert _reads_of(source, {"a/b.ts", "a/other.ts"}) == {"a/b.ts"}
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'def test_x(tmp_path):\n    (tmp_path / "a/b.ts").write_text("")',
+        'CASES = ["a/b.ts"]',
+        'assert impacted(["a/b.ts"])',
+        # A name means what its own function gave it, not what another one did.
+        'ROOT = Path(__file__).parents[2]\ndef one():\n    n = "a/b.ts"\ndef two(n):\n    ROOT / n',
+    ],
+)
+def test_the_python_read_scanner_ignores_a_path_that_is_only_data(source):
+    assert _reads_of(source, {"a/b.ts"}) == set()
+
+
+def test_the_python_read_scanner_counts_an_unknown_file_name_as_its_whole_folder():
+    source = 'A = Path(__file__).parents[2] / "a"\ndef read(name):\n    return (A / name).read_text()'
+    assert _reads_of(source, {"a/b.ts", "a/c.ts", "d/e.ts"}) == {"a"}
