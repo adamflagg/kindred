@@ -501,6 +501,39 @@ func TestCancelledStaffRunHoldsTheQueueUntilItsJobEnds(t *testing.T) {
 	})
 }
 
+// TestCancelDuringTheFirstTimeSetupWaitsForItsJob: on a database with no person tag definitions a
+// full run first fills the shared definition tables, and Cancel is offered by then. It keeps the
+// same promise there: the setup job that is running ends first, no later one starts, and a queued
+// sync can start as soon as the run is over.
+func TestCancelDuringTheFirstTimeSetupWaitsForItsJob(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover)
+	runInBubble(t, func(t *testing.T) {
+		setup := GetJobsForPhase(PhaseGlobal)
+		first, second, card := &rowJob{minutes: 10}, &rowJob{minutes: 10}, &rowJob{minutes: 1}
+		o := newRowJobOrchestrator(t, map[string]*rowJob{setup[0]: first, setup[1]: second, "bunks": card})
+		enqueueCard(t, o, "bunks")
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(2*time.Minute, cancel)
+
+		if err := o.runGlobalTableBootstrap(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("the setup returned %v, want context.Canceled", err)
+		}
+		if _, _, wrote, _ := first.counts(); wrote != first.minutes {
+			t.Errorf("the setup ended with its job %d of %d minutes in", wrote, first.minutes)
+		}
+		if qs, release := o.takeQueuedSync(); qs == nil {
+			t.Error("the queued sync could not start when the cancelled setup ended")
+		} else {
+			release()
+		}
+		time.Sleep(time.Hour)
+		if runs, _, _, _ := second.counts(); runs != 0 {
+			t.Error("a later setup job started after Cancel")
+		}
+	})
+}
+
 // TestARunClearsOnlyItsOwnCancel: the nightly can start beside a staff full run. Whichever ends
 // first must not take the other's Cancel with it, and one press stops both.
 func TestARunClearsOnlyItsOwnCancel(t *testing.T) {

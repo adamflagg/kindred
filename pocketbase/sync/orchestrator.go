@@ -2822,13 +2822,6 @@ func (o *Orchestrator) runWeeklyJobs(ctx context.Context, weeklyJobs []string) e
 		o.currentRunIndex = i
 		o.mu.Unlock()
 
-		// Check if context is canceled
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		default:
-		}
-
 		// Add spacing between jobs (except for the first one)
 		if i > 0 {
 			slog.Info("Waiting before next sync", "duration", o.jobSpacing)
@@ -2837,8 +2830,13 @@ func (o *Orchestrator) runWeeklyJobs(ctx context.Context, weeklyJobs []string) e
 
 		slog.Info("Weekly sync: Starting service", "service", jobName, "current", i+1, "total", len(weeklyJobs))
 
-		// Run sync and wait for completion
-		if err := o.runSyncAndWait(ctx, jobName, batch); err != nil {
+		// Run sync and wait for completion. The bootstrap runs inside a staff full run, so Cancel
+		// and that run's time limit can end ctx here.
+		err := o.runJobToEnd(ctx, jobName, batch, nil)
+		if errors.Is(err, errJobNotStarted) {
+			return ctx.Err()
+		}
+		if err != nil {
 			slog.Error("Weekly sync: service failed", "service", jobName, "error", err)
 			// Continue with other syncs even if one fails
 		} else {
