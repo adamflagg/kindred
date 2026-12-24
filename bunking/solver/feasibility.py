@@ -14,7 +14,7 @@ from ortools.sat.python import cp_model
 from bunking.logging_config import get_logger
 from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK
 from bunking.solver.constraint_classification import diagnostic_probe_constraints
-from bunking.solver.constraints.age_spread import _age_to_months
+from bunking.solver.constraints.helpers import age_to_months
 
 if TYPE_CHECKING:
     from bunking.config import ConfigLoader
@@ -415,7 +415,7 @@ def _explain_age_spread_infeasibility(input_data: DirectSolverInput) -> str | No
         for cm in member_cms:
             person = person_by_cm.get(cm)
             if person is not None and hasattr(person, "age"):
-                ages_months.append(_age_to_months(person.age))
+                ages_months.append(age_to_months(person.age))
         if len(ages_months) < 2:
             continue
         spread = max(ages_months) - min(ages_months)
