@@ -71,6 +71,8 @@ var serialGroups = []struct {
 			"TestActiveSeasonYearFailsClosedWhenUnset",
 			"TestExportFilterNilVersusEmpty",
 			"TestExportGlobalsOnCurrentYearOnly",
+			"TestNightlyWritesTheTabsTheHourlyRunChanged",
+			"TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne",
 			"TestSyncGlobalsFailureIsSoftYearDataFailureIsHard",
 			"TestHandleMultiWorkbookExportDefaultBranchResetsYear",
 			"TestHandleMultiWorkbookExportDefaultBranchClearsFilter",
@@ -116,6 +118,7 @@ var serialGroups = []struct {
 		reason: "t.Setenv: exercises the aid Google Form gate's environment read itself",
 		tests: []string{
 			"TestAidGoogleFormGateNeedsGoogleAndAFormID",
+			"TestExportFilterAddsTheHourlyJobsTabs",
 		},
 	},
 	{
