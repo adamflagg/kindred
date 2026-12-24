@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HouseholdMedical, RosterPartyRow } from '../../types/lodging'
 import { queryKeys } from '../../utils/queryKeys'
 import { PartyRequestSections } from './PartyRequestSections'
+import { retryRead } from '../../utils/queryRetry'
 
 let canManage = true
 vi.mock('../../hooks/usePermissions', () => ({
@@ -44,7 +45,10 @@ beforeEach(() => {
   })
   // The app's own rule (`utils/queryClient.ts`): what is read stays for the session.
   client = new QueryClient({
-    defaultOptions: { queries: { staleTime: 30 * 60_000, gcTime: 60 * 60_000 } },
+    // The app's own read rule (utils/queryClient.ts), with no wait before the second try.
+    defaultOptions: {
+      queries: { staleTime: 30 * 60_000, gcTime: 60 * 60_000, retry: retryRead, retryDelay: 0 },
+    },
   })
 })
 
