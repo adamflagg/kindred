@@ -189,7 +189,7 @@ echo "Areas to check:"
 $HAS_PYTHON     && echo "  - Python (ruff format, ruff check, mypy, pytest)" || true
 $HAS_GO         && echo "  - Go (build, golangci-lint, tests)" || true
 $HAS_FRONTEND   && echo "  - Frontend (prettier, eslint, tsc, vitest)" || true
-$HAS_MIGRATIONS && echo "  - Migrations (header, options anti-pattern, build)" || true
+$HAS_MIGRATIONS && echo "  - Migrations (header, options anti-pattern, CD fixture refreshed, build)" || true
 $HAS_PB_JS      && echo "  - PocketBase JS (eslint)" || true
 $HAS_SHELL      && echo "  - Shell (shellcheck)" || true
 $HAS_LODGING    && echo "  - Lodging Name Guard (no hardcoded unit names)" || true
@@ -224,7 +224,8 @@ if $HAS_PYTHON; then
     run_check "mypy" uv run mypy . --explicit-package-bases
 
     # Unit tests
-    run_check "pytest (unit)" uv run pytest tests/unit/ -v --tb=short
+    # -n auto: every CPU, or kheavy's cap. Same flags as the push hook and CI.
+    run_check "pytest (unit)" uv run pytest tests/unit/ -n auto --dist worksteal -v --tb=short
 fi
 
 # ── Go checks ──────────────────────────────────────────────────────────
@@ -373,6 +374,10 @@ if $HAS_MIGRATIONS; then
         fail "no options:{} anti-pattern"
         FAILURES+=("options:{} anti-pattern found")
     fi
+
+    # A new migration needs tests/fixtures/synthetic_pb/data.db.gz refreshed with
+    # it. The push hook runs pytest only when Python changed, so say so here.
+    run_check "CD fixture has every migration" uv run pytest tests/setup/test_fixture_migration_pin.py -q --tb=short
 
     # Go build covers migration parsing
     if ! $HAS_GO; then
