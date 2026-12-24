@@ -43,7 +43,10 @@ def on_own_thread[**P, T](job: Callable[P, Coroutine[Any, Any, T]]) -> Callable[
             return await asyncio.shield(running)
         except asyncio.CancelledError:
             started.add_done_callback(cancel)
-            await asyncio.wait({running})
+            # Behind the API's auth middleware a cancel is repeated until the request ends, so one wait is not enough.
+            while not running.done():
+                with contextlib.suppress(asyncio.CancelledError):
+                    await asyncio.wait({running})
             raise
 
     return run

@@ -93,8 +93,12 @@ async def test_a_blocking_step_leaves_the_loop_free(run: Run, step: str) -> None
 
 
 @pytest.mark.asyncio
-async def test_cancelling_the_request_stops_the_run_before_the_request_ends(run: Run) -> None:
-    """The season's one-run lock is held by the request, so the request must not end while its run still writes."""
+@pytest.mark.parametrize("cancels", [1, 2])
+async def test_cancelling_the_request_stops_the_run_before_the_request_ends(run: Run, cancels: int) -> None:
+    """The season's one-run lock is held by the request, so the request must not end while its run still writes.
+
+    More than one cancel is the normal case: the auth middleware's task group repeats it until the request ends.
+    """
     started, stopped = threading.Event(), threading.Event()
 
     async def process(**_kwargs: Any) -> dict[str, Any]:
@@ -110,7 +114,9 @@ async def test_cancelling_the_request_stops_the_run_before_the_request_ends(run:
     request = asyncio.create_task(run.start())
     while not started.is_set():
         await asyncio.sleep(TICK_SECONDS)
-    request.cancel()
+    for _ in range(cancels):
+        request.cancel()
+        await asyncio.sleep(0)  # the request handles this one before the next
     with pytest.raises(asyncio.CancelledError):
         await request
 
