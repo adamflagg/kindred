@@ -680,8 +680,9 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
   }
   const detailRow = (name: string) => {
     const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
-    const cell = within(table).getByText(name, { exact: false, selector: 'td' })
-    return within(cell.closest('tr') as HTMLElement)
+    // This season's rows come first; a session it does not offer follows them, and can share the name
+    const [cell] = within(table).getAllByText(name, { exact: false, selector: 'td' })
+    return within(cell?.closest('tr') as HTMLElement)
       .getAllByRole('cell')
       .map((c) => c.textContent)
   }

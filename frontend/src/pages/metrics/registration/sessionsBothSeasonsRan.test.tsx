@@ -93,6 +93,13 @@ const cells = (title: string, name: string) =>
     .getAllByRole('cell')
     .map((c) => c.textContent)
 
+/** The sessions a table lists, top to bottom, by the name each row opens with. */
+const sessionsIn = (title: string) =>
+  within(card(title))
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => r.firstElementChild?.firstChild?.textContent)
+
 /** The compare season's own session list is still loading, or failed. */
 const listsNotIn = (state: { sessionsRunLoading?: boolean; sessionsRunError?: Error }) => {
   const retrySessionsRun = vi.fn()
@@ -255,8 +262,43 @@ describe('Registration › Cancellations', () => {
     show([cancelled(9100001, 4), cancelled(9100003, 2)], [cancelled(9100002, 6)])
     expect(cells('Session Details', 'Session 2').slice(-2)).toEqual(['0', '+4'])
     expect(cells('Session Details', 'Session 7').slice(-2)).toEqual(['—', '—'])
-    // Its own list holds this season's cancellations only
-    expect(rowOf('Session Details', 'Session 3')).toBeUndefined()
+  })
+
+  it('Session Details lists the same sessions as the comparison table, in its order', () => {
+    show(
+      [cancelled(9100003, 2), cancelled(9100001, 4)],
+      [cancelled(9100002, 6), cancelled(9100004, 1)]
+    )
+    expect(sessionsIn('Session Details')).toEqual(sessionsIn(TABLE))
+    // Runs this season with nobody cancelled: a true 0 in every column
+    expect(cells('Session Details', 'Session 3')).toEqual([
+      'Session 3',
+      ...Array<string>(8).fill('0'),
+      '6',
+      '−6',
+    ])
+    // Not offered this season: no figures of its own
+    expect(cells('Session Details', 'Session 8')).toEqual([
+      'Session 8not offered in 2027',
+      ...Array<string>(8).fill('—'),
+      '1',
+      '−1',
+    ])
+  })
+
+  it('Session Details adds no row with Compare off', () => {
+    scope()
+    vi.mocked(useMetricsSession).mockReturnValue({
+      ...vi.mocked(useMetricsSession)(),
+      compareYear: null,
+      isComparing: false,
+    })
+    vi.mocked(useComparisonCancellationData).mockReturnValue(
+      loaded(metrics([cancelled(9100001, 4)]), undefined as never)
+    )
+    render(<CancellationAnalysis />)
+    expect(sessionsIn('Session Details')).toEqual(['Session 2'])
+    expect(cells('Session Details', 'Session 2')).toHaveLength(9)
   })
 
   it('is busy until both seasons have listed their sessions', () => {
@@ -310,6 +352,28 @@ describe('Registration › Waitlist', () => {
     const retry = listsNotIn({ sessionsRunError: new Error('no list') })
     show([waitlisted(9100001, 4)], [waitlisted(9100002, 6)])
     expectPairingError(retry)
+  })
+
+  it('Session Details lists the same sessions as the comparison table, in its order', () => {
+    show(
+      [waitlisted(9100003, 2), waitlisted(9100001, 4)],
+      [waitlisted(9100002, 6), waitlisted(9100004, 1)]
+    )
+    expect(sessionsIn('Session Details')).toEqual(sessionsIn(TABLE))
+    // Runs this season with no waitlist: a true 0 in every column
+    expect(cells('Session Details', 'Session 3')).toEqual([
+      'Session 3',
+      ...Array<string>(5).fill('0'),
+      '6',
+      '−6',
+    ])
+    // Not offered this season: no figures of its own
+    expect(cells('Session Details', 'Session 8')).toEqual([
+      'Session 8not offered in 2027',
+      ...Array<string>(5).fill('—'),
+      '1',
+      '−1',
+    ])
   })
 
   it('pairs a session with no waitlist in one season, and still says NEW for a real one', () => {

@@ -197,13 +197,38 @@ export interface PriorFigure {
   value: number
 }
 
+/** One session of a compared breakdown, with both its sides, for a table that shows more than the one figure. */
+export interface PairedSessionRow<T> {
+  key: string
+  session_name: string
+  /** False for a session this season does not run ("not offered"). */
+  offered: boolean
+  /** This season's row; undefined when nobody is in the session, or it is not offered. */
+  current: T | undefined
+  /** What it compares with; undefined for a session the other season did not run. */
+  prior: PriorFigure | undefined
+}
+
+/** The rows of a breakdown with nothing to compare. */
+export function uncomparedRows<T extends PairableSession & { session_name: string }>(
+  current: readonly T[]
+): Array<PairedSessionRow<T>> {
+  return current.map((row) => ({
+    key: String(row.session_cm_id),
+    session_name: row.session_name,
+    offered: true,
+    current: row,
+    prior: undefined,
+  }))
+}
+
 /**
  * Items for a `ComparisonSummaryTable` of a by-session breakdown, paired one-to-one by
  * `pairSessionsOneToOne`: render with `matchKey="pairKey"`. A current row and its one prior row
  * share a pairKey; values are never added together. A session both seasons `run` with a row in only
  * one of them is paired at 0 (`sessionsWithNobody`, last in its season); a row nothing paired keeps a
- * key of its own and shows as NEW or GONE. Each side keeps its own order. `priorOf` gives what each of
- * `current`'s rows is paired with.
+ * key of its own and shows as NEW or GONE. Each side keeps its own order. `rows` is the same sessions in the
+ * table's order, for the page's Session Details.
  */
 export function pairedSummaryItems<T extends PairableSession & { session_name: string }>(
   current: readonly T[],
@@ -214,7 +239,7 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
 ): {
   primaryData: PairedSummaryItem[]
   compareData: PairedSummaryItem[]
-  priorOf: Map<T, PriorFigure>
+  rows: Array<PairedSessionRow<T>>
 } {
   type Figure = PairableSession & PriorFigure
   const figure = (row: T): Figure => ({
@@ -241,12 +266,8 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
 
   const { matches } = pairSessionsOneToOne(currentRows, priorRows, seasons)
   const pairOfPrior = new Map<Figure, number>()
-  const priorOf = new Map<T, PriorFigure>()
   matches.forEach((p, i) => {
-    if (!p) return
-    pairOfPrior.set(p, i)
-    const row = current[i]
-    if (row) priorOf.set(row, { session_name: p.session_name, value: p.value })
+    if (p) pairOfPrior.set(p, i)
   })
 
   const primaryData = currentRows.map((c, i) => ({
@@ -262,5 +283,30 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
       pairKey: i === undefined ? `retired-${j}` : `pair-${i}`,
     }
   })
-  return { primaryData, compareData, priorOf }
+
+  const priorFigure = (p: Figure): PriorFigure => ({
+    session_name: p.session_name,
+    value: p.value,
+  })
+  const rows: Array<PairedSessionRow<T>> = currentRows.map((c, i) => {
+    const match = matches[i]
+    return {
+      key: `pair-${i}`,
+      session_name: c.session_name,
+      offered: true,
+      current: current[i],
+      prior: match && priorFigure(match),
+    }
+  })
+  priorRows.forEach((p, j) => {
+    if (pairOfPrior.has(p)) return
+    rows.push({
+      key: `retired-${j}`,
+      session_name: p.session_name,
+      offered: false,
+      current: undefined,
+      prior: priorFigure(p),
+    })
+  })
+  return { primaryData, compareData, rows }
 }

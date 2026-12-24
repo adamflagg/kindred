@@ -16,6 +16,7 @@ import {
   ResponsiveContainer,
   ReferenceLine,
   LabelList,
+  type ActiveDotProps,
 } from 'recharts'
 import { sortRetentionBarData } from '../../utils/retentionTransforms'
 import type { RetentionRateBarItem } from '../../types/metrics'
@@ -100,13 +101,24 @@ export function RetentionRateLineChart({
   const { barsHeight, drawingHeight } = calculateVerticalLayout(height)
   const axisMax = 100
 
-  // Handle activeDot click: map chart item back to original RetentionRateBarItem
-  const handleDotClick = onDotClick
-    ? (dotProps: Record<string, unknown>) => {
-        const payload = dotProps['payload'] as ChartItem | undefined
-        if (!payload) return
-        const original = sorted.find((d) => d.name === payload.name)
-        if (original) onDotClick(original)
+  // The dot under the mouse, drawn here because it has to know its own point: Recharts hands the click handler of
+  // an `activeDot` object that object, never the point.
+  const clickableDot = onDotClick
+    ? (dot: ActiveDotProps) => {
+        const original = sorted.find((d) => d.name === (dot.payload as ChartItem).name)
+        return (
+          <circle
+            className="recharts-dot"
+            cx={dot.cx}
+            cy={dot.cy}
+            r={7}
+            fill={dot.fill}
+            stroke={dot.stroke}
+            strokeWidth={dot.strokeWidth}
+            style={{ cursor: 'pointer' }}
+            onClick={() => original && onDotClick(original)}
+          />
+        )
       }
     : undefined
 
@@ -188,11 +200,7 @@ export function RetentionRateLineChart({
             strokeWidth={2.5}
             strokeLinecap="round"
             dot={{ fill: CHART_HUE.green, r: 5 }}
-            activeDot={
-              handleDotClick
-                ? { r: 7, onClick: handleDotClick, style: { cursor: 'pointer' } }
-                : { r: 7 }
-            }
+            activeDot={clickableDot ?? { r: 7 }}
           >
             <LabelList
               dataKey="rate"

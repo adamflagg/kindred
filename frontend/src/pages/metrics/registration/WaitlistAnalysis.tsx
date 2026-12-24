@@ -35,7 +35,8 @@ import { genderNote, shownFallbackSeasons } from '../../../components/metrics/ge
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems, uncomparedRows } from '../../../utils/sessionPairing'
+import { PairedSessionName } from '../../../components/metrics/PairedSessionName'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -62,6 +63,9 @@ function waitLine(average: number | null | undefined, median: number | null | un
     </span>
   )
 }
+
+/** A session that runs with no waitlist: the server has no row for it. */
+const NO_WAITLIST = { waitlisted: 0, no_enrollment: 0, has_enrollment: 0, accepted: 0, declined: 0 }
 
 const SESSION_COLORS = [
   CHART_HUE.green,
@@ -253,6 +257,8 @@ export default function WaitlistAnalysis() {
         : null,
     [seasons, primarySession, compSession, sessionsRun]
   )
+  // Session Details lists the sessions of the comparison table above it
+  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
 
   const primaryGrade = useMemo(
     () => (data ? transformWaitlistGradeData(data.by_grade) : []),
@@ -592,66 +598,50 @@ export default function WaitlistAnalysis() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortSessionDataByCampThenQuest(
-                        data.by_session,
-                        sessionDateLookup,
-                        sessionTypeLookup
-                      ).map((session: WaitlistSessionBreakdown) => (
-                        <tr key={session.session_cm_id} className={LOOK.row}>
-                          <td className={LOOK.tdLabel}>
-                            {session.session_name}
-                            {isComparing &&
-                              compData &&
-                              (() => {
-                                // "was" when the one match is named differently.
-                                const matched = sessionSummary?.priorOf.get(session)
-                                return matched && matched.session_name !== session.session_name ? (
-                                  <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {matched.session_name})
-                                  </span>
-                                ) : null
-                              })()}
-                          </td>
-                          <td className={LOOK.tdNum}>
-                            <span
-                              className={
-                                session.no_enrollment > 0
-                                  ? 'font-semibold text-red-600 dark:text-red-400'
-                                  : ''
-                              }
+                      {detailRows.map((row) => {
+                        const session = row.current ?? (row.offered ? NO_WAITLIST : null)
+                        const compTotal = row.prior?.value ?? null
+                        const delta =
+                          compTotal !== null ? (session?.waitlisted ?? 0) - compTotal : null
+                        return (
+                          <tr key={row.key} className={LOOK.row}>
+                            <td className={LOOK.tdLabel}>
+                              <PairedSessionName row={row} year={currentYear} />
+                            </td>
+                            <td className={LOOK.tdNum}>
+                              <span
+                                className={
+                                  session && session.no_enrollment > 0
+                                    ? 'font-semibold text-red-600 dark:text-red-400'
+                                    : ''
+                                }
+                              >
+                                {formatCount(session?.no_enrollment)}
+                              </span>
+                            </td>
+                            <td className={LOOK.tdNum}>{formatCount(session?.has_enrollment)}</td>
+                            <td
+                              className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
                             >
-                              {formatCount(session.no_enrollment)}
-                            </span>
-                          </td>
-                          <td className={LOOK.tdNum}>{formatCount(session.has_enrollment)}</td>
-                          <td
-                            className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
-                          >
-                            {formatCount(session.accepted)}
-                          </td>
-                          <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
-                            {formatCount(session.declined)}
-                          </td>
-                          <td className={LOOK.tdStrongRuled}>{formatCount(session.waitlisted)}</td>
-                          {isComparing &&
-                            compData &&
-                            (() => {
-                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
-                              const delta =
-                                compTotal !== null ? session.waitlisted - compTotal : null
-                              return (
-                                <>
-                                  <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
-                                  <td
-                                    className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}
-                                  >
-                                    {delta !== null ? formatSignedCount(delta) : '\u2014'}
-                                  </td>
-                                </>
-                              )
-                            })()}
-                        </tr>
-                      ))}
+                              {formatCount(session?.accepted)}
+                            </td>
+                            <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
+                              {formatCount(session?.declined)}
+                            </td>
+                            <td className={LOOK.tdStrongRuled}>
+                              {formatCount(session?.waitlisted)}
+                            </td>
+                            {isComparing && compData && (
+                              <>
+                                <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
+                                <td className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}>
+                                  {delta !== null ? formatSignedCount(delta) : '\u2014'}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
