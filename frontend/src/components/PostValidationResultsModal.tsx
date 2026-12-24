@@ -108,8 +108,9 @@ export interface PostCheckContentsProps {
   sessionCmId: number
   impossibilityReport?: ImpossibilityReport | undefined
   preCheckError?: boolean | undefined
-  sessionName?: string | undefined
-  year?: number | undefined
+  /** Required, so the separate window can't leave them out again: they name the PDF and pick the season it reads. */
+  sessionName: string
+  year: number
   /** See PostValidationResultsModalProps.isRefreshing. */
   isRefreshing?: boolean | undefined
   /**
@@ -636,7 +637,7 @@ export function PostCheckContents({
   const isPopoutRoute = location.pathname.endsWith('/post-check')
 
   const handlePopout = useCallback(() => {
-    const seg = sessionName ? sessionNameToUrl(sessionName) : String(sessionCmId)
+    const seg = sessionNameToUrl(sessionName)
     const path = scenarioId
       ? `/session/${seg}/post-check?scenario=${scenarioId}`
       : `/session/${seg}/post-check`
@@ -648,7 +649,7 @@ export function PostCheckContents({
       )
       void navigate(url)
     }
-  }, [sessionCmId, sessionName, scenarioId, location.search, navigate])
+  }, [sessionName, scenarioId, location.search, navigate])
 
   const [showDetails, setShowDetails] = useState(false)
   const [selectedCamperId, setSelectedCamperId] = useState<string | null>(null)
@@ -1364,20 +1365,14 @@ export function PostCheckContents({
               {formatDateLook(new Date(results.validated_at), 'usMonthDayYearTime')}
             </span>
             <LazyPdfExportButton
-              sessionName={sessionName ?? String(sessionCmId)}
-              year={year ?? new Date().getFullYear()}
+              sessionCmId={sessionCmId}
+              scenarioId={scenarioId}
+              sessionName={sessionName}
+              year={year}
               plannerName={plannerName}
               statistics={statistics}
-              impossibilityReport={
-                impossibilityReport ?? {
-                  total_impossible: 0,
-                  affected_campers: 0,
-                  by_reason: {},
-                  flat: [],
-                  mp_campers_entirely_impossible: [],
-                }
-              }
               issues={results.issues}
+              checkedAt={results.validated_at}
               {...(getLogoPath('large') ? { logoUrl: getLogoPath('large')! } : {})}
             />
           </div>
@@ -1472,8 +1467,8 @@ export default function PostValidationResultsModal({
         sessionCmId={sessionCmId}
         impossibilityReport={impossibilityReport}
         preCheckError={preCheckError}
-        sessionName={sessionName}
-        year={year}
+        sessionName={sessionName ?? String(sessionCmId)}
+        year={year ?? new Date().getFullYear()}
         isRefreshing={isRefreshing}
         onClose={onClose}
       />

@@ -1,24 +1,32 @@
 /**
  * LazyPdfExportButton — single-click download.
  *
- * Lazy-loads @react-pdf/renderer and BunkPlanReport on first click,
+ * Reads the cabins (see cabinRosters.ts) and the impossible requests as they
+ * stand, lazy-loads @react-pdf/renderer and BunkPlanReport on first click,
  * generates the PDF as a Blob, and triggers a browser download via a
  * synthetic <a> click. Browser settings (e.g. "always ask where to save")
  * control whether the OS save-as dialog appears.
  */
 import { useState } from 'react'
 import toast from '../../kit/toast'
-import type { ImpossibilityReport, ValidationStatistics } from '../../services/solver'
+import { solverService } from '../../services/solver'
+import type { ValidationStatistics } from '../../services/solver'
 import type { PostCheckIssue } from '../issueClassifier'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { useApiWithAuth } from '../../hooks/useApiWithAuth'
+import { fetchCabinRosters } from './cabinRosters'
 
 interface LazyPdfExportButtonProps {
+  sessionCmId: number
+  /** The plan that was checked; absent for CampMinder's own cabins. */
+  scenarioId?: string | undefined
   sessionName: string
   year: number
   plannerName: string
   statistics: ValidationStatistics
-  impossibilityReport: ImpossibilityReport
   issues?: PostCheckIssue[]
+  /** When Check Bunking ran. */
+  checkedAt?: string
   /** Optional branded logo URL (e.g. /local/assets/camp-logo.png) for the PDF cover. */
   logoUrl?: string
 }
@@ -37,8 +45,13 @@ function sanitizeForFilename(raw: string): string {
   return cleaned || 'session'
 }
 
-export function LazyPdfExportButton(props: LazyPdfExportButtonProps) {
+export function LazyPdfExportButton({
+  sessionCmId,
+  scenarioId,
+  ...report
+}: LazyPdfExportButtonProps) {
   const [busy, setBusy] = useState(false)
+  const { fetchWithAuth } = useApiWithAuth()
 
   async function handleClick() {
     if (busy) return
@@ -46,12 +59,20 @@ export function LazyPdfExportButton(props: LazyPdfExportButtonProps) {
     let url: string | null = null
     let a: HTMLAnchorElement | null = null
     try {
-      const [{ pdf }, { BunkPlanReport }] = await Promise.all([
+      const [{ pdf }, { BunkPlanReport }, rosters, impossibilityReport] = await Promise.all([
         import('@react-pdf/renderer'),
         import('./BunkPlanReport'),
+        fetchCabinRosters({ sessionCmId, year: report.year, scenarioId, fetchWithAuth }),
+        // Not Check Bunking's copy: that can be an hour old, and this is what tells a family's keep-aparts from
+        // their other requests.
+        solverService
+          .preValidateRequests(sessionCmId, report.year, fetchWithAuth)
+          .then((r) => r.impossibility_report),
       ])
-      const filename = `bunk-plan-${sanitizeForFilename(props.sessionName)}-${props.year}.pdf`
-      const blob = await pdf(<BunkPlanReport {...props} />).toBlob()
+      const filename = `bunk-plan-${sanitizeForFilename(report.sessionName)}-${report.year}.pdf`
+      const blob = await pdf(
+        <BunkPlanReport {...report} impossibilityReport={impossibilityReport} rosters={rosters} />
+      ).toBlob()
       url = URL.createObjectURL(blob)
       a = document.createElement('a')
       a.href = url

@@ -4,6 +4,7 @@ import type { DocumentProps } from '@react-pdf/renderer'
 import { PDFParse } from 'pdf-parse'
 import { BunkPlanReport } from './BunkPlanReport'
 import type { ImpossibilityReport } from '../../services/solver'
+import type { CabinRoster } from './cabinRosters'
 import type { ReactElement } from 'react'
 
 // Render through the SAME build the app ships. `vitest.config.ts` gives this
@@ -50,6 +51,24 @@ function makeStats(overrides: Record<string, unknown> = {}) {
 // Strip ALL whitespace and uppercase for reliable section-title matching.
 function stripSpaces(text: string): string {
   return text.replace(/\s+/g, '').toUpperCase()
+}
+
+const KEEP_APART_LINE =
+  'Some keep-apart requests need a look. They are left off this PDF: Check Bunking lists them.'
+
+const NO_IMPOSSIBLE = {
+  by_reason: {},
+  total_impossible: 0,
+  affected_campers: 0,
+  flat: [],
+  mp_campers_entirely_impossible: [],
+}
+
+async function pagesOf(el: ReactElement<DocumentProps>): Promise<string[]> {
+  const parser = new PDFParse({ data: await renderToBuffer(el) })
+  const { pages } = await parser.getText()
+  await parser.destroy()
+  return pages.map((p) => p.text)
 }
 
 describe('BunkPlanReport (PDF)', () => {
@@ -290,7 +309,8 @@ describe('BunkPlanReport (PDF) — impossibility detail', () => {
 })
 
 describe('BunkPlanReport (PDF) — Families to contact page', () => {
-  it('renders Families to contact with all 3 cohorts in grade-first order', async () => {
+  // Owner, 2026-12-23: "do not put keep aparts on the pdf". The broken one (Riley Sam) used to print here.
+  it('renders Families to contact in grade-first order, with the broken keep-apart left out and said so', async () => {
     const buf = await renderToBuffer(
       <BunkPlanReport
         sessionName="Session 3"
@@ -346,13 +366,12 @@ describe('BunkPlanReport (PDF) — Families to contact page', () => {
 
     // Section title visible (uppercase form likely "FAMILIES TO CONTACT" with letter-spacing)
     expect(stripSpaces(text)).toMatch(/FAMILIESTOCONTACT/)
-    // All three campers visible
     expect(text).toMatch(/Emma Johnson/)
-    expect(text).toMatch(/Riley Sam/)
     expect(text).toMatch(/Sophia Martinez/)
-    // Grade-first order: Emma (5) < Riley (6) < Sophia (7)
-    expect(text.indexOf('Emma Johnson')).toBeLessThan(text.indexOf('Riley Sam'))
-    expect(text.indexOf('Riley Sam')).toBeLessThan(text.indexOf('Sophia Martinez'))
+    // Grade-first order: Emma (5) < Sophia (7)
+    expect(text.indexOf('Emma Johnson')).toBeLessThan(text.indexOf('Sophia Martinez'))
+    expect(text).not.toMatch(/Riley Sam|Samuel Johnson/)
+    expect(text).toContain(KEEP_APART_LINE)
   }, 30000)
 })
 
@@ -502,5 +521,191 @@ describe('BunkPlanReport (PDF) — off-roster requester (kindred#2689)', () => {
     // is exactly how the two pages disagreed inside one document.
     const hits = (result.text.match(/#999/g) ?? []).length
     expect(hits).toBeGreaterThanOrEqual(2)
+  }, 30000)
+})
+
+describe('BunkPlanReport (PDF) — keep-aparts stay off it (owner, 2026-12-23)', () => {
+  const violated = {
+    requester_cm_id: '1',
+    target_cm_id: '2',
+    requester_name: 'Alistair Bhatt',
+    target_name: 'Quentin Wickersham',
+    bunk_cm_id: '10',
+    bunk_name: 'B-1',
+    session_cm_id: '1000001',
+    requester_grade: 5,
+  }
+
+  it('says so on the cover when keep-aparts were all there was to contact, so it never reads as all clear', async () => {
+    const pages = await pagesOf(
+      <BunkPlanReport
+        sessionName="Session 2"
+        year={2027}
+        plannerName="Test Staff"
+        statistics={makeStats({ negative_request_violations_detail: [violated] })}
+        impossibilityReport={NO_IMPOSSIBLE}
+      />
+    )
+    expect(pages).toHaveLength(1)
+    expect(pages[0]).toContain(KEEP_APART_LINE)
+    expect(pages[0]).not.toMatch(/Bhatt|Wickersham|violated/i)
+  }, 30000)
+
+  it('leaves an impossible keep-apart off the counts and the detail, and never says there are none', async () => {
+    const impossible = {
+      request_id: 'r1',
+      reason_code: 'cross_session',
+      reason_message: '',
+      request_type: 'not_bunk_with',
+      requester: { cm_id: 1, name: 'Camille Yilmaz', grade: 6, gender: 'F' },
+      requestee: { cm_id: 2, name: 'Bronwyn Wojcik', grade: 7, gender: 'F' },
+      detail: {},
+      bucket: 'staff' as const,
+    }
+    const text = (
+      await pagesOf(
+        <BunkPlanReport
+          sessionName="Session 2"
+          year={2027}
+          plannerName="Test Staff"
+          statistics={makeStats()}
+          impossibilityReport={{
+            ...NO_IMPOSSIBLE,
+            by_reason: { cross_session: [impossible] },
+            flat: [impossible],
+          }}
+        />
+      )
+    ).join('\n')
+    expect(text).not.toMatch(
+      /Yilmaz|Wojcik|Different sessions|not_bunk_with|No impossible requests/
+    )
+    expect(text).toContain('None to print.')
+    expect(text).toContain(KEEP_APART_LINE)
+  }, 30000)
+
+  it('says nothing about keep-aparts when there are none', async () => {
+    const pages = await pagesOf(
+      <BunkPlanReport
+        sessionName="Session 2"
+        year={2027}
+        plannerName="Test Staff"
+        statistics={makeStats()}
+        impossibilityReport={NO_IMPOSSIBLE}
+      />
+    )
+    expect(pages).toHaveLength(1)
+    expect(pages[0]).toContain('No impossible requests.')
+    expect(pages[0]).not.toMatch(/keep-apart/i)
+  }, 30000)
+})
+
+describe('BunkPlanReport (PDF) — cabin rosters', () => {
+  const roster = (name: string, over: Partial<CabinRoster> = {}): CabinRoster => ({
+    name,
+    summary: '2 of 12 beds · 5th grade · ages 10.02 to 10.07',
+    campers: [
+      {
+        id: `${name}-1`,
+        firstName: 'Pilar',
+        lastName: 'Birdsong',
+        grade: '5th',
+        age: '10.07',
+        requests: [
+          { text: 'Lucinda Santangelo', result: 'Not met, in G-9', tone: 'unmet' },
+          { text: 'Prefers older campers', result: 'Met', tone: 'uncounted' },
+        ],
+      },
+      {
+        id: `${name}-2`,
+        firstName: 'Quiana',
+        lastName: 'Voss',
+        grade: '5th',
+        age: '10.02',
+        requests: [],
+      },
+    ],
+    note: 'Keep-apart requests are left off this page.',
+    ...over,
+  })
+  const report = (cabins: CabinRoster[]) => (
+    <BunkPlanReport
+      sessionName="Session 2"
+      year={2027}
+      plannerName="Test Staff"
+      statistics={makeStats()}
+      impossibilityReport={NO_IMPOSSIBLE}
+      checkedAt="2027-05-18T16:05:00Z"
+      rosters={{ plan: 'Plan A', asOf: 'May 18, 2:20 PM', cabins }}
+    />
+  )
+
+  it('prints one cabin a page after the pages it had before', async () => {
+    const pages = await pagesOf(report([roster('G-1'), roster('G-2')]))
+    expect(pages).toHaveLength(3)
+    expect(pages[0]).toContain('Bunk Plan Report')
+    for (const [i, cabin] of ['G-1', 'G-2'].entries()) {
+      const page = (pages[i + 1] ?? '').replace(/\s+/g, ' ')
+      expect(page).toContain(cabin)
+      expect(page).toContain('2 of 12 beds · 5th grade · ages 10.02 to 10.07')
+      expect(page).toContain('Session 2 · 2027')
+      expect(page).toContain('Plan A, as of May 18, 2:20 PM')
+      expect(page).toMatch(
+        /1 Pilar Birdsong 5th 10\.07 Lucinda Santangelo Not met, in G-9 Prefers older campers Met/
+      )
+      expect(page).toMatch(/2 Quiana Voss 5th 10\.02 None listed/)
+      expect(page).toContain('Keep-apart requests are left off this page.')
+      expect(page).toContain(`Page ${String(i + 2)} of 3 · Bunk Plan Report · Session 2 2027`)
+    }
+  }, 30000)
+
+  // A full cabin of campers with this many requests each.
+  const crowded = (requestsEach: number[]) =>
+    roster('G-1', {
+      campers: requestsEach.map((count, i) => ({
+        id: String(i),
+        firstName: 'Pilar',
+        lastName: `Birdsong${String(i)}`,
+        grade: '5th',
+        age: '10.07',
+        requests: Array.from({ length: count }, () => ({
+          text: 'Lucinda Santangelo',
+          result: "Can't be met: in another session",
+          tone: 'uncounted' as const,
+        })),
+      })),
+    })
+
+  it('keeps a full cabin with many requests on one page', async () => {
+    const pages = await pagesOf(report([crowded([5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5])]))
+    expect(pages).toHaveLength(2)
+    expect(pages[1]).toContain('Birdsong11')
+    expect(pages[1]).toContain('Keep-apart requests are left off this page.')
+  }, 30000)
+
+  it('keeps a full cabin on one page when some names run to a second line', async () => {
+    const cabin = crowded(Array.from({ length: 12 }, () => 3))
+    for (const { requests } of cabin.campers) {
+      if (requests[0]) requests[0].text = 'Bartholomew Featherstonehaugh-Wickersham'
+    }
+    const pages = await pagesOf(report([cabin]))
+    expect(pages).toHaveLength(2)
+    expect(pages[1]).toContain('Keep-apart requests are left off this page.')
+  }, 30000)
+
+  it('repeats the cabin name when even that cannot fit', async () => {
+    const pages = await pagesOf(report([crowded(Array.from({ length: 13 }, () => 8))]))
+    expect(pages.length).toBeGreaterThan(2)
+    for (const page of pages.slice(1)) expect(page).toMatch(/G-1\b[\s\S]*Camper/)
+    expect(pages.join()).toContain('Birdsong12')
+  }, 30000)
+
+  // The rosters are read when the PDF is made and the rest when Check Bunking ran, which can be hours earlier in the
+  // separate window. Both times print, so two pages that disagree explain themselves.
+  it('says on the cover when Check Bunking ran', async () => {
+    const pages = await pagesOf(report([]))
+    expect((pages[0] ?? '').replace(/\s+/g, ' ')).toContain(
+      'by Test Staff · Check Bunking ran May 18, 9:05 AM'
+    )
   }, 30000)
 })

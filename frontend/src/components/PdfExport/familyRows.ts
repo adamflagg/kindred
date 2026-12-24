@@ -111,7 +111,7 @@ export function buildFamilyRows(
       gender: '',
       cohort: 'priority_unmet',
       session: p.session_cm_id, // already string
-      detail: `Wanted ${p.target_name} · "${p.raw_text}"`,
+      detail: `Wanted ${p.target_name}${p.raw_text ? ` · "${p.raw_text}"` : ''}`,
       targetName: p.target_name,
       rawText: p.raw_text,
     })
