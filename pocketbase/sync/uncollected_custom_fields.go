@@ -10,8 +10,8 @@ package sync
 // question itself.
 //
 // Each id needs an owner ruling and a check that nothing reads it. "Family
-// Camp-POC" (165525) looks like the natural second entry and is not: the
-// financial aid intake reads it.
+// Camp-POC" (165525) and "Folks of Color" (209079) look like natural entries
+// and are not: the financial aid intake reads both.
 var uncollectedFieldCMIDs = map[int]bool{
 	165529: true, // "Family Camp-Race" (owner, 2026-08-30)
 
@@ -28,6 +28,18 @@ var uncollectedFieldCMIDs = map[int]bool{
 	34148: true, // "2010 History"
 	34149: true, // "2011 History"
 	34150: true, // "2012 History"
+
+	// Nine demographic questions (owner, 2026-12-23). The gender identity Kindred does use is
+	// CampMinder's own field on the person (persons.gender_identity_name), not one of these.
+	209082: true, // "Race"
+	181973: true, // "Race/Ethnicity"
+	168951: true, // "Staff- Ethnicity"
+	248675: true, // "Staff- Ethnicity other explain"
+	234636: true, // "2023 - Gender Identity"
+	168949: true, // "Staff- Gender Identity"
+	209061: true, // "Gender Identity"
+	209062: true, // "Gender Identity-Elaborate"
+	165532: true, // "Parent Questions gender identity-elaborate"
 }
 
 // uncollectedDefIDs returns the custom_field_defs ids behind uncollectedFieldCMIDs, from a value
