@@ -319,8 +319,9 @@ func setCallColumns(t *testing.T, funcName string) []string {
 	}
 	body := text[head[0] : head[0]+end]
 
-	var columns []string
-	for _, m := range setCallPattern.FindAllStringSubmatch(body, -1) {
+	calls := setCallPattern.FindAllStringSubmatch(body, -1)
+	columns := make([]string, 0, len(calls))
+	for _, m := range calls {
 		if m[1] == "" {
 			t.Fatalf("%s calls Set with the constant %s; name the column as a literal, or "+
 				"teach this guard to resolve it, so it can see the column", funcName, m[2])
