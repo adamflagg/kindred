@@ -14,7 +14,7 @@ import type { WeekendSession } from '../../types/lodging'
  *
  * `cancelled` is NOT a fourth point on the same timeline — the other three are
  * derived from the dates and this one is read off `session.status`, which staff
- * set at /manage/lodging and nothing syncs (kindred#2092).
+ * set in Weekend › Setup and nothing syncs (kindred#2092).
  */
 export type WeekendStatus = 'in-progress' | 'upcoming' | 'completed' | 'cancelled'
 

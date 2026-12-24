@@ -146,8 +146,9 @@ Update this table in the PR that changes a page. Three tests hold it:
 
 **A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
 replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick, and the teen waitlist numbers on
-Availability. One figure waits for a ruling, and the test names it: Overview's "Enrollment by Session Length" bar (a camper in two
-sessions of one length counts twice on the bar and is one row on the list).
+Availability. One figure is longer than its list on purpose (owner, 2026-12-23), and the test names it: Overview's "Enrollment by
+Session Length" bar counts a camper once per session, as the length table on that page does, so a camper in two sessions of one
+length counts twice on the bar and is one row on the list. On At Camp a line under the bar says so, in the table's words.
 
 ## Adding or changing a number
 

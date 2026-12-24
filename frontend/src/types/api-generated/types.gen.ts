@@ -2080,9 +2080,13 @@ export type BudgetRowOut = {
    */
   rules_split_pct: number | null
   /**
-   * Note
+   * Rounds
    */
-  note: string
+  rounds: Array<number> | null
+  /**
+   * Rounds Pct
+   */
+  rounds_pct: Array<number | null> | null
 }
 
 /**

@@ -33,6 +33,7 @@ func addStrandedSyncRunsCollection(t *testing.T, app core.App) {
 	runs.Fields.Add(&core.NumberField{Name: "rejected_count"})
 	runs.Fields.Add(&core.NumberField{Name: "deleted_count"})
 	runs.Fields.Add(&core.DateField{Name: "started"})
+	runs.Fields.Add(&core.JSONField{Name: "sub_stats"})
 	if err := app.Save(runs); err != nil {
 		t.Fatalf("create sync_runs: %v", err)
 	}

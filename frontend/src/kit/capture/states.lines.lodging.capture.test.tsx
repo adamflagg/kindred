@@ -216,7 +216,7 @@ describe('state capture: lodging admin lines', () => {
       error: null,
     }
     render(<JotformPanel />, {
-      wrapper: withYear(2027, '/manage/lodging/jotform?session=1000010'),
+      wrapper: withYear(2027, '/weekend/setup/jotform?session=1000010'),
     })
     expectFixture(
       'state',
@@ -227,7 +227,7 @@ describe('state capture: lodging admin lines', () => {
   // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
   it('JotformPanel no weekends', () => {
     jot.forms = { data: { year: 2027, rows: [] }, isLoading: false, error: null }
-    render(<JotformPanel />, { wrapper: withYear(2027, '/manage/lodging/jotform') })
+    render(<JotformPanel />, { wrapper: withYear(2027, '/weekend/setup/jotform') })
     expectFixture(
       'state',
       'jotform-panel-no-weekends',

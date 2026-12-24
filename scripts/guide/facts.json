@@ -94,11 +94,6 @@
       "label": "Manage › Session Lineage",
       "path": "/manage/lineage"
     },
-    "manage.lodging": {
-      "area": "manage",
-      "label": "Manage › Family Camp Lodging",
-      "path": "/manage/lodging/*"
-    },
     "manage.registration": {
       "area": "manage",
       "label": "Manage › Registration",
@@ -163,6 +158,11 @@
       "area": "weekend",
       "label": "Weekend › Sessions",
       "path": "/weekend/sessions"
+    },
+    "weekend.setup": {
+      "area": "weekend",
+      "label": "Weekend › Setup",
+      "path": "/weekend/setup/*"
     }
   },
   "permission_areas": [
@@ -186,8 +186,8 @@
           "path": "/weekend/sessions"
         },
         {
-          "name": "Manage › Family Camp Lodging",
-          "path": "/manage/lodging"
+          "name": "Weekend › Setup",
+          "path": "/weekend/setup"
         }
       ],
       "short": "Bunking and housing"

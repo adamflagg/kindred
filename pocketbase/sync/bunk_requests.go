@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5" //nolint:gosec // G501: MD5 used for change detection, not security
 	"encoding/csv"
@@ -8,8 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -79,27 +78,46 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 	slog.Info("Starting bunk requests sync from CSV", "path", csvPath)
 	s.LogSyncStart("bunk_requests")
 
+	// Get current year from config
+	currentYear := s.getCurrentYear()
+
 	// Check if CSV file exists (fresh deployment may not have one yet)
-	if _, err := os.Stat(csvPath); os.IsNotExist(err) {
+	upload, csvData, err := storedUpload(csvPath, currentYear)
+	if err != nil {
+		return err
+	}
+	if upload == nil {
 		slog.Warn("Bunk requests CSV not found, skipping sync", "path", csvPath)
 		s.SyncSuccessful = true
 		return nil
 	}
 
+	// Never import a file older than the one the database was filled from: everything newer would
+	// be deleted (bunk_upload_guard.go). Nothing below runs, the two request sweeps included, and
+	// process_requests stands down by the same check.
+	held, err := heldUpload(s.App, currentYear)
+	if err != nil {
+		return err
+	}
+	if upload.olderThan(held) {
+		slog.Warn("bunk_requests: the uploaded file on this server is older than the one the database "+
+			"was filled from, so nothing was imported or deleted; upload the current file again, or copy "+
+			"the bunk_requests folder from the server the database came from",
+			append([]any{"year", currentYear, "path", csvPath}, uploadTimes(upload, held)...)...)
+		s.SyncSuccessful = true
+		return nil
+	}
+	if held != nil && upload.UploadedAt.Before(held.UploadedAt) {
+		upload = held // the same file, copied without its upload time: the record keeps the real one
+	}
+
 	// Load valid person IDs
-	if err := s.loadValidPersonIDs(); err != nil {
+	if err = s.loadValidPersonIDs(); err != nil {
 		return fmt.Errorf("loading valid person IDs: %w", err)
 	}
 
-	// Open CSV file
-	file, err := os.Open(csvPath) //nolint:gosec // G304: path from trusted internal source
-	if err != nil {
-		return fmt.Errorf("opening CSV file: %w", err)
-	}
-	defer func() { _ = file.Close() }()
-
 	// Parse CSV
-	reader := csv.NewReader(file)
+	reader := csv.NewReader(bytes.NewReader(csvData))
 	// Configure reader for flexibility (same as upload endpoint)
 	reader.LazyQuotes = true       // Allow improperly quoted fields
 	reader.TrimLeadingSpace = true // Trim spaces
@@ -142,9 +160,6 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 		return fmt.Errorf("missing required columns: %v (found: %v)", missingColumns, headers)
 	}
 
-	// Get current year from config
-	currentYear := s.getCurrentYear()
-
 	// kindred#2484: preload the socialize_with custom field values once for this run,
 	// rather than per-row -- the field definition and every person's answer for the
 	// year are the same for every row processRow will see. A load failure (or the
@@ -158,6 +173,10 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 		socializeWithValues = map[string]string{}
 	}
 	s.socializeWithByPerson = socializeWithValues
+
+	// From the first row on, the season's notes come from this upload. Recorded on the run's
+	// sync_runs row even if the run then fails partway.
+	s.Stats.SubStats = map[string]Stats{csvSubStats: {Upload: upload}}
 
 	// Process rows
 	rowNumber := 1 // Start at 1 since we already read headers
@@ -741,7 +760,5 @@ func (s *BunkRequestsSync) Sync(_ context.Context) error {
 	currentYear := s.getCurrentYear()
 
 	// Use year-prefixed CSV file from pb_data directory
-	csvFilename := fmt.Sprintf("%d_latest.csv", currentYear)
-	csvPath := filepath.Join(s.App.DataDir(), "bunk_requests", csvFilename)
-	return s.RunSync(csvPath, 0)
+	return s.RunSync(bunkRequestsCSVPath(s.App, currentYear), 0)
 }

@@ -1,5 +1,5 @@
 /**
- * The lodging settings host: eight sections, driven by the route param.
+ * Weekend › Setup: eight sections, driven by the route param.
  *
  * The docstring said "three" while the file rendered four — `season` shipped
  * without being covered here, and this test was the thing that should have
@@ -10,8 +10,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { MANAGE_TABS } from '../../../config/manageTabs'
+import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../../../config/weekendSetup'
 import { Permission } from '../../../constants/permissions'
-import { LodgingSettingsTab } from './LodgingSettingsTab'
+import { WeekendSetupPage } from './WeekendSetupPage'
 
 vi.mock('./LodgingUnitsPanel', () => ({ LodgingUnitsPanel: () => <div>UNITS PANEL</div> }))
 vi.mock('./LodgingAliasesPanel', () => ({ LodgingAliasesPanel: () => <div>ALIASES PANEL</div> }))
@@ -32,66 +33,64 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/manage/lodging/:section" element={<LodgingSettingsTab />} />
-        <Route path="/manage/lodging" element={<LodgingSettingsTab />} />
+        <Route path="/weekend/setup/:section" element={<WeekendSetupPage />} />
+        <Route path="/weekend/setup" element={<WeekendSetupPage />} />
       </Routes>
     </MemoryRouter>
   )
 }
 
-describe('lodging tab registration', () => {
-  it('lives under Manage, gated on bunking.manage', () => {
-    // Confirming cabins is bunking staff's job, not an administrator's. The
-    // tab moved off /admin so the people who hold bunking.manage can reach it
-    // without being granted admin — which would hand them sync and config too.
-    const tab = MANAGE_TABS.find((t) => t.id === 'lodging')
-    expect(tab).toBeDefined()
-    expect(tab?.path).toBe('/manage/lodging')
-    expect(tab?.access).toEqual({ kind: 'permission', codename: Permission.BUNKING_MANAGE })
+describe('who can open it, and where', () => {
+  it('lives in Weekend, gated on bunking.manage, and not in Manage (#3511)', () => {
+    // Confirming cabins is bunking staff's job, not an administrator's, so
+    // moving it out of Manage changes the address and never the permission.
+    expect(WEEKEND_SETUP_PATH).toBe('/weekend/setup')
+    expect(WEEKEND_SETUP_ACCESS).toEqual({
+      kind: 'permission',
+      codename: Permission.BUNKING_MANAGE,
+    })
+    expect(MANAGE_TABS.map((t) => t.label)).not.toContain('Family Camp Lodging')
   })
 
   it('no longer appears under Admin', () => {
-    // #1893: lodging deliberately left /admin entirely, with no redirect —
-    // it was never linked, so there were no bookmarks to preserve. Nav
-    // consolidation folded /admin into /manage as a mixed-access tab set, so
-    // this now checks the invariant across all six tabs, not just lodging's:
-    // nothing in MANAGE_TABS should ever point back under /admin.
+    // #1893: lodging left /admin entirely, with no redirect. Nothing in
+    // MANAGE_TABS should ever point back under /admin either.
     expect(MANAGE_TABS.some((t) => t.path.startsWith('/admin'))).toBe(false)
   })
 })
 
-describe('LodgingSettingsTab', () => {
+describe('WeekendSetupPage', () => {
   it('defaults to the units section', () => {
-    renderAt('/manage/lodging')
+    renderAt('/weekend/setup')
     expect(screen.getByText('UNITS PANEL')).toBeInTheDocument()
   })
 
   it('renders the aliases section', () => {
-    renderAt('/manage/lodging/aliases')
+    renderAt('/weekend/setup/aliases')
     expect(screen.getByText('ALIASES PANEL')).toBeInTheDocument()
   })
 
   it('renders the unresolved work queue', () => {
-    renderAt('/manage/lodging/unresolved')
+    renderAt('/weekend/setup/unresolved')
     expect(screen.getByText('QUEUE PANEL')).toBeInTheDocument()
   })
 
   it('renders the cabin conflict list', () => {
     // OD-52: an Adult Reg adult on their family's card whose CampMinder
     // cabin is not the family's.
-    renderAt('/manage/lodging/conflicts')
+    renderAt('/weekend/setup/conflicts')
     expect(screen.getByText('CABIN CONFLICTS PANEL')).toBeInTheDocument()
   })
 
   it('renders the cabin-weekend attribution queue', () => {
     // kindred#2648 UI half — the always-accessible home for confirming which
     // weekend an ambiguous CampMinder cabin value belongs to.
-    renderAt('/manage/lodging/attribution')
+    renderAt('/weekend/setup/attribution')
     expect(screen.getByText('CABIN WEEKENDS PANEL')).toBeInTheDocument()
   })
 
   it('renders the season roll-forward section', () => {
-    renderAt('/manage/lodging/season')
+    renderAt('/weekend/setup/season')
     expect(screen.getByText('SEASON PANEL')).toBeInTheDocument()
   })
 
@@ -99,26 +98,43 @@ describe('LodgingSettingsTab', () => {
     // kindred#2092. The WRITE surface for the cancellation flag lives here,
     // beside the registry and the roll-forward and behind the same
     // bunking.manage gate — the weekend lander only badges it.
-    renderAt('/manage/lodging/status')
+    renderAt('/weekend/setup/status')
     expect(screen.getByText('STATUS PANEL')).toBeInTheDocument()
   })
 
   it('falls back to units for an unknown section rather than rendering nothing', () => {
-    renderAt('/manage/lodging/nonsense')
+    renderAt('/weekend/setup/nonsense')
     expect(screen.getByText('UNITS PANEL')).toBeInTheDocument()
   })
 
+  it('is headed Weekend Setup, with its sections as the page’s tabs', () => {
+    renderAt('/weekend/setup/season')
+    expect(screen.getByRole('heading', { level: 1, name: 'Weekend Setup' })).toBeInTheDocument()
+    // The first row of tabs, so the standard green one, as Manage's tabs were.
+    expect(screen.getByRole('link', { name: 'Season' })).toHaveClass('bg-primary', 'px-4')
+    expect(screen.getByRole('link', { name: 'Units' })).not.toHaveClass('bg-primary')
+  })
+
+  it('keeps the season in the address from one section to the next, and not the weekend', () => {
+    // `session` is Jotform's own; the season belongs to every section.
+    renderAt('/weekend/setup/jotform?session=1000002&year=2025')
+    expect(screen.getByRole('link', { name: 'Units' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/units?year=2025'
+    )
+  })
+
   it('links to every section', () => {
-    renderAt('/manage/lodging/units')
+    renderAt('/weekend/setup/units')
     const expected: Array<[string, string]> = [
-      ['Units', '/manage/lodging/units'],
-      ['Cabin name aliases', '/manage/lodging/aliases'],
-      ['Unresolved names', '/manage/lodging/unresolved'],
-      ['Cabin Weekends', '/manage/lodging/attribution'],
-      ['Cabin conflicts', '/manage/lodging/conflicts'],
-      ['Season', '/manage/lodging/season'],
-      ['Weekend status', '/manage/lodging/status'],
-      ['Jotform', '/manage/lodging/jotform'],
+      ['Units', '/weekend/setup/units'],
+      ['Cabin name aliases', '/weekend/setup/aliases'],
+      ['Unresolved names', '/weekend/setup/unresolved'],
+      ['Cabin Weekends', '/weekend/setup/attribution'],
+      ['Cabin conflicts', '/weekend/setup/conflicts'],
+      ['Season', '/weekend/setup/season'],
+      ['Weekend status', '/weekend/setup/status'],
+      ['Jotform', '/weekend/setup/jotform'],
     ]
     for (const [name, href] of expected) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href)
@@ -128,8 +144,8 @@ describe('LodgingSettingsTab', () => {
 })
 
 describe('Jotform section (kindred#2759)', () => {
-  it('renders at /manage/lodging/jotform', () => {
-    renderAt('/manage/lodging/jotform')
+  it('renders at /weekend/setup/jotform', () => {
+    renderAt('/weekend/setup/jotform')
     expect(screen.getByText('JOTFORM PANEL')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Jotform' })).toHaveAttribute('aria-current', 'page')
   })

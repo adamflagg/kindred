@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,19 @@ func readUploads(t *testing.T, dataDir string) map[int]BunkRequestsUploadMetadat
 		t.Fatalf("unexpected error: %v", err)
 	}
 	return got
+}
+
+// recordUpload files an upload as the upload handler does.
+func recordUpload(t *testing.T, dataDir string, year int, filename string, at time.Time) {
+	t.Helper()
+	if err := writeUploadMetadata(filepath.Join(dataDir, "bunk_requests"), &uploadMetadataFile{
+		BunkRequestsUploadMetadata: BunkRequestsUploadMetadata{Filename: filename, UploadedAt: at.Format(time.RFC3339)},
+		Size:                       10,
+		HeaderCount:                5,
+		Year:                       year,
+	}); err != nil {
+		t.Fatalf("record: %v", err)
+	}
 }
 
 func TestReadBunkRequestsUploads_Missing(t *testing.T) {
@@ -74,15 +88,13 @@ func TestReadBunkRequestsUploads_InvalidJSON(t *testing.T) {
 }
 
 // An upload for one season used to overwrite the other's date.
-func TestRecordBunkRequestsUpload_KeepsEverySeason(t *testing.T) {
+func TestWriteUploadMetadata_KeepsEverySeason(t *testing.T) {
 	t.Parallel()
 	dataDir := writeUploadMetadataFile(t,
 		`{"filename": "spring.csv", "uploaded_at": "2026-05-04T14:13:22Z", "year": 2026}`)
 	record := func(year int, filename string, at time.Time) {
 		t.Helper()
-		if err := recordBunkRequestsUpload(dataDir, year, filename, 10, 5, at); err != nil {
-			t.Fatalf("record: %v", err)
-		}
+		recordUpload(t, dataDir, year, filename, at)
 	}
 	record(2027, "first.csv", time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC))
 	record(2027, "second.csv", time.Date(2027, 3, 2, 9, 0, 0, 0, time.UTC))
@@ -108,17 +120,34 @@ func TestRecordBunkRequestsUpload_KeepsEverySeason(t *testing.T) {
 }
 
 // A damaged file must not stop the next upload's date being kept.
-func TestRecordBunkRequestsUpload_ReplacesUnreadableFile(t *testing.T) {
+func TestWriteUploadMetadata_ReplacesUnreadableFile(t *testing.T) {
 	t.Parallel()
 	dataDir := writeUploadMetadataFile(t, "not json")
 	at := time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC)
-	if err := recordBunkRequestsUpload(dataDir, 2027, "first.csv", 10, 5, at); err != nil {
-		t.Fatalf("record: %v", err)
-	}
+	recordUpload(t, dataDir, 2027, "first.csv", at)
 	want := map[int]BunkRequestsUploadMetadata{2027: {Filename: "first.csv", UploadedAt: "2027-03-01T09:00:00Z"}}
 	if got := readUploads(t, dataDir); !reflect.DeepEqual(got, want) {
 		t.Errorf("uploads = %+v, want %+v", got, want)
 	}
+}
+
+// statusUploads is what the sync status tells the top bar: each season's newest upload, by year.
+func statusUploads(t *testing.T, scheduler *Scheduler) map[string]BunkRequestsUploadMetadata {
+	t.Helper()
+	re := &core.RequestEvent{}
+	re.Request = httptest.NewRequest(http.MethodGet, "/", http.NoBody)
+	resp := httptest.NewRecorder()
+	re.Response = resp
+	if err := handleSyncStatus(re, scheduler); err != nil {
+		t.Fatal(err)
+	}
+	var payload struct {
+		Uploads map[string]BunkRequestsUploadMetadata `json:"_bunk_requests_uploads"`
+	}
+	if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	return payload.Uploads
 }
 
 // Through the real handlers: each season's upload keeps its own date in the sync status, whatever
@@ -134,24 +163,7 @@ func TestSyncStatusNamesEachSeasonsUpload(t *testing.T) {
 	o, _ := newRecordingOrchestrator(t, nil, newTestCampMinderClient(t, 2027), "bunk_requests")
 	scheduler := &Scheduler{app: app, orchestrator: o}
 
-	uploads := func() map[string]BunkRequestsUploadMetadata {
-		t.Helper()
-		re := &core.RequestEvent{}
-		re.Request = httptest.NewRequest(http.MethodGet, "/", http.NoBody)
-		resp := httptest.NewRecorder()
-		re.Response = resp
-		if err := handleSyncStatus(re, scheduler); err != nil {
-			t.Fatal(err)
-		}
-		var payload struct {
-			Uploads map[string]BunkRequestsUploadMetadata `json:"_bunk_requests_uploads"`
-		}
-		if err := json.Unmarshal(resp.Body.Bytes(), &payload); err != nil {
-			t.Fatal(err)
-		}
-		return payload.Uploads
-	}
-	if got := uploads(); len(got) != 0 {
+	if got := statusUploads(t, scheduler); len(got) != 0 {
 		t.Fatalf("no file was ever uploaded, got %+v", got)
 	}
 
@@ -173,8 +185,33 @@ func TestSyncStatusNamesEachSeasonsUpload(t *testing.T) {
 			t.Fatalf("upload got %d: %s", resp.Code, resp.Body.String())
 		}
 	}
-	got := uploads()
+	got := statusUploads(t, scheduler)
 	if len(got) != 2 || got["2026"].Filename != "2026.csv" || got["2027"].Filename != "2027.csv" {
 		t.Errorf("uploads = %+v, want 2026.csv under 2026 and 2027.csv under 2027", got)
+	}
+}
+
+// The top bar and the import's older-file guard read one record: what an upload writes for its
+// season is what both say, for each of the two synced seasons.
+func TestStatusAndImportGuardReadTheSameUploads(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	withNow(t, afterRollover) // 2027 and 2026 are synced
+	f := newUploadFixture(t)
+	sent2026 := time.Now().AddDate(0, 0, -30).Truncate(time.Second)
+	f.putFile(t, 2026, newerCSV, sent2026) // written before each season had its own entry
+	f.uploadThroughTheButton(t, 2027, newerCSV)
+
+	shown := statusUploads(t, &Scheduler{app: f.app, orchestrator: f.o})
+	if len(shown) != 2 {
+		t.Errorf("the status names %d seasons (%+v), want 2026 and 2027", len(shown), shown)
+	}
+	for _, year := range []int{2026, 2027} {
+		guard := storedUploadTime(t, f, year)
+		if got := shown[strconv.Itoa(year)].UploadedAt; got != guard.Format(time.RFC3339) {
+			t.Errorf("%d: the status says %q, the import guard %v", year, got, guard)
+		}
+	}
+	if got := storedUploadTime(t, f, 2026); !got.Equal(sent2026) {
+		t.Errorf("2026's file is dated %v, want when it was sent, %v", got, sent2026)
 	}
 }
