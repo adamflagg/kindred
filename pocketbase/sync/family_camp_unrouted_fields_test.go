@@ -182,10 +182,6 @@ func TestUnexplainedFamilyCampFieldsNamesOnlyTheUnknownOnes(t *testing.T) {
 func TestFamilyCampSyncReportsAnUnknownQuestionByNameOnly(t *testing.T) {
 	const year = 2026
 	app := newFamilyCampReplayTestApp(t)
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
-		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
-	})
 	seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 36529, "name": "Family Camp-Trans ETA"})
 	seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 36527, "name": "Family Camp-Goals Other"})
 	seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 900001, "name": "App-Zip Line Waiver"})
@@ -233,10 +229,6 @@ const unlistedCountYear = 2026
 func seedUnlistedAnswers(t *testing.T, app core.App) {
 	t.Helper()
 	const year = unlistedCountYear
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
-		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
-	})
 	def := func(cmID int, name string) string {
 		return seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": cmID, "name": name}).Id
 	}

@@ -117,10 +117,6 @@ func TestAdditionalAdultsSyncWritesUpdatesAndForecasts(t *testing.T) {
 
 	const year = 2026
 	app := newFamilyCampReplayTestApp(t)
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
-		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
-	})
 	def := seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 36525, "name": additionalAdultsField})
 	person := seedRow(t, app, "persons", map[string]any{"year": year, "household": "hh_001"})
 	answer := seedRow(t, app, "person_custom_values", map[string]any{
@@ -181,10 +177,6 @@ func TestAdditionalAdultsSurvivesARenameInCampMinder(t *testing.T) {
 
 	const year = 2026
 	app := newFamilyCampReplayTestApp(t)
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
-		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
-	})
 	def := seedRow(t, app, "custom_field_defs", map[string]any{"cm_id": 36525, "name": additionalAdultsField})
 	person := seedRow(t, app, "persons", map[string]any{"year": year, "household": "hh_001"})
 	seedRow(t, app, "person_custom_values", map[string]any{
