@@ -20,60 +20,15 @@ def _config_row(category: str, subcategory: str | None, config_key: str, value: 
 
 
 # ---------------------------------------------------------------------------
-# _shorten_session_name — pure helper (Steps 3-6)
-# ---------------------------------------------------------------------------
-
-
-def test_shorten_session_name_numbered() -> None:
-    from api.services.run_tagging import _shorten_session_name
-
-    assert _shorten_session_name("Session 2") == "2"
-    assert _shorten_session_name("Session 2a") == "2a"
-    assert _shorten_session_name("Session 10") == "10"
-
-
-def test_shorten_session_name_quest() -> None:
-    from api.services.run_tagging import _shorten_session_name
-
-    assert _shorten_session_name("Quest Session 1") == "Quest"
-    assert _shorten_session_name("Quest 2026") == "Quest"
-
-
-def test_shorten_session_name_taste() -> None:
-    from api.services.run_tagging import _shorten_session_name
-
-    assert _shorten_session_name("Taste of Camp") == "Taste"
-    # 4-digit year suffixes must not be mistaken for cohort numbers.
-    assert _shorten_session_name("Taste of Camp 2025") == "Taste"
-    # Split cohorts must be distinguishable on solver-debug source labels.
-    assert _shorten_session_name("Taste of Camp 1") == "Taste 1"
-    assert _shorten_session_name("Taste of Camp 2") == "Taste 2"
-    # Two-digit cohorts supported in case the camp scales beyond 9.
-    assert _shorten_session_name("Taste of Camp 10") == "Taste 10"
-
-
-def test_shorten_session_name_ag() -> None:
-    from api.services.run_tagging import _shorten_session_name
-
-    assert _shorten_session_name("All-Gender Cabin-Session 2 (Grades 7-8)") == "2"
-    assert _shorten_session_name("AG Session 3") == "3"
-
-
-def test_shorten_session_name_empty() -> None:
-    from api.services.run_tagging import _shorten_session_name
-
-    assert _shorten_session_name("") == ""
-
-
-# ---------------------------------------------------------------------------
 # _lookup_session_short_name — async PB helper (Steps 7-10)
 # ---------------------------------------------------------------------------
 
 
-def _mock_pb_returning(name: str) -> MagicMock:
-    """Build a PB mock whose camp_sessions.get_first_list_item returns a record with `name`."""
+def _mock_pb_returning(name: str, session_type: str = "main") -> MagicMock:
+    """Build a PB mock whose camp_sessions.get_first_list_item returns this session's record."""
     record = MagicMock()
     record.name = name
+    record.session_type = session_type
     collection = MagicMock()
     collection.get_first_list_item = MagicMock(return_value=record)
     pb = MagicMock()
@@ -87,16 +42,16 @@ async def test_lookup_session_short_name_numbered() -> None:
 
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
     result = await _lookup_session_short_name(pb, session_cm_id=9235406, year=2026)
-    assert result == "2"
+    assert result == "S2"
 
 
 @pytest.mark.asyncio
-async def test_lookup_session_short_name_quest() -> None:
+async def test_lookup_session_short_name_goes_by_the_session_type() -> None:
     from api.services.run_tagging import _lookup_session_short_name
 
-    pb = _mock_pb_returning("Quest Session 1")
+    pb = _mock_pb_returning("All-Gender Cabin-Session 2 (7th & 8th grades)", "ag")
     result = await _lookup_session_short_name(pb, session_cm_id=1235410, year=2026)
-    assert result == "Quest"
+    assert result == "AG 2"
 
 
 @pytest.mark.asyncio
@@ -119,7 +74,7 @@ async def test_lookup_session_short_name_fallback_on_lookup_failure() -> None:
 
 @pytest.mark.asyncio
 async def test_build_run_details_production_short_label() -> None:
-    """build_run_details should produce '2 · CM' format."""
+    """build_run_details should produce 'S2 · CM' format."""
     from api.services.run_tagging import build_run_details
 
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
@@ -139,7 +94,7 @@ async def test_build_run_details_production_short_label() -> None:
                 sweep_label=None,
             )
 
-    assert details["source_label"] == "2 · CM"
+    assert details["source_label"] == "S2 · CM"
     assert details["source_kind"] == "production"
     assert details["git_sha"] == "abc1234"
     assert details["session_attendee_count"] == 100
@@ -164,7 +119,7 @@ async def test_build_run_details_scenario_short_label() -> None:
                 sweep_label=None,
             )
 
-    assert details["source_label"] == "2 · what-if-strict-grades"
+    assert details["source_label"] == "S2 · what-if-strict-grades"
     assert details["source_kind"] == "scenario"
 
 
@@ -187,7 +142,7 @@ async def test_build_run_details_scenario_no_name_falls_back_to_id() -> None:
                 sweep_label=None,
             )
 
-    assert details["source_label"] == "2 · scen_xyz"
+    assert details["source_label"] == "S2 · scen_xyz"
 
 
 @pytest.mark.asyncio
@@ -215,7 +170,7 @@ async def test_build_run_details_scenario_long_name_truncates() -> None:
     # ellipsis marker and the total displayed scenario name must not exceed
     # the documented budget.
     label = details["source_label"]
-    assert label.startswith("2 · ")
-    displayed = label[len("2 · ") :]
+    assert label.startswith("S2 · ")
+    displayed = label[len("S2 · ") :]
     assert displayed.endswith("…")
     assert len(displayed) <= 24

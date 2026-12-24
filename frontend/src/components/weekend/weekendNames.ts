@@ -366,21 +366,6 @@ export function adultWeekendTitle(name: string): string {
 }
 
 /**
- * A family weekend's `short` form (owner ruling 2026-10-09, kindred#2790):
- * "Family Camp 2", NEVER "Family Camp 2: Keshet ...". A weekend's theme moves
- * between numbers from year to year (Keshet is not always FC2, JFOC not always
- * FC7), so a historical view must stay subtitle-agnostic.
- *
- * Only a NUMBERED identity is cut at its colon. An un-numbered name (Ready,
- * Set, Camp; Winter Family Camp; the 2017-2019 names) has no theme to drop and
- * stays whole, as `short` has always printed it.
- */
-export function familyShortName(name: string): string {
-  const identity = shortWeekendName(name)
-  return /\s\d+$/.test(identity) ? identity : name
-}
-
-/**
  * An adult weekend's `tiny` form. The owner mapped exactly two (2026-10-09,
  * kindred#2790): Women's Weekend -> WW, Men's Weekend -> MW. Any other adult
  * program keeps its identity whole — an invented abbreviation is how the UI

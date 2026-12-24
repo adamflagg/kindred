@@ -84,6 +84,7 @@ from api.services.season_pairing import (
     sessions_that_ran,
     split_lead_length,
     split_partners,
+    types_by_name,
     with_ag,
 )
 from api.services.session_availability_service import SessionAvailabilityService
@@ -665,6 +666,7 @@ class TodayService:
             return TodaySessionsResponse(
                 year=year,
                 prior_year=prior_year,
+                session_types=types_by_name(prior_sessions, current_sessions),
                 rows=rows,
                 limited_threshold=availability.limited_threshold,
                 season_has_goals=season_has_goals,
@@ -731,6 +733,7 @@ class TodayService:
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
+            session_types=types_by_name(prior_sessions, current_sessions),
             rows=rows,
             total=total,
             limited_threshold=availability.limited_threshold,

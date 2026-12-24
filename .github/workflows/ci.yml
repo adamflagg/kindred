@@ -388,6 +388,7 @@ jobs:
             # tests/unit/scripts/test_ci_path_filters.py.
             - 'tests/fixtures/camperships_frontend_mirrors.json'
             - 'tests/fixtures/session_order_cases.json'
+            - 'tests/fixtures/session_name_cases.json'
             - 'tests/fixtures/unit_mapping_cases.json'
             - 'tests/fixtures/jotform_filer_match_cases.json'
             - 'bunking/satisfaction/test_fixtures/predicate_cases.json'

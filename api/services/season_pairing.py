@@ -288,6 +288,11 @@ def prior_breakdown(
     return parts
 
 
+def types_by_name(*seasons: Mapping[int, Any]) -> dict[str, str]:
+    """Each session's type by its name, a later season's where two use one name: what a list of bare names needs."""
+    return {str(s.name): str(s.session_type) for season in seasons for s in season.values()}
+
+
 def with_ag(prior_sessions: Mapping[int, Any], ids: Iterable[int]) -> set[int]:
     out: set[int] = set()
     for sid in ids:

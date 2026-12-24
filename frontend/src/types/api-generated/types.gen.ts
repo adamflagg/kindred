@@ -2862,6 +2862,12 @@ export type CancellationSessionBreakdown = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Total Cancelled
    *
    * Total cancelled in this session
@@ -4778,6 +4784,12 @@ export type DrilldownAttendee = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * Session CampMinder ID
@@ -4845,6 +4857,12 @@ export type DrilldownSession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Session Cm Id
    *
@@ -5795,6 +5813,14 @@ export type ForecastResponse = {
    * Year
    */
   year: number
+  /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
   /**
    * Sessions
    *
@@ -17308,6 +17334,12 @@ export type RetentionByPriorSession = {
    */
   prior_session: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * The session's CampMinder ID (AG folded into its parent), for lineage pairing
@@ -17389,6 +17421,12 @@ export type RetentionBySession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Base Count
    *
@@ -20346,6 +20384,10 @@ export type SocialGraphNode = {
    */
   last_year_session?: string | null
   /**
+   * Last Year Session Type
+   */
+  last_year_session_type?: string | null
+  /**
    * Last Year Bunk
    */
   last_year_bunk?: string | null
@@ -22314,6 +22356,14 @@ export type TodaySessionsResponse = {
    */
   prior_year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Rows
    *
    * This year's sessions in session order (ruling #14)
@@ -23377,6 +23427,12 @@ export type WaitlistEnrolledSessionCount = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Count
    *
    * Number of waitlisted persons enrolled in this session
@@ -23525,6 +23581,12 @@ export type WaitlistSessionBreakdown = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Waitlisted
    *

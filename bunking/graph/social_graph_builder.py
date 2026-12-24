@@ -272,8 +272,8 @@ class SocialGraphBuilder:
 
     def _read_last_year_history(
         self, member_cm_ids: list[int], last_year: int
-    ) -> dict[int, tuple[str | None, str | None]]:
-        """Each member's ``(session name, bunk name)`` for ``last_year``.
+    ) -> dict[int, tuple[str | None, str | None, str | None]]:
+        """Each member's ``(session name, session type, bunk name)`` for ``last_year``.
 
         The session-type filter is INSIDE the query, so the database returns only
         eligible rows rather than an arbitrary row that then gets a post-hoc type
@@ -294,7 +294,7 @@ class SocialGraphBuilder:
         ``api/routers/scenarios.py``), so repeated builds agree. A person with no
         eligible row, or a chunk whose read fails, is left out: no history.
         """
-        history: dict[int, tuple[str | None, str | None]] = {}
+        history: dict[int, tuple[str | None, str | None, str | None]] = {}
         type_clause = " || ".join(f'session.session_type = "{pb_escape(t)}"' for t in LAST_YEAR_HISTORY_SESSION_TYPES)
         for cm_chunk in batched(sorted(set(member_cm_ids)), _MEMBER_ID_CHUNK, strict=False):
             cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in cm_chunk)
@@ -329,6 +329,7 @@ class SocialGraphBuilder:
                         bunk_data = expand.get("bunk")
                         history[cm_id] = (
                             getattr(session_data, "name", None) if session_data else None,
+                            getattr(session_data, "session_type", None) if session_data else None,
                             getattr(bunk_data, "name", None) if bunk_data else None,
                         )
             except Exception as e:
@@ -480,7 +481,9 @@ class SocialGraphBuilder:
                 continue
             try:
                 person = cast_person(person_rec)
-                last_year_session, last_year_bunk = history_by_cm_id.get(person_cm_id, (None, None))
+                last_year_session, last_year_session_type, last_year_bunk = history_by_cm_id.get(
+                    person_cm_id, (None, None, None)
+                )
                 bunk_graph.add_node(
                     person_cm_id,
                     name=f"{person['first_name']} {person['last_name']}",
@@ -489,6 +492,7 @@ class SocialGraphBuilder:
                     gender=person["gender"],
                     bunk_cm_id=bunk_cm_id,
                     last_year_session=last_year_session,
+                    last_year_session_type=last_year_session_type,
                     last_year_bunk=last_year_bunk,
                 )
             except Exception as e:
