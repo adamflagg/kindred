@@ -387,6 +387,12 @@ describe('PipelineBatchList', () => {
       expect(defaultProps.onRowClick).toHaveBeenCalledWith(expect.any(String))
     })
 
+    it('Enter in the name search never reloads the page', () => {
+      render(<PipelineBatchList {...defaultProps} />)
+      // A box inside a form is sent by the browser on Enter, which reloads the page and drops the picked run.
+      expect(screen.getByPlaceholderText('Search names...').closest('form')).toBeNull()
+    })
+
     it('toggles sort indicator on Enter key on sortable header', async () => {
       render(<PipelineBatchList {...defaultProps} />)
       const sortableButton = screen.getByRole('button', { name: 'Camper' })

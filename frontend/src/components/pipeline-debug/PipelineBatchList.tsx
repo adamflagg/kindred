@@ -292,12 +292,11 @@ export function PipelineBatchList({
               {visibleItems.length !== items.length && <> of {items.length}</>}
             </span>
             <ToolbarSearch
-              variant="kitForm"
+              variant="kitFixed"
               type="text"
               placeholder="Search names..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              style={{ width: 160 }}
             />
           </>
         }

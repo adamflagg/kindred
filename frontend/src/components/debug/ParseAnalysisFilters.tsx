@@ -84,13 +84,20 @@ export function ParseAnalysisFilters({
       right={
         <>
           <ToolbarSearch
-            variant="kitForm"
+            variant="kitFixed"
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search requester..."
-            style={{ width: 200 }}
-            clear={searchQuery ? { onClick: () => onSearchChange('') } : undefined}
+            clear={
+              searchQuery
+                ? {
+                    type: 'button',
+                    'aria-label': 'Clear search',
+                    onClick: () => onSearchChange(''),
+                  }
+                : undefined
+            }
           />
           {/* Reparse selected button */}
           <button

@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { aidOptions, chooseAid } from '../../test/aidPicker'
 import { ParseAnalysisFilters } from './ParseAnalysisFilters'
 
-function renderFilters() {
+function renderFilters(searchQuery = '') {
   const handlers = {
     onSessionChange: vi.fn(),
     onSourceFieldChange: vi.fn(),
@@ -20,7 +21,7 @@ function renderFilters() {
       ]}
       selectedSessionCmId={1000001}
       selectedSourceField={null}
-      searchQuery=""
+      searchQuery={searchQuery}
       isReparsing={false}
       isClearing={false}
       selectedCount={85}
@@ -44,6 +45,15 @@ describe('ParseAnalysisFilters', () => {
     const { onSourceFieldChange } = renderFilters()
     await chooseAid('Field', 'Bunking Notes')
     expect(onSourceFieldChange).toHaveBeenLastCalledWith('bunking_notes')
+  })
+
+  it('Enter in the search box never reloads the page, and the X clears it', async () => {
+    const { onSearchChange } = renderFilters('Emma')
+    const box = screen.getByPlaceholderText('Search requester...')
+    // A box inside a form is sent by the browser on Enter, which reloads the page and drops the filters.
+    expect(box.closest('form')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(onSearchChange).toHaveBeenLastCalledWith('')
   })
 
   it('keeps the search box, Reparse All with its count, and Clear All on the one row', () => {

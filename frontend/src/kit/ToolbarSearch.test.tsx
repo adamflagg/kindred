@@ -83,7 +83,14 @@ const TOOLBAR_SEARCHES: Record<ToolbarSearchVariant, SearchLook> = {
       'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none w-full pl-8',
   },
   kitForm: { wrap: 'relative flex-none', icon: GRID_ICON, input: KIT_SEARCH_INPUT },
-  kitFixed: { wrap: 'relative w-[220px] flex-none', icon: GRID_ICON, input: KIT_SEARCH_INPUT },
+  kitFixed: {
+    wrap: 'relative w-[220px] flex-none',
+    icon: GRID_ICON,
+    input: `${KIT_SEARCH_INPUT} !pr-7`,
+    clear:
+      'text-muted-foreground hover:text-foreground absolute top-1/2 right-1 -translate-y-1/2 rounded p-1',
+    clearIcon: 'h-3.5 w-3.5',
+  },
 }
 
 const VARIANTS = Object.keys(TOOLBAR_SEARCHES) as ToolbarSearchVariant[]
@@ -113,7 +120,7 @@ describe('ToolbarSearch', () => {
     expect(TOOLBAR_SEARCHES.kitFixed.wrap).toBe('relative w-[220px] flex-none')
   })
 
-  it.each(['hero', 'heroUnpairedClear', 'config'] as const)(
+  it.each(['hero', 'heroUnpairedClear', 'config', 'kitFixed'] as const)(
     'shows the %s clear button only when given, with its attributes',
     (v) => {
       const look = TOOLBAR_SEARCHES[v]
