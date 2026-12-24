@@ -253,6 +253,30 @@ def test_a_past_seasons_pools_without_a_season_total_have_no_no_pool_row() -> No
     assert (pool.awarded, pool.pool_share, headline.awarded) == (Decimal(300000), None, None)
 
 
+def test_a_past_seasons_total_and_pools_come_from_its_latest_stored_set() -> None:
+    """A corrected set stored under a later date stands beside the first (the date is part of the key), as Development's
+    two columns do. The two are never mixed: a mix invents money in no pool, or keeps a pool the correction dropped."""
+    later = date(2025, 3, 1)
+    first = [
+        _sheet_awards("400000"),
+        _sheet_awards("300000", pool="camp_pool"),
+        _sheet_awards("100000", pool="weekend_pool"),
+    ]
+    budget = _typed("budget", "500000", year=2024)
+    corrected = [
+        replace(_sheet_awards("410000"), as_of=later),
+        replace(_sheet_awards("410000", pool="camp_pool"), as_of=later),
+        # another Development figure on a later date still says nothing about the awards
+        replace(_sheet_awards("7", metric="awards"), as_of=date(2025, 6, 1)),
+    ]
+    for figures in ([budget, *first, *corrected], [budget, *corrected, *first]):
+        rows = committee_tables([], figures).budget
+        assert [(r.kind, r.pool, r.awarded) for r in rows] == [
+            ("pool", "camp_pool", Decimal(410000)),
+            ("headline", None, Decimal(410000)),
+        ]
+
+
 def test_finances_own_awarded_figure_wins_over_the_stored_awards() -> None:
     """One season never mixes the two sources: with any awarded figure of finance's own, the stored awards stay out."""
     figures = [

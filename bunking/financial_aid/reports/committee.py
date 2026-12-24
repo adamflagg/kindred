@@ -239,6 +239,16 @@ def _by_year(figures: Iterable[ReportedFigure], view: ReportView = "finance") ->
     return {year: _Typed(rows) for year, rows in grouped.items()}
 
 
+def _stored_awards(figures: Iterable[ReportedFigure]) -> dict[int, _Typed]:
+    """Each season's awards as the Development report stores them: its latest set alone. A set stored again under a later
+    date stands beside the first (Development shows both), and a total beside another set's pools adds up to nothing."""
+    awards = [f for f in figures if f.view == "development" and f.metric == "total_awards" and f.at == "season_end"]
+    latest: dict[int, date] = {}
+    for figure in awards:
+        latest[figure.year] = max(figure.as_of, latest.get(figure.year, figure.as_of))
+    return _by_year((f for f in awards if f.as_of == latest[f.year]), "development")
+
+
 def _order[R: (PhaseRow, ApplicationsRow, BudgetRow, AppealsRow, Round1PctRow)](rows: Iterable[R]) -> tuple[R, ...]:
     def key(row: R) -> tuple[int, int, str, int, str]:
         pool = getattr(row, "pool", None)
@@ -800,7 +810,7 @@ def typed_round1_pct(year: int, typed: _Typed) -> list[Round1PctRow]:
 def committee_tables(natives: Sequence[NativeSeason], figures: Iterable[ReportedFigure]) -> CommitteeTables:
     figures = tuple(figures)
     typed = _by_year(figures)
-    stored = _by_year(figures, "development")
+    stored = _stored_awards(figures)
     phases: list[PhaseRow] = []
     applications: list[ApplicationsRow] = []
     budget: list[BudgetRow] = []

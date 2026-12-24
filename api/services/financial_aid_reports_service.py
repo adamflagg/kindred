@@ -729,6 +729,8 @@ class FinancialAidReportsService:
         tables = committee_tables(natives, figures)
         documents = {n.year: n.document for n in natives}
         latest = next((d for d in reversed(list(documents.values())) if d is not None), None)
+        if latest is None:
+            latest = await self._pools_from(year)
 
         def label(row_year: int, pool: str | None, kind: str = "pool") -> str:
             if kind == "reconciliation":
@@ -766,6 +768,17 @@ class FinancialAidReportsService:
             ],
             not_built=[NotBuiltOut(figure=k, reason=v) for k, v in NOT_BUILT.items()],
         )
+
+    async def _pools_from(self, year: int) -> AidRules | None:
+        """The rules that name and order the pools when no season shown has any (a picked past season, whose pools are
+        stored figures; 2026 before its decisions load): the season's own, else the newest approved before it, else the
+        nearest after. The seasons Development borrows its groups from (`_groups_from`); only names come from it here."""
+        ahead = range(year + 1, max(self._today().year, year) + 2)
+        for season in (*range(year, FIRST_REQUEST_SEASON - 1, -1), *ahead):
+            found = await self._rules.latest_approved(season, ["programs", "budget"])
+            if found is not None:
+                return found.document
+        return None
 
     # --- finance's typed history ------------------------------------------------------------------------------
 

@@ -885,6 +885,55 @@ async def test_the_committee_budget_shows_a_past_seasons_stored_awards_by_pool()
     assert {r.year for r in out.phases} == {YEAR}
 
 
+class _RulesOf(FakeRules):
+    """Approved rules for some seasons only."""
+
+    def __init__(self, versions: dict[int, Any]) -> None:
+        super().__init__(None)
+        self._versions = versions
+
+    async def latest_approved(self, year: int, sections: Any) -> Any:
+        return self._versions.get(year)
+
+
+def _pools_named(prefix: str) -> Any:
+    """RULES with each pool's label prefixed, so a row says whose rules named it."""
+    pools = {k: p.model_copy(update={"label": f"{prefix} {p.label}"}) for k, p in RULES.budget.pools.items()}
+    return approved(RULES.model_copy(update={"budget": RULES.budget.model_copy(update={"pools": pools})}))
+
+
+@pytest.mark.parametrize(
+    ("year", "seasons", "named_by"),
+    [
+        (2024, (2026, 2027), 2026),  # a picked past season has no rules: the nearest approved season after it
+        (2026, (2026, 2027), 2026),  # 2026 before its decisions load (D67) has its own
+        (2026, (2025, 2027), 2027),  # never one from before requests existed; ahead, when nothing is behind
+        (2028, (2026, 2027), 2027),  # the newest approved season before it
+        (2024, (2028,), 2028),  # as far as the season after today's
+        (2024, (2029,), None),
+    ],
+)
+async def test_the_committee_names_its_pools_when_no_season_shown_has_rules(
+    year: int, seasons: tuple[int, ...], named_by: int | None
+) -> None:
+    """A past season picked in the year picker shows its pools by name and in the rules' order, never `camp_pool`."""
+    history = FakeReportsStore()
+    for pool, value in (("", "450"), ("bmitzvah_pool", "100"), ("camp_pool", "350")):
+        history.seed(
+            ReportedFigure(
+                2024, "development", "total_awards", pool, 0, 0, "season_end", date(2024, 12, 31), Decimal(value)
+            )
+        )
+    history.seed(ReportedFigure(2024, "finance", "budget", "", 0, 0, "season_end", date(2024, 12, 31), Decimal(500)))
+    rules = _RulesOf({season: _pools_named(str(season)) for season in seasons})
+    out = await _service(FakeDecisionsStore(), history, rules=rules).committee(year)
+    labels = [r.pool_label for r in out.budget if r.year == 2024 and r.kind == "pool"]
+    if named_by is None:
+        assert labels == ["bmitzvah_pool", "camp_pool"]
+    else:
+        assert labels == [f"{named_by} Camp", f"{named_by} B'mitzvah"]
+
+
 def _ag_season(ag_end: str = "") -> tuple[FakeDecisionsStore, Any]:
     """report_season with the summer program claiming `main`/`embedded` by type (no `ag`), plus "AG Session 3"
     (1000109, an AG session no program claims by id or type) sitting under "Session 2" (1000101, which has no end
