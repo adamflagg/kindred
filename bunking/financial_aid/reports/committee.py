@@ -607,7 +607,7 @@ def with_changes(rows: Sequence[ApplicationsRow]) -> list[ApplicationsRow]:
 # --- RPT-7 / RPT-24 ---------------------------------------------------------------------------------------------
 
 
-def _split_pct(document: AidRules | None, pool: str) -> Decimal | None:
+def _split_pct(document: AidRules | None, pool: str | None) -> Decimal | None:
     if document is None or pool not in document.budget.pools:
         return None
     return document.budget.pools[pool].share_pct
@@ -682,7 +682,7 @@ def _budget_row(
         side=_side(variance),
         pct_of_budget=pct(awarded, budget) if awarded is not None else None,
         pool_share=pct(awarded, total_awarded) if pool is not None and awarded is not None else None,
-        rules_split_pct=_split_pct(document, pool) if pool else None,
+        rules_split_pct=_split_pct(document, pool),
         kind="no_pool" if no_pool else "headline" if pool is None else "pool",
         rounds=rounds,
         rounds_pct=tuple(pct(n, awarded) for n in rounds) if rounds is not None else None,
@@ -705,7 +705,7 @@ def typed_budget(year: int, typed: _Typed) -> list[BudgetRow]:
         for pool in pools
     ]
     if typed.get("budget") is not None or total_awarded is not None:
-        rows.append(_budget_row(year, "r", None, typed.value("budget"), total_awarded, total_awarded, None))
+        rows.append(_budget_row(year, "r", None, typed.value("budget"), total_awarded, None, None))
     return rows
 
 

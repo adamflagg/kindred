@@ -192,6 +192,19 @@ def test_a_typed_season_over_its_budget_says_over() -> None:
     assert (rows[0].variance, rows[0].side) == (Decimal(20000), "over")
 
 
+def test_a_typed_seasons_pool_row_reads_its_own_budget_and_its_share_of_the_season() -> None:
+    """RPT-7: a typed pool's budget is the pool's, not the season's, and its share is of the season's awarded money."""
+    figures = [
+        _typed("budget", "500000"),
+        _typed("awarded", "400000"),
+        _typed("budget", "300000", pool="camp_pool"),
+        _typed("awarded", "100000", pool="camp_pool"),
+    ]
+    pool, headline = committee_tables([], figures).budget
+    assert (pool.pool, pool.budget, pool.pct_of_budget) == ("camp_pool", Decimal(300000), Decimal("33.3"))
+    assert (pool.pool_share, headline.pool_share) == (Decimal("25.0"), None)
+
+
 def test_a_pools_awarded_splits_by_round_and_each_round_carries_its_share_of_awarded() -> None:
     """#3542: how each pool's awarded money divided between Rounds 1, 2 and 3. The rounds sum to Awarded in every row."""
     rows = [r for r in committee_tables([SEASON], []).budget if r.basis == "P"]
