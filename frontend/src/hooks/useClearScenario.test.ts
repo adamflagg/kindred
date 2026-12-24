@@ -36,6 +36,7 @@ vi.mock('./useApiWithAuth', () => ({
   }),
 }))
 
+import { queryKeys } from '../utils/queryKeys'
 import { useClearScenario } from './useScenarioOperations'
 
 function okResponse(body: unknown): Response {
@@ -101,9 +102,51 @@ describe('useClearScenario', () => {
     const keys = invalidateSpy.mock.calls.map(
       ([arg]) => (arg as { queryKey: readonly unknown[] }).queryKey
     )
-    expect(keys).toContainEqual(['bunk-assignments'])
+    expect(keys).toContainEqual(['campers'])
     expect(keys).toContainEqual(['weekend-summary', 2026])
     expect(keys).toContainEqual(['weekend-roster', 2026, 1000001, 'scn_1'])
+  })
+
+  it.each([
+    ['the board', queryKeys.campersForSession('1000001', ['1000002'], 2026, 'scn_1')],
+    ["a cabin's graph", queryKeys.bunkSocialGraph(7, 1000001, 2026, 'scn_1')],
+    ['the session graph', queryKeys.socialGraph(1000001, 2026, 'scn_1')],
+    ['satisfaction marks', queryKeys.satisfaction(1000001, 2026, 'scn_1')],
+    ['Check Bunking', queryKeys.postCheck(1000001, 2026, 'scn_1')],
+    ["the board's requests", queryKeys.allBunkRequests(1000001, 2026)],
+  ])('makes %s read again, so nobody still shows as placed', async (_reader, queryKey) => {
+    // The board's own keys in the cache, not a spy: a key no screen reads would satisfy a spy.
+    const qc = new QueryClient()
+    qc.setQueryData(queryKey, [])
+    const { result } = renderHook(() => useClearScenario(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: qc }, children),
+    })
+
+    await act(async () => {
+      await result.current.mutateAsync({ scenarioId: 'scn_1', year: 2026, sessionCmId: 1000001 })
+    })
+
+    expect(qc.getQueryState(queryKey)?.isInvalidated).toBe(true)
+  })
+
+  it('makes the board read again after a failure too, because part of the clear may have landed', async () => {
+    mockFetchWithAuth.mockRejectedValue(new TypeError('Failed to fetch'))
+    const qc = new QueryClient()
+    const board = queryKeys.campersForSession('1000001', ['1000002'], 2026, 'scn_1')
+    qc.setQueryData(board, [])
+    const { result } = renderHook(() => useClearScenario(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: qc }, children),
+    })
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ scenarioId: 'scn_1', year: 2026, sessionCmId: 1000001 })
+      ).rejects.toThrow()
+    })
+
+    expect(qc.getQueryState(board)?.isInvalidated).toBe(true)
   })
 
   it('rejects with the server detail on a non-ok response', async () => {

@@ -159,6 +159,11 @@ export default tseslint.config(
       // the tests harder to read for no runtime benefit. The rule is still ON
       // for `src/`, which is where import style actually affects the bundle.
       '@typescript-eslint/consistent-type-imports': 'off',
+
+      // Off in tests for the same ruling (kindred#2669): these findings are DOM
+      // properties and testing-library results, where a `?.` or `??` that the
+      // types call dead costs nothing. Still a warning for `src/`.
+      '@typescript-eslint/no-unnecessary-condition': 'off',
     },
   },
 

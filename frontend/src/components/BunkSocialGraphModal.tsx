@@ -34,7 +34,6 @@ import {
 } from './bunkGraphStyles'
 import { EDGE_COLORS } from './graph/constants'
 import { socialGraphService } from '../services/socialGraph'
-import { graphCacheService } from '../services/GraphCacheService'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { useScenario } from '../hooks/useScenario'
 import CamperDetailsPanel from './CamperDetailsPanel'
@@ -191,32 +190,21 @@ export default function BunkSocialGraphModal({
     DEFAULT_SHOW_CROSS_SCOPE_EDGES
   )
 
-  // Fetch bunk graph data. The query key and the in-memory graph cache both
-  // include scenarioId AND showCrossScopeEdges so scenario-sourced graphs and
-  // cross-scope graphs never collide with their plain/production counterparts.
-  // The cross-scope flag must reach getBunkGraph's cache key — keying it only on
-  // the React Query side let this inner LRU serve the stale plain graph on the
-  // open-then-toggle path, so cross-scope edges never rendered (#1606/#1610).
+  // The key holds scenarioId AND showCrossScopeEdges, so a scenario's graph and a
+  // cross-scope one never collide with the plain CampMinder one (#1606/#1610).
+  // React Query is the only browser cache here: a second one behind it answered
+  // the refetch that every invalidation asks for with the old graph.
   const { data: graphData, isLoading } = useQuery<BunkGraphData>({
     queryKey: [
       ...queryKeys.bunkSocialGraph(bunkCmId, sessionCmId, year, scenarioId),
       showCrossScopeEdges,
     ],
     queryFn: async () => {
-      const data = await graphCacheService.getBunkGraph(
+      const data = await socialGraphService.getBunkSocialGraph(
         bunkCmId,
         sessionCmId,
-        async () => {
-          return socialGraphService.getBunkSocialGraph(
-            bunkCmId,
-            sessionCmId,
-            year,
-            fetchWithAuth,
-            scenarioId,
-            showCrossScopeEdges
-          )
-        },
         year,
+        fetchWithAuth,
         scenarioId,
         showCrossScopeEdges
       )

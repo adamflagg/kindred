@@ -588,9 +588,8 @@ describe('LodgingUnitsPanel — the editor opens in a modal', () => {
     // must stay adjacent with no `await` between them (kindred#2553).
     //
     // Modal's leave does not last 150ms under jsdom. Headless UI ends a leave
-    // when `getAnimations()` reports no running CSSTransition, and in a test
-    // env it polyfills that method to return `[]` (the warning it logs is
-    // swallowed by setup.ts's console mock). So `duration-150` is never
+    // when `getAnimations()` reports no running CSSTransition, and setup.ts
+    // stubs that method to return `[]`. So `duration-150` is never
     // honoured here: the leave completes after three queued animation frames
     // — `nextFrame` is a double rAF, plus one more before the check.
     // `await user.click()` yields to the macrotask queue, which lets those

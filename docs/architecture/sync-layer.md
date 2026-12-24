@@ -195,6 +195,10 @@ For jobs with other custom parameters (session, etc.), similar pattern applies.
 
 **Export skip optimization**: When a sync job has no changes (Created=0, Updated=0, Deleted=0, Errors=0), its corresponding sheet export is skipped. The `SyncJobToCollections` map links sync job names to their PocketBase collections so the export system knows which sheets can be skipped.
 
+Two exceptions rewrite a tab whose own job changed nothing. The tabs of every hourly job (sessions, attendees, persons and households, bunk assignments) are always written by a nightly or full run, because the hourly run has already saved the day's changes (`Orchestrator.exportFilter`). And when a workbook's `sheets_workbooks` row says `error`, or no export has filled the workbook yet, the next export writes every tab; the row goes back to `ok` only when all of them were written.
+
+**Removing a tab takes two edits.** The exporter never deletes a tab it stopped writing, so take the table out of the export configs and add the tab's exact name to `retiredExportTabs` (`sync/multi_workbook_export.go`). The next nightly run deletes it from every season's workbook, the seasons it does not export included, even when nothing changed. `person_custom_values` and `household_custom_values` left this way and must not come back: their tabs copied every custom answer, unfiltered (`TestCustomValuesAreNeverExportedToSheets`).
+
 **The two rows above are independent.** A job may need a `SyncJobToCollections` entry and **no**
 export config at all — that is the correct shape for anything writing data that must never reach a
 spreadsheet. `lodging_assignments` is the worked example: it is in the map so the skip optimisation

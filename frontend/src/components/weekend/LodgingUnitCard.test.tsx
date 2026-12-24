@@ -4415,7 +4415,7 @@ describe('the map popover and the card agree on an adult weekend (kindred#2765)'
         party_size: 1,
       })
     )
-  const cases: [string, Partial<LodgingUnitRow>, number, boolean][] = [
+  const cases: Array<[string, Partial<LodgingUnitRow>, number, boolean]> = [
     ['shared cabin, 9 guests', { shareability: 'shareable', sleeps: 15 }, 9, true],
     ['shared cabin, 8 guests', { shareability: 'shareable', sleeps: 15 }, 8, false],
     [

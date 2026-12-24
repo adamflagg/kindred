@@ -46,6 +46,22 @@ class SolverResponse(BaseModel):
     message: str
 
 
+class SkippedCamper(BaseModel):
+    """A camper whose cabin from the solver could not be saved, and why, in words for staff."""
+
+    person_cm_id: int
+    name: str
+    reason: str
+
+
+class ApplySolverResponse(BaseModel):
+    """What applying a run saved. A failed save is an error status, never this."""
+
+    message: str
+    applied: int
+    skipped: list[SkippedCamper]
+
+
 class ClearAssignmentsRequest(BaseModel):
     """Request model for clearing assignments."""
 

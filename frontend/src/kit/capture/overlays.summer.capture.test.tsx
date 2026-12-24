@@ -203,9 +203,6 @@ vi.mock('../../hooks/useScenario', async (importActual) => ({
 vi.mock('../../services/socialGraph', () => ({
   socialGraphService: { getBunkSocialGraph: vi.fn(() => new Promise(() => {})) },
 }))
-vi.mock('../../services/GraphCacheService', () => ({
-  graphCacheService: { getBunkGraph: vi.fn(() => new Promise(() => {})) },
-}))
 
 /** A minimal persons record for Emma Johnson, cm_id=100 */
 const EMMA = mockPerson({ id: 'pb-emma', cm_id: 100, grade: 6, year: 2025, household_id: 0 })

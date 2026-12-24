@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { viewAsHeaders } from '../auth/viewAs'
 import { aidRetry } from '../services/camperships/aidRetry'
+import { goToLogin } from './loginRedirect'
 import { queryKeys } from './queryKeys'
 
 // Clean up legacy localStorage persistence (removed in this version)
@@ -43,9 +44,7 @@ export const queryClient = new QueryClient({
         const httpError = error as { status?: number } | null
         if (httpError?.status === 401) {
           pb.authStore.clear()
-          if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-            window.location.href = `/login?from=${encodeURIComponent(window.location.pathname)}`
-          }
+          goToLogin()
         }
       },
     },
