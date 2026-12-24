@@ -19,7 +19,7 @@ vi.mock('../lib/pocketbase', () => ({
           : name === 'bunk_request_sources'
             ? reads.sources()
             : Promise.resolve([
-                { cm_id: 42, first_name: 'Emma', last_name: 'Johnson', year: 2026 },
+                { cm_id: 42, first_name: 'Pilar', last_name: 'Birdsong', year: 2026 },
               ]),
     }),
   },
@@ -30,7 +30,7 @@ const REQUEST = {
   id: 'r1',
   requester_id: 42,
   requestee_id: 0,
-  requested_person_name: 'Liam Garcia',
+  requested_person_name: 'Tariq Castellanos',
   request_type: 'bunk_with',
   year: 2026,
   session_id: 1,

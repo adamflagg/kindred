@@ -35,12 +35,12 @@ const open = (page: ReactElement) =>
 const PROMPT = { name: 'parse_requests', filename: 'parse_requests.md', modified_at: '2026-01-05' }
 const CAMPER = {
   requester_cm_id: 42,
-  requester_name: 'Emma Johnson',
+  requester_name: 'Pilar Birdsong',
   fields: [
     {
       original_request_id: 'o1',
       source_field: 'share_bunk_with',
-      original_text: 'Liam please',
+      original_text: 'Tariq please',
       has_debug_result: false,
       has_production_result: false,
     },
@@ -123,13 +123,13 @@ describe('Parse Analysis', () => {
 
     server.answers['requests-grouped'] = { items: [CAMPER], total: 1 }
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Emma Johnson')).toBeInTheDocument()
+    expect(await screen.findByText('Pilar Birdsong')).toBeInTheDocument()
   })
 
   it("says a camper's analysis could not be read, not that nothing was parsed", async () => {
     server.answers['parse-results-batch'] = null
     open(<ParseAnalysisTab />)
-    fireEvent.click(await screen.findByText('Emma Johnson'))
+    fireEvent.click(await screen.findByText('Pilar Birdsong'))
 
     expect(await screen.findByText(/^Failed to load analysis data/)).toBeInTheDocument()
   })

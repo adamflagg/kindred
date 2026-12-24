@@ -38,9 +38,9 @@ vi.mock('../utils/transforms', () => ({
   buildCampersFromData: () => [
     {
       id: '1:1001',
-      name: 'Emma Johnson',
-      first_name: 'Emma',
-      last_name: 'Johnson',
+      name: 'Pilar Birdsong',
+      first_name: 'Pilar',
+      last_name: 'Birdsong',
       gender: 'F',
       person_cm_id: 1,
       session_cm_id: 1001,

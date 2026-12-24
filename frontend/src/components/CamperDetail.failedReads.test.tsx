@@ -9,8 +9,8 @@ import CamperDetail from './CamperDetail'
 const PERSON = {
   id: 'p1',
   cm_id: 1000001,
-  first_name: 'Emma',
-  last_name: 'Johnson',
+  first_name: 'Pilar',
+  last_name: 'Birdsong',
   household_id: 0,
   year: 2026,
 }
@@ -152,7 +152,7 @@ describe('CamperDetail when a read fails', () => {
 
       reads.down.clear()
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      expect(await screen.findByText('Emma Johnson')).toBeInTheDocument()
+      expect(await screen.findByText('Pilar Birdsong')).toBeInTheDocument()
       expect(screen.getByText(/no active enrollments/)).toBeInTheDocument()
     })
 
