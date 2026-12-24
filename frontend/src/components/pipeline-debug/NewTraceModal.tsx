@@ -40,6 +40,9 @@ import {
 
 const LOOK = TABLE_LOOK.grid
 
+/** Tall enough for an open filter list. The scroll box around it still gives way, so the foot stays on a short window. */
+const TAB_BODY = 'min-h-[298px] space-y-3'
+
 interface NewTraceModalProps {
   isOpen: boolean
   onClose: () => void
@@ -255,10 +258,10 @@ export function NewTraceModal({
       </div>
 
       {/* Tab Content */}
-      <div className="min-h-[330px] flex-1 overflow-y-auto px-6 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         {/* Tab 1: Search by Name */}
         {activeTab === 0 && (
-          <div className="space-y-3">
+          <div className={TAB_BODY}>
             <div className="relative">
               <Search className="text-muted-foreground absolute top-[7px] left-2.5 h-4 w-4" />
               <input
@@ -324,7 +327,7 @@ export function NewTraceModal({
 
         {/* Tab 2: Paste CM ID */}
         {activeTab === 1 && (
-          <div className="space-y-3">
+          <div className={TAB_BODY}>
             <div className="flex gap-2">
               <textarea
                 placeholder="Enter a CampMinder ID (e.g. 12345)"
@@ -343,7 +346,7 @@ export function NewTraceModal({
 
         {/* Tab 3: Browse */}
         {activeTab === 2 && (
-          <div className="space-y-3">
+          <div className={TAB_BODY}>
             {/* Filters */}
             <div className="flex flex-wrap gap-2">
               <input

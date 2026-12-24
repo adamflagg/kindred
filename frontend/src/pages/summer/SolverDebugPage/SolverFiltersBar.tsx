@@ -40,6 +40,9 @@ const DATE_RANGES: Array<{ value: DateRange; label: string }> = [
   { value: 'all', label: 'All time' },
 ]
 
+/** A sweep nobody labelled. */
+const sweepName = (id: string) => `Sweep ${id.slice(0, 8)}`
+
 interface SolverFiltersBarProps {
   filters: SolverRunsFilters
   onFiltersChange: (next: SolverRunsFilters) => void
@@ -153,12 +156,14 @@ export function SolverFiltersBar({
           <Picker
             label="Filter by sweep"
             value={currentSweepValue(filters)}
+            // The sweeps come from the loaded runs, so a picked one can be missing from the list.
+            placeholder={sweepName(filters.sweepId ?? '')}
             options={[
               { value: '', label: 'All sweeps' },
               { value: MANUAL_SENTINEL, label: 'Manual runs only' },
               ...availableSweeps.map((s) => ({
                 value: s.id,
-                label: `${s.label ?? `Sweep ${s.id.slice(0, 8)}`}${s.count !== undefined ? ` (${String(s.count)})` : ''}`,
+                label: `${s.label ?? sweepName(s.id)}${s.count !== undefined ? ` (${String(s.count)})` : ''}`,
               })),
             ]}
             onChange={(v) => {

@@ -447,6 +447,12 @@ describe('PipelineBatchList', () => {
       expect(declinedBadge!.className).toMatch(/rose/)
     })
 
+    it('names the whole reason, and that it is reciprocal, on the cell', () => {
+      render(<PipelineBatchList {...defaultProps} />)
+      expect(screen.getByTitle('exact_match, reciprocal')).toHaveTextContent('exact_matchRecip')
+      expect(screen.getByTitle('needs_review')).toBeInTheDocument()
+    })
+
     it('renders is_reciprocal indicator when true', () => {
       render(<PipelineBatchList {...defaultProps} />)
       const rows = document.querySelectorAll('[role="rowgroup"] [role="row"]')

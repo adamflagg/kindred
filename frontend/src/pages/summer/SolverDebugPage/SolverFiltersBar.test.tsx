@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { SolverFiltersBar } from './SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from './solverColumns'
-import { aidOptions, chooseAid } from '../../../test/aidPicker'
+import { aidOptions, aidPicked, chooseAid } from '../../../test/aidPicker'
 
 const fakeSessions = [
   { cm_id: 1000001, name: 'Session 1', year: 2026 },
@@ -165,6 +165,22 @@ describe('SolverFiltersBar', () => {
     )
     await chooseAid('Filter by sweep', 'post-cleanup (4)')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ sweepId: 'sw_abc1234' }))
+  })
+
+  it('names the picked sweep in words while no loaded run belongs to it', () => {
+    // The list of sweeps comes from the runs on screen: empty while a pick loads, or when nothing matches.
+    render(
+      <SolverFiltersBar
+        filters={{ sweepId: 'sw_abc1234567890' }}
+        onFiltersChange={vi.fn()}
+        visibleColumns={DEFAULT_VISIBLE_COLUMNS}
+        onColumnsChange={vi.fn()}
+        sessions={fakeSessions}
+        availableSweeps={[]}
+        onExport={vi.fn()}
+      />
+    )
+    expect(aidPicked('Filter by sweep')).toBe('Sweep sw_abc12')
   })
 
   it('emits manualOnly when sweep dropdown picks Manual', async () => {

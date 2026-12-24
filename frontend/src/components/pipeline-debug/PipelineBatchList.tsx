@@ -56,8 +56,11 @@ const LOOK = TABLE_LOOK.grid
  *  Small screens: 8 columns (Reasoning cell uses `hidden`, removed from flow).
  *  lg+: 9 columns including Reasoning. */
 const PIPELINE_GRID_COLS =
-  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_130px_90px_140px_80px_minmax(110px,1fr)_56px] ' +
-  'lg:grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_130px_90px_140px_80px_minmax(110px,1fr)_56px_minmax(140px,2fr)]'
+  'grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,1fr)_56px] ' +
+  'lg:grid-cols-[minmax(120px,1.5fr)_minmax(120px,1.5fr)_150px_98px_188px_80px_minmax(110px,1fr)_56px_minmax(140px,2fr)]'
+
+/** The two filters with long choices stop here, whole words in their titles: the kit's row never wraps. */
+const LONG_PICKER = 'max-w-[128px] [&>button]:min-w-0'
 
 /** Local sort state: field + direction. */
 type SortState = { field: keyof PipelineSummaryItem; desc: boolean } | null
@@ -193,6 +196,7 @@ export function PipelineBatchList({
             <ToolbarLabel text="Source">
               <Picker
                 label="Source"
+                className={LONG_PICKER}
                 value={filters.source_field ?? ''}
                 options={[
                   { value: '', label: 'All' },
@@ -208,6 +212,7 @@ export function PipelineBatchList({
             <ToolbarLabel text="Method">
               <Picker
                 label="Method"
+                className={LONG_PICKER}
                 value={filters.resolution_method ?? ''}
                 options={[
                   { value: '', label: 'All' },
@@ -398,7 +403,14 @@ export function PipelineBatchList({
                         {item.final_status}
                       </Chip>
                     </div>
-                    <div className={`${LOOK.td} flex items-center gap-1`}>
+                    <div
+                      className={`${LOOK.td} flex items-center gap-1`}
+                      title={
+                        [item.disposition_reason, item.is_reciprocal && 'reciprocal']
+                          .filter(Boolean)
+                          .join(', ') || undefined
+                      }
+                    >
                       {item.disposition_reason ? (
                         <Chip
                           shape="r-1.5x0.5-10-sb+f"

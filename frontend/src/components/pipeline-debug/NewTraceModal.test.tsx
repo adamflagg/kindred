@@ -89,6 +89,14 @@ describe('NewTraceModal', () => {
     expect(aidPicked('Session')).toMatch(/all sessions/i)
   })
 
+  it('lets its body shrink on a short window, so Run Trace never leaves the card', () => {
+    renderModal()
+    const body = screen.getByPlaceholderText('Search camper name...').closest('.overflow-y-auto')
+    expect(body).toHaveClass('min-h-0')
+    // The usual height sits on what scrolls, not on the box that has to give way.
+    expect(body?.firstElementChild).toHaveClass('min-h-[298px]')
+  })
+
   it('renders browse tab with filter dropdowns when selected', async () => {
     renderModal()
     const user = userEvent.setup()
