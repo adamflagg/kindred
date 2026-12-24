@@ -3587,7 +3587,7 @@ export type ConfirmationOut = {
  * ConfirmationStateOut
  *
  * How many requests (or payer shares, on a household card) are in one confirmation state, and their
- * summed gap (in CampMinder minus posted: negative is short). "posted · 1 short $210" (D77, D59).
+ * summed gap (in CampMinder minus what the server expects there: negative is short). "posted · 1 short $210" (D77, D59).
  */
 export type ConfirmationStateOut = {
   /**
@@ -20453,6 +20453,10 @@ export type ShareLineOut = {
    * Status
    */
   status: 'awaiting_sync' | 'confirmed' | 'short' | 'over' | 'not_in_campminder' | 'reversed' | null
+  /**
+   * Expected
+   */
+  expected?: number | null
 }
 
 /**

@@ -165,7 +165,7 @@ export const HISTORY: ApiAidHistoryEntry[] = [
     actor: 'test@example.com',
     reason: 'Pay stub shows the new salary',
     operation_id: 'op0000000000002',
-    after: { field: 'expected_gross_income', original_value: '90000', new_value: '84200' },
+    after: { field: 'expected_gross_income', value: '84200', previous_value: '90000' },
   }),
   entry({
     at: '2027-03-09T18:00:00Z',

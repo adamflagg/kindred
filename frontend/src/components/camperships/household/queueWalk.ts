@@ -8,11 +8,13 @@ import { groupRows, parseSort, sortRows } from '../../../kit/table'
 import { attentionFor } from '../requests/attention'
 import { figureParam, parseSeasonFigure } from '../requests/seasonFigure'
 import {
+  columnContext,
   filterRows,
   GRID_COLUMNS,
   NO_FILTERS,
   parseRoundFilter,
   reasonGroup,
+  reasonOrder,
   viewColumns,
   type GridColumnKey,
   type GridFilters,
@@ -98,6 +100,7 @@ export function walkStops(
 ): WalkStop[] {
   const inView = filterRows(rows, view.key, filters)
   const reason = reasonGroup(view, today)
+  const shown = columnContext(view, today)
   // What DataTable does with the same URL: sort first (a column the view lacks is no sort; tick is
   // taken as present, and so is CM ✓), then group in the order the rows now stand. `group=flat` is
   // no grouping, and an unset or unknown one is the view's own (by reason for a queue, flat for All),
@@ -107,7 +110,10 @@ export function walkStops(
   const sorted = sort
     ? sortRows(
         inView,
-        (row) => GRID_COLUMNS[sort.key as GridColumnKey].value(row, { view: view.key, today }),
+        (row) => {
+          const column = GRID_COLUMNS[sort.key as GridColumnKey]
+          return column.sortValue ? column.sortValue(row) : column.value(row, shown)
+        },
         sort.dir
       )
     : inView
@@ -115,11 +121,13 @@ export function walkStops(
     order.group === 'flat' ? false : order.group === 'reason' ? true : view.groupBy !== null
   const grouping = byReason ? reason : null
   const ordered =
-    grouping === null ? sorted : groupRows(sorted, grouping).flatMap((group) => group.rows)
+    grouping === null
+      ? sorted
+      : groupRows(sorted, grouping, reasonOrder(view)).flatMap((group) => group.rows)
   const stops = new Map<number, WalkStop>()
   for (const row of ordered) {
     if (stops.has(row.household_cm_id)) continue
-    const pill = attentionFor(row, view.key, today)?.item.pill
+    const pill = attentionFor(row, view.key, today, shown.cancelledOnShown)?.item.pill
     const why = pill ?? (view.groupBy === null ? '' : reason(row).heading)
     stops.set(row.household_cm_id, {
       householdCmId: row.household_cm_id,
