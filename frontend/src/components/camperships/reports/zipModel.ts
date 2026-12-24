@@ -73,7 +73,7 @@ export function zipRows(table: ApiAidZipTable, withDollars: boolean): ReportRow[
   ]
 }
 
-/** With no rules the read sends no groups and an empty `group_label`: the words leave it out. */
+/** With no approved rules in any season the read sends no groups and an empty `group_label`: the words leave it out. */
 export function zipHeading(zip: ApiAidZip, title: string): ReportHeading {
   return {
     title: zip.group_label === '' ? title : `${title} · ${zip.group_label}`,

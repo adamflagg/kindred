@@ -166,6 +166,12 @@ export function totalRejected(summary: SyncStatus['summary']): number {
 
 // Note: "persons" is a combined sync that populates persons and households tables
 // from a single API call (tags are stored as multi-select relation on persons)
+/** One season's newest bunk-request CSV upload. */
+export interface SeasonUpload {
+  filename: string
+  uploaded_at: string
+}
+
 export interface SyncStatusResponse {
   session_groups: SyncStatus
   sessions: SyncStatus
@@ -238,12 +244,9 @@ export interface SyncStatusResponse {
   _queue_length?: number
   // Current run progress (remaining jobs in active sequence)
   _current_run?: CurrentRunProgress
-  // Most recent bunk_requests CSV upload (filename + RFC3339 timestamp).
-  // Absent if no CSV has been uploaded for the current data dir.
-  _bunk_requests_upload?: {
-    filename: string
-    uploaded_at: string
-  }
+  // Each season's newest bunk_requests CSV upload (filename + RFC3339 timestamp), by season year.
+  // A season that never had one is absent; so is the whole field when none has.
+  _bunk_requests_uploads?: Record<number, SeasonUpload | undefined>
 }
 
 // On 401 the hook returns null instead of a fake `{}` cast to SyncStatusResponse.

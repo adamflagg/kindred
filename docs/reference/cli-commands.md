@@ -61,7 +61,8 @@ Options:
   --test-limit N       Process only N requests for testing
   --clear-existing     Clear existing requests first
   --force              Clear 'processed' flags first (same logic as the Go API)
-  --dry-run            Run without saving to database
+  --dry-run            Write nothing: no request saved, cleared or updated, no answer marked read.
+                       Still calls the paid AI. Reads only unprocessed answers; refused with --force
   --debug / --trace    Debug / very verbose logging
 ```
 Three-phase AI pipeline, run directly for debugging. The Go sync does not call this CLI: it calls

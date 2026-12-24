@@ -128,8 +128,10 @@ class RoundOut(BaseModel):
     late_match: LateMatchOut | None = None
     # Round 1 only, not posted: the part of its match CampMinder already holds, which is never offered or sent again
     # (only the regular part is). `match_posted`: a converted Round 1's match lock (N10), Posted money and in
-    # `total_posted`. `match_in_campminder`: a match CampMinder posted before Round 1's offer, no lock holding it yet.
+    # `total_posted`, and `match_posted_on` the day CampMinder posted it (None when no lock is held).
+    # `match_in_campminder`: a match CampMinder posted before Round 1's offer, no lock holding it yet.
     match_posted: float = 0.0
+    match_posted_on: date | None = None
     match_in_campminder: float = 0.0
 
 

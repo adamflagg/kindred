@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import {
   Calendar,
   Users,
@@ -17,6 +17,9 @@ import { useAuth } from '../contexts/AuthContext'
 import { keepSeason } from '../utils/programUrls'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import { useYear } from '../hooks/useCurrentYear'
+import { usePermissions } from '../hooks/usePermissions'
+import { usePendingRequestCounts } from '../hooks/session/pendingRequests'
+import { Permission } from '../constants/permissions'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
@@ -45,7 +48,7 @@ import type {
 } from '../types/pocketbase-types'
 import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
-import { Chip } from '../kit/Chip'
+import { Chip, ChipButton } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 
 interface SessionStatistics {
@@ -60,12 +63,13 @@ interface SessionStatistics {
   returningCampers: number
   hasAgSessions: boolean
   agSessionCount: number
-  pendingReviewCount: number
 }
 
 type SessionWithStats = CampSessionsResponse & {
   statistics: SessionStatistics | undefined
   isLoadingStats: boolean | undefined
+  /** Requests waiting for a person; undefined when not counted (not upcoming, or nobody here can open them). */
+  pendingRequests: number | undefined
 }
 
 interface SessionGroup {
@@ -239,6 +243,8 @@ function SessionRow({
   status: SessionStatus
 }) {
   const { search } = useLocation()
+  const navigate = useNavigate()
+  const address = `/summer/session/${sessionNameToUrl(session.name)}`
   const stats = session.statistics
   const isLoading = session.isLoadingStats
   const isCompleted = status === 'completed'
@@ -246,7 +252,7 @@ function SessionRow({
   return (
     <LanderRow
       variant="summer"
-      to={keepSeason(`/summer/session/${sessionNameToUrl(session.name)}`, search)}
+      to={keepSeason(address, search)}
       className={rowLinkClass(isEmbedded, isCompleted)}
       tileClass={rowTileClass(status, isEmbedded)}
       icon={
@@ -336,10 +342,18 @@ function SessionRow({
                 {stats.unassignedCampers}
               </Chip>
             )}
-            {stats && stats.pendingReviewCount > 0 && status === 'upcoming' && (
-              <Chip shape="lg-2x1-xs-sb+f" tone="purple-100.purple-700.d-purple-900_50.purple-300">
-                {stats.pendingReviewCount} review
-              </Chip>
+            {stats && session.pendingRequests !== undefined && session.pendingRequests > 0 && (
+              // A button, not a link: the whole row is one, and a link can't sit in a link.
+              <ChipButton
+                shape="lg-2x1-xs-sb+f"
+                tone="purple-100.purple-700.d-purple-900_50.purple-300"
+                onClick={(e) => {
+                  e.preventDefault()
+                  void navigate(keepSeason(`${address}/requests?status=pending`, search))
+                }}
+              >
+                {session.pendingRequests} review
+              </ChipButton>
             )}
           </LanderFigure>
         </>
@@ -577,10 +591,6 @@ export default function SessionList() {
           else returningCampers++
         })
 
-        const pendingReviewRequests = await pb.collection('bunk_requests').getList(1, 1, {
-          filter: `session_id = ${session.cm_id} && year = ${currentYear} && status = "manual_review"`,
-        })
-
         return {
           totalCampers,
           assignedCampers,
@@ -593,18 +603,26 @@ export default function SessionList() {
           returningCampers,
           hasAgSessions: agSessions.length > 0,
           agSessionCount: agSessions.length,
-          pendingReviewCount: pendingReviewRequests.totalItems,
         } satisfies SessionStatistics
       },
       enabled: !!user && sessions.length > 0,
     })),
   })
 
+  // Waiting requests, only where they can still change the cabins and only for people with a Requests tab
+  // to open. Read apart from the statistics, so a changed request refreshes this number alone.
+  const canManage = usePermissions().hasPermission(Permission.BUNKING_MANAGE)
+  const pendingRequests = usePendingRequestCounts(
+    canManage ? sessions.filter((s) => getSessionStatus(s) === 'upcoming') : [],
+    currentYear
+  )
+
   // Map statistics to sessions
   const sessionsWithStats: SessionWithStats[] = sessions.map((session, index) => ({
     ...session,
     statistics: statisticsQueries[index]?.data,
     isLoadingStats: statisticsQueries[index]?.isLoading,
+    pendingRequests: pendingRequests.get(session.cm_id),
   }))
 
   // Group by status

@@ -182,6 +182,14 @@ describe('invalidateAidRulesQueries (slice 2; spec §10)', () => {
     expect(queryKeys.aidRulesApproved(2027, 3).slice(0, 2)).toEqual(queryKeys.aidRulesPrefix())
   })
 
+  it("refreshes Money › Funders on an approval: its groups, and the line naming whose rules they follow, are the approved rules'", () => {
+    const invalidateQueries = vi.fn()
+    void invalidateAidRulesQueries({ invalidateQueries }, { priced: true })
+    const keys = keysOf(invalidateQueries)
+    expect(keys).toContainEqual(['financial-aid', 'sources'])
+    expect(keys).toContainEqual(['financial-aid', 'funds'])
+  })
+
   it('invalidates each prefix once on an approval, so no active read is cancelled and refetched twice', () => {
     const invalidateQueries = vi.fn()
     void invalidateAidRulesQueries({ invalidateQueries }, { priced: true })
