@@ -79,7 +79,7 @@ from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import as_of_cutoff, money, parse_pb_datetime
 from api.services.financial_aid_reported_recipients_repository import StoredRecipient
 from api.services.financial_aid_reports_facts import report_requests
-from api.services.financial_aid_reports_service import ReportsRefusedError, ReportsStore, season_closed
+from api.services.financial_aid_reports_service import ReportsRefusedError, ReportsStore
 from api.services.financial_aid_rules_service import RulesVersion
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 from bunking.financial_aid.money import ZERO
@@ -267,14 +267,6 @@ class SheetSummer(NamedTuple):
 
     ages: dict[str, int]
     campers: frozenset[int]
-
-
-@dataclass(frozen=True)
-class SeasonAid:
-    """One season's summer aid as this report totals it (`summer_aid`)."""
-
-    aid: SummerAid | None  # None: not known
-    to_date: bool
 
 
 @dataclass(frozen=True)
@@ -1075,12 +1067,12 @@ class FinancialAidDevelopmentService:
             column = (await self._native(season, payers, borrowed=follows)).column
         return {day: column.awards_by(day) for day in days}
 
-    async def summer_aid(self, year: int, seasons: Iterable[int]) -> dict[int, SeasonAid]:
+    async def summer_aid(self, year: int, seasons: Iterable[int]) -> dict[int, SummerAid | None]:
         """This report's own total for its summer groups in each of `seasons`, and who got some, for Year over year's
         prices table (kindred#3668), so the two tabs can't disagree. A season the dashboard priced is its live column;
         an earlier one is the camp's stored total plus that season's grants, as `_past_money` adds them. None: the
         season isn't priced or stored, or no approved rules say what its summer group is."""
-        out: dict[int, SeasonAid] = {}
+        out: dict[int, SummerAid | None] = {}
         with build_scoped_reads():
             payers = await self._development.payer_index()
             current = await self._decisions.season(year)
@@ -1088,16 +1080,14 @@ class FinancialAidDevelopmentService:
             stored = [s.figure for s in await self._history.reported() if s.figure.view == "development"]
             for shown in sorted(set(seasons)):
                 if shown <= LAST_REBUILT_SEASON:
-                    out[shown] = SeasonAid(await self._past_summer(shown, follows, stored), to_date=False)
+                    out[shown] = await self._past_summer(shown, follows, stored)
                     continue
                 season = current if shown == year else await self._decisions.season(shown)
-                document = season.rules.document if season.rules is not None else None
-                aid: SummerAid | None = None
-                if _priced(season):
-                    borrowed = await self._groups_from(shown) if document is None else None
-                    native = await self._native(season, payers, borrowed=borrowed)
-                    aid = _native_summer(native)
-                out[shown] = SeasonAid(aid, to_date=not season_closed(season, document, self._today()))
+                if not _priced(season):
+                    out[shown] = None
+                    continue
+                borrowed = await self._groups_from(shown) if season.rules is None else None
+                out[shown] = _native_summer(await self._native(season, payers, borrowed=borrowed))
         return out
 
     async def _past_summer(

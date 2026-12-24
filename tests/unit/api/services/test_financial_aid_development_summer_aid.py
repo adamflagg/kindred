@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 
-from api.services.financial_aid_development_service import SeasonAid
 from api.services.financial_aid_grants_register import RegisterRow
 from bunking.financial_aid.reports.history import ReportedFigure
 from bunking.financial_aid.reports.prices import SummerAid
@@ -57,7 +56,7 @@ def _past_store(*listed: Any) -> FakeDevelopmentStore:
 
 async def _aid_2025(
     *listed: Any, lines: Sequence[RegisterRow] = PAST_LINES, history: FakeReportsStore | None = None, **change: Any
-) -> SeasonAid:
+) -> SummerAid | None:
     service = _service(_past_store(*listed), history or _history(2025), past_register=lines, **change)
     return (await service.summer_aid(YEAR, [2025]))[2025]
 
@@ -69,7 +68,7 @@ async def test_a_priced_season_is_developments_summer_total_and_the_campers_who_
     """Emma's 1,500 is posted and she has a 500 grant; Liam's 1,100 is decided, not posted: not money given out."""
     service = _service(_development(), register=[grant_row("reqemma00000001", "500")], store=_asks_within_cost())
     found = await service.summer_aid(YEAR, [YEAR])
-    assert found == {YEAR: SeasonAid(SummerAid(Decimal(2000), frozenset({EMMA}), NOBODY), to_date=True)}
+    assert found == {YEAR: SummerAid(Decimal(2000), frozenset({EMMA}), NOBODY)}
     report = await service.development(YEAR)
     assert _row(report, "total_awards", "camp_pool").values == [2000.0]  # the two tabs agree
 
@@ -77,7 +76,7 @@ async def test_a_priced_season_is_developments_summer_total_and_the_campers_who_
 async def test_a_grant_that_names_no_camper_counts_and_names_its_family() -> None:
     service = _service(_development(), register=[_household("300", LIAM_HOME)])
     found = await service.summer_aid(YEAR, [YEAR])
-    assert found[YEAR].aid == SummerAid(Decimal(1800), frozenset({EMMA}), frozenset({LIAM_HOME}))
+    assert found[YEAR] == SummerAid(Decimal(1800), frozenset({EMMA}), frozenset({LIAM_HOME}))
 
 
 async def test_another_programs_grant_is_not_summer_aid() -> None:
@@ -85,7 +84,7 @@ async def test_another_programs_grant_is_not_summer_aid() -> None:
     development.registrations.append(went(SAMUEL, WEEKEND_HOME, 1000201, session_type="family"))
     weekend = _line("250", person=0, household=WEEKEND_HOME, session=1000201, family="family_camp")
     found = await _service(development, register=[weekend]).summer_aid(YEAR, [YEAR])
-    assert found[YEAR].aid == SummerAid(Decimal(1500), frozenset({EMMA}), NOBODY)
+    assert found[YEAR] == SummerAid(Decimal(1500), frozenset({EMMA}), NOBODY)
 
 
 async def test_a_season_with_no_approved_rules_follows_the_groups_the_development_report_follows() -> None:
@@ -106,7 +105,7 @@ async def test_a_season_with_no_approved_rules_follows_the_groups_the_developmen
     )
     report = await service.development(YEAR)
     expected = _row(report, "total_awards", "camp_pool").values[-1]
-    found = (await service.summer_aid(YEAR, [YEAR]))[YEAR].aid
+    found = (await service.summer_aid(YEAR, [YEAR]))[YEAR]
     assert found is not None
     assert float(found.total) == expected
     assert expected >= 500.0
@@ -119,12 +118,12 @@ async def test_a_past_season_is_the_camps_stored_summer_total_plus_that_seasons_
     """2025: 6,000 stored for the summer group, and Emma's 700 and 400 grants. The weekend's 3,000 and 250, and the
     150 nobody can place, are not summer aid."""
     found = await _aid_2025(_on_sheet(EMMA, HOME))
-    assert found == SeasonAid(SummerAid(Decimal(7100), frozenset({EMMA}), NOBODY), to_date=False)
+    assert found == SummerAid(Decimal(7100), frozenset({EMMA}), NOBODY)
 
 
 async def test_a_past_season_agrees_with_the_development_report() -> None:
     service = _service(_past_store(_on_sheet(EMMA, HOME)), _history(2025), past_register=PAST_LINES)
-    found = (await service.summer_aid(YEAR, [2025]))[2025].aid
+    found = (await service.summer_aid(YEAR, [2025]))[2025]
     report = await service.development(YEAR)
     assert found is not None
     assert float(found.total) == _row(report, "total_awards", "camp_pool").values[0]
@@ -133,26 +132,26 @@ async def test_a_past_season_agrees_with_the_development_report() -> None:
 async def test_a_past_seasons_recipients_are_the_ones_its_age_lines_count() -> None:
     """Liam is on the sheet for an outside grant only, and still got aid."""
     found = await _aid_2025(_on_sheet(EMMA, HOME), _on_sheet(LIAM, LIAM_HOME, source="outside"))
-    assert found.aid is not None
-    assert found.aid.campers == frozenset({EMMA, LIAM})
+    assert found is not None
+    assert found.campers == frozenset({EMMA, LIAM})
 
 
 async def test_a_past_grant_that_names_no_camper_names_its_family() -> None:
     found = await _aid_2025(_on_sheet(EMMA, HOME), lines=(_household("300", LIAM_HOME, session=1000101),))
-    assert found.aid == SummerAid(Decimal(6300), frozenset({EMMA}), frozenset({LIAM_HOME}))
+    assert found == SummerAid(Decimal(6300), frozenset({EMMA}), frozenset({LIAM_HOME}))
 
 
 async def test_until_a_seasons_sheet_is_loaded_its_recipients_are_not_known() -> None:
     found = await _aid_2025()
-    assert found.aid == SummerAid(Decimal(7100), None, NOBODY)
+    assert found == SummerAid(Decimal(7100), None, NOBODY)
 
 
 async def test_a_past_season_with_no_stored_camp_total_is_not_known_never_its_grants_alone() -> None:
-    assert await _aid_2025(_on_sheet(EMMA, HOME), history=FakeReportsStore()) == SeasonAid(None, to_date=False)
+    assert await _aid_2025(_on_sheet(EMMA, HOME), history=FakeReportsStore()) is None
 
 
 async def test_with_no_approved_rules_anywhere_a_past_season_is_not_known() -> None:
-    assert (await _aid_2025(_on_sheet(EMMA, HOME), fake_rules=FakeRules(None))).aid is None
+    assert (await _aid_2025(_on_sheet(EMMA, HOME), fake_rules=FakeRules(None))) is None
 
 
 async def test_a_camp_total_stored_twice_reads_the_later_one() -> None:
@@ -163,8 +162,8 @@ async def test_a_camp_total_stored_twice_reads_the_later_one() -> None:
         )
     )
     found = await _aid_2025(_on_sheet(EMMA, HOME), history=history)
-    assert found.aid is not None
-    assert found.aid.total == Decimal(7600)
+    assert found is not None
+    assert found.total == Decimal(7600)
 
 
 async def test_finances_own_typed_figures_are_never_read_as_developments() -> None:
@@ -172,7 +171,7 @@ async def test_finances_own_typed_figures_are_never_read_as_developments() -> No
     history.seed(
         ReportedFigure(2025, "finance", "total_awards", "camp_pool", 0, 0, "season_end", date(2025, 12, 31), Decimal(1))
     )
-    assert (await _aid_2025(_on_sheet(EMMA, HOME), history=history)).aid is None
+    assert (await _aid_2025(_on_sheet(EMMA, HOME), history=history)) is None
 
 
 async def test_2026_before_its_decisions_load_is_not_known() -> None:
@@ -180,7 +179,7 @@ async def test_2026_before_its_decisions_load_is_not_known() -> None:
     store = _asks_within_cost()
     store.events.clear()
     found = await _service(_seasons(2026), store=store).summer_aid(YEAR, [2026])
-    assert found[2026].aid is None
+    assert found[2026] is None
 
 
 async def test_every_season_asked_for_answers() -> None:
@@ -188,4 +187,4 @@ async def test_every_season_asked_for_answers() -> None:
         YEAR, [2024, 2025, YEAR]
     )
     assert sorted(found) == [2024, 2025, YEAR]
-    assert found[2024].aid is None
+    assert found[2024] is None
