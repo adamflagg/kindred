@@ -286,14 +286,14 @@ describe('LodgingBoard — linked write-ins', () => {
     )
     const { rerender } = render(board(2026), { wrapper })
     await user.click(screen.getByRole('button', { name: 'Open Pat Doe' }))
-    expect(await screen.findByRole('dialog', { name: 'Pat Doe details' })).toBeInTheDocument()
+    expect(screen.getByTestId('write-in-details-panel')).toHaveTextContent('Pat Doe')
 
     // A refetch of the same season keeps it.
     rerender(board(2026))
-    expect(screen.getByRole('dialog', { name: 'Pat Doe details' })).toBeInTheDocument()
+    expect(screen.getByTestId('write-in-details-panel')).toHaveTextContent('Pat Doe')
 
     rerender(board(2025))
-    expect(screen.queryByRole('dialog', { name: 'Pat Doe details' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('write-in-details-panel')).not.toBeInTheDocument()
   })
 
   it('draws no mark and no panel on a Family Camp weekend, even if a row carries a link', () => {
