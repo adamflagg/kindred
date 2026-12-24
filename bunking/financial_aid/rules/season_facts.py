@@ -4,11 +4,14 @@ versioned rules (#3236, #3048).
 ``with_season_facts`` fills a stored ``AidRules`` with these facts. The facts replace the document's values
 wholesale (never merge), so a blank fact blanks the document's value: a session the record leaves unpriced is
 unpriced, whatever the document says. ``season_fact_fields`` is the one list of what the facts set; the rules
-service's read-only view writes the same fields from it, so the two cannot drift.
+service's read-only view writes the same fields from it, so the two cannot drift. ``fees_used`` names the fees among
+them, so figures stored with it can say which fees they were priced at.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -62,3 +65,18 @@ def with_season_facts(rules: AidRules, facts: SeasonFacts) -> AidRules:
             name: getattr(rules, name).model_copy(update=fields) for name, fields in season_fact_fields(facts).items()
         }
     )
+
+
+def fees_used(facts: SeasonFacts) -> str:
+    """A short key for the fees ``facts`` prices with: the same fees always give the same key, any other fee another.
+    Only what `with_season_facts` writes into the cost section counts, never the deadline, which prices nothing."""
+
+    def plain(value: Any) -> str:
+        if isinstance(value, Decimal):
+            return format(value.normalize(), "f")  # 1000 and 1000.00 are one fee
+        if isinstance(value, FamilyRate):
+            return f"{value.session_cm_id}:{plain(value.standard)}:{plain(value.infant)}"
+        raise TypeError(f"{type(value).__name__} is not a fee")
+
+    cost = season_fact_fields(facts)["cost"]
+    return hashlib.sha256(json.dumps(cost, sort_keys=True, default=plain).encode()).hexdigest()[:16]
