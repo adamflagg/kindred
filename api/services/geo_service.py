@@ -31,6 +31,7 @@ from api.schemas.geo import (
     GapsResponse,
     OverrideCreate,
     OverrideResponse,
+    PlaceCoords,
     SourceItem,
     SourcesResponse,
 )
@@ -166,8 +167,21 @@ async def geocode_location(name: str, city: str, state: str) -> tuple[float, flo
 # ============================================================================
 
 
+def _saved_coords(record: Any) -> tuple[float, float] | None:
+    """The override's (lat, lng), or None when nobody gave it any.
+
+    PocketBase returns an empty number field as 0, never null, so a row saved without
+    coordinates reads 0,0: a point in the Atlantic, not a place.
+    """
+    lat, lng = record.lat, record.lng
+    if lat is None or lng is None or (lat == 0 and lng == 0):
+        return None
+    return lat, lng
+
+
 def _override_to_response(record: Any) -> OverrideResponse:
     """Convert a PocketBase override record to an OverrideResponse."""
+    lat, lng = _saved_coords(record) or (None, None)
     return OverrideResponse(
         id=record.id,
         category=record.category,
@@ -177,8 +191,8 @@ def _override_to_response(record: Any) -> OverrideResponse:
         city=record.city or None,
         state=record.state or None,
         address_country=getattr(record, "address_country", "") or None,
-        lat=record.lat if record.lat is not None else None,
-        lng=record.lng if record.lng is not None else None,
+        lat=lat,
+        lng=lng,
         merged_into=record.merged_into or None,
         notes=record.notes or None,
         year=record.year,
@@ -249,12 +263,21 @@ class GeoService:
         self.pb = pb
 
     @staticmethod
-    def _overrides_query(category: str, year: int, extra_filter: str = "") -> dict[str, str]:
-        """Build query_params for loading geo_overrides up to the given year."""
-        filt = f'category = "{pb_escape(category)}" && year <= {year}'
+    def _overrides_query(category: str | None, year: int, extra_filter: str = "") -> dict[str, str]:
+        """Build query_params for loading geo_overrides up to the given year, oldest save first.
+
+        No category means all three.
+
+        Every reader keeps the last row it sees, so the newest save wins. By `updated`, not
+        `created`: resolving a name again rewrites its row (`create_override`), and that is
+        the newer decision.
+        """
+        filt = f"year <= {year}"
+        if category:
+            filt = f'category = "{pb_escape(category)}" && {filt}'
         if extra_filter:
             filt += f" && {extra_filter}"
-        return {"filter": filt, "sort": "year"}
+        return {"filter": filt, "sort": "year,updated"}
 
     async def _resolve_scope_cm_ids(
         self,
@@ -420,7 +443,7 @@ class GeoService:
     ) -> GapsResponse:
         """Classify normalized values without coordinates into three tiers.
 
-        1. canonical_no_coords: In static lookup values but missing coords
+        1. canonical_no_coords: In static lookup values, or approved by staff, but missing coords
         2. non_canonical_grouped: Not in lookup but clustered (multiple source variants)
         3. non_canonical_ungrouped: Single raw value, not in lookup
         """
@@ -463,10 +486,12 @@ class GeoService:
             overrides = list(overrides_raw)
 
         # Build set of canonical names that have override coords
-        override_coord_names: set[str] = set()
-        for ov in overrides:
-            if ov.lat is not None and ov.lng is not None:
-                override_coord_names.add(ov.canonical_name)
+        override_coord_names = {ov.canonical_name for ov in overrides if _saved_coords(ov)}
+
+        # Names staff approved or created. One without coordinates lacks a spot, not a decision,
+        # so it belongs with the listed names. An alias names its target only to point at it.
+        newest_decision = {ov.canonical_name: ov.override_type for ov in overrides if ov.override_type != "alias"}
+        approved_names = {name for name, decision in newest_decision.items() if decision == "canonical"}
 
         # Group mappings by normalized_value
         groups: dict[str, dict[str, Any]] = {}
@@ -501,8 +526,8 @@ class GeoService:
 
             state_dist = info["states"]
 
-            # Is it a canonical value (in lookup values)?
-            if nv in canonical_values:
+            # A listed name, or one staff approved?
+            if nv in canonical_values or nv in approved_names:
                 canonical_no_coords.append(
                     GapItem(
                         name=nv, count=count, percentage=0.0, source_count=source_count, state_distribution=state_dist
@@ -640,9 +665,8 @@ class GeoService:
             latest_override_type[ov.canonical_name] = ov.override_type
             if ov.override_type != "canonical":
                 continue
-            ov_has_coords = ov.lat is not None and ov.lng is not None
             existing = all_canonicals.get(ov.canonical_name)
-            has_coords = ov_has_coords or (existing.has_coords if existing else False)
+            has_coords = _saved_coords(ov) is not None or (existing.has_coords if existing else False)
             all_canonicals[ov.canonical_name] = CanonicalEntry(
                 canonical_name=ov.canonical_name,
                 city=ov.city or "",
@@ -753,6 +777,20 @@ class GeoService:
             sources=sources,
         )
 
+    async def place_coords(self, year: int) -> list[PlaceCoords]:
+        """Every spot staff saved up to `year`, one per place: what the Geographic map draws over its own table."""
+        overrides: list[Any] = await asyncio.to_thread(
+            self.pb.collection(GEO_OVERRIDES).get_full_list,
+            query_params=self._overrides_query(None, year),
+        )
+        places: dict[tuple[str, str], PlaceCoords] = {}
+        for ov in overrides:
+            if coords := _saved_coords(ov):
+                places[(ov.category, ov.canonical_name)] = PlaceCoords(
+                    category=ov.category, name=ov.canonical_name, lat=coords[0], lng=coords[1]
+                )
+        return list(places.values())
+
     async def list_overrides(self, category: str, year: int) -> list[OverrideResponse]:
         """List all overrides for a category and year."""
         records: list[Any] = await asyncio.to_thread(
@@ -762,9 +800,11 @@ class GeoService:
         return [_override_to_response(r) for r in records]
 
     async def create_override(self, data: OverrideCreate) -> OverrideResponse:
-        """Create a new geo override record.
+        """Save a geo override, and move the season's campers to the name it gives them.
 
-        For canonical overrides with city+state, attempts Nominatim geocoding.
+        For canonical overrides with city+state, attempts Nominatim geocoding. A `raw_value` is
+        the name being resolved: the one a group is listed under, or one typed spelling of it.
+        Resolving it a second time in a season corrects the saved mapping.
         """
         body: dict[str, Any] = {
             "category": data.category,
@@ -790,11 +830,53 @@ class GeoService:
             body["lat"] = data.lat
             body["lng"] = data.lng
 
-        record = await asyncio.to_thread(
-            self.pb.collection(GEO_OVERRIDES).create,
-            body,
-        )
+        overrides = self.pb.collection(GEO_OVERRIDES)
+        existing = await self._find_alias(data) if data.override_type == "alias" and data.raw_value else None
+        if existing:
+            record = await asyncio.to_thread(overrides.update, existing.id, body)
+        else:
+            record = await asyncio.to_thread(overrides.create, body)
+
+        if data.raw_value and data.raw_value != data.canonical_name:
+            name = pb_escape(data.raw_value)
+            await self._move_mappings(
+                data.category,
+                data.year,
+                f'(normalized_value = "{name}" || original_value = "{name}")',
+                data.canonical_name,
+            )
         return _override_to_response(record)
+
+    async def _find_alias(self, data: OverrideCreate) -> Any | None:
+        """The season's alias for this name, if there is one: the table takes one per category, name and year."""
+        rows: list[Any] = await asyncio.to_thread(
+            self.pb.collection(GEO_OVERRIDES).get_full_list,
+            query_params={
+                "filter": (
+                    f'category = "{pb_escape(data.category)}" && year = {data.year}'
+                    f' && override_type = "alias" && raw_value = "{pb_escape(data.raw_value or "")}"'
+                )
+            },
+        )
+        return rows[0] if rows else None
+
+    async def _move_mappings(self, category: str, year: int, which: str, target_name: str) -> int:
+        """Point one season's mappings that match `which` at `target_name`; returns how many.
+
+        For the Geographic Data page only, so a save shows there at once. The persons columns
+        that Analytics reads have one writer, the Normalize Geo sync.
+        """
+        mappings: list[Any] = await asyncio.to_thread(
+            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
+            query_params={"filter": f'category = "{pb_escape(category)}" && year = {year} && {which}'},
+        )
+        for m in mappings:
+            await asyncio.to_thread(
+                self.pb.collection(NORMALIZED_MAPPINGS).update,
+                m.id,
+                {"normalized_value": target_name},
+            )
+        return len(mappings)
 
     async def update_override(self, override_id: str, data: dict[str, Any]) -> OverrideResponse:
         """Update an existing geo override record."""
@@ -831,24 +913,7 @@ class GeoService:
             },
         )
 
-        # Update all mappings
-        mappings: list[Any] = await asyncio.to_thread(
-            self.pb.collection(NORMALIZED_MAPPINGS).get_full_list,
-            query_params={
-                "filter": f'category = "{pb_escape(category)}" && year = {year} && normalized_value = "{pb_escape(source_name)}"'
-            },
-        )
-
-        count = 0
-        for m in mappings:
-            await asyncio.to_thread(
-                self.pb.collection(NORMALIZED_MAPPINGS).update,
-                m.id,
-                {"normalized_value": target_name},
-            )
-            count += 1
-
-        return count
+        return await self._move_mappings(category, year, f'normalized_value = "{pb_escape(source_name)}"', target_name)
 
     async def approve_suggested(
         self,
@@ -961,7 +1026,7 @@ class GeoService:
         missing_coords = [name for name in canonical_names if name not in static_coords]
 
         checked_names = {o.canonical_name for o in overrides if o.nominatim_status}
-        coord_override_names = {o.canonical_name for o in overrides if o.lat is not None and o.lng is not None}
+        coord_override_names = {o.canonical_name for o in overrides if _saved_coords(o)}
         candidates = [name for name in missing_coords if name not in checked_names and name not in coord_override_names]
 
         resolved = 0

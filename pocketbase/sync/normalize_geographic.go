@@ -39,7 +39,8 @@ const filterYearParam = "year = {:year}"
 //  4. Preloading existing normalized_mappings for upsert comparison
 //  5. Upserting to normalized_mappings with (person, session, category) keys,
 //     skipping rejected overrides
-//  6. Updating persons.normalized_* columns for drilldown consistency
+//  6. Updating persons.normalized_* columns, which Analytics and the camper lists
+//     read, with the same overrides applied
 //  7. Deleting orphaned mappings no longer in source data
 //  8. Running WAL checkpoint if any records were modified
 type NormalizeGeographicSync struct {
@@ -165,12 +166,11 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 	)
 
 	// Step 1b: Load geo_overrides (alias + merge + rejected) up to current year
+	// Going on without them would write every merge and rename back to the old name,
+	// and bring rejected names back, so a failed load ends the run before any write.
 	aliasOverrides, mergeOverrides, rejectedOverrides, err := n.loadGeoOverrides(year)
 	if err != nil {
-		slog.Warn("Could not load geo_overrides, continuing without overrides", "error", err)
-		aliasOverrides = make(map[string]map[string]string)
-		mergeOverrides = make(map[string]map[string]string)
-		rejectedOverrides = make(map[string]map[string]bool)
+		return err
 	}
 
 	// Step 2: Build normalization lookup maps from all unique values
@@ -211,8 +211,10 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("upserting normalized mappings: %w", err)
 	}
 
-	// Step 6: Update persons.normalized_* columns for drilldown consistency
-	if err := n.updatePersonsNormalized(ctx, normalizedLookup, attendeeData, year); err != nil {
+	// Step 6: Update the persons.normalized_* columns Analytics and the camper lists read
+	if err := n.updatePersonsNormalized(
+		ctx, normalizedLookup, aliasOverrides, mergeOverrides, attendeeData, year,
+	); err != nil {
 		return fmt.Errorf("updating persons normalized: %w", err)
 	}
 
@@ -465,6 +467,9 @@ func (n *NormalizeGeographicSync) loadPersonCongregations(year int, fieldID stri
 }
 
 // loadGeoOverrides loads alias, merge, and rejected overrides from the geo_overrides table.
+// "Create new" in the Resolve box saves a canonical row that also names the old
+// spelling (raw_value); that row renames, so it joins the aliases.
+// The aliases and merges returned never form a loop (see redirect below).
 // Returns:
 //   - aliasOverrides: category -> (lowercase raw_value -> canonical_name)
 //   - mergeOverrides: category -> (canonical_name -> merged_into)
@@ -488,13 +493,14 @@ func (n *NormalizeGeographicSync) loadGeoOverrides(year int) (
 	records, findErr := n.App.FindRecordsByFilter(
 		"geo_overrides",
 		"year <= {:year}",
-		// ASCENDING BY YEAR, and the direction is load-bearing: the loop below
-		// overwrites on each hit, so the newest year's value is the one that
-		// survives. A bare field name IS ascending in PocketBase -- `+year` and
+		// ASCENDING, and the direction is load-bearing: the loop below overwrites on
+		// each hit, so the newest save is the one that survives. `updated`, not
+		// `created`: resolving a name again rewrites its row (geo_service.py).
+		// A bare field name IS ascending in PocketBase -- `+year` and
 		// `-year` are the only decorated forms, and "year ASC" was read as a
 		// field name called "year ASC", failed the whole query, and left the
 		// caller logging a warning and continuing with no overrides at all.
-		"year",
+		"year,updated",
 		0,
 		0,
 		dbx.Params{"year": year},
@@ -503,27 +509,36 @@ func (n *NormalizeGeographicSync) loadGeoOverrides(year int) (
 		return aliasOverrides, mergeOverrides, rejectedOverrides, fmt.Errorf("loading geo_overrides: %w", findErr)
 	}
 
+	forget := func(cat, name string) {
+		delete(aliasOverrides[cat], strings.ToLower(name))
+		delete(mergeOverrides[cat], name)
+	}
+	// redirect saves "from is now called to". Rows come oldest first, so this one is
+	// the newest word on both names: it replaces whatever from did before, and if to
+	// used to lead back to from, to stops there. Otherwise a merge made both ways
+	// would swap the two names' campers instead of joining them.
+	redirect := func(overrides map[string]map[string]string, cat, key, from, to string) {
+		if from == "" || to == "" || from == to || overrides[cat] == nil {
+			return
+		}
+		forget(cat, from)
+		if strings.EqualFold(followOverrides(to, cat, aliasOverrides, mergeOverrides), from) {
+			forget(cat, to)
+		}
+		overrides[cat][key] = to
+	}
+
 	for _, record := range records {
 		cat := record.GetString("category")
 		overrideType := record.GetString("override_type")
 
 		switch overrideType {
-		case "alias":
-			rawValue := strings.ToLower(record.GetString("raw_value"))
-			canonical := record.GetString("canonical_name")
-			if rawValue != "" && canonical != "" {
-				if _, ok := aliasOverrides[cat]; ok {
-					aliasOverrides[cat][rawValue] = canonical
-				}
-			}
+		case "alias", "canonical":
+			rawValue := record.GetString("raw_value")
+			redirect(aliasOverrides, cat, strings.ToLower(rawValue), rawValue, record.GetString("canonical_name"))
 		case "merge":
 			canonical := record.GetString("canonical_name")
-			mergedInto := record.GetString("merged_into")
-			if canonical != "" && mergedInto != "" {
-				if _, ok := mergeOverrides[cat]; ok {
-					mergeOverrides[cat][canonical] = mergedInto
-				}
-			}
+			redirect(mergeOverrides, cat, canonical, canonical, record.GetString("merged_into"))
 		case "rejected":
 			// Rejections carry forward permanently across years. To un-reject a canonical,
 			// delete the rejection record from geo_overrides — there is no override mechanism.
@@ -1094,12 +1109,19 @@ func (n *NormalizeGeographicSync) personSessionMappingNeedsUpdate(
 	return math.Abs(existingConf-newConf) > epsilon
 }
 
-// updatePersonsNormalized updates the normalized_* columns on persons records
-// This enables the drilldown service to match on normalized values directly
-// instead of requiring separate normalized_mappings lookups.
+// updatePersonsNormalized updates the normalized_* columns on persons records.
+// Analytics, its drilldowns and the camper lists read these columns and nothing
+// else, so every name goes through the same aliases and merges as the mappings.
+//
+// A rejected name is still written: which name its campers should read instead is
+// undecided.
+//
+// A person whose answer is now blank gets the column emptied, unless the whole season
+// reads blank: that is a short read, not a camp of removed answers.
 func (n *NormalizeGeographicSync) updatePersonsNormalized(
 	ctx context.Context,
 	lookup *normalizationLookup,
+	aliasOverrides, mergeOverrides map[string]map[string]string,
 	attendeeData []attendeeGeoData,
 	year int,
 ) error {
@@ -1115,6 +1137,17 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 			congregationByPerson[attendeeData[i].PersonPBID] = attendeeData[i].Congregation
 		}
 	}
+
+	clearCity, err := n.anyoneHas("address_city", year)
+	if err != nil {
+		return err
+	}
+	clearSchool, err := n.anyoneHas("school", year)
+	if err != nil {
+		return err
+	}
+	// The congregation read only warns when it fails, and then holds no answers at all.
+	clearCongregation := len(congregationByPerson) > 0
 
 	filter := filterYearParam
 	filterParams := dbx.Params{"year": year}
@@ -1143,6 +1176,18 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 
 		for _, record := range records {
 			needsUpdate := false
+			set := func(column, name string) {
+				if record.GetString(column) != name {
+					record.Set(column, name)
+					needsUpdate = true
+				}
+			}
+			// An answer the normalizer never saw leaves the column as it is.
+			setResolved := func(column, name string) {
+				if name != "" {
+					set(column, name)
+				}
+			}
 
 			// City
 			if city := record.GetString("address_city"); city != "" {
@@ -1152,39 +1197,35 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 				// country, so it falls back to the (city, state) match, used
 				// only when every country agrees on one canonical.
 				state := record.GetString("address_state")
-				entry, ok := normalizedEntry{}, false
+				cities, key := lookup.cityByState, cityLookupKey(city, state, "")
 				if g := geoByPerson[record.Id]; g != nil && g.City == city {
-					entry, ok = lookup.city[cityLookupKey(city, state, g.AddressCountry)]
-				}
-				if !ok {
-					entry, ok = lookup.cityByState[cityLookupKey(city, state, "")]
-				}
-				if ok {
-					if record.GetString("normalized_city") != entry.Canonical {
-						record.Set("normalized_city", entry.Canonical)
-						needsUpdate = true
+					ownKey := cityLookupKey(city, state, g.AddressCountry)
+					if _, ok := lookup.city[ownKey]; ok {
+						cities, key = lookup.city, ownKey
 					}
 				}
+				name, _ := resolveValueKeyed(city, key, categoryCity, cities, aliasOverrides, mergeOverrides)
+				setResolved("normalized_city", name)
+			} else if clearCity {
+				set("normalized_city", "")
 			}
 
 			// School
 			if school := record.GetString("school"); school != "" {
-				if entry, ok := lookup.school[school]; ok {
-					if record.GetString("normalized_school") != entry.Canonical {
-						record.Set("normalized_school", entry.Canonical)
-						needsUpdate = true
-					}
-				}
+				name, _ := resolveValue(school, categorySchool, lookup.school, aliasOverrides, mergeOverrides)
+				setResolved("normalized_school", name)
+			} else if clearSchool {
+				set("normalized_school", "")
 			}
 
 			// Congregation (from person_custom_values via attendee data)
-			if rawCongregation, ok := congregationByPerson[record.Id]; ok {
-				if entry, ok := lookup.congregation[rawCongregation]; ok {
-					if record.GetString("normalized_congregation") != entry.Canonical {
-						record.Set("normalized_congregation", entry.Canonical)
-						needsUpdate = true
-					}
-				}
+			if congregation, ok := congregationByPerson[record.Id]; ok {
+				name, _ := resolveValue(
+					congregation, categoryCongregation, lookup.congregation, aliasOverrides, mergeOverrides)
+				setResolved("normalized_congregation", name)
+			} else if clearCongregation && geoByPerson[record.Id] != nil {
+				// Nobody else's answer is read, so a parent's blank means nothing.
+				set("normalized_congregation", "")
 			}
 
 			if needsUpdate {
@@ -1206,6 +1247,16 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 
 	n.DebugLog("Updated persons normalized fields", "count", updatedCount)
 	return nil
+}
+
+// anyoneHas reports whether any person of the season has a value in the persons column.
+func (n *NormalizeGeographicSync) anyoneHas(column string, year int) (bool, error) {
+	records, err := n.App.FindRecordsByFilter(
+		"persons", filterYearParam+" && "+column+" != ''", "", 1, 0, dbx.Params{"year": year})
+	if err != nil {
+		return false, fmt.Errorf("looking for any %s: %w", column, err)
+	}
+	return len(records) > 0, nil
 }
 
 // deleteOrphans removes mappings that weren't processed (no longer in source data).
@@ -1273,43 +1324,47 @@ func resolveValue(
 // resolveValueKeyed is resolveValue with the fuzzy-lookup key given separately
 // from the raw value (aliases match the raw value; cities look up by
 // cityLookupKey so each address resolves against its own state).
+//
+// An alias is saved under the name staff saw. On one typed spelling ("Fix") that is
+// the raw value; on a listed name ("Resolve") it is the normalizer's own answer, which
+// for a US city ends in its state and for a group covers every spelling in it. The
+// typed spelling is the closer match, so it is asked first.
 func resolveValueKeyed(
 	rawValue, lookupKey string, category string, lookupMap map[string]normalizedEntry,
 	aliasOverrides, mergeOverrides map[string]map[string]string,
 ) (normalized string, confidence float64) {
-	lowerRaw := strings.ToLower(rawValue)
+	aliases := aliasOverrides[category]
 
-	// 1. Check alias override first
-	if aliases, ok := aliasOverrides[category]; ok {
-		if canonical, found := aliases[lowerRaw]; found {
-			normalized = canonical
-			confidence = 1.0 // manual override = full confidence
-			// Check merge redirect on alias result
-			if merges, ok := mergeOverrides[category]; ok {
-				if mergedInto, found := merges[normalized]; found {
-					normalized = mergedInto
-				}
-			}
-			return normalized, confidence
+	if canonical, found := aliases[strings.ToLower(rawValue)]; found {
+		normalized, confidence = canonical, 1.0 // manual override = full confidence
+	} else if entry, ok := lookupMap[lookupKey]; ok && entry.Canonical != "" {
+		normalized, confidence = entry.Canonical, entry.Confidence
+		if _, found := aliases[strings.ToLower(normalized)]; found {
+			confidence = 1.0
 		}
-	}
-
-	// 2. Fall back to Python normalizer result (preserving Python confidence)
-	if entry, ok := lookupMap[lookupKey]; ok && entry.Canonical != "" {
-		normalized = entry.Canonical
-		confidence = entry.Confidence
 	} else {
 		return "", 0 // no match
 	}
 
-	// 3. Check merge redirect on normalized result
-	if merges, ok := mergeOverrides[category]; ok {
-		if mergedInto, found := merges[normalized]; found {
-			normalized = mergedInto
-		}
-	}
+	return followOverrides(normalized, category, aliasOverrides, mergeOverrides), confidence
+}
 
-	return normalized, confidence
+// followOverrides walks the aliases and merges that start at name and returns the
+// name they end at: a name merged into one that was itself renamed later must not
+// stop at the name staff gave up. It never passes a name twice.
+func followOverrides(name, category string, aliasOverrides, mergeOverrides map[string]map[string]string) string {
+	passed := map[string]bool{name: true}
+	for {
+		next, ok := aliasOverrides[category][strings.ToLower(name)]
+		if !ok {
+			next, ok = mergeOverrides[category][name]
+		}
+		if !ok || passed[next] {
+			return name
+		}
+		passed[next] = true
+		name = next
+	}
 }
 
 // forceWALCheckpoint forces a SQLite WAL checkpoint
