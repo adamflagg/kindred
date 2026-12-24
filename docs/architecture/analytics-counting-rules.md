@@ -24,6 +24,11 @@ cancellations, or that compares one season with another.
 
 - Every applicant counts: enrolled, waitlisted, waiting for approval, or since cancelled. Only an unfinished registration
   (`incomplete`) does not.
+- **A form started, never sent in, and then cleared in CampMinder is not an applicant either** (owner, 2026-12-23: "if people are not
+  actually applied, they aren't applicants"). The sync sees it go from `incomplete` straight to `none`. One exception: CampMinder moved
+  the form's own date to the day it was cleared. It does that when a form is sent in, so that one was sent in and cleared between two
+  syncs, and it counts. Only a season synced live can tell: `attendee_status_history` misses the forms cleared earlier, so older seasons
+  still count theirs.
 - **The day applied is the day the application was sent in**, not the day the family started the form (owner, 2026-12-23). A form
   started on the opening day and sent in two weeks later counts two weeks later, on Day 1 and in Velocity's Applications view.
 - **Day 1** is the first 24 hours of each registration phase, 9am to 9am, each camper once per phase.
@@ -110,8 +115,8 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 - `enrollment_date` as a sign-up date. It is the date of the current status, so it moves.
 - The nightly `enrollment_snapshots` as a sign-up or enrolled count for a day.
 - `attendee_status_history` to count sign-ups or enrollment. It starts in February 2026, so no earlier season can be counted that way. It
-  is right for what only it knows, such as the status before a cancellation, or when an unfinished form was sent in: that dates an
-  application, it doesn't count one.
+  is right for what only it knows, such as the status before a cancellation, when an unfinished form was sent in, or that one was cleared
+  without being sent in. That dates an application or rules one out; it never adds one.
 
 ## Where each page stands
 

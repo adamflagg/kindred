@@ -704,16 +704,35 @@ class MetricsSQLRepository:
 
     async def fetch_sent_in_times(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when the sync first saw an application it had seen unfinished sent in
-        (``applications.py``). One already sent in when first seen has no entry."""
+        (``applications.py``). One already sent in when first seen has no entry; one only seen cleared has that time."""
+        # One cleared first can be sent in later, straight from none
         rows = self._query(
-            """SELECT h.person_id, cs.cm_id AS session_cm_id, MIN(h.detected_at) AS sent_in
+            """SELECT h.person_id, cs.cm_id AS session_cm_id,
+                      COALESCE(MIN(CASE WHEN h.new_status != 'none' THEN h.detected_at END), MIN(h.detected_at)) AS sent_in
                FROM attendee_status_history h
                JOIN camp_sessions cs ON h.session = cs.id
-               WHERE h.year = ? AND h.old_status = 'incomplete' AND h.detected_at != ''
-               GROUP BY h.person_id, cs.cm_id""",
+               WHERE h.year = ? AND h.detected_at != ''
+                 AND (h.old_status = 'incomplete' OR (h.old_status = 'none' AND h.new_status != 'incomplete'))
+               GROUP BY h.person_id, cs.cm_id
+               HAVING SUM(h.old_status = 'incomplete') > 0""",
             (year,),
         )
         return {(int(r["person_id"]), int(r["session_cm_id"])): r["sent_in"] for r in rows}
+
+    async def fetch_cleared_forms(self, year: int) -> set[tuple[int, int]]:
+        """(person, session) CampMinder ids of the forms the sync saw go from unfinished straight to none
+        (``applications.py``). One with any other status on record was sent in at some point, so it isn't here."""
+        rows = self._query(
+            """SELECT h.person_id, cs.cm_id AS session_cm_id
+               FROM attendee_status_history h
+               JOIN camp_sessions cs ON h.session = cs.id
+               WHERE h.year = ?
+               GROUP BY h.person_id, cs.cm_id
+               HAVING SUM(h.old_status = 'incomplete' AND h.new_status = 'none') > 0
+                  AND SUM(h.old_status NOT IN ('incomplete', 'none') OR h.new_status NOT IN ('incomplete', 'none')) = 0""",
+            (year,),
+        )
+        return {(int(r["person_id"]), int(r["session_cm_id"])) for r in rows}
 
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""

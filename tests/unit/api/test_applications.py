@@ -30,6 +30,34 @@ def test_an_unfinished_registration_was_never_sent_in() -> None:
     assert not is_applicant(_record(status_id=512))
 
 
+class TestAFormClearedInCampMinder:
+    """Started, never sent in, then cleared: "if people are not actually applied, they aren't applicants" (owner,
+    2026-12-23). The sync sees it go from unfinished straight to none."""
+
+    STARTED = "2025-11-05 02:00:03.000Z"  # 5pm on Nov 4 at camp, seen an hour later
+
+    def _cleared(self, dated: str, *, cleared: str = "2025-11-17 22:23:44.000Z", status_id: int = 1) -> Any:
+        return _record(dated, created=self.STARTED, status_id=status_id, posted=cleared)
+
+    def test_it_is_not_an_application(self) -> None:
+        assert not is_applicant(self._cleared("2025-11-04"), form_cleared=True)
+
+    def test_it_was_sent_in_when_campminder_moved_its_date_to_the_day_it_was_cleared(self) -> None:
+        """CampMinder moves its date when a form is sent in, and the office can clear it before the next sync."""
+        assert is_applicant(self._cleared("2025-11-17 00:00:00.000Z"), form_cleared=True)
+
+    def test_cleared_the_day_it_was_started_the_date_never_moved(self) -> None:
+        record = self._cleared("2025-11-04", cleared="2025-11-05 05:39:35.000Z")  # 9:39pm on Nov 4 at camp
+        assert not is_applicant(record, form_cleared=True)
+
+    @pytest.mark.parametrize("dated", ["2025-11-10", "2025-11-20", ""])
+    def test_a_date_that_is_not_the_day_it_was_cleared_says_nothing(self, dated: str) -> None:
+        assert not is_applicant(self._cleared(dated), form_cleared=True)
+
+    def test_one_with_another_status_since_was_sent_in(self) -> None:
+        assert is_applicant(self._cleared("2025-11-04", status_id=4), form_cleared=True)
+
+
 class TestSyncedLive:
     def test_the_sync_was_running_when_its_first_record_is_from_before_the_opening(self) -> None:
         records = [_record(created="2025-11-12 07:30:00.000Z"), _record(created="2025-12-01 10:00:00.000Z")]
