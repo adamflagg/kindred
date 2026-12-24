@@ -83,6 +83,14 @@ func (p *RequestProcessor) Sync(ctx context.Context) error {
 		}
 	}
 
+	// A run that follows the CSV import (the nightly, a phase run, an upload) stands down when the
+	// import refused an older file. The Process Requests button sets no trigger: there is no import
+	// before it, so it goes ahead.
+	if p.Trigger != "" && requestProcessingHeld(p.App, yearInt) {
+		p.SyncSuccessful = true
+		return nil
+	}
+
 	apiURL := getAPIURL()
 	pythonStats, err := callAPIProcessor(ctx, apiURL, &apiProcessorRequest{
 		Year:          yearInt,
