@@ -1,206 +1,195 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 const auth = vi.hoisted(() => ({ isAuthLoading: false }))
 vi.mock('../useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: vi.fn(), isAuthLoading: auth.isAuthLoading }),
 }))
-vi.mock('../../services/csvPipelineStatus', async () => {
-  const actual = await vi.importActual<typeof import('../../services/csvPipelineStatus')>(
-    '../../services/csvPipelineStatus'
-  )
-  return { ...actual, fetchLatestUploadRun: vi.fn() }
-})
-vi.mock('../../services/sessionUploadChanges', async () => {
-  const actual = await vi.importActual<typeof import('../../services/sessionUploadChanges')>(
-    '../../services/sessionUploadChanges'
-  )
-  return { ...actual, fetchSessionUploadChanges: vi.fn() }
-})
+const season = vi.hoisted(() => ({ year: 2027 }))
+vi.mock('../useCurrentYear', () => ({ useYear: () => season.year }))
+const newest = vi.hoisted((): { uploadedAt: string | undefined } => ({ uploadedAt: undefined }))
+vi.mock('../useSyncStatusAPI', () => ({
+  useSyncStatusAPI: () => ({
+    data: newest.uploadedAt && {
+      _bunk_requests_upload: { filename: 'requests.csv', uploaded_at: newest.uploadedAt },
+    },
+  }),
+}))
+vi.mock('../../services/csvPipelineStatus', async (importActual) => ({
+  ...(await importActual<typeof import('../../services/csvPipelineStatus')>()),
+  fetchLatestUploadRun: vi.fn(),
+}))
+vi.mock('../../services/sessionUploadChanges', async (importActual) => ({
+  ...(await importActual<typeof import('../../services/sessionUploadChanges')>()),
+  fetchUploadAnswers: vi.fn(),
+  fetchUploadedRequests: vi.fn(),
+}))
 
 import { fetchLatestUploadRun } from '../../services/csvPipelineStatus'
 import {
-  fetchSessionUploadChanges,
-  type UploadChangeRow,
+  fetchUploadAnswers,
+  fetchUploadedRequests,
+  type UploadAnswer,
+  type UploadedRequest,
 } from '../../services/sessionUploadChanges'
+import { queryKeys } from '../../utils/queryKeys'
 import { useLastUploadSummary } from './useLastUploadSummary'
 
-function makeWrapper() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+let client: QueryClient
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+)
+
+const FINISHED = '2027-05-18 21:05:00.000Z'
+const mockRun = (runId: string | null) =>
+  vi.mocked(fetchLatestUploadRun).mockResolvedValue(
+    runId === null
+      ? null
+      : {
+          run_id: runId,
+          created: FINISHED,
+          status_breakdown: { resolved: 1, pending: 0, declined: 0 },
+        }
   )
-}
-
-const mockRun = (v: unknown) =>
-  (fetchLatestUploadRun as ReturnType<typeof vi.fn>).mockResolvedValue(v)
-const mockChanges = (v: UploadChangeRow[]) =>
-  (fetchSessionUploadChanges as ReturnType<typeof vi.fn>).mockResolvedValue(v)
-
-const changeRow = (session_cm_id: number, final_status: string): UploadChangeRow => ({
-  requester_cm_id: 1,
+const answer = (requester_cm_id = 1): UploadAnswer => ({
+  requester_cm_id,
   requester_name: 'Emma Johnson',
-  target_name: 'Olivia Chen',
-  request_type: 'bunk_with',
-  final_status,
-  session_cm_id,
+  source_field: 'bunk_request_form',
+  first_stored: '2027-04-02 17:00:00.000Z',
 })
+const request = (id: string, status = 'resolved', requester_id = 1): UploadedRequest => ({
+  id,
+  requester_id,
+  requestee_id: 2,
+  request_type: 'bunk_with',
+  status,
+  source_field: 'bunk_request_form',
+  source_fields: null,
+  requested_person_name: 'Olivia Chen',
+  age_preference_target: '',
+  disposition_reason: '',
+})
+const render = (session: number | undefined, ag: number[] = []) =>
+  renderHook(() => useLastUploadSummary(session, ag), { wrapper })
 
 beforeEach(() => {
   vi.clearAllMocks()
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   auth.isAuthLoading = false
+  season.year = 2027
+  newest.uploadedAt = undefined
+  vi.mocked(fetchUploadAnswers).mockResolvedValue([])
+  vi.mocked(fetchUploadedRequests).mockResolvedValue([])
 })
 
 describe('useLastUploadSummary', () => {
   it('does not fetch while auth is still loading (frontend/CLAUDE.md auth gate)', async () => {
     auth.isAuthLoading = true
-    mockRun({
-      run_id: 'r1',
-      created: 't',
-      status_breakdown: { resolved: 5, pending: 0, declined: 0 },
-    })
-    mockChanges([changeRow(1000001, 'RESOLVED')])
-    const { result } = renderHook(() => useLastUploadSummary(1000001, []), {
-      wrapper: makeWrapper(),
-    })
-    // Let any (incorrectly) enabled query microtask flush.
+    mockRun('r1')
+    const { result } = render(1000001)
     await Promise.resolve()
     expect(fetchLatestUploadRun).not.toHaveBeenCalled()
-    expect(fetchSessionUploadChanges).not.toHaveBeenCalled()
     expect(result.current.runId).toBeNull()
   })
 
-  it('returns all-null while data is loading / no run returned, and never queries session changes', async () => {
+  it('has nothing to show, and reads nothing more, when the season has no upload', async () => {
     mockRun(null)
-    const { result } = renderHook(() => useLastUploadSummary(1000001, []), {
-      wrapper: makeWrapper(),
-    })
-    await waitFor(() => expect(result.current.runId).toBeNull())
-    expect(result.current.finishedAt).toBeNull()
-    expect(result.current.global).toBeNull()
-    expect(result.current.session).toBeNull()
-    // No runId ever resolved, so the session-changes query must stay disabled
-    // rather than firing with an empty-string runId.
-    expect(fetchSessionUploadChanges).not.toHaveBeenCalled()
+    const { result } = render(1000001)
+    await waitFor(() => expect(fetchLatestUploadRun).toHaveBeenCalled())
+    expect(result.current).toMatchObject({ runId: null, session: null, changes: [] })
+    expect(fetchUploadAnswers).not.toHaveBeenCalled()
   })
 
-  // kindred#1713 Part 1: mirrors a real production slice (data-prod.db, the
-  // 2026-08-19 upload run, session 9235404) where one DECLINED trace's
-  // `disposition.final_bunk_requests` expanded to 4 rows in
-  // debug_pipeline_summary (1 DECLINED + 3 RESOLVED). The old session_breakdown
-  // trace count said "1 new"; the modal — and now the chip — counts the 4
-  // actual requests.
-  it('derives the session count from debug_pipeline_summary rows, not session_breakdown traces', async () => {
-    mockRun({
-      run_id: 'r1',
-      created: 't',
-      status_breakdown: { resolved: 20, pending: 3, declined: 1 },
-    })
-    mockChanges([
-      changeRow(9235404, 'DECLINED'),
-      changeRow(9235404, 'RESOLVED'),
-      changeRow(9235404, 'RESOLVED'),
-      changeRow(9235404, 'RESOLVED'),
-    ])
-    const { result } = renderHook(() => useLastUploadSummary(9235404, []), {
-      wrapper: makeWrapper(),
-    })
-    await waitFor(() => expect(result.current.session).not.toBeNull())
-    expect(result.current.session).toEqual({ total: 4, autoMatched: 4, needReview: 0 })
-    expect(fetchSessionUploadChanges).toHaveBeenCalledWith('r1', [9235404], expect.any(Function))
-    // global is untouched by Part 1 — still trace-grain from status_breakdown.
-    expect(result.current.global).toEqual({ total: 24, autoMatched: 21, needReview: 3 })
-    expect(result.current.runId).toBe('r1')
-    expect(result.current.finishedAt).toBe('t')
-  })
-
-  it('needReview counts PENDING rows the same way the modal review badge does', async () => {
-    mockRun({
-      run_id: 'r5',
-      created: 't5',
-      status_breakdown: { resolved: 1, pending: 1, declined: 0 },
-    })
-    mockChanges([changeRow(1000001, 'PENDING'), changeRow(1000001, 'RESOLVED')])
-    const { result } = renderHook(() => useLastUploadSummary(1000001, []), {
-      wrapper: makeWrapper(),
-    })
-    await waitFor(() => expect(result.current.session).not.toBeNull())
-    expect(result.current.session).toEqual({ total: 2, autoMatched: 1, needReview: 1 })
-  })
-
-  it('queries the session cm_id and its AG session cm_ids together, in one call', async () => {
-    mockRun({
-      run_id: 'r1',
-      created: 't',
-      status_breakdown: { resolved: 20, pending: 3, declined: 1 },
-    })
-    mockChanges([
-      changeRow(1000001, 'RESOLVED'),
-      changeRow(1000001, 'RESOLVED'),
-      changeRow(1000099, 'RESOLVED'), // AG-linked session
-      changeRow(1000099, 'PENDING'),
-      changeRow(1000099, 'PENDING'),
-    ])
-    const { result } = renderHook(() => useLastUploadSummary(1000001, [1000099]), {
-      wrapper: makeWrapper(),
-    })
-    await waitFor(() => expect(result.current.session).not.toBeNull())
-    expect(fetchSessionUploadChanges).toHaveBeenCalledWith(
-      'r1',
-      [1000001, 1000099],
-      expect.any(Function)
+  it("reads the viewed season's upload, not the newest of any season", async () => {
+    vi.mocked(fetchLatestUploadRun).mockImplementation((_fetch, year) =>
+      Promise.resolve({
+        run_id: `run-${year}`,
+        created: FINISHED,
+        status_breakdown: { resolved: 1, pending: 0, declined: 0 },
+      })
     )
-    expect(result.current.session).toEqual({ total: 5, autoMatched: 3, needReview: 2 })
+    const { result, rerender } = render(1000001)
+    await waitFor(() => expect(result.current.runId).toBe('run-2027'))
+    season.year = 2026
+    rerender()
+    await waitFor(() => expect(result.current.runId).toBe('run-2026'))
+    expect(fetchUploadAnswers).toHaveBeenLastCalledWith('run-2026', [1000001])
   })
 
-  it('uses only sessionCmId when agSessionCmIds is empty', async () => {
-    mockRun({
-      run_id: 'r2',
-      created: 'ts2',
-      status_breakdown: { resolved: 10, pending: 1, declined: 2 },
-    })
-    mockChanges([changeRow(1000001, 'RESOLVED')])
-    const { result } = renderHook(() => useLastUploadSummary(1000001, []), {
-      wrapper: makeWrapper(),
-    })
-    await waitFor(() => expect(result.current.session).not.toBeNull())
-    expect(fetchSessionUploadChanges).toHaveBeenCalledWith('r2', [1000001], expect.any(Function))
+  it('counts the requests it hands the window, one per request', async () => {
+    mockRun('r1')
+    vi.mocked(fetchUploadAnswers).mockResolvedValue([answer()])
+    vi.mocked(fetchUploadedRequests).mockResolvedValue([
+      request('a'),
+      request('b', 'declined'),
+      request('c', 'pending'),
+    ])
+    const { result } = render(1000001)
+    await waitFor(() => expect(result.current.session).toEqual({ total: 3, needReview: 1 }))
+    expect(result.current.changes.flatMap((c) => c.requests)).toHaveLength(3)
+    expect(fetchUploadedRequests).toHaveBeenCalledWith([answer()], [1000001], 2027)
   })
 
-  it('returns null session when fetchSessionUploadChanges returns no rows for this session', async () => {
-    mockRun({
-      run_id: 'r1',
-      created: 't',
-      status_breakdown: { resolved: 5, pending: 0, declined: 0 },
-    })
-    mockChanges([])
-    const { result } = renderHook(() => useLastUploadSummary(1000001, []), {
-      wrapper: makeWrapper(),
-    })
-    // Wait for the actual session-changes call, not just runId — session is
-    // null before that query ever fires too, so asserting only on runId would
-    // pass even if the query were disabled or never invoked.
+  it('reads the session and its AG sessions together', async () => {
+    mockRun('r1')
+    vi.mocked(fetchUploadAnswers).mockResolvedValue([answer()])
+    render(1000001, [1000099])
     await waitFor(() =>
-      expect(fetchSessionUploadChanges).toHaveBeenCalledWith('r1', [1000001], expect.any(Function))
+      expect(fetchUploadedRequests).toHaveBeenCalledWith([answer()], [1000001, 1000099], 2027)
     )
-    expect(result.current.session).toBeNull()
+    expect(fetchUploadAnswers).toHaveBeenCalledWith('r1', [1000001, 1000099])
   })
 
-  it('returns null session and never queries session changes when sessionCmId is undefined', async () => {
-    mockRun({
-      run_id: 'r3',
-      created: 'ts3',
-      status_breakdown: { resolved: 5, pending: 0, declined: 0 },
-    })
-    const { result } = renderHook(() => useLastUploadSummary(undefined, []), {
-      wrapper: makeWrapper(),
-    })
-    await waitFor(() => expect(result.current.runId).toBe('r3'))
+  it('has no session count when the upload brought this session nothing', async () => {
+    mockRun('r1')
+    const { result } = render(1000001)
+    await waitFor(() => expect(fetchUploadAnswers).toHaveBeenCalled())
+    await waitFor(() => expect(result.current.runId).toBe('r1'))
     expect(result.current.session).toBeNull()
-    expect(fetchSessionUploadChanges).not.toHaveBeenCalled()
+    expect(fetchUploadedRequests).not.toHaveBeenCalled()
+  })
+
+  it('reads no session rows before the session is known', async () => {
+    mockRun('r3')
+    const { result } = render(undefined)
+    await waitFor(() => expect(result.current.runId).toBe('r3'))
+    expect(fetchUploadAnswers).not.toHaveBeenCalled()
+  })
+
+  it('drops a request from the review count once staff decide it', async () => {
+    mockRun('r1')
+    vi.mocked(fetchUploadAnswers).mockResolvedValue([answer()])
+    vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a', 'pending')])
+    const { result } = render(1000001)
+    await waitFor(() => expect(result.current.session).toEqual({ total: 1, needReview: 1 }))
+    vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a', 'resolved')])
+    void client.invalidateQueries({ queryKey: queryKeys.bunkRequestsPrefix() })
+    await waitFor(() => expect(result.current.session).toEqual({ total: 1, needReview: 0 }))
+  })
+
+  describe('when the CSV was uploaded', () => {
+    beforeEach(() => {
+      mockRun('r1')
+      vi.mocked(fetchUploadAnswers).mockResolvedValue([answer()])
+      vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a')])
+    })
+
+    it('is the time of the upload this run read, which tells a changed answer from a new one', async () => {
+      newest.uploadedAt = '2027-05-18T14:01:00-07:00'
+      const { result } = render(1000001)
+      await waitFor(() => expect(result.current.changes).toHaveLength(1))
+      expect(result.current.uploadedAt).toBe('2027-05-18T14:01:00-07:00')
+      expect(result.current.changes[0]?.changedAnswer).toBe(true)
+    })
+
+    it('falls back to when the run finished, and marks no answer as changed', async () => {
+      newest.uploadedAt = '2027-06-02T09:00:00-07:00'
+      const { result } = render(1000001)
+      await waitFor(() => expect(result.current.changes).toHaveLength(1))
+      expect(result.current.uploadedAt).toBe(FINISHED)
+      expect(result.current.changes[0]?.changedAnswer).toBe(false)
+    })
   })
 })

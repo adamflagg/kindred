@@ -144,6 +144,14 @@ export function formatPrintStamp(at: Date): string {
   return `${get('weekday')} ${get('month')} ${get('day')}, ${get('year')}, ${get('hour')}:${get('minute')} ${get('dayPeriod')}`
 }
 
+/** "May 18, 2027, 2:05 PM": a stored moment with its year, on camp time. Anything unreadable comes back unchanged. */
+export function formatCampStamp(iso: string): string {
+  const at = new Date(iso)
+  if (Number.isNaN(at.getTime())) return iso
+  // Everything after the weekday.
+  return formatPrintStamp(at).replace(/^\S+ /, '')
+}
+
 /** "Feb 3, 2:10 pm": a stored moment on camp time (the held pile's). Anything unreadable comes back unchanged. */
 export function formatCampMoment(iso: string): string {
   const at = new Date(iso)

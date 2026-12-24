@@ -38,6 +38,18 @@ describe('Modal', () => {
       expect(screen.getByText('Test Title')).toBeInTheDocument()
     })
 
+    it('puts a subtitle under the title, and leaves the dialog named by the title alone', () => {
+      render(
+        <Modal isOpen={true} onClose={vi.fn()} title="Test Title" subtitle={<p>Two facts</p>}>
+          <p>Content</p>
+        </Modal>
+      )
+      const heading = screen.getByRole('heading', { name: 'Test Title' })
+      expect(heading.nextElementSibling).toHaveTextContent('Two facts')
+      expect(screen.getByRole('dialog', { name: 'Test Title' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Close modal' })).toBeInTheDocument()
+    })
+
     it('does not render title when not provided', () => {
       render(
         <Modal isOpen={true} onClose={() => {}}>

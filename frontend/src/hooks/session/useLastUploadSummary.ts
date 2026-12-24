@@ -1,73 +1,81 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useApiWithAuth } from '../useApiWithAuth'
+import { useYear } from '../useCurrentYear'
+import { useSyncStatusAPI } from '../useSyncStatusAPI'
+import { fetchLatestUploadRun } from '../../services/csvPipelineStatus'
 import {
-  fetchLatestUploadRun,
-  countsFromStatusBreakdown,
-  type UploadCounts,
-} from '../../services/csvPipelineStatus'
-import {
-  fetchSessionUploadChanges,
-  countsFromUploadChangeRows,
+  buildUploadChanges,
+  countUploadChanges,
+  fetchUploadAnswers,
+  fetchUploadedRequests,
+  uploadTime,
+  type UploadChange,
+  type UploadChangeCounts,
 } from '../../services/sessionUploadChanges'
 import { queryKeys } from '../../utils/queryKeys'
 
 export interface LastUploadSummary {
   runId: string | null
-  finishedAt: string | null
-  global: UploadCounts | null
-  session: UploadCounts | null
+  /** When the CSV was uploaded, or when the app finished reading it if that is not on file. */
+  uploadedAt: string | null
+  /** The "What's new" window's rows. */
+  changes: UploadChange[]
+  /** The same rows, counted for the button. Null when there are none: no button. */
+  session: UploadChangeCounts | null
 }
 
 /**
- * Returns the latest CSV-upload run's global + per-session "what's new" counts.
+ * What the season's last CSV upload brought the viewed session.
  *
- * The bunks page aggregates a session WITH its related AG (all-gender) sessions,
- * which have distinct `session_cm_id`s — so this hook queries the viewed
- * session's cm_id PLUS its AG session cm_ids together.
+ * The bunks page aggregates a session WITH its related AG (all-gender) sessions, which have
+ * distinct `session_cm_id`s, so this reads the viewed session's cm_id and its AG cm_ids together.
  *
- * `global` stays trace-grain (`status_breakdown`) — unchanged by kindred#1713
- * Part 1, which is scoped to the per-session chip that disagreed with the
- * "what's new" modal. `session` is now request-grain (kindred#1713 Part 1):
- * it counts the same `debug_pipeline_summary` rows the modal lists
- * (`fetchSessionUploadChanges`, cached under the same
- * `queryKeys.sessionUploadChanges` key the modal uses), instead of the trace
- * counts in `session_breakdown`. A trace is one form-field row on one camper
- * and can expand into several final `bunk_requests`, which is exactly what
- * made the old trace-grain count an undercount — chip and modal now cannot
- * disagree, because they read the same rows.
- *
- * Returns `session: null` when the session-changes query has no rows for
- * these keys (this drives "hide the chip when nothing new").
+ * The button and the window both take this one result, so their counts cannot differ.
  */
 export function useLastUploadSummary(
   sessionCmId: number | undefined,
   agSessionCmIds: number[] = []
 ): LastUploadSummary {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
-  const { data } = useQuery({
-    queryKey: queryKeys.lastUploadSummary(),
-    queryFn: () => fetchLatestUploadRun(fetchWithAuth),
+  const year = useYear()
+  const { data: syncStatus } = useSyncStatusAPI()
+  const { data: run } = useQuery({
+    queryKey: queryKeys.lastUploadSummary(year),
+    queryFn: () => fetchLatestUploadRun(fetchWithAuth, year),
     staleTime: 30_000,
     enabled: !isAuthLoading,
   })
 
-  const runId = data?.run_id ?? null
-  const keys = [sessionCmId, ...agSessionCmIds].filter((k): k is number => typeof k === 'number')
+  const runId = run?.run_id ?? null
+  const cmIds = [sessionCmId, ...agSessionCmIds].filter((k): k is number => typeof k === 'number')
 
-  const { data: changeRows } = useQuery({
-    queryKey: queryKeys.sessionUploadChanges(runId ?? '', keys),
-    queryFn: () => fetchSessionUploadChanges(runId ?? '', keys, fetchWithAuth),
-    // Gated on a resolved runId so this never fires with an empty-string
-    // placeholder while fetchLatestUploadRun is still loading.
-    enabled: !isAuthLoading && runId !== null && keys.length > 0,
+  const { data: answers } = useQuery({
+    queryKey: queryKeys.sessionUploadChanges(runId ?? '', cmIds),
+    queryFn: () => fetchUploadAnswers(runId ?? '', cmIds),
+    enabled: !isAuthLoading && runId !== null && cmIds.length > 0,
+  })
+  const { data: requests } = useQuery({
+    queryKey: queryKeys.uploadedRequests(runId ?? '', cmIds),
+    queryFn: () => fetchUploadedRequests(answers ?? [], cmIds, year),
+    enabled: answers !== undefined && answers.length > 0,
   })
 
-  if (!data) return { runId: null, finishedAt: null, global: null, session: null }
+  const finishedAt = run?.created ?? null
+  const uploadedAt =
+    finishedAt === null
+      ? null
+      : uploadTime(finishedAt, syncStatus?._bunk_requests_upload?.uploaded_at)
+  const changes = useMemo(
+    () => buildUploadChanges(answers ?? [], requests ?? [], uploadedAt),
+    [answers, requests, uploadedAt]
+  )
+  const counts = useMemo(() => countUploadChanges(changes), [changes])
 
-  const global = countsFromStatusBreakdown(data.status_breakdown)
-
-  const sessionCounts = countsFromUploadChangeRows(changeRows ?? [])
-  const session = sessionCounts.total > 0 ? sessionCounts : null
-
-  return { runId: data.run_id, finishedAt: data.created, global, session }
+  return {
+    runId,
+    uploadedAt: uploadedAt ?? finishedAt,
+    changes,
+    session: counts.total > 0 ? counts : null,
+  }
 }

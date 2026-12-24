@@ -3,6 +3,7 @@ import { queryClient, invalidateSyncData } from './queryClient'
 import { aidRetry } from '../services/camperships/aidRetry'
 import { pb } from '../lib/pocketbase'
 import { goToLogin } from './loginRedirect'
+import { queryKeys } from './queryKeys'
 
 // The redirect itself, address and all, is loginRedirect.test.ts's.
 vi.mock('./loginRedirect', () => ({ goToLogin: vi.fn() }))
@@ -84,6 +85,14 @@ describe('invalidateSyncData', () => {
       (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
     )
     expect(invalidatedPrefixes).toContain('camp-sessions')
+  })
+
+  it('looks for a newer CSV upload once its processing completes', () => {
+    invalidateSyncData()
+    const invalidatedPrefixes = spy.mock.calls.map(
+      (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
+    )
+    expect(invalidatedPrefixes).toContain(queryKeys.lastUploadSummary(2027)[0])
   })
 
   it('fires server-side cache invalidation', () => {

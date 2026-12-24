@@ -1,77 +1,216 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const getFullList = vi.hoisted(() => vi.fn())
+const collection = vi.hoisted(() => vi.fn())
+vi.mock('../lib/pocketbase', () => ({ pb: { collection } }))
+
 import {
-  fetchSessionUploadChanges,
-  countsFromUploadChangeRows,
-  type UploadChangeRow,
+  buildUploadChanges,
+  countUploadChanges,
+  fetchUploadAnswers,
+  fetchUploadedRequests,
+  uploadTime,
+  type UploadAnswer,
+  type UploadedRequest,
 } from './sessionUploadChanges'
 
-describe('fetchSessionUploadChanges', () => {
-  it('filters by run_id and all session cm_ids', async () => {
-    const fetchWithAuth = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        items: [
-          {
-            requester_cm_id: 1,
-            requester_name: 'Emma Johnson',
-            target_name: 'Olivia Chen',
-            request_type: 'bunk_with',
-            final_status: 'resolved',
-            session_cm_id: 1000001,
-          },
-        ],
-      }),
-    })
-    const rows: UploadChangeRow[] = await fetchSessionUploadChanges(
-      'r1',
-      [1000001, 1000099],
-      fetchWithAuth
+const answer = (over: Partial<UploadAnswer> = {}): UploadAnswer => ({
+  requester_cm_id: 1,
+  requester_name: 'Emma Johnson',
+  source_field: 'bunk_request_form',
+  first_stored: '2027-05-18 21:00:05.000Z',
+  ...over,
+})
+
+const request = (over: Partial<UploadedRequest> = {}): UploadedRequest => ({
+  id: 'r1',
+  requester_id: 1,
+  requestee_id: 2,
+  request_type: 'bunk_with',
+  status: 'resolved',
+  source_field: 'bunk_request_form',
+  source_fields: ['bunk_request_form'],
+  requested_person_name: 'Olivia Chen',
+  age_preference_target: '',
+  disposition_reason: '',
+  ...over,
+})
+
+const listArgs = () => getFullList.mock.calls[0]?.[0] as Record<string, string>
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  collection.mockReturnValue({ getFullList })
+})
+
+describe('fetchUploadAnswers', () => {
+  it('reads the run for every session on the board, and lists each answer once', async () => {
+    const row = {
+      requester_cm_id: 1,
+      requester_name: 'Emma Johnson',
+      source_field: 'bunk_request_form',
+      expand: { original_request: { created: '2027-04-02 17:00:00.000Z' } },
+    }
+    // One answer naming two friends is two rows of the run; an erased answer has no record left.
+    getFullList.mockResolvedValue([
+      row,
+      row,
+      { requester_cm_id: 3, requester_name: 'Liam Garcia', source_field: 'socialize_with' },
+    ])
+    const answers = await fetchUploadAnswers('run-1', [1000001, 1000099])
+
+    expect(collection).toHaveBeenCalledWith('debug_pipeline_summary')
+    expect(listArgs()['filter']).toBe(
+      'run_id = "run-1" && (session_cm_id = 1000001 || session_cm_id = 1000099)'
     )
-    const call = fetchWithAuth.mock.calls[0]
-    const url = decodeURIComponent((call?.[0] ?? '') as string)
-    expect(url).toContain("run_id = 'r1'")
-    expect(url).toContain('session_cm_id = 1000001')
-    expect(url).toContain('session_cm_id = 1000099')
-    expect(rows[0]?.requester_name).toBe('Emma Johnson')
-  })
-
-  it('returns [] for empty sessionCmIds (no query)', async () => {
-    const fetchWithAuth = vi.fn()
-    expect(await fetchSessionUploadChanges('r1', [], fetchWithAuth)).toEqual([])
-    expect(fetchWithAuth).not.toHaveBeenCalled()
-  })
-
-  it('returns [] on non-ok response', async () => {
-    const fetchWithAuth = vi.fn().mockResolvedValue({ ok: false })
-    expect(await fetchSessionUploadChanges('r1', [1000001], fetchWithAuth)).toEqual([])
+    expect(answers).toEqual([
+      answer({ first_stored: '2027-04-02 17:00:00.000Z' }),
+      {
+        requester_cm_id: 3,
+        requester_name: 'Liam Garcia',
+        source_field: 'socialize_with',
+        first_stored: '',
+      },
+    ])
   })
 })
 
-// kindred#1713 Part 1: the "new" chip must count these rows (one per final
-// bunk_request), not traces (one per form-field row, which can fan out into
-// several of these rows — a note naming three friends is one trace but three
-// rows here).
-describe('countsFromUploadChangeRows', () => {
-  const row = (final_status: string): UploadChangeRow => ({
-    requester_cm_id: 1,
-    requester_name: 'Emma Johnson',
-    target_name: 'Olivia Chen',
-    request_type: 'bunk_with',
-    final_status,
-    session_cm_id: 1000001,
+describe('fetchUploadedRequests', () => {
+  it("reads the season's live requests of those campers, in those sessions", async () => {
+    getFullList.mockResolvedValue([])
+    await fetchUploadedRequests(
+      [answer(), answer({ requester_cm_id: 3 })],
+      [1000001, 1000099],
+      2027
+    )
+
+    expect(collection).toHaveBeenCalledWith('bunk_requests')
+    const filter = listArgs()['filter']
+    expect(filter).toContain('year = 2027')
+    expect(filter).toContain('(session_id = 1000001 || session_id = 1000099)')
+    expect(filter).toContain('(requester_id = 1 || requester_id = 3)')
+    expect(filter).toContain('merged_into = ""')
   })
 
-  it('counts one per row, not one per camper — a camper with 3 rows counts as 3', () => {
-    const rows = [row('RESOLVED'), row('RESOLVED'), row('DECLINED')]
-    expect(countsFromUploadChangeRows(rows)).toEqual({ total: 3, autoMatched: 3, needReview: 0 })
+  it('reads the whole session when the upload covers too many campers to name', async () => {
+    getFullList.mockResolvedValue([])
+    const many = Array.from({ length: 51 }, (_, i) => answer({ requester_cm_id: i + 1 }))
+    await fetchUploadedRequests(many, [1000001], 2027)
+    expect(listArgs()['filter']).not.toContain('requester_id')
   })
 
-  it('treats PENDING (case-insensitive) as needReview and everything else as autoMatched', () => {
-    const rows = [row('pending'), row('RESOLVED'), row('DECLINED'), row('SKIPPED'), row('DEDUPED')]
-    expect(countsFromUploadChangeRows(rows)).toEqual({ total: 5, autoMatched: 4, needReview: 1 })
+  it('reads nothing when the upload brought this session nothing', async () => {
+    expect(await fetchUploadedRequests([], [1000001], 2027)).toEqual([])
+    expect(collection).not.toHaveBeenCalled()
+  })
+})
+
+describe('buildUploadChanges', () => {
+  it('lists every request of an answer the upload read, and none of an answer it did not', () => {
+    const changes = buildUploadChanges(
+      [answer()],
+      [
+        request({ id: 'a' }),
+        request({ id: 'b', requested_person_name: 'Liam Garcia' }),
+        // Same camper, an answer this upload left alone.
+        request({ id: 'c', source_field: 'socialize_with', source_fields: ['socialize_with'] }),
+        // Another camper's old request.
+        request({ id: 'd', requester_id: 9 }),
+      ],
+      null
+    )
+    expect(changes).toHaveLength(1)
+    expect(changes[0]?.camperName).toBe('Emma Johnson')
+    expect(changes[0]?.requests.map((r) => r.id)).toEqual(['a', 'b'])
   })
 
-  it('returns all-zero counts for an empty row list', () => {
-    expect(countsFromUploadChangeRows([])).toEqual({ total: 0, autoMatched: 0, needReview: 0 })
+  it('keeps a request staff merged into one from another answer', () => {
+    const changes = buildUploadChanges(
+      [answer()],
+      [
+        request({
+          source_field: 'bunking_notes',
+          source_fields: ['bunking_notes', 'bunk_request_form'],
+        }),
+      ],
+      null
+    )
+    expect(changes[0]?.requests).toHaveLength(1)
+  })
+
+  it('leaves out a camper whose answer left no request', () => {
+    expect(buildUploadChanges([answer()], [], null)).toEqual([])
+  })
+
+  it("puts the family's requests before staff's", () => {
+    const changes = buildUploadChanges(
+      [answer(), answer({ source_field: 'bunking_notes' })],
+      [
+        request({ id: 'staff', source_field: 'bunking_notes', source_fields: ['bunking_notes'] }),
+        request({ id: 'family' }),
+      ],
+      null
+    )
+    expect(changes[0]?.requests.map((r) => r.id)).toEqual(['family', 'staff'])
+  })
+
+  it('marks a camper whose answer was already on file when the CSV was uploaded', () => {
+    const uploadedAt = '2027-05-18T14:00:00-07:00'
+    const changes = buildUploadChanges(
+      [
+        answer({ first_stored: '2027-04-02 17:00:00.000Z' }),
+        answer({ requester_cm_id: 3, requester_name: 'Liam Garcia' }),
+      ],
+      [request(), request({ id: 'r2', requester_id: 3 })],
+      uploadedAt
+    )
+    expect(changes.map((c) => [c.camperCmId, c.changedAnswer])).toEqual([
+      [1, true],
+      [3, false],
+    ])
+  })
+
+  it('does not call an answer changed when the upload time is unknown or the answer is gone', () => {
+    const old = answer({ first_stored: '2027-04-02 17:00:00.000Z' })
+    expect(buildUploadChanges([old], [request()], null)[0]?.changedAnswer).toBe(false)
+    const gone = answer({ first_stored: '' })
+    const at = '2027-05-18T14:00:00-07:00'
+    expect(buildUploadChanges([gone], [request()], at)[0]?.changedAnswer).toBe(false)
+  })
+})
+
+describe('uploadTime', () => {
+  const finished = '2027-05-18 21:05:00.000Z'
+
+  it('is when the CSV was uploaded, when this run is the one that read it', () => {
+    expect(uploadTime(finished, '2027-05-18T14:01:00-07:00')).toBe('2027-05-18T14:01:00-07:00')
+  })
+
+  it('is unknown when a later upload is on file: another season, or one that changed nothing', () => {
+    expect(uploadTime(finished, '2027-06-02T09:00:00-07:00')).toBeNull()
+  })
+
+  it('is unknown when no upload is on file', () => {
+    expect(uploadTime(finished, undefined)).toBeNull()
+  })
+})
+
+describe('countUploadChanges', () => {
+  it('counts requests, not campers, and the pending ones as needing review', () => {
+    const changes = buildUploadChanges(
+      [answer(), answer({ requester_cm_id: 3, requester_name: 'Liam Garcia' })],
+      [
+        request({ id: 'a' }),
+        request({ id: 'b', status: 'declined' }),
+        request({ id: 'c', status: 'pending' }),
+        request({ id: 'd', requester_id: 3, status: 'pending' }),
+      ],
+      null
+    )
+    expect(countUploadChanges(changes)).toEqual({ total: 4, needReview: 2 })
+  })
+
+  it('is zero for no changes', () => {
+    expect(countUploadChanges([])).toEqual({ total: 0, needReview: 0 })
   })
 })
