@@ -402,8 +402,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="as_reported",
         term="P and r",
         text=(
-            "P and r: P = the dashboard's Posted; r = as reported, finance's own figures typed once from the "
-            "committee decks. The dashboard computes every %."
+            "P and r: P = the dashboard's Posted; r = as reported, typed once from finance's committee decks or that "
+            "season's Campership sheet. The dashboard computes every %."
         ),
         spec="§5.6",
         rulings=("D132", "D133"),
@@ -423,8 +423,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="committee_awarded",
         term="Awarded",
         text=(
-            "Awarded: Posted, net of clawbacks, on live requests. The camp's own aid only, never Total Awards "
-            "Granted: outside grants are left out."
+            "Awarded: Posted, net of clawbacks, on live requests; through 2025, that season's Campership sheet. The "
+            "camp's own aid only, never Total Awards Granted: outside grants are left out."
         ),
         spec="§5.6",
         rulings=("D80", "D106", "D129", "D131"),

@@ -182,22 +182,23 @@ def test_the_statistics_note_texts_are_the_approved_mocks() -> None:
 
 
 def test_the_year_over_year_note_texts_are_the_approved_mock() -> None:
-    """Approved final mock reports-yoy.html: the six shortened notes, each opening with its term."""
+    """Approved final mock reports-yoy.html: the six shortened notes, each opening with its term. Awarded also says
+    where the seasons through 2025 come from, and so does r (owner 2026-12-23: their awards show here)."""
     assert BY_KEY["finance_budget"].text == (
         "Budget: {camp}'s own Total FA budget, as finance and the board approved it. Only the total is hard; "
         "the pool split is finance's soft setting."
     )
     assert BY_KEY["committee_awarded"].text == (
-        "Awarded: Posted, net of clawbacks, on live requests. The camp's own aid only, never Total Awards "
-        "Granted: outside grants are left out."
+        "Awarded: Posted, net of clawbacks, on live requests; through 2025, that season's Campership sheet. The "
+        "camp's own aid only, never Total Awards Granted: outside grants are left out."
     )
     assert BY_KEY["committee_apps"].text == (
         "Applications: camper × session (household × session for Family Camp), cancelled ones included. "
         "Asks are Round 1 asks only, as they stood at the cutoff."
     )
     assert BY_KEY["as_reported"].text == (
-        "P and r: P = the dashboard's Posted; r = as reported, finance's own figures typed once from the "
-        "committee decks. The dashboard computes every %."
+        "P and r: P = the dashboard's Posted; r = as reported, typed once from finance's committee decks or that "
+        "season's Campership sheet. The dashboard computes every %."
     )
     assert BY_KEY["committee_appeals"].text == (
         "Appeals: requests with any Round 2 or later ask, cancelled ones included. Not Development's appeals "

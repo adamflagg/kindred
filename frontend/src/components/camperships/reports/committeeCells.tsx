@@ -9,7 +9,7 @@ import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '..
 
 const BASIS_TITLE = {
   P: "P = the dashboard's Posted amounts",
-  r: "r = as reported: finance's own figures, typed once from the committee decks",
+  r: "r = as reported: typed once from finance's committee decks or that season's Campership sheet",
 } as const
 const TO_DATE_TITLE = 'To date: still moving until the last session open to aid has ended'
 

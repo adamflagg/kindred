@@ -168,7 +168,8 @@ NOT_BUILT: Final[Mapping[str, str]] = {
         "Round 1 % of ask at the start of the season is Scenarios › Compare's rules column, on the frozen snapshot"
     ),
     "rebuild_history": (
-        "Seasons before the dashboard's decisions show finance's typed figures only. The dashboard's approximate "
+        "Seasons before the dashboard's decisions show finance's typed figures, and through 2025 the awards on that "
+        "season's Campership sheet in the budget table; nothing else. The dashboard's approximate "
         "rebuild (≈) is deferred: demand and application counts from the aid form mirror need an outlier-ask rule, "
         "and money by pool needs the 2017–2024 ledger backfill"
     ),

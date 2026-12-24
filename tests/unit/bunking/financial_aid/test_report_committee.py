@@ -205,6 +205,88 @@ def test_a_typed_seasons_pool_row_reads_its_own_budget_and_its_share_of_the_seas
     assert (pool.pool_share, headline.pool_share) == (Decimal("25.0"), None)
 
 
+def _sheet_awards(value: str, *, year: int = 2024, pool: str = "", metric: str = "total_awards") -> ReportedFigure:
+    """A figure stored for the Development report: up to 2025, `total_awards` is this camp's own awards alone."""
+    return replace(_typed(metric, value, year=year, pool=pool), view="development")
+
+
+def test_a_past_seasons_awarded_is_the_camps_own_awards_the_development_report_stores() -> None:
+    """Finance typed only a budget for these seasons. The stored awards fill Awarded, per pool and in total, and the
+    money the season holds in no pool (a Family School award) has its own row, so the pools add up. Rounds stay blank."""
+    figures = [
+        _typed("budget", "500000", year=2024),
+        _sheet_awards("400000"),
+        _sheet_awards("300000", pool="camp_pool"),
+        _sheet_awards("99000", pool="weekend_pool"),
+    ]
+    rows = committee_tables([], figures).budget
+    assert [(r.year, r.basis, r.kind, r.pool, r.budget, r.awarded) for r in rows] == [
+        (2024, "r", "pool", "camp_pool", None, Decimal(300000)),
+        (2024, "r", "pool", "weekend_pool", None, Decimal(99000)),
+        (2024, "r", "no_pool", None, None, Decimal(1000)),
+        (2024, "r", "headline", None, Decimal(500000), Decimal(400000)),
+    ]
+    assert [r.pool_share for r in rows] == [Decimal("75.0"), Decimal("24.8"), Decimal("0.3"), None]
+    assert (rows[3].variance, rows[3].side, rows[3].pct_of_budget) == (Decimal(-100000), "under", Decimal("80.0"))
+    assert {(r.rounds, r.rounds_pct) for r in rows} == {(None, None)}
+
+
+def test_a_past_season_whose_pools_hold_all_its_awards_has_no_no_pool_row() -> None:
+    budget = _typed("budget", "500000", year=2024)
+    even = [budget, _sheet_awards("400000"), _sheet_awards("400000", pool="camp_pool")]
+    assert [r.kind for r in committee_tables([], even).budget] == ["pool", "headline"]
+    # Pools above the season are a mistake in the stored figures, never a negative row (as Development reads them).
+    above = [budget, _sheet_awards("400000"), _sheet_awards("400001", pool="camp_pool")]
+    assert [r.kind for r in committee_tables([], above).budget] == ["pool", "headline"]
+    # With no pool stored, nothing says which money is in none.
+    unsplit = [budget, _sheet_awards("400000")]
+    assert [r.kind for r in committee_tables([], unsplit).budget] == ["headline"]
+
+
+def test_a_past_seasons_pools_without_a_season_total_have_no_no_pool_row() -> None:
+    figures = [_typed("budget", "500000", year=2024), _sheet_awards("300000", pool="camp_pool")]
+    pool, headline = committee_tables([], figures).budget
+    assert (pool.awarded, pool.pool_share, headline.awarded) == (Decimal(300000), None, None)
+
+
+def test_finances_own_awarded_figure_wins_over_the_stored_awards() -> None:
+    """One season never mixes the two sources: with any awarded figure of finance's own, the stored awards stay out."""
+    figures = [
+        _typed("budget", "500000", year=2024),
+        _typed("awarded", "390000", year=2024),
+        _sheet_awards("400000"),
+        _sheet_awards("300000", pool="camp_pool"),
+    ]
+    [row] = committee_tables([], figures).budget
+    assert (row.kind, row.awarded) == ("headline", Decimal(390000))
+    by_pool = [
+        _typed("budget", "500000", year=2024),
+        _typed("awarded", "290000", year=2024, pool="camp_pool"),
+        _sheet_awards("400000"),
+        _sheet_awards("99000", pool="weekend_pool"),
+    ]
+    rows = committee_tables([], by_pool).budget
+    assert [(r.pool, r.awarded) for r in rows] == [("camp_pool", Decimal(290000)), (None, None)]
+
+
+def test_a_season_after_the_rebuilt_ones_never_reads_developments_stored_awards() -> None:
+    """From 2026 a stored `total_awards` is ALL money, outside grants included (D87), so it can't sit beside Posted."""
+    figures = [
+        *(_typed("budget", "500000", year=year) for year in (2025, 2026)),
+        *(_sheet_awards("400000", year=year) for year in (2025, 2026)),
+    ]
+    rows = committee_tables([], figures).budget
+    assert [(r.year, r.awarded) for r in rows] == [(2025, Decimal(400000)), (2026, None)]
+
+
+def test_the_stored_awards_reach_the_budget_table_alone() -> None:
+    """No other committee table reads Development's figures, and a season finance typed no figure for adds no row."""
+    figures = [_typed("budget", "500000", year=2024), _sheet_awards("400000"), _sheet_awards("7", metric="awards")]
+    tables = committee_tables([], figures)
+    assert (tables.phases, tables.applications, tables.appeals, tables.round1_pct) == ((), (), (), ())
+    assert committee_tables([], [_sheet_awards("400000")]).budget == ()
+
+
 def test_a_pools_awarded_splits_by_round_and_each_round_carries_its_share_of_awarded() -> None:
     """#3542: how each pool's awarded money divided between Rounds 1, 2 and 3. The rounds sum to Awarded in every row."""
     rows = [r for r in committee_tables([SEASON], []).budget if r.basis == "P"]

@@ -859,6 +859,32 @@ async def test_the_committee_budget_sends_awarded_by_round_and_blank_for_a_typed
     assert (weekend.awarded, weekend.rounds, weekend.rounds_pct) == (0.0, [0.0, 0.0, 0.0], [None, None, None])
 
 
+async def test_the_committee_budget_shows_a_past_seasons_stored_awards_by_pool() -> None:
+    """Awarded through 2025 is the camp's own awards stored for the Development report, in the pools' rules order, with
+    the money no pool holds on its own row. The page still starts at 2022, and no other table gains a season."""
+    history = FakeReportsStore()
+    for year in (2021, 2024):
+        history.seed(
+            ReportedFigure(year, "finance", "budget", "", 0, 0, "season_end", date(year, 12, 31), Decimal(500))
+        )
+        for pool, value in (("", "450"), ("weekend_pool", "90"), ("camp_pool", "350")):
+            history.seed(
+                ReportedFigure(
+                    year, "development", "total_awards", pool, 0, 0, "season_end", date(year, 12, 31), Decimal(value)
+                )
+            )
+    out = await _service(report_season(), history).committee(YEAR)
+    past = [r for r in out.budget if r.year != YEAR]
+    assert [(r.year, r.kind, r.pool, r.budget, r.awarded, r.rounds) for r in past] == [
+        (2024, "pool", "camp_pool", None, 350.0, None),
+        (2024, "pool", "weekend_pool", None, 90.0, None),
+        (2024, "no_pool", None, None, 10.0, None),
+        (2024, "headline", None, 500.0, 450.0, None),
+    ]
+    assert (past[2].pool_label, past[3].variance, past[3].pct_of_budget) == ("No pool", -50.0, 90.0)
+    assert {r.year for r in out.phases} == {YEAR}
+
+
 def _ag_season(ag_end: str = "") -> tuple[FakeDecisionsStore, Any]:
     """report_season with the summer program claiming `main`/`embedded` by type (no `ag`), plus "AG Session 3"
     (1000109, an AG session no program claims by id or type) sitting under "Session 2" (1000101, which has no end
