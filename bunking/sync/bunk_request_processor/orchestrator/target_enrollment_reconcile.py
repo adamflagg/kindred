@@ -114,8 +114,7 @@ def compute_target_reconcile_actions(
                 continue
             # Requester back again: that job still puts the request back as it stood, staff's
             # approval included. This phase also runs on uploads, so it can get here first.
-            metadata = br.get("metadata")
-            if isinstance(metadata, dict) and _SESSION_MOVE_KEY in metadata:
+            if _session_move_will_restore(br):
                 continue
             # Only reopen if target is now actively enrolled in the BR's session
             if active_sessions and br.get("session_id") in active_sessions:
@@ -147,6 +146,19 @@ def compute_target_reconcile_actions(
                 )
 
     return actions
+
+
+def _session_move_will_restore(br: dict[str, Any]) -> bool:
+    """Whether reconcile_request_lifecycle puts this declined request back itself.
+
+    Mirrors restoreAfterReturn there. A merge makes a request staff's own and can copy another's note
+    onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
+    merged one comes up for review here instead. A staff save drops the note, so it needs no check.
+    """
+    metadata = br.get("metadata")
+    if not isinstance(metadata, dict) or _SESSION_MOVE_KEY not in metadata:
+        return False
+    return not metadata.get("merged_from") or metadata[_SESSION_MOVE_KEY].get("staff_request") == br["id"]
 
 
 def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:

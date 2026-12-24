@@ -586,11 +586,11 @@ An answer is always read again on the night one of its requests is declined here
 
 Each camper is handled in one transaction that reads their requests afresh, so a staff edit made while the job runs is kept, and a request is never declined without its answer being cleared.
 
-**Staff can still overrule it.** Saving one of these declined requests in Kindred (Approve, Reject or an edit) makes it staff's own again: a hook in `pocketbase/bunk_requests/hooks.go` drops the note and the `session_mismatch` reason, so nothing puts the request back after staff rejected it. The hook is needed because a Reject on a declined row changes nothing the job could see. While the camper is still away, a request staff approve again is declined again by the next run, with a fresh note.
+**Staff can still overrule it.** Saving one of these declined requests in Kindred (Approve, Reject or an edit) makes it staff's own again: a hook in `pocketbase/bunk_requests/hooks.go` drops the note and the `session_mismatch` reason, so nothing puts the request back after staff rejected it. The hook is needed because a Reject on a declined row changes nothing the job could see. The bulk Reject sends nothing for a row that is already declined, so it does not count as a save: reject such a request on its own row. While the camper is still away, a request staff approve again is declined again by the next run, with a fresh note.
 
 A request staff made by hand has no form answer behind it, so nothing re-creates it in the new session. Staff have to add it there.
 
-The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`): it declines requests whose *requestee* left the session and reopens them if the requestee returns, but only while the requester is still in that session. It also leaves alone any request holding a `before_session_move` note. Phase C runs on uploads too, and there it could reach a returned camper's request before this job does and leave staff's approval waiting for review.
+The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`): it declines requests whose *requestee* left the session and reopens them if the requestee returns, but only while the requester is still in that session. It also leaves alone a request this job will put back itself. Phase C runs on uploads too, and there it could reach a returned camper's request first and leave staff's approval waiting for review. A request staff merged while it was set aside is the exception: unless its `before_session_move` note is its own (a merge can copy the other request's), this job leaves it and Phase C reopens it as pending.
 
 ---
 
