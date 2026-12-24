@@ -80,7 +80,9 @@ independently.
     but its enrolled adults appear on the Family Camp board the session's `parent_id` names. An adult whose household has
     people at the weekend joins that family's card (and counts as a bed); anyone else gets an own card, flagged
     `adult_reg`, with sharing "not asked". An own card is Returning on its household's Family Camp history or on an
-    adult's own earlier adult weekend or Adult Reg; a family card never reads the adult's (owner ruling 2026-12-21). Read by `LodgingRepository.fetch_adult_reg_attendees`. Adult Reg stays out of
+    adult's own earlier adult weekend or Adult Reg; a family card never reads the adult's (owner ruling 2026-12-21). Read by `LodgingRepository.fetch_adult_reg_attendees`. The
+    exported Family Camp roster places them the same way (`pocketbase/sync/family_camp_roster_adult_reg.go`, owner ruling
+    2026-12-23). Adult Reg stays out of
     the adult board, the weekend list and summer metrics.
 
 ## Frontend AG Detection Best Practices
