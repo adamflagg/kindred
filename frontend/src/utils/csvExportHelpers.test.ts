@@ -29,7 +29,7 @@ const buildCamperRows = (
 // ---------------------------------------------------------------------------
 
 /** CampMinder's yy.mm, and the years and months the file writes for it. */
-const AGES: [number, string, string][] = [
+const AGES: Array<[number, string, string]> = [
   [9.01, '9', '1'],
   [9.1, '9', '10'],
   [9, '9', '0'],
