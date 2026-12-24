@@ -156,7 +156,7 @@ describe('leaveOutKeepAparts', () => {
       [['grade_compatibility']],
       [['grade_compatibility']],
     ])
-    // The pre-check failed, so nothing says which request was which: only the contradiction gives itself away.
+    // The report no longer has the requests, so nothing says which was which: only the contradiction gives itself away.
     expect(codes(EMPTY, ['cross_session', 'self_conflict'])).toEqual([
       [['cross_session']],
       [['cross_session']],

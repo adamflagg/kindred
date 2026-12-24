@@ -40,6 +40,7 @@ const request = (requester: Camper, over: Partial<RosterRequestRow>): RosterRequ
   requestee_id: 0,
   request_type: 'bunk_with',
   source_field: 'bunk_request_form',
+  source_fields: null,
   status: 'resolved',
   is_first_requested: false,
   age_preference_target: '',
@@ -173,6 +174,25 @@ describe('buildCabinRosters', () => {
     expect(
       lines([friend(asker, other, { source_field: 'bunking_notes' })], [asker, other])
     ).toEqual([])
+  })
+
+  it("keeps a family's request that staff merged into one of their own", () => {
+    const asker = camper('Pilar Birdsong', 'G-1')
+    const other = camper('Quiana Voss', 'G-1')
+    const merged = friend(asker, other, {
+      source_field: 'manual',
+      source_fields: ['manual', 'bunk_request_form'],
+    })
+    const preference = request(asker, {
+      request_type: 'age_preference',
+      age_preference_target: 'older',
+      source_field: 'bunking_notes',
+      source_fields: ['bunking_notes', 'socialize_with'],
+    })
+    expect(build([asker, other], [merged, preference], [merged])[0]?.campers[0]?.requests).toEqual([
+      { text: 'Quiana Voss', result: 'Met', tone: 'met' },
+      { text: 'Prefers older campers', result: 'Not met', tone: 'uncounted' },
+    ])
   })
 
   it('counts who got at least one, in friend requests, and grays a preference that is not counted', () => {

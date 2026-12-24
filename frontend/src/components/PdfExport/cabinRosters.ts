@@ -5,7 +5,7 @@ import { formatDateLook } from '../../kit/dateFormats'
 import { pb } from '../../lib/pocketbase'
 import type { Camper } from '../../types/app-types'
 import type { BunkRequestsResponse } from '../../types/pocketbase-types'
-import { SourceField } from '../../types/sourceField'
+import { SourceField, type SourceFieldValue } from '../../types/sourceField'
 import { displayCampMinderAge } from '../../utils/age'
 import { DEFAULT_BUNK_CAPACITY } from '../../utils/capacityConstants'
 import { getDisplayAgeForYear } from '../../utils/displayAge'
@@ -18,6 +18,7 @@ const REQUEST_FIELDS = [
   'requestee_id',
   'request_type',
   'source_field',
+  'source_fields',
   'status',
   'is_first_requested',
   'age_preference_target',
@@ -54,10 +55,17 @@ export interface CabinRosters {
   cabins: CabinRoster[]
 }
 
-const FAMILY_SOURCES: ReadonlySet<string> = new Set([
-  SourceField.BUNK_REQUEST_FORM,
-  SourceField.SOCIALIZE_WITH,
-])
+/**
+ * Where the family asked for this, if they did. A request staff merged into one of their own keeps the staff source in
+ * `source_field`, and the family's only in the `source_fields` list.
+ */
+function familySource(r: RosterRequestRow): SourceFieldValue | undefined {
+  const all: unknown[] = [
+    r.source_field,
+    ...(Array.isArray(r.source_fields) ? r.source_fields : []),
+  ]
+  return [SourceField.BUNK_REQUEST_FORM, SourceField.SOCIALIZE_WITH].find((s) => all.includes(s))
+}
 
 // The reasons matching gives for a decline. Any other reason on a declined request is a leftover from before staff
 // declined it themselves (#1447), so those just say Declined.
@@ -103,7 +111,7 @@ export function buildCabinRosters({
 
   const requestsOf = new Map<number, RosterRequestRow[]>()
   for (const r of requests) {
-    if (r.request_type === 'not_bunk_with' || !FAMILY_SOURCES.has(r.source_field)) continue
+    if (r.request_type === 'not_bunk_with' || !familySource(r)) continue
     requestsOf.set(r.requester_id, [...(requestsOf.get(r.requester_id) ?? []), r])
   }
 
@@ -157,7 +165,7 @@ export function buildCabinRosters({
           const namedAFriend = theirs.some((r) => !isAgePreference(r) && r.status === 'resolved')
           const uncounted = theirs.filter(
             (r) =>
-              isAgePreference(r) && (r.source_field === SourceField.SOCIALIZE_WITH || namedAFriend)
+              isAgePreference(r) && (familySource(r) === SourceField.SOCIALIZE_WITH || namedAFriend)
           )
           const counted = theirs.filter(
             (r) => r.status === 'resolved' && met.has(r.id) && !uncounted.includes(r)

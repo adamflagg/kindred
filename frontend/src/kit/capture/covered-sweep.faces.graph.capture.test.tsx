@@ -79,7 +79,6 @@ describe('button capture 12b: graph toggles and PDF export', () => {
         year={2026}
         plannerName="Jane Smith"
         statistics={{} as never}
-        impossibilityReport={{ by_reason: {}, total_impossible: 0, affected_campers: 0, flat: [] }}
       />
     )
     expectFixture('button', 'lazy-pdf-export-button-76', snip([screen.getByText('Export PDF')]))

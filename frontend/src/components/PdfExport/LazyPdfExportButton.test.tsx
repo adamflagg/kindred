@@ -63,7 +63,6 @@ const baseProps = {
   year: 2026,
   plannerName: 'Test Staff',
   statistics: baseStats,
-  impossibilityReport: baseImpossibility,
 }
 
 describe('LazyPdfExportButton', () => {
@@ -73,6 +72,7 @@ describe('LazyPdfExportButton', () => {
     mockToBlob.mockResolvedValue(new Blob(['mock-pdf'], { type: 'application/pdf' }))
     pdfMock.mockClear()
     fetchCabinRosters.mockResolvedValue(ROSTERS)
+    preValidateRequests.mockResolvedValue({ impossibility_report: baseImpossibility })
     // vi.spyOn auto-restores via vi.restoreAllMocks in vitest's afterEach
     // (config: restoreMocks/clearMocks). Use spyOn rather than direct prototype
     // assignment so sibling tests don't inherit the stubs.
@@ -136,22 +136,22 @@ describe('LazyPdfExportButton', () => {
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled()
   })
 
-  // The impossible requests say which of a family's requests were keep-aparts. Without them one could print.
-  it('reads the impossible requests itself when Check Bunking does not have them yet', async () => {
-    const report = { ...baseImpossibility, total_impossible: 1 }
-    preValidateRequests.mockResolvedValue({ impossibility_report: report })
-    render(<LazyPdfExportButton {...baseProps} impossibilityReport={undefined} />)
+  // Check Bunking's copy can be an hour old. A keep-apart typed in since would not be in it, and could print.
+  it('reads the impossible requests when clicked', async () => {
+    const now = { ...baseImpossibility, total_impossible: 1 }
+    preValidateRequests.mockResolvedValue({ impossibility_report: now })
+    render(<LazyPdfExportButton {...baseProps} />)
     fireEvent.click(screen.getByRole('button', { name: /export pdf/i }))
 
     await waitFor(() => expect(pdfMock).toHaveBeenCalled())
     expect(preValidateRequests).toHaveBeenCalledWith(1000002, 2026, fetchWithAuth)
     const element = pdfMock.mock.calls[0]?.[0] as { props: { impossibilityReport?: unknown } }
-    expect(element.props.impossibilityReport).toBe(report)
+    expect(element.props.impossibilityReport).toBe(now)
   })
 
   it('makes no PDF when the impossible requests cannot be read, and says so', async () => {
     preValidateRequests.mockRejectedValue(new Error('down'))
-    render(<LazyPdfExportButton {...baseProps} impossibilityReport={undefined} />)
+    render(<LazyPdfExportButton {...baseProps} />)
     fireEvent.click(screen.getByRole('button', { name: /export pdf/i }))
 
     await waitFor(() =>

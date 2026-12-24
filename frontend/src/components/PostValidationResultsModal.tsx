@@ -1371,7 +1371,6 @@ export function PostCheckContents({
               year={year}
               plannerName={plannerName}
               statistics={statistics}
-              impossibilityReport={impossibilityReport}
               issues={results.issues}
               checkedAt={results.validated_at}
               {...(getLogoPath('large') ? { logoUrl: getLogoPath('large')! } : {})}

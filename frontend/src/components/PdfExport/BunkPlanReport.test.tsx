@@ -683,6 +683,16 @@ describe('BunkPlanReport (PDF) — cabin rosters', () => {
     expect(pages[1]).toContain('Keep-apart requests are left off this page.')
   }, 30000)
 
+  it('keeps a full cabin on one page when some names run to a second line', async () => {
+    const cabin = crowded(Array.from({ length: 12 }, () => 3))
+    for (const { requests } of cabin.campers) {
+      if (requests[0]) requests[0].text = 'Bartholomew Featherstonehaugh-Wickersham'
+    }
+    const pages = await pagesOf(report([cabin]))
+    expect(pages).toHaveLength(2)
+    expect(pages[1]).toContain('Keep-apart requests are left off this page.')
+  }, 30000)
+
   it('repeats the cabin name when even that cannot fit', async () => {
     const pages = await pagesOf(report([crowded(Array.from({ length: 13 }, () => 8))]))
     expect(pages.length).toBeGreaterThan(2)

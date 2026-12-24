@@ -69,13 +69,40 @@ const ROW_PADDING = 4.5
 const REQUEST_GAP = 5
 const TIGHTEST = 0.4
 
+// The columns' printed widths: the page less its padding, the other columns and their own right padding.
+const CAMPER_WIDTH = 132
+const TEXT_WIDTH = 160
+const RESULT_WIDTH = 150
+
+/** Roughly how many lines Helvetica needs for this, erring high: the PDF library has no way to ask it. */
+function linesFor(text: string, width: number, font: number) {
+  let ems = 0
+  for (const letter of text) {
+    if (/[fijlrt.,:;'’()\- ]/.test(letter)) ems += 0.29
+    else if (/[A-Zmw]/.test(letter)) ems += 0.73
+    else ems += 0.56
+  }
+  return Math.max(1, Math.ceil((ems * font) / width))
+}
+
 /** The type size and spacing that keep a cabin on its one page: the spacing closes up first, then the type shrinks. */
 function fitToPage(cabin: CabinRoster) {
-  const rows = cabin.campers.length
-  const lines = cabin.campers.reduce((sum, c) => sum + Math.max(1, c.requests.length), 0)
-  const spacing = rows * ROW_PADDING * 2 + (lines - rows) * REQUEST_GAP
-  const font = Math.max(SMALLEST_FONT, Math.min(FONT, (ROOM - spacing * TIGHTEST) / (lines * LINE)))
-  const closeUp = Math.max(TIGHTEST, Math.min(1, (ROOM - lines * LINE * font) / spacing))
+  const linesAt = (size: number) =>
+    cabin.campers.reduce((sum, c) => {
+      const requests = c.requests.reduce(
+        (n, r) =>
+          n + Math.max(linesFor(r.text, TEXT_WIDTH, size), linesFor(r.result, RESULT_WIDTH, size)),
+        0
+      )
+      return sum + Math.max(linesFor(`${c.firstName} ${c.lastName}`, CAMPER_WIDTH, size), requests)
+    }, 0)
+  const gaps = cabin.campers.reduce((sum, c) => sum + Math.max(0, c.requests.length - 1), 0)
+  const spacing = cabin.campers.length * ROW_PADDING * 2 + gaps * REQUEST_GAP
+  const font = Math.max(
+    SMALLEST_FONT,
+    Math.min(FONT, (ROOM - spacing * TIGHTEST) / (linesAt(FONT) * LINE))
+  )
+  const closeUp = Math.max(TIGHTEST, Math.min(1, (ROOM - linesAt(font) * LINE * font) / spacing))
   return {
     row: { fontSize: font, paddingVertical: ROW_PADDING * closeUp },
     nextRequest: { marginTop: REQUEST_GAP * closeUp },
