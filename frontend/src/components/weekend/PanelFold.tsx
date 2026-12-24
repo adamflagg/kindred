@@ -1,6 +1,6 @@
 /**
  * A folding section of a weekend side panel (kindred#2754, kindred#2756): the summer panel's coloured
- * band, open to start with.
+ * band, open to start with unless the caller says otherwise.
  */
 import type { LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -13,16 +13,18 @@ export function PanelFold({
   icon,
   tone,
   note,
+  startsOpen = true,
   children,
 }: {
   title: string
   icon: LucideIcon
   tone: keyof typeof DISCLOSURE_TONE
-  /** The count in the band's badge; no badge without one. */
-  note?: number | undefined
+  /** The band's badge, a count or a word or two; no badge without one. */
+  note?: number | string | undefined
+  startsOpen?: boolean
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(startsOpen)
   return (
     <section>
       <DisclosureButton

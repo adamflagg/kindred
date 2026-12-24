@@ -257,6 +257,23 @@ describe('FamilyDetailsPanel — the shared frame (kindred#2756)', () => {
     expect(screen.queryByTestId('family-panel-adults')).toBeNull()
   })
 
+  it('puts allergies and diet between Housing needs and the history, closed (kindred#2578)', () => {
+    medicalResult.value = {
+      data: { allergy_gate: 'yes', allergy_info: 'Noah: tree nuts.', dietary_gate: 'no' },
+      isLoading: false,
+      error: null,
+    }
+    render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
+    expect(folds()).toEqual([
+      'Family3',
+      'Share request',
+      'Housing needs',
+      'Allergies and dietAllergies only',
+      'Family Camp history',
+    ])
+    expect(screen.queryByText('Noah: tree nuts.')).toBeNull()
+  })
+
   it('marks what staff should notice in the strip: no cabin, a first-timer', () => {
     render(
       <FamilyDetailsPanel
