@@ -285,8 +285,8 @@ every site above. Both `#2255` and `#2275` name it.
    (kindred#2561): the three tables keep one row per household per year.** CampMinder asks
    every one of these questions once a year. The two facts that differ by weekend live
    elsewhere: who is enrolled in `attendees`, and each weekend's cabin in
-   `lodging_assignments`, which the sync works out from `lodging_value_history`
-   (kindred#2784).
+   `lodging_assignments`. For a family at two or more weekends, the sync works out which
+   cabin was for which from `lodging_value_history`, from the 2026 season on (kindred#2784).
 5. **Point the weekend medical panel** at the per-answer table and wire
    `original_bunk_requests` into the roster — the two things staff asked for directly.
 
@@ -321,8 +321,9 @@ which of the two it is before anything is written.
     those fields in 2026, only 398 touched a family/adult session, so 265 never did.
   - **71** rows belong to households that registered but had nobody actively enrolled — the
     enrollment-status defect, which also affects `family_camp_registrations` (51) and
-    `family_camp_adults` (46). That is **kindred#2305**, whose `enrollment_status` column
-    nothing ever read and kindred#2561 dropped; ask `attendees` instead.
+    `family_camp_adults` (46). That is **kindred#2305**.
+    Nothing ever read the `enrollment_status` column it added, and kindred#2561 dropped it: ask
+    `attendees` instead.
   Owner ruling 2026-08-13 on the first: **filter at read, do not narrow the write.** It matches
   kindred#2159's precedent — a read-side filter is scoped to the view's own year and leaves the
   record intact — and it is reversible, where narrowing plus an unguarded sweep is not.

@@ -242,6 +242,49 @@ func TestAnAdultWeekendOnlyHouseholdKeepsItsRows(t *testing.T) {
 	}
 }
 
+// Any Family Camp registration gives a household a card, whatever became of it, so
+// a guest's answers stay off that card too.
+func TestAnyFamilyCampRegistrationGivesTheHouseholdACard(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		session  func(f *adultAnswersFixture) string
+		statusID int
+	}{
+		"a weekend the child cancelled": {
+			session: func(f *adultAnswersFixture) string { return f.family }, statusID: 32,
+		},
+		"an Adult Reg nobody took": {
+			session: func(f *adultAnswersFixture) string { return f.adultReg }, statusID: 1,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newAdultAnswersFixture(t)
+			member := seedHouseholdMember(t, f.app, "hh_002", 2027)
+			f.register(member, tc.session(f), tc.statusID)
+			f.answer(member, "Family Camp-Anything else", "Arriving late")
+			guest := seedHouseholdMember(t, f.app, "hh_002", 2027)
+			f.register(guest, f.womens, statusIDActiveEnrolled)
+			f.answer(guest, fieldAdultBathroom, "Yes")
+			f.sync()
+
+			found := false
+			for _, row := range f.rows("family_camp_registrations") {
+				if row.GetString("household") != "hh_002" {
+					continue
+				}
+				found = true
+				if row.GetBool("needs_private_bathroom") {
+					t.Error("the guest's answer marked the family's card")
+				}
+			}
+			if !found {
+				t.Error("hh_002 has no registration row")
+			}
+		})
+	}
+}
+
 // seedWeekendSession writes one camp_sessions row and returns its PB id.
 func seedWeekendSession(t *testing.T, app core.App, cmID int, name, sessionType string, year int) string {
 	t.Helper()

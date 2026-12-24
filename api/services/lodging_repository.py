@@ -818,14 +818,14 @@ class LodgingRepository:
         Men's and Women's Weekend and the Renewal & Reflection retreat are a
         DIFFERENT PROGRAM that happens to enrol adults directly, so their
         attendee rows say nothing about family camp. kindred#2516 briefly
-        proposed reading them, on the measurement that 34 of 2026's 425
-        "enrolled" family-camp registrations have no enrolled child and an
-        adult-weekend row. That reasoning is CIRCULAR and the number is an
-        artefact: the `enrollment_status` those rows then carried (dropped,
-        kindred#2561) was derived from `session_type IN ("family", "adult")`,
-        so those 34 were "enrolled" BECAUSE of the adult weekend. Checked against the snapshot, all 34
-        have no family-session attendee row in any state -- they never
-        registered for a family weekend at all.
+        proposed reading them, on the measurement that some "enrolled"
+        family-camp registrations have no enrolled child and an adult-weekend
+        row. That reasoning is CIRCULAR: the `enrollment_status` those rows then
+        carried (dropped, kindred#2561) was derived from
+        `session_type IN ("family", "adult")`, so they were "enrolled" BECAUSE
+        of the adult weekend. Checked against the snapshot, none of them has a
+        family-session attendee row in any state -- they never registered for a
+        family weekend at all.
 
         ⚠️ NO STATUS FILTER, and that is a deliberate reversal. Every other
         attendee read here applies `ACTIVE_ENROLLED_FILTER`; this one cannot,

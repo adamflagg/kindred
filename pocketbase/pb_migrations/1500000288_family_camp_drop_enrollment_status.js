@@ -2,8 +2,8 @@
 
 // Owner ruling 2026-12-23 (kindred#2561): the family_camp_* tables keep one row per family per year,
 // and enrollment_status goes. Nothing ever read it, and one status a year cannot say which weekend a
-// family booked or cancelled. attendees holds that per weekend, and the cabin each weekend had comes
-// from lodging_value_history (kindred#2784).
+// family booked or cancelled. attendees holds that per weekend, and lodging_assignments holds each
+// weekend's cabin, told apart for a family at several weekends by lodging_value_history (kindred#2784).
 //
 // Dropping the column loses only derived data: the sync worked it out from attendees and
 // camp_sessions, and no longer writes it.
