@@ -178,6 +178,10 @@ class SessionRepository:
 
         Returns:
             List of all related session CampMinder IDs (including the original)
+
+        Raises:
+            RuntimeError: If the sessions could not be read. Returning only the original would leave
+                its All-Gender campers out of the run without saying so.
         """
         if not self.pb:
             return [session_cm_id]
@@ -228,7 +232,7 @@ class SessionRepository:
             )
 
         except Exception as e:
-            logger.error(f"Error finding related sessions for {session_cm_id}: {e}")
+            raise RuntimeError(f"Could not read the sessions related to {session_cm_id}: {e}") from e
 
         return related_ids
 

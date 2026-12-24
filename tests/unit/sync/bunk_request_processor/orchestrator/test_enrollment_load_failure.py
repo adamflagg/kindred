@@ -83,6 +83,10 @@ class TestReads:
         with pytest.raises(ConnectionError, match="database is locked"):
             read(_pb(fail=table))
 
+    def test_a_run_for_one_session_stops_when_its_all_gender_sessions_cannot_be_read(self) -> None:
+        with pytest.raises(RuntimeError, match=rf"related to {SESSION_CM_ID}.*database is locked"):
+            SessionRepository(_pb(fail="camp_sessions")).resolve_session_cm_ids(str(SESSION_CM_ID), YEAR)
+
 
 class TestRun:
     @pytest.mark.asyncio
