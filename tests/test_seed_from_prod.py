@@ -11,8 +11,10 @@ Tests:
 - Dry-run mode (no changes to dev DB)
 - Schema mismatch handling (extra tables in prod/dev)
 - Missing file errors
+- This machine's uploaded bunk notes files are set aside, or replaced by prod's
 """
 
+import os
 import sqlite3
 import types
 from pathlib import Path
@@ -798,3 +800,212 @@ class TestReturnValue:
         tables = result["tables_copied"]
         for sys_table in SYSTEM_TABLES + ["users"]:
             assert sys_table not in tables
+
+
+# ---------------------------------------------------------------------------
+# Tests: the uploaded bunk notes files that live beside the database
+# ---------------------------------------------------------------------------
+
+
+def _make_uploads(folder: Path, seasons: dict[int, str]) -> Path:
+    """A bunk_requests folder as the upload endpoint leaves it: a file per season, and one metadata file."""
+    folder.mkdir(parents=True)
+    for year, csv in seasons.items():
+        (folder / f"{year}_latest.csv").write_text(csv)
+    (folder / "upload_metadata.json").write_text('{"filename": "' + folder.name + '.csv"}')
+    return folder
+
+
+# What the sync reads out of the folder, for a machine with two seasons uploaded.
+UPLOAD_FILES = {"2026_latest.csv", "2027_latest.csv", "upload_metadata.json"}
+UPLOAD_LIST = "2026_latest.csv, 2027_latest.csv, upload_metadata.json"
+
+
+def _names(folder: Path) -> set[str]:
+    return {p.name for p in folder.iterdir()}
+
+
+def _persons(db_path: str) -> int:
+    """How many persons the database holds: none in dev until the seed has copied prod's."""
+    conn = sqlite3.connect(db_path)
+    try:
+        count: int = conn.execute("SELECT COUNT(*) FROM persons").fetchone()[0]
+        return count
+    finally:
+        conn.close()
+
+
+class TestUploadedNotesFiles:
+    """Prod's notes and this machine's older file must not end up side by side: the next sync would read the file as
+    the season's whole truth."""
+
+    @pytest.fixture
+    def uploads(self, dev_and_prod: tuple[str, str]) -> Path:
+        folder = _make_uploads(Path(dev_and_prod[0]).parent / "bunk_requests", {2026: "old 2026", 2027: "old 2027"})
+        (folder / "2026_backup_20260401_090000.csv").write_text("older still")
+        return folder
+
+    def test_this_machines_files_are_set_aside(
+        self,
+        dev_and_prod: tuple[str, str],
+        uploads: Path,
+        seed_module: types.ModuleType,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        dev_db, prod_db = dev_and_prod
+        result = seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db)
+
+        [aside] = [p for p in uploads.iterdir() if p.is_dir()]
+        assert _names(uploads) == {"2026_backup_20260401_090000.csv", aside.name}
+        assert _names(aside) == UPLOAD_FILES
+        assert (aside / "2026_latest.csv").read_text() == "old 2026"
+        assert aside.name.startswith("set-aside-20")
+        assert result["uploads_set_aside"] == {"folder": str(aside), "files": sorted(UPLOAD_FILES)}
+        out = capsys.readouterr().out
+        assert f"Set aside this machine's uploaded bunk notes files: {UPLOAD_LIST}" in out
+        assert str(aside) in out
+
+    def test_a_dry_run_only_says_so(
+        self,
+        dev_and_prod: tuple[str, str],
+        uploads: Path,
+        seed_module: types.ModuleType,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        dev_db, prod_db = dev_and_prod
+        before = _names(uploads)
+        result = seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db, dry_run=True)
+
+        assert _names(uploads) == before
+        assert result["uploads_set_aside"]["files"] == sorted(UPLOAD_FILES)
+        assert f"Would set aside this machine's uploaded bunk notes files: {UPLOAD_LIST}" in capsys.readouterr().out
+
+    def test_a_copy_of_prods_folder_takes_their_place(
+        self,
+        dev_and_prod: tuple[str, str],
+        uploads: Path,
+        tmp_path: Path,
+        seed_module: types.ModuleType,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        dev_db, prod_db = dev_and_prod
+        prod_uploads = _make_uploads(tmp_path / "from-prod", {2027: "prod 2027"})
+        sent = 1_790_000_000
+        os.utime(prod_uploads / "2027_latest.csv", (sent, sent))
+        result = seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db, prod_uploads=str(prod_uploads))
+
+        assert (uploads / "2027_latest.csv").read_text() == "prod 2027"
+        # The sync falls back on the file's date, so a copy must not look newly uploaded.
+        assert (uploads / "2027_latest.csv").stat().st_mtime == sent
+        assert "from-prod" in (uploads / "upload_metadata.json").read_text()
+        assert not (uploads / "2026_latest.csv").exists()
+        [aside] = [p for p in uploads.iterdir() if p.is_dir()]
+        assert (aside / "2027_latest.csv").read_text() == "old 2027"
+        assert _names(prod_uploads) == {"2027_latest.csv", "upload_metadata.json"}
+        assert result["uploads_copied"] == ["2027_latest.csv", "upload_metadata.json"]
+        assert (
+            "Copied prod's uploaded bunk notes files: 2027_latest.csv, upload_metadata.json" in capsys.readouterr().out
+        )
+
+    def test_prods_folder_works_on_a_machine_with_none(
+        self, dev_and_prod: tuple[str, str], tmp_path: Path, seed_module: types.ModuleType
+    ) -> None:
+        dev_db, prod_db = dev_and_prod
+        prod_uploads = _make_uploads(tmp_path / "from-prod", {2027: "prod 2027"})
+        result = seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db, prod_uploads=str(prod_uploads))
+
+        assert _names(Path(dev_db).parent / "bunk_requests") == {"2027_latest.csv", "upload_metadata.json"}
+        assert "uploads_set_aside" not in result
+
+    def test_prods_folder_already_in_place_is_left_there(
+        self, dev_and_prod: tuple[str, str], uploads: Path, seed_module: types.ModuleType
+    ) -> None:
+        dev_db, prod_db = dev_and_prod
+        before = _names(uploads)
+        result = seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db, prod_uploads=str(uploads))
+
+        assert _names(uploads) == before
+        assert "uploads_set_aside" not in result
+
+    def test_a_folder_with_no_upload_in_it_stops_the_seed(
+        self, dev_and_prod: tuple[str, str], uploads: Path, tmp_path: Path, seed_module: types.ModuleType
+    ) -> None:
+        """A mistyped path must not cost this machine its file, or leave it with prod's notes and no file."""
+        dev_db, prod_db = dev_and_prod
+        before = _names(uploads)
+        with pytest.raises(SystemExit):
+            seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db, prod_uploads=str(tmp_path / "typo"))
+
+        assert _names(uploads) == before
+        assert _persons(dev_db) == 0
+
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root can write to any folder")
+    def test_files_that_cannot_be_moved_stop_the_seed(
+        self,
+        dev_and_prod: tuple[str, str],
+        uploads: Path,
+        seed_module: types.ModuleType,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """Finding out after the copy would leave prod's notes beside this machine's older file."""
+        dev_db, prod_db = dev_and_prod
+        uploads.chmod(0o555)
+        try:
+            with pytest.raises(SystemExit):
+                seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db)
+        finally:
+            uploads.chmod(0o755)
+
+        assert f"sudo chown -R {os.geteuid()}:{os.getegid()} {uploads}" in capsys.readouterr().out
+        assert _persons(dev_db) == 0
+
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root can read any file")
+    @pytest.mark.parametrize("locked", ["2027_latest.csv", "."])
+    def test_a_prod_folder_that_cannot_be_read_stops_the_seed(
+        self,
+        dev_and_prod: tuple[str, str],
+        uploads: Path,
+        tmp_path: Path,
+        seed_module: types.ModuleType,
+        capsys: pytest.CaptureFixture[str],
+        locked: str,
+    ) -> None:
+        """A folder pulled from the server can belong to its container's user, the only one who may read it."""
+        dev_db, prod_db = dev_and_prod
+        before = _names(uploads)
+        prod_uploads = _make_uploads(tmp_path / "from-prod", {2027: "prod 2027"})
+        mode = (prod_uploads / locked).stat().st_mode
+        (prod_uploads / locked).chmod(0)
+        try:
+            with pytest.raises(SystemExit):
+                seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db, prod_uploads=str(prod_uploads))
+        finally:
+            (prod_uploads / locked).chmod(mode)
+
+        assert f"sudo chown -R {os.geteuid()}:{os.getegid()} {prod_uploads}" in capsys.readouterr().out
+        assert _names(uploads) == before
+        assert _persons(dev_db) == 0
+
+    def test_nothing_uploaded_nothing_said(self, dev_and_prod: tuple[str, str], seed_module: types.ModuleType) -> None:
+        dev_db, prod_db = dev_and_prod
+        result = seed_module.seed_from_prod(dev_db=dev_db, prod_db=prod_db)
+
+        assert not (Path(dev_db).parent / "bunk_requests").exists()
+        assert "uploads_set_aside" not in result
+        assert "uploads_copied" not in result
+
+    def test_the_command_line_takes_prods_folder(
+        self,
+        dev_and_prod: tuple[str, str],
+        uploads: Path,
+        tmp_path: Path,
+        seed_module: types.ModuleType,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        dev_db, prod_db = dev_and_prod
+        prod_uploads = _make_uploads(tmp_path / "from-prod", {2027: "prod 2027"})
+        argv = ["seed", "--dev-db", dev_db, "--prod-db", prod_db, "--prod-bunk-requests", str(prod_uploads)]
+        monkeypatch.setattr("sys.argv", argv)
+
+        assert seed_module.main() == 0
+        assert (uploads / "2027_latest.csv").read_text() == "prod 2027"

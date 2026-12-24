@@ -107,6 +107,18 @@ export function lengthSum({
   return `${parts.join(', ')}, make ${signed(total)}`
 }
 
+/**
+ * What a by-length total counts, when that is not the campers Total Enrolled counts: a camper in two sessions is in each,
+ * under the table and on the length bar alike (owner, 2026-12-23). One entry per season shown; null when they all agree.
+ */
+export function camperSessionsLine(
+  seasons: ReadonlyArray<{ places: number; campers: number }>
+): string | null {
+  if (seasons.every((s) => s.places === s.campers)) return null
+  const higher = seasons.every((s) => s.places > s.campers)
+  return `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${listed(seasons.map((s) => formatCount(s.campers)))}).`
+}
+
 export interface LengthNote {
   key: string
   text: ReactNode
@@ -160,16 +172,12 @@ export function lengthTotalNotes({
     })
   }
   const sum = (pick: (r: ComparisonMergedItem) => number) => merged.reduce((n, r) => n + pick(r), 0)
-  const places = [sum((r) => r.primaryValue), sum((r) => r.compareValue)] as const
   if (campers?.primary != null && campers.compare != null) {
-    const people = [campers.primary, campers.compare] as const
-    if (people[0] !== places[0] || people[1] !== places[1]) {
-      const higher = people[0] < places[0] && people[1] < places[1]
-      notes.push({
-        key: 'campers',
-        text: `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${formatCount(people[0])} and ${formatCount(people[1])}).`,
-      })
-    }
+    const text = camperSessionsLine([
+      { places: sum((r) => r.primaryValue), campers: campers.primary },
+      { places: sum((r) => r.compareValue), campers: campers.compare },
+    ])
+    if (text) notes.push({ key: 'campers', text })
   }
   const prior = sum((r) => r.compareValue)
   if (sessionTableCompare != null && sessionTableCompare !== prior) {
