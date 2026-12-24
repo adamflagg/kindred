@@ -168,7 +168,7 @@ export function SweepPanel({
       {/* Header row — always visible */}
       <div className="flex items-center justify-between px-3 py-2">
         <h3 className={`${KIT_CARD_HEADING} flex items-center gap-2`}>
-          <Zap className="h-4 w-4 text-amber-500" />
+          <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           Run benchmark sweep
         </h3>
         <div className="mr-2 ml-auto flex items-center gap-2">

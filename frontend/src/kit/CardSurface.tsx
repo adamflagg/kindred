@@ -30,7 +30,7 @@ export type CardSurface =
   | 'household'
   | 'sandbox'
 export type CardPad = 'none' | '2' | '3' | '3-4' | '4' | '4-5' | '4-6' | '5-6' | '6' | '8-10'
-export type CardTint = 'parchment' | 'parchment-strong' | 'rose'
+export type CardTint = 'parchment' | 'rose'
 
 const SURFACE: Record<CardSurface, string> = {
   lodge: 'card-lodge',
@@ -64,7 +64,6 @@ const PAD: Record<CardPad, string> = {
 
 const TINT: Record<CardTint, string> = {
   parchment: 'bg-parchment-100/30 dark:bg-bark-900/20',
-  'parchment-strong': 'bg-parchment-100/50 dark:bg-bark-900/30',
   rose: '!border-rose-200 bg-rose-50 dark:!border-rose-800 dark:bg-rose-950/30',
 }
 

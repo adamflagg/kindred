@@ -21,13 +21,12 @@ describe('toolbar rows hand their card surfaces to Card', () => {
 
   it.each([
     ['toolbar.row-velocity-controls', 'card.lodge'],
-    ['toolbar.row-pipeline-filters', 'card.tint-parchment'],
     ['toolbar.row-sync-controls', 'card.kit'],
   ])('records %s as the row inside %s', (id, card) => {
     expect(toolbar.find((e) => e.id === id)?.nearest).toContain(card)
   })
 
-  it('counts 76 provisional toolbar entries', () => {
-    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(76)
+  it('counts 70 provisional toolbar entries', () => {
+    expect(toolbar.filter((e) => e.status === 'provisional')).toHaveLength(70)
   })
 })

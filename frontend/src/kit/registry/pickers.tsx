@@ -210,20 +210,6 @@ const popSpecimen =
 
 export const entries: KitEntry[] = [
   native(
-    'picker.native-solver-filter',
-    'solverFilter',
-    ['pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    ['picker.native-solver-field'],
-    'Captured native select look solverFilter.'
-  ),
-  native(
-    'picker.native-solver-field',
-    'solverField',
-    ['pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    ['picker.native-solver-filter'],
-    'Captured native select look solverField.'
-  ),
-  native(
     'picker.native-chart-zoom',
     'chartZoom',
     ['pages/metrics/trends/VelocityPage.tsx', 'pages/metrics/trends/CancellationVelocityPage.tsx'],
@@ -266,38 +252,10 @@ export const entries: KitEntry[] = [
     'Captured native select look compareYear.'
   ),
   native(
-    'picker.native-parse-filter',
-    'parseFilter',
-    ['components/debug/ParseAnalysisFilters.tsx'],
-    ['picker.native-process-session'],
-    'Captured native select look parseFilter.'
-  ),
-  native(
-    'picker.native-trace-filter',
-    'traceFilter',
-    ['components/pipeline-debug/NewTraceModal.tsx'],
-    ['picker.native-batch-filter', 'picker.native-run-select'],
-    'Captured native select look traceFilter.'
-  ),
-  native(
-    'picker.native-batch-filter',
-    'batchFilter',
-    ['components/pipeline-debug/PipelineBatchList.tsx'],
-    ['picker.native-trace-filter'],
-    'Captured native select look batchFilter.'
-  ),
-  native(
-    'picker.native-run-select',
-    'runSelect',
-    ['components/pipeline-debug/PipelineRunSelector.tsx'],
-    ['picker.native-trace-filter'],
-    'Captured native select look runSelect.'
-  ),
-  native(
     'picker.native-process-session',
     'processSession',
     ['components/admin/ProcessRequestOptions.tsx'],
-    ['picker.native-parse-filter'],
+    [],
     'Captured native select look processSession.'
   ),
   native(

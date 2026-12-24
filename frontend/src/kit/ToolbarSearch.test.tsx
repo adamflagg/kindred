@@ -61,21 +61,6 @@ const TOOLBAR_SEARCHES: Record<ToolbarSearchVariant, SearchLook> = {
     input:
       'bg-background border-input focus:ring-ring w-full rounded-md border py-2 pr-4 pl-10 text-sm focus:ring-2 focus:outline-none',
   },
-  parse: {
-    wrap: 'relative',
-    icon: 'text-bark-400 pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2',
-    input:
-      'dark:bg-bark-800 border-bark-200 dark:border-bark-700 hover:border-forest-400 dark:hover:border-forest-600 focus:ring-forest-500/20 focus:border-forest-500 placeholder:text-bark-400 dark:placeholder:text-bark-500 w-48 rounded-xl border-2 bg-white py-2.5 pr-8 pl-9 text-sm font-medium transition-all duration-200 focus:ring-2 focus:outline-none',
-    clear:
-      'hover:bg-bark-100 dark:hover:bg-bark-700 text-bark-400 hover:text-bark-600 dark:hover:text-bark-300 absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 transition-colors',
-    clearIcon: 'h-3.5 w-3.5',
-  },
-  pipeline: {
-    wrap: 'relative',
-    icon: GRID_ICON,
-    input:
-      'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 w-52 rounded-md border py-1 pr-2 pl-7 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none',
-  },
   config: {
     wrap: 'relative',
     icon: 'text-muted-foreground absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2',
@@ -104,8 +89,8 @@ const TOOLBAR_SEARCHES: Record<ToolbarSearchVariant, SearchLook> = {
 const VARIANTS = Object.keys(TOOLBAR_SEARCHES) as ToolbarSearchVariant[]
 
 describe('ToolbarSearch', () => {
-  it('has the thirteen variants', () => {
-    expect(VARIANTS).toHaveLength(13)
+  it('has the eleven variants', () => {
+    expect(VARIANTS).toHaveLength(11)
   })
 
   it.each(VARIANTS.filter((v) => v !== 'canonical'))('draws the %s box, glyph and input', (v) => {
@@ -128,7 +113,7 @@ describe('ToolbarSearch', () => {
     expect(TOOLBAR_SEARCHES.kitFixed.wrap).toBe('relative w-[220px] flex-none')
   })
 
-  it.each(['hero', 'heroUnpairedClear', 'parse', 'config'] as const)(
+  it.each(['hero', 'heroUnpairedClear', 'config'] as const)(
     'shows the %s clear button only when given, with its attributes',
     (v) => {
       const look = TOOLBAR_SEARCHES[v]

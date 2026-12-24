@@ -189,7 +189,6 @@ const TEXTAREAS: ReadonlySet<FieldLook> = new Set([
   'noteSaved',
   'permissionNote',
   'scenarioArea',
-  'traceArea',
 ])
 
 // A token specimen is built through createElement with the kit constant and no literal classes.
@@ -283,7 +282,7 @@ const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly str
   [
     'lodgeArea',
     ['frontend/src/components/CreateRequestModal.tsx'],
-    ['field.lodge-icon', 'field.trace-area'],
+    ['field.lodge-icon'],
     '.input-lodge textarea',
   ],
   [
@@ -335,42 +334,6 @@ const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly str
     ['frontend/src/components/notes/SubjectNoteEditor.tsx'],
     ['field.note-saved', 'field.permission-note'],
     'plan note textarea (dashed yellow)',
-  ],
-  [
-    'traceSearch',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx'],
-    ['field.trace-number', 'field.trace-area'],
-    'trace modal search',
-  ],
-  [
-    'traceArea',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx'],
-    ['field.trace-search', 'field.trace-number'],
-    'trace modal textarea',
-  ],
-  [
-    'traceNumber',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx'],
-    ['field.batch-number', 'field.trace-search'],
-    'trace modal number',
-  ],
-  [
-    'batchNumber',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['field.trace-number', 'field.trace-search'],
-    'pipeline batch number',
-  ],
-  [
-    'sweep',
-    ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    ['field.sweep-wide'],
-    'solver sweep small field',
-  ],
-  [
-    'sweepWide',
-    ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    ['field.sweep', 'field.group-name'],
-    'solver sweep wide field',
   ],
   [
     'weekendInline',
@@ -517,22 +480,10 @@ const CAPTIONS: ReadonlyArray<
     'caption with a leading icon (feedback)',
   ],
   [
-    'inline',
-    [`${C}pipeline-debug/NewTraceModal.tsx`],
-    ['editor.caption-compact'],
-    'inline caption, sm medium',
-  ],
-  [
     'compact',
     [`${ADM}users/RoleDrawer.tsx`],
-    ['editor.caption-inline', 'editor.caption-stack-xs'],
+    ['editor.caption-stack-xs'],
     'xs medium caption (role drawer)',
-  ],
-  [
-    'upper',
-    [`${PG}summer/SolverDebugPage/SweepPanel.tsx`],
-    ['editor.caption-compact'],
-    'uppercase tracked caption (solver sweep)',
   ],
   [
     'column',
@@ -733,7 +684,7 @@ export const entries: KitEntry[] = [
     'KIT_FORM_SECTION',
     undefined,
     [`${ADM}lodging/UnitMapPositionField.tsx`, `${ADM}lodging/JotformFormCard.tsx`],
-    ['editor.caption-upper'],
+    ['editor.caption-lodging'],
     'form section heading; first: ties the margin to the rule',
     () => createElement('h3', { className: KIT_FORM_SECTION }, 'Map position')
   ),

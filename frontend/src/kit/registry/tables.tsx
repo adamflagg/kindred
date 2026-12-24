@@ -74,13 +74,19 @@ function tableSpecimen(look: TableLook): () => ReactNode {
   }
 }
 
-function look(key: TableLook, nearest: string[], note: string, origin: string[]): KitEntry {
+function look(
+  key: TableLook,
+  nearest: string[],
+  note: string,
+  origin: string[],
+  status: KitEntry['status'] = 'provisional'
+): KitEntry {
   return {
     id: idOf(key),
     family: 'table',
     export: 'TABLE_LOOK',
     variant: key,
-    status: 'provisional',
+    status,
     origin,
     nearest,
     note,
@@ -180,38 +186,35 @@ export const entries: KitEntry[] = [
     'uppercase tracked header, divided body',
     ['frontend/src/pages/ScenarioComparisonPage.tsx']
   ),
-  look('solverRuns', ['table.solver-pinned'], 'debug runs table in the raw gray palette', [
-    'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
-  ]),
-  look('solverPinned', ['table.solver-runs'], 'pinned comparison in the raw gray palette', [
-    'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
-  ]),
-  look('diagnostics', ['table.disposition'], 'solver diagnostics in the raw stone palette', [
+  look(
+    'grid',
+    ['table.data-table', 'table.ruled'],
+    "the kit grid's cells for a table DataTable can't draw: group rows, pinned rows, virtual rows",
+    [
+      'frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx',
+      'frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx',
+      'frontend/src/components/pipeline-debug/NewTraceModal.tsx',
+      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
+      'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
+    ],
+    'final'
+  ),
+  look('diagnostics', ['table.lodging'], 'solver diagnostics in the raw stone palette', [
     'frontend/src/components/SolverDiagnosticsModal.tsx',
     'frontend/src/components/SolverDebugImpossibilityModal.tsx',
   ]),
   look(
-    'trace',
-    ['table.pipeline-grid', 'table.disposition'],
-    'pipeline trace candidates, parchment and bark palette',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx']
-  ),
-  look('disposition', ['table.trace', 'table.lodging'], 'list table with no left padding', [
-    'frontend/src/components/pipeline-debug/panels/DispositionDetail.tsx',
-  ]),
-  look('requestGrid', ['table.pipeline-grid'], 'request review div grid under a forest head band', [
-    'frontend/src/components/RequestReviewPanel.tsx',
-    'frontend/src/components/RequestRowDesktop.tsx',
-  ]),
-  look(
-    'pipelineGrid',
-    ['table.request-grid', 'table.trace'],
-    'pipeline batch div grid with focus-ring rows',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx']
+    'requestGrid',
+    ['table.permissions-grid'],
+    'request review div grid under a forest head band',
+    [
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/RequestRowDesktop.tsx',
+    ]
   ),
   look(
     'permissionsGrid',
-    ['table.users', 'table.pipeline-grid'],
+    ['table.users', 'table.request-grid'],
     'permissions div grid: small uppercase bold header over carded rows',
     ['frontend/src/components/admin/users/PermissionsTab.tsx']
   ),

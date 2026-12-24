@@ -36,16 +36,6 @@ const LOOKS: Record<FieldLook, string> = {
     'bg-background border-input focus:ring-primary rounded-lg border px-4 py-2 focus:ring-2 focus:outline-none',
   notePlan:
     'min-h-16 resize-y rounded-lg border px-2.5 py-1.5 text-sm leading-snug text-stone-900 focus:border-yellow-500 focus:outline-none border-dashed border-yellow-400 bg-yellow-50',
-  traceSearch:
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  traceArea:
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  traceNumber:
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  batchNumber:
-    'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none',
-  sweep: 'rounded-lg border border-gray-200 px-2 py-1 text-sm',
-  sweepWide: 'rounded-lg border border-gray-200 px-3 py-1.5 text-sm',
   weekendInline:
     'border-border bg-background text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 focus:ring-primary/10 rounded-md border px-1.5 py-1 text-sm focus:ring-2 focus:outline-none',
   reason:

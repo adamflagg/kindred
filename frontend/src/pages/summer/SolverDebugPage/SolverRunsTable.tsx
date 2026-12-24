@@ -2,7 +2,6 @@ import { Zap } from 'lucide-react'
 import { Fragment } from 'react'
 
 import { REPO_URL } from '../../../constants/repo'
-import { formatDateLook } from '../../../kit/dateFormats'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -10,6 +9,7 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatMetric, getMetric } from './metricRegistry'
 import { PIN_DOT } from './pinDots'
 import { pickStat } from './pickStat'
+import { runTime } from './runTitle'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
 import { KIT_GLYPH_BTN, KIT_LINK_SM, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
@@ -298,9 +298,7 @@ export function SolverRunsTable({
                       )}
                     </button>
                   </td>
-                  <td className={LOOK.td}>
-                    {formatDateLook(new Date(run.created), 'usMonthDayTime')}
-                  </td>
+                  <td className={LOOK.td}>{runTime(run)}</td>
                   {showCol('source') && (
                     <td className={LOOK.td}>{run.details?.source_label ?? '—'}</td>
                   )}
