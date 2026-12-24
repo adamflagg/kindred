@@ -3,9 +3,6 @@
  * basis pill, the one-line band mark beside a phase's %, a pool's name, the "now" pill. Each carries
  * the words Copy and the CSV keep; only the screen draws these.
  */
-import type { ReactNode } from 'react'
-
-import { KIT_CUT } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
 import { Money } from '../../../kit/MoneyText'
 import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '../../../kit/report'
@@ -133,12 +130,18 @@ export function askWithNow(asked: number | null, title: string): ReportValue {
   }
 }
 
-/** A Note column's words, cut to the column with the full text in the title. */
-export function noteCell(note: string): ReportValue {
-  if (note === '') return textValue('')
-  return { ...textValue(note), title: note, display: cut(note) }
-}
-
-function cut(words: string): ReactNode {
-  return <span className={KIT_CUT}>{words}</span>
+/** Dollars with their share of a total muted beside them; no share beside a blank or a $0. */
+export function moneyWithShare(amount: number | null, share: number | null): ReportValue {
+  return {
+    ...moneyValue(amount),
+    display: (
+      <>
+        <Money value={amount} />
+        {/* a fixed slot, so the dollars line up down the column whatever the share's length */}
+        <span className="text-muted-foreground ml-1.5 inline-block w-10 text-xs font-normal">
+          {amount === null || amount === 0 || share === null ? '' : formatPct(share)}
+        </span>
+      </>
+    ),
+  }
 }
