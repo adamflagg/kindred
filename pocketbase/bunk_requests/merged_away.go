@@ -1,6 +1,8 @@
 package bunkrequests
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -14,13 +16,17 @@ import (
 func deleteFreeingMerged(e *core.RecordEvent) error {
 	app := e.App
 	defer func() { e.App = app }()
-	return app.RunInTransaction(func(txApp core.App) error {
+	err := app.RunInTransaction(func(txApp core.App) error {
 		e.App = txApp
 		if err := e.Next(); err != nil {
 			return err
 		}
 		return freeMerged(txApp, e.Record)
 	})
+	if err != nil {
+		return fmt.Errorf("delete request %s: %w", e.Record.Id, err)
+	}
+	return nil
 }
 
 // freeMerged puts what was hidden behind gone behind the request gone was itself merged into, or back
@@ -44,8 +50,11 @@ func freeMerged(app core.App, gone *core.Record) error {
 	}
 
 	kept, err := app.FindRecordById("bunk_requests", keptID)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil // deleted too, a moment ago: there is nothing to put right
+	}
+	if err != nil {
+		return fmt.Errorf("find request %s: %w", keptID, err)
 	}
 	still, err := mergedInto(app, keptID)
 	if err != nil {
