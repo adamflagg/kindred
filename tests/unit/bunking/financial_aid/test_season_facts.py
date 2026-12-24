@@ -111,6 +111,7 @@ def test_the_fees_used_move_with_every_price_and_with_nothing_else() -> None:
     same = _facts(
         _price(1000002, standard="900.00", infant="100.0"), _price(1000001, "1000.00"), deadline=date(2027, 3, 15)
     )
+    assert fees_used(before) == "fees 1000001:1000 1000002:900/100"
     assert fees_used(before) == fees_used(same)  # order, trailing zeros, an unpriced session and the deadline: no move
     moved = [
         _facts(_price(1000001, "1001"), _price(1000002, standard="900", infant="100")),
@@ -121,4 +122,4 @@ def test_the_fees_used_move_with_every_price_and_with_nothing_else() -> None:
         _facts(),
     ]
     assert len({fees_used(before), *(fees_used(facts) for facts in moved)}) == 7
-    assert fees_used(_facts()) != ""  # "" is "not recorded": a season with no fee still says so
+    assert fees_used(_facts()) == "fees"  # never "", which is "not recorded"

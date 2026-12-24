@@ -10,8 +10,6 @@ them, so figures stored with it can say which fees they were priced at.
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -67,16 +65,15 @@ def with_season_facts(rules: AidRules, facts: SeasonFacts) -> AidRules:
     )
 
 
+def _fee(amount: Decimal) -> str:
+    return format(amount.normalize(), "f")  # 1000 and 1000.00 are one fee
+
+
 def fees_used(facts: SeasonFacts) -> str:
-    """A short key for the fees ``facts`` prices with: the same fees always give the same key, any other fee another.
-    Only what `with_season_facts` writes into the cost section counts, never the deadline, which prices nothing."""
-
-    def plain(value: Any) -> str:
-        if isinstance(value, Decimal):
-            return format(value.normalize(), "f")  # 1000 and 1000.00 are one fee
-        if isinstance(value, FamilyRate):
-            return f"{value.session_cm_id}:{plain(value.standard)}:{plain(value.infant)}"
-        raise TypeError(f"{type(value).__name__} is not a fee")
-
+    """The fees ``facts`` prices with, as one line of text to store beside the figures priced at them: the same fees
+    always give the same line, any other fee another. Only what `with_season_facts` writes into the cost section
+    counts, never the deadline, which prices nothing."""
     cost = season_fact_fields(facts)["cost"]
-    return hashlib.sha256(json.dumps(cost, sort_keys=True, default=plain).encode()).hexdigest()[:16]
+    tuition = [f"{cm_id}:{_fee(price)}" for cm_id, price in cost["tuition"].items()]
+    rates = [f"{rate.session_cm_id}:{_fee(rate.standard)}/{_fee(rate.infant)}" for rate in cost["family_rates"]]
+    return " ".join(["fees", *tuition, *rates])
