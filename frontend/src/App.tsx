@@ -611,26 +611,6 @@ function App() {
                               />
                             </Route>
 
-                            <Route
-                              path="setup"
-                              element={
-                                <SeasonRedirect
-                                  to={`${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`}
-                                />
-                              }
-                            />
-                            <Route
-                              path="setup/:tab"
-                              element={
-                                <AdminRoute>
-                                  <ErrorBoundary>
-                                    <Suspense fallback={<PageSkeleton />}>
-                                      <SummerSetupPage />
-                                    </Suspense>
-                                  </ErrorBoundary>
-                                </AdminRoute>
-                              }
-                            />
                             {/* Redirects for routes moved to global */}
                             <Route path="user" element={<Navigate to="/user" replace />} />
                             <Route path="users" element={<Navigate to="/users" replace />} />
@@ -789,26 +769,6 @@ function App() {
                                     <WeekendRosterPage />
                                   </Suspense>
                                 </ErrorBoundary>
-                              }
-                            />
-                            <Route
-                              path="setup"
-                              element={
-                                <SeasonRedirect
-                                  to={`${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`}
-                                />
-                              }
-                            />
-                            <Route
-                              path="setup/:tab"
-                              element={
-                                <AdminRoute>
-                                  <ErrorBoundary>
-                                    <Suspense fallback={<PageSkeleton />}>
-                                      <SummerSetupPage />
-                                    </Suspense>
-                                  </ErrorBoundary>
-                                </AdminRoute>
                               }
                             />
                             {/* Redirects for routes moved to global */}

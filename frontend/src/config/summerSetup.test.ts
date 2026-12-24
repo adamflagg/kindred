@@ -66,6 +66,13 @@ describe('the routes in App.tsx', () => {
     )
   })
 
+  it('are declared once: not under Analytics or Weekend, whose own Setup has the same path', () => {
+    expect(app.match(/<SummerSetupPage \/>/g)).toHaveLength(1)
+    expect(app.match(/to=\{`\$\{SUMMER_SETUP_PATH\}/g)).toHaveLength(1)
+    // Summer's pair and Weekend's pair, and nothing else.
+    expect(app.match(/path="setup["/]/g)).toHaveLength(4)
+  })
+
   it('sends the old address on, whatever category it names', () => {
     const manage = between('{/* Manage routes', '{/* Summer Camp routes')
     expect(manage).toMatch(/path="config\/:category\?"\s+element=\{<ConfigMovedRedirect \/>\}/)
