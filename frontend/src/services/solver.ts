@@ -133,8 +133,8 @@ export interface SolverDiagnostics {
   impossibilityReport: ImpossibilityReport | null
 }
 
-/** Raw staff-separation yield as it rides in stats.request_validation (Stream A, #1541). cm_ids only. */
-export interface StaffNbwYieldRaw {
+/** Raw parent do-not-bunk yield as it rides in stats.request_validation (#1638 Stream C). cm_ids only. */
+export interface ParentNbwYieldRaw {
   nbw_request_id: string
   subject_cm: number
   target_cm: number
@@ -142,8 +142,20 @@ export interface StaffNbwYieldRaw {
   protected_camper_cm: number
 }
 
-/** Raw parent-NBW yield — identical shape to StaffNbwYieldRaw, distinct source (#1638 Stream C). */
-export type ParentNbwYieldRaw = StaffNbwYieldRaw
+/** A staff "keep apart" the finished cabins do not keep, in stats.request_validation. Campers are cm_ids. */
+export interface BrokenStaffSeparationRaw {
+  subject_cm: number
+  target_cm: number
+  bunk_name: string
+  /** Who gets a family request because it gave way; null when the fallback simply broke it. */
+  protected_camper_cm: number | null
+}
+
+/** A camper with a family request the solver could have met, and none was. */
+export interface CamperWithoutFamilyRequestRaw {
+  person_cm: number
+  bunk_name: string
+}
 
 /** A SolverRun plus the optional failure diagnostics (#1638) and Stream C\'s
  * overflow_used (number of bunks the solver placed at 13-cap; 0 means clean 12-cap). */

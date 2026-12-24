@@ -1,11 +1,61 @@
-import type { SolverDiagnostics, StaffNbwYieldRaw } from '../services/solver'
-import type { ResolvedStaffSeparationYield } from '../components/SolverProgressModal'
+import type {
+  BrokenStaffSeparationRaw,
+  CamperWithoutFamilyRequestRaw,
+  ParentNbwYieldRaw,
+  SolverDiagnostics,
+} from '../services/solver'
+import type {
+  BrokenKeepApart,
+  CamperInCabin,
+  ResolvedParentSeparationYield,
+} from '../components/SolverProgressModal'
+import type { Camper } from '../types/app-types'
 
-/** #1638 — resolve raw staff-NBW yields (cm_ids) to display names via the session roster. */
+type NamedCamper = Pick<Camper, 'person_cm_id' | 'first_name' | 'last_name'>
+
+/** First and full name of a camper on the board, or the camper's number when the board has not loaded them. */
+function namesOn(board: readonly NamedCamper[]) {
+  const byId = new Map(board.map((c) => [c.person_cm_id, c]))
+  const full = (cm: number) => {
+    const camper = byId.get(cm)
+    return [camper?.first_name, camper?.last_name].filter(Boolean).join(' ') || `Camper ${cm}`
+  }
+  return { full, first: (cm: number) => byId.get(cm)?.first_name || full(cm) }
+}
+
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })
+
+/** The staff keep-aparts a run did not keep, by name and in cabin order. */
+export function nameBrokenKeepAparts(
+  raw: readonly BrokenStaffSeparationRaw[] = [],
+  board: readonly NamedCamper[]
+): BrokenKeepApart[] {
+  const { full, first } = namesOn(board)
+  return raw
+    .map((pair): BrokenKeepApart => ({
+      names: [full(pair.subject_cm), full(pair.target_cm)],
+      cabin: pair.bunk_name,
+      ...(pair.protected_camper_cm !== null && { gaveWayFor: first(pair.protected_camper_cm) }),
+    }))
+    .sort((a, b) => byName(a.cabin, b.cabin) || byName(a.names[0], b.names[0]))
+}
+
+/** Campers by name, in cabin order. */
+export function nameCampersInCabins(
+  raw: readonly CamperWithoutFamilyRequestRaw[] = [],
+  board: readonly NamedCamper[]
+): CamperInCabin[] {
+  const { full } = namesOn(board)
+  return raw
+    .map(({ person_cm, bunk_name }) => ({ name: full(person_cm), cabin: bunk_name }))
+    .sort((a, b) => byName(a.cabin, b.cabin) || byName(a.name, b.name))
+}
+
+/** #1638 — resolve raw parent-NBW yields (cm_ids) to display names via the session roster. */
 export function resolveYields(
-  raw: StaffNbwYieldRaw[] | undefined,
+  raw: ParentNbwYieldRaw[] | undefined,
   nameById: Map<number, string>
-): ResolvedStaffSeparationYield[] {
+): ResolvedParentSeparationYield[] {
   if (!raw) return []
   const nameOf = (cm: number) => nameById.get(cm) ?? String(cm)
   return raw.map((y) => ({

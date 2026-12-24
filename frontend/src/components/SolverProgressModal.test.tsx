@@ -56,7 +56,7 @@ describe('SolverProgressModal material-only count passthrough (Group 65 #1539)',
   })
 })
 
-const completedWithYields: SolverProgressState = {
+const completedWithBrokenKeepAparts: SolverProgressState = {
   isOpen: true,
   phase: 'completed',
   elapsedSeconds: 60,
@@ -66,41 +66,79 @@ const completedWithYields: SolverProgressState = {
     total_requests: 220,
     duration_seconds: 60,
     new_assignments: 100,
-    staff_separation_yields: [
-      {
-        subjectName: 'Emma Johnson',
-        targetName: 'Liam Garcia',
-        protectedCamperName: 'Liam Garcia',
-      },
+    saved: true,
+    staff_keep_aparts_broken: [
+      { names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2' },
+      { names: ['Tariq Castellanos', 'Bruno Rook'], cabin: 'B-5', gaveWayFor: 'Bruno' },
     ],
   },
 }
 
-describe('SolverProgressModal staff-separation yields (#1638)', () => {
-  it('renders the yield advisory when yields are present', () => {
-    render(<SolverProgressModal state={completedWithYields} onClose={() => {}} />)
-    expect(screen.getByText(/staff separation/i)).toBeInTheDocument()
-    expect(screen.getByText(/Emma Johnson/)).toBeInTheDocument()
-    expect(screen.getByText(/Liam Garcia/)).toBeInTheDocument()
+describe('SolverProgressModal staff keep-aparts that were not kept', () => {
+  const show = (stats: SolverProgressState['stats']) =>
+    render(
+      <SolverProgressModal
+        state={{
+          ...completedWithBrokenKeepAparts,
+          stats: { ...completedWithBrokenKeepAparts.stats, ...stats },
+        }}
+        onClose={() => {}}
+      />
+    )
+  const lines = () => screen.getAllByRole('listitem').map((li) => li.textContent)
+
+  it('lists each pair and the cabin they share, in one list', () => {
+    show({})
+    expect(screen.getByText('2 staff keep-aparts not kept')).toBeInTheDocument()
+    expect(lines()).toEqual([
+      'Pilar Birdsong and Odette Fairweather, both in G-2',
+      'Tariq Castellanos and Bruno Rook, both in B-5, so Bruno gets a family request',
+    ])
   })
 
-  it('says the pair was placed together so the camper keeps one family request', () => {
-    // A yield also happens when every one of a camper's family wishes was blocked, so the row
-    // must not claim the protected request was the camper's only one.
-    render(<SolverProgressModal state={completedWithYields} onClose={() => {}} />)
-    expect(
-      screen.getByText(/placed together so Liam Garcia keeps one family request/)
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/only honorable parent request/)).toBeNull()
+  it('says so in the header, and asks nothing before saving', () => {
+    show({})
+    expect(screen.getByText('Saved, but 2 staff keep-aparts were not kept.')).toBeInTheDocument()
+    expect(screen.queryByText('Optimization finished!')).not.toBeInTheDocument()
+    expect(screen.getByText('To fix one, move a camper on the board.')).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Done'])
   })
 
-  it('omits the advisory when there are no yields', () => {
-    const noYields: SolverProgressState = {
-      ...completedWithYields,
-      stats: { ...completedWithYields.stats, staff_separation_yields: [] },
-    }
-    render(<SolverProgressModal state={noYields} onClose={() => {}} />)
-    expect(screen.queryByText(/staff separation/i)).toBeNull()
+  it('does not say Saved, or point at the board, when nothing was saved', () => {
+    show({ saved: false })
+    expect(screen.getByText('2 staff keep-aparts were not kept.')).toBeInTheDocument()
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/move a camper on the board/)).not.toBeInTheDocument()
+  })
+
+  it('says one keep-apart, not one keep-aparts', () => {
+    show({
+      staff_keep_aparts_broken: [{ names: ['Pilar Birdsong', 'Odette Fairweather'], cabin: 'G-2' }],
+    })
+    expect(screen.getByText('1 staff keep-apart not kept')).toBeInTheDocument()
+    expect(screen.getByText('Saved, but 1 staff keep-apart was not kept.')).toBeInTheDocument()
+  })
+
+  it('says nothing when they were all kept', () => {
+    show({ staff_keep_aparts_broken: [] })
+    expect(screen.queryByText(/keep-apart/)).not.toBeInTheDocument()
+    expect(screen.getByText('Optimization finished!')).toBeInTheDocument()
+  })
+
+  it('names each camper who got none of their family requests, with their cabin', () => {
+    show({
+      campers_without_family_request: [
+        { name: 'Pilar Birdsong', cabin: 'G-2' },
+        { name: 'Bruno Rook', cabin: 'B-5' },
+      ],
+    })
+    expect(screen.getByText('2 campers got none of their family requests')).toBeInTheDocument()
+    expect(lines()).toContain('Pilar Birdsong (G-2), Bruno Rook (B-5)')
+  })
+
+  it('says one camper, not one campers', () => {
+    show({ campers_without_family_request: [{ name: 'Bruno Rook', cabin: 'B-5' }] })
+    expect(screen.getByText('1 camper got none of their family requests')).toBeInTheDocument()
   })
 })
 

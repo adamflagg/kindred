@@ -15,9 +15,10 @@ import { toast } from '../../kit/toast'
 import {
   skippedHeading,
   solverService,
-  type SolverDiagnostics,
-  type StaffNbwYieldRaw,
+  type BrokenStaffSeparationRaw,
+  type CamperWithoutFamilyRequestRaw,
   type ParentNbwYieldRaw,
+  type SolverDiagnostics,
 } from '../../services/solver'
 import { moveFailureMessage } from '../../services/batchMove'
 import type { SkippedCamper } from '../../types/api-generated'
@@ -54,8 +55,9 @@ export interface SolverStats {
   request_validation?: {
     impossible_requests: number
     affected_campers: number
-    staff_nbw_yielded?: StaffNbwYieldRaw[]
     parent_nbw_yielded?: ParentNbwYieldRaw[]
+    staff_separations_broken?: BrokenStaffSeparationRaw[]
+    campers_without_family_request?: CamperWithoutFamilyRequestRaw[]
   }
 }
 
@@ -90,6 +92,8 @@ export interface SolverRunResultWithStats {
   success: boolean
   /** The run found cabins but they were not saved; `errorMessage` says what to tell staff. */
   saveFailed?: true
+  /** On a success, whether the cabins are saved by now: not when staff said no, or while a delayed save waits. */
+  saved?: boolean
   /** Campers the save had nowhere to put, on a success. */
   skipped?: SkippedCamper[]
   stats?: SolverStats | undefined
@@ -200,7 +204,7 @@ export function useSolverOperations({
             )
           }
 
-          let saved: SaveOutcome = { skipped: [] }
+          let saved: SaveOutcome | undefined
           if (autoApplyEnabled && autoApplyTimeout > 0) {
             setTimeout(
               () => void applyResults(solverRun.id).then(toastSaveProblems),
@@ -212,12 +216,17 @@ export function useSolverOperations({
           ) {
             saved = await applyResults(solverRun.id)
           }
-          if (saved.failure) {
+          if (saved?.failure) {
             return { success: false, saveFailed: true, errorMessage: saved.failure }
           }
 
           // Return success with stats
-          return { success: true, stats: resultStats, skipped: saved.skipped }
+          return {
+            success: true,
+            saved: saved !== undefined,
+            stats: resultStats,
+            skipped: saved?.skipped ?? [],
+          }
         } else {
           const errorMessage = solverRun.error_message ?? 'Optimization failed'
           // #1656 — a failed run is returned (not thrown) now that diagnostics

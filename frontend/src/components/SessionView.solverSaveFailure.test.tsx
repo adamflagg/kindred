@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, it, vi } from 'vitest'
 
 const outcome = vi.hoisted((): { current: Record<string, unknown> } => ({ current: {} }))
+const CAMPERS = vi.hoisted(() => [
+  { person_cm_id: 1, first_name: 'Pilar', last_name: 'Birdsong' },
+  { person_cm_id: 2, first_name: 'Odette', last_name: 'Fairweather' },
+])
 
 const SESSION = { id: 's1', cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2026 }
 
@@ -49,7 +53,7 @@ vi.mock('../hooks/session', () => ({
   }),
   useCamperMovement: () => ({ moveCamper: vi.fn() }),
   useSessionBunks: () => ({ data: [] }),
-  useSessionCampers: () => ({ data: [] }),
+  useSessionCampers: () => ({ data: CAMPERS }),
   useBunkRequestsCount: () => ({ data: 3 }),
   useLockedBunks: () => ({
     lockedBunkCmIds: new Set<number>(),
@@ -129,4 +133,28 @@ it('names the campers a finished save skipped', async () => {
   runSolver()
 
   expect(await screen.findByText('Pilar Birdsong: cabin G-9 was not found')).toBeInTheDocument()
+})
+
+it('names the staff keep-aparts a run did not keep, and the campers it left out', async () => {
+  outcome.current = {
+    success: true,
+    saved: true,
+    stats: {
+      request_validation: {
+        impossible_requests: 0,
+        affected_campers: 0,
+        staff_separations_broken: [
+          { subject_cm: 1, target_cm: 2, bunk_name: 'G-2', protected_camper_cm: null },
+        ],
+        campers_without_family_request: [{ person_cm: 2, bunk_name: 'G-2' }],
+      },
+    },
+  }
+  runSolver()
+
+  expect(await screen.findByText('Saved, but 1 staff keep-apart was not kept.')).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Pilar Birdsong and Odette Fairweather, both in G-2',
+    'Odette Fairweather (G-2)',
+  ])
 })

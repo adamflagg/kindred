@@ -13,7 +13,7 @@ infeasibility for manual resolution (find_infeasibility_cause / Stream B #1638).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from bunking.logging_config import get_logger
 from bunking.satisfaction.request_registry import SolverRule, rule_for
@@ -23,7 +23,9 @@ from .base import SolverContext
 from .bunk_requests import get_or_create_request_sat_var
 
 if TYPE_CHECKING:
-    from bunking.models_v2 import DirectBunkRequest
+    from collections.abc import Iterable
+
+    from bunking.models_v2 import DirectBunkAssignment, DirectBunkRequest, DirectSolverInput
 
 logger = get_logger(__name__)
 
@@ -192,3 +194,48 @@ def add_staff_separation_constraints(ctx: SolverContext) -> None:
         f"staff_separation: enforced={enforced}, yielded(parent-paramount)={yielded}, "
         f"relaxed(break-glass)={len(ctx.break_glass_nbw_relaxed)}"
     )
+
+
+class BrokenStaffSeparation(TypedDict):
+    """A pair staff asked to keep apart, in one cabin."""
+
+    subject_cm: int
+    target_cm: int
+    bunk_name: str
+    # Set when it gave way so this camper keeps one family request.
+    protected_camper_cm: int | None
+
+
+def staff_separations_broken(
+    working_input: DirectSolverInput,
+    assignments: Iterable[DirectBunkAssignment],
+    staff_nbw_yields: Iterable[dict[str, Any]],
+) -> list[BrokenStaffSeparation]:
+    """The staff separations the final cabins do not keep, one entry per pair.
+
+    Read from the cabins, not from what the model could give up: break-glass makes every separation breakable
+    and then breaks as few as it can, and one that yielded can still end up kept. ``working_input`` is the set
+    the solver placed, so a pair staff locked into a cabin is not in it.
+    """
+    bunk_of = {a.person_cm_id: a.bunk_cm_id for a in assignments}
+    name_of = {b.campminder_id: b.name for b in working_input.bunks}
+    protected = {y["nbw_request_id"]: y["protected_camper_cm"] for y in staff_nbw_yields}
+
+    broken: dict[frozenset[int], BrokenStaffSeparation] = {}
+    for request in working_input.requests:
+        subject, target = request.requester_person_cm_id, request.requested_person_cm_id
+        if target is None or request.status != "resolved" or not _is_hard_mnt(request):
+            continue
+        bunk = bunk_of.get(subject)
+        if bunk is None or bunk != bunk_of.get(target):
+            continue
+        broken.setdefault(
+            frozenset((subject, target)),
+            {
+                "subject_cm": subject,
+                "target_cm": target,
+                "bunk_name": name_of[bunk],
+                "protected_camper_cm": protected.get(request.id),
+            },
+        )
+    return list(broken.values())

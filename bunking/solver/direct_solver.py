@@ -47,8 +47,8 @@ from .constraints.helpers import is_ag_session
 from .constraints.level_progression import add_level_progression_constraints
 from .constraints.overflow_minimization import add_overflow_minimization_objective
 from .constraints.parent_paramount import add_must_satisfy_one_request_constraints
-from .constraints.staff_separation import add_staff_separation_constraints
-from .feasibility import RequestValidationSummary
+from .constraints.staff_separation import add_staff_separation_constraints, staff_separations_broken
+from .feasibility import CamperWithoutFamilyRequest, RequestValidationSummary
 from .feasibility import check_feasibility as _check_feasibility
 from .feasibility import find_infeasibility_cause as _find_infeasibility_cause
 from .logging import ConstraintLogger
@@ -1596,6 +1596,8 @@ class DirectBunkingSolver:
         mp_requests_satisfied = 0
         mp_campers_total = 0
         mp_campers_satisfied = 0
+        without_family_request: list[CamperWithoutFamilyRequest] = []
+        bunk_names = {b.campminder_id: b.name for b in self.bunks}
         all_campers_total = 0
         all_campers_satisfied = 0
         all_requests_total = 0
@@ -1679,6 +1681,11 @@ class DirectBunkingSolver:
                 mp_campers_total += 1
                 if any(r.id in satisfied_ids_for_person for r in resolved_possible_mp):
                     mp_campers_satisfied += 1
+                # One nobody could promise can still come true in the final cabins, and that counts as met.
+                elif not any(r.id in satisfied_ids_for_person for r in resolved_mp):
+                    without_family_request.append(
+                        {"person_cm": person_cm_id, "bunk_name": bunk_names[person_to_bunk[person_cm_id]]}
+                    )
 
             # Request-level "Request rate" (any source).
             all_requests_total += len(resolved_possible)
@@ -1731,6 +1738,10 @@ class DirectBunkingSolver:
         self.request_validation_summary["staff_nbw_yielded_count"] = len(self.staff_nbw_yields)
         self.request_validation_summary["staff_nbw_yielded"] = list(self.staff_nbw_yields)
 
+        self.request_validation_summary["staff_separations_broken"] = staff_separations_broken(
+            self.input, assignments, self.staff_nbw_yields
+        )
+
         # Parent NBW yields (#1638 Stream C) — sole-MP parent separations that
         # yielded to a sole-MP parent bunk_with. Populated at add_constraints time.
         self.request_validation_summary["parent_nbw_yielded_count"] = len(self.parent_nbw_yields)
@@ -1743,6 +1754,7 @@ class DirectBunkingSolver:
         self.request_validation_summary["mp_requests_satisfied"] = mp_requests_satisfied
         self.request_validation_summary["mp_campers_total"] = mp_campers_total
         self.request_validation_summary["mp_campers_satisfied"] = mp_campers_satisfied
+        self.request_validation_summary["campers_without_family_request"] = without_family_request
         self.request_validation_summary["all_campers_total"] = all_campers_total
         self.request_validation_summary["all_campers_satisfied"] = all_campers_satisfied
         self.request_validation_summary["all_requests_total"] = all_requests_total

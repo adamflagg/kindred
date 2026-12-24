@@ -23,7 +23,12 @@ import { scopeLockedToBunks } from '../hooks/session/scopeLockedToBunks'
 import SolverProgressModal, { useSolverProgress } from './SolverProgressModal'
 import SolverDiagnosticsModal from './SolverDiagnosticsModal'
 import type { SolverDiagnostics } from '../services/solver'
-import { resolveYields, hasReviewableDiagnostics } from '../utils/solverDiagnostics'
+import {
+  hasReviewableDiagnostics,
+  nameBrokenKeepAparts,
+  nameCampersInCabins,
+  resolveYields,
+} from '../utils/solverDiagnostics'
 
 import { isValidTab, type ValidTab, sessionNameToUrl } from '../utils/sessionUtils'
 import { keepSeason } from '../utils/programUrls'
@@ -213,7 +218,7 @@ export default function SessionView() {
     scenarioId: currentScenario?.id,
   })
 
-  // #1638 — name map for resolving staff-NBW yield cm_ids to display names.
+  // #1638 — name map for resolving parent-NBW yield cm_ids to display names.
   const camperNameById = useMemo(
     () =>
       new Map<number, string>(
@@ -243,11 +248,15 @@ export default function SessionView() {
           assignments_changed: result.stats?.assignments_changed,
           new_assignments: result.stats?.new_assignments,
           request_validation: result.stats?.request_validation,
+          saved: result.saved,
           skipped_campers: result.skipped,
-          // #1638 — resolve staff-separation yields to names for the advisory.
-          staff_separation_yields: resolveYields(
-            result.stats?.request_validation?.staff_nbw_yielded,
-            camperNameById
+          staff_keep_aparts_broken: nameBrokenKeepAparts(
+            result.stats?.request_validation?.staff_separations_broken,
+            campers
+          ),
+          campers_without_family_request: nameCampersInCabins(
+            result.stats?.request_validation?.campers_without_family_request,
+            campers
           ),
           // #1638 Stream C — resolve parent-NBW yields to names for the rose advisory.
           parent_separation_yields: resolveYields(
@@ -267,7 +276,14 @@ export default function SessionView() {
         solverProgress.fail(result.errorMessage ?? 'Optimization failed')
       }
     },
-    [solverProgress, runSolverInternal, currentScenario?.name, camperNameById, openDiagnostics]
+    [
+      solverProgress,
+      runSolverInternal,
+      currentScenario?.name,
+      camperNameById,
+      campers,
+      openDiagnostics,
+    ]
   )
 
   // Reset selected area if All-Gender is selected but no longer available (render-time check)
