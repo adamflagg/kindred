@@ -18,25 +18,24 @@ SESSION = 1000101
 STAFF, REGISTRATION, MATCH = "staff", "registration_ask", "campminder_match"
 
 
-def _added(store: FakeDecisionsStore, source: str, **over: str) -> AdditionRecord:
+def _added(store: FakeDecisionsStore, source: str, *, reviewed_at: str = "", reviewed_by: str = "") -> AdditionRecord:
     """Emma's request, made from an addition of `source` instead of the aid form."""
     request = replace(seed_request(store, EMMA), program_option_key=addition_option_key(source, SESSION))
     store.requests[EMMA] = request
-    addition = replace(
-        AdditionRecord(
-            id="addemma00000001",
-            year=YEAR,
-            household_cm_id=request.household_cm_id,
-            person_cm_id=request.person_cm_id,
-            program_key=request.program_key,
-            session_cm_id=SESSION,
-            ask=800.0,
-            source=source,
-            reason="Called in before the form opened",
-            actor="registrar@example.com",
-            created="2027-01-22 18:00:00.000Z",
-        ),
-        **over,
+    addition = AdditionRecord(
+        id="addemma00000001",
+        year=YEAR,
+        household_cm_id=request.household_cm_id,
+        person_cm_id=request.person_cm_id,
+        program_key=request.program_key,
+        session_cm_id=SESSION,
+        ask=800.0,
+        source=source,
+        reason="Called in before the form opened",
+        actor="registrar@example.com",
+        created="2027-01-22 18:00:00.000Z",
+        reviewed_at=reviewed_at,
+        reviewed_by=reviewed_by,
     )
     store.additions.append(addition)
     return addition
