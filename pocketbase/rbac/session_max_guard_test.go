@@ -73,6 +73,19 @@ func TestSessionMaxNeverBelowGoal(t *testing.T) {
 			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":70}`)}, maxID,
 			`{"value":{"min_grade":3,"capacity_override":70}}`, false,
 		},
+		// A pair already wrong is put right one row at a time, so a step toward it passes
+		{"a goal lowered in a pair that was already wrong",
+			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":50}`)}, goalID,
+			`{"value":{"participant_goal":70}}`, false},
+		{"a Max raised in a pair that was already wrong",
+			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":50}`)}, maxID,
+			`{"value":{"capacity_override":75}}`, false},
+		{"a goal raised in a pair that was already wrong",
+			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":50}`)}, goalID,
+			`{"value":{"participant_goal":85}}`, true},
+		{"a Max lowered in a pair that was already wrong",
+			[]row{goal(`{"participant_goal":80}`), limit(`{"capacity_override":50}`)}, maxID,
+			`{"value":{"capacity_override":40}}`, true},
 	} {
 		s := tests.ApiScenario{
 			Name: tc.name, Method: http.MethodPost, URL: url, Body: strings.NewReader(tc.body),

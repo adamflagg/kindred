@@ -327,7 +327,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     }
   )
 
-  it('a save refreshes the forecast, Today, availability and the Copy panel', async () => {
+  it('a save refreshes every page that reads a Max, and the Copy panel', async () => {
     const user = userEvent.setup()
     const { client } = renderSeasonSetup()
     const spy = vi.spyOn(client, 'invalidateQueries')
@@ -339,6 +339,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     for (const key of [
       ['metrics', 'forecast'],
       ['metrics', 'today'],
+      ['metrics', 'registration'], // Overview's Session Details
       ['session-availability'],
       queryKeys.populateConfigRoot(),
     ])

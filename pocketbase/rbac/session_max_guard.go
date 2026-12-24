@@ -40,10 +40,15 @@ func guardSessionMax(e *core.RecordRequestEvent) error {
 		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	}
 
-	// Only a figure this write sets is checked: a grade saved in a row whose pair
-	// was already wrong is not a new Max.
-	typed := configFigure(e.Record, field)
-	if typed == 0 || typed == configFigure(e.Record.Original(), field) {
+	// Only a write that can make the pair wrong is checked: a goal that is new or
+	// goes up, a Max that is new or comes down. The rest passes, so a pair already
+	// wrong can be put right, though its two rows are saved one at a time.
+	typed, held := configFigure(e.Record, field), configFigure(e.Record.Original(), field)
+	eases := typed < held
+	if otherCategory == budgetCategory {
+		eases = held != 0 && typed > held
+	}
+	if typed == 0 || typed == held || eases {
 		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	}
 	other, err := e.App.FindFirstRecordByFilter("config",

@@ -59,7 +59,9 @@ export async function refreshConfigReads(
   await invalidateServerCaches()
   // The metrics views read these rows server-side. The phase dates also draw the Velocity chart's marks, and more
   // besides, so a date refreshes every metrics read.
-  const metrics = datesWritten ? [['metrics']] : [queryKeys.forecastRoot(), queryKeys.todayRoot()]
+  const metrics = datesWritten
+    ? [['metrics']]
+    : [queryKeys.forecastRoot(), queryKeys.todayRoot(), queryKeys.registrationRoot()]
   await Promise.all([
     invalidateRegistrationConfigQueries(queryClient, year),
     ...[queryKeys.sessionAvailabilityRoot(), ...metrics].map((queryKey) =>
