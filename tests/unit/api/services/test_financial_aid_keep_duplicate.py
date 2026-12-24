@@ -228,3 +228,49 @@ def test_the_router_builds_its_casework_service_on_a_store_that_reads_decisions(
     from api.routers import financial_aid
 
     assert callable(getattr(financial_aid._casework()._store, "fetch_request_events", None))
+
+
+def _match_event(
+    store: FakeAidStore, request_id: str, kind: EventKind, amount: str, snapshot: dict[str, object]
+) -> None:
+    store.decision_events.append(
+        DecisionEvent(
+            id=f"evt{len(store.decision_events):012d}",
+            request_id=request_id,
+            round=1,
+            kind=kind,
+            created=datetime(2027, 3, 9, 0, len(store.decision_events), tzinfo=UTC),
+            amount=Decimal(amount),
+            snapshot=snapshot,
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_an_active_request_with_a_recorded_match_cannot_be_swapped_away() -> None:
+    store, casework, active, pending = await pair()
+    _match_event(store, active.id, "match", "300", {"fund": "camp_match", "source": "staff"})
+    with pytest.raises(CaseworkValidationError, match=r"Round 1 has a match on record: .*remove the match first"):
+        await casework.mark_duplicate(active.id, pending.id, "r", ACTOR)
+    assert (store.operations, store.change_log) == ([], [])
+
+
+@pytest.mark.asyncio
+async def test_a_match_campminder_already_posted_is_refused_without_telling_staff_to_remove_it() -> None:
+    """A converted lock carries the match and holds its CampMinder posting: staff can't remove it here."""
+    store, casework, active, pending = await pair()
+    _match_event(store, active.id, "match", "300", {"fund": "camp_match", "source": "campminder"})
+    _match_event(store, active.id, "post", "300", {"regular_open": True, "match": "300", "match_fund": "camp_match"})
+    with pytest.raises(CaseworkValidationError, match="already posted in CampMinder") as refused:
+        await casework.mark_duplicate(active.id, pending.id, "r", ACTOR)
+    assert "remove" not in str(refused.value)
+    assert store.operations == []
+
+
+@pytest.mark.asyncio
+async def test_a_removed_match_does_not_block_the_swap() -> None:
+    store, casework, active, pending = await pair()
+    _match_event(store, active.id, "match", "300", {"fund": "camp_match", "source": "staff"})
+    _match_event(store, active.id, "match", "0", {"fund": "camp_match", "source": "staff"})
+    out = await casework.mark_duplicate(active.id, pending.id, "r", ACTOR)
+    assert out.status == "duplicate"

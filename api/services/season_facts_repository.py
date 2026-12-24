@@ -20,7 +20,7 @@ from api.services.financial_aid_decisions_repository import FinancialAidDecision
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_summer_teen_session
-from bunking.financial_aid.decisions.rounds import RoundState, fold_rounds
+from bunking.financial_aid.decisions.rounds import fold_rounds, only_a_match
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
 from bunking.session_fees import (
@@ -130,13 +130,6 @@ def inherited_prices(
     ]
 
 
-def _only_a_match(state: RoundState) -> bool:
-    """A posted round recorded from CampMinder's match line alone: all of it is the camp's match, and nothing priced it.
-    A round staff offered keeps its pricing result, so it is the camp's own even when the match covers all of it."""
-    priced = (state.snapshot or {}).get("result") is not None
-    return not priced and state.match_in_lock > 0 and state.locked_amount == state.match_in_lock
-
-
 class SeasonFactsRepository:
     def __init__(self, pb: Any) -> None:
         self.pb = pb
@@ -176,7 +169,7 @@ class SeasonFactsRepository:
         reach CampMinder months before the camp's aid does (owner, 2026-12-23)."""
         rounds = fold_rounds(await FinancialAidDecisionsRepository(self.pb).fetch_round_one_posting_events(year))
         return any(
-            first.posted and not _only_a_match(first)
+            first.posted and not only_a_match(first)
             for states in rounds.values()
             if (first := states.get(1)) is not None
         )
