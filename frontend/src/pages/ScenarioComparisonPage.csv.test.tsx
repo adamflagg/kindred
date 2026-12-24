@@ -1,6 +1,6 @@
 /** Compare's CSV: every kind of change on screen, with each camper's age at the session's start, not the stored snapshot. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -81,11 +81,14 @@ beforeEach(() => {
   state.failing = ''
   data['bunk_assignments'] = [assignment('b1', 'G-1')]
   data['bunk_assignments_draft'] = [assignment('b2', 'G-2')]
+  data['attendees'] = []
 })
 
+let client: QueryClient
 async function compare() {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/summer/session/1000002/compare']}>
         <Routes>
           <Route path="/summer/session/:sessionId/compare" element={<ScenarioComparisonPage />} />
@@ -144,4 +147,30 @@ it('offers no file when one side could not be read, since everyone would be in i
   // Settled, and still no file.
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(screen.queryByRole('button', { name: /^Export/ })).not.toBeInTheDocument()
+})
+
+it('offers no Export All when enrollment could not be read, since staff would be in it as Gone', async () => {
+  data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
+  state.failing = 'attendees'
+  await compare()
+  expect(await screen.findByText(/Couldn't verify enrollment/)).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Gone (1)' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Export All' })).not.toBeInTheDocument()
+  // The moved campers are on both sides, so that file is as good as it ever was.
+  fireEvent.click(screen.getByRole('button', { name: 'Moved (1)' }))
+  expect(screen.getByRole('button', { name: 'Export Moved' })).toBeInTheDocument()
+})
+
+it('keeps the file, and staff out of it, when a later refresh fails: what was read is still on screen', async () => {
+  data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
+  data['attendees'] = [{ person_id: 1001 }]
+  await compare()
+  await screen.findByRole('button', { name: 'Export All' })
+  for (const failing of ['bunk_assignments_draft', 'attendees']) {
+    state.failing = failing
+    // The scores never answer here, so they are not asked again.
+    await act(() => client.refetchQueries({ predicate: (q) => q.state.data !== undefined }))
+    fireEvent.click(screen.getByRole('button', { name: 'Export All' }))
+    expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved'])
+  }
 })

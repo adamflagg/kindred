@@ -390,8 +390,9 @@ export default function ScenarioComparisonPage() {
     enabled: !!user && sessionCmId > 0,
   })
 
+  // `dataUpdatedAt` below is 0 until a read has succeeded, and stays set when only a later refresh fails.
   // Fetch production assignments (bunk_assignments)
-  const { data: productionAssignments = [], isSuccess: isProductionRead } = useQuery({
+  const { data: productionAssignments = [], dataUpdatedAt: productionReadAt } = useQuery({
     queryKey: ['production-assignments', sessionCmId, currentYear],
     queryFn: async () => {
       const result = await pb.collection('bunk_assignments').getFullList<
@@ -420,8 +421,9 @@ export default function ScenarioComparisonPage() {
   // seeds staff into draft rows too, so drafts aren't guaranteed staff-free.
   const {
     data: enrolledPersonCmIds = new Set<number>(),
-    isSuccess: isEnrolledLoaded,
-    isError: isEnrolledError,
+    dataUpdatedAt: enrolledReadAt,
+    // Never read: when only a later refresh fails, the earlier list still drops staff.
+    isLoadingError: isEnrolledError,
   } = useQuery({
     queryKey: queryKeys.enrolledAttendeeCmIds(sessionCmId, currentYear),
     queryFn: async () => {
@@ -435,7 +437,7 @@ export default function ScenarioComparisonPage() {
   })
 
   // Fetch draft assignments for selected scenario
-  const { data: leftDraftAssignments = [], isSuccess: isLeftDraftRead } = useQuery({
+  const { data: leftDraftAssignments = [], dataUpdatedAt: leftDraftReadAt } = useQuery({
     queryKey: ['draft-assignments', leftScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (leftScenarioId === 'production') return []
@@ -458,7 +460,7 @@ export default function ScenarioComparisonPage() {
     enabled: !!user && leftScenarioId !== 'production' && leftScenarioId !== '',
   })
 
-  const { data: rightDraftAssignments = [], isSuccess: isRightDraftRead } = useQuery({
+  const { data: rightDraftAssignments = [], dataUpdatedAt: rightDraftReadAt } = useQuery({
     queryKey: ['draft-assignments', rightScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (rightScenarioId === 'production') return []
@@ -587,7 +589,7 @@ export default function ScenarioComparisonPage() {
   // rather than blanking a side (#1791). On genuine error we also surface a
   // warning (see shouldWarnEnrollmentUnavailable) instead of silently including
   // staff.
-  const enrolledReady = isEnrolledLoaded && enrolledPersonCmIds.size > 0
+  const enrolledReady = enrolledPersonCmIds.size > 0
   const excludeStaff = useCallback(
     (campers: CamperAssignment[]) =>
       excludeStaffAssignments(campers, enrolledPersonCmIds, enrolledReady),
@@ -813,10 +815,12 @@ export default function ScenarioComparisonPage() {
     }
   }, [comparison, changeFilter])
 
-  // A side still being read, or that failed, is empty here: everyone would go into the file as New or Gone.
-  const bothSidesRead =
-    (leftScenarioId === 'production' ? isProductionRead : isLeftDraftRead) &&
-    (rightScenarioId === 'production' ? isProductionRead : isRightDraftRead)
+  // Export All waits for both sides and the enrolled list. A side not read is empty here, so everyone would go
+  // into the file as New or Gone, and so would staff without the list. A moved camper is on both sides already.
+  const allChangesRead =
+    (leftScenarioId === 'production' ? productionReadAt : leftDraftReadAt) > 0 &&
+    (rightScenarioId === 'production' ? productionReadAt : rightDraftReadAt) > 0 &&
+    enrolledReadAt > 0
 
   // The changes on screen as file rows. A New camper has no prior cabin, a Gone one no cabin now.
   const listedChanges = useMemo((): ChangeEntry[] => {
@@ -1116,8 +1120,7 @@ export default function ScenarioComparisonPage() {
                   </SwitchButton>
                 ))}
                 {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
-                {(changeFilter === 'moved' || changeFilter === 'all') &&
-                  bothSidesRead &&
+                {(changeFilter === 'moved' || (changeFilter === 'all' && allChangesRead)) &&
                   listedChanges.length > 0 && (
                     <CsvButton
                       className="ml-auto"
