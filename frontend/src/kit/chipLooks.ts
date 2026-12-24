@@ -46,7 +46,6 @@ export const CHIP_SHAPES = {
   'full-2.5x1-xs-sb': 'rounded-full px-2.5 py-1 text-xs font-semibold',
   'full-2.5x1-xs-sb+f+capitalize+gap-1':
     'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
-  'full-2x0-xs-b+border': 'rounded-full border px-2 text-xs font-bold',
   'full-2x0.5-10+f+border+gap-1':
     'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px]',
   'full-2x0.5-10-m+f+border':
@@ -204,8 +203,6 @@ export const CHIP_TONES = {
     'bg-amber-200 text-amber-800 dark:bg-amber-800 dark:text-amber-200',
   'amber-200.amber-900.nodark': 'bg-amber-200 text-amber-900',
   'amber-400.white.nodark': 'bg-amber-400 text-white',
-  'amber-50.amber-700.b-amber-200.d-amber-900_30.amber-300':
-    'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
   'amber-50.amber-700.b-amber-200.nodark': 'border-amber-200 bg-amber-50 text-amber-700',
   'amber-50.amber-700.d-amber-900_30.amber-300':
     'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/30',
@@ -259,8 +256,6 @@ export const CHIP_TONES = {
   'emerald-100.emerald-800.d-emerald-950_40.emerald-300':
     'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
   'emerald-100.noink.d-emerald-900_35.noink': 'bg-emerald-100 dark:bg-emerald-900/35',
-  'emerald-50.emerald-700.b-emerald-200.d-emerald-900_30.emerald-300':
-    'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
   'emerald-50.emerald-700.nodark': 'bg-emerald-50 text-emerald-700',
   'emerald-50.emerald-800.b-emerald-200.d-emerald-950_40.emerald-300.hov':
     'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',

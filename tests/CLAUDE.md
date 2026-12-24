@@ -25,6 +25,13 @@ A test may only connect to a server it started itself. Any other connection or n
 
 Four folders are exempt because they need a server: `integration/sync/`, `integration/pocketbase/` (which starts its own), `e2e/` and `performance/`. A test that needs one goes there. Programs a test starts are not covered, so check those yourself.
 
+## A warning fails the run
+
+`filterwarnings` in `pyproject.toml` turns every warning into an error, ours and a library's, locally and in CI. Fix the cause. An `ignore` line is for a third-party warning that cannot be fixed, with the reason beside it.
+
+- **`coroutine ... was never awaited`** is nearly always an `AsyncMock` standing in for something synchronous, often the value an unconfigured async method returns. Give that method a `return_value`, or use `MagicMock`. It can be reported against a later test than the one that made the mock; `PYTHONTRACEMALLOC=30` shows where it was made.
+- **`ResourceWarning`** (an unclosed file, socket or SQLite connection) is printed but does not fail: it is raised whenever the garbage collector gets to the object. Close it anyway. `sqlite3`'s own `with` block commits and does not close.
+
 ## Test data — fictional only
 
 NEVER use real camper/parent/staff/school names in tests, fixtures, comments, or assertions. Per `CLAUDE.md`:

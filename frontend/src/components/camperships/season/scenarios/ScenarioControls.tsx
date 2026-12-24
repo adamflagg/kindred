@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
-import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_DATE, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_SMALL } from '../../../../kit/tokens'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
 import { Picker } from '../../../../kit/Picker'
 import { campToday } from '../../../../kit/dates'
@@ -10,6 +10,7 @@ import type { PickerOption } from '../../../../kit/pickerWords'
 import { Segmented } from '../../../../kit/Segmented'
 import { Toolbar, ToolbarLabel, ToolbarLead } from '../../../../kit/Toolbar'
 import { ToolbarText } from '../../../../kit/ToolbarParts'
+import { DayInput } from '../../view/DayInput'
 import {
   guardWords,
   POSTED_CHOICES,
@@ -313,15 +314,10 @@ export function ScenarioControls(props: {
               }}
             />
             {props.price.kind === 'date' && (
-              <input
-                type="date"
+              <DayInput
                 aria-label="Price through"
-                className={KIT_DATE}
                 value={props.price.date}
-                onChange={(event) => {
-                  if (event.target.value !== '')
-                    props.onPrice({ kind: 'date', date: event.target.value })
-                }}
+                onDay={(date) => props.onPrice({ kind: 'date', date })}
               />
             )}
           </ToolbarLabel>

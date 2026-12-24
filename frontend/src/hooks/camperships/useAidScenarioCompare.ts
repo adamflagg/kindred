@@ -6,7 +6,6 @@ import {
   type CompareQuery,
 } from '../../services/camperships/aidApi'
 import { useAuth } from '../../contexts/AuthContext'
-import { aidRetry } from '../../services/camperships/aidRetry'
 import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
@@ -28,7 +27,6 @@ export function useAidScenarioCompare(
     queryKey: queryKeys.aidScenarioCompare(year, compareKey(query)),
     queryFn: () => fetchAidScenarioCompare(fetchWithAuth, year, query),
     enabled: enabled && year > 0 && !authLoading,
-    retry: aidRetry,
     // A tick or a request-set change keeps the last table on screen, marked stale, rather than a spinner.
     placeholderData: keepPreviousData,
   })

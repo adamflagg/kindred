@@ -4,6 +4,7 @@ import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Home, Users, Link2, UsersRound, type LucideIcon } from 'lucide-react'
 import { keepSeason } from '../../utils/programUrls'
 import type { ValidTab } from '../../utils/sessionUtils'
+import type { Bunk, Camper } from '../../types/app-types'
 import SessionLastUploadChip from './SessionLastUploadChip'
 
 export interface TabItem {
@@ -36,6 +37,9 @@ interface SessionTabsProps {
   sessionCmId?: number
   agSessionCmIds?: number[]
   sessionName?: string
+  /** For the "What's new" window: who is placed where. */
+  campers?: Camper[]
+  bunks?: Bunk[]
 }
 
 export default function SessionTabs({
@@ -47,6 +51,8 @@ export default function SessionTabs({
   sessionCmId,
   agSessionCmIds,
   sessionName,
+  campers,
+  bunks,
 }: SessionTabsProps) {
   const { search } = useLocation()
   const tabs = createTabs({ camperCount, requestCount }).filter(
@@ -72,6 +78,8 @@ export default function SessionTabs({
             sessionCmId={sessionCmId}
             agSessionCmIds={agSessionCmIds ?? []}
             sessionName={sessionName}
+            campers={campers ?? []}
+            bunks={bunks ?? []}
           />
         )}
       </div>

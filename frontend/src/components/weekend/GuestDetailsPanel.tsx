@@ -1,20 +1,18 @@
 /**
  * An adult weekend guest's side panel (kindred#2754, owner's ruling of 2026-12-23).
  *
- * It wears the summer camper panel's frame, so staff learn one panel: `SlideOverFrame`, the forest head,
- * a strip of quick facts, folding sections and the same footer (`camper/PersonPanelParts`). It closes the
- * way the weekend's other side panels do (`useSlideInClose`).
+ * It wears the summer camper panel's frame, so staff learn one panel: `SlideOverPanel`, the forest head,
+ * a strip of quick facts, folding sections and the same footer (`camper/PersonPanelParts`).
  *
  * `FamilyDetailsPanel` picks between this and the Family Camp panel, on the WEEKEND's type.
  */
-import clsx from 'clsx'
-import { Home, MapPin, Repeat, Star, TreePine, Users, type LucideIcon } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Home, MapPin, Repeat, Star, TreePine, Users } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { useCamperJourneyWithCurrentYear } from '../../hooks/camper/useCamperJourneyWithCurrentYear'
-import { SlideOverFrame } from '../../kit/SlideOverFrame'
+import { PanelFact, PanelFactStrip } from '../../kit/PanelHead'
+import { SlideOverPanel } from '../../kit/SlideOverPanel'
 import { KIT_LINK_NAME } from '../../kit/tokens'
-import { useSlideInClose } from '../../kit/useSlideInClose'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGenderFull, normalizeGender } from '../../utils/genderUtils'
@@ -26,7 +24,7 @@ import { cabinMates, type CabinMates } from './cabinMates'
 import { PanelFold } from './PanelFold'
 import { partyKey } from './partyKey'
 import { PartyRequestSections } from './PartyRequestSections'
-import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
+import { cabinFitAlerts } from './rosterAttention'
 
 export interface GuestDetailsPanelProps {
   party: RosterPartyRow
@@ -51,33 +49,6 @@ export interface GuestDetailsPanelProps {
 function guestAge(party: RosterPartyRow): string | null {
   const age = party.adults?.[0]?.age ?? 0
   return age > 0 ? displayCampMinderAge(age) : null
-}
-
-function StripItem({
-  icon: Icon,
-  amber = false,
-  hidden = false,
-  children,
-}: {
-  icon: LucideIcon
-  /** Something for staff to notice: no cabin, a first-timer. */
-  amber?: boolean
-  /** Keeps its place and shows nothing. */
-  hidden?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div
-      className={clsx(
-        'flex items-center gap-1.5',
-        amber ? 'text-amber-300' : 'text-forest-100',
-        hidden && 'invisible'
-      )}
-    >
-      <Icon className={clsx('h-3 w-3', !amber && 'text-forest-300')} />
-      <span>{children}</span>
-    </div>
-  )
 }
 
 function CabinMatesSection({
@@ -147,19 +118,8 @@ export function GuestDetailsPanel({
   notesSlot,
   onOpenParty,
 }: GuestDetailsPanelProps) {
-  const identity = partyKey(party)
-  const { exiting, handleClose, handleAnimationEnd, handleBackdropClick } = useSlideInClose({
-    identity,
-    requestClose,
-    onClose,
-  })
+  // Kept from one guest to the next, as the other sections' folds are: the panel updates in place.
   const [journeyOpen, setJourneyOpen] = useState(true)
-
-  // The panel updates in place from one guest to the next: keep what is folded, start at the top.
-  const scrollRef = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    if (scrollRef.current !== null) scrollRef.current.scrollTop = 0
-  }, [identity])
 
   const personCmId = party.person_cm_id ?? 0
   const journey = useCamperJourneyWithCurrentYear(personCmId, year)
@@ -183,34 +143,14 @@ export function GuestDetailsPanel({
   const weekends = journey.isLoading ? 0 : journey.counts.adultWeekends
   const isReturning = party.is_returning === true
 
-  /*
-   * The Family Camp panel's own rule for what is worth saying (see the note there): `unverified` stays
-   * hidden (owner, 2026-08-27), and `unplaced` is already in the strip.
-   */
-  const attention = partyAttention(party, unit)
-  const alerts =
-    attention.level === 'required' || attention.level === 'unmet'
-      ? [
-          {
-            id: 'cabin-fit',
-            severity: 'orange' as const,
-            label: `${ATTENTION_LABEL[attention.level]}: ${attention.reason.toLowerCase()}`,
-            requestRelated: false,
-          },
-        ]
-      : []
-
   return (
-    <SlideOverFrame
-      layout="content"
-      entering={!exiting}
-      bottomClassName="bottom-0"
-      backdropInteractive={backdropInteractive}
+    <SlideOverPanel
+      identity={partyKey(party)}
       testId="guest-details-panel"
-      onClose={handleBackdropClick}
-      onAnimationEnd={handleAnimationEnd}
-    >
-      <div className="flex h-full flex-col">
+      requestClose={requestClose}
+      onClose={onClose}
+      backdropInteractive={backdropInteractive}
+      head={(close) => (
         <PersonPanelHead
           {...(firstName === ''
             ? // `display_name` is the whole name already.
@@ -219,73 +159,60 @@ export function GuestDetailsPanel({
           gender={gender}
           facts={facts}
           genderIdentity={person?.gender_identity ?? ''}
-          onClose={handleClose}
+          onClose={close}
         />
-
-        <div
-          ref={scrollRef}
-          data-testid="guest-panel-scroll"
-          className="flex-1 space-y-4 overflow-y-auto"
-        >
-          <div
-            data-testid="guest-strip"
-            className="bg-forest-900 border-forest-600/20 border-b px-4 py-3"
-          >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-              {homeCity !== '' && <StripItem icon={MapPin}>{homeCity}</StripItem>}
-              {mates === null ? (
-                <StripItem icon={Home} amber>
-                  No cabin yet
-                </StripItem>
-              ) : (
-                <StripItem icon={Home}>{mates.cabin}</StripItem>
-              )}
-              {isReturning ? (
-                <>
-                  <StripItem icon={Repeat}>Returning</StripItem>
-                  <StripItem icon={TreePine} hidden={weekends === 0}>
-                    {journeyCountLabel({ ...EMPTY_JOURNEY_COUNTS, adultWeekends: weekends || 2 })}
-                  </StripItem>
-                </>
-              ) : (
-                <StripItem icon={Star} amber>
-                  First-time
-                </StripItem>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-3 px-4 pb-4">
-            {notesSlot}
-            <CamperAlertSection alerts={alerts} onRequestAlertClick={() => undefined} />
-            {mates !== null && <CabinMatesSection mates={mates} onOpenParty={onOpenParty} />}
-            <PartyRequestSections
-              party={party}
-              year={year}
-              householdCmId={0}
-              sessionType={sessionType}
-            />
-            <CampJourneySection
-              rows={journeyRows}
-              isLoading={journey.isLoading}
-              error={journey.error}
-              note={journeyRows.length > 0 ? journeyRows.length : undefined}
-              open={journeyOpen}
-              onToggle={() => {
-                setJourneyOpen((open) => !open)
-              }}
-            />
-          </div>
-        </div>
-
+      )}
+      strip={
+        <PanelFactStrip testId="guest-strip">
+          {homeCity !== '' && <PanelFact icon={MapPin}>{homeCity}</PanelFact>}
+          {mates === null ? (
+            <PanelFact icon={Home} amber>
+              No cabin yet
+            </PanelFact>
+          ) : (
+            <PanelFact icon={Home}>{mates.cabin}</PanelFact>
+          )}
+          {isReturning ? (
+            <>
+              <PanelFact icon={Repeat}>Returning</PanelFact>
+              <PanelFact icon={TreePine} hidden={weekends === 0}>
+                {journeyCountLabel({ ...EMPTY_JOURNEY_COUNTS, adultWeekends: weekends || 2 })}
+              </PanelFact>
+            </>
+          ) : (
+            <PanelFact icon={Star} amber>
+              First-time
+            </PanelFact>
+          )}
+        </PanelFactStrip>
+      }
+      foot={(close) => (
         <PersonPanelFooter
           recordUrl={`/camper/${String(personCmId)}?year=${String(year)}`}
           personCmId={personCmId}
           year={year}
           retiredAt={person?.retired_at}
-          onClose={handleClose}
+          onClose={close}
         />
-      </div>
-    </SlideOverFrame>
+      )}
+    >
+      {notesSlot}
+      <CamperAlertSection
+        alerts={cabinFitAlerts(party, unit)}
+        onRequestAlertClick={() => undefined}
+      />
+      {mates !== null && <CabinMatesSection mates={mates} onOpenParty={onOpenParty} />}
+      <PartyRequestSections party={party} year={year} householdCmId={0} sessionType={sessionType} />
+      <CampJourneySection
+        rows={journeyRows}
+        isLoading={journey.isLoading}
+        error={journey.error}
+        note={journeyRows.length > 0 ? journeyRows.length : undefined}
+        open={journeyOpen}
+        onToggle={() => {
+          setJourneyOpen((open) => !open)
+        }}
+      />
+    </SlideOverPanel>
   )
 }

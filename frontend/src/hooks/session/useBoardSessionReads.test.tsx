@@ -109,4 +109,26 @@ describe('board session reads', () => {
     expect(calls.sessionGetFullList).toHaveBeenCalledTimes(1)
     expect(calls.sessionGetList).not.toHaveBeenCalled()
   })
+
+  it('fails the campers read when the year list fails, never "no campers" kept as an answer', async () => {
+    calls.sessionGetFullList.mockImplementationOnce(() => {
+      throw Object.assign(new Error('the server failed'), { status: 500 })
+    })
+    const { result } = renderHook(
+      () =>
+        useSessionCampers({
+          selectedSession: '1001',
+          agSessions: [],
+          currentYear: 2025,
+          scenarioId: undefined,
+        }),
+      { wrapper }
+    )
+
+    await waitFor(() => {
+      expect(result.current.isFetched).toBe(true)
+    })
+    expect(result.current.error).toMatchObject({ message: 'the server failed', status: 500 })
+    expect(result.current.data).toBeUndefined()
+  })
 })

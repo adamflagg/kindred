@@ -16,6 +16,7 @@ Tests:
 import sqlite3
 import types
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -200,6 +201,20 @@ def _create_prod_db(db_path: str) -> None:
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def no_waiting_on_the_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Throwaway databases need not survive a power cut. SQLite otherwise waits for the disk on every commit, the
+    script's included, which took this file from seconds to minutes on a slow one."""
+    real = sqlite3.connect
+
+    def connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        conn: sqlite3.Connection = real(*args, **kwargs)
+        conn.execute("PRAGMA synchronous=OFF")
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", connect)
 
 
 @pytest.fixture

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { pickDay, typeDay } from '../../../test/dayBox'
 import type { ApiAidHistoryOperationDetail, ApiAidHistoryPage } from '../../../types/api-types'
 import {
   DETAIL_SHARE,
@@ -214,23 +215,35 @@ describe('HistoryTab', () => {
   it('filters by camp day, From and Through, on leaving the box', () => {
     renderAt()
     openDates()
-    // jsdom has no picker, so the change is fired directly; the day lands when the box is left.
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2027-03-01' } })
+    typeDay(screen.getByLabelText('From'), '2027-03-01')
     fireEvent.blur(screen.getByLabelText('From'))
     expect(where().get('since')).toBe('2027-03-01')
     expect(lastQuery()).toMatchObject({ since: '2027-03-01' })
-    fireEvent.change(screen.getByLabelText('Through'), { target: { value: '2027-03-31' } })
+    typeDay(screen.getByLabelText('Through'), '2027-03-31')
     fireEvent.blur(screen.getByLabelText('Through'))
     expect(where().get('until')).toBe('2027-03-31')
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } })
+    typeDay(screen.getByLabelText('From'), '')
     fireEvent.blur(screen.getByLabelText('From'))
+    expect(where().has('since')).toBe(false)
+  })
+
+  it('writes a day picked from the calendar at once, From and Through', () => {
+    renderAt()
+    openDates()
+    pickDay(screen.getByLabelText('From'), '2027-03-01')
+    expect(where().get('since')).toBe('2027-03-01')
+    pickDay(screen.getByLabelText('Through'), '2027-03-31')
+    expect(where().get('until')).toBe('2027-03-31')
+    expect(lastQuery()).toMatchObject({ since: '2027-03-01', until: '2027-03-31' })
+    // The calendar's own Clear is no date.
+    pickDay(screen.getByLabelText('From'), '')
     expect(where().has('since')).toBe(false)
   })
 
   it('writes a typed day on Enter too', () => {
     renderAt()
     openDates()
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2027-03-01' } })
+    typeDay(screen.getByLabelText('From'), '2027-03-01')
     fireEvent.keyDown(screen.getByLabelText('From'), { key: 'Enter' })
     expect(where().get('since')).toBe('2027-03-01')
   })
@@ -240,7 +253,7 @@ describe('HistoryTab', () => {
     openDates()
     // A browser fires change on each digit once the box holds a whole day: 04/20 -> 04/01 -> 04/15.
     for (const day of ['2027-04-20', '2027-04-01', '2027-04-15']) {
-      fireEvent.change(screen.getByLabelText('From'), { target: { value: day } })
+      typeDay(screen.getByLabelText('From'), day)
       expect(where().has('since')).toBe(false)
     }
     expect(pageQueries.every((q) => !('since' in q))).toBe(true)
@@ -253,14 +266,14 @@ describe('HistoryTab', () => {
     openDates()
     // Typing the year into a date box passes through 0002-, 0020-, 0202-: each a real day.
     for (const partial of ['0002-03-01', '0020-03-01', '0202-03-01']) {
-      fireEvent.change(screen.getByLabelText('From'), { target: { value: partial } })
+      typeDay(screen.getByLabelText('From'), partial)
     }
     fireEvent.blur(screen.getByLabelText('From'))
     expect(where().has('since')).toBe(false)
     expect(pageQueries.every((q) => !('since' in q))).toBe(true)
     // A day the box can't keep goes back to the URL's.
     expect(screen.getByLabelText('From')).toHaveValue('')
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2027-03-01' } })
+    typeDay(screen.getByLabelText('From'), '2027-03-01')
     fireEvent.blur(screen.getByLabelText('From'))
     expect(where().get('since')).toBe('2027-03-01')
   })

@@ -13,7 +13,7 @@ These tests assert that when a low-level dependency raises an unexpected excepti
 
 Routers tested:
   - api/routers/social_graph.py  (get_session_social_graph, get_bunk_social_graph)
-  - api/routers/solver.py         (pre_validate_session, start_multi_session_solver,
+  - api/routers/solver.py         (pre_validate_session,
                                    pre_validate_solver ClientResponseError branch)
 
 Additional coverage:
@@ -200,52 +200,6 @@ class TestPreValidateSessionNoLeakOnError:
 
     def test_detail_is_generic_not_str_e(self, client: TestClient) -> None:
         resp = client.post("/api/solver/pre-validate", json={"session_cm_id": 1001, "year": 2025})
-        body = resp.json()
-        assert body == INTERNAL_ERROR_BODY, (
-            f"Router leaked raw exception detail. Got: {body!r}. Remove the 'raise HTTPException(500, str(e))' block."
-        )
-        assert LEAKED_DETAIL_PATTERN not in body.get("detail", "")
-
-
-# ---------------------------------------------------------------------------
-# solver.py — start_multi_session_solver
-# ---------------------------------------------------------------------------
-
-
-class TestMultiSessionSolverNoLeakOnError:
-    """start_multi_session_solver must not leak str(e) when an unexpected error occurs."""
-
-    @pytest.fixture
-    def client(self) -> Generator[TestClient]:
-        from api.routers.solver import router
-
-        boom = RuntimeError(LEAKED_DETAIL_PATTERN)
-
-        mock_pb = MagicMock()
-        # Raise on the first PB call so we hit the outer except before any HTTPException
-        mock_pb.collection.side_effect = boom
-
-        app = _make_app_with_global_handler(router)
-
-        with patch("api.routers.solver.pb", mock_pb):
-            yield TestClient(app, raise_server_exceptions=False)
-
-    def test_status_is_500(self, client: TestClient) -> None:
-        resp = client.post(
-            "/api/solver/run-multi-session",
-            # `scenario` is required (kindred#2467) — without it the endpoint
-            # refuses with a 422 and never reaches the PB call this test raises on.
-            json={"parent_session_cm_id": 2001, "year": 2025, "scenario": "scn_leak_probe"},
-        )
-        assert resp.status_code == 500
-
-    def test_detail_is_generic_not_str_e(self, client: TestClient) -> None:
-        resp = client.post(
-            "/api/solver/run-multi-session",
-            # `scenario` is required (kindred#2467) — without it the endpoint
-            # refuses with a 422 and never reaches the PB call this test raises on.
-            json={"parent_session_cm_id": 2001, "year": 2025, "scenario": "scn_leak_probe"},
-        )
         body = resp.json()
         assert body == INTERNAL_ERROR_BODY, (
             f"Router leaked raw exception detail. Got: {body!r}. Remove the 'raise HTTPException(500, str(e))' block."

@@ -2,8 +2,9 @@
  * The detail panel is what makes §3.8's omissions a DEFERRAL rather than a
  * loss — request text and the medical narrative are one click away, not gone.
  *
- * It mirrors `CamperDetailsPanel`'s interaction contract and reuses none of
- * its 1442 camper-coupled lines.
+ * It wears the frame summer campers and adult weekend guests have
+ * (kindred#2756, owner's ruling of 2026-12-23): head, facts strip, folding
+ * sections, the shared journey section, and a foot.
  *
  * Fictional data throughout.
  */
@@ -74,7 +75,7 @@ const personJourney = {
     error: null as Error | null,
   },
 }
-// PersonJourneyCard's one read since kindred#2812: the camper record's own
+// AdultJourneySection's one read since kindred#2812: the camper record's own
 // current-year build over the shared feed. A plain source of rows here.
 vi.mock('../../hooks/camper/useCamperJourneyWithCurrentYear', () => ({
   useCamperJourneyWithCurrentYear: (personCmId: number | null, year: number) => {
@@ -205,6 +206,79 @@ beforeEach(() => {
   personHistories.clear()
 })
 
+const panel = () => screen.getByTestId('family-details-panel')
+const strip = () => screen.getByTestId('family-strip')
+/** The folding sections' headers, top to bottom, each with its count badge. */
+const folds = () => [...panel().querySelectorAll('section > button')].map((b) => b.textContent)
+/** The line of facts under the name. */
+const headFacts = () =>
+  panel().querySelector('h2')?.parentElement?.parentElement?.nextElementSibling?.textContent
+
+describe('FamilyDetailsPanel — the shared frame (kindred#2756)', () => {
+  it('puts who is coming in the head, and the cabin, arrival and returning in the strip', () => {
+    render(<FamilyDetailsPanel party={party()} unit={unit()} year={2026} onClose={vi.fn()} />, {
+      wrapper,
+    })
+    expect(headFacts()).toBe('2 adults•1 child')
+    expect([...strip().querySelectorAll('div > div > span')].map((el) => el.textContent)).toEqual([
+      'Cedar 1 · Cedar Grove',
+      'Friday 6pm',
+      'Returning',
+    ])
+  })
+
+  it('counts one adult and several children in words that fit', () => {
+    const base = party()
+    render(
+      <FamilyDetailsPanel
+        party={party({
+          adults: (base.adults ?? []).slice(0, 1),
+          children: [...(base.children ?? []), { person_cm_id: 9002, display_name: 'Ava Johnson' }],
+        })}
+        year={2026}
+        onClose={vi.fn()}
+      />,
+      { wrapper }
+    )
+    expect(headFacts()).toBe('1 adult•2 children')
+  })
+
+  it('folds its sections in the order they are read, the family open to start with', () => {
+    render(
+      <FamilyDetailsPanel
+        party={party({ flags: { needs_power: true } })}
+        year={2026}
+        onClose={vi.fn()}
+      />,
+      { wrapper }
+    )
+    expect(folds()).toEqual(['Family3', 'Share request', 'Housing needs', 'Family Camp history'])
+    fireEvent.click(screen.getByRole('button', { name: /^Family\s*3$/ }))
+    expect(screen.queryByTestId('family-panel-adults')).toBeNull()
+  })
+
+  it('marks what staff should notice in the strip: no cabin, a first-timer', () => {
+    render(
+      <FamilyDetailsPanel
+        party={party({ unit_code: '', unit_name: '', is_returning: false })}
+        year={2026}
+        onClose={vi.fn()}
+      />,
+      { wrapper }
+    )
+    for (const words of ['No cabin yet', 'First-time']) {
+      expect(within(strip()).getByText(words).parentElement).toHaveClass('text-amber-300')
+    }
+  })
+
+  it('ends with Close for a family, which has no record page of its own', async () => {
+    render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
+    expect(screen.queryByRole('link', { name: /Full Details|CampMinder/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(panel()).toHaveClass('animate-slide-out-right')
+  })
+})
+
 describe('FamilyDetailsPanel — the content the card omits', () => {
   it('shows the verbatim request text, one click from the board', () => {
     render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
@@ -313,11 +387,6 @@ describe('FamilyDetailsPanel — household identity', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('carries the same identity into the panel’s aria-label', () => {
-    render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
-    expect(screen.getByRole('dialog', { name: 'The Johnson Family details' })).toBeInTheDocument()
-  })
-
   // kindred#3007: the headline is the server's `family_name` -- the
   // household's children at this weekend -- printed, never rebuilt from
   // `party.children`. The joining and hyphen rules are pinned once, in
@@ -370,7 +439,7 @@ describe('FamilyDetailsPanel — household identity', () => {
   // The owner's ruling in full: the headline stops naming the adults, and the
   // adults are STILL THERE, in the members list with the kids. This is the
   // half that would go quiet if the headline change were made alone.
-  it('still lists the adults in the Party section once the headline stops naming them', () => {
+  it('still lists the adults in the Family section once the headline stops naming them', () => {
     render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
     const adults = screen.getByTestId('family-panel-adults')
     expect(adults).toHaveTextContent('Emma Johnson')
@@ -549,8 +618,7 @@ describe('FamilyDetailsPanel — current placement', () => {
     render(<FamilyDetailsPanel party={party()} unit={unit()} year={2026} onClose={vi.fn()} />, {
       wrapper,
     })
-    expect(screen.getByText('Cedar 1')).toBeInTheDocument()
-    expect(screen.getByText('Cedar Grove')).toBeInTheDocument()
+    expect(within(strip()).getByText('Cedar 1 · Cedar Grove')).toBeInTheDocument()
   })
 
   it('says a merged slot is a merge', () => {
@@ -562,7 +630,7 @@ describe('FamilyDetailsPanel — current placement', () => {
       />,
       { wrapper }
     )
-    expect(screen.getByText('Cedar 3 + Cedar 4')).toBeInTheDocument()
+    expect(strip()).toHaveTextContent('Cedar 3 + Cedar 4')
     const merged = screen.getByRole('button', { name: 'Merged' })
     expect(merged).not.toHaveAttribute('title')
     fireEvent.focus(merged)
@@ -621,7 +689,7 @@ describe('FamilyDetailsPanel — current placement', () => {
       />,
       { wrapper }
     )
-    expect(screen.getByText("Cabin doesn't fit the request")).toBeInTheDocument()
+    expect(screen.getByText("Cabin doesn't fit the request: no power")).toBeInTheDocument()
   })
 
   it('prints nothing for the unverified band, which still EXISTS', () => {
@@ -643,7 +711,7 @@ describe('FamilyDetailsPanel — current placement', () => {
       wrapper,
     })
 
-    expect(screen.queryByText('Fit not verified')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Fit not verified/)).not.toBeInTheDocument()
   })
 
   it('still prints the required band, which is not hidden', () => {
@@ -656,8 +724,7 @@ describe('FamilyDetailsPanel — current placement', () => {
       wrapper,
     })
 
-    expect(screen.getByText('Needs Accommodation')).toBeInTheDocument()
-    expect(screen.getByText('Cannot attend without it')).toBeInTheDocument()
+    expect(screen.getByText('Needs Accommodation: cannot attend without it')).toBeInTheDocument()
   })
 })
 
@@ -667,7 +734,7 @@ describe('FamilyDetailsPanel — interaction contract', () => {
       <FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />,
       { wrapper }
     )
-    expect(container.querySelector('[data-panel="family-details"]')).toBeInTheDocument()
+    expect(container.querySelector('[data-panel="camper-details"]')).toBeInTheDocument()
   })
 
   it('lays a click-outside catcher over the page', () => {
@@ -680,8 +747,8 @@ describe('FamilyDetailsPanel — interaction contract', () => {
 
   it('keeps the click-outside catcher pass-through by default, so board cards stay reachable underneath it', () => {
     render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
-    expect(screen.getByTestId('family-panel-backdrop')).toHaveClass('pointer-events-none')
-    expect(screen.getByTestId('family-panel-backdrop')).not.toHaveClass('pointer-events-auto')
+    expect(screen.getByTestId('panel-backdrop')).toHaveClass('pointer-events-none')
+    expect(screen.getByTestId('panel-backdrop')).not.toHaveClass('pointer-events-auto')
   })
 
   it('makes the click-outside catcher interactive when backdropInteractive is set (kindred#2650 follow-up)', () => {
@@ -693,8 +760,8 @@ describe('FamilyDetailsPanel — interaction contract', () => {
       <FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} backdropInteractive />,
       { wrapper }
     )
-    expect(screen.getByTestId('family-panel-backdrop')).toHaveClass('pointer-events-auto')
-    expect(screen.getByTestId('family-panel-backdrop')).not.toHaveClass('pointer-events-none')
+    expect(screen.getByTestId('panel-backdrop')).toHaveClass('pointer-events-auto')
+    expect(screen.getByTestId('panel-backdrop')).not.toHaveClass('pointer-events-none')
   })
 
   it('closes on the close button', async () => {
@@ -788,7 +855,7 @@ describe('FamilyDetailsPanel — the headcount agrees with the printed adult/chi
     render(<FamilyDetailsPanel party={party({ party_size: 0 })} year={2026} onClose={vi.fn()} />, {
       wrapper,
     })
-    expect(screen.getByText('3 people')).toBeInTheDocument()
+    expect(folds()).toContain('Family3')
   })
 
   it('shows the printed headcount even when the reported bed count is lower (the infant-discount case)', () => {
@@ -799,8 +866,7 @@ describe('FamilyDetailsPanel — the headcount agrees with the printed adult/chi
     render(<FamilyDetailsPanel party={party({ party_size: 2 })} year={2026} onClose={vi.fn()} />, {
       wrapper,
     })
-    expect(screen.getByText('3 people')).toBeInTheDocument()
-    expect(screen.queryByText('2 people')).not.toBeInTheDocument()
+    expect(folds()).toContain('Family3')
   })
 
   it('does not count a placeholder adult slot', () => {
@@ -818,7 +884,8 @@ describe('FamilyDetailsPanel — the headcount agrees with the printed adult/chi
       />,
       { wrapper }
     )
-    expect(screen.getByText('2 people')).toBeInTheDocument()
+    expect(folds()).toContain('Family2')
+    expect(headFacts()).toBe('1 adult•1 child')
   })
 
   it('marks a child under two, and does not mark one whose age merely rounds to 2', () => {
@@ -907,11 +974,11 @@ describe('adult weekend guest journey', () => {
   const guest = () =>
     party({ grain: 'person', household_cm_id: 0, person_cm_id: 5001, display_name: 'Emma Johnson' })
 
-  it("shows the guest's camper journey and count line", () => {
+  it("shows the adult's own journey, and its count line in the strip", () => {
     render(<FamilyDetailsPanel party={guest()} year={2026} onClose={vi.fn()} />, { wrapper })
     expect(screen.getByTestId('person-journey')).toBeInTheDocument()
     expect(screen.getByText('River F')).toBeInTheDocument()
-    expect(screen.getByText('5 adult weekends')).toBeInTheDocument()
+    expect(within(strip()).getByText('5 adult weekends')).toBeInTheDocument()
     expect(personJourneyCalls).toContainEqual([5001, 2026])
   })
 
@@ -955,12 +1022,13 @@ describe('adult weekend guest journey', () => {
       const card = screen.getByTestId('person-journey')
       expect(within(card).getByText('Loading...')).toBeInTheDocument()
       expect(within(card).queryByText(/first year at camp/i)).toBeNull()
+      expect(within(strip()).getByText('2 family weekends').parentElement).toHaveClass('invisible')
     } finally {
       personJourney.value = loaded
     }
   })
 
-  // CR #1 (kindred#2753): `error` now threads through PersonJourneyCard the
+  // CR #1 (kindred#2753): `error` now threads through AdultJourneySection the
   // same way `isLoading` already does, so the weekend sidebar gets the same
   // fix as the camper record — a failed feed reads as "couldn't load", not
   // "first year here".
@@ -989,12 +1057,19 @@ describe('adult weekend guest journey', () => {
     expect(personJourneyCalls).toEqual([])
   })
 
-  it("links the guest's name to their camper record for the board's year, in a new tab (kindred#2329)", () => {
+  it("links to the adult's camper record for the board's year, in a new tab (kindred#2329)", () => {
     render(<FamilyDetailsPanel party={guest()} year={2026} onClose={vi.fn()} />, { wrapper })
-    const link = screen.getByRole('link', { name: 'Emma Johnson' })
+    const link = screen.getByRole('link', { name: 'Full Details' })
     expect(link).toHaveAttribute('href', '/camper/5001?year=2026')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('says a lone adult CampMinder no longer returns is not in CampMinder, with no link there', () => {
+    const retired = { ...guest(), guest: { retired_at: '2026-11-03 08:00:00.000Z' } }
+    render(<FamilyDetailsPanel party={retired} year={2026} onClose={vi.fn()} />, { wrapper })
+    expect(screen.getByText('Not in CampMinder')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /CampMinder/ })).toBeNull()
   })
 
   it("does not link a household's name", () => {
@@ -1127,7 +1202,7 @@ describe('Escape when opened ON TOP of an existing overlay (kindred#2650)', () =
 })
 
 /**
- * kindred#2650 follow-up. This panel's OWN `[data-testid="family-panel-backdrop"]`
+ * kindred#2650 follow-up. This panel's OWN `[data-testid="panel-backdrop"]`
  * click handler had the exact same gap Escape used to have (fixed above): it
  * called `handleClose` unconditionally, with no `isTopOverlay` check, so a
  * click that reached it while a modal sat on top of this panel would close
@@ -1165,7 +1240,7 @@ describe('backdrop-click ownership when opened ON TOP of an existing overlay (ki
     render(<FamilyDetailsPanel party={party()} year={2026} onClose={onClose} />, { wrapper })
     const topToken = acquireOverlayToken()
     try {
-      fireEvent.click(screen.getByTestId('family-panel-backdrop'))
+      fireEvent.click(screen.getByTestId('panel-backdrop'))
 
       const panel = screen.getByTestId('family-details-panel')
       expect(panel).not.toHaveClass('animate-slide-out-right')
@@ -1178,7 +1253,7 @@ describe('backdrop-click ownership when opened ON TOP of an existing overlay (ki
   it('closes on its own backdrop click once it is itself the topmost overlay', () => {
     render(<FamilyDetailsPanel party={party()} year={2026} onClose={vi.fn()} />, { wrapper })
 
-    fireEvent.click(screen.getByTestId('family-panel-backdrop'))
+    fireEvent.click(screen.getByTestId('panel-backdrop'))
 
     expect(screen.getByTestId('family-details-panel')).toHaveClass('animate-slide-out-right')
   })
@@ -1284,10 +1359,10 @@ describe('FamilyDetailsPanel — pixel identity without a note slot (board notes
 
 describe('FamilyDetailsPanel — the Note section comes first (board notes)', () => {
   function bodyOf(): Element | null | undefined {
-    return screen.getByText('Placement').closest('section')?.parentElement
+    return screen.getByText('Share request').closest('section')?.parentElement
   }
 
-  it('renders the slot as the body’s first child, before Placement', () => {
+  it('renders the slot as the body’s first child, before everything else', () => {
     render(
       <FamilyDetailsPanel
         party={party()}
@@ -1312,13 +1387,13 @@ describe('FamilyDetailsPanel — the Note section comes first (board notes)', ()
           unit={unit()}
           year={2026}
           onClose={vi.fn()}
-          notesSlot={<SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />}
+          notesSlot={<SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />}
         />
       </NotesScopeFixture>,
       { wrapper }
     )
     expect(document.querySelector('[data-notes-section]')).toBeNull()
-    expect(bodyOf()?.firstElementChild?.textContent).toMatch(/^Placement/)
+    expect(bodyOf()?.firstElementChild?.textContent).toMatch(/^Cabin doesn't fit/)
   })
 
   it('shows the note first once there is one', () => {
@@ -1329,7 +1404,7 @@ describe('FamilyDetailsPanel — the Note section comes first (board notes)', ()
           unit={unit()}
           year={2026}
           onClose={vi.fn()}
-          notesSlot={<SubjectNotesSection subject={HOUSEHOLD} label="Johnson" look="family" />}
+          notesSlot={<SubjectNotesSection subject={HOUSEHOLD} label="Johnson" />}
         />
       </NotesScopeFixture>,
       { wrapper }
@@ -1463,26 +1538,21 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
     expect(screen.queryByText(/single-parent mark/)).toBeNull()
   })
 
-  it('subtitles a lone Adult Reg card by its form, never as an adult weekend guest', () => {
+  // One adult needs no list of who is coming: the head says it all (owner, 2026-12-23).
+  it('puts a lone adult’s age and form in the head, with no list and no explanation', () => {
     show(ownPerson())
-    // The Party row carries the same label; the subtitle is the one outside it.
-    const outsideParty = screen
-      .getAllByText('Adult Reg: Family Camp 2')
-      .filter((el) => el.closest('[data-testid="family-panel-adults"]') === null)
-    expect(outsideParty).toHaveLength(1)
+    expect(headFacts()).toBe('52•Adult Reg: Family Camp 2')
     expect(screen.queryByText('Adult weekend guest')).not.toBeInTheDocument()
-  })
-
-  it('marks a lone own card and explains nothing', () => {
-    show(ownPerson())
-    expect(tags()).toEqual(['Adult Reg: Family Camp 2'])
-    expect(marks()).toHaveLength(1)
+    expect(screen.queryByTestId('family-panel-adults')).toBeNull()
+    expect(folds()).toEqual(['Camp Journey1'])
     expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
     expect(screen.queryByText('Not placed yet')).toBeNull()
   })
 
   it('marks both adults of an adults-only household and explains nothing', () => {
     show(ownHousehold())
+    expect(headFacts()).toBe('2 adults•Adult Reg: Family Camp 2')
+    expect(folds()[0]).toBe('Adults2')
     expect(tags()).toEqual(['Adult Reg: Family Camp 2', 'Adult Reg: Family Camp 2'])
     expect(marks()).toHaveLength(2)
     expect(screen.queryByRole('heading', { name: /^How / })).toBeNull()
@@ -1491,9 +1561,8 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
 
   it('asks no share question of an own card, and still shows its needs', () => {
     show({ ...ownHousehold(), flags: { needs_power: true } })
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).not.toContain('Share request')
-    expect(headings).toContain('Housing needs')
+    expect(folds()).not.toContain('Share request')
+    expect(folds()).toContain('Housing needs')
   })
 
   it('leaves a family with no Adult Reg adult exactly as it was', () => {
@@ -1539,8 +1608,8 @@ describe('history on a shared Adult Reg card', () => {
     open(couple())
     const boxes = screen.getAllByTestId('person-journey')
     expect(boxes).toHaveLength(2)
-    expect(within(boxes[0]!).getByText('Emma Garcia')).toBeInTheDocument()
-    expect(within(boxes[1]!).getByText('Samuel Garcia')).toBeInTheDocument()
+    expect(within(boxes[0]!).getByText("Emma Garcia's journey")).toBeInTheDocument()
+    expect(within(boxes[1]!).getByText("Samuel Garcia's journey")).toBeInTheDocument()
     expect(screen.queryByText('Camp Journey')).not.toBeInTheDocument()
     expect(personJourneyCalls).toContainEqual([7001, 2026])
     expect(personJourneyCalls).toContainEqual([7002, 2026])
@@ -1762,14 +1831,14 @@ describe('FamilyDetailsPanel — the special occasion', () => {
       { wrapper }
     )
 
-  it('shows the whole answer under the Party list, line breaks kept', () => {
+  it('shows the whole answer under the family list, line breaks kept', () => {
     const answer = 'Noah turns 9 on Saturday!\nWe would love to do something small at dinner'
     draw(answer)
     const line = screen.getByTestId('family-panel-occasion')
     expect(line.textContent).toBe(answer)
     expect(line.querySelector('svg')).toHaveClass('lucide-cake', 'h-4', 'w-4')
     expect(line.lastElementChild).toHaveClass('whitespace-pre-wrap', 'break-words')
-    // After the children, inside the Party section.
+    // After the children, inside the Family section.
     expect(line.previousElementSibling).toHaveTextContent('Noah Johnson')
   })
 
@@ -1783,5 +1852,24 @@ describe('FamilyDetailsPanel — the special occasion', () => {
   it('draws nothing when there is no answer', () => {
     draw('')
     expect(screen.queryByTestId('family-panel-occasion')).toBeNull()
+  })
+
+  it('still shows it for a lone adult, who has no list for it to sit under', () => {
+    render(
+      <FamilyDetailsPanel
+        party={party({
+          grain: 'person',
+          household_cm_id: 0,
+          person_cm_id: 7001,
+          adult_reg: true,
+          children: [],
+          share: { special_occasions: 'Turning 70' },
+        })}
+        year={2026}
+        onClose={vi.fn()}
+      />,
+      { wrapper }
+    )
+    expect(screen.getByTestId('family-panel-occasion')).toHaveTextContent('Turning 70')
   })
 })

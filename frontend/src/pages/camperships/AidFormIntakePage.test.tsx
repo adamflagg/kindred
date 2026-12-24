@@ -494,10 +494,10 @@ describe('Requests › Form intake', () => {
 
     it('says who added a request by name and on the day at camp, never an email or a UTC day', async () => {
       const added = intakeRow({
-        key: '1000009:1000091',
-        household_cm_id: 1000009,
+        key: '1000041:1000411',
+        household_cm_id: 1000041,
         household_label: 'Pat & Sam Rivera',
-        person_cm_id: 1000091,
+        person_cm_id: 1000411,
         camper_name: 'Noah Rivera',
         enrolled_session_cm_ids: [S1],
         became: [

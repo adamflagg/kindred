@@ -1,6 +1,6 @@
 /**
- * How a weekend side panel closes, apart from how it looks: `SlideInPanel`'s own behaviour, shared with the
- * adult guest panel, which wears `SlideOverFrame` (kindred#2754).
+ * How a weekend side panel closes, apart from how it looks: `SlideInPanel`'s own behaviour, shared with
+ * `SlideOverPanel` (kindred#2754).
  *
  * It owns the animated close (`requestClose` from the parent, or the panel's own button, Escape and
  * backdrop), the reset when the panel switches subject mid-close, and the `modalStack` token that decides

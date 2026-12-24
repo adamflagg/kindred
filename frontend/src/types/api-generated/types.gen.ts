@@ -3200,26 +3200,6 @@ export type ClearAnalysisResponse = {
 }
 
 /**
- * ClearAssignmentsRequest
- *
- * Request model for clearing assignments.
- */
-export type ClearAssignmentsRequest = {
-  /**
-   * Session Cm Id
-   */
-  session_cm_id: number
-  /**
-   * Year
-   */
-  year: number
-  /**
-   * Scenario
-   */
-  scenario?: string | null
-}
-
-/**
  * ClearScenarioRequest
  *
  * Request to clear all assignments in a scenario
@@ -11763,46 +11743,6 @@ export type MoneyLedgerOut = {
 }
 
 /**
- * MultiSessionSolverRequest
- *
- * Request to run the solver for multiple sessions.
- */
-export type MultiSessionSolverRequest = {
-  /**
-   * Parent Session Cm Id
-   */
-  parent_session_cm_id: number
-  /**
-   * Year
-   */
-  year: number
-  /**
-   * Apply Results
-   */
-  apply_results?: boolean
-  /**
-   * Time Limit Per Session
-   *
-   * Override config time limit
-   */
-  time_limit_per_session?: number | null
-  /**
-   * Scenario
-   */
-  scenario?: string | null
-  /**
-   * Solve By Sex
-   */
-  solve_by_sex?: boolean
-  /**
-   * Respect Locks
-   *
-   * Whether to respect locked bunk assignments
-   */
-  respect_locks?: boolean
-}
-
-/**
  * NeedsCamperOut
  */
 export type NeedsCamperOut = {
@@ -13153,6 +13093,375 @@ export type PartyChild = {
    * Session Cm Ids
    */
   session_cm_ids?: Array<number>
+}
+
+/**
+ * PastAcrossOut
+ *
+ * A season whose aid was posted with no program while the family was in several: shown once, for all of them.
+ */
+export type PastAcrossOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * So Far
+   */
+  so_far: boolean
+  /**
+   * Programs
+   *
+   * Empty: the family was in none, so no program can be told
+   */
+  programs: Array<'summer' | 'bmitzvah' | 'family_camp' | 'adult_weekend' | 'family_school'>
+  /**
+   * Aid Without Program
+   */
+  aid_without_program: number
+  totals: PastFiguresOut
+}
+
+/**
+ * PastCamperOut
+ */
+export type PastCamperOut = {
+  /**
+   * Price
+   *
+   * The sessions' price; None when any of them has none (see price_missing), or when there is no session to price: an aid request that names none
+   */
+  price: number | null
+  /**
+   * Asked
+   *
+   * The aid form's own figure; None when no form asked. Never a later ask
+   */
+  asked: number | null
+  /**
+   * Rounds
+   *
+   * Round 1, 2 and 3 as posted (None: not posted). The whole list is None before 2026: not recorded
+   */
+  rounds: Array<number | null> | null
+  /**
+   * Camp
+   *
+   * The camp's aid. None: nothing posted yet (this season), or a camper's part was not recorded
+   */
+  camp: number | null
+  /**
+   * Outside
+   *
+   * Outside grants. None: a camper's part was not recorded
+   */
+  outside: number | null
+  /**
+   * Family Share
+   *
+   * The price less camp aid and grants, never below 0. It is not what the family has paid
+   */
+  family_share: number | null
+  /**
+   * Over Price
+   *
+   * Aid beyond the price, when camp aid and grants pass it
+   */
+  over_price?: number
+  shares: PastSharesOut | null
+  /**
+   * Person Cm Id
+   *
+   * 0 is the household itself: a Family Camp line
+   */
+  person_cm_id: number
+  /**
+   * First Name
+   */
+  first_name: string
+  /**
+   * Last Name
+   */
+  last_name: string
+  /**
+   * Sessions
+   */
+  sessions: Array<PastSessionOut>
+  /**
+   * Split Recorded
+   *
+   * False: the season's aid is known only for the family, not for each camper (camp and outside None)
+   */
+  split_recorded: boolean
+}
+
+/**
+ * PastCampersChangedOut
+ *
+ * Who is different from the last season the family was in this program.
+ */
+export type PastCampersChangedOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Added
+   */
+  added: Array<string>
+  /**
+   * Gone
+   */
+  gone: Array<string>
+}
+
+/**
+ * PastFiguresOut
+ *
+ * One line's money: a season's, or one camper's in it.
+ */
+export type PastFiguresOut = {
+  /**
+   * Price
+   *
+   * The sessions' price; None when any of them has none (see price_missing), or when there is no session to price: an aid request that names none
+   */
+  price: number | null
+  /**
+   * Asked
+   *
+   * The aid form's own figure; None when no form asked. Never a later ask
+   */
+  asked: number | null
+  /**
+   * Rounds
+   *
+   * Round 1, 2 and 3 as posted (None: not posted). The whole list is None before 2026: not recorded
+   */
+  rounds: Array<number | null> | null
+  /**
+   * Camp
+   *
+   * The camp's aid. None: nothing posted yet (this season), or a camper's part was not recorded
+   */
+  camp: number | null
+  /**
+   * Outside
+   *
+   * Outside grants. None: a camper's part was not recorded
+   */
+  outside: number | null
+  /**
+   * Family Share
+   *
+   * The price less camp aid and grants, never below 0. It is not what the family has paid
+   */
+  family_share: number | null
+  /**
+   * Over Price
+   *
+   * Aid beyond the price, when camp aid and grants pass it
+   */
+  over_price?: number
+  shares: PastSharesOut | null
+}
+
+/**
+ * PastProgramOut
+ */
+export type PastProgramOut = {
+  /**
+   * Program
+   */
+  program: 'summer' | 'bmitzvah' | 'family_camp' | 'adult_weekend' | 'family_school'
+  /**
+   * Seasons
+   *
+   * Newest first, with no year left out
+   */
+  seasons: Array<PastSeasonOut>
+}
+
+/**
+ * PastSeasonOut
+ */
+export type PastSeasonOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * So Far
+   *
+   * The season is still open: its figures can move
+   */
+  so_far: boolean
+  /**
+   * Kind
+   *
+   * away: nobody in the family was in this program that season. A season with nobody there that still holds aid is `here`, with no campers
+   */
+  kind: 'here' | 'away'
+  /**
+   * Asked Not Here
+   *
+   * What aid forms asked for anyone who was not there. It is in no `asked`
+   */
+  asked_not_here?: number | null
+  /**
+   * None for a season away
+   */
+  totals: PastFiguresOut | null
+  /**
+   * Aid Under Across
+   *
+   * Its aid is on the `across` line of the same season, so totals carry none
+   */
+  aid_under_across?: boolean
+  /**
+   * Campers
+   */
+  campers: Array<PastCamperOut>
+  campers_before?: PastCampersChangedOut | null
+  /**
+   * Aid Without Program
+   *
+   * The part CampMinder holds with no program, counted here as the family's only one
+   */
+  aid_without_program?: number
+  /**
+   * Camp Not Split
+   *
+   * Camp aid in the total that is on no camper's line
+   */
+  camp_not_split?: number
+  /**
+   * Outside Not Split
+   *
+   * Outside grants in the total that are on no camper's line
+   */
+  outside_not_split?: number
+}
+
+/**
+ * PastSeasonsResponse
+ */
+export type PastSeasonsResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Household Cm Id
+   */
+  household_cm_id: number
+  /**
+   * First Season
+   *
+   * The earliest season this reads. It is no claim about the family's first
+   */
+  first_season: number
+  /**
+   * Programs
+   *
+   * Only programs with an ask or aid in one of the seasons
+   */
+  programs: Array<PastProgramOut>
+  /**
+   * Across
+   */
+  across: Array<PastAcrossOut>
+  /**
+   * Undecided
+   */
+  undecided: Array<PastUndecidedOut>
+}
+
+/**
+ * PastSessionOut
+ */
+export type PastSessionOut = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Nights
+   *
+   * None for a program that meets all year
+   */
+  nights: number | null
+  /**
+   * Price
+   */
+  price: number | null
+  /**
+   * Price Missing
+   *
+   * Why there is no price: CampMinder's billing has no fee for it that season
+   */
+  price_missing?: 'no_fee_billed' | null
+  /**
+   * People
+   *
+   * Family Camp: how many people the price is for
+   */
+  people?: number | null
+  /**
+   * Nights Before
+   *
+   * Its length the last season the family was there, when it was the same session and its length has changed since
+   */
+  nights_before?: number | null
+  /**
+   * Nights Before Year
+   */
+  nights_before_year?: number | null
+}
+
+/**
+ * PastSharesOut
+ *
+ * Who paid the session price, in whole percents that always add to 100. Aid above the price fills the price in
+ * order (the camp's first, then grants), and the family's part is 0.
+ */
+export type PastSharesOut = {
+  /**
+   * Camp
+   */
+  camp: number
+  /**
+   * Outside
+   */
+  outside: number
+  /**
+   * Family
+   */
+  family: number
+}
+
+/**
+ * PastUndecidedOut
+ *
+ * Money posted under a description nobody has said who pays, so it is in no figure.
+ */
+export type PastUndecidedOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Amount
+   */
+  amount: number
 }
 
 /**
@@ -14837,110 +15146,6 @@ export type ProcessRequestsResponse = {
    * Phase1 Failed
    */
   phase1_failed?: number
-}
-
-/**
- * ProductionRequestItem
- *
- * A single production bunk_request for display in the right column.
- */
-export type ProductionRequestItem = {
-  /**
-   * Id
-   *
-   * PocketBase record ID
-   */
-  id: string
-  /**
-   * Requestee Id
-   *
-   * CampMinder ID of the target person
-   */
-  requestee_id?: number | null
-  /**
-   * Requested Person Name
-   *
-   * Name of the target person
-   */
-  requested_person_name?: string | null
-  /**
-   * Request Type
-   *
-   * Request type (bunk_with, not_bunk_with, age_preference)
-   */
-  request_type: string
-  /**
-   * Confidence Score
-   *
-   * AI confidence score (0-1)
-   */
-  confidence_score?: number | null
-  /**
-   * Confidence Level
-   *
-   * Confidence level description
-   */
-  confidence_level?: string | null
-  /**
-   * Keywords Found
-   *
-   * Keywords detected by AI
-   */
-  keywords_found?: Array<string>
-  /**
-   * Parse Notes
-   *
-   * Parsing notes
-   */
-  parse_notes?: string | null
-  /**
-   * Ai P1 Reasoning
-   *
-   * Phase 1 AI reasoning
-   */
-  ai_p1_reasoning?: {
-    [key: string]: unknown
-  } | null
-  /**
-   * Status
-   *
-   * Request status
-   */
-  status?: string | null
-  /**
-   * Is Active
-   *
-   * Whether request is active
-   */
-  is_active?: boolean | null
-  /**
-   * Original Text
-   *
-   * Original request text
-   */
-  original_text?: string | null
-}
-
-/**
- * ProductionRequestsResponse
- *
- * Response for production requests endpoint, grouped by source_field.
- */
-export type ProductionRequestsResponse = {
-  /**
-   * Groups
-   *
-   * Production requests grouped by source_field (bunk_request_form, staff_not_bunk_with, etc.)
-   */
-  groups: {
-    [key: string]: Array<ProductionRequestItem>
-  }
-  /**
-   * Total
-   *
-   * Total number of production requests
-   */
-  total: number
 }
 
 /**
@@ -24533,35 +24738,6 @@ export type PreValidateSolverApiSolverPreValidatePostResponses = {
 export type PreValidateSolverApiSolverPreValidatePostResponse =
   PreValidateSolverApiSolverPreValidatePostResponses[keyof PreValidateSolverApiSolverPreValidatePostResponses]
 
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostData = {
-  body?: never
-  path: {
-    /**
-     * Run Id
-     */
-    run_id: string
-  }
-  query?: never
-  url: '/api/solver/run/{run_id}/analyze'
-}
-
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostError =
-  AnalyzeSolverRunApiSolverRunRunIdAnalyzePostErrors[keyof AnalyzeSolverRunApiSolverRunRunIdAnalyzePostErrors]
-
-export type AnalyzeSolverRunApiSolverRunRunIdAnalyzePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: unknown
-}
-
 export type ApplySolverResultsApiSolverApplyRunIdPostData = {
   body?: never
   path: {
@@ -24593,73 +24769,6 @@ export type ApplySolverResultsApiSolverApplyRunIdPostResponses = {
 
 export type ApplySolverResultsApiSolverApplyRunIdPostResponse =
   ApplySolverResultsApiSolverApplyRunIdPostResponses[keyof ApplySolverResultsApiSolverApplyRunIdPostResponses]
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostData = {
-  body: MultiSessionSolverRequest
-  path?: never
-  query?: never
-  url: '/api/solver/run-multi-session'
-}
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostError =
-  RunMultiSessionSolverApiSolverRunMultiSessionPostErrors[keyof RunMultiSessionSolverApiSolverRunMultiSessionPostErrors]
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostResponses = {
-  /**
-   * Response Run Multi Session Solver Api Solver Run Multi Session Post
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: unknown
-  }
-}
-
-export type RunMultiSessionSolverApiSolverRunMultiSessionPostResponse =
-  RunMultiSessionSolverApiSolverRunMultiSessionPostResponses[keyof RunMultiSessionSolverApiSolverRunMultiSessionPostResponses]
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostData = {
-  body: ClearAssignmentsRequest
-  path: {
-    /**
-     * Session Cm Id
-     */
-    session_cm_id: number
-  }
-  query?: never
-  url: '/api/sessions/{session_cm_id}/clear-assignments'
-}
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostError =
-  ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostErrors[keyof ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostErrors]
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponses = {
-  /**
-   * Response Clear Session Assignments Api Sessions  Session Cm Id  Clear Assignments Post
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: unknown
-  }
-}
-
-export type ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponse =
-  ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponses[keyof ClearSessionAssignmentsApiSessionsSessionCmIdClearAssignmentsPostResponses]
 
 export type GetSolverLogsApiSolverLogsSessionIdGetData = {
   body?: never
@@ -24989,71 +25098,6 @@ export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResp
 
 export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponse =
   MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses[keyof MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses]
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostData = {
-  body?: never
-  path: {
-    /**
-     * Scenario Id
-     */
-    scenario_id: string
-  }
-  query?: never
-  url: '/api/scenarios/{scenario_id}/analyze'
-}
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostError =
-  AnalyzeScenarioApiScenariosScenarioIdAnalyzePostErrors[keyof AnalyzeScenarioApiScenariosScenarioIdAnalyzePostErrors]
-
-export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostResponses = {
-  /**
-   * Successful Response
-   */
-  200: unknown
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostData = {
-  body?: never
-  path: {
-    /**
-     * Scenario Id
-     */
-    scenario_id: string
-  }
-  query?: never
-  url: '/api/scenarios/{scenario_id}/solve'
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostError =
-  SolveScenarioApiScenariosScenarioIdSolvePostErrors[keyof SolveScenarioApiScenariosScenarioIdSolvePostErrors]
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostResponses = {
-  /**
-   * Response Solve Scenario Api Scenarios  Scenario Id  Solve Post
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: string
-  }
-}
-
-export type SolveScenarioApiScenariosScenarioIdSolvePostResponse =
-  SolveScenarioApiScenariosScenarioIdSolvePostResponses[keyof SolveScenarioApiScenariosScenarioIdSolvePostResponses]
 
 export type ClearScenarioApiScenariosScenarioIdClearPostData = {
   body: ClearScenarioRequest
@@ -25928,51 +25972,6 @@ export type UpdatePromptApiDebugPromptsNamePutResponses = {
 
 export type UpdatePromptApiDebugPromptsNamePutResponse =
   UpdatePromptApiDebugPromptsNamePutResponses[keyof UpdatePromptApiDebugPromptsNamePutResponses]
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetData = {
-  body?: never
-  path: {
-    /**
-     * Camper Cm Id
-     */
-    camper_cm_id: number
-  }
-  query: {
-    /**
-     * Year
-     *
-     * Year to filter by (required)
-     */
-    year: number
-    /**
-     * Session Cm Id
-     *
-     * Filter by session CM ID
-     */
-    session_cm_id?: number | null
-  }
-  url: '/api/debug/production-requests/{camper_cm_id}'
-}
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetError =
-  GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetErrors[keyof GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetErrors]
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponses = {
-  /**
-   * Successful Response
-   */
-  200: ProductionRequestsResponse
-}
-
-export type GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponse =
-  GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponses[keyof GetProductionRequestsApiDebugProductionRequestsCamperCmIdGetResponses]
 
 export type ListPipelineRunsApiDebugPipelineRunsGetData = {
   body?: never
@@ -27214,27 +27213,6 @@ export type InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponses = {
 
 export type InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponse =
   InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponses[keyof InvalidateMetricsCacheApiMetricsCacheInvalidatePostResponses]
-
-export type GetCacheStatsApiMetricsCacheStatsGetData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/metrics/cache/stats'
-}
-
-export type GetCacheStatsApiMetricsCacheStatsGetResponses = {
-  /**
-   * Response Get Cache Stats Api Metrics Cache Stats Get
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: number | number
-  }
-}
-
-export type GetCacheStatsApiMetricsCacheStatsGetResponse =
-  GetCacheStatsApiMetricsCacheStatsGetResponses[keyof GetCacheStatsApiMetricsCacheStatsGetResponses]
 
 export type GetSessionAvailabilityApiMetricsSessionAvailabilityGetData = {
   body?: never
@@ -31838,6 +31816,45 @@ export type GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResp
 export type GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResponse =
   GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResponses[keyof GetHouseholdPageApiFinancialAidHouseholdPageYearHouseholdCmIdGetResponses]
 
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetData =
+  {
+    body?: never
+    path: {
+      /**
+       * Year
+       */
+      year: number
+      /**
+       * Household Cm Id
+       */
+      household_cm_id: number
+    }
+    query?: never
+    url: '/api/financial-aid/household-page/{year}/{household_cm_id}/past-seasons'
+  }
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError
+  }
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetError =
+  GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetErrors[keyof GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetErrors]
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: PastSeasonsResponse
+  }
+
+export type GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponse =
+  GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponses[keyof GetHouseholdPastSeasonsApiFinancialAidHouseholdPageYearHouseholdCmIdPastSeasonsGetResponses]
+
 export type PreviewRequestEditApiFinancialAidRequestsRequestIdPreviewPostData = {
   body: PreviewIn
   path: {
@@ -33799,27 +33816,6 @@ export type GetAuthConfigApiConfigGetResponses = {
 
 export type GetAuthConfigApiConfigGetResponse =
   GetAuthConfigApiConfigGetResponses[keyof GetAuthConfigApiConfigGetResponses]
-
-export type GetCurrentUserInfoApiUserMeGetData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/user/me'
-}
-
-export type GetCurrentUserInfoApiUserMeGetResponses = {
-  /**
-   * Response Get Current User Info Api User Me Get
-   *
-   * Successful Response
-   */
-  200: {
-    [key: string]: unknown
-  }
-}
-
-export type GetCurrentUserInfoApiUserMeGetResponse =
-  GetCurrentUserInfoApiUserMeGetResponses[keyof GetCurrentUserInfoApiUserMeGetResponses]
 
 export type GetApiVersionApiVersionGetData = {
   body?: never
