@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from api.services.financial_aid_addition_view import addition_view, additions_by_request_key
+from api.services.financial_aid_addition_view import addition_view, additions_by_request_key, additions_on
 from api.services.financial_aid_intake_types import AdditionRecord, addition_option_key
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, log_seeded, seed_request
 from tests.unit.api.services.financial_aid_fakes import YEAR
@@ -99,3 +99,36 @@ async def test_a_past_date_shows_a_request_unreviewed_until_the_day_it_was_revie
     assert after.came_from is not None
     assert (before.came_from.reviewed, before.came_from.reviewed_by, before.came_from.reviewed_at) == (False, "", "")
     assert (after.came_from.reviewed, after.came_from.reviewed_by) == (True, "assistant@example.com")
+
+
+@pytest.mark.asyncio
+async def test_a_past_date_names_the_addition_that_stood_then_not_a_later_one() -> None:
+    """Added in January, removed in February, added again in March: each day shows the addition of that day."""
+    store = FakeDecisionsStore()
+    first = _added(store, STAFF)
+    store.additions[:] = [
+        replace(first, retired_at="2027-02-10 18:00:00.000Z", retired_by="registrar@example.com"),
+        replace(first, id="addemma00000002", actor="assistant@example.com", created="2027-03-08 18:00:00.000Z"),
+    ]
+    log_seeded(store, datetime(2027, 2, 1, 18, 0, tzinfo=UTC))
+    service = _service(store)
+    for day, actor in (
+        (date(2027, 2, 5), "registrar"),
+        (date(2027, 3, 1), "registrar"),
+        (date(2027, 3, 9), "assistant"),
+    ):
+        (row,) = (await service.grid(YEAR, as_of=day)).rows
+        assert row.came_from is not None
+        assert row.came_from.added_by == f"{actor}@example.com", day
+
+
+def test_a_past_date_reads_an_addition_removed_since_as_still_live() -> None:
+    """Two additions share a key, the older one live on the day: it stands, not the one already removed."""
+    store = FakeDecisionsStore()
+    kept = _added(store, STAFF)
+    removed_later = replace(kept, retired_at="2027-03-10 18:00:00.000Z", retired_by="registrar@example.com")
+    removed_before = replace(
+        kept, id="addemma00000002", created="2027-01-23 18:00:00.000Z", retired_at="2027-01-24 18:00:00.000Z"
+    )
+    (standing,) = additions_by_request_key(additions_on([removed_later, removed_before], date(2027, 3, 1))).values()
+    assert (standing.id, standing.live, standing.retired_by) == (kept.id, True, "")

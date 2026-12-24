@@ -1,5 +1,6 @@
 """What a request's addition says about it (PR 3): who added it, why, whether a rule-made one is reviewed, and which
-of its rounds are posted. One builder for Form intake's Became, the household page's request card and the Requests grid's mark (origin_view), so they agree.
+of its rounds are posted. One builder for Form intake's Became, the household page's request card and the Requests
+grid's mark (origin_view), so they agree.
 Pure: callers pass the season's additions and folded rounds."""
 
 from __future__ import annotations
@@ -36,13 +37,23 @@ def additions_by_request_key(additions: Iterable[AdditionRecord]) -> dict[Reques
 
 
 def additions_on(additions: Iterable[AdditionRecord], day: date) -> list[AdditionRecord]:
-    """The additions as a past read shows them: one reviewed after `day` (at camp) was not yet reviewed on it."""
-    return [
-        replace(a, reviewed_at="", reviewed_by="")
-        if (reviewed := pacific_day(a.reviewed_at)) is not None and reviewed > day
-        else a
-        for a in additions
-    ]
+    """The additions as they stood at the end of `day` (at camp), for a past read: one made after it is left out, one
+    removed after it is still live, and one reviewed after it is not yet reviewed."""
+
+    def later(stamp: str) -> bool:
+        on = pacific_day(stamp)
+        return on is not None and on > day
+
+    out: list[AdditionRecord] = []
+    for a in additions:
+        if later(a.created):
+            continue
+        if later(a.retired_at):
+            a = replace(a, retired_at="", retired_by="", retire_reason="")
+        if later(a.reviewed_at):
+            a = replace(a, reviewed_at="", reviewed_by="")
+        out.append(a)
+    return out
 
 
 def posted_rounds(rounds: Mapping[int, RoundState]) -> list[int]:
@@ -67,7 +78,7 @@ def _origin(request: RequestRecord, addition: AdditionRecord) -> RequestOriginOu
 
 
 def origin_view(request: RequestRecord, by_key: Mapping[RequestKey, AdditionRecord]) -> RequestOriginOut | None:
-    """What the request's origin mark says on the Requests grid: the household card's own words of it (addition_view)."""
+    """What the request's origin mark says on the Requests grid, as the household card says it (addition_view)."""
     addition = _addition_of(request, by_key)
     return None if addition is None else _origin(request, addition)
 

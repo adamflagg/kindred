@@ -1091,6 +1091,25 @@ describe('a late match in Needs an offer', () => {
     expect(cell(appeal, 'attention')).toMatch(/^Late match: /)
   })
 
+  it('is the row under the R1 filter, whatever later round is to offer too: R1, the match and Round 1', () => {
+    const appeal = gridRow({
+      ...ROW_AVERY,
+      rounds: [r1!, roundOut(2, 'needs_offer', { ask: 1200, decided: 780 })],
+      total_decided: 1580,
+      queues: ['needs_offer', 'waiting_on_family', 'appeals'],
+    })
+    const read = (round: RoundFilter) => {
+      const filtered = columnContext(view, '2027-04-01', round)
+      return (['round', 'decided', 'newTotal'] as const).map((key) =>
+        GRID_COLUMNS[key].value(appeal, filtered)
+      )
+    }
+    expect(read(1)).toEqual(['R1', 500, null])
+    expect(reasonGroup(view, '2027-04-01', 1)(appeal).heading).toBe('Round 1')
+    expect(read(2)).toEqual(['R2', 780, 1580])
+    expect(reasonGroup(view, '2027-04-01', 2)(appeal).heading).toBe('Round 2')
+  })
+
   it('leaves alone a match the server does not list: covered tonight, refused, clawed back or posted', () => {
     const owed = r1!.late_match!
     const rows = [

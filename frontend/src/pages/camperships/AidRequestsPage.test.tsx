@@ -9,6 +9,7 @@ import {
   GRID_ROWS,
   roundOut,
   gridRow,
+  ROW_AVERY,
   ROW_SAMUEL,
 } from '../../components/camperships/requests/gridFixtures'
 import { DETAIL_POSTED } from '../../components/camperships/season/historyFixtures'
@@ -693,6 +694,22 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       expect(where).toHaveTextContent('/aid/households/')
       expect(where).not.toHaveTextContent('report=')
     })
+  })
+
+  it('shows a late match as Round 1 under the R1 filter, though a later round is to offer too', () => {
+    const both = gridRow({
+      ...ROW_AVERY,
+      rounds: [...ROW_AVERY.rounds, roundOut(2, 'needs_offer', { ask: 1200, decided: 780 })],
+      total_decided: 1580,
+    })
+    grid = { data: { ...LIVE, rows: [both] }, isLoading: false, error: null }
+    renderAt('/aid/requests?view=needs-offer&round=1')
+    expect(screen.getByText('Round 1')).toBeInTheDocument()
+    expect(screen.queryByText('Round 2')).toBeNull()
+    const row = screen.getByText('Avery Testcamper').closest('tr') as HTMLElement
+    expect(within(row).getByText('R1')).toBeInTheDocument()
+    expect(within(row).getByText('$500')).toBeInTheDocument()
+    expect(within(row).queryByText('$780')).toBeNull()
   })
 
   describe("a Today line's requests (Today › Open)", () => {

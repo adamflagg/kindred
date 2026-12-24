@@ -49,6 +49,7 @@ import {
   viewCount,
   columnContext,
   type ColumnContext,
+  type RoundFilter,
   type GridColumnKey,
   type RequestView,
 } from './views'
@@ -121,6 +122,8 @@ interface RequestsGridProps {
   readonly onMarkPosted?: MarkPosted | undefined
   /** The Season figure the rows are narrowed to: a row that has moved past its round is tagged (owner 12-09). */
   readonly figure?: SeasonFigure | null | undefined
+  /** The Round filter the rows are narrowed to (ColumnContext.round). */
+  readonly round?: RoundFilter | null | undefined
 }
 
 const requestKey = (row: ApiAidGridRow) => row.request_id
@@ -441,9 +444,10 @@ function buildColumns(
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
   figure: SeasonFigure | null,
+  round: RoundFilter | null,
   sessionCap: number
 ): Array<DataColumn<ApiAidGridRow>> {
-  const ctx: ColumnContext = columnContext(view, today)
+  const ctx: ColumnContext = columnContext(view, today, round)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
     const spec = GRID_COLUMNS[key]
     return {
@@ -525,6 +529,7 @@ export function RequestsGrid({
   onTick,
   onMarkPosted,
   figure,
+  round = null,
 }: RequestsGridProps) {
   const sessionCap = sessionMax(rows)
   const columns = useMemo(
@@ -539,9 +544,22 @@ export function RequestsGrid({
         noteMarks,
         outsideMark,
         figure ?? null,
+        round,
         sessionCap
       ),
-    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure, sessionCap]
+    [
+      view,
+      showIds,
+      tickedSeason,
+      today,
+      links,
+      onTick,
+      noteMarks,
+      outsideMark,
+      figure,
+      round,
+      sessionCap,
+    ]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: TableRowNav) => (
@@ -562,11 +580,11 @@ export function RequestsGrid({
       {
         key: 'reason',
         label: 'By reason',
-        groupOf: reasonGroup(view, today),
+        groupOf: reasonGroup(view, today, round),
         order: reasonOrder(view),
       },
     ],
-    [view, today]
+    [view, today, round]
   )
   return (
     <DataTable<ApiAidGridRow>

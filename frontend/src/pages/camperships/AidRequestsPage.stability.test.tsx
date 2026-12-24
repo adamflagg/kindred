@@ -34,11 +34,12 @@ vi.mock('../../hooks/camperships/useAidHistory', () => ({
   useAidHistoryOperation: () => ({ data: undefined, error: null, isLoading: false }),
 }))
 // The page reads a Reports count's requests for `?report=` (slice 4 J): idle here, no auth provider needed.
-vi.mock('../../hooks/camperships/useAidToday', () => ({
-  useAidToday: () => ({ data: undefined, error: null }),
-}))
 vi.mock('../../hooks/camperships/useAidReportRequests', () => ({
   useAidReportRequests: () => ({ data: undefined, error: null }),
+}))
+// The page reads Today for `?today=`: idle here, no auth provider needed.
+vi.mock('../../hooks/camperships/useAidToday', () => ({
+  useAidToday: () => ({ data: undefined, error: null }),
 }))
 // The page reads the registry's notes to number its marked headers: stable fixtures, no auth provider needed.
 vi.mock('../../hooks/camperships/useAidDefinitions', () => {

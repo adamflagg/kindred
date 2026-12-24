@@ -14,6 +14,10 @@ import { requestView } from './views'
 
 const links = { href: () => '/aid/households/1000001', open: vi.fn() }
 
+/** A request of Pilar Birdsong's (tests/fixtures/fictional_people.json). */
+const aidRow = (over: Partial<ApiAidGridRow> = {}) =>
+  gridRow({ camper_name: 'Pilar Birdsong', ...over })
+
 function renderGrid(rows: ApiAidGridRow[]) {
   render(
     <MemoryRouter>
@@ -42,7 +46,7 @@ const sessionCellOf = (camper: string) => {
 type CameFrom = NonNullable<ApiAidGridRow['came_from']>
 const cameFrom = (over: Partial<CameFrom>): CameFrom => ({
   origin: 'added',
-  added_by: 'pat.garcia@example.com',
+  added_by: 'quiana.voss@example.com',
   added_at: '2027-01-22 18:00:00.000Z',
   added_reason: 'Called in before the form opened',
   reviewed: null,
@@ -58,14 +62,14 @@ describe('the origin mark on the Requests grid', () => {
       cameFrom({
         origin: 'registration_ask',
         reviewed: true,
-        reviewed_by: 'pat.garcia@example.com',
+        reviewed_by: 'quiana.voss@example.com',
         reviewed_at: '2027-02-02 18:00:00.000Z',
       }),
     ],
     ['match', cameFrom({ origin: 'match' })],
   ] as const)('draws "%s" with the session, its title saying who, when and why', (words, from) => {
-    renderGrid([gridRow({ came_from: from })])
-    const cell = sessionCellOf('Emma Johnson')
+    renderGrid([aidRow({ came_from: from })])
+    const cell = sessionCellOf('Pilar Birdsong')
     const mark = within(cell).getByText(words)
     // The household card's own title helper, staff named from their sign-in and the day at camp.
     expect(mark).toHaveAttribute('title', originTitle(from, INTAKE_WORDS))
@@ -74,20 +78,20 @@ describe('the origin mark on the Requests grid', () => {
   })
 
   it('names staff, never their sign-in', () => {
-    renderGrid([gridRow({ came_from: cameFrom({}) })])
-    expect(within(sessionCellOf('Emma Johnson')).getByText('added')).toHaveAttribute(
+    renderGrid([aidRow({ came_from: cameFrom({}) })])
+    expect(within(sessionCellOf('Pilar Birdsong')).getByText('added')).toHaveAttribute(
       'title',
-      'Added by Pat, Jan 22: “Called in before the form opened”'
+      'Added by Quiana, Jan 22: “Called in before the form opened”'
     )
   })
 
   it('draws no mark on a request from the aid form', () => {
     renderGrid([
-      gridRow({ came_from: null }),
-      gridRow({ request_id: 'reqolder0000001', camper_name: 'Olivia Chen' }),
+      aidRow({ came_from: null }),
+      aidRow({ request_id: 'reqolder0000001', camper_name: 'Tariq Castellanos' }),
     ])
-    expect(sessionCellOf('Emma Johnson').textContent).toBe('S2')
-    expect(sessionCellOf('Olivia Chen').textContent).toBe('S2')
+    expect(sessionCellOf('Pilar Birdsong').textContent).toBe('S2')
+    expect(sessionCellOf('Tariq Castellanos').textContent).toBe('S2')
   })
 })
 
@@ -111,8 +115,8 @@ describe('the Session column with a mark in it', () => {
   it('is wide enough for the widest mark whole, which is wider than a name may make it', () => {
     drawText(7)
     renderGrid([
-      gridRow({ came_from: cameFrom({ origin: 'registration_ask', reviewed: false }) }),
-      gridRow({ request_id: 'reqolder0000001', camper_name: 'Olivia Chen' }),
+      aidRow({ came_from: cameFrom({ origin: 'registration_ask', reviewed: false }) }),
+      aidRow({ request_id: 'reqolder0000001', camper_name: 'Tariq Castellanos' }),
     ])
     // "S2from registration · review" is 28 characters: 196 + 18.
     expect(sessionWidth()).toBe('214px')
@@ -121,15 +125,15 @@ describe('the Session column with a mark in it', () => {
   it('widens no further than the marks on the list need, however long another name is', () => {
     drawText(100)
     renderGrid([
-      gridRow({ came_from: cameFrom({}) }),
-      gridRow({ request_id: 'reqolder0000001', camper_name: 'Olivia Chen' }),
+      aidRow({ came_from: cameFrom({}) }),
+      aidRow({ request_id: 'reqolder0000001', camper_name: 'Tariq Castellanos' }),
     ])
     expect(sessionWidth()).toBe('148px')
   })
 
   it('stays at its cap for a long name when no row has a mark', () => {
     drawText(100)
-    renderGrid([gridRow()])
+    renderGrid([aidRow()])
     expect(sessionWidth()).toBe('136px')
   })
 })
