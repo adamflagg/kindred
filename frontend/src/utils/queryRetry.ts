@@ -20,3 +20,9 @@ export function retryRead(failureCount: number, error: Error): boolean {
   const status = (error as { status?: unknown } | null)?.status
   return status === undefined ? error instanceof TypeError : status === 0 || AWAY.includes(status)
 }
+
+/** The server refuses this person, so asking again brings the same answer. */
+export function isRefusal(error: Error): boolean {
+  const status = (error as { status?: unknown }).status
+  return status === 401 || status === 403
+}

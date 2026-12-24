@@ -1,15 +1,16 @@
 /**
  * Tests for useSyncStatusAPI - verifies centralized queryKeys usage and 401-swallow behavior
  */
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import React, { type ReactNode } from 'react'
 import { useSyncStatusAPI } from './useSyncStatusAPI'
 import { getBackendSyncJobIds } from '../test/backendSyncJobIds'
 import { queryKeys } from '../utils/queryKeys'
+import { retryRead } from '../utils/queryRetry'
 
 // authChangeListeners simulates pb.authStore.onChange — tests can call them
 // to drive the auto-refetch behavior on auth-state transitions.
@@ -131,6 +132,75 @@ describe('useSyncStatusAPI', () => {
 
       expect(result.current.data).toEqual(mockResponse)
       expect(result.current.isError).toBe(false)
+    })
+  })
+
+  /**
+   * The season (`_configured_year`) rides on the unqualified read, and every page waits for it. A page opened while
+   * the server restarts must come good by itself, so this one read is asked again until it is answered.
+   */
+  describe('keeps asking for the season until the server answers', () => {
+    const away = (status: number) => Object.assign(new Error('away'), { status })
+    const answer = { _configured_year: 2026, sessions: { status: 'idle' } }
+    /** A client with the app's own retry rule, as the real page has. */
+    const appWrapper = () => {
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: retryRead, retryDelay: 1000 } },
+      })
+      return ({ children }: { children: ReactNode }) =>
+        React.createElement(QueryClientProvider, { client: qc }, children)
+    }
+    const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      ;(pb.send as Mock).mockReset()
+    })
+    afterEach(() => void vi.useRealTimers())
+
+    it.each([
+      ['502, the proxy during a restart', 502],
+      ['404, the outer proxy while a container is gone', 404],
+      ['500, one passing error', 500],
+      ['0, a dropped connection', 0],
+    ])('after %s, and stops once answered', async (_name, status) => {
+      ;(pb.send as Mock).mockRejectedValue(away(status))
+      const { result } = renderHook(() => useSyncStatusAPI(), { wrapper: appWrapper() })
+      await pass(12_000)
+      expect(result.current.data).toBeUndefined()
+      const asked = (pb.send as Mock).mock.calls.length
+      expect(asked).toBeGreaterThanOrEqual(4)
+      expect(asked).toBeLessThanOrEqual(8) // a calm pace, not a flood
+
+      ;(pb.send as Mock).mockReset().mockResolvedValue(answer)
+      await pass(4000)
+      expect(result.current.data).toEqual(answer)
+      const once = (pb.send as Mock).mock.calls.length
+      await pass(60_000)
+      expect((pb.send as Mock).mock.calls.length).toBe(once)
+    })
+
+    it('does not ask again after a 403: the answer would be the same', async () => {
+      ;(pb.send as Mock).mockRejectedValue(away(403))
+      const { result } = renderHook(() => useSyncStatusAPI(), { wrapper: appWrapper() })
+      await pass(60_000)
+      expect(result.current.isError).toBe(true)
+      expect(pb.send).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask again after a 401: the page is on its way to sign in', async () => {
+      ;(pb.send as Mock).mockRejectedValue(away(401))
+      const { result } = renderHook(() => useSyncStatusAPI(), { wrapper: appWrapper() })
+      await pass(60_000)
+      expect(result.current.data).toBeNull()
+      expect(pb.send).toHaveBeenCalledTimes(1)
+    })
+
+    it("leaves one season's own statuses to the app's rule: one quiet second try", async () => {
+      ;(pb.send as Mock).mockRejectedValue(away(502))
+      renderHook(() => useSyncStatusAPI({ year: 2026 }), { wrapper: appWrapper() })
+      await pass(60_000)
+      expect(pb.send).toHaveBeenCalledTimes(2)
     })
   })
 
