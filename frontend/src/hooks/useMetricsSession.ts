@@ -9,6 +9,7 @@ import type { MetricsSession } from './useMetricsSessions'
 import type { MetricsViewMode } from '../utils/sessionTypePredicates'
 import type { DurationCategory } from '../utils/sessionUtils'
 import type { MetricsFilterOptions } from './useMetrics'
+import type { SessionsRun } from '../utils/sessionPairing'
 
 export interface MetricsSessionContextType {
   /** Currently selected session cm_id (null = all sessions) */
@@ -59,8 +60,20 @@ export interface MetricsSessionContextType {
   expandedRetention: boolean
   /** Toggle expanded retention analysis */
   setExpandedRetention: (v: boolean) => void
-  /** Year to compare against (null = comparison mode off) */
+  /** Year to compare against (null = comparison mode off, as when it is the season on screen) */
   compareYear: number | null
+  /**
+   * With a comparison on, the sessions each season ran in the scope on screen, enrolled in or not (a picked session
+   * alone this season; all of the other season's, which the lineage map matches to it). Undefined until both
+   * seasons' own lists have loaded.
+   */
+  sessionsRun: SessionsRun | undefined
+  /** A comparison is on and `sessionsRun` is still on its way */
+  sessionsRunLoading: boolean
+  /** A season's session list failed to load, so there is no `sessionsRun` */
+  sessionsRunError: Error | null
+  /** Ask again for the list that failed */
+  retrySessionsRun: () => void
   /** Set the comparison year (null to disable comparison) */
   setCompareYear: (year: number | null) => void
   /** Whether comparison mode is active */

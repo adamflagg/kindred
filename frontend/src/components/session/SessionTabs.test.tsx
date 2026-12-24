@@ -26,6 +26,13 @@ describe('SessionTabs', () => {
       expect(tabs.find((t) => t.id === 'requests')?.label).toBe('Requests (0)')
     })
 
+    it('leaves the number off a tab whose count could not be read', () => {
+      const tabs = createTabs({ camperCount: undefined, requestCount: undefined })
+
+      expect(tabs.find((t) => t.id === 'campers')?.label).toBe('Campers')
+      expect(tabs.find((t) => t.id === 'requests')?.label).toBe('Requests')
+    })
+
     it('creates tabs with large counts', () => {
       const tabs = createTabs({ camperCount: 1234, requestCount: 567 })
 

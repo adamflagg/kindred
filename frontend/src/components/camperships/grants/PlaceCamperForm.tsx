@@ -32,12 +32,15 @@ export function PlaceCamperForm({
   year,
   onCancel,
   onDone,
+  onRefused,
   onWhite = false,
 }: {
   need: ApiAidNeedsCamper
   year: number
   onCancel: () => void
   onDone: (words: string) => void
+  /** A refusal goes up too, where the page can unmount this form while its write is out. */
+  onRefused?: ((words: string) => void) | undefined
   /** It opens inside a white card (the household page): the editor takes the band tint (EditorForm onWhite). */
   onWhite?: boolean | undefined
 }) {
@@ -56,6 +59,10 @@ export function PlaceCamperForm({
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
+  const refuse = (words: string) => {
+    setProblem(words)
+    onRefused?.(words)
+  }
 
   const submit = async () => {
     if (inFlight.current) return
@@ -72,7 +79,7 @@ export function PlaceCamperForm({
     setProblem(null)
     try {
       if (!stillNeedsCamper(await fresh(), need.grant.transaction_cm_id)) {
-        setProblem(
+        refuse(
           'This line has its camper now: someone placed it since the page loaded. Nothing was written.'
         )
         return
@@ -88,7 +95,7 @@ export function PlaceCamperForm({
       })
       onDone(placedGrantWords(out))
     } catch (caught) {
-      setProblem(refusalWords(caught))
+      refuse(refusalWords(caught))
     } finally {
       inFlight.current = false
       setBusy(false)

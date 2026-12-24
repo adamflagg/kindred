@@ -205,11 +205,6 @@ type adultData struct {
 	dateOfBirth   string
 	relationship  string
 
-	// enrollmentStatus is the household's family-camp enrollment verdict for
-	// the year (kindred#2305). A household-year attribute, so every adult slot
-	// in one household carries the same value -- see loadHouseholdEnrollmentStatus.
-	enrollmentStatus string
-
 	// conflicts holds the answers this merge DISCARDED, keyed by the
 	// family_camp_adults column they were destined for. It is written to the
 	// additive `attribute_conflicts` JSON column and nothing else: the merge
@@ -415,10 +410,6 @@ type registrationData struct {
 
 	// Housing-suitability signal rather than an accessibility need (kindred#1876).
 	hasInfant bool
-
-	// The household's family-camp enrollment verdict for the year
-	// (kindred#2305). Registering is not attending.
-	enrollmentStatus string
 }
 
 // medicalData holds extracted medical information
@@ -441,12 +432,6 @@ type medicalData struct {
 	// future editor adding a field will be looking.
 	bathroomExplain      string
 	accommodationExplain string
-
-	// The household's family-camp enrollment verdict for the year
-	// (kindred#2305). Not a narrative and not medical -- it is here because
-	// this table is one of the three keyed on (household, year) and a reader
-	// of any one of them needs the same answer.
-	enrollmentStatus string
 
 	// The household's answer to each gate question, split out of the narrative
 	// columns above (kindred#2542). Three states: "yes", "no", and "" for a
@@ -526,15 +511,13 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	}
 	slog.Info("Loaded person custom values", "count", len(personValues))
 
-	// Step 4b: Resolve each household's family-camp enrollment for the year
-	// (kindred#2305). Reads attendees and camp_sessions, and reuses the
-	// person -> household mapping loaded in step 2 rather than building a
-	// second one.
-	enrollmentByHousehold, err := s.loadHouseholdEnrollmentStatus(ctx, year, personToHousehold)
+	// Step 4b: A Women's or Men's Weekend guest's own answers are not their
+	// family's (family_camp_adult_weekend_answers.go).
+	adultWeekendGuests, hasFamilyCampCard, err := s.loadAdultWeekendGuests(year, personToHousehold)
 	if err != nil {
-		return fmt.Errorf("loading household enrollment status: %w", err)
+		return fmt.Errorf("loading adult weekend guests: %w", err)
 	}
-	slog.Info("Loaded household enrollment statuses", "count", len(enrollmentByHousehold))
+	personValues = dropAdultWeekendAnswers(personValues, adultWeekendGuests, hasFamilyCampCard)
 
 	// Step 5: Process adults data
 	adults := s.processAdults(householdValues, personValues)
@@ -547,22 +530,6 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 	// Step 7: Process medical data
 	medical := s.processMedical(personValues)
 	slog.Info("Processed medical", "count", len(medical))
-
-	// Step 7b: Stamp the enrollment verdict onto EVERY computed row, on all
-	// three tables. Applied here rather than inside the three process* helpers
-	// so there is one rule and one place it is read from -- and so a row that
-	// already exists is rewritten rather than left at the column default. An
-	// untouched row keeping "" is exactly the "could not determine" case a
-	// non-nullable derived column exists to prevent.
-	for _, adult := range adults {
-		adult.enrollmentStatus = enrollmentStatusForHousehold(enrollmentByHousehold, adult.householdPBID)
-	}
-	for _, reg := range registrations {
-		reg.enrollmentStatus = enrollmentStatusForHousehold(enrollmentByHousehold, reg.householdPBID)
-	}
-	for _, med := range medical {
-		med.enrollmentStatus = enrollmentStatusForHousehold(enrollmentByHousehold, med.householdPBID)
-	}
 
 	// Step 8: Preload existing records for upsert.
 	//
@@ -2872,7 +2839,6 @@ func (s *FamilyCampDerivedSync) adultNeedsUpdate(existing *core.Record, adult *a
 		existing.GetString("gender") != adult.gender ||
 		existing.GetString("date_of_birth") != adult.dateOfBirth ||
 		existing.GetString("relationship_to_camper") != adult.relationship ||
-		existing.GetString(enrollmentStatusColumn) != adult.enrollmentStatus ||
 		storedAttributeConflicts(existing) != adult.conflictsJSON()
 }
 
@@ -2922,7 +2888,6 @@ func registrationColumnValues(reg *registrationData) []registrationColumnValue {
 		{"notes", reg.notes},
 		{"additional_adults", reg.additionalAdults},
 		{"needs_accommodation", reg.needsAccommodation},
-		{enrollmentStatusColumn, reg.enrollmentStatus},
 		{"share_cabin_gate", reg.shareCabinGate},
 		{"wants_near", reg.wantsNear},
 		{"wants_with_named", reg.wantsWithNamed},
@@ -2991,7 +2956,7 @@ type medicalColumnValue struct {
 
 // medicalColumnValues lists every family_camp_medical column setMedicalFields
 // writes, next to med's current value for it. Both setMedicalFields and
-// medicalNeedsUpdate walk this ONE list rather than each naming the same 14
+// medicalNeedsUpdate walk this ONE list rather than each naming the same 13
 // columns by hand -- so a column added here reaches the write path and the
 // change-detection path in one edit.
 //
@@ -3025,7 +2990,6 @@ func medicalColumnValues(med *medicalData) []medicalColumnValue {
 		{"special_needs_gate", med.specialNeedsGate},
 		{"physician_gate", med.physicianGate},
 		{"cpap_gate", med.cpapGate},
-		{enrollmentStatusColumn, med.enrollmentStatus},
 	}
 }
 
@@ -3088,7 +3052,6 @@ func (s *FamilyCampDerivedSync) upsertAdults(
 				existingRecord.Set("gender", adult.gender)
 				existingRecord.Set("date_of_birth", adult.dateOfBirth)
 				existingRecord.Set("relationship_to_camper", adult.relationship)
-				existingRecord.Set(enrollmentStatusColumn, adult.enrollmentStatus)
 				setAttributeConflicts(existingRecord, adult)
 
 				if err := s.App.Save(existingRecord); err != nil {
@@ -3114,7 +3077,6 @@ func (s *FamilyCampDerivedSync) upsertAdults(
 			record.Set("gender", adult.gender)
 			record.Set("date_of_birth", adult.dateOfBirth)
 			record.Set("relationship_to_camper", adult.relationship)
-			record.Set(enrollmentStatusColumn, adult.enrollmentStatus)
 			setAttributeConflicts(record, adult)
 
 			if err := s.App.Save(record); err != nil {

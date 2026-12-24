@@ -60,12 +60,12 @@ independently.
     exact name after the prefix, and only then by identical dates, when exactly one weekend matches. Otherwise it is left
     empty and logged. Names come first because CampMinder's 2027 setup gives one Adult Reg session the next weekend's
     dates.
-  - **Counts as Family Camp** for the household's Family Camp enrollment status (owner ruling 2026-10-14), the camper
-    journey, the daily person custom-values cohort, and Camperships (aid is `family_camp`; an unclaimed one takes its
-    weekend's rules program; a household's Family Camp aid request resolves to the paired weekend when Adult Reg is its
-    only enrollment, `api/services/financial_aid_session_resolver.py`). `counted_session` there is the one rule every
-    aid read uses: cancelling the Adult Reg registration cancels the weekend's request, and CampMinder aid posted on the
-    Adult Reg session is on the weekend's request. An unpaired one counts as itself.
+  - **Counts as Family Camp** (owner ruling 2026-10-14) for the camper journey, the daily person custom-values cohort,
+    and Camperships (aid is `family_camp`; an unclaimed one takes its weekend's rules program; a household's Family
+    Camp aid request resolves to the paired weekend when Adult Reg is its only enrollment,
+    `api/services/financial_aid_session_resolver.py`). `counted_session` there is the one rule every aid read uses:
+    cancelling the Adult Reg registration cancels the weekend's request, and CampMinder aid posted on the Adult Reg
+    session is on the weekend's request. An unpaired one counts as itself.
   - **Its fee is its weekend's** (owner, 2026-12-23): the weekend's fee per adult (`family_rate_standard`), wherever a
     session's fee is read for pricing, whatever price is stored on it. A weekend with no fee gives none. The prices
     endpoint refuses a fee on one, and Manage › Registration gives it no box. One that matches no weekend (no
@@ -80,7 +80,9 @@ independently.
     but its enrolled adults appear on the Family Camp board the session's `parent_id` names. An adult whose household has
     people at the weekend joins that family's card (and counts as a bed); anyone else gets an own card, flagged
     `adult_reg`, with sharing "not asked". An own card is Returning on its household's Family Camp history or on an
-    adult's own earlier adult weekend or Adult Reg; a family card never reads the adult's (owner ruling 2026-12-21). Read by `LodgingRepository.fetch_adult_reg_attendees`. Adult Reg stays out of
+    adult's own earlier adult weekend or Adult Reg; a family card never reads the adult's (owner ruling 2026-12-21). Read by `LodgingRepository.fetch_adult_reg_attendees`. The
+    exported Family Camp roster places them the same way (`pocketbase/sync/family_camp_roster_adult_reg.go`, owner ruling
+    2026-12-23). Adult Reg stays out of
     the adult board, the weekend list and summer metrics.
 
 ## Frontend AG Detection Best Practices

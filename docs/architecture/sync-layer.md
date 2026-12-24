@@ -583,7 +583,8 @@ nightly sync stops deleting what CampMinder stops returning.
   re-sync and a replay) is retired; one of N or N−1 is still deleted. Every Go reader that counts or
   lists enrollments reads only live rows, so a retired enrollment counts nowhere, exactly as a
   deleted one did: the enrollment snapshot, the bunk-assignment and bunk-request rosters, the
-  weekend session indexes, party sizes, enrollment status and roster, aid attribution, the persons
+  weekend session indexes, party sizes and roster, the adult-weekend guests whose answers stay off a
+  Family Camp card, aid attribution, the persons
   job's list of people to ask CampMinder for, the transportation, dietary, Quest and geographic
   transforms, the stranded-assignment check, and the session resolver. The upsert and the sweep
   still find a retired row (that is how it is un-retired), and the person-link backfill still links

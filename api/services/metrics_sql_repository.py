@@ -694,6 +694,19 @@ class MetricsSQLRepository:
             times.setdefault(int(r["cm_id"]), []).append(r["last_updated"])
         return times
 
+    async def fetch_sent_in_times(self, year: int) -> dict[tuple[int, int], str]:
+        """(person, session) CampMinder ids → when the sync first saw an application it had seen unfinished sent in
+        (``applications.py``). One already sent in when first seen has no entry."""
+        rows = self._query(
+            """SELECT h.person_id, cs.cm_id AS session_cm_id, MIN(h.detected_at) AS sent_in
+               FROM attendee_status_history h
+               JOIN camp_sessions cs ON h.session = cs.id
+               WHERE h.year = ? AND h.old_status = 'incomplete' AND h.detected_at != ''
+               GROUP BY h.person_id, cs.cm_id""",
+            (year,),
+        )
+        return {(int(r["person_id"]), int(r["session_cm_id"])): r["sent_in"] for r in rows}
+
     async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
         """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
         rows = self._query(

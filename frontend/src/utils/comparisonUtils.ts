@@ -25,6 +25,8 @@ export interface ComparisonMergedItem {
   /** Words naming what each season counted in the row (a length's sessions), from each item's `sessions` */
   primarySessions?: string | undefined
   compareSessions?: string | undefined
+  /** With a `matchKey`, the one season that has the row: no item on the other side, not even one at 0 */
+  onlyIn?: 'primary' | 'compare' | undefined
 }
 
 export interface DeltaResult {
@@ -38,6 +40,7 @@ export interface DeltaResult {
  *
  * Items in primary but not compare get compareValue=0 (NEW items).
  * Items in compare but not primary get primaryValue=0 (GONE items).
+ * With a `matchKey` such an item also says so in `onlyIn`, which tells it from a pair at 0 on one side.
  */
 export function mergeDataForComparison<
   T extends Record<string, unknown>,
@@ -144,6 +147,9 @@ export function mergeDataForComparison<
       ...(cEntry?.parts ? { compareParts: cEntry.parts } : {}),
       ...(pEntry?.sessions ? { primarySessions: pEntry.sessions } : {}),
       ...(cEntry?.sessions ? { compareSessions: cEntry.sessions } : {}),
+      ...(matchKey !== undefined && !(pEntry && cEntry)
+        ? { onlyIn: pEntry ? 'primary' : 'compare' }
+        : {}),
     })
   }
 

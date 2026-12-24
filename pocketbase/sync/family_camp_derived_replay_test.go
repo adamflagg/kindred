@@ -66,9 +66,8 @@ func buildFamilyCampReplayTestAppSchema(t *testing.T, app core.App) {
 	text(persons, "household")
 	save(persons)
 
-	// The two collections the kindred#2305 enrollment derivation reads. Sync
-	// now loads them on every run, so they are part of the minimum schema a
-	// Sync test needs -- not optional extras for the enrollment tests alone.
+	// Which program an adult's form was for comes from these two
+	// (family_camp_adult_weekend_answers.go).
 	sessions := core.NewBaseCollection("camp_sessions")
 	sessions.Fields.Add(&core.NumberField{Name: "cm_id"})
 	sessions.Fields.Add(&core.NumberField{Name: "year"})
@@ -104,7 +103,6 @@ func buildFamilyCampReplayTestAppSchema(t *testing.T, app core.App) {
 	// types.JSONRaw whose empty form renders "null" -- a text stand-in would
 	// hide exactly the round-trip this scaffolding is here to exercise.
 	adults.Fields.Add(&core.JSONField{Name: "attribute_conflicts"})
-	text(adults, enrollmentStatusColumn)
 	save(adults)
 
 	regs := core.NewBaseCollection("family_camp_registrations")
@@ -118,14 +116,14 @@ func buildFamilyCampReplayTestAppSchema(t *testing.T, app core.App) {
 		"wants_similar_ages", "needs_private_bathroom", "needs_power",
 		"accommodation_is_mandatory", "has_infant",
 		"needs_fridge", "needs_step_free")
-	text(regs, enrollmentStatusColumn)
 	save(regs)
 
 	medical := core.NewBaseCollection("family_camp_medical")
 	medical.Fields.Add(&core.NumberField{Name: "year"})
 	text(medical, "household", "cpap_info", "physician_info", "special_needs_info",
 		"allergy_info", "dietary_info", "additional_info", "bathroom_explain",
-		"accommodation_explain", enrollmentStatusColumn)
+		"accommodation_explain",
+		"cpap_gate", "allergy_gate", "dietary_gate", "special_needs_gate", "physician_gate")
 	save(medical)
 }
 
@@ -336,14 +334,6 @@ func TestFamilyCampSyncSurfacesASweepRefusal(t *testing.T) {
 	const year = 2026
 
 	app := newFamilyCampReplayTestApp(t)
-	// One weekend on file, for the reason seedDryRunFixture states: Sync
-	// refuses a year whose camp_sessions were never synced, and the collapse
-	// under test here is the SOURCE VALUES collapsing, not the sessions table.
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily,
-		"year": year, "start_date": "2026-06-05 07:00:00.000Z",
-		"end_date": "2026-06-07 07:00:00.000Z",
-	})
 	// Rows on disk with no source values behind them at all: the computed set
 	// comes back empty, which is OrphanSweepGuard's total-collapse arm.
 	seedDerivedRows(t, app, "family_camp_registrations", year, 40)
@@ -392,17 +382,6 @@ func seedDryRunFixture(t *testing.T, app core.App, year int) {
 		personA = "paaaaaaaaaaaaa1"
 		personB = "pbbbbbbbbbbbbb1"
 	)
-
-	// One weekend on file. Sync refuses a year with no camp_sessions rows at
-	// all (kindred#2305) -- writing none_on_file off an unsynced sessions table
-	// would assert a household never enrolled -- so every fixture that reaches
-	// Sync has to look like a season that was actually synced. No attendees are
-	// seeded, so every household here is honestly none_on_file.
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily,
-		"year": year, "start_date": "2026-06-05 07:00:00.000Z",
-		"end_date": "2026-06-07 07:00:00.000Z",
-	})
 
 	defCol, err := app.FindCollectionByNameOrId("custom_field_defs")
 	if err != nil {
@@ -463,23 +442,60 @@ func seedDryRunFixture(t *testing.T, app core.App, year int) {
 		"year": year, "person": personA, "field_definition": fdMedAdd, "value": "Inhaler in the day bag",
 	})
 
-	// Rows already on disk. This fixture seeds no camp_sessions and no
-	// attendees, so every household here resolves to `none_on_file`
-	// (kindred#2305) -- which is what the UNCHANGED row must already hold to
-	// stay unchanged. A row still carrying "" is one an older sync wrote, and
-	// the derivation is meant to rewrite it.
+	// Rows already on disk.
 	for _, row := range []struct {
-		household, name, enrollment string
+		household, name string
 	}{
-		{hhA, "Emma Johnson", enrollmentStatusNoneOnFile}, // identical to what this run computes
-		{hhB, "Stale Name", enrollmentStatusNoneOnFile},   // differs -> update
-		{hhC, "Noah Wilson", enrollmentStatusNoneOnFile},  // no source values at all -> orphan
+		{hhA, "Emma Johnson"}, // identical to what this run computes
+		{hhB, "Stale Name"},   // differs -> update
+		{hhC, "Noah Wilson"},  // no source values at all -> orphan
 	} {
 		seedRow(t, app, "family_camp_adults", map[string]any{
 			"year": year, "household": row.household,
 			"adult_number": 1, "name": row.name,
-			enrollmentStatusColumn: row.enrollment,
 		})
+	}
+}
+
+// TestFamilyCampRowsDoNotFollowAnEnrollmentChange: the derived rows hold what a
+// family answered, once a year. Whether they are enrolled is attendees' to say,
+// weekend by weekend, so a cancellation rewrites none of the three (kindred#2561).
+func TestFamilyCampRowsDoNotFollowAnEnrollmentChange(t *testing.T) {
+	t.Parallel()
+
+	const year = 2026
+
+	app := newFamilyCampReplayTestApp(t)
+	seedDryRunFixture(t, app, year)
+	weekend := seedRow(t, app, "camp_sessions", map[string]any{
+		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily, "year": year,
+		"start_date": "2026-06-05 07:00:00.000Z", "end_date": "2026-06-07 07:00:00.000Z",
+	})
+	child := seedRow(t, app, "attendees", map[string]any{
+		"person": "paaaaaaaaaaaaa1", "session": weekend.Id, "year": year,
+		"status": "enrolled", "status_id": statusIDActiveEnrolled,
+	})
+
+	run := func() Stats {
+		t.Helper()
+		s := NewFamilyCampDerivedSync(app)
+		s.Season = 2027 // pins 2026 as an open season whatever the date (closed seasons keep, NOD-DB-6)
+		s.Year = year
+		if err := s.Sync(context.Background()); err != nil {
+			t.Fatalf("sync: %v", err)
+		}
+		return s.Stats
+	}
+	run()
+
+	child.Set("status", "cancelled")
+	child.Set("status_id", 32)
+	if err := app.Save(child); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	if got := run(); got.Created != 0 || got.Updated != 0 || got.Deleted != 0 {
+		t.Errorf("after a cancellation: created=%d updated=%d deleted=%d, want 0/0/0",
+			got.Created, got.Updated, got.Deleted)
 	}
 }
 

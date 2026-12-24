@@ -164,9 +164,7 @@ func TestClosedSeasonKeepReachesTheRealInstances(t *testing.T) {
 func seedFamilyCampOrphans(t *testing.T, app core.App, year int) {
 	t.Helper()
 	for _, col := range []string{"family_camp_registrations", "family_camp_medical"} {
-		seedRow(t, app, col, map[string]any{
-			"year": year, "household": "hhc000000000003", enrollmentStatusColumn: enrollmentStatusNoneOnFile,
-		})
+		seedRow(t, app, col, map[string]any{"year": year, "household": "hhc000000000003"})
 	}
 }
 
@@ -508,10 +506,6 @@ func TestFamilyCampKeptDryRunStillFlagsACollapse(t *testing.T) {
 	t.Parallel()
 	const year = 2019
 	app := newFamilyCampReplayTestApp(t)
-	seedRow(t, app, "camp_sessions", map[string]any{
-		"cm_id": 9001, "name": "Family Camp 1", "session_type": sessionTypeFamily,
-		"year": year, "start_date": "2019-06-05 07:00:00.000Z", "end_date": "2019-06-07 07:00:00.000Z",
-	})
 	seedDerivedRows(t, app, "family_camp_registrations", year, 40)
 	s := NewFamilyCampDerivedSync(app)
 	s.Year, s.DryRun, s.Season = year, true, 2027

@@ -14,7 +14,7 @@ Core Python package: solver, data processing, satisfaction policy, social graphs
 | `session_order.py` | The one app-wide order sessions are listed in (summer, then quests, TLI, SCIT, …) |
 | `graph/` | Social graph construction + caching — `SocialGraphBuilder` is the public API |
 | `rbac/` | FastAPI permission dependencies (Go has its own `pocketbase/rbac/`) |
-| `geo_normalizer/` | City/state normalization against `uscities.csv` |
+| `geo_normalizer/` | City/state normalization against `uscities.csv`; school and synagogue names against their lists (`names.py` decides when two answers are one place) |
 | `config/` | `ConfigLoader` — reads the PocketBase `config` table |
 | `models_v2.py` | `DirectSolver*` dataclasses — solver I/O contract |
 | `bunking_validator.py` | Analyzes assignments; consumed by `api/routers/validation.py` |

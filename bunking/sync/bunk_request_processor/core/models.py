@@ -345,6 +345,9 @@ class BunkRequest:
     # During initial parsing this is None; after save/merge it contains all contributing fields
     source_fields: list[str] | None = None
 
+    # The request this one was merged into, when staff merged it away (set on DB load)
+    merged_into: str | None = None
+
 
 # Three-Phase Processing Models
 

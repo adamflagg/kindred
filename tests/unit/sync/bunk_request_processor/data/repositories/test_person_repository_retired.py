@@ -97,10 +97,10 @@ def test_a_session_roster_offers_only_its_live_people(repo: PersonRepository, pb
 STALE_2025 = SimpleNamespace(**{**vars(_record(1000006, "Olivia", "Chen", RETIRED_ON)), "year": 2025})
 
 
-def _honours_live_clause(query_params: dict[str, Any]) -> SimpleNamespace:
+def _honours_live_clause(per_page: int, query_params: dict[str, Any]) -> SimpleNamespace:
     live_only = "retired_at = ''" in query_params.get("filter", "")
     items = [LIVE] if live_only else [STALE_2025, LIVE]
-    return SimpleNamespace(items=items[: query_params.get("perPage", len(items))], total_pages=1)
+    return SimpleNamespace(items=items[:per_page], total_pages=1)
 
 
 @pytest.mark.parametrize(
@@ -118,6 +118,6 @@ def test_a_by_id_lookup_finds_the_live_row_when_an_older_season_row_is_retired(
     pb.collection.return_value.get_full_list.return_value = [
         SimpleNamespace(person_id=1000006, expand={"session": session})
     ]
-    pb.collection.return_value.get_list.side_effect = lambda query_params: _honours_live_clause(query_params)
+    pb.collection.return_value.get_list.side_effect = _honours_live_clause
     found = lookup(repo)
     assert [p.cm_id for p in found if p is not None] == [1000006]

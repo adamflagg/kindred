@@ -411,7 +411,13 @@ export default function RetentionOverview() {
               onSegmentClick={(filter) =>
                 setFilter({
                   ...filter,
-                  retentionContext: { baseYear: priorYear, compareYear: currentYear },
+                  // The slices count the campers who returned, so the list holds only them and says so
+                  label: `Returning ${filter.label}`,
+                  retentionContext: {
+                    baseYear: priorYear,
+                    compareYear: currentYear,
+                    returnedOnly: true,
+                  },
                 })
               }
             />

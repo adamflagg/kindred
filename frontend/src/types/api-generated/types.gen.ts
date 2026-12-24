@@ -4128,6 +4128,12 @@ export type Day1YearData = {
    * Tiers
    */
   tiers: Array<Day1TierData>
+  /**
+   * Added In
+   *
+   * With one session picked, the embedded sessions of this season added to its match (already in the counts), each with its own campers who applied in the first 24 hours of a phase
+   */
+  added_in?: Array<TodayPriorPart>
 }
 
 /**
@@ -26766,6 +26772,12 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      * Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
      */
     all_parts?: boolean
+    /**
+     * Returned Only
+     *
+     * Retention's Returning Campers by Gender: only the campers who returned to compare_year, which it needs. False: the whole group, with is_returning saying who did
+     */
+    returned_only?: boolean
   }
   url: '/api/metrics/drilldown'
 }

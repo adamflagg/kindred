@@ -3,7 +3,7 @@
  * field count under the gender cards and at the page foot, and #82 (a, ruled): "Read with care" when more than a
  * quarter of the base season has no identity answer.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import RetentionOverview from './RetentionOverview'
@@ -37,6 +37,7 @@ const base: RetentionMetrics = {
 }
 
 const useRetentionMetricsMock = vi.fn()
+const setFilterMock = vi.fn()
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { loadedLineages } = await import('../../../test/lineageFixtures')
   return { useSessionLineages: () => loadedLineages() }
@@ -61,7 +62,7 @@ vi.mock('../../../hooks/useCompareYearFilter', () => ({
 }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2018 }) }))
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter: vi.fn(), DrilldownModal: () => null }),
+  useDrilldown: () => ({ setFilter: setFilterMock, DrilldownModal: () => null }),
 }))
 vi.mock('../../../components/metrics/RetentionRateLineChart', () => ({
   RetentionRateLineChart: () => null,
@@ -115,6 +116,21 @@ describe('Retention › gender identity (#2898)', () => {
     // Short under the pie; the table above it already says these are the campers who returned
     expect(pie.textContent).toContain('224 returning campers counted by the Gender field.')
     expect(pie.textContent).not.toContain('with no gender identity answer')
+  })
+
+  it('opens a list of the campers who returned from the returning pie, and says so', () => {
+    show(base)
+    const pie = screen
+      .getByRole('heading', { name: /Returning Campers by Gender/ })
+      .closest('.card-lodge') as HTMLElement
+    fireEvent.click(within(pie).getByRole('button', { name: 'Non-binary' }))
+    expect(setFilterMock).toHaveBeenLastCalledWith({
+      type: 'gender',
+      value: 'Non-binary',
+      label: 'Returning Non-binary',
+      titleFormat: 'adjective',
+      retentionContext: { baseYear: 2017, compareYear: 2018, returnedOnly: true },
+    })
   })
 
   it('reads with care when more than a quarter of the base season has no answer (#82 a)', () => {

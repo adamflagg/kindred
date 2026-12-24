@@ -9,6 +9,8 @@ import (
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/types"
+
+	bunkrequests "github.com/camp/kindred/pocketbase/bunk_requests"
 )
 
 // ReconcileLifecycleSync makes a camper's bunk requests follow them when they
@@ -20,7 +22,10 @@ import (
 //   - puts the declined requests back if the camper returns to that session,
 //     once any friend they name is there too.
 //
-// Requests staff edited, made or merged by hand are never written.
+// Requests staff edited, made or merged by hand are treated the same (owner,
+// 2026-12-23). A staff decline is never undone: one made before the move is not
+// touched, and one made after it clears the note this job restores from (the
+// staff-save hook in pocketbase/bunk_requests).
 //
 // This complements the orphan-purge in bunk_requests sync (which handles
 // cancellations by deleting OBRs/BRs for requesters no longer enrolled) and
@@ -87,10 +92,9 @@ func (s *ReconcileLifecycleSync) Sync(_ context.Context) error {
 	return nil
 }
 
-// sessionMoveKey is the metadata key holding what a request was before this job
-// declined it, so a camper who switches back gets it as it stood. Reading the
-// answer again could not do that: the old row still holds the unique key.
-const sessionMoveKey = "before_session_move"
+// staffRequestKey is where the bunkrequests.SessionMoveKey note names the request
+// it is about, when that request was staff's own.
+const staffRequestKey = "staff_request"
 
 // yearEnrollments is person cm_id -> enrollment for the year.
 type yearEnrollments map[int]*requesterEnrollment
@@ -171,23 +175,21 @@ func reconcileRequestLifecycle(app core.App, year int) (int, error) {
 	}
 	slog.Info("reconcile_request_lifecycle complete", "year", year,
 		"declined", total.declined, "restored", total.restored, "answers_to_reread", total.reread,
-		"staff_requests_left", total.staffLeft, "save_errors", saveErrors)
+		"staff_requests_declined", total.staffDeclined, "save_errors", saveErrors)
 	return saveErrors, nil
 }
 
 // sessionMoveCounts is what one run did, for the log.
 type sessionMoveCounts struct {
 	declined, restored, reread int
-	// staffLeft counts staff's own requests still standing in a session their
-	// camper has left. They stay until staff act, so they are counted each run.
-	staffLeft int
+	staffDeclined              int // how many of declined were staff's own
 }
 
 func (c *sessionMoveCounts) add(o sessionMoveCounts) {
 	c.declined += o.declined
 	c.restored += o.restored
 	c.reread += o.reread
-	c.staffLeft += o.staffLeft
+	c.staffDeclined += o.staffDeclined
 }
 
 // reconcileRequester brings one requester's requests in line with their
@@ -214,12 +216,6 @@ func reconcileRequester(app core.App, cmID, year int, enrollments yearEnrollment
 		}
 
 		declined := br.GetString("status") == "declined"
-		if isStaffWork(br) {
-			if !here && !declined {
-				counts.staffLeft++
-			}
-			continue
-		}
 		switch {
 		case here && declined:
 			// A friend who left meanwhile is waited for: Phase C, which would decline
@@ -240,6 +236,9 @@ func reconcileRequester(app core.App, cmID, year int, enrollments yearEnrollment
 				return counts, saveErr
 			}
 			counts.declined++
+			if isStaffWork(br) {
+				counts.staffDeclined++
+			}
 			left[field] = true
 		}
 	}
@@ -273,16 +272,21 @@ func requestMetadata(br *core.Record) map[string]any {
 }
 
 // declineForMove declines a request in a session its requester has left, noting
-// what it was.
+// what it was so a camper who switches back gets it as it stood. Reading the
+// answer again could not do that: the old row still holds the unique key.
 func declineForMove(app core.App, br *core.Record) error {
 	metadata := requestMetadata(br)
-	metadata[sessionMoveKey] = map[string]any{
+	before := map[string]any{
 		"status":             br.GetString("status"),
 		"disposition_reason": br.GetString("disposition_reason"),
 	}
+	if isStaffWork(br) {
+		before[staffRequestKey] = br.Id
+	}
+	metadata[bunkrequests.SessionMoveKey] = before
 	br.Set("metadata", metadata)
 	br.Set("status", "declined")
-	br.Set("disposition_reason", "session_mismatch")
+	br.Set("disposition_reason", bunkrequests.ReasonSessionMismatch)
 	if err := app.Save(br); err != nil {
 		return fmt.Errorf("decline request %s: %w", br.Id, err)
 	}
@@ -290,14 +294,16 @@ func declineForMove(app core.App, br *core.Record) error {
 }
 
 // restoreAfterReturn undoes declineForMove. It reports false for a request this
-// job did not decline.
+// job did not decline. On one that is staff's own the note must also name it: a
+// merge copies one request's metadata, the note included, onto another, and staff
+// may have declined that one.
 func restoreAfterReturn(app core.App, br *core.Record) (bool, error) {
 	metadata := requestMetadata(br)
-	before, ok := metadata[sessionMoveKey].(map[string]any)
-	if !ok {
+	before, ok := metadata[bunkrequests.SessionMoveKey].(map[string]any)
+	if !ok || (isStaffWork(br) && before[staffRequestKey] != br.Id) {
 		return false, nil
 	}
-	delete(metadata, sessionMoveKey)
+	delete(metadata, bunkrequests.SessionMoveKey)
 	br.Set("metadata", metadata)
 	br.Set("status", before["status"])
 	br.Set("disposition_reason", before["disposition_reason"])

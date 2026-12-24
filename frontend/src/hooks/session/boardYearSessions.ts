@@ -27,6 +27,7 @@ export async function findBoardSession(
   year: number,
   cmId: number
 ): Promise<Session | undefined> {
-  const sessions = await queryClient.fetchQuery(boardYearSessionsQuery(year))
+  // The read that asked retries as a whole; retrying in here too would make 16 tries of its 4.
+  const sessions = await queryClient.fetchQuery({ ...boardYearSessionsQuery(year), retry: false })
   return sessions.find((s) => s.cm_id === cmId)
 }
