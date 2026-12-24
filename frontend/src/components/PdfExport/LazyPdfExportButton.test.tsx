@@ -21,6 +21,14 @@ vi.mock('@react-pdf/renderer', () => ({
 }))
 vi.mock('./BunkPlanReport', () => ({ BunkPlanReport: () => null }))
 
+const ROSTERS = { plan: 'Plan A', asOf: 'May 18, 2027, 2:20 PM', cabins: [] }
+const { fetchCabinRosters, fetchWithAuth } = vi.hoisted(() => ({
+  fetchCabinRosters: vi.fn(),
+  fetchWithAuth: vi.fn(),
+}))
+vi.mock('./cabinRosters', () => ({ fetchCabinRosters }))
+vi.mock('../../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth }) }))
+
 const baseStats: ValidationStatistics = {
   total_campers: 50,
   assigned_campers: 48,
@@ -47,6 +55,8 @@ const baseImpossibility: ImpossibilityReport = {
   flat: [],
 }
 const baseProps = {
+  sessionCmId: 1000002,
+  scenarioId: 'scen00000000001',
   sessionName: 'Session 3',
   year: 2026,
   plannerName: 'Test Staff',
@@ -60,6 +70,7 @@ describe('LazyPdfExportButton', () => {
     mockToBlob.mockReset()
     mockToBlob.mockResolvedValue(new Blob(['mock-pdf'], { type: 'application/pdf' }))
     pdfMock.mockClear()
+    fetchCabinRosters.mockResolvedValue(ROSTERS)
     // vi.spyOn auto-restores via vi.restoreAllMocks in vitest's afterEach
     // (config: restoreMocks/clearMocks). Use spyOn rather than direct prototype
     // assignment so sibling tests don't inherit the stubs.
@@ -93,6 +104,34 @@ describe('LazyPdfExportButton', () => {
     expect(toastError.mock.calls[0]?.[0]).toMatch(/pdf/i)
     // Button returns to ready state (not stuck on "Preparing PDF…")
     expect(screen.getByRole('button', { name: /export pdf/i })).not.toBeDisabled()
+  })
+
+  it('reads the cabins of the plan being checked when clicked, and prints them', async () => {
+    render(<LazyPdfExportButton {...baseProps} />)
+    expect(fetchCabinRosters).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /export pdf/i }))
+
+    await waitFor(() => expect(pdfMock).toHaveBeenCalled())
+    expect(fetchCabinRosters).toHaveBeenCalledWith({
+      sessionCmId: 1000002,
+      year: 2026,
+      scenarioId: 'scen00000000001',
+      fetchWithAuth,
+    })
+    const element = pdfMock.mock.calls[0]?.[0] as { props: { rosters?: unknown } }
+    expect(element.props.rosters).toBe(ROSTERS)
+  })
+
+  it('makes no PDF when the cabins cannot be read, and says so', async () => {
+    fetchCabinRosters.mockRejectedValue(new Error('down'))
+    render(<LazyPdfExportButton {...baseProps} />)
+    fireEvent.click(screen.getByRole('button', { name: /export pdf/i }))
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith('PDF export failed. Please try again.')
+    )
+    expect(pdfMock).not.toHaveBeenCalled()
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled()
   })
 
   // #2 — logoUrl must reach BunkPlanReport so the cover-page <Image src={logoUrl}>

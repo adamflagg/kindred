@@ -11,6 +11,9 @@ import { snip } from './snip'
 
 vi.mock('@react-pdf/renderer', () => ({ pdf: () => ({ toBlob: async () => new Blob([]) }) }))
 vi.mock('../../components/PdfExport/BunkPlanReport', () => ({ BunkPlanReport: () => null }))
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
+}))
 
 function controls(on: boolean) {
   return render(
@@ -71,6 +74,7 @@ describe('button capture 12b: graph toggles and PDF export', () => {
   it('PdfExport/LazyPdfExportButton.tsx:76 export pdf (emeraldSm)', () => {
     render(
       <LazyPdfExportButton
+        sessionCmId={1000003}
         sessionName="Session 3"
         year={2026}
         plannerName="Jane Smith"
