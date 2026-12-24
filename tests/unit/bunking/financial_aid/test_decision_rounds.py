@@ -831,6 +831,13 @@ def test_a_post_of_the_camps_match_alone_offers_the_family_nothing() -> None:
     assert offers_nothing(ev("post", amount=Decimal(500), snapshot={"match": "500", "regular_open": True}))
 
 
+def test_a_converted_match_lock_offers_nothing_whatever_amount_it_carries() -> None:
+    """The conversion copies the match-only round's lock and its recorded match apart, so they can differ (a lock lowered
+    for the cost). The mark alone says it: Round 1 is still to be offered."""
+    lowered = {"match": "500", "regular_open": True}
+    assert offers_nothing(ev("post", amount=Decimal(300), snapshot=lowered))
+
+
 def test_a_post_with_the_camps_own_part_or_a_price_is_an_offer() -> None:
     priced = {"result": {"r1": "0"}, "match": "500"}
     assert not offers_nothing(ev("post", amount=Decimal(500), snapshot=priced))  # the match covers a priced Round 1
