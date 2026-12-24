@@ -1257,6 +1257,24 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
   })
 
   /**
+   * The press names the season on screen, so that season is the one it must
+   * refresh: after the Oct 15 rollover staff still view the prior one.
+   */
+  it.each([
+    [2027, 2026],
+    [2026, undefined],
+  ])('with %s the primary season, a press on 2026 sends the year %s', async (primary, sent) => {
+    currentStatus = bunkingStatus({ _configured_year: primary })
+    renderSummerShell()
+    await screen.findByText('Bunk 4')
+
+    fireEvent.click(screen.getByRole('button', { name: /Refresh Bunking/i }))
+    await waitFor(() =>
+      expect(vi.mocked(syncService.refreshBunking)).toHaveBeenCalledWith(expect.anything(), sent)
+    )
+  })
+
+  /**
    * The press emits "Refreshing bunks & assignments for ...". If the chain then
    * aborts, the handler used to `return` in silence: the board kept its
    * pre-refresh rows and nothing said why. `RefreshHousingButton` toasts the
