@@ -67,8 +67,8 @@ not true departures. 401 are pure cancellations (no enrolled records for that pe
 ## Velocity Reference
 
 Day 1 and Velocity's Applications view count applicants, each camper once (`api/services/applications.py`). The day
-applied is `effective_date`, repaired by the time on file (the sync's first sight of the record, or the registration
-form's); see "Applicants" in `metrics-module.md`. Velocity's Enrolled view counts camper-sessions by the day enrolled
+applied is `effective_date`, repaired by the time on file (the sync's first sight of the record, or of it sent in when it
+was first seen incomplete, or the registration form's); see "Applicants" in `metrics-module.md`. Velocity's Enrolled view counts camper-sessions by the day enrolled
 (below).
 
 | Status | Applications | Enrolled view | Day applied | Day enrolled | Day left |

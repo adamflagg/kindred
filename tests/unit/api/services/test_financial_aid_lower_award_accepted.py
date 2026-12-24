@@ -24,10 +24,12 @@ from api.services.financial_aid_decisions_service import (
     TODO_LOWER_AWARD,
     FinancialAidDecisionsService,
     _lowered_rounds,
+    as_of_instant,
     lower_award_todo,
 )
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_today import build_today
+from bunking.financial_aid.decisions import DecisionEvent, fold_rounds
 from tests.unit.api.services.decisions_fakes import (
     T0,
     FakeDecisionsStore,
@@ -285,3 +287,95 @@ def test_a_lowering_the_regular_part_cannot_hold_is_left_for_a_person() -> None:
     assert _lowered_rounds(with_extra, Decimal(500)) is None  # type: ignore[arg-type]
     unposted = SimpleNamespace(rounds=[SimpleNamespace(**{**vars(posted), "status": "needs_offer"}, match=Decimal(0))])
     assert _lowered_rounds(unposted, Decimal(500)) is None  # type: ignore[arg-type]
+
+
+# --- CampMinder must once have held what is locked --------------------------------------------------------------
+
+
+def _hand_ticked_late_match(store: FakeDecisionsStore, amount: str) -> None:
+    """A match recorded after Round 1 posted, and its own Posted tick by hand on Apr 1, before the next sync."""
+    for kind, hour, lock_source in (("match", 1, ""), ("match_post", 2, "tick")):
+        store.events.append(
+            DecisionEvent(
+                id=f"ev{len(store.events):013d}",
+                request_id=EMMA,
+                round=1,
+                kind=kind,  # type: ignore[arg-type]
+                created=APR1 + timedelta(hours=hour),
+                amount=Decimal(amount),
+                effective_on=date(2027, 4, 1) if kind == "match_post" else None,
+                lock_source=lock_source,
+                snapshot={"fund": "camp_match"},
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_hand_ticked_late_match_campminder_does_not_hold_yet_is_no_lowering() -> None:
+    """Round 1's 1,500 and a 500 grant reach the cost, so a 300 match takes the family 300 past it. A sync has run
+    since the match was ticked and found no match line: CampMinder is 300 below the locks by exactly the amount over,
+    but it never held them, so nobody lowered anything."""
+    store = _store(lowered_to=None)
+    _hand_ticked_late_match(store, "300")
+    register = [_late_grant("500")]
+    out = await _service(store, register).ledger_ticks(YEAR)
+    assert (out.lowered, _lowerings(store)) == (0, [])
+    row = await _row(store, register)
+    assert row.total_posted == 1800.0
+    assert row.confirmation is not None
+    assert (row.confirmation.status, row.confirmation.gap) == ("short", -300.0)
+    assert "not_reconciled" in (row.queues or [])
+
+
+@pytest.mark.asyncio
+async def test_an_unrelated_reverse_and_repost_does_not_make_the_missing_match_a_lowering() -> None:
+    store = _store(lowered_to=None)
+    store.camp_lines.clear()
+    seed_line(store, 9001, "1500", posted=T0, reversed_at=APR1)
+    seed_line(store, 9002, "1500", posted=APR1)
+    _hand_ticked_late_match(store, "300")
+    out = await _service(store, [_late_grant("500")]).ledger_ticks(YEAR)
+    assert (out.lowered, _lowerings(store)) == (0, [])
+
+
+@pytest.mark.asyncio
+async def test_a_reversal_and_a_lower_repost_is_taken_on_the_reposts_day() -> None:
+    store = _store(lowered_to=None)
+    store.camp_lines.clear()
+    seed_line(store, 9001, "1500", posted=T0, reversed_at=APR1)
+    seed_line(store, 9002, "1000", posted=APR3)
+    assert (await _service(store, [_late_grant()]).ledger_ticks(YEAR)).lowered == 1
+    assert [(e.amount, e.effective_on) for e in store.events if e.kind == "lower"] == [
+        (Decimal(1000), date(2027, 4, 3))
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_lowering_by_reversal_alone_is_dated_to_the_reversal() -> None:
+    """The award sat on two lines and the registrar reversed one with no new line: CampMinder held all of it until
+    Apr 3, so a past date before then still reads 1,500."""
+    store = _store(lowered_to=None)
+    store.camp_lines.clear()
+    seed_line(store, 9001, "1000", posted=T0)
+    seed_line(store, 9002, "500", posted=T0, reversed_at=APR3)
+    assert (await _service(store, [_late_grant()]).ledger_ticks(YEAR)).lowered == 1
+    lowering = store.events[-1]
+    assert (lowering.kind, lowering.amount, lowering.effective_on) == ("lower", Decimal(1000), date(2027, 4, 3))
+    store.events[-1] = replace(lowering, created=APR3 + timedelta(days=1))  # recorded by that night's sync
+
+    def posted_as_of(day: date) -> Decimal | None:
+        return fold_rounds(store.events, as_of=as_of_instant(day), posted_by=day)[EMMA][1].locked_amount
+
+    assert posted_as_of(date(2027, 3, 20)) == Decimal(1500)
+    assert posted_as_of(date(2027, 4, 2)) == Decimal(1500)
+    assert posted_as_of(date(2027, 4, 3)) == Decimal(1000)
+
+
+@pytest.mark.asyncio
+async def test_a_reversed_line_with_no_reversal_day_dates_nothing() -> None:
+    """CampMinder data is not expected to carry one: its day is unknown, so the lines that have one decide."""
+    store = _store(lowered_to="1000")
+    line = seed_line(store, 9005, "200", posted=T0, reversed_at=APR3 + timedelta(days=1))
+    store.camp_lines[-1] = replace(line, reversal_date=None)
+    assert (await _service(store, [_late_grant()]).ledger_ticks(YEAR)).lowered == 1
+    assert store.events[-1].effective_on == date(2027, 4, 3)

@@ -161,6 +161,16 @@ func (w *RateLimitedSheetsWriter) DeleteSheet(
 		})
 }
 
+// DeleteColumn delegates to inner writer with rate limiting and 429 retry.
+func (w *RateLimitedSheetsWriter) DeleteColumn(
+	ctx context.Context, spreadsheetID, sheetTab, header string,
+) error {
+	return w.executeWithRetry(ctx, "DeleteColumn",
+		[]*rate.Limiter{w.readLimiter, w.writeLimiter}, func() error {
+			return w.inner.DeleteColumn(ctx, spreadsheetID, sheetTab, header)
+		})
+}
+
 // ApplyFormatting delegates to inner writer with rate limiting and 429 retry.
 func (w *RateLimitedSheetsWriter) ApplyFormatting(
 	ctx context.Context, spreadsheetID string, format *SheetFormat,

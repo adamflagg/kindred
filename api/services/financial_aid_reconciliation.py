@@ -785,17 +785,26 @@ def _status(awaiting: bool, held: Decimal, due: Decimal) -> ConfirmationStatus:
 FROM_THE_LEDGER: Final = frozenset({"ledger", "placement", ADDED_AT_CAMPMINDER})
 
 
-def _awaiting(state: RoundState | None, synced_at: datetime | None) -> bool:
-    """The tick was made after the last successful ledger sync ("awaiting tonight's sync", D59).
-    A tick made from money already in CampMinder never waits for it (FROM_THE_LEDGER)."""
-    if state is None or state.lock_source in FROM_THE_LEDGER:
+def _tick_awaits(lock_source: str, ticked_at: datetime | None, synced_at: datetime | None) -> bool:
+    if lock_source in FROM_THE_LEDGER:
         return False
-    return synced_at is None or state.locked_at is None or state.locked_at > synced_at
+    return synced_at is None or ticked_at is None or ticked_at > synced_at
+
+
+def _awaiting(state: RoundState | None, synced_at: datetime | None) -> bool:
+    """The tick was made after the last successful ledger sync ("awaiting tonight's sync", D59): the round's own, or
+    its late match's, which has its own tick whatever ticked Round 1.
+    A tick made from money already in CampMinder never waits for it (FROM_THE_LEDGER)."""
+    if state is None:
+        return False
+    if state.late_match_posted and _tick_awaits(state.late_match_lock_source, state.late_match_locked_at, synced_at):
+        return True
+    return _tick_awaits(state.lock_source, state.locked_at, synced_at)
 
 
 def awaits_sync(state: RoundState | None, synced_at: datetime | None) -> bool:
-    """A posted round's own tick awaits tonight's sync (`_awaiting`): a person's tick made after the last successful
-    sync. V1 marks such a round CM ✓ "pending" (AWAITING_SYNC_TEXT)."""
+    """A posted round's own tick, or its late match's, awaits tonight's sync (`_awaiting`): a person's tick made after
+    the last successful sync. V1 marks such a round CM ✓ "pending" (AWAITING_SYNC_TEXT)."""
     return _awaiting(state, synced_at)
 
 
@@ -806,6 +815,23 @@ def _live_net(lines: Iterable[CampLine], at: datetime | None = None) -> Decimal:
 def live_net(lines: Iterable[CampLine]) -> Decimal:
     """The net of the live lines: what CampMinder holds now (main spec §11)."""
     return _live_net(lines)
+
+
+def lowered_on(lines: Sequence[CampLine], at_least: Decimal) -> date | None:
+    """The camp day CampMinder came down to what it holds now, or None when it never held `at_least` on the request, so
+    nothing was lowered: a hand-ticked late match whose line isn't there yet reads short by its amount too. `lines` are
+    all the request's lines, reversed ones included. What CampMinder held is read at each line's post date, so an
+    unrelated reverse-and-repost proves nothing. The day is the latest live line's post day or reversed line's reversal
+    day; a reversed line with no reversal date dates nothing.
+
+    Known limits: a request lowered once already held the higher amount before, so a hand-ticked late match on it after
+    that lowering still passes. And a round ticked Posted by hand that CampMinder posts at the lowered amount from the
+    start, or lowers before its late match is posted, was never held whole there: it stays short, for a person."""
+    held = (_live_net(lines, line.post_date) for line in lines if line.post_date is not None)
+    if max(held, default=ZERO) < at_least:
+        return None
+    moved = (line.reversal_date if line.is_reversed else line.post_date for line in lines)
+    return max((camp_date(at) for at in moved if at is not None), default=None)
 
 
 def locked_total(priced: PricedRequest) -> Decimal:

@@ -393,6 +393,8 @@ export interface LodgingUnitCardProps {
    * `''` (the default) is a family weekend, unchanged.
    */
   sessionType?: string
+  /** The session is male-only (Men's): the Assign dialog's chips drop "Child under 2". */
+  maleOnly?: boolean
   /**
    * kindred#2759 follow-up, ADULT WEEKENDS ONLY. The weekend's unlinked
    * Jotform filings, offered by the write-in box so a write-in can be made
@@ -463,6 +465,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   onPlaceParty,
   onOpenParty,
   sessionType = '',
+  maleOnly = false,
   jotformFilings,
   onOpenWriteIn,
   partyNoteSlots,
@@ -2077,6 +2080,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           // The weekend's type (kindred#2765), so the header and the candidate
           // rows grade an adult weekend by the same rule this card does.
           sessionType={sessionType}
+          maleOnly={maleOnly}
           jotformFilings={isAdult ? jotformFilings : undefined}
           isSaving={savingAvailability}
           onSelect={(party) => {

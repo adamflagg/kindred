@@ -2,7 +2,8 @@
 
 Owner, 2026-12-22: "applicants, period". Everyone who sent an application in counts, whatever happened next. The
 day is the day the family signed up, not the day the office got to it: CampMinder's ``effective_date`` has no time,
-and in some seasons a bulk approval overwrote it with a later day.
+and in some seasons a bulk approval overwrote it with a later day. Nor is it the day they started the form (owner,
+2026-12-23): an application counts from when it was sent in.
 """
 
 from collections.abc import Iterable, Sequence
@@ -55,14 +56,15 @@ def synced_live(records: Iterable[Any], opens: date) -> bool:
     return first is not None and first < midnight(opens)
 
 
-def signed_up_at(record: Any, *, live: bool, form_times: Sequence[str]) -> datetime | None:
+def signed_up_at(record: Any, *, live: bool, form_times: Sequence[str], sent_in: str | None = None) -> datetime | None:
     """When the family sent this application in, or None when nothing on file has a time.
 
-    A season synced live reads the hourly sync's first sight of the record. An older one reads the family's
-    earliest registration-form answer near the application date.
+    A season synced live reads the hourly sync's first sight of the record, or of it sent in (``sent_in``, from
+    ``fetch_sent_in_times``) when the sync first saw it unfinished. An older one reads the family's earliest
+    registration-form answer near the application date.
     """
     if live:
-        seen = _moment(getattr(record, "created", None))
+        seen = _moment(sent_in) or _moment(getattr(record, "created", None))
         return seen - _SYNC_EVERY if seen else None
     dated = parse_date_only(getattr(record, "effective_date", "") or "")
     if not dated:
@@ -72,12 +74,21 @@ def signed_up_at(record: Any, *, live: bool, form_times: Sequence[str]) -> datet
     return min((m for raw in form_times if (m := _moment(raw)) is not None and opens <= m < closes), default=None)
 
 
-def applied_on(record: Any, *, live: bool, form_times: Sequence[str], first_charge: str | None = None) -> date | None:
+def applied_on(
+    record: Any,
+    *,
+    live: bool,
+    form_times: Sequence[str],
+    first_charge: str | None = None,
+    sent_in: str | None = None,
+) -> date | None:
     """The day this application was sent in: the time on file, else the date CampMinder has for it.
 
-    Never later than ``first_charge``, when the session's fee posted: a camper is charged once they have a spot. The
+    CampMinder's date is not asked once the sync saw the application go in (``sent_in``): some rows keep the day the
+    form was started. Never later than ``first_charge``, when the session's fee posted: a camper is charged once they have a spot. The
     2020-21 bulk cancellations wrote their own day over the application date, months after the charge.
     """
-    moments = (signed_up_at(record, live=live, form_times=form_times), _moment(first_charge))
-    days = [registered_day(record), *(m.date() for m in moments if m is not None)]
+    moments = (signed_up_at(record, live=live, form_times=form_times, sent_in=sent_in), _moment(first_charge))
+    dated = None if live and _moment(sent_in) else registered_day(record)
+    days = [dated, *(m.date() for m in moments if m is not None)]
     return min((day for day in days if day is not None), default=None)

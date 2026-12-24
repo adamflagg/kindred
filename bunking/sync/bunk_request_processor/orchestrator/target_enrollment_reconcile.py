@@ -14,7 +14,8 @@ directions:
     enrolled in the BR's session (as the requester must be too) → flip to
     pending with disposition_reason="enrollment_change". Only these three
     reasons are eligible; other declines (self_referential,
-    requester_not_attending, empty/manual-decline) stay declined.
+    requester_not_attending, empty/manual-decline) stay declined, and so does one
+    reconcile_request_lifecycle is holding for a requester who left the session.
 
 Active enrollment is keyed per-session: a person can be enrolled in
 multiple sessions in the same year, and a separate cancelled/withdrawn row
@@ -49,6 +50,10 @@ _REOPEN_ELIGIBLE_REASONS: frozenset[str] = frozenset(
     {"target_not_attending", "session_mismatch", "target_not_enrolled"}
 )
 
+# reconcile_request_lifecycle's note, in metadata, of what a request was before it declined it
+# because the requester left the session (SessionMoveKey in pocketbase/bunk_requests/hooks.go).
+_SESSION_MOVE_KEY = "before_session_move"
+
 
 @dataclass(frozen=True)
 class TargetReconcileAction:
@@ -71,7 +76,8 @@ def compute_target_reconcile_actions(
 
     Args:
         bunk_requests: rows with at least `id`, `requester_id`, `requestee_id`,
-            `session_id`, `status`, and `disposition_reason` keys.
+            `session_id`, `status`, and `disposition_reason` keys, and `metadata`
+            when they have any.
         active_sessions_by_cm_id: cm_id → set of session_cm_ids the person is
             actively enrolled in (status_id == 2). A person absent from this
             map has no active enrollment and is treated as not attending.
@@ -106,6 +112,10 @@ def compute_target_reconcile_actions(
             requester = br.get("requester_id")
             if requester and br.get("session_id") not in active_sessions_by_cm_id.get(requester, set()):
                 continue
+            # Requester back again: that job still puts the request back as it stood, staff's
+            # approval included. This phase also runs on uploads, so it can get here first.
+            if _session_move_will_restore(br):
+                continue
             # Only reopen if target is now actively enrolled in the BR's session
             if active_sessions and br.get("session_id") in active_sessions:
                 actions.append(
@@ -136,6 +146,19 @@ def compute_target_reconcile_actions(
                 )
 
     return actions
+
+
+def _session_move_will_restore(br: dict[str, Any]) -> bool:
+    """Whether reconcile_request_lifecycle puts this declined request back itself.
+
+    Mirrors restoreAfterReturn there. A merge makes a request staff's own and can copy another's note
+    onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
+    merged one comes up for review here instead. A staff save drops the note, so it needs no check.
+    """
+    metadata = br.get("metadata")
+    if not isinstance(metadata, dict) or _SESSION_MOVE_KEY not in metadata:
+        return False
+    return not metadata.get("merged_from") or metadata[_SESSION_MOVE_KEY].get("staff_request") == br["id"]
 
 
 def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
@@ -185,6 +208,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
             "session_id": getattr(br, "session_id", None),
             "status": getattr(br, "status", None),
             "disposition_reason": getattr(br, "disposition_reason", None),
+            "metadata": getattr(br, "metadata", None),
         }
         for br in brs
     ]
