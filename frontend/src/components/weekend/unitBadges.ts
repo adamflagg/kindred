@@ -375,7 +375,7 @@ export function availabilityAction(unit: LodgingUnitRow): AvailabilityAction | n
   }
   // NO SURFACE REACHES THIS BRANCH TODAY, and that is deliberate rather than
   // an oversight. Releasing a staff cabin to families is a registry edit on the
-  // season's row now (Manage -> Lodging), not a per-weekend override: the
+  // season's row now (Weekend → Setup), not a per-weekend override: the
   // weekend Inventory tab that used to host it was removed with year-scoping,
   // and the board cannot host it because `isPlanningInventory` (boardLayout.ts)
   // excludes a `staff_default` unit with no override — which is precisely the

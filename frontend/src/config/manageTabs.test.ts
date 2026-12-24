@@ -3,13 +3,12 @@ import { MANAGE_TABS, canSeeTab } from './manageTabs'
 import { Permission } from '../constants/permissions'
 
 describe('MANAGE_TABS', () => {
-  it('has eight entries in the order Geo, Registration, Session Lineage, Sheets, Lodging, Sync, Config, Audit', () => {
+  it('has seven entries in the order Geo, Registration, Session Lineage, Sheets, Sync, Config, Audit', () => {
     expect(MANAGE_TABS.map((tab) => tab.id)).toEqual([
       'geo',
       'registration',
       'lineage',
       'sheets',
-      'lodging',
       'sync',
       'config',
       'audit',
@@ -21,7 +20,6 @@ describe('MANAGE_TABS', () => {
     ['registration', Permission.REGISTRATION_MANAGE],
     ['lineage', Permission.REGISTRATION_MANAGE],
     ['sheets', Permission.SHEETS_EXPORT],
-    ['lodging', Permission.BUNKING_MANAGE],
   ])('keeps %s as a permission-gated tab with codename %s', (id, codename) => {
     const tab = MANAGE_TABS.find((t) => t.id === id)
     expect(tab?.access).toEqual({ kind: 'permission', codename })

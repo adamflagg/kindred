@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 
 import { CurrentYearContext, type CurrentYearContextType } from '../../../hooks/useCurrentYear'
 
@@ -662,5 +663,21 @@ describe('LodgingUnitsPanel — the dialog is named for assistive tech', () => {
     await user.click(screen.getByRole('button', { name: 'New unit' }))
 
     expect(screen.getByRole('dialog', { name: 'Add a unit' })).toBeInTheDocument()
+  })
+})
+
+describe('a season with no units yet (#3511)', () => {
+  it('links to Season under Weekend › Setup, keeping the season in the address', async () => {
+    listLodgingUnits.mockResolvedValueOnce([])
+    render(
+      <MemoryRouter initialEntries={['/weekend/setup/units?year=2026']}>
+        <LodgingUnitsPanel />
+      </MemoryRouter>,
+      { wrapper }
+    )
+    expect(await screen.findByRole('link', { name: 'Season' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/season?year=2026'
+    )
   })
 })
