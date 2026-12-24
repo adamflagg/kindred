@@ -2,9 +2,10 @@
  * LazyPdfExportButton — single-click download.
  *
  * Reads the cabins as they stand (see cabinRosters.ts), lazy-loads
- * @react-pdf/renderer and BunkPlanReport on first click, generates the PDF as a Blob, and triggers a browser download via a
- * synthetic <a> click. Browser settings (e.g. "always ask where to save")
- * control whether the OS save-as dialog appears.
+ * @react-pdf/renderer and BunkPlanReport on first click, generates the PDF
+ * as a Blob, and triggers a browser download via a synthetic <a> click.
+ * Browser settings (e.g. "always ask where to save") control whether the
+ * OS save-as dialog appears.
  */
 import { useState } from 'react'
 import toast from '../../kit/toast'
