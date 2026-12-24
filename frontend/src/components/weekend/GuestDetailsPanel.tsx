@@ -78,6 +78,7 @@ function CabinMatesSection({
                 onClick={() => {
                   onOpenParty(mate)
                 }}
+                title={mate.display_name}
                 className={`${KIT_LINK_NAME} min-w-0 truncate text-left`}
               >
                 {mate.display_name}
@@ -90,7 +91,10 @@ function CabinMatesSection({
         })}
         {writeIns.map((writeIn, index) => (
           <div key={`write-in-${String(index)}`} className="flex min-w-0 items-baseline gap-1">
-            <span className="text-foreground min-w-0 truncate text-sm font-medium">
+            <span
+              title={writeIn.name}
+              className="text-foreground min-w-0 truncate text-sm font-medium"
+            >
               {writeIn.name}
             </span>
             {writeIn.people > 1 && (

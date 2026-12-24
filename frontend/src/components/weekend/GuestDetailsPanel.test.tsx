@@ -348,6 +348,21 @@ describe('GuestDetailsPanel — who is in the cabin', () => {
     ])
   })
 
+  it('shows a cut name whole when it is pointed at, a write-in’s too', () => {
+    const cabin = {
+      ...CABIN,
+      write_ins: [{ unit_id: 'u1', occupant_name: 'Rosalind Zabriskie-Featherstonehaugh' }],
+    } as LodgingUnitRow
+    const mate = named(1000005, 'Persephone Vandermeulen-Achterberg')
+    show({ parties: [guest(), mate], units: [cabin] })
+    for (const name of [
+      'Persephone Vandermeulen-Achterberg',
+      'Rosalind Zabriskie-Featherstonehaugh',
+    ]) {
+      expect(screen.getByText(name)).toHaveAttribute('title', name)
+    }
+  })
+
   it('switches to a cabin-mate on a click of their name', async () => {
     const onOpenParty = vi.fn()
     show({ parties: [guest(), quiana], onOpenParty })
