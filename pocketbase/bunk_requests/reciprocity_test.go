@@ -619,7 +619,7 @@ func TestHook_RequesterIDMutationRecomputesOldPair(t *testing.T) {
 	}
 }
 
-// A request staff merged into another is no longer asked for, though its row stays resolved so a split can bring it back.
+// A request staff merged into another is no longer asked for. Its row stays resolved so a split can bring it back.
 func TestHook_AMergedAwayRequestDoesNotMakeAPairMutual(t *testing.T) {
 	setup := func(t *testing.T) (app core.App, rowAB, rowBA *core.Record) {
 		t.Helper()
