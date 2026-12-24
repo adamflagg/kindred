@@ -17,6 +17,7 @@ from api.constants.collections import (
     BUNK_REQUESTS,
     PERSONS,
 )
+from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
@@ -269,7 +270,7 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         batch_size = 100
         for batch_ids in batched(person_cm_ids, batch_size, strict=False):
             person_filter = " || ".join([f"requester_id = {int(pid)}" for pid in batch_ids])
-            filter_str = f"({person_filter}) && session_id = {session_cm_id} && year = {year} && status = \"resolved\" && (merged_into = '' || merged_into = null)"
+            filter_str = f'({person_filter}) && session_id = {session_cm_id} && year = {year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
 
             try:
                 requests = self.pb.collection(BUNK_REQUESTS).get_full_list(

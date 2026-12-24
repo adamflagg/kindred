@@ -18,6 +18,7 @@ from api.constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
+from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.services.camp_calendar import default_season_year
 from api.utils.pb_filters import pb_escape
@@ -511,7 +512,7 @@ class SocialGraphBuilder:
                 query_params={
                     "filter": f"year = {year} && session_id = {session_cm_id} && "
                     f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
-                    f'status = "resolved"'
+                    f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
                 },
             )
 
@@ -772,7 +773,7 @@ class SocialGraphBuilder:
             query_params={
                 "filter": f"year = {year} && session_id = {session_cm_id} && "
                 f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
-                f'status = "resolved"'
+                f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
             },
         )
 
