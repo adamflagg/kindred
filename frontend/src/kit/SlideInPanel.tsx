@@ -1,15 +1,15 @@
 /**
- * The weekend board's slide-in side panel: the SHELL `FamilyDetailsPanel` was
- * built in, extracted so a second panel -- a Jotform-linked write-in's
- * (kindred#2759 follow-up) -- is the same component rather than a copy.
+ * The slide-in side panel of a Jotform-linked write-in (kindred#2759
+ * follow-up), the user and role drawers, and the lineage history. A panel
+ * about a person or a family is a `SlideOverPanel` instead.
  *
- * What it owns is the interaction contract, unchanged from when it lived
- * inline: `{ onClose, requestClose }` with `requestClose` driving an animated
- * close, the `pointer-events-none fixed inset-0 z-[59]` click-outside layer,
+ * What it owns is the interaction contract: `{ onClose, requestClose }` with
+ * `requestClose` driving an animated close, the `pointer-events-none fixed
+ * inset-0 z-[59]` click-outside layer,
  * `data-panel="family-details"` (which `shouldKeepPanelsOpen` reads, so a
  * click on either panel never dismisses it), and a full `ui/modalStack` token
  * for Escape and the backdrop. The closing half of it is `useSlideInClose`,
- * which the adult guest panel shares. The panel supplies the header's title
+ * which `SlideOverPanel` shares. The panel supplies the header's title
  * and subtitle and the body.
  */
 import type { ReactNode } from 'react'

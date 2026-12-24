@@ -668,9 +668,10 @@ func dropBunkStaff(app core.App, year int, candidates []strandedCandidate) []str
 //     is gone whether or not staff moved it, as a cancelled camper's
 //     hand-placed summer draft is.
 //  2. lodging_assignments (the mirror): audit only. Logs and counts; never
-//     deletes. Deletion belongs to LodgingAssignmentsSync.deleteLodgingOrphans,
-//     driven by absence from the CampMinder cabin value -- the same split of
-//     responsibility bunk_assignments already has with the pass above.
+//     deletes. Deletion belongs to LodgingAssignmentsSync: deleteLodgingOrphans
+//     for a party no longer enrolled, sweepClearedPlacements for one whose
+//     CampMinder cabin was cleared -- the same split of responsibility
+//     bunk_assignments already has with the pass above.
 //
 // holdDeletes holds step 1 exactly as it holds the summer delete above (enrollmentDeleteHold).
 func reconcileLodgingOrphans(app core.App, year int, stats *Stats, dryRun bool, holdDeletes string) error {

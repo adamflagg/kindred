@@ -78,10 +78,7 @@ const CARD_SITES_FLAT = [
   'frontend/src/pages/metrics/today/TodayPage.tsx',
   'frontend/src/components/admin/users/RolesMatrix.tsx',
 ]
-const CARD_SITES_PANEL = [
-  'frontend/src/components/camper/IdentityPanel.tsx',
-  'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
-]
+const CARD_SITES_PANEL = ['frontend/src/components/camper/IdentityPanel.tsx']
 const CARD_SITES_STONE = [
   'frontend/src/components/CampersView.tsx',
   'frontend/src/components/SessionList.tsx',
@@ -279,7 +276,6 @@ const HEAD_ENTRIES: KitEntry[] = [
     origin: [
       'frontend/src/components/camper/SiblingsPanel.tsx',
       'frontend/src/components/camper/CampJourneyTimeline.tsx',
-      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
     ],
     nearest: ['card.panel-fold', 'hero.loud'],
     note: 'camper/household panel gradient head',

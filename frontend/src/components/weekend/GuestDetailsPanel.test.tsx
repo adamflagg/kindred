@@ -468,7 +468,7 @@ describe('GuestDetailsPanel — closing and switching', () => {
   it('a guest picked mid-close arrives open, from the top, with the same sections folded', async () => {
     const { rerender } = show({ party: guest({ flags: { needs_power: true } }) })
     await userEvent.click(screen.getByRole('button', { name: /^Housing needs/ }))
-    const scroller = screen.getByTestId('guest-panel-scroll')
+    const scroller = screen.getByTestId('guest-details-panel-scroll')
     scroller.scrollTop = 120
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
 

@@ -574,15 +574,27 @@ describe('fetchLatestUploadRun', () => {
         ],
       }),
     })
-    const run = await fetchLatestUploadRun(fetchWithAuth)
+    const run = await fetchLatestUploadRun(fetchWithAuth, 2027)
     const url = fetchWithAuth.mock.calls[0]![0] as string
     expect(url).toContain("trigger='upload'")
     expect(url).toContain('session_breakdown')
     expect(run?.run_id).toBe('r1')
   })
+
+  // CampMinder reuses session ids across seasons, so a run of another season holds rows for this
+  // season's session id too: the 2027 board listed 2026's campers.
+  it("asks for the viewed season's upload only", async () => {
+    const fetchWithAuth = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ items: [] }) })
+    await fetchLatestUploadRun(fetchWithAuth, 2026)
+    await fetchLatestUploadRun(fetchWithAuth, 2027)
+    const filters = fetchWithAuth.mock.calls.map(([url]) =>
+      new URL(url as string, 'http://x').searchParams.get('filter')
+    )
+    expect(filters).toEqual(["trigger='upload' && year=2026", "trigger='upload' && year=2027"])
+  })
   it('returns null on non-ok response', async () => {
     const fetchWithAuth = vi.fn().mockResolvedValue({ ok: false })
-    expect(await fetchLatestUploadRun(fetchWithAuth)).toBeNull()
+    expect(await fetchLatestUploadRun(fetchWithAuth, 2027)).toBeNull()
   })
   it('returns null when status_breakdown is malformed (non-numeric counts)', async () => {
     const fetchWithAuth = vi.fn().mockResolvedValue({
@@ -598,7 +610,7 @@ describe('fetchLatestUploadRun', () => {
         ],
       }),
     })
-    expect(await fetchLatestUploadRun(fetchWithAuth)).toBeNull()
+    expect(await fetchLatestUploadRun(fetchWithAuth, 2027)).toBeNull()
   })
 
   it('drops malformed session_breakdown slices so counts never go NaN downstream', async () => {
@@ -618,7 +630,7 @@ describe('fetchLatestUploadRun', () => {
         ],
       }),
     })
-    const run = await fetchLatestUploadRun(fetchWithAuth)
+    const run = await fetchLatestUploadRun(fetchWithAuth, 2027)
     expect(run?.session_breakdown).toEqual({
       '1000001': { resolved: 8, pending: 2, declined: 0 },
     })
@@ -638,7 +650,7 @@ describe('fetchLatestUploadRun', () => {
         ],
       }),
     })
-    const run = await fetchLatestUploadRun(fetchWithAuth)
+    const run = await fetchLatestUploadRun(fetchWithAuth, 2027)
     expect(run?.session_breakdown).toEqual({
       '1000001': { resolved: 5, pending: 1, declined: 0 },
     })

@@ -84,7 +84,7 @@ describe('WriteInCard', () => {
     expect(nameSpan.className).not.toMatch(/\btruncate\b/)
     // `min-w-0` STAYS: it is what lets the flex child shrink below its
     // content width, which is what makes it wrap rather than overflow the
-    // card (same reasoning `HouseholdJourneyCard` records for its own span).
+    // card (same reasoning `HouseholdHistorySection` records for its own span).
     expect(nameSpan.className).toMatch(/\bmin-w-0\b/)
   })
 

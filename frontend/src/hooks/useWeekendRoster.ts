@@ -166,7 +166,6 @@ export function useHouseholdMedical(year: number, householdCmId: number | null, 
     enabled: enabled && householdCmId !== null,
     staleTime: 0,
     gcTime: 0,
-    retry: false,
     queryFn: () => fetchHouseholdMedical(fetchWithAuth, year, householdCmId as number),
   })
 }
@@ -184,7 +183,6 @@ export function usePersonNeedNarrative(year: number, personCmId: number | null, 
     enabled: enabled && year > 0 && personCmId !== null,
     staleTime: 0,
     gcTime: 0,
-    retry: false,
     queryFn: () => fetchPersonNeedNarrative(fetchWithAuth, year, personCmId as number),
   })
 }

@@ -1,8 +1,8 @@
-"""Tests that the newest upload run is exempt from retention deletion.
+"""Tests that each season's newest upload run is exempt from retention deletion.
 
-The per-session "what's new" summary reads the latest trigger='upload' run.
-Even if many scheduled runs push the upload run past MAX_RUNS or MAX_AGE_DAYS,
-the single most-recent upload run must be preserved.
+The per-session "what's new" summary reads the latest trigger='upload' run of
+the season on screen. Even if many scheduled runs push that run past MAX_RUNS or
+MAX_AGE_DAYS, the most recent upload run of every season must be preserved.
 """
 
 from typing import Any
@@ -11,9 +11,10 @@ from unittest.mock import MagicMock
 from bunking.sync.bunk_request_processor.debug.retention import MAX_RUNS, cleanup_old_runs
 
 
-def _run(rid: str, created: str, trigger: str = "scheduled", pinned: bool = False) -> MagicMock:
+def _run(rid: str, created: str, trigger: str = "scheduled", pinned: bool = False, year: int = 2026) -> MagicMock:
     r = MagicMock()
     r.id = rid
+    r.year = year
     r.run_id = rid  # retention code uses run.run_id for trace lookups
     r.created = created
     r.trigger = trigger
@@ -25,14 +26,11 @@ def _make_pb(
     expired_runs: list[MagicMock],
     unpinned_runs: list[MagicMock],
     total_count: int,
-    newest_upload: MagicMock | None,
 ) -> tuple[MagicMock, list[str]]:
     """Build a PB mock wired to the real cleanup_old_runs query structure.
 
     The mock is keyed on method + filter, so call order is irrelevant.
 
-    - debug_pipeline_runs.get_list(1, 1, query_params={trigger='upload'})
-        -> page whose .items is [newest_upload] (or [] when no upload runs)
     - debug_pipeline_runs.get_list(1, 1)  (no query_params)
         -> page whose .total_items is total_count (pinned-count estimation)
     - debug_pipeline_runs.get_full_list(filter='... created < ...')  -> expired_runs
@@ -67,15 +65,9 @@ def _make_pb(
     def runs_get_list(
         page: int = 1, per_page: int = 30, query_params: dict[str, Any] | None = None, **kwargs: object
     ) -> MagicMock:
-        f = (query_params or {}).get("filter", "")
         page_result = MagicMock()
-        if "trigger" in f and "upload" in f:
-            # Newest-upload single-row fetch
-            page_result.items = [newest_upload] if newest_upload else []
-        else:
-            # Total-count fetch (no query_params)
-            page_result.total_items = total_count
-            page_result.items = []
+        page_result.total_items = total_count
+        page_result.items = []
         return page_result
 
     runs_col.get_list.side_effect = runs_get_list
@@ -102,7 +94,6 @@ class TestNewestUploadRunExemption:
             expired_runs=[],
             unpinned_runs=all_unpinned,
             total_count=total,
-            newest_upload=upload,
         )
 
         cleanup_old_runs(pb)
@@ -127,7 +118,6 @@ class TestNewestUploadRunExemption:
             expired_runs=[],
             unpinned_runs=all_unpinned,
             total_count=total,
-            newest_upload=newer_upload,  # only newer_upload is exempt
         )
 
         cleanup_old_runs(pb)
@@ -147,7 +137,6 @@ class TestNewestUploadRunExemption:
             expired_runs=[],
             unpinned_runs=all_unpinned,
             total_count=total,
-            newest_upload=None,
         )
 
         result = cleanup_old_runs(pb)
@@ -166,9 +155,29 @@ class TestNewestUploadRunExemption:
             expired_runs=[old_upload],  # time-based filter would normally catch it
             unpinned_runs=all_unpinned,
             total_count=total,
-            newest_upload=old_upload,  # but it's the newest (only) upload run
         )
 
         cleanup_old_runs(pb)
 
         assert "upload-ancient" not in deleted, "The newest upload run must be exempt from time-based deletion too"
+
+    def test_newest_upload_of_each_season_is_exempt(self) -> None:
+        """A 2027 upload must not let the 2026 one age out: the 2026 board still reads it."""
+        upload_2027 = _run("upload-2027", "2027-03-20T00:00:00Z", trigger="upload", year=2027)
+        upload_2026 = _run("upload-2026", "2026-05-20T00:00:00Z", trigger="upload")
+        older_2026 = _run("upload-2026-older", "2026-05-01T00:00:00Z", trigger="upload")
+        scheduled = [_run(f"s{i}", f"2027-03-{21 + i // 6:02d}T{i % 6:02d}:00:00Z", year=2027) for i in range(60)]
+
+        all_unpinned = list(reversed(scheduled)) + [upload_2027, upload_2026, older_2026]  # newest first
+
+        pb, deleted = _make_pb(
+            expired_runs=[upload_2026, older_2026],
+            unpinned_runs=all_unpinned,
+            total_count=len(all_unpinned),
+        )
+
+        cleanup_old_runs(pb)
+
+        assert "upload-2027" not in deleted
+        assert "upload-2026" not in deleted, "Each season's newest upload run must be kept"
+        assert "upload-2026-older" in deleted, "Only the newest upload run of a season is kept"

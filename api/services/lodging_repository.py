@@ -1590,7 +1590,8 @@ class LodgingRepository:
     @cached_by_year(lodging_cache, tables=_COHORT_VALUE_TABLES)
     async def fetch_adult_need_values(self, year: int) -> list[Any]:
         """Every adult guest's own housing-need answers in `year` (kindred#2766):
-        Adult-Bathroom, Adult-CPAP, Housing Accomodation and Adult-Opt Out.
+        Adult-Bathroom, Adult-CPAP, Housing Accomodation, Adult-Opt Out and
+        Adult-Infant.
 
         ⛔ `ADULT_NEED_FIELD_CM_IDS`, and nothing else. Only the booleans parsed
         from these reach the roster (`adult_need_answers.adult_need_flags_by_person`).

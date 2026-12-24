@@ -166,8 +166,12 @@ describe('seasons a chip cannot answer for', () => {
   })
 
   it('words the infant gap for infants, unless bathroom or power is picked too', () => {
-    expect(notes(2025, 'infant')[0]).toMatch(/infant/i)
-    expect(notes(2025, 'infant', 'power')).toHaveLength(1)
-    expect(notes(2025, 'infant', 'power')[0]).toMatch(/Bathroom and power/)
+    expect(notes(2024, 'infant')[0]).toMatch(/infant/i)
+    expect(notes(2024, 'infant', 'power')).toHaveLength(1)
+    expect(notes(2024, 'infant', 'power')[0]).toMatch(/Bathroom and power/)
+  })
+
+  it('says nothing of infants from 2025, the first season with answers', () => {
+    expect(notes(2025, 'infant')).toEqual([])
   })
 })

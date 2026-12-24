@@ -187,7 +187,6 @@ export function useCamperEnrollment(
       return { allCampers }
     },
     enabled: isValidPersonId,
-    retry: false,
   })
 
   const allAttendees = data?.allCampers ?? []
