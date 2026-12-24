@@ -8,6 +8,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { pickDay, typeDay } from '../../../test/dayBox'
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import { RequestSetPicker } from './RequestSetPicker'
 
@@ -99,19 +100,27 @@ describe('RequestSetPicker', () => {
     fireEvent.click(button(/^Requests: /))
     const date = screen.getByLabelText('Received through')
     expect(date).toHaveValue('2027-03-10')
-    fireEvent.change(date, { target: { value: '2027-04-01' } })
+    typeDay(date, '2027-04-01')
     expect(onChange).not.toHaveBeenCalled()
     fireEvent.blur(date)
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'date', date: '2027-04-01' })
-    fireEvent.change(date, { target: { value: '' } })
+    typeDay(date, '')
     fireEvent.blur(date)
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'all' })
+  })
+
+  it('takes a day picked from the calendar at once, and stays open', () => {
+    const onChange = renderPicker({ kind: 'all' })
+    fireEvent.click(button(/^Requests: /))
+    pickDay(screen.getByLabelText('Received through'), '2027-04-01')
+    expect(onChange.mock.calls).toEqual([[{ kind: 'date', date: '2027-04-01' }]])
+    expect(screen.getByTestId('request-set-popover')).toBeInTheDocument()
   })
 
   it('keeps the popover open while a day is typed, and closes on Escape or a press outside', async () => {
     renderPicker({ kind: 'all' })
     await userEvent.click(button(/^Requests: /))
-    fireEvent.change(screen.getByLabelText('Received through'), { target: { value: '2027-04-01' } })
+    typeDay(screen.getByLabelText('Received through'), '2027-04-01')
     expect(screen.getByTestId('request-set-popover')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByTestId('request-set-popover')).toBeNull()
@@ -125,7 +134,7 @@ describe('RequestSetPicker', () => {
     await userEvent.click(button(/^Requests: /))
     const date = screen.getByLabelText('Received through')
     await userEvent.click(date)
-    fireEvent.change(date, { target: { value: '2027-04-01' } })
+    typeDay(date, '2027-04-01')
     await userEvent.click(document.body)
     expect(onChange.mock.calls).toEqual([[{ kind: 'date', date: '2027-04-01' }]])
     expect(screen.queryByTestId('request-set-popover')).toBeNull()

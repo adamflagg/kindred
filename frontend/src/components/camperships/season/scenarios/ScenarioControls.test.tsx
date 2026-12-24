@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { campToday } from '../../../../kit/dates'
+import { pickDay, typeDay } from '../../../../test/dayBox'
 import { ScenarioControls, ScenarioPile } from './ScenarioControls'
 
 type Props = ComponentProps<typeof ScenarioControls>
@@ -114,9 +115,7 @@ describe('the control line (§S5 A; scenarios-2): one kit toolbar row', () => {
     await pickPrice('Through a date…')
     expect(props.onPrice).toHaveBeenLastCalledWith({ kind: 'date', date: campToday() })
     again({ price: { kind: 'date', date: '2027-02-01' } })
-    const box = screen.getByLabelText('Price through')
-    fireEvent.change(box, { target: { value: '2027-02-10' } })
-    fireEvent.blur(box)
+    pickDay(screen.getByLabelText('Price through'), '2027-02-10')
     expect(props.onPrice).toHaveBeenLastCalledWith({ kind: 'date', date: '2027-02-10' })
   })
 
@@ -124,12 +123,11 @@ describe('the control line (§S5 A; scenarios-2): one kit toolbar row', () => {
   it('prices a typed date once, on Enter, and an emptied box returns to the last date', () => {
     const props = setup({ price: { kind: 'date', date: '2027-02-01' } })
     const box = screen.getByLabelText('Price through')
-    for (const day of ['2027-03-01', '2027-03-15', '0202-03-15', '2027-03-15'])
-      fireEvent.change(box, { target: { value: day } })
+    for (const day of ['2027-03-01', '2027-03-15', '0202-03-15', '2027-03-15']) typeDay(box, day)
     expect(props.onPrice).not.toHaveBeenCalled()
     fireEvent.keyDown(box, { key: 'Enter' })
     expect(props.onPrice).toHaveBeenLastCalledWith({ kind: 'date', date: '2027-03-15' })
-    fireEvent.change(box, { target: { value: '' } })
+    typeDay(box, '')
     fireEvent.blur(box)
     expect(box).toHaveValue('2027-02-01')
     expect(props.onPrice).toHaveBeenCalledTimes(1)
