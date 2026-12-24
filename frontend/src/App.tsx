@@ -9,7 +9,11 @@ import { ScenarioProvider } from './contexts/ScenarioContext'
 import { LockGroupProvider } from './contexts/LockGroupContext'
 import { ProgramProvider } from './contexts/ProgramContext'
 import { SeasonRedirect } from './components/SeasonRedirect'
-import { LodgingMovedRedirect, ManageRedirect } from './components/ManageRedirects'
+import {
+  ConfigMovedRedirect,
+  LodgingMovedRedirect,
+  ManageRedirect,
+} from './components/ManageRedirects'
 import { RootRedirect } from './components/RootRedirect'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ViewAsPreviewNote } from './components/ViewAsPreviewNote'
@@ -21,6 +25,7 @@ import { Permission } from './constants/permissions'
 import { MONEY_OPEN_PERMISSIONS } from './config/aidNav'
 import { CAMPERSHIPS_OPEN_PERMISSIONS } from './config/programAccess'
 import { LINEAGE_ROUTE } from './config/lineageRoute'
+import { SUMMER_SETUP_PATH, SUMMER_SETUP_TABS } from './config/summerSetup'
 import { WEEKEND_SETUP_PATH } from './config/weekendSetup'
 import { AuthLayout } from './layouts/AuthLayout'
 import { AppLayout } from './layouts/AppLayout'
@@ -39,8 +44,8 @@ const CamperDetail = lazy(() => import('./components/CamperDetail'))
 const SyncTab = lazy(() =>
   import('./components/admin/SyncTab').then((m) => ({ default: m.SyncTab }))
 )
-const ConfigTab = lazy(() =>
-  import('./components/admin/ConfigTab').then((m) => ({ default: m.ConfigTab }))
+const SummerSetupPage = lazy(() =>
+  import('./components/admin/SummerSetupPage').then((m) => ({ default: m.SummerSetupPage }))
 )
 const WeekendSetupPage = lazy(() =>
   import('./components/admin/lodging/WeekendSetupPage').then((m) => ({
@@ -202,6 +207,7 @@ function App() {
                           <Route path="/manage" element={<AppLayout />}>
                             <Route index element={<ManageRedirect />} />
                             <Route path="lodging/:section?" element={<LodgingMovedRedirect />} />
+                            <Route path="config/:category?" element={<ConfigMovedRedirect />} />
                             <Route
                               element={
                                 <ErrorBoundary>
@@ -272,22 +278,6 @@ function App() {
                                 }
                               />
                               <Route
-                                path="config"
-                                element={<Navigate to="/manage/config/solver" replace />}
-                              />
-                              <Route
-                                path="config/:category"
-                                element={
-                                  <AdminRoute>
-                                    <ErrorBoundary>
-                                      <Suspense fallback={<PageSkeleton />}>
-                                        <ConfigTab />
-                                      </Suspense>
-                                    </ErrorBoundary>
-                                  </AdminRoute>
-                                }
-                              />
-                              <Route
                                 path="audit"
                                 element={
                                   <AdminRoute>
@@ -333,6 +323,26 @@ function App() {
                                     <ScenarioComparisonPage />
                                   </Suspense>
                                 </ErrorBoundary>
+                              }
+                            />
+                            <Route
+                              path="setup"
+                              element={
+                                <SeasonRedirect
+                                  to={`${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`}
+                                />
+                              }
+                            />
+                            <Route
+                              path="setup/:tab"
+                              element={
+                                <AdminRoute>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <SummerSetupPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </AdminRoute>
                               }
                             />
                             {/* Redirects for routes moved to global */}
@@ -601,6 +611,26 @@ function App() {
                               />
                             </Route>
 
+                            <Route
+                              path="setup"
+                              element={
+                                <SeasonRedirect
+                                  to={`${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`}
+                                />
+                              }
+                            />
+                            <Route
+                              path="setup/:tab"
+                              element={
+                                <AdminRoute>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <SummerSetupPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </AdminRoute>
+                              }
+                            />
                             {/* Redirects for routes moved to global */}
                             <Route path="user" element={<Navigate to="/user" replace />} />
                             <Route path="users" element={<Navigate to="/users" replace />} />
@@ -759,6 +789,26 @@ function App() {
                                     <WeekendRosterPage />
                                   </Suspense>
                                 </ErrorBoundary>
+                              }
+                            />
+                            <Route
+                              path="setup"
+                              element={
+                                <SeasonRedirect
+                                  to={`${SUMMER_SETUP_PATH}/${SUMMER_SETUP_TABS[0].id}`}
+                                />
+                              }
+                            />
+                            <Route
+                              path="setup/:tab"
+                              element={
+                                <AdminRoute>
+                                  <ErrorBoundary>
+                                    <Suspense fallback={<PageSkeleton />}>
+                                      <SummerSetupPage />
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </AdminRoute>
                               }
                             />
                             {/* Redirects for routes moved to global */}

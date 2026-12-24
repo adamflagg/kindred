@@ -199,7 +199,7 @@ const ROWS: ReadonlyArray<
   ],
   [
     'floatingSave',
-    ['frontend/src/components/admin/ConfigTab.tsx'],
+    ['frontend/src/components/admin/SummerSetupPage.tsx'],
     ['toolbar.row-floating-bulk'],
     'Config floating Save/Discard: fixed bottom-right, slides in',
   ],
@@ -544,7 +544,7 @@ const SEARCHES: ReadonlyArray<
   ],
   [
     'config',
-    ['frontend/src/components/admin/ConfigTab.tsx'],
+    ['frontend/src/components/admin/SummerSetupPage.tsx'],
     ['toolbar.search-hero', 'toolbar.search-parse'],
     'Config tab search: large muted box with clear button',
   ],
