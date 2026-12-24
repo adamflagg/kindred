@@ -30,6 +30,7 @@ from .data.repositories import SessionRepository
 from .debug.trace_collector import NoOpTraceCollector, TraceCollector
 from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
+from .orchestrator.orchestrator import EnrollmentLoadError
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
 
 # Setup logging
@@ -133,14 +134,19 @@ async def process_bunk_requests(
     data_context = DataAccessContext(year=year)
     data_context.initialize_sync()  # Initialize connection before use
 
-    # Create orchestrator with data context (new pattern)
-    orchestrator = RequestOrchestrator(
-        year=year,
-        session_cm_ids=session_cm_ids,
-        data_context=data_context,
-        debug=debug,
-        trace_collector=trace_collector,
-    )
+    # Create orchestrator with data context (new pattern). Building it loads the season's
+    # enrollments, and a failed load raises before the try/finally below can close the context.
+    try:
+        orchestrator = RequestOrchestrator(
+            year=year,
+            session_cm_ids=session_cm_ids,
+            data_context=data_context,
+            debug=debug,
+            trace_collector=trace_collector,
+        )
+    except Exception:
+        data_context.close()
+        raise
 
     # Get pb reference for database loading (DataAccessContext provides it)
     pb = data_context.pb_client
@@ -304,8 +310,11 @@ async def load_from_database(
         OriginalRequestsLoader,
     )
 
-    loader = OriginalRequestsLoader(pb, year, session_cm_ids=session_cm_ids)
-    loader.load_persons_cache()
+    try:
+        loader = OriginalRequestsLoader(pb, year, session_cm_ids=session_cm_ids)
+        loader.load_persons_cache()
+    except Exception as e:
+        raise EnrollmentLoadError(year, e) from e
 
     # Determine which fields to process
     # If source_fields provided, use those; otherwise use all

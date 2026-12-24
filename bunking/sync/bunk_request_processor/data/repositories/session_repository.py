@@ -112,7 +112,7 @@ class SessionRepository:
             logger.error(f"Error getting sessions for year {year}: {e}")
             return []
 
-    def get_valid_bunking_session_ids(self, year: int) -> set[int]:
+    def get_valid_bunking_session_ids(self, year: int, *, raise_on_error: bool = False) -> set[int]:
         """Get CampMinder IDs of all valid bunking sessions for a year.
 
         Valid bunking sessions are:
@@ -124,6 +124,8 @@ class SessionRepository:
 
         Args:
             year: The year to filter by
+            raise_on_error: Re-raise a failed read instead of returning an empty set, for a caller
+                that must tell "no sessions" from "could not read them"
 
         Returns:
             Set of CampMinder session IDs for valid bunking sessions
@@ -143,6 +145,8 @@ class SessionRepository:
             return result
         except Exception as e:
             logger.error(f"Error getting valid bunking sessions for year {year}: {e}")
+            if raise_on_error:
+                raise
             return set()
 
     def is_valid_bunking_session(self, session_cm_id: int, year: int) -> bool:
