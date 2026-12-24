@@ -252,6 +252,12 @@ describe("with last year's embedded sessions added to a row (the same figures as
     })
   })
 
+  it('keeps the entry at 0 when nobody was in either yet, so the session is not read as new', () => {
+    const pair = { ...pairs[0]!, prior: 0, prior_parts: [] }
+    const { compareData } = buildSessionComparisonData([two], [], seasons, {}, {}, [pair])
+    expect(compareData).toEqual([expect.objectContaining({ pairKey: 'pair-0', value: 0 })])
+  })
+
   it('keeps the "gone" row when the row it was added to did not take the server figure', () => {
     const { primaryData, compareData } = buildSessionComparisonData(
       [two],

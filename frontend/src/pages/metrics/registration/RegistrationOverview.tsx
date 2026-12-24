@@ -33,6 +33,7 @@ import { buildLengthComparisonData, lengthTotalNotes } from '../../../utils/leng
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { SessionDetailsTable } from '../../../components/metrics/SessionDetailsTable'
+import { sessionsAtZero } from '../../../components/metrics/sessionDetailRows'
 import { BreakdownChart } from '../../../components/metrics/BreakdownChart'
 import { HorizontalBarChart } from '../../../kit/charts/HorizontalBarChart'
 import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
@@ -177,6 +178,10 @@ export default function RegistrationOverview() {
     filterOptions,
     viewMode,
     selectedTeenType,
+    sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
 
   // Always use enrolled status only
@@ -260,12 +265,17 @@ export default function RegistrationOverview() {
   )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
   // The session lineage map pairs this season's sessions with the compare year's; a comparison
   // waits for it rather than pairing by name.
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
+  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock variant="page">Loading registration data...</LoadingBlock>
@@ -275,12 +285,12 @@ export default function RegistrationOverview() {
     return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
   }
 
-  if (lineagesNeeded && lineages.error) {
+  if (pairingError) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
       />
     )
   }
@@ -311,19 +321,29 @@ export default function RegistrationOverview() {
   const gradeRows = transformGenderByGrade(data.by_gender_grade)
   const compGradeRows = compData ? transformGenderByGrade(compData.by_gender_grade) : []
 
-  // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
-  // scope with a single length) only repeats the cards, so the table waits for two.
+  const seasons =
+    compareYear !== null && lineages.data
+      ? { lineages: lineages.data, year: currentYear, priorYear: compareYear }
+      : null
+  // Sessions both seasons ran, with nobody enrolled in one of them: rows at 0 for the two session tables alone
+  const atZero =
+    seasons && compData
+      ? sessionsAtZero(data.by_session, compData.by_session, seasons, sessionsRun, samePairs?.pairs)
+      : { current: [], prior: [] }
+  const priorSessions = compData && [...compData.by_session, ...atZero.prior]
   const sessionTable =
-    compareYear !== null && compData && lineages.data
+    seasons && priorSessions
       ? buildSessionComparisonData(
-          data.by_session,
-          compData.by_session,
-          { lineages: lineages.data, year: currentYear, priorYear: compareYear },
+          [...data.by_session, ...atZero.current],
+          priorSessions,
+          seasons,
           sessionDateLookup,
           sessionTypeLookup,
           samePairs?.pairs
         )
       : null
+  // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
+  // scope with a single length) only repeats the cards, so the table waits for two.
   const lengthTable = (() => {
     // Camp sessions only (owner's rule, #3663): the Quests and Teens views, and a picked teen program, have no table
     if (compareYear === null || !compData || !sessionTable) return null
@@ -1036,8 +1056,8 @@ export default function RegistrationOverview() {
         {/* Session Details Table */}
         <Card className="overflow-hidden" tour="reg-overview-session-table">
           <SessionDetailsTable
-            current={sortedBySession}
-            prior={compData?.by_session}
+            current={[...sortedBySession, ...atZero.current]}
+            prior={priorSessions}
             isComparing={isComparing}
             currentYear={currentYear}
             compareYear={compareYear}
