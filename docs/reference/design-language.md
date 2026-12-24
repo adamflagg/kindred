@@ -331,7 +331,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## Avatars
 
-- Captured, provisional (C1): `Avatar` (`user`, `navBar`, `navMenu`), `InitialTile`, `AvatarMini` (`kit/Avatar.tsx`); new code uses them until C2 settles a final piece.
+- Captured, provisional (C1): `Avatar` (`user`, `navBar`, `navMenu`), `InitialTile` (`kit/Avatar.tsx`); new code uses them until C2 settles a final piece.
 
 ## Timelines
 

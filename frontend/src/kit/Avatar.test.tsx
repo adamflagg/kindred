@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from './Avatar'
+import { Avatar, InitialTile, type InitialTileSize } from './Avatar'
 
 const classSet = (el: Element) =>
   new Set((el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean))
@@ -116,18 +116,5 @@ describe('Avatar', () => {
     const span = div.firstElementChild as Element
     expect(classSet(span)).toEqual(set(letter))
     expect(span.textContent).toBe('E')
-  })
-
-  it('AvatarMini: muted circle, title only when given', () => {
-    const { container, rerender } = render(<AvatarMini title="Emma Johnson">E</AvatarMini>)
-    const el = container.firstElementChild as Element
-    expect(classSet(el)).toEqual(
-      set(
-        'bg-muted border-background flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-medium shadow-sm'
-      )
-    )
-    expect(el.getAttribute('title')).toBe('Emma Johnson')
-    rerender(<AvatarMini>+2</AvatarMini>)
-    expect((container.firstElementChild as Element).hasAttribute('title')).toBe(false)
   })
 })

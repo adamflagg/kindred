@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react'
 
 /**
  * Avatars. PROVISIONAL (kit capture 13): captured as-is from admin/users/UserAvatar.tsx (user),
- * layouts/AppLayout.tsx (navBar, navMenu), camper/HeroHeader.tsx, CamperDetailsPanel.tsx and
- * camper/SiblingsPanel.tsx (InitialTile), and GroupDragOverlay.tsx (AvatarMini). Tone maps,
- * initials and photo URLs stay in the modules and come in as props.
+ * layouts/AppLayout.tsx (navBar, navMenu), and camper/HeroHeader.tsx, CamperDetailsPanel.tsx and
+ * camper/SiblingsPanel.tsx (InitialTile). Tone maps, initials and photo URLs stay in the
+ * modules and come in as props.
  */
 
 export type AvatarVariant = 'user' | 'navBar' | 'navMenu'
@@ -111,23 +111,6 @@ export function InitialTile({
   return (
     <div className={t.box(toneClass)}>
       <span className={t.letter}>{children}</span>
-    </div>
-  )
-}
-
-export function AvatarMini({
-  title,
-  children,
-}: {
-  readonly title?: string | undefined
-  readonly children: ReactNode
-}) {
-  return (
-    <div
-      title={title}
-      className="bg-muted border-background flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-medium shadow-sm"
-    >
-      {children}
     </div>
   )
 }

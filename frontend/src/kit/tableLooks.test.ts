@@ -84,7 +84,7 @@ describe('carried over from the modules that held these strings', () => {
   const RAW_PALETTE =
     /\b(bg|text|border)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|forest|bark|berry|parchment)-\d|(?:white|black)\b)/
 
-  it('the ruled header aliases the kit TH (seasonStyles: TH_MONEY, scenarioStyles: GROUP_HEAD)', () => {
+  it('the ruled header aliases the kit TH (scenarioStyles: GROUP_HEAD)', () => {
     expect(TABLE_LOOK.ruled.thNum).toMatch(/\btext-right\b/)
     expect(TABLE_LOOK.ruled.thNum).toBe(TH.replace('text-left', 'text-right'))
     expect(TABLE_LOOK.ruled.thGroupHead).toBe(

@@ -4,7 +4,6 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
-import { ComparisonTable } from '../../components/metrics/ComparisonTable'
 import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
 import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
@@ -38,22 +37,6 @@ const outlier = (name: string, deviation: number): RetentionOutlier => ({
 })
 
 describe('card surfaces: analytics components', () => {
-  it('card-comparison-table', () => {
-    const { container } = render(
-      <ComparisonTable
-        title="Enrollment by grade"
-        yearALabel="2026"
-        yearBLabel="2025"
-        rows={[
-          { label: 'Grade 4', yearA: 40, yearB: 36, change: 4, changePercent: 11.1 },
-          { label: 'Grade 5', yearA: 30, yearB: 33, change: -3, changePercent: -9.1 },
-        ]}
-        className="mb-4"
-      />
-    )
-    expectFixture('card', 'comparison-table-60', normalisedOuterHtml(surface(container)))
-  })
-
   it('card-comparison-summary-table', () => {
     const { container } = render(
       <ComparisonSummaryTable

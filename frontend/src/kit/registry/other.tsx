@@ -1,7 +1,7 @@
 import { Globe, Tent, User } from 'lucide-react'
 
 import { DisclosureButton, DisclosureDetails, DisclosureSection } from '../Disclosure'
-import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
+import { Avatar, InitialTile, type InitialTileSize } from '../Avatar'
 import { Keycap } from '../Keycap'
 import { KeyValueBlock, KeyValueGroup, KeyValueList, KeyValueRow } from '../KeyValue'
 import {
@@ -193,16 +193,6 @@ export const entries: KitEntry[] = [
     ['avatar.tile-sibling'],
     'h-8 rounded-lg shadow-sm'
   ),
-  {
-    id: 'avatar.mini',
-    family: 'avatar',
-    export: 'AvatarMini',
-    status: 'provisional',
-    origin: ['frontend/src/components/GroupDragOverlay.tsx'],
-    nearest: ['avatar.user'],
-    note: 'h-6 muted circle, border-2',
-    specimen: () => <AvatarMini title="Liam Garcia">L</AvatarMini>,
-  },
   {
     id: 'timeline.grid-full',
     family: 'timeline',

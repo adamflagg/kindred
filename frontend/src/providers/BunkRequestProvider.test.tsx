@@ -100,7 +100,7 @@ describe('BunkRequestProvider read shape', () => {
 
     await waitFor(() => expect(getFullListSpy).toHaveBeenCalled())
     const opts = getFullListSpy.mock.calls[0]?.[0] as { fields?: string }
-    // hasRequests (BunkCard, UnassignedCampers, FloatingUnassignedBadge) keys on
+    // hasRequests (BunkCard, FloatingUnassignedBadge) keys on
     // requester_id; nothing on the board reads any other request column.
     expect(opts.fields?.split(',').sort()).toEqual(['requester_id'])
   })

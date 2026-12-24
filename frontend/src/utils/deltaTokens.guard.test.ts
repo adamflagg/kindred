@@ -18,7 +18,6 @@ const OLD_NEUTRAL_BLUE = 'text-blue-600 dark:text-blue-400'
 /** Files whose every emerald, green and blue text ink was a change figure. */
 const ALL_CHANGE_FIGURES = [
   'components/metrics/MetricCard.tsx',
-  'components/metrics/ComparisonTable.tsx',
   'components/metrics/ComparisonSummaryTable.tsx',
   'components/metrics/geo/GeoComparisonDetailList.tsx',
   'components/metrics/RetentionNotableOutliers.tsx',

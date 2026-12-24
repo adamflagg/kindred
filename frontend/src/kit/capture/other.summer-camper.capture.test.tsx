@@ -1,17 +1,15 @@
 // Commit A for plan 13 (summer camper group): avatar tiles, the details-panel section headers,
-// the journey grid and the drag overlay, pinned on the unmigrated code. Mocks follow
+// and the journey grid, pinned on the unmigrated code. Mocks follow
 // components/CamperDetailsPanel.test.tsx; data is fictional.
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import CamperCard from '../../components/CamperCard'
 import FirstPickBadge from '../../components/camper/FirstPickBadge'
 import CamperDetailsPanel from '../../components/CamperDetailsPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
 import { HeroHeader } from '../../components/camper/HeroHeader'
 import { SiblingsPanel } from '../../components/camper/SiblingsPanel'
-import GroupDragOverlay from '../../components/GroupDragOverlay'
 import type { HistoricalRecord } from '../../hooks/camper/types'
 import { mockPerson } from '../../test/mockData'
 import { render as renderWithProviders } from '../../test/testUtils'
@@ -116,10 +114,6 @@ vi.mock('../../contexts/LockGroupContext', () => ({
     deleteLockGroup: vi.fn(),
     isLoading: false,
   }),
-}))
-// The overlay's own markup is what is pinned; the card inside it is a stub.
-vi.mock('../../components/CamperCard', () => ({
-  default: ({ camper }: { camper: { name: string } }) => <div>{camper.name}</div>,
 }))
 
 const HOUSEHOLD = 777
@@ -299,17 +293,6 @@ const camperF = {
   years_at_camp: 0,
 } as unknown as Camper
 
-function member(id: number, first: string, last: string): Camper {
-  return {
-    id: `${String(id)}:s1`,
-    name: `${first} ${last}`,
-    first_name: first,
-    last_name: last,
-    person_cm_id: id,
-    gender: 'F',
-  } as unknown as Camper
-}
-
 beforeAll(() => {
   vi.useFakeTimers({ now: new Date('2026-07-01T12:00:00Z'), toFake: ['Date'] })
 })
@@ -415,21 +398,6 @@ describe('plan 13 capture: summer camper', () => {
     expect(head).not.toBeNull()
     expectFixture('avatar', 'details-panel-head', normalisedOuterHtml(head!))
     view.unmount()
-  })
-
-  it('avatar: the group drag overlay mini avatars and the +N', () => {
-    const members = [
-      member(1000001, 'Liam', 'Garcia'),
-      member(1000002, 'Olivia', 'Chen'),
-      member(1000003, 'Emma', 'Johnson'),
-      member(1000004, 'Noah', 'Johnson'),
-      member(1000005, 'Mia', 'Johnson'),
-    ]
-    const view = render(
-      <GroupDragOverlay activeCamper={members[0]!} groupMembers={members} groupColor="#336699" />
-    )
-    expect(CamperCard).toBeDefined()
-    expectFixture('avatar', 'group-drag-overlay', normalisedHtml(view.container))
   })
 
   it('timeline: the camp journey full, compact and provenance', () => {

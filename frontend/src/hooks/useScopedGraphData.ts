@@ -47,9 +47,9 @@ export function useScopedGraphData(sessionCmId: number, filter: FilterState) {
 
   return useQuery<GraphData>({
     // Keyed under the shared `'social-graph'` root so a single
-    // `socialGraphPrefix()` invalidation refreshes both this hook and the
-    // legacy useSocialGraphData. Without that prefix-match, request mutations
-    // would leave the rendered graph stale (Issue #1040, scan-it Finding #1).
+    // `socialGraphPrefix()` invalidation refreshes this hook. Without that
+    // prefix-match, request mutations would leave the rendered graph stale
+    // (Issue #1040, scan-it Finding #1).
     queryKey: queryKeys.scopedSocialGraph(
       sessionCmId,
       currentYear,

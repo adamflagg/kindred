@@ -60,7 +60,6 @@
     "components/camperships/today/TodayTodos.tsx": 2,
     "components/metrics/ChartSideTable.tsx": 1,
     "components/metrics/ComparisonSummaryTable.tsx": 1,
-    "components/metrics/ComparisonTable.tsx": 1,
     "components/metrics/DrillDownModal.tsx": 1,
     "components/metrics/geo/GeoComparisonDetailList.tsx": 1,
     "components/metrics/geo/GeoDetailList.tsx": 1,
@@ -142,7 +141,6 @@
     "components/SolverDiagnosticsModal.tsx": 11,
     "components/SolverProgressModal.tsx": 11,
     "components/SplitRequestModal.tsx": 2,
-    "components/UnassignedCampers.tsx": 1,
     "components/ValidateBunkingButton.tsx": 3,
     "components/weekend/GuestDetailsPanel.tsx": 1,
     "components/weekend/LodgingMap.tsx": 3,
@@ -209,7 +207,6 @@
   "rawPageBand": {},
   "rawCard": {
     "components/BunkCard.tsx": 1,
-    "components/camperships/season/seasonStyles.ts": 1,
     "components/SocialNetworkGraph.tsx": 1,
     "components/weekend/LodgingUnitCard.tsx": 1,
     "kit/DialogFrame.tsx": 3,
@@ -223,9 +220,7 @@
     "pages/metrics/registration/WaitlistAnalysis.tsx": 1
   },
   "windowConfirm": {},
-  "toastImport": {
-    "test/test-utils.tsx": 1
-  },
+  "toastImport": {},
   "nativeCheck": {},
   "globalButtonClass": {
     "kit/buttonLooks.ts": 38,
@@ -346,7 +341,6 @@
     "components/graph/filter/GraphFilterTree.tsx": 1,
     "components/graph/GraphHelp.tsx": 1,
     "components/graph/GraphLegend.tsx": 1,
-    "components/GroupDragOverlay.tsx": 1,
     "components/LockGroupPanel.tsx": 2,
     "components/MergeRequestsModal.tsx": 3,
     "components/NewScenarioModal.tsx": 1,
@@ -372,7 +366,6 @@
     "components/SolverDiagnosticsModal.tsx": 3,
     "components/SolverProgressModal.tsx": 5,
     "components/SplitRequestModal.tsx": 5,
-    "components/UnassignedCampers.tsx": 2,
     "components/User.tsx": 2,
     "components/ValidateBunkingButton.tsx": 1,
     "components/weekend/FamilyCard.tsx": 1,
@@ -385,7 +378,6 @@
     "components/weekend/PushWriteInsModal.tsx": 1,
     "components/weekend/WeekendFriendGroups.tsx": 2,
     "components/weekend/WriteInCard.tsx": 1,
-    "hooks/useLockGroupDragDrop.tsx": 1,
     "pages/camperships/AidReportsPage.tsx": 1,
     "pages/metrics/trends/CancellationVelocityPage.tsx": 1,
     "pages/PermissionDeniedPage.tsx": 1,
@@ -408,7 +400,7 @@
     "kit/registry/forms.tsx#checkbox": 24,
     "kit/registry/forms.tsx#editor": 14,
     "kit/registry/forms.tsx#field": 41,
-    "kit/registry/other.tsx#avatar": 9,
+    "kit/registry/other.tsx#avatar": 8,
     "kit/registry/other.tsx#disclosure": 9,
     "kit/registry/other.tsx#kbd": 2,
     "kit/registry/other.tsx#keyvalue": 6,

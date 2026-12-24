@@ -1,8 +1,8 @@
 /**
  * Camperships' nav, tabs and who sees them (spec §3.2, §3.3, §3.6; D7, D44, D55, D62, D64, D65,
  * D76). One table, read by the nav, the tab bars, the routes and the guard test, so they can't
- * drift apart. `builtIn` is where each surface's real screen comes from (spec §12.3); until it
- * lands, the section's page says so (Decision 4).
+ * drift apart. `builtIn` is where each surface's real screen came from (spec §12.3); every one
+ * has landed, so nothing reads it.
  */
 import { Permission, type PermissionValue } from '../constants/permissions'
 import {

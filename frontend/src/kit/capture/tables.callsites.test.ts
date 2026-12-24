@@ -19,7 +19,6 @@ const CALL_SITES: readonly CallSite[] = [
   // Analytics components (Task 5)
   { file: 'components/metrics/SessionDetailsTable.tsx', looks: ['report'] },
   { file: 'components/metrics/ComparisonSummaryTable.tsx', looks: ['report'] },
-  { file: 'components/metrics/ComparisonTable.tsx', looks: ['report'] },
   { file: 'components/metrics/YearByYearTable.tsx', looks: ['reportTight'] },
   { file: 'components/metrics/DrillDownModal.tsx', looks: ['drillDown'] },
   { file: 'components/metrics/RetentionGenderTable.tsx', looks: ['retentionGender'] },
