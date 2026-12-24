@@ -397,6 +397,34 @@ describe('the budget table (RPT-7, RPT-24; #3542)', () => {
     )
   })
 
+  it('draws a season that has both typed and priced figures once for each, as the phases table does', () => {
+    const typed = COMMITTEE.budget.find((r) => r.year === 2026 && r.kind === 'headline')
+    const priced = SPLIT.budget.filter((r) => r.year === 2027).map((r) => ({ ...r, year: 2026 }))
+    const both = {
+      ...SPLIT,
+      budget: [...(typed ? [typed] : []), ...priced],
+    }
+    const columns = budgetColumns(noteOf)
+    const seen = (pools: 'all' | 'pool') =>
+      budgetRows(both, pools).map((r) =>
+        ['season', 'pool', 'round1', 'awarded'].map((k) => {
+          const cell = r.cells[columns.findIndex((c) => c.key === k)]
+          return cell && reportText(cell)
+        })
+      )
+    expect(seen('all')).toEqual([
+      ['2026 · r', 'All pools', '—', '$460,000'],
+      ['2026 · P', 'All pools', '$1,000', '$1,500'],
+    ])
+    expect(seen('pool')).toEqual([
+      ['2026 · r', 'All pools', '—', '$460,000'],
+      ['2026 · P', 'Pool A', '$1,000', '$1,500'],
+      ['2026 · P', 'All pools', '$1,000', '$1,500'],
+    ])
+    const keys = budgetRows(both, 'pool').map((r) => r.key)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
   it('has no note about a season, on screen, in Copy or in the CSV', () => {
     const heading = committeeHeading(SPLIT, 'Budget against actuals by pool')
     const columns = budgetColumns(noteOf)

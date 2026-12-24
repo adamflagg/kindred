@@ -406,20 +406,23 @@ export function budgetRows(committee: ApiAidCommitteeReport, pools: PoolsView): 
     ],
   })
   const out: ReportRow[] = []
-  const years = [...new Set(committee.budget.map((r) => r.year))]
-  for (const year of years) {
-    const rows = committee.budget.filter((r) => r.year === year)
+  // A season can carry both finance's typed figures (r) and Kindred's own (P): each is drawn on its own, as the
+  // phases table does, so a typed row never hides the rounds.
+  const seasons = new Map<string, BudgetRow[]>()
+  for (const row of committee.budget) {
+    const key = `budget-${String(row.year)}${row.basis === 'r' ? '-r' : ''}`
+    seasons.set(key, [...(seasons.get(key) ?? []), row])
+  }
+  for (const [key, rows] of seasons) {
     const headline = rows.find((r) => r.kind === 'headline')
     const split = rows.filter((r) => r.kind === 'pool' || r.kind === 'no_pool')
     // This season always shows its pools; past seasons only under By pool.
-    const showPools = split.length > 0 && (pools === 'pool' || year === committee.year)
+    const showPools = split.length > 0 && (pools === 'pool' || rows[0]?.year === committee.year)
     if (showPools) {
-      split.forEach((row, index) =>
-        out.push(line(row, false, true, `budget-${String(year)}-${String(index)}`))
-      )
-      if (headline) out.push(line(headline, true, false, `budget-${String(year)}-all`))
+      split.forEach((row, index) => out.push(line(row, false, true, `${key}-${String(index)}`)))
+      if (headline) out.push(line(headline, true, false, `${key}-all`))
     } else if (headline) {
-      out.push(line(headline, false, false, `budget-${String(year)}-all`))
+      out.push(line(headline, false, false, `${key}-all`))
     }
   }
   return out
