@@ -818,27 +818,43 @@ describe('PostValidationResultsModal — Details by request source order', () =>
   })
 })
 
-describe('PostValidationResultsModal — Capacity by gender section', () => {
-  it('renders female and male capacity bars from statistics.capacity_by_gender', () => {
+describe('PostValidationResultsModal — Placed by gender section', () => {
+  const placedRows = (all_gender: { placed: number; enrolled: number }) => {
     render(
       <PostValidationResultsModal
         sessionCmId={1000001}
         isOpen={true}
         onClose={() => {}}
         results={makeResults({
-          capacity_by_gender: {
-            female: { capacity: 65, assigned: 62 },
-            male: { capacity: 85, assigned: 66 },
+          placed_by_area: {
+            girls: { placed: 62, enrolled: 65 },
+            boys: { placed: 66, enrolled: 66 },
+            all_gender,
           },
         })}
       />
     )
-    expect(screen.getByText(/capacity by gender/i)).toBeInTheDocument()
-    expect(screen.getByText(/62.*\/.*65/)).toBeInTheDocument()
-    expect(screen.getByText(/66.*\/.*85/)).toBeInTheDocument()
+    return screen.getAllByTestId('placed-by-area').map((row) => row.textContent)
+  }
+
+  it('shows how many enrolled girls, boys and all-gender campers have a cabin, not beds', () => {
+    expect(placedRows({ placed: 9, enrolled: 10 })).toEqual([
+      'Girls62 of 65 placed',
+      'Boys66 of 66 placed',
+      'All-gender9 of 10 placed',
+    ])
+    expect(screen.getByText('Placed by gender')).toBeInTheDocument()
+    expect(screen.queryByText(/capacity by gender/i)).not.toBeInTheDocument()
   })
 
-  it('hides Capacity by gender when field is absent', () => {
+  it('leaves the all-gender row out when nobody is enrolled in an all-gender session', () => {
+    expect(placedRows({ placed: 0, enrolled: 0 })).toEqual([
+      'Girls62 of 65 placed',
+      'Boys66 of 66 placed',
+    ])
+  })
+
+  it('hides the section when the field is absent', () => {
     render(
       <PostValidationResultsModal
         sessionCmId={1000001}
@@ -847,7 +863,7 @@ describe('PostValidationResultsModal — Capacity by gender section', () => {
         results={makeResults()}
       />
     )
-    expect(screen.queryByText(/capacity by gender/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Placed by gender')).not.toBeInTheDocument()
   })
 })
 

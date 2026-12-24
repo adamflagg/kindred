@@ -283,9 +283,11 @@ describe('button capture 12b: modal faces', () => {
         isOpen
         onClose={() => {}}
         results={{
-          valid: false,
-          errors: ['Gender capacity issues: Boys: 97 campers, 96 beds (1 OVER)'],
-          warnings: [],
+          valid: true,
+          errors: [],
+          warnings: [
+            "The planned cabins can't hold everyone enrolled. Boys: 97 enrolled, 96 beds.",
+          ],
           statistics: preStats,
           impossibility_report: makeImpossibilityReport({
             total_impossible: 1,

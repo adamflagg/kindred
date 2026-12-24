@@ -263,11 +263,8 @@ export interface ValidationStatistics {
     /** "n/a" for age_preference entries. */
     target_bunk_name: string
   }>
-  /** TG-polish: per-gender bunk capacity + assigned counts. */
-  capacity_by_gender?: {
-    female: { capacity: number; assigned: number }
-    male: { capacity: number; assigned: number }
-  }
+  /** Enrolled campers with a cabin, never beds (#2942). All-gender campers are in neither other group. */
+  placed_by_area?: Record<'girls' | 'boys' | 'all_gender', { placed: number; enrolled: number }>
 }
 
 // Shared cache type for the pre-check query — written by PreValidateRequestsButton

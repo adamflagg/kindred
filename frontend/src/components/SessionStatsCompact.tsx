@@ -1,4 +1,4 @@
-import { Users, Home, TrendingUp, AlertCircle } from 'lucide-react'
+import { Users, Home, AlertCircle } from 'lucide-react'
 import { StatDivider, StatItem, StatStrip } from '../kit/Tiles'
 import type { Bunk, Camper } from '../types/app-types'
 
@@ -7,7 +7,6 @@ type AreaFilter = 'all' | 'boys' | 'girls' | 'all-gender'
 interface SessionStatsCompactProps {
   bunks: Bunk[]
   campers: Camper[]
-  defaultCapacity?: number
   selectedArea?: AreaFilter
   agSessionCmIds?: number[] // CampMinder IDs of AG sessions for this parent
 }
@@ -15,13 +14,12 @@ interface SessionStatsCompactProps {
 export default function SessionStatsCompact({
   bunks,
   campers,
-  defaultCapacity = 12,
   selectedArea = 'all',
   agSessionCmIds = [],
 }: SessionStatsCompactProps) {
   const agSessionIdSet = new Set(agSessionCmIds)
 
-  // Filter bunks based on selected area (for capacity/bunk count)
+  // Filter bunks based on selected area (for the bunk count)
   const filteredBunks = bunks.filter((bunk) => {
     if (selectedArea === 'all') return true
     const bunkGender = bunk.gender.toLowerCase()
@@ -74,12 +72,6 @@ export default function SessionStatsCompact({
     { boys: 0, girls: 0 }
   )
 
-  // Calculate capacity: bunk count × default capacity (from config)
-  // No overage logic - always use the standard capacity
-  const totalCapacity = filteredBunks.length * defaultCapacity
-
-  const utilization = totalCapacity > 0 ? (assignedCampers.length / totalCapacity) * 100 : 0
-
   return (
     <StatStrip>
       {/* Total Campers */}
@@ -127,15 +119,6 @@ export default function SessionStatsCompact({
         <Home className="text-primary h-4 w-4" />
         <span className="font-semibold">{filteredBunks.length}</span>
         <span className="text-muted-foreground">bunks</span>
-      </StatItem>
-
-      <StatDivider />
-
-      {/* Beds Filled */}
-      <StatItem>
-        <TrendingUp className="text-accent-foreground h-4 w-4" />
-        <span className="font-semibold">{utilization.toFixed(1)}%</span>
-        <span className="text-muted-foreground">beds filled</span>
       </StatItem>
 
       {/* Unassigned - highlighted if > 0 */}

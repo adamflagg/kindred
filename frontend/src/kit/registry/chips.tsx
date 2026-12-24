@@ -260,16 +260,8 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
       'frontend/src/components/RequestRowDesktop.tsx',
       'frontend/src/components/PostValidationResultsModal.tsx',
     ],
-    nearest: ['chip.full-2p5x1-xs-sb'],
+    nearest: ['chip.full-2p5x1-xs-sb-f-capitalize-gap-1'],
     note: '2 call-site files',
-  },
-  {
-    shape: 'full-2.5x1-xs-sb',
-    export: 'Chip',
-    tones: ['destructive_15.destructive.nodark'],
-    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
-    nearest: ['chip.full-2p5x1-xs-m'],
-    note: '1 call-site file',
   },
   {
     shape: 'full-2.5x1-xs-sb+f+capitalize+gap-1',
@@ -281,7 +273,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
       'muted.muted-foreground.nodark',
     ],
     origin: ['frontend/src/components/AllCamperRequestsModal.tsx'],
-    nearest: ['chip.full-2p5x1-xs-sb'],
+    nearest: ['chip.full-2p5x1-xs-m'],
     note: '1 call-site file',
   },
   {

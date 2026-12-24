@@ -29,8 +29,8 @@ import { keepSeason } from '../utils/programUrls'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from '../kit/toast'
 import { Modal } from '../kit/Modal'
+import { placedByAreaRows } from '../utils/placedByArea'
 import { TrackBar } from '../kit/charts/Bars'
-import type { TrackTone } from '../kit/charts/chartLook'
 import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
 import { formatSourceField } from '../utils/formatSourceField'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
@@ -682,6 +682,7 @@ export function PostCheckContents({
   )
   // Need to compute these even when modal is closed since Modal might render conditionally
   const statistics = results.statistics
+  const placedRows = placedByAreaRows(statistics)
   // Memoize issues to prevent dependency array changes on every render
   const issues = useMemo(() => results.issues, [results.issues])
   const parentTotal = statistics.material_parent_requests ?? 0
@@ -1134,36 +1135,30 @@ export function PostCheckContents({
               </div>
             )}
 
-          {/* Capacity by gender */}
-          {statistics.capacity_by_gender && (
+          {/* Placed by gender */}
+          {placedRows.length > 0 && (
             <div className="px-5 pt-3">
               <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-stone-900">Capacity by gender</h3>
-                    <p className="mt-0.5 text-xs text-stone-500">
-                      Bunk fill compared to enrolled camper count
-                    </p>
-                  </div>
-                </div>
+                <h3 className="text-sm font-semibold text-stone-900">Placed by gender</h3>
+                <p className="mt-0.5 text-xs text-stone-500">Enrolled campers who have a cabin</p>
                 <div className="mt-2">
-                  {Object.entries(statistics.capacity_by_gender ?? {}).map(([g, cap]) => {
-                    const pct =
-                      cap.capacity > 0 ? Math.round((cap.assigned / cap.capacity) * 100) : 0
-                    const tone: TrackTone =
-                      cap.assigned > cap.capacity ? 'red' : pct >= 90 ? 'amber' : 'emerald'
-                    return (
-                      <div key={g} className="flex items-center gap-2 py-1.5">
-                        <span className="w-14 text-xs font-medium text-stone-700 capitalize">
-                          {g}
-                        </span>
-                        <TrackBar variant="capacity" pct={Math.min(pct, 100)} tone={tone} />
-                        <span className="min-w-[80px] text-right text-xs text-stone-600">
-                          {cap.assigned} / {cap.capacity}
-                        </span>
-                      </div>
-                    )
-                  })}
+                  {placedRows.map(({ label, placed, enrolled }) => (
+                    <div
+                      key={label}
+                      data-testid="placed-by-area"
+                      className="flex items-center gap-2 py-1.5"
+                    >
+                      <span className="w-16 text-xs font-medium text-stone-700">{label}</span>
+                      <TrackBar
+                        variant="capacity"
+                        pct={enrolled > 0 ? (placed / enrolled) * 100 : 0}
+                        tone={placed < enrolled ? 'amber' : 'emerald'}
+                      />
+                      <span className="min-w-[104px] text-right text-xs text-stone-600">
+                        {placed} of {enrolled} placed
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

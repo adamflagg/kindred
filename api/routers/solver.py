@@ -478,7 +478,9 @@ async def pre_validate_solver(
         report = filter_immaterial_requests(report)
 
         # --- Statistics ---
-        total_capacity = sum(b.capacity for b in solver_input.bunks)
+        # Cabins, not plans: one planned under two of the session's all-gender sessions is here once per session.
+        cabins = list({b.campminder_id: b for b in solver_input.bunks}.values())
+        total_capacity = sum(b.capacity for b in cabins)
         total_requests = sum(1 for r in solver_input.requests if is_counted_request(r))
         requests_by_person: dict[int, list[Any]] = {}
         for req in solver_input.requests:
@@ -511,9 +513,9 @@ async def pre_validate_solver(
             elif person.gender == "F":
                 girls_campers += 1
 
-        boys_capacity = sum(b.capacity for b in solver_input.bunks if b.gender == "M")
-        girls_capacity = sum(b.capacity for b in solver_input.bunks if b.gender == "F")
-        ag_capacity = sum(b.capacity for b in solver_input.bunks if b.gender in ("Mixed", "AG"))
+        boys_capacity = sum(b.capacity for b in cabins if b.gender == "M")
+        girls_capacity = sum(b.capacity for b in cabins if b.gender == "F")
+        ag_capacity = sum(b.capacity for b in cabins if b.gender in ("Mixed", "AG"))
 
         capacity_breakdown = {
             "boys": {"campers": boys_campers, "beds": boys_capacity, "sufficient": boys_campers <= boys_capacity},
@@ -527,7 +529,7 @@ async def pre_validate_solver(
 
         # Staff adjust the cabins after a plan exists, so too few beds is a heads-up, not a blocker (#2942).
         # With no cabins at all, the error below says it.
-        if solver_input.bunks:
+        if cabins:
             short = [
                 f"{label}: {area['campers']} enrolled, {_beds(area['beds'])}."
                 for label, area in zip(("Boys", "Girls", "All-gender"), capacity_breakdown.values(), strict=True)
@@ -538,7 +540,7 @@ async def pre_validate_solver(
             if short:
                 warnings.append(" ".join(["The planned cabins can't hold everyone enrolled.", *short]))
 
-        if len(solver_input.bunks) == 0:
+        if not cabins:
             errors.append("Session has no bunks configured.")
         if total_campers == 0:
             errors.append("Session has no campers.")
@@ -582,7 +584,7 @@ async def pre_validate_solver(
             "warnings": warnings,
             "statistics": {
                 "total_campers": total_campers,
-                "total_bunks": len(solver_input.bunks),
+                "total_bunks": len(cabins),
                 "total_capacity": total_capacity,
                 "total_requests": total_requests,
                 "campers_with_requests": campers_with_requests,

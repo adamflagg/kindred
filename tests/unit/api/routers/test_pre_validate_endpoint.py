@@ -323,6 +323,17 @@ def test_too_few_beds_overall_is_the_same_warning(client: TestClient) -> None:
     assert body["warnings"] == ["The planned cabins can't hold everyone enrolled. 2 enrolled, 1 bed."]
 
 
+def test_a_cabin_shared_by_two_all_gender_sessions_has_its_beds_once(client: TestClient) -> None:
+    """Planned under both, it is still one cabin; counted twice it would hide the shortfall."""
+    body = _pre_validate(
+        client,
+        [("F", 1000002)] * 2,
+        [_cabin(3, "Mixed", 1, session=1000002), _cabin(3, "Mixed", 1, session=1000003)],
+    )
+    assert body["warnings"] == ["The planned cabins can't hold everyone enrolled. All-gender: 2 enrolled, 1 bed."]
+    assert (body["statistics"]["total_bunks"], body["statistics"]["total_capacity"]) == (1, 1)
+
+
 def test_no_cabins_planned_is_only_the_error(client: TestClient) -> None:
     """Nothing planned is not a plan that falls short: the error already says it."""
     body = _pre_validate(client, [("M", 1000001)], [])

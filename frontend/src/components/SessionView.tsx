@@ -451,7 +451,6 @@ export default function SessionView() {
             showAgArea={showAgArea}
             bunks={bunks}
             campers={campers}
-            defaultCapacity={defaultBunkCapacity}
             agSessionCmIds={agSessions.map((s) => s.cm_id)}
           />
         )}

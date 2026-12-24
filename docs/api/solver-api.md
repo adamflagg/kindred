@@ -181,9 +181,9 @@ save, because the season's data changed after the run (enrolment, the cabin, or 
 ---
 
 #### POST /api/solver/pre-validate
-Check a solver request for impossible requests and capacity problems before running it. Takes the same body as `POST /api/solver/run`. Uses the same impossibility check as `DirectBunkingSolver._validate_requests`, so the two cannot drift.
+Check a solver request for impossible requests, and for planned cabins with fewer beds than enrolled campers, before running it. Takes the same body as `POST /api/solver/run`. Uses the same impossibility check as `DirectBunkingSolver._validate_requests`, so the two cannot drift.
 
-**Response:** `{valid, errors, warnings, statistics, impossibility_report, session_breakdown, related_sessions}`. `statistics` holds `total_campers`, `total_bunks`, `total_capacity`, `total_requests`, `campers_with_requests`, `campers_without_requests` and `capacity_breakdown`; `impossibility_report` is the serialized `ImpossibilityReport` dataclass.
+**Response:** `{valid, errors, warnings, statistics, impossibility_report, session_breakdown, related_sessions}`. `statistics` holds `total_campers`, `total_bunks`, `total_capacity`, `total_requests`, `campers_with_requests`, `campers_without_requests` and `capacity_breakdown`; `impossibility_report` is the serialized `ImpossibilityReport` dataclass. Too few beds (boys, girls or all-gender) is one entry in `warnings` and leaves `valid` true: staff adjust the cabins after a plan exists. No cabins at all is an error.
 
 ---
 
@@ -442,7 +442,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 }
 ```
 
-`statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, per-field request stats (`field_stats`) and the material-parent counters. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
+`statistics` carries more than the abridged fields: `session_breakdown`, capacity utilization, `placed_by_area` (enrolled campers who have a cabin: girls, boys, all-gender), per-field request stats (`field_stats`) and the material-parent counters. The full shape is `ValidationStatistics` in `bunking/bunking_validator.py`.
 
 **Validation Checks Performed:**
 - **Capacity Validation**: over-capacity bunks (`capacity_violation`)
