@@ -78,6 +78,8 @@ type WorkbookManager struct {
 	app           core.App
 	sheetsWriter  SheetsWriter
 	driveSearcher DriveSearcher // optional, nil = skip Drive search
+	// createSpreadsheet is google.CreateSpreadsheet; tests swap in a fake
+	createSpreadsheet func(ctx context.Context, title string) (string, error)
 }
 
 // Compile-time check that WorkbookManager implements WorkbookManagerInterface
@@ -87,8 +89,9 @@ var _ WorkbookManagerInterface = (*WorkbookManager)(nil)
 // Use NewWorkbookManagerWithSearcher to enable automatic recovery of existing workbooks.
 func NewWorkbookManager(app core.App, sheetsWriter SheetsWriter) *WorkbookManager {
 	return &WorkbookManager{
-		app:          app,
-		sheetsWriter: sheetsWriter,
+		app:               app,
+		sheetsWriter:      sheetsWriter,
+		createSpreadsheet: google.CreateSpreadsheet,
 	}
 }
 
@@ -100,9 +103,10 @@ func NewWorkbookManagerWithSearcher(
 	driveSearcher DriveSearcher,
 ) *WorkbookManager {
 	return &WorkbookManager{
-		app:           app,
-		sheetsWriter:  sheetsWriter,
-		driveSearcher: driveSearcher,
+		app:               app,
+		sheetsWriter:      sheetsWriter,
+		driveSearcher:     driveSearcher,
+		createSpreadsheet: google.CreateSpreadsheet,
 	}
 }
 
@@ -315,7 +319,7 @@ func (m *WorkbookManager) GetOrCreateGlobalsWorkbook(ctx context.Context) (strin
 	// Create new workbook
 	slog.Info("Creating new globals workbook", "title", title)
 
-	spreadsheetID, err := google.CreateSpreadsheet(ctx, title)
+	spreadsheetID, err := m.createSpreadsheet(ctx, title)
 	if err != nil {
 		return "", fmt.Errorf("creating globals spreadsheet: %w", err)
 	}
@@ -383,7 +387,7 @@ func (m *WorkbookManager) GetOrCreateYearWorkbook(ctx context.Context, year int)
 	// Create new workbook
 	slog.Info("Creating new year workbook", "year", year, "title", title)
 
-	spreadsheetID, err := google.CreateSpreadsheet(ctx, title)
+	spreadsheetID, err := m.createSpreadsheet(ctx, title)
 	if err != nil {
 		return "", fmt.Errorf("creating year spreadsheet: %w", err)
 	}
