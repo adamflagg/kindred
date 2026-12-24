@@ -389,7 +389,7 @@
   "provisional": {
     "kit/registry/charts.tsx#chart": 22,
     "kit/registry/charts.tsx#legend": 20,
-    "kit/registry/chips.tsx#chip": 117,
+    "kit/registry/chips.tsx#chip": 116,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/covered-sweep.tsx#button": 260,

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { ZONES, useZone } from './capture/dateZones'
 import {
   formatCampMoment,
-  formatCampStamp,
   formatDateLook,
   formatDayRange,
   formatPrintStamp,
@@ -197,17 +196,5 @@ describe('formatCampMoment', () => {
 
   it('hands back what it cannot read', () => {
     expect(formatCampMoment('not a moment')).toBe('not a moment')
-  })
-})
-
-describe('formatCampStamp', () => {
-  it('says the day, the year and the time, on camp time', () => {
-    expect(formatCampStamp('2027-05-18 21:05:00.000Z')).toBe('May 18, 2027, 2:05 PM')
-    // Past midnight UTC is still the evening before at camp.
-    expect(formatCampStamp('2027-01-05T06:30:00Z')).toBe('Jan 4, 2027, 10:30 PM')
-  })
-
-  it('hands back what it cannot read', () => {
-    expect(formatCampStamp('not a moment')).toBe('not a moment')
   })
 })

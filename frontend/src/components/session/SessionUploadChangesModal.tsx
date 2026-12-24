@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
 import { useSessionSatisfaction } from '../../hooks/useSessionSatisfaction'
-import { formatCampStamp } from '../../kit/dateFormats'
+import { formatDateLook } from '../../kit/dateFormats'
 import type { PillTone } from '../../kit/kitStyles'
 import Modal from '../../kit/Modal'
 import { StatusPill } from '../../kit/Pills'
@@ -104,21 +104,26 @@ function CamperGroup({
   pills: Pill[]
   nameOf: (request: UploadedRequest) => string
 }) {
-  const place = [cabin, formatGradeName(camper?.grade_name, 'long')].filter(Boolean).join(' · ')
+  const facts = [
+    cabin,
+    formatGradeName(camper?.grade_name, 'long'),
+    change.changedAnswer && 'changed answer',
+  ]
   return (
     <div
       data-testid={`upload-camper-${change.camperName}`}
       className="border-border/60 dark:border-border/40 border-b py-2 first:pt-0 last:border-b-0"
     >
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        <span data-testid="camper-group-name" className="text-sm font-bold">
-          {change.camperName}
-        </span>
-        {place && <span className={`${KIT_SMALL} whitespace-nowrap`}>{place}</span>}
-        {change.changedAnswer && (
-          <span className={`${KIT_SMALL} whitespace-nowrap`}>· changed answer</span>
-        )}
-        <span className="ml-auto flex items-center gap-1">
+      <div className="flex items-start gap-2">
+        <div className="flex flex-wrap items-center gap-x-1.5">
+          <span data-testid="camper-group-name" className="text-sm font-bold">
+            {change.camperName}
+          </span>
+          <span className={`${KIT_SMALL} whitespace-nowrap`}>
+            {facts.filter(Boolean).join(' · ')}
+          </span>
+        </div>
+        <span className="ml-auto flex flex-none items-center gap-1">
           {pills.map(([tone, words]) => (
             <StatusPill key={words} tone={tone}>
               {words}
@@ -198,7 +203,9 @@ export default function SessionUploadChangesModal({
       subtitle={
         <>
           {uploadedAt !== null && (
-            <div className={KIT_SMALL}>Uploaded {formatCampStamp(uploadedAt)}</div>
+            <div className={KIT_SMALL}>
+              Uploaded {formatDateLook(new Date(uploadedAt), 'usMonthDayYearTime')}
+            </div>
           )}
           <div className={KIT_SMALL}>
             <span className="text-foreground font-semibold">
