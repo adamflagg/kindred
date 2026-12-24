@@ -616,8 +616,9 @@ Facts worth not rediscovering:
 - **Within one year, slot 1 of the two lists can be two people.** Camp staff type
   `Family Camp Adult 1`/`2`; a parent types P1/P2, and may start with the other parent.
   `processAdults` compares the first names one child's form at a time and swaps that form's
-  whole P1/P2 set when both names cross (`crossedAdultForms`). Equal first names, or a name
-  spelled another way, leave the form as typed; the run's log counts both cases.
+  whole P1/P2 set when both names cross (`crossedAdultForms`). A form that does not name both
+  parents (often the second child's) follows the sibling whose answers it repeats. Equal first
+  names, or a name spelled another way, leave the form as typed; the run's log counts them.
 - Wrong *dedup* is essentially absent — one household-year in three years has the same
   name in two slots. The defect is **under-transcription**: ~45% of households naming
   additional adults end up with no slot 3-5 at all.

@@ -3,6 +3,7 @@ package sync
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -4452,6 +4453,101 @@ func TestProcessAdultsLeavesUnclearFormsAlone(t *testing.T) {
 				t.Errorf("slot 1 = %+v, want the form's first parent", adults[1])
 			}
 			if _, unclear := crossedAdultForms(household, form); unclear != tc.wantUnclear {
+				t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
+			}
+		})
+	}
+}
+
+// TestProcessAdultsMatchesANamelessFormToItsSibling: many families type the two
+// parents' names on one child's form and only the details on the next. Such a
+// form cannot be judged by name, so it follows the sibling whose answers it
+// repeats. Left alone, it put the other parent's details back on the row its
+// swapped sibling had just corrected.
+func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
+	t.Parallel()
+
+	liamFirst := map[string]string{
+		"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Adult 2 Email": "olivia@example.com",
+		"Family Camp-Relationship to 1": "Father", "Family Camp-Relationship to 2": "Mother",
+	}
+	oliviaFirst := map[string]string{
+		"Family Camp Adult 1 Email": "olivia@example.com", "Family Camp Adult 2 Email": "liam@example.com",
+		"Family Camp-Relationship to 1": "Mother", "Family Camp-Relationship to 2": "Father",
+	}
+	named := func(p1, p2 string, details map[string]string) map[string]string {
+		form := maps.Clone(details)
+		form["Family Camp-P1 First Name"], form["Family Camp-P2 First Name"] = p1, p2
+		return form
+	}
+	oneName := maps.Clone(liamFirst)
+	oneName["Family Camp-P1 First Name"] = crossedAdultB
+
+	for _, tc := range []struct {
+		name             string
+		named, unnamed   map[string]string
+		wantCrossedForms int
+	}{
+		{"both crossed", named(crossedAdultB, crossedAdultA, liamFirst), liamFirst, 2},
+		{"both crossed, one name typed", named(crossedAdultB, crossedAdultA, liamFirst), oneName, 2},
+		{"only the named form crossed", named(crossedAdultB, crossedAdultA, liamFirst), oliviaFirst, 1},
+		{"only the nameless form crossed", named(crossedAdultA, crossedAdultB, oliviaFirst), liamFirst, 1},
+		{"both in order", named(crossedAdultA, crossedAdultB, oliviaFirst), oliviaFirst, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// The nameless form merges first, so its answers win the row.
+			forms := append(adultForm("p_unnamed", 1, tc.unnamed), adultForm("p_named", 2, tc.named)...)
+			adults := adultsBySlot(t, crossedHouseholdNames(), forms)
+			for slot, want := range map[int][3]string{
+				1: {crossedAdultA, "olivia@example.com", "Mother"},
+				2: {crossedAdultB, "liam@example.com", "Father"},
+			} {
+				got := adults[slot]
+				if row := [3]string{got.name, got.email, got.relationship}; row != want {
+					t.Errorf("slot %d = %q, want %q", slot, row, want)
+				}
+				if len(got.conflicts) != 0 {
+					t.Errorf("slot %d conflicts = %v, want none: both forms say the same", slot, got.conflicts)
+				}
+			}
+			if crossed, _ := crossedAdultForms(crossedHouseholdNames(), forms); len(crossed) != tc.wantCrossedForms {
+				t.Errorf("crossed forms = %d, want %d", len(crossed), tc.wantCrossedForms)
+			}
+		})
+	}
+}
+
+// TestProcessAdultsLeavesANamelessFormItCannotMatch: no sibling repeats its
+// answers, or they point both ways. The form stays as typed.
+func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
+	t.Parallel()
+
+	namedForm := adultForm("p_named", 2, map[string]string{
+		"Family Camp-P1 First Name": crossedAdultB, "Family Camp-P2 First Name": crossedAdultA,
+		"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Adult 2 Email": "olivia@example.com",
+		"Family Camp Gender 1": "Male", "Family Camp Gender 2": "Female",
+		"Family Camp-Relationship to 1": "Parent", "Family Camp-Relationship to 2": "Parent",
+	})
+
+	for _, tc := range []struct {
+		name        string
+		unnamed     map[string]string
+		wantUnclear int
+	}{
+		{"nothing in common", map[string]string{"Family Camp Adult 1 Email": "noah@example.com"}, 0},
+		{"only an answer both parents share", map[string]string{"Family Camp-Relationship to 1": "Parent"}, 0},
+		{"answers point both ways", map[string]string{
+			"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Gender 1": "Female"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			forms := append(adultForm("p_unnamed", 1, tc.unnamed), namedForm...)
+			crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
+			if crossed[adultFormKey{"hh_1", "p_unnamed"}] {
+				t.Error("the nameless form was swapped, want it as typed")
+			}
+			if unclear != tc.wantUnclear {
 				t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
 			}
 		})
