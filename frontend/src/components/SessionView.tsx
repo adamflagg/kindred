@@ -50,6 +50,7 @@ import { SubjectNotesScope } from './notes/SubjectNotesScope'
 import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
+import { LoadError } from '../kit/QueryGuard'
 import { StateLine } from '../kit/States'
 
 export default function SessionView() {
@@ -155,7 +156,12 @@ export default function SessionView() {
 
   // Data fetching hooks — campers must be available before handleRunSolver
   // so camperNameById (which depends on campers) can be used in the callback.
-  const { data: bunks = [] } = useSessionBunks({
+  const {
+    data: bunks = [],
+    error: bunksError,
+    isLoadingError: bunksFailed,
+    refetch: refetchBunks,
+  } = useSessionBunks({
     selectedSession,
     sessionCmId: session?.cm_id,
     agSessions,
@@ -206,12 +212,24 @@ export default function SessionView() {
     lockedBunkCmIds: lockedBunkCmIdsArray,
   })
 
-  const { data: campers = [] } = useSessionCampers({
+  const {
+    data: campers = [],
+    error: campersError,
+    isLoadingError: campersFailed,
+    refetch: refetchCampers,
+  } = useSessionCampers({
     selectedSession,
     agSessions,
     currentYear,
     scenarioId: currentScenario?.id,
   })
+
+  // Nothing to draw because a read failed. A later refresh that fails keeps the board it had.
+  const boardError = (campersFailed ? campersError : null) ?? (bunksFailed ? bunksError : null)
+  const retryBoard = () => {
+    if (campersFailed) void refetchCampers()
+    if (bunksFailed) void refetchBunks()
+  }
 
   // #1638 — name map for resolving staff-NBW yield cm_ids to display names.
   const camperNameById = useMemo(
@@ -314,13 +332,15 @@ export default function SessionView() {
     [campers, currentYear]
   )
 
-  const { data: bunkRequestsCount = 0 } = useBunkRequestsCount({
-    selectedSession,
-    sessionCmId: session?.cm_id,
-    currentYear,
-    subSessions,
-    agSessions,
-  })
+  const { data: bunkRequestsCount = 0, isLoadingError: requestsCountFailed } = useBunkRequestsCount(
+    {
+      selectedSession,
+      sessionCmId: session?.cm_id,
+      currentYear,
+      subSessions,
+      agSessions,
+    }
+  )
 
   // Camper movement hook
   const { moveCamper, moveCampers } = useCamperMovement({
@@ -421,8 +441,8 @@ export default function SessionView() {
         <SessionTabs
           sessionId={sessionId}
           activeTab={activeTab}
-          camperCount={campers.length}
-          requestCount={bunkRequestsCount}
+          camperCount={campersFailed ? undefined : campers.length}
+          requestCount={requestsCountFailed ? undefined : bunkRequestsCount}
           canManage={canManage}
           sessionCmId={session.cm_id ?? undefined}
           agSessionCmIds={agSessions.map((s) => s.cm_id)}
@@ -430,7 +450,7 @@ export default function SessionView() {
         />
 
         {/* Contextual Bar - Area filter + Stats (Bunks tab only) */}
-        {activeTab === 'bunks' && (
+        {activeTab === 'bunks' && !boardError && (
           <AreaFilterBar
             selectedArea={selectedBunkArea}
             onAreaChange={setSelectedBunkArea}
@@ -445,8 +465,12 @@ export default function SessionView() {
 
       {/* Content - Using Activity to preserve state across tab switches */}
       <div className="pt-4">
+        {boardError && (activeTab === 'bunks' || activeTab === 'campers') && (
+          <LoadError label="board" error={boardError} onRetry={retryBoard} />
+        )}
+
         {/* Bunks Tab - preserves drag state and complex board state */}
-        <Activity mode={activeTab === 'bunks' ? 'visible' : 'hidden'}>
+        <Activity mode={activeTab === 'bunks' && !boardError ? 'visible' : 'hidden'}>
           <BunkRequestProvider sessionCmId={session.cm_id || 0}>
             <CamperHistoryProvider
               sessionCmId={session.cm_id || 0}
@@ -484,7 +508,7 @@ export default function SessionView() {
         </Activity>
 
         {/* Campers Tab - preserves filter/sort state */}
-        <Activity mode={activeTab === 'campers' ? 'visible' : 'hidden'}>
+        <Activity mode={activeTab === 'campers' && !boardError ? 'visible' : 'hidden'}>
           <CampersView
             sessionId={selectedSession}
             session={session}

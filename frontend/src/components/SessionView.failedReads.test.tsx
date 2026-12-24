@@ -1,0 +1,183 @@
+/** A board whose cabins or campers could not be read says so and offers a retry, instead of drawing an empty board. */
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+interface Read {
+  data: unknown
+  error?: Error
+  isLoadingError?: boolean
+  refetch: () => void
+}
+const reads = vi.hoisted(() => ({}) as { bunks: Read; campers: Read; count: Read })
+
+const SESSION = { id: 's1', cm_id: 1001, name: 'Session 1', session_type: 'main', year: 2026 }
+const SESSION_2 = { id: 's2', cm_id: 1002, name: 'Session 2', session_type: 'main', year: 2026 }
+
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+}))
+vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
+vi.mock('../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
+}))
+vi.mock('../hooks/useScenario', () => ({
+  useScenario: () => ({
+    currentScenario: null,
+    isProductionMode: true,
+    scenarios: [],
+    loadScenarios: vi.fn(),
+    selectScenario: vi.fn(),
+    isLoading: false,
+    isMutating: false,
+  }),
+}))
+vi.mock('../contexts/LockGroupContext', () => ({
+  useLockGroupContext: () => ({ setSessionPbId: vi.fn() }),
+}))
+vi.mock('../hooks/usePermissions', () => ({
+  usePermissions: () => ({ hasPermission: () => true, isAdmin: true }),
+}))
+vi.mock('../hooks/session', () => ({
+  useSessionHierarchy: () => ({
+    session: SESSION,
+    allSessionsForLookup: [SESSION, SESSION_2],
+    subSessions: [],
+    agSessions: [],
+    showAgArea: false,
+    selectedSession: '1001',
+  }),
+  useSolverOperations: () => ({
+    isSolving: false,
+    isApplyingResults: false,
+    capturedScenarioId: null,
+    handleRunSolver: vi.fn(),
+    handleClearAssignments: vi.fn(),
+  }),
+  useCamperMovement: () => ({ moveCamper: vi.fn() }),
+  useSessionBunks: () => reads.bunks,
+  useSessionCampers: () => reads.campers,
+  useBunkRequestsCount: () => reads.count,
+  useLockedBunks: () => ({
+    lockedBunkCmIds: new Set<number>(),
+    toggleBunkLock: vi.fn(),
+    lockAll: vi.fn(),
+    unlockAll: vi.fn(),
+  }),
+  useResetPartialResolveOnSessionChange: () => undefined,
+}))
+vi.mock('../hooks/session/useLastUploadSummary', () => ({
+  useLastUploadSummary: () => ({ runId: null, session: null, global: null }),
+}))
+vi.mock('../hooks/useSolverConfig', () => ({
+  useSolverConfigValue: (_key: string, fallback: unknown) => fallback,
+}))
+vi.mock('../services/GraphCacheService', () => ({
+  graphCacheService: { getSessionGraph: () => Promise.resolve(null) },
+}))
+vi.mock('../services/socialGraph', () => ({ socialGraphService: {} }))
+vi.mock('./SolverProgressModal', () => ({
+  default: () => null,
+  useSolverProgress: () => ({}),
+}))
+vi.mock('./SolverDiagnosticsModal', () => ({ default: () => null }))
+vi.mock('./BunkingBoardByArea', () => ({ default: () => <div>the board</div> }))
+vi.mock('./RequestReviewPanel', () => ({ default: () => null }))
+vi.mock('./CampersView', () => ({ default: () => <div>the campers table</div> }))
+vi.mock('./FriendGroupsView', () => ({ default: () => <div>the graph</div> }))
+vi.mock('./NewScenarioModal', () => ({ default: () => null }))
+vi.mock('./ScenarioManagementModal', () => ({ default: () => null }))
+vi.mock('./session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./session')>()),
+  SessionHeader: () => null,
+  AreaFilterBar: () => <div>area stats</div>,
+  ClearAssignmentsDialog: () => null,
+}))
+vi.mock('../providers/BunkRequestProvider', () => ({
+  BunkRequestProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+vi.mock('../providers/CamperHistoryProvider', () => ({
+  CamperHistoryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+vi.mock('./notes/SubjectNotesScope', () => ({
+  SubjectNotesScope: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+
+const { default: SessionView } = await import('./SessionView')
+
+function renderTab(tab: string) {
+  render(
+    <MemoryRouter initialEntries={[`/summer/session/1/${tab}`]}>
+      <Routes>
+        <Route path="/summer/session/:sessionId/*" element={<SessionView />} />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
+function failed(): Read {
+  return {
+    data: undefined,
+    error: new Error('read timed out'),
+    isLoadingError: true,
+    refetch: vi.fn(),
+  }
+}
+
+beforeEach(() => {
+  reads.bunks = { data: [], refetch: vi.fn() }
+  reads.campers = { data: [], refetch: vi.fn() }
+  reads.count = { data: 3, refetch: vi.fn() }
+})
+
+const ERROR = 'Failed to load board data: read timed out'
+
+describe('SessionView when a read fails', () => {
+  it.each([
+    ['bunks', 'campers', 'the board'],
+    ['bunks', 'bunks', 'the board'],
+    ['campers', 'campers', 'the campers table'],
+    ['campers', 'bunks', 'the campers table'],
+  ] as const)('on the %s tab, a failed %s read replaces %s', (tab, read, content) => {
+    reads[read] = failed()
+    renderTab(tab)
+
+    expect(screen.getByText(ERROR)).toBeVisible()
+    expect(screen.getByText(content)).not.toBeVisible()
+    expect(screen.queryByText('area stats')).not.toBeInTheDocument()
+  })
+
+  it('tries only the failed read again', () => {
+    reads.campers = failed()
+    renderTab('bunks')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(reads.campers.refetch).toHaveBeenCalledOnce()
+    expect(reads.bunks.refetch).not.toHaveBeenCalled()
+  })
+
+  it('leaves the other tabs alone', () => {
+    reads.campers = failed()
+    renderTab('friends')
+
+    expect(screen.getByText('the graph')).toBeVisible()
+    expect(screen.queryByText(ERROR)).not.toBeInTheDocument()
+  })
+
+  it('keeps the board on screen when only a later refresh failed', () => {
+    reads.campers = { ...failed(), data: [], isLoadingError: false }
+    renderTab('bunks')
+
+    expect(screen.getByText('the board')).toBeVisible()
+    expect(screen.queryByText(ERROR)).not.toBeInTheDocument()
+  })
+
+  it('shows no number on a tab whose count could not be read, never 0', () => {
+    reads.campers = failed()
+    reads.count = failed()
+    renderTab('friends')
+
+    expect(screen.getByRole('link', { name: 'Campers' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Requests' })).toBeInTheDocument()
+  })
+})

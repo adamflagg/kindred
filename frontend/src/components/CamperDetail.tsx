@@ -86,6 +86,8 @@ interface CamperDetailBodyProps {
   appCurrentYear: number
   person: PersonsResponse | undefined
   allBunkRequests: EnhancedBunkRequest[]
+  /** The read failed and there are no rows to show in its place. */
+  requestsFailed: boolean
   originalBunkData: OriginalBunkData | null | undefined
   siblings: SiblingWithEnrollment[]
   siblingsLoading: boolean
@@ -110,6 +112,7 @@ function CamperDetailBody({
   appCurrentYear,
   person,
   allBunkRequests,
+  requestsFailed,
   originalBunkData,
   siblings,
   siblingsLoading,
@@ -248,6 +251,7 @@ function CamperDetailBody({
                 enrolledCampers={enrolledCampers}
                 sessionShortName={sessionShortName}
                 allBunkRequests={allBunkRequests}
+                requestsFailed={requestsFailed}
                 agePreferenceRequests={agePreferenceRequests}
                 getRequestSatisfaction={getRequestSatisfaction}
                 camperSatisfaction={camperSatisfaction}
@@ -259,7 +263,7 @@ function CamperDetailBody({
               )}
 
               {/* Parsed Bunk Requests (admin only) */}
-              {isAdmin && <ParsedRequestsPanel requests={allBunkRequests} />}
+              {isAdmin && !requestsFailed && <ParsedRequestsPanel requests={allBunkRequests} />}
             </>
           )}
         </div>
@@ -368,7 +372,10 @@ export default function CamperDetail() {
   const { originalBunkData } = useOriginalBunkData(camper?.person_cm_id, currentYear)
 
   // Fetch all bunk requests using extracted hook
-  const { allBunkRequests } = useAllBunkRequests(camper?.person_cm_id, currentYear)
+  const { allBunkRequests, error: requestsError } = useAllBunkRequests(
+    camper?.person_cm_id,
+    currentYear
+  )
 
   // Fetch siblings using extracted hook
   const {
@@ -457,6 +464,7 @@ export default function CamperDetail() {
       appCurrentYear={appCurrentYear}
       person={person}
       allBunkRequests={allBunkRequests}
+      requestsFailed={requestsError !== null && allBunkRequests.length === 0}
       originalBunkData={originalBunkData}
       siblings={siblings}
       siblingsLoading={siblingsLoading}
