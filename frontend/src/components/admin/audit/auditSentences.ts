@@ -11,8 +11,9 @@
  * for role *definitions* (the `roles` collection). `accessSentence` handles
  * `user_roles` first, ahead of the `_superusers` check.
  */
-import { formatDateLook, formatDayRange } from '../../../kit/dateFormats'
-import { formatRoundDollars } from '../../../kit/moneyFormats'
+import { formatDateLook } from '../../../kit/dateFormats'
+import { formatLongDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -183,9 +184,9 @@ const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
 ]
 
 /** "2027-03-15" → "Mar 15, 2027". */
-const dayWords = (value: unknown): string | null => formatDayRange(str(value), str(value)) || null
+const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
 const feeWords = (value: unknown): string | null =>
-  typeof value === 'number' ? formatRoundDollars(value) : null
+  typeof value === 'number' ? formatMoney(value) : null
 
 /** What a season fact held before and after, in staff words. The server logs a blank as null. */
 function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {

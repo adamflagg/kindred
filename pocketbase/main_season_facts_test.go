@@ -9,22 +9,18 @@ import (
 )
 
 // Every fee and aid deadline save on Manage > Registration goes through these two routes. main() is not callable from
-// a test, so the registration is pinned by source, and so is the path FastAPI calls.
-func TestSeasonFactsRoutesAreServedWhereFastAPICallsThem(t *testing.T) {
-	for path, wants := range map[string][]string{
-		"main.go": {"seasonfacts.RegisterRoutes(e)"},
-		"../api/services/season_facts_repository.py": {
-			`"` + seasonfacts.DeadlinePath + `"`, `"` + seasonfacts.PricesPath + `"`,
-		},
-	} {
-		src, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range wants {
-			if !strings.Contains(string(src), want) {
-				t.Errorf("%s must hold %s", path, want)
-			}
-		}
+// a test, so the registration is pinned by source.
+func TestMainServesTheSeasonFactsRoutes(t *testing.T) {
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "seasonfacts.RegisterRoutes(e)") {
+		t.Error("main.go must call seasonfacts.RegisterRoutes(e)")
+	}
+	// test_season_facts_service.py pins the same two paths on FastAPI's side.
+	if seasonfacts.DeadlinePath != "/api/custom/season-facts/aid-deadline" ||
+		seasonfacts.PricesPath != "/api/custom/season-facts/session-prices" {
+		t.Errorf("FastAPI calls other paths than %s and %s", seasonfacts.DeadlinePath, seasonfacts.PricesPath)
 	}
 }

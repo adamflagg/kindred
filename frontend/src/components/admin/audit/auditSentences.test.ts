@@ -88,6 +88,11 @@ describe('describeEntry', () => {
       "changed *Session 2*'s fee from $3,000 to $3,200 (2027)",
     ],
     [
+      'an old fee with cents',
+      feeSave({ price: 900.5 }, { price: 901 }),
+      "changed *Session 2*'s fee from $900.50 to $901 (2027)",
+    ],
+    [
       'a first fee',
       feeSave({ price: null }, { price: 2800 }),
       "set *Session 2*'s fee to $2,800 (2027)",
