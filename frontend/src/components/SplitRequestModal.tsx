@@ -1,5 +1,5 @@
 import { formatDateLook } from '../kit/dateFormats'
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
 import { Modal } from '../kit/Modal'
@@ -89,15 +89,14 @@ export default function SplitRequestModal({
       title="Split Request"
       size="lg"
     >
-      <SplitRequestForm key={nonce} isOpen={isOpen} onClose={onClose} {...body} />
+      <SplitRequestForm key={nonce} onClose={onClose} {...body} />
     </Modal>
   )
 }
 
-type SplitRequestFormProps = Omit<SplitRequestModalProps, 'nonce' | 'afterLeave'>
+type SplitRequestFormProps = Omit<SplitRequestModalProps, 'isOpen' | 'nonce' | 'afterLeave'>
 
 function SplitRequestForm({
-  isOpen,
   onClose,
   request,
   sourceLinks,
@@ -106,25 +105,16 @@ function SplitRequestForm({
 }: SplitRequestFormProps) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
-  const [selectedSources, setSelectedSources] = useState<Set<string>>(new Set())
+  // Ticks staff removed. Every other merged-in request is ticked, so the list may arrive after the
+  // window opens, or reload, without losing the default or undoing a choice.
+  const [untickedSources, setUntickedSources] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
-  const prevIsOpenRef = useRef(false)
 
-  // Auto-select all non-primary sources when modal opens
-  // This is a valid "reset state when modal opens" pattern
-  useEffect(() => {
-    // Only initialize when modal transitions from closed to open
-    const wasOpen = prevIsOpenRef.current
-    prevIsOpenRef.current = isOpen
-
-    if (isOpen && !wasOpen && sourceLinks.length > 0) {
-      const nonPrimarySources = sourceLinks
-        .filter((link) => !link.is_primary)
-        .map((link) => link.original_request_id)
-
-      setSelectedSources(new Set(nonPrimarySources))
-    }
-  }, [isOpen, sourceLinks])
+  const selectedSources = new Set(
+    sourceLinks
+      .filter((link) => !link.is_primary && !untickedSources.has(link.original_request_id))
+      .map((link) => link.original_request_id)
+  )
 
   // Get current source fields from request
   // source_fields may be an array if the request was merged
@@ -203,13 +193,13 @@ function SplitRequestForm({
 
   // Toggle source selection
   const toggleSource = (originalRequestId: string) => {
-    const newSelected = new Set(selectedSources)
-    if (newSelected.has(originalRequestId)) {
-      newSelected.delete(originalRequestId)
+    const newUnticked = new Set(untickedSources)
+    if (newUnticked.has(originalRequestId)) {
+      newUnticked.delete(originalRequestId)
     } else {
-      newSelected.add(originalRequestId)
+      newUnticked.add(originalRequestId)
     }
-    setSelectedSources(newSelected)
+    setUntickedSources(newUnticked)
   }
 
   // Split mutation

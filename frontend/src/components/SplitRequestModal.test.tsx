@@ -247,6 +247,62 @@ describe('SplitRequestModal', () => {
     })
   })
 
+  // The panel opens the window at once with the kept request alone, and the merged-in ones follow
+  // when their read returns.
+  describe('ticks when the list loads after the window opens', () => {
+    const kept = {
+      original_request_id: 'orig_1',
+      source_field: 'share_bunk_with',
+      is_primary: true,
+    }
+    const notes = { original_request_id: 'orig_2', source_field: 'bunking_notes' }
+    const staff = { original_request_id: 'orig_3', source_field: 'staff_not_bunk_with' }
+    const request = createMergedMockRequest()
+    const queryClient = new QueryClient()
+    const splitWindow = (sourceLinks: SourceLinkData[], isLoadingSourceLinks = false) => (
+      <QueryClientProvider client={queryClient}>
+        <SplitRequestModal
+          isOpen={true}
+          nonce={1}
+          onClose={() => {}}
+          request={request}
+          sourceLinks={sourceLinks}
+          isLoadingSourceLinks={isLoadingSourceLinks}
+          onSplitComplete={() => {}}
+        />
+      </QueryClientProvider>
+    )
+    const ticks = () =>
+      screen.getAllByRole<HTMLInputElement>('checkbox').map((checkbox) => checkbox.checked)
+
+    it('starts every merged-in request ticked, and never the kept one', () => {
+      const { rerender } = render(splitWindow([kept], true))
+      expect(ticks()).toEqual([false])
+
+      rerender(splitWindow([kept, notes, staff]))
+
+      expect(ticks()).toEqual([false, true, true])
+      expect(screen.getByRole('button', { name: /split request/i })).toBeEnabled()
+    })
+
+    it('keeps a tick staff removed off when the list reloads', async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({ ok: true, json: async () => ({}) })
+      const { rerender } = render(splitWindow([kept], true))
+      rerender(splitWindow([kept, notes, staff]))
+      fireEvent.click(screen.getAllByRole('checkbox')[1] as HTMLElement)
+      expect(ticks()).toEqual([false, false, true])
+
+      rerender(splitWindow([{ ...kept }, { ...notes }, { ...staff }]))
+
+      expect(ticks()).toEqual([false, false, true])
+      fireEvent.click(screen.getByRole('button', { name: /split request/i }))
+      await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalled())
+      expect(JSON.parse(mockFetchWithAuth.mock.calls[0]?.[1].body).split_sources).toEqual([
+        { original_request_id: 'orig_3' },
+      ])
+    })
+  })
+
   // A split puts each request back as it was, type included, so there is nothing to pick.
   describe('request type', () => {
     it('offers no type to pick, and sends none', async () => {
@@ -706,18 +762,12 @@ describe('SplitRequestModal', () => {
         </QueryClientProvider>
       )
 
-      // kindred#2538 asked for `setError(null)` in the closed->open effect.
-      // The per-open remount does it instead, and covers the other two states
-      // with it.
+      // The per-open remount clears it, and the removed ticks with it (kindred#2538).
       expect(screen.queryByText(/Split exploded/i)).not.toBeInTheDocument()
     })
 
-    // NOTE: this one passes BEFORE the conversion as well as after, and is
-    // kept deliberately rather than as a TDD red. The closed->open effect
-    // already re-initializes `selectedSources` (kindred#2538 says as much), so
-    // this pins behaviour the conversion must not BREAK -- the effect has to
-    // keep firing once the body is remounted per open rather than reset in
-    // place.
+    // The ticks staff removed live in the body, which the nonce remounts per open, so a reopen
+    // starts from the default again.
     it('re-derives the auto-selected sources from the CURRENT request when reopened', () => {
       const firstLinks: ExtendedSourceLinkData[] = [
         { original_request_id: 'orig_1', source_field: 'share_bunk_with', is_primary: true },
