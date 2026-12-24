@@ -4286,6 +4286,193 @@ func TestProcessAdultsDedupesHandlesThreeRowGroup(t *testing.T) {
 	}
 }
 
+// adultForm is one child's Family Camp form: the four P1/P2 name and detail
+// answers one parent typed, for the crossed-parents tests below.
+func adultForm(personPBID string, cmID int, answers map[string]string) []customValueEntry {
+	values := make([]customValueEntry, 0, len(answers))
+	for fieldName, value := range answers {
+		values = append(values, customValueEntry{
+			householdPBID: "hh_1", personPBID: personPBID, personCMID: cmID, fieldName: fieldName, value: value,
+		})
+	}
+	return values
+}
+
+// adultsBySlot runs processAdults and keys its rows by adult_number.
+func adultsBySlot(t *testing.T, householdValues, personValues []customValueEntry) map[int]*adultData {
+	t.Helper()
+	bySlot := make(map[int]*adultData)
+	for _, adult := range (&FamilyCampDerivedSync{}).processAdults(householdValues, personValues) {
+		bySlot[adult.adultNumber] = adult
+	}
+	return bySlot
+}
+
+const (
+	crossedAdultA = "Olivia Chen"
+	crossedAdultB = "Liam Garcia"
+)
+
+func crossedHouseholdNames() []customValueEntry {
+	return []customValueEntry{
+		{householdPBID: "hh_1", fieldName: "Family Camp Adult 1", value: crossedAdultA},
+		{householdPBID: "hh_1", fieldName: "Family Camp Adult 2", value: crossedAdultB},
+	}
+}
+
+// TestProcessAdultsSwapsAWholeCrossedForm: camp staff list the parents A, B
+// and the family's form lists them B, A. Every answer on that form follows the
+// parent it was typed for, the name columns included.
+func TestProcessAdultsSwapsAWholeCrossedForm(t *testing.T) {
+	t.Parallel()
+
+	adults := adultsBySlot(t, crossedHouseholdNames(), adultForm("p_child", 1, map[string]string{
+		// Typed differently from the staff list: only the first word has to
+		// match, whatever its case.
+		"Family Camp-P1 First Name":     " liam R. Garcia",
+		"Family Camp-P2 First Name":     "OLIVIA",
+		"Family Camp-P1 Last Name":      "Garcia",
+		"Family Camp-P2 Last Name":      "Chen",
+		"Family Camp Adult 1 Email":     "liam@example.com",
+		"Family Camp Adult 2 Email":     "olivia@example.com",
+		"Family Camp Adult 1-Pronouns":  "he/him",
+		"Family Camp Adult 2-Pronouns":  "she/her",
+		"Family Camp Gender 1":          "Male",
+		"Family Camp Gender 2":          "Female",
+		"Family Camp DOB 1":             "3/4/1980",
+		"Family Camp DOB 2":             "9/2/1979",
+		"Family Camp-Relationship to 1": "Father",
+		"Family Camp-Relationship to 2": "Mother",
+	}))
+
+	if len(adults) != 2 {
+		t.Fatalf("got %d adults, want 2", len(adults))
+	}
+	for slot, want := range map[int]adultData{
+		1: {name: crossedAdultA, firstName: "OLIVIA", lastName: "Chen", email: "olivia@example.com",
+			pronouns: "she/her", gender: "Female", dateOfBirth: "1979-09-02", relationship: "Mother"},
+		2: {name: crossedAdultB, firstName: " liam R. Garcia", lastName: "Garcia", email: "liam@example.com",
+			pronouns: "he/him", gender: "Male", dateOfBirth: "1980-03-04", relationship: "Father"},
+	} {
+		want.householdPBID, want.adultNumber = "hh_1", slot
+		if got := fmt.Sprintf("%+v", *adults[slot]); got != fmt.Sprintf("%+v", want) {
+			t.Errorf("slot %d:\n got %s\nwant %+v", slot, got, want)
+		}
+	}
+}
+
+// TestProcessAdultsSwapsOnlyTheCrossedSiblingsForm: the choice is made per
+// form, before the siblings are merged. Swapping the merged row instead would
+// be wrong for whichever sibling's form was in the staff list's order.
+func TestProcessAdultsSwapsOnlyTheCrossedSiblingsForm(t *testing.T) {
+	t.Parallel()
+
+	aligned := map[string]string{
+		"Family Camp-P1 First Name": crossedAdultA,
+		"Family Camp-P2 First Name": crossedAdultB,
+		"Family Camp Adult 1 Email": "olivia@example.com",
+	}
+	crossed := map[string]string{
+		"Family Camp-P1 First Name":     crossedAdultB,
+		"Family Camp-P2 First Name":     crossedAdultA,
+		"Family Camp Adult 1 Email":     "liam@example.com",
+		"Family Camp Adult 2 Email":     "olivia@example.com",
+		"Family Camp-Relationship to 1": "Father",
+		"Family Camp-Relationship to 2": "Mother",
+	}
+
+	for _, tc := range []struct {
+		name                     string
+		alignedCMID, crossedCMID int
+	}{
+		{"aligned form merges first", 1, 2},
+		{"crossed form merges first", 2, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			adults := adultsBySlot(t, crossedHouseholdNames(), append(
+				adultForm("p_aligned", tc.alignedCMID, aligned),
+				adultForm("p_crossed", tc.crossedCMID, crossed)...))
+
+			for slot, want := range map[int][4]string{
+				1: {crossedAdultA, crossedAdultA, "olivia@example.com", "Mother"},
+				2: {crossedAdultB, crossedAdultB, "liam@example.com", "Father"},
+			} {
+				got := adults[slot]
+				if got == nil {
+					t.Fatalf("slot %d is missing", slot)
+				}
+				if row := [4]string{got.name, got.firstName, got.email, got.relationship}; row != want {
+					t.Errorf("slot %d = %q, want %q", slot, row, want)
+				}
+				if len(got.conflicts) != 0 {
+					t.Errorf("slot %d conflicts = %v, want none: both forms say the same", slot, got.conflicts)
+				}
+			}
+		})
+	}
+}
+
+// TestProcessAdultsLeavesUnclearFormsAlone: a form is swapped only when both
+// names say so. Anything less keeps the slots as typed, and a form whose two
+// names could not be told apart or matched is counted.
+func TestProcessAdultsLeavesUnclearFormsAlone(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name           string
+		adult1, adult2 string // the staff list
+		p1, p2         string // the family's form
+		wantUnclear    int
+	}{
+		{"already in order", crossedAdultA, crossedAdultB, crossedAdultA, crossedAdultB, 0},
+		{"equal first names", "Emma Johnson", "Emma Garcia", "Emma Garcia", "Emma Johnson", 1},
+		{"only one name crosses", crossedAdultA, crossedAdultB, crossedAdultB, "Noah Smith", 1},
+		{"neither name matches", crossedAdultA, crossedAdultB, "Noah Smith", "Sofia Nguyen", 1},
+		{"no staff list yet", "", "", crossedAdultB, crossedAdultA, 0},
+		{"one name on the form", crossedAdultA, crossedAdultB, crossedAdultB, "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var household []customValueEntry
+			if tc.adult1 != "" {
+				household = []customValueEntry{
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 1", value: tc.adult1},
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 2", value: tc.adult2},
+				}
+			}
+			form := adultForm("p_child", 1, map[string]string{
+				"Family Camp-P1 First Name": tc.p1,
+				"Family Camp-P2 First Name": tc.p2,
+				"Family Camp Adult 1 Email": "one@example.com",
+				"Family Camp Adult 2 Email": "two@example.com",
+			})
+			adults := adultsBySlot(t, household, form)
+			if adults[1] == nil || adults[1].email != "one@example.com" || adults[1].firstName != tc.p1 {
+				t.Errorf("slot 1 = %+v, want the form's first parent", adults[1])
+			}
+			if _, unclear := crossedAdultForms(household, form); unclear != tc.wantUnclear {
+				t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
+			}
+		})
+	}
+}
+
+// TestProcessAdultsLogsHowManyFormsItSwapped: counts only, never a name.
+func TestProcessAdultsLogsHowManyFormsItSwapped(t *testing.T) {
+	logs := captureLogs(t)
+	adultsBySlot(t, crossedHouseholdNames(), adultForm("p_child", 1, map[string]string{
+		"Family Camp-P1 First Name": crossedAdultB,
+		"Family Camp-P2 First Name": crossedAdultA,
+	}))
+	if !strings.Contains(logs.String(), "swapped=1 left_as_typed=0") {
+		t.Errorf("log = %q, want swapped=1 left_as_typed=0", logs)
+	}
+	if strings.Contains(logs.String(), "Garcia") || strings.Contains(logs.String(), "Chen") {
+		t.Errorf("the log names a parent: %s", logs)
+	}
+}
+
 // -------------------------------------------------------------- needs_step_free
 //
 // kindred#2438. The third graded need dimension, mirroring needs_fridge

@@ -1112,6 +1112,10 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 // answer that differs from the winner only in case or whitespace -- see
 // sameAnswer, which gates the recording and nothing else.
 //
+// WHOSE SLOT: the form's P1/P2 are matched to `Family Camp Adult 1` / `2` by
+// first name before any of the above, one form at a time, because the two
+// lists can start with different parents. See crossedAdultForms.
+//
 // THE GRAIN QUESTION IS CLOSED. A 2026-08-15 ruling to re-key this table to
 // camper grain was REVERSED on 2026-08-17; the column above is what replaced
 // it, on the reading recorded on adultData.conflicts -- two answers in one
@@ -1161,10 +1165,18 @@ func (s *FamilyCampDerivedSync) processAdults(
 	slices.SortStableFunc(personValuesByCMID, func(a, b customValueEntry) int {
 		return a.personCMID - b.personCMID
 	})
+	crossed, leftAsTyped := crossedAdultForms(householdValues, personValuesByCMID)
+	if len(crossed) > 0 || leftAsTyped > 0 {
+		slog.Info("Matched Family Camp forms to the household's adults by first name",
+			"swapped", len(crossed), "left_as_typed", leftAsTyped)
+	}
 	for _, v := range personValuesByCMID {
 		adultNum := extractAdultNumberFromField(v.fieldName)
 		if adultNum == 0 || adultNum > 2 {
 			continue // Person fields only have Adult 1 and 2
+		}
+		if crossed[adultFormKey{v.householdPBID, v.personPBID}] {
+			adultNum = 3 - adultNum
 		}
 
 		if adultMap[v.householdPBID] == nil {
@@ -1247,6 +1259,86 @@ func (s *FamilyCampDerivedSync) processAdults(
 	}
 
 	return result
+}
+
+// adultFormKey names one child's Family Camp form: the P1/P2 answers that hang
+// off one person.
+type adultFormKey struct {
+	householdPBID, personPBID string
+}
+
+// crossedAdultForms finds the forms that list the household's two parents in
+// the opposite order from `Family Camp Adult 1` / `2`.
+//
+// The two sources agree on a slot number only by habit: camp staff type the
+// household names, a parent types P1/P2, and nothing makes them start with the
+// same person. Joining on the number alone put one parent's email, birth date
+// and relationship beside the other parent's name.
+//
+// It is decided per FORM, before the siblings are merged, because one child's
+// form can be in the staff order and a sibling's crossed; swapping the merged
+// row would then break the form that was right. A form counts as crossed only
+// when BOTH first names say so and the two differ. Two parents who share a
+// first name, or a name typed another way (a nickname), leave the form as
+// typed and are counted, for the log.
+//
+// leftAsTyped is that count.
+func crossedAdultForms(
+	householdValues, personValues []customValueEntry,
+) (crossed map[adultFormKey]bool, leftAsTyped int) {
+	staffNames := make(map[string][2]string)
+	for _, v := range householdValues {
+		if n := extractAdultNumberFromField(v.fieldName); (n == 1 || n == 2) &&
+			strings.HasPrefix(v.fieldName, "Family Camp Adult ") {
+			names := staffNames[v.householdPBID]
+			names[n-1] = firstNameToken(v.value)
+			staffNames[v.householdPBID] = names
+		}
+	}
+
+	formNames := make(map[adultFormKey][2]string)
+	for _, v := range personValues {
+		// "" is not an identity (see personPBID), so it never groups a form.
+		if n := extractAdultNumberFromField(v.fieldName); (n == 1 || n == 2) &&
+			v.personPBID != "" && strings.Contains(v.fieldName, "First Name") {
+			key := adultFormKey{v.householdPBID, v.personPBID}
+			names := formNames[key]
+			if names[n-1] == "" {
+				names[n-1] = firstNameToken(v.value)
+			}
+			formNames[key] = names
+		}
+	}
+
+	crossed = make(map[adultFormKey]bool)
+	for key, form := range formNames {
+		staff := staffNames[key.householdPBID]
+		if staff[0] == "" || staff[1] == "" || form[0] == "" || form[1] == "" {
+			continue // fewer than two names on one side: nothing to compare
+		}
+		switch {
+		case staff[0] == staff[1]:
+			leftAsTyped++
+		case staff[0] == form[1] && staff[1] == form[0]:
+			crossed[key] = true
+		case staff != form:
+			leftAsTyped++
+		}
+	}
+	return crossed, leftAsTyped
+}
+
+// firstNameToken is the first word of a typed name, lower-cased and without
+// punctuation. P1/P2 "First Name" usually holds a full name, as the household
+// field does, so the first word is the part the two have in common.
+func firstNameToken(name string) string {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsMark(r) && r != '\'' && r != '-'
+	})
+	if len(words) == 0 {
+		return ""
+	}
+	return words[0]
 }
 
 // coalescedAdultName reproduces the API's `_adult_display_name` coalesce

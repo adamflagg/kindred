@@ -259,6 +259,7 @@ var serialGroups = []struct {
 			"TestLoadPersonCustomValuesNoDiscardsMeansNoWarnAppLog",
 			"TestLoadPersonCustomValuesNoDiscardsMeansNoWarnLog",
 			"TestLoadPersonCustomValuesRoutesTheFourLive2026FieldsAndDoesNotSkipThem",
+			"TestProcessAdultsLogsHowManyFormsItSwapped",
 			"TestStaffApplicationsSyncLogsStaffGateDropsOnce",
 			"TestStaffVehicleInfoSyncLogsStaffGateDropsOnce",
 			"TestStrandedAssignmentCleanupDryRunLodgingLogReportsSimulatedSweep",
