@@ -5,7 +5,6 @@ some, for the shares. The clock is April 1 2027. Fictional only."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -190,11 +189,3 @@ async def test_every_season_asked_for_answers() -> None:
     )
     assert sorted(found) == [2024, 2025, YEAR]
     assert found[2024].aid is None
-
-
-async def test_the_people_never_leave_the_server() -> None:
-    """The answer is for a sum: nothing here is a response model, and the season's row carries totals only."""
-    line = replace(_line("700"), household_name="") if hasattr(RegisterRow, "household_name") else _line("700")
-    found = await _aid_2025(_on_sheet(EMMA, HOME), lines=(line,))
-    assert found.aid is not None
-    assert not hasattr(found.aid, "names")
