@@ -1019,8 +1019,8 @@ func TestReconcileRequestLifecycle_SwitchingBackWaitsForTheFriend(t *testing.T) 
 	assertRequest(t, app, br, "resolved", "exact_match")
 }
 
-// A request Phase C would leave standing is not kept waiting: a waitlisted friend is still a possible
-// bunkmate, and two campers in different summer sessions are apart already.
+// A request Phase C would leave standing is not kept waiting: two campers enrolled in different summer
+// sessions are apart already. Waitlisted is not enrolled (owner ruling, 2026-12-23), here or elsewhere.
 func TestReconcileRequestLifecycle_SwitchingBackDoesNotWaitForAFriendWhoseRequestStands(t *testing.T) {
 	t.Parallel()
 	const waitlisted, cancelled = 8, 32
@@ -1030,13 +1030,14 @@ func TestReconcileRequestLifecycle_SwitchingBackDoesNotWaitForAFriendWhoseReques
 		friend      map[int]int // session -> status
 		back        bool
 	}{
-		"asked for, waitlisted here":                {"bunk_with", map[int]int{first: waitlisted}, true},
+		"asked for, waitlisted here":                {"bunk_with", map[int]int{first: waitlisted}, false},
 		"asked for, waitlisted here and in another": {"bunk_with", map[int]int{first: waitlisted, second: 2}, false},
 		"asked for, waitlisted for another":         {"bunk_with", map[int]int{second: waitlisted}, false},
 		"asked for, in another":                     {"bunk_with", map[int]int{second: 2}, false},
 		"kept apart, in another":                    {"not_bunk_with", map[int]int{second: 2}, true},
-		"kept apart, waitlisted for another":        {"not_bunk_with", map[int]int{second: waitlisted}, true},
-		"kept apart, waitlisted here":               {"not_bunk_with", map[int]int{first: waitlisted}, true},
+		"kept apart, waitlisted for another":        {"not_bunk_with", map[int]int{second: waitlisted}, false},
+		"kept apart, waitlisted here":               {"not_bunk_with", map[int]int{first: waitlisted}, false},
+		"kept apart, waitlisted here, in another":   {"not_bunk_with", map[int]int{first: waitlisted, second: 2}, true},
 		"kept apart, only at a weekend":             {"not_bunk_with", map[int]int{weekend: 2}, false},
 		"kept apart, waitlisted only for a weekend": {"not_bunk_with", map[int]int{weekend: waitlisted}, false},
 		"kept apart, no longer coming":              {"not_bunk_with", map[int]int{first: cancelled}, false},

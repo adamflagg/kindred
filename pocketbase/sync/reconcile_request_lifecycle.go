@@ -105,29 +105,20 @@ func (e yearEnrollments) has(cmID, sessionCMID int) bool {
 }
 
 // friendStands reports whether Phase C (orchestrator/target_enrollment_reconcile.py) would leave
-// the request standing for where the camper it names is: in the session, waitlisted for it with no
-// other summer session, or, for a request to be kept apart, in another summer session.
+// the request standing for where the camper it names is enrolled: in the session, or, for a request
+// to be kept apart, in another summer session. Waitlisted is not enrolled.
 func (e yearEnrollments) friendStands(br *core.Record) bool {
-	friend, sessionCMID := br.GetInt("requestee_id"), br.GetInt("session_id")
-	if friend <= 0 || e.has(friend, sessionCMID) { // 0 for none, negative for an unresolved name
+	friend := br.GetInt("requestee_id")
+	if friend <= 0 || e.has(friend, br.GetInt("session_id")) { // 0 for none, negative for an unresolved name
 		return true
 	}
-	enrollment := e[friend]
-	if enrollment == nil {
-		return false
-	}
-	if br.GetString("request_type") == "not_bunk_with" {
-		return enrollment.bunking || len(enrollment.waitlisted) > 0
-	}
-	return !enrollment.bunking && enrollment.waitlisted[sessionCMID]
+	return br.GetString("request_type") == "not_bunk_with" && e[friend] != nil && e[friend].bunking
 }
 
 // requesterEnrollment is one person's enrollment for the year.
 type requesterEnrollment struct {
 	sessions map[int]bool // every session they are actively enrolled in, of any type
 	bunking  bool         // at least one of those is a session with bunk requests
-	// waitlisted: sessions with bunk requests they are waitlisted for, have applied to or asked about.
-	waitlisted map[int]bool
 	// unreadable: an active enrollment's session could not be read, so sessions
 	// may be missing the very one the requests belong to.
 	unreadable bool
@@ -350,36 +341,24 @@ func loadRequesterEnrollments(app core.App, year int) (yearEnrollments, error) {
 		cmID := a.GetInt("person_id")
 		e := out[cmID]
 		if e == nil {
-			e = &requesterEnrollment{sessions: map[int]bool{}, waitlisted: map[int]bool{}}
+			e = &requesterEnrollment{sessions: map[int]bool{}}
 			out[cmID] = e
 		}
 		if updated := a.GetDateTime("updated").Time(); updated.After(e.changedAt) {
 			e.changedAt = updated
 		}
-		if !a.GetDateTime(retiredAtField).IsZero() {
+		if a.GetInt("status_id") != 2 || !a.GetDateTime(retiredAtField).IsZero() {
 			continue
 		}
 		session := a.ExpandedOne("session")
-		cmSession, bunking := 0, false
-		if session != nil {
-			cmSession = session.GetInt("cm_id")
-			switch session.GetString("session_type") {
-			case sessionTypeMain, sessionTypeEmbedded, "ag": // VALID_BUNKING_SESSION_TYPES in Python
-				bunking = true
-			}
+		if session == nil || session.GetInt("cm_id") == 0 {
+			e.unreadable = true
+			continue
 		}
-		switch a.GetInt("status_id") {
-		case statusIDActiveEnrolled:
-			if cmSession == 0 {
-				e.unreadable = true
-				continue
-			}
-			e.sessions[cmSession] = true
-			e.bunking = e.bunking || bunking
-		case 4, 8, 128: // applied, waitlisted, inquiry: PENDING_ENROLLMENT_STATUSES in Python
-			if bunking {
-				e.waitlisted[cmSession] = true
-			}
+		e.sessions[session.GetInt("cm_id")] = true
+		switch session.GetString("session_type") {
+		case sessionTypeMain, sessionTypeEmbedded, "ag": // VALID_BUNKING_SESSION_TYPES in Python
+			e.bunking = true
 		}
 	}
 	return out, nil

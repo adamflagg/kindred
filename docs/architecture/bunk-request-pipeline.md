@@ -477,14 +477,14 @@ Reciprocity and household co-requests are batch signals, detected across the who
 | Requester not attending (every request type) | DECLINED | `requester_not_attending` |
 | Target not attending | DECLINED | `target_not_attending` |
 | Target has no bunking session | DECLINED | `target_not_enrolled` |
-| Target waitlisted | PENDING | `target_waitlisted` |
+| Target only waitlisted (or applied, or asked about it) | DECLINED | `target_not_attending` |
 | Different session | DECLINED | `session_mismatch` |
 | Exact match | RESOLVED | `exact_match` |
 | Reciprocal, confidence ≥ 0.70 (`RECIPROCAL_MIN_CONFIDENCE`) | RESOLVED | `reciprocal_match` |
 | Not reciprocal, confidence ≥ the auto-resolve threshold (`CONFIDENCE_THRESHOLDS["resolved"]` in `core/constants.py`) | RESOLVED | `high_confidence_match` |
 | Anything else | PENDING | `needs_review` |
 
-**NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending or not enrolled declines, a waitlisted target is PENDING, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review.
+**NOT_BUNK_WITH** is more permissive (`NOT_BUNK_WITH_THRESHOLD = 0.80`): a target not attending, not enrolled or only waitlisted declines, and at confidence ≥ 0.80 a cross-session target resolves as `cross_session_satisfied` and a same-session one as `auto_resolved`. Below 0.80 it waits for review.
 
 **AGE_PREFERENCE:** Two resolution paths with different confidence levels. A directional preference resolves (`directional_preference`); an undirected one stays PENDING (`undirected_preference`).
 
@@ -580,7 +580,7 @@ A request belongs to one session, and the solver reads only the session it is so
 |---|---|
 | A request in a session the camper is no longer in | Declines it as `session_mismatch`; never deletes it. What it was is kept in `metadata.before_session_move` |
 | An answer with such a request (declined already or not) and no request in any session the camper is in | Clears `processed`, so the answer is read again for the new session |
-| The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming another camper waits until Phase C (below) would leave it standing: the friend is in the session or waitlisted for it, or the one to be kept apart is in any summer session |
+| The camper is back in the session | Puts back the requests this job declined, exactly as they were. One naming another camper waits until Phase C (below) would leave it standing: the friend is enrolled in the session, or the one to be kept apart in any summer session |
 | A request staff edited, made by hand or merged | The same as the rows above (owner ruling 2026-12-23): nothing but its status and reason changes, so a merged pair still points at each other. The run logs how many (`staff_requests_declined`) |
 | A request already declined, by staff or by the pipeline | Never writes it, so nothing brings it back |
 | No summer session left, or an enrollment whose session cannot be read | Skips the camper; the upload's purge handles campers who left |
@@ -600,10 +600,11 @@ The target side is Phase C (`orchestrator/target_enrollment_reconcile.py`). It r
 | Where the other camper is | `bunk_with` | `not_bunk_with` |
 |---|---|---|
 | Enrolled in the session | Stands; one declined for enrollment comes back PENDING `enrollment_change` | The same |
-| Waitlisted for it (or applied, or asked about it), with no other summer session | PENDING `target_waitlisted` | The same |
-| In another summer session, or waitlisted only for one | DECLINED `session_mismatch` | Keeps its status: the two are apart. One declined for this comes back RESOLVED `cross_session_satisfied`, or PENDING `needs_review` below 0.80 confidence or after a merge |
+| Enrolled in another summer session | DECLINED `session_mismatch` | Keeps its status: the two are apart. One declined for this comes back RESOLVED `cross_session_satisfied`, or PENDING `needs_review` below 0.80 confidence or after a merge |
 | Enrolled only in a family weekend or another session without cabins to request | DECLINED `session_mismatch` | The same |
-| Enrolled nowhere | DECLINED `target_not_attending` | The same |
+| Enrolled nowhere: cancelled, or only waitlisted (or applied, or asked about it) | DECLINED `target_not_attending` | The same |
+
+Waitlisted is not enrolled (owner ruling 2026-12-23), for this session or another. A request naming a waitlisted camper stays declined until that camper gets in, then comes back for staff to approve. If staff approve one before that, the next night's run declines it again.
 
 Nothing is written when the request reads right already. Declines wait when the season's newest attendee sync failed, had errors or rejections, or removed rows, because a camper missing from one short read would cost staff their approval. A cancellation changes a row and removes none, so it is still caught the same night. A declined request staff have touched comes back only when the friend enrolls in the session.
 

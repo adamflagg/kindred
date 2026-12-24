@@ -457,7 +457,7 @@ class TestComputeTargetReconcileActionsBidirectionalMix:
 
 
 # ---------------------------------------------------------------------------
-# The same verdicts as disposition_rules: waitlisted friends and keep-aparts
+# The same verdicts as disposition_rules: waitlisted campers and keep-aparts
 # ---------------------------------------------------------------------------
 
 PILAR, TARIQ = 1001, 1002  # Pilar Birdsong asks; Tariq Castellanos is the camper she names
@@ -471,97 +471,118 @@ def _verdict(
     *,
     enrolled: set[int] | None = None,
     waitlisted: set[int] | None = None,
+    pending_status: int = 8,
     requester_in: set[int] | None = None,
     confidence: float = 0.9,
     **row: Any,
 ) -> tuple[str, str] | None:
     """The (status, reason) the sweep leaves Pilar's request for Tariq in, or None when it writes nothing."""
-    actions = compute_target_reconcile_actions(
-        bunk_requests=[
-            {
-                "id": "br1",
-                "requester_id": PILAR,
-                "requestee_id": TARIQ,
-                "session_id": SESSION,
-                "request_type": request_type,
-                "status": status,
-                "disposition_reason": reason,
-                "confidence_score": confidence,
-                **row,
-            }
-        ],
-        active_sessions_by_cm_id={
-            PILAR: {SESSION} if requester_in is None else requester_in,
-            **({TARIQ: enrolled} if enrolled else {}),
-        },
-        waitlisted_sessions_by_cm_id={TARIQ: waitlisted} if waitlisted else {},
-        bunking_session_ids={SESSION, OTHER_SESSION},
-    )
-    if not actions:
-        return None
+    places = [
+        *((PILAR, 2, session) for session in ({SESSION} if requester_in is None else requester_in)),
+        *((TARIQ, 2, session) for session in enrolled or ()),
+        *((TARIQ, pending_status, session) for session in waitlisted or ()),
+    ]
+    attendees = [
+        _make_attendee(cm_id, status_id, session, "family" if session == FAMILY_WEEKEND else "main")
+        for cm_id, status_id, session in places
+    ]
+    fields: dict[str, Any] = {
+        "request_type": request_type,
+        "confidence_score": confidence,
+        "staff_touched": False,
+        **row,
+    }
+    br = _make_br("br1", TARIQ, SESSION, status, reason, requester_id=PILAR, **fields)
     pb_client = MagicMock()
-    apply_target_reconcile(pb_client, actions)
-    ((_, payload),) = [c.args for c in pb_client.collection.return_value.update.call_args_list]
+    pb_client.collection.return_value.get_full_list.side_effect = [attendees, [br]]
+    run_target_reconcile_phase(pb_client, year=2026)
+    updates = pb_client.collection.return_value.update.call_args_list
+    if not updates:
+        return None
+    ((_, payload),) = [c.args for c in updates]
     return payload["status"], payload["disposition_reason"]
 
 
 class TestWaitlistedTarget:
-    """A friend waitlisted for the request's own session is still a possible bunkmate, so the request waits."""
+    """Waitlisted is not enrolled (owner ruling, 2026-12-23): the request stays declined until the camper gets in."""
 
     @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
-    @pytest.mark.parametrize(("status", "reason"), [("resolved", "auto_resolved"), ("pending", "needs_review")])
-    def test_a_live_request_waits_instead_of_declining(self, request_type: str, status: str, reason: str) -> None:
-        assert _verdict(request_type, status, reason, waitlisted={SESSION}) == ("pending", "target_waitlisted")
+    @pytest.mark.parametrize("session", [SESSION, OTHER_SESSION], ids=["this session", "another session"])
+    @pytest.mark.parametrize(
+        ("status", "reason"),
+        [("resolved", "auto_resolved"), ("resolved", "cross_session_satisfied"), ("pending", "needs_review")],
+    )
+    def test_a_live_request_is_declined(self, request_type: str, session: int, status: str, reason: str) -> None:
+        verdict = _verdict(request_type, status, reason, waitlisted={session})
+        assert verdict == ("declined", "target_not_attending")
+
+    @pytest.mark.parametrize("pending_status", [4, 8, 128], ids=["applied", "waitlisted", "inquiry"])
+    def test_staffs_approval_does_not_stand(self, pending_status: int) -> None:
+        """Approving a declined request keeps the reason it was declined for."""
+        verdict = _verdict(
+            "bunk_with",
+            "resolved",
+            "target_not_attending",
+            waitlisted={SESSION},
+            pending_status=pending_status,
+            staff_touched=True,
+        )
+        assert verdict == ("declined", "target_not_attending")
 
     @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
-    def test_a_request_already_waiting_is_not_written_again(self, request_type: str) -> None:
-        assert _verdict(request_type, "pending", "target_waitlisted", waitlisted={SESSION}) is None
-
+    @pytest.mark.parametrize("session", [SESSION, OTHER_SESSION], ids=["this session", "another session"])
     @pytest.mark.parametrize("reason", ["target_not_attending", "session_mismatch", "target_not_enrolled"])
-    def test_a_request_the_old_sweep_declined_waits_again(self, reason: str) -> None:
-        assert _verdict("bunk_with", "declined", reason, waitlisted={SESSION}) == ("pending", "target_waitlisted")
-
-    def test_a_family_weekend_beside_the_waitlist_changes_nothing(self) -> None:
-        assert _verdict("bunk_with", "resolved", "exact_match", enrolled={FAMILY_WEEKEND}, waitlisted={SESSION}) == (
-            "pending",
-            "target_waitlisted",
-        )
+    def test_a_declined_request_stays_declined(self, request_type: str, session: int, reason: str) -> None:
+        assert _verdict(request_type, "declined", reason, waitlisted={session}) is None
 
     @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
-    def test_a_friend_who_gets_in_no_longer_reads_waitlisted(self, request_type: str) -> None:
-        assert _verdict(request_type, "pending", "target_waitlisted", enrolled={SESSION}) == (
-            "pending",
-            "enrollment_change",
+    @pytest.mark.parametrize("staff_touched", [False, True])
+    def test_it_comes_back_for_staff_when_the_camper_gets_in(self, request_type: str, staff_touched: bool) -> None:
+        verdict = _verdict(
+            request_type, "declined", "target_not_attending", enrolled={SESSION}, staff_touched=staff_touched
         )
+        assert verdict == ("pending", "enrollment_change")
+
+    @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+    def test_a_family_weekend_beside_the_waitlist_changes_nothing(self, request_type: str) -> None:
+        verdict = _verdict(request_type, "resolved", "auto_resolved", enrolled={FAMILY_WEEKEND}, waitlisted={SESSION})
+        assert verdict == ("declined", "session_mismatch")
 
     def test_a_friend_enrolled_in_another_summer_session_is_a_mismatch_even_if_waitlisted_here(self) -> None:
-        assert _verdict(
-            "bunk_with", "pending", "target_waitlisted", enrolled={OTHER_SESSION}, waitlisted={SESSION}
-        ) == ("declined", "session_mismatch")
+        verdict = _verdict("bunk_with", "resolved", "exact_match", enrolled={OTHER_SESSION}, waitlisted={SESSION})
+        assert verdict == ("declined", "session_mismatch")
 
-    def test_a_friend_waitlisted_only_for_another_session_is_a_mismatch(self) -> None:
-        assert _verdict("bunk_with", "resolved", "exact_match", waitlisted={OTHER_SESSION}) == (
-            "declined",
-            "session_mismatch",
+    def test_a_keep_apart_still_counts_the_session_the_camper_is_enrolled_in(self) -> None:
+        verdict = _verdict(
+            "not_bunk_with", "resolved", "cross_session_satisfied", enrolled={OTHER_SESSION}, waitlisted={SESSION}
         )
+        assert verdict is None
 
-    def test_the_requester_must_be_in_the_session(self) -> None:
-        """reconcile_request_lifecycle owns a request whose camper left: it notes the request as it stood."""
-        elsewhere = {OTHER_SESSION}
-        assert _verdict("bunk_with", "resolved", "exact_match", waitlisted={SESSION}, requester_in=elsewhere) is None
-        assert (
-            _verdict("bunk_with", "declined", "session_mismatch", waitlisted={SESSION}, requester_in=elsewhere) is None
+    def test_a_friend_who_did_get_in_is_kept_beside_one_who_did_not(self) -> None:
+        """The camper must still get one friend: declining the waitlisted one leaves the other approved."""
+        jasper = 1004
+        attendees = [_make_attendee(PILAR, 2, SESSION), _make_attendee(TARIQ, 2, SESSION)]
+        attendees.append(_make_attendee(jasper, 8, SESSION))
+        ask: dict[str, Any] = {"requester_id": PILAR, "request_type": "bunk_with", "staff_touched": True}
+        brs = [
+            _make_br("in", TARIQ, SESSION, "resolved", "exact_match", **ask),
+            _make_br("waitlisted", jasper, SESSION, "resolved", "exact_match", **ask),
+        ]
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
+
+        run_target_reconcile_phase(pb_client, year=2026)
+
+        pb_client.collection.return_value.update.assert_called_once_with(
+            "waitlisted", {"status": "declined", "disposition_reason": "target_not_attending"}
         )
 
 
 class TestKeepApartAcrossSessions:
     """Two campers in different summer sessions are apart already, so the request is met, not declined."""
 
-    @pytest.mark.parametrize(
-        "sessions", [{"enrolled": {OTHER_SESSION}}, {"waitlisted": {OTHER_SESSION}}], ids=["enrolled", "waitlisted"]
-    )
-    def test_a_met_keep_apart_is_left_alone(self, sessions: dict[str, Any]) -> None:
-        assert _verdict("not_bunk_with", "resolved", "cross_session_satisfied", **sessions) is None
+    def test_a_met_keep_apart_is_left_alone(self) -> None:
+        assert _verdict("not_bunk_with", "resolved", "cross_session_satisfied", enrolled={OTHER_SESSION}) is None
 
     def test_the_reason_follows_the_camper(self) -> None:
         assert _verdict("not_bunk_with", "resolved", "auto_resolved", enrolled={OTHER_SESSION}) == (
@@ -580,12 +601,6 @@ class TestKeepApartAcrossSessions:
     def test_a_keep_apart_waiting_for_staff_still_waits(self, confidence: float) -> None:
         verdict = _verdict("not_bunk_with", "pending", "needs_review", enrolled={OTHER_SESSION}, confidence=confidence)
         assert verdict is None
-
-    def test_a_waiting_keep_apart_stops_reading_waitlisted(self) -> None:
-        assert _verdict("not_bunk_with", "pending", "target_waitlisted", enrolled={OTHER_SESSION}) == (
-            "pending",
-            "enrollment_change",
-        )
 
     @pytest.mark.parametrize("reason", ["session_mismatch", "target_not_attending"])
     @pytest.mark.parametrize(
@@ -627,13 +642,13 @@ class TestKeepApartAcrossSessions:
         )
         assert verdict == ("pending", "needs_review")
 
-    @pytest.mark.parametrize(
-        "sessions", [{"enrolled": {OTHER_SESSION}}, {"waitlisted": {SESSION}}], ids=["elsewhere", "waitlisted"]
-    )
-    def test_a_decline_staff_may_have_made_stays(self, sessions: dict[str, Any]) -> None:
+    def test_a_decline_staff_may_have_made_stays(self) -> None:
         """Reject keeps the reason that was there, so on a request the sweep had declined it leaves no trace but
         staff_touched."""
-        assert _verdict("not_bunk_with", "declined", "session_mismatch", staff_touched=True, **sessions) is None
+        verdict = _verdict(
+            "not_bunk_with", "declined", "session_mismatch", enrolled={OTHER_SESSION}, staff_touched=True
+        )
+        assert verdict is None
 
     @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
     def test_a_camper_only_at_a_family_weekend_still_declines(self, request_type: str) -> None:
@@ -923,9 +938,9 @@ class TestRunTargetReconcilePhase:
         assert stats["reopened_count"] == int(reopened)
 
     def test_the_runner_reads_what_the_verdicts_need(self) -> None:
-        """Request type, confidence, waitlist and session type all come off the records: a met keep-apart and a
-        waitlisted friend's request are left where the pipeline put them minutes earlier, and only the two rows the
-        old sweep got wrong are written."""
+        """Request type, confidence and session type all come off the records: a met keep-apart is left where the
+        pipeline put it minutes earlier, the one the old sweep declined comes back, and a waitlisted friend's request
+        stays declined."""
         quiana, jasper = 1003, 1004  # Quiana Voss is in the other summer session; Jasper Delacroix is waitlisted here
         attendees = [
             _make_attendee(PILAR, 2, SESSION, "main"),
@@ -938,8 +953,7 @@ class TestRunTargetReconcilePhase:
         brs = [
             _make_br("met", quiana, SESSION, "resolved", "cross_session_satisfied", requester_id=PILAR, **met),
             _make_br("met-declined", quiana, SESSION, "declined", "session_mismatch", requester_id=PILAR, **met),
-            _make_br("waits", jasper, SESSION, "pending", "target_waitlisted", requester_id=PILAR, **ask),
-            _make_br("waits-declined", jasper, SESSION, "declined", "target_not_attending", requester_id=PILAR, **ask),
+            _make_br("waits", jasper, SESSION, "declined", "target_not_attending", requester_id=PILAR, **ask),
         ]
         pb_client = MagicMock()
         pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
@@ -949,9 +963,8 @@ class TestRunTargetReconcilePhase:
         written = {c.args[0]: c.args[1] for c in pb_client.collection.return_value.update.call_args_list}
         assert written == {
             "met-declined": {"status": "resolved", "disposition_reason": "cross_session_satisfied"},
-            "waits-declined": {"status": "pending", "disposition_reason": "target_waitlisted"},
         }
-        assert (stats["declined_count"], stats["reopened_count"]) == (0, 2)
+        assert (stats["declined_count"], stats["reopened_count"]) == (0, 1)
 
     def test_fully_cancelled_person_gets_target_not_attending(self) -> None:
         """All status_id != 2 rows → person never enters active_sessions_by_cm_id."""

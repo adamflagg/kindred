@@ -5,15 +5,13 @@ After the OBR-driven pipeline completes, and on a run with no new answers to rea
 today's enrollment of the camper it names:
 
   FORWARD (a request that is not declined):
-    - bunk_with: the friend cancelled, or is in another session → declined
+    - bunk_with: the friend is not coming, or is in another session → declined
       (target_not_attending, session_mismatch).
-    - not_bunk_with: the other camper cancelled → declined. In another summer session the two are
-      apart already, so the request keeps its status (resolved reads cross_session_satisfied).
-    - either type: the other camper is only waitlisted for this session → pending, target_waitlisted.
+    - not_bunk_with: the other camper is not coming → declined. In another summer session the two
+      are apart already, so the request keeps its status (resolved reads cross_session_satisfied).
 
   REVERSE (a request declined for one of the enrollment reasons, whose requester is in the session):
     - the other camper is now enrolled in the session → pending, enrollment_change.
-    - now waitlisted for it → pending, target_waitlisted.
     - not_bunk_with, now in another summer session → resolved, or pending for review below the
       confidence at which the rules resolve a separation.
     Other declines (self_referential, requester_not_attending, a manual decline) stay declined, and so
@@ -23,7 +21,9 @@ Active enrollment is keyed per-session: a person can be enrolled in
 multiple sessions in the same year, and a separate cancelled/withdrawn row
 on another session does not invalidate their active enrollments. Phase C
 treats only `status_id == 2` rows as authoritative for "where this person
-currently is".
+currently is". Waitlisted is not enrolled (owner ruling, 2026-12-23): a request
+naming a waitlisted camper is declined, one staff approved included, until the
+camper gets in.
 
 This is the requestee-side complement to:
   - the orphan purge in the Go bunk_requests CSV sync (deletes BRs/OBRs
@@ -45,7 +45,7 @@ from bunking.logging_config import get_logger
 
 from ..data.repositories.session_repository import VALID_BUNKING_SESSION_TYPES
 from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD
-from ..shared.constants import ENROLLED_STATUS_ID, PENDING_ENROLLMENT_STATUSES
+from ..shared.constants import ENROLLED_STATUS_ID
 
 logger = get_logger(__name__)
 
@@ -69,7 +69,7 @@ class TargetReconcileAction:
 
     action="decline": flip to declined with the given enrollment-state reason.
     action="reopen":  a declined row comes back as `status`.
-    action="update":  a row that is not declined gets the `status` and reason that now fit it.
+    action="update":  a resolved separation gets the reason that now fits it.
     """
 
     bunk_request_id: str
@@ -95,7 +95,6 @@ def _no_changes(errors: int = 0) -> dict[str, int]:
 def compute_target_reconcile_actions(
     bunk_requests: list[dict[str, Any]],
     active_sessions_by_cm_id: dict[int, set[int]],
-    waitlisted_sessions_by_cm_id: dict[int, set[int]] | None = None,
     bunking_session_ids: set[int] | None = None,
 ) -> list[TargetReconcileAction]:
     """Pure-function decision: which BRs need to change, and to what.
@@ -107,8 +106,6 @@ def compute_target_reconcile_actions(
         active_sessions_by_cm_id: cm_id → set of session_cm_ids the person is
             actively enrolled in (status_id == 2). A person absent from this
             map has no active enrollment and is treated as not attending.
-        waitlisted_sessions_by_cm_id: cm_id → session_cm_ids the person is waitlisted for, has
-            applied to or asked about (PENDING_ENROLLMENT_STATUSES).
         bunking_session_ids: which of those sessions have cabins to request (main, embedded, ag).
             A family weekend is not a session two campers can be apart in.
 
@@ -120,7 +117,6 @@ def compute_target_reconcile_actions(
         are skipped — those are not real cm_ids and never carried an enrollment
         claim.
     """
-    waitlisted_by_cm_id = waitlisted_sessions_by_cm_id or {}
     bunking = bunking_session_ids or set()
     actions: list[TargetReconcileAction] = []
     for br in bunk_requests:
@@ -129,12 +125,9 @@ def compute_target_reconcile_actions(
             continue
         requester = br.get("requester_id")
         requester_here = not requester or br.get("session_id") in active_sessions_by_cm_id.get(requester, set())
-        target = _TargetEnrollment.in_session(
-            br.get("session_id"),
-            active_sessions_by_cm_id.get(requestee, set()),
-            waitlisted_by_cm_id.get(requestee, set()),
-            bunking,
-        )
+        enrolled = active_sessions_by_cm_id.get(requestee, set())
+        here = br.get("session_id") in enrolled
+        target = _TargetEnrollment(here=here, elsewhere=not here and bool(enrolled & bunking), anywhere=bool(enrolled))
         action = _action_for_declined(br, target) if br.get("status") == "declined" else _action_for_live(br, target)
         # A requester who left the session took the request with them: reconcile_request_lifecycle
         # declines it and notes what it was, so nothing here brings it back or changes it first.
@@ -145,21 +138,11 @@ def compute_target_reconcile_actions(
 
 @dataclass(frozen=True)
 class _TargetEnrollment:
-    """Where the named camper stands, seen from the request's session. At most one of the first three holds."""
+    """Where the named camper is enrolled, seen from the request's session."""
 
-    here: bool  # enrolled in the session
-    waitlisted: bool  # waitlisted for it, with no other summer session
-    elsewhere: bool  # in (or waitlisted only for) another summer session
-    enrolled: bool  # enrolled in anything, a family weekend included
-
-    @classmethod
-    def in_session(
-        cls, session_id: Any, enrolled: set[int], waitlisted: set[int], bunking: set[int]
-    ) -> _TargetEnrollment:
-        here = session_id in enrolled
-        waits = not here and session_id in waitlisted and not enrolled & bunking
-        elsewhere = not here and not waits and bool((enrolled | waitlisted) & bunking)
-        return cls(here=here, waitlisted=waits, elsewhere=elsewhere, enrolled=bool(enrolled))
+    here: bool  # in the session
+    elsewhere: bool  # not in it, but in another summer session
+    anywhere: bool  # in anything, a family weekend included
 
 
 def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> TargetReconcileAction | None:
@@ -176,8 +159,6 @@ def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> Targe
     # own decline. A friend enrolling in the session is news they get to see; nothing less is.
     if br.get("staff_touched"):
         return None
-    if target.waitlisted:
-        return TargetReconcileAction(br["id"], "reopen", "target_waitlisted")
     if target.elsewhere and br.get("request_type") == "not_bunk_with":
         merged = _metadata(br).get("merged_from")  # staff's work: they look again, as for any merged one
         if not merged and (br.get("confidence_score") or 0) >= NOT_BUNK_WITH_THRESHOLD:
@@ -188,20 +169,14 @@ def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> Targe
 
 def _action_for_live(br: dict[str, Any], target: _TargetEnrollment) -> TargetReconcileAction | None:
     """Decline a request the other camper's enrollment has ended, or correct what it reads."""
-    now = (br.get("status"), br.get("disposition_reason") or "")
-    if target.waitlisted:
-        if now == ("pending", "target_waitlisted"):
-            return None
-        return TargetReconcileAction(br["id"], "update", "target_waitlisted")
     if target.here or (target.elsewhere and br.get("request_type") == "not_bunk_with"):
-        if now == ("pending", "target_waitlisted"):
-            return TargetReconcileAction(br["id"], "update", "enrollment_change")
         # The two reasons the rules resolve a separation with. Any other is staff's approval of it.
         met = ("auto_resolved", "cross_session_satisfied")
-        if now[0] == "resolved" and now[1] in met and now[1] != met[target.elsewhere]:
+        reason = br.get("disposition_reason") or ""
+        if br.get("status") == "resolved" and reason in met and reason != met[target.elsewhere]:
             return TargetReconcileAction(br["id"], "update", met[target.elsewhere], "resolved")
         return None
-    reason = "session_mismatch" if target.enrolled or target.elsewhere else "target_not_attending"
+    reason = "session_mismatch" if target.anywhere else "target_not_attending"
     return TargetReconcileAction(br["id"], "decline", reason)
 
 
@@ -262,21 +237,15 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         return _no_changes(errors=1)
 
     active_sessions_by_cm_id: dict[int, set[int]] = {}
-    waitlisted_sessions_by_cm_id: dict[int, set[int]] = {}
     bunking_session_ids: set[int] = set()
     for a in attendees:
         person_id = getattr(a, "person_id", None)
-        status_id = getattr(a, "status_id", None)
-        if status_id == ENROLLED_STATUS_ID:
-            sessions_by_cm_id = active_sessions_by_cm_id
-        elif status_id in PENDING_ENROLLMENT_STATUSES:
-            sessions_by_cm_id = waitlisted_sessions_by_cm_id
-        else:
+        if getattr(a, "status_id", None) != ENROLLED_STATUS_ID:
             continue
         session_cm_id = _attendee_session_cm_id(a)
         if not person_id or session_cm_id is None:
             continue
-        sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
+        active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
         if _session_field(a, "session_type") in VALID_BUNKING_SESSION_TYPES:
             bunking_session_ids.add(session_cm_id)
 
@@ -307,7 +276,6 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     actions = compute_target_reconcile_actions(
         bunk_requests=br_dicts,
         active_sessions_by_cm_id=active_sessions_by_cm_id,
-        waitlisted_sessions_by_cm_id=waitlisted_sessions_by_cm_id,
         bunking_session_ids=bunking_session_ids,
     )
     declines = sum(a.action == "decline" for a in actions)

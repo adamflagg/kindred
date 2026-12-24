@@ -465,8 +465,8 @@ class TestTargetNotEnrolled:
         assert resolution_info.get("has_conflict") is True
         assert resolution_info.get("conflict_type") == "target_not_enrolled"
 
-    def test_target_waitlisted_for_bunking_no_decline(self):
-        """Target waitlisted for a bunking session → no conflict (keep PENDING)."""
+    def test_target_waitlisted_for_bunking_is_no_conflict(self):
+        """Target waitlisted for a bunking session → no conflict; the disposition rules decline it."""
         # Enrichment returns the session even for waitlisted (status-aware enrichment includes them)
         attendee_repo = make_mock_attendee_repo({9999: 1000010})
         detector = ConflictDetector(attendee_repo=attendee_repo, year=2026)
