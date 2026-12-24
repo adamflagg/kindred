@@ -192,3 +192,30 @@ class TestAnAnswerFromElsewhereIsRefused:
 
         assert (saved.lat, saved.lng) == (42.37, -71.1)
         assert "q" not in asked(geocoder)
+
+    async def test_a_town_created_by_hand_is_looked_up_by_its_name_not_its_neighbours(
+        self, geocoder: AsyncMock
+    ) -> None:
+        """The City box may hold the larger town next door. The name says which town it is, as in Auto-fill All."""
+        answers(geocoder, hit(37.9, -122.3, "US-CA"))
+        typed = OverrideCreate(
+            category="city",
+            override_type="canonical",
+            canonical_name="Oakdale Springs, CA",
+            city="Riverside",
+            state="CA",
+            year=2026,
+        )
+
+        await service(FakePB()).create_override(typed)
+
+        assert (asked(geocoder)["city"], asked(geocoder)["state"]) == ("Oakdale Springs", "CA")
+
+    @pytest.mark.parametrize(("state", "country", "codes"), [("MA", "", "us"), ("", "GB", "gb")])
+    async def test_only_that_country_is_searched(
+        self, geocoder: AsyncMock, state: str, country: str, codes: str
+    ) -> None:
+        """Only the first five answers come back, so namesakes in other countries could crowd out the right one."""
+        await geocode_location("Hillcrest Academy", "Cambridge", state, country)
+
+        assert asked(geocoder)["countrycodes"] == codes

@@ -147,6 +147,12 @@ def _is_in(hit: dict[str, Any], state: str, country: str) -> bool:
     return in_state and country.lower() in ("", address.get("country_code"))
 
 
+def _town(name: str, city: str, state: str) -> tuple[str, str]:
+    """The town and state to look a city up by. "City, ST" says both, and the state in it is the one it's filed under."""
+    town, _, suffix = name.partition(", ")
+    return (town, suffix) if suffix else (city or name, state)
+
+
 async def geocode_location(name: str, city: str, state: str, country: str = "") -> tuple[float, float] | None:
     """Geocode a location using Nominatim (OpenStreetMap).
 
@@ -171,6 +177,8 @@ async def geocode_location(name: str, city: str, state: str, country: str = "") 
     else:
         # Not as free text: "Alameda CA" finds the county's centre, 20 miles from the town.
         place = {key: value for key, value in (("city", city), ("state", state), ("country", country)) if value}
+    if country:
+        place["countrycodes"] = country.lower()  # only this country's places are among the five answers
     try:
         async with httpx.AsyncClient() as client:
             response = await client.get(
@@ -853,8 +861,10 @@ class GeoService:
 
         # Attempt geocoding for canonical overrides with city+state
         if data.override_type == "canonical" and data.city and data.state:
-            name = "" if data.category == "city" else data.canonical_name
-            coords = await geocode_location(name, data.city, data.state)
+            if data.category == "city":
+                coords = await geocode_location("", *_town(data.canonical_name, data.city, data.state))
+            else:
+                coords = await geocode_location(data.canonical_name, data.city, data.state)
             if coords:
                 body["lat"] = coords[0]
                 body["lng"] = coords[1]
@@ -1091,9 +1101,7 @@ class GeoService:
             country = (getattr(row, "address_country", "") or "") if row else ""
 
             if category == "city":
-                # The name is the town: "City, ST". The state in it is the one it's filed under.
-                city, _, suffix = name.partition(", ")
-                state = suffix or state
+                city, state = _town(name, city, state)
                 coords = await geocode_location("", city, state, country)
             else:
                 coords = await geocode_location(name, city, state, country)
