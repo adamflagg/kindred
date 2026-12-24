@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { BUTTON_LOOK, type ButtonLook } from './buttonLooks'
 
 /**
- * What C2's one button set (#3803) left as it was: the two headers (the Summer board's with its season bar, and
- * the Sync page's), and the names, fold-out headings and one-offs. Each literal is the captured string, verbatim.
+ * What C2's one button set (#3803) left as it was: the Summer board's header with its season bar, and the names, fold-out headings and one-offs. Each literal is the captured string, verbatim.
  */
 const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
-  ['lodgePrimary', 'btn-primary'],
   ['lodgePrimaryNav', 'btn-primary nav-btn-icon-only px-4 py-2'],
   [
     'lodgeSplitMain',
@@ -16,14 +14,12 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
     'lodgeSplitCaret',
     'btn-primary hover:bg-primary/80 flex items-center gap-1 rounded-none rounded-r-xl px-2 py-2 disabled:cursor-not-allowed',
   ],
-  ['lodgeSecondary', 'btn-secondary'],
   ['lodgeSecondaryNav', 'btn-secondary nav-btn-icon-only px-4 py-2'],
   ['lodgeSecondaryIcon', 'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm'],
   [
     'lodgeSecondaryIconDim',
     'btn-secondary flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50',
   ],
-  ['lodgeGhostSm', 'btn-ghost text-sm'],
   ['lodgeGhostIcon', 'btn-ghost p-2'],
   ['lodgeGhostIconMuted', 'btn-ghost text-muted-foreground hover:text-foreground p-1.5'],
   [
@@ -92,10 +88,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   [
     'amberIconXxs',
     'rounded p-0.5 text-amber-600 opacity-0 transition-all group-hover:opacity-100 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
-  ],
-  [
-    'mutedSoftSm',
-    'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm transition-colors',
   ],
   ['inkLink', 'text-foreground font-semibold underline-offset-2 hover:underline'],
   [

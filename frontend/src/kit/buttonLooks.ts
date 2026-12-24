@@ -1,7 +1,6 @@
 /**
  * The button faces C2's one set left as they were (#3803), each exactly as its call site drew it: the Summer board's
- * header and season bar and the Sync page's header, where colour tells the actions apart, and the names, fold-out
- * headings and one-offs. All provisional. Every other button is a token in `tokens.ts`: `KIT_BTN`, `KIT_BTN2`,
+ * header and season bar, where colour tells the actions apart, and the names, fold-out headings and one-offs. All provisional. Every other button is a token in `tokens.ts`: `KIT_BTN`, `KIT_BTN2`,
  * `KIT_BTN_DANGER`, `KIT_ROW_BTN`, `KIT_GLYPH_BTN`, `KIT_LINK*` and `KIT_QUIET_LINK*`.
  * A key holds the look; placement utilities (margins, w-full, flex-1, ...) stay at the call site.
  */
@@ -27,14 +26,9 @@ export const BUTTON_LOOK = {
   plainTextXs:
     'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100',
   plainIconXxs: 'rounded p-0.5 hover:bg-gray-200',
-  // The Sync page's header and its Run Phase buttons (#3805).
-  lodgeSecondary: 'btn-secondary',
-  lodgePrimary: 'btn-primary',
-  lodgeGhostSm: 'btn-ghost text-sm',
+  // The ✕ on a queued sync, inside its amber box.
   amberIconXxs:
     'rounded p-0.5 text-amber-600 opacity-0 transition-all group-hover:opacity-100 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
-  mutedSoftSm:
-    'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm transition-colors',
   // Names you click, fold-out headings and one-offs.
   loginHero:
     'bg-primary text-primary-foreground shadow-lodge-md hover:shadow-lodge-lg flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0',

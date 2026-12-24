@@ -22,6 +22,7 @@ import {
   KIT_BTN_DANGER,
   KIT_BTN_DANGER2,
   KIT_BTN_SM,
+  KIT_BTN_SOFT,
   KIT_GLYPH_BTN,
   KIT_GLYPH_BTN_DANGER,
   KIT_GLYPH_BTN_ON,
@@ -68,6 +69,16 @@ const FINAL_BASE: KitEntry[] = [
     nearest: ['button.kit-btn2'],
     note: 'the primary button: forest fill, 12.5/600, radius 8; 26px, 32px in a dialog',
     specimen: buttonSpecimen(KIT_BTN),
+  },
+  {
+    id: 'button.kit-btn-soft',
+    family: 'button',
+    export: 'KIT_BTN_SOFT',
+    status: 'final',
+    origin: [],
+    nearest: ['button.kit-btn'],
+    note: 'one part of what the main button runs (Sync, Run Phase): pale green',
+    specimen: buttonSpecimen(KIT_BTN_SOFT),
   },
   {
     id: 'button.kit-btn2',
@@ -300,14 +311,7 @@ const NEAREST_KIND: ReadonlyArray<
 > = [
   [
     ['KIT_BTN'],
-    [
-      'graphZoom',
-      'graphZoomSmHidden',
-      'solidTextSm',
-      'onHeroWhite',
-      'mutedSoftSm',
-      'mutedSoftUnitAreaGroup',
-    ],
+    ['graphZoom', 'graphZoomSmHidden', 'solidTextSm', 'onHeroWhite', 'mutedSoftUnitAreaGroup'],
   ],
   [['KIT_GLYPH_BTN'], ['plainIconXxs', 'foldRowIconXs', 'amberIconXxs']],
   [
@@ -343,7 +347,6 @@ const NEAREST_KIND: ReadonlyArray<
   [
     ['KIT_BTN'],
     [
-      'lodgePrimary',
       'lodgePrimaryNav',
       'lodgeSplitMain',
       'lodgeSplitCaret',
@@ -353,16 +356,7 @@ const NEAREST_KIND: ReadonlyArray<
       'hubIdle',
     ],
   ],
-  [
-    ['KIT_BTN2'],
-    [
-      'lodgeSecondary',
-      'lodgeSecondaryNav',
-      'lodgeSecondaryIcon',
-      'lodgeSecondaryIconDim',
-      'lodgeGhostSm',
-    ],
-  ],
+  [['KIT_BTN2'], ['lodgeSecondaryNav', 'lodgeSecondaryIcon', 'lodgeSecondaryIconDim']],
   [['KIT_GLYPH_BTN'], ['lodgeGhostIcon', 'lodgeGhostIconMuted']],
 ]
 
@@ -376,10 +370,6 @@ function buttonNearest(key: ButtonLook): string[] {
 }
 
 const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
-  lodgePrimary: {
-    origin: [c('admin/SyncTab.tsx')],
-    note: 'the bare global btn-primary',
-  },
   lodgePrimaryNav: {
     origin: ['frontend/src/layouts/AppLayout.tsx'],
     note: 'btn-primary in the nav bar, icon-only below sm',
@@ -391,10 +381,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   lodgeSplitCaret: {
     origin: [c('OptimizeBunksButton.tsx')],
     note: "the split button's caret: btn-primary, square left edge",
-  },
-  lodgeSecondary: {
-    origin: [c('admin/SyncTab.tsx')],
-    note: 'the bare global btn-secondary',
   },
   lodgeSecondaryNav: {
     origin: [c('BunkRequestsUpload.tsx')],
@@ -408,7 +394,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('ValidateBunkingButton.tsx')],
     note: 'btn-secondary with an icon that dims when disabled',
   },
-  lodgeGhostSm: { origin: [c('admin/SyncTab.tsx')], note: 'btn-ghost at text-sm' },
   lodgeGhostIcon: {
     origin: ['frontend/src/kit/LegendGuide.tsx'],
     note: "btn-ghost at p-2: the Summer board header's guide button",
@@ -532,10 +517,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   amberIconXxs: {
     origin: [c('admin/SyncTab.tsx')],
     note: 'icon face drawn in admin (SyncTab)',
-  },
-  mutedSoftSm: {
-    origin: [c('admin/SyncTab.tsx')],
-    note: 'filled face drawn in admin (SyncTab)',
   },
   inkLink: {
     origin: [c('admin/lodging/SessionAttributionRow.tsx')],

@@ -302,7 +302,7 @@ const WELL_OF: Readonly<Record<SwitchLook, SwitchWellLook | null>> = {
   outline: 'outline',
   joined: 'joined',
   loose: null,
-  compact: 'inset',
+  compact: 'well-55',
   'tint-left': 'tint',
   'tint-right': 'tint',
   grid: 'grid',
@@ -424,7 +424,7 @@ export const switchEntries: KitEntry[] = [
   ),
   swLook(
     'compact',
-    ['components/admin/SyncTab.tsx', 'components/admin/audit/AuditLogTab.tsx'],
+    ['components/admin/audit/AuditLogTab.tsx'],
     ['switch.segmented', 'switch.mini'],
     'small rounded-md buttons'
   ),
@@ -527,7 +527,6 @@ export const switchEntries: KitEntry[] = [
     ['switch.wells-outline'],
     'bordered strip of joined buttons'
   ),
-  swWell('inset', ['components/admin/SyncTab.tsx'], ['switch.wells-well-55'], 'background inset'),
   swWell(
     'well-55',
     ['components/admin/audit/AuditLogTab.tsx'],

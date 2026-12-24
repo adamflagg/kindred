@@ -156,30 +156,6 @@ const ROWS: ReadonlyArray<
     'Drill-down modal toolbar: border-b, px-6 py-3',
   ],
   [
-    'syncControls',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    ['card.kit'],
-    'Sync controls row: padded, a column then a row from lg; the card around it is Card (surface kit)',
-  ],
-  [
-    'syncWell',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    [],
-    'Sync mode/select well: muted rounded-xl, p-1.5',
-  ],
-  [
-    'syncChecks',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    [],
-    'Sync checks group: border-l from lg up',
-  ],
-  [
-    'syncPipeline',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    ['toolbar.row-roles-head'],
-    'Sync pipeline row: season line and actions',
-  ],
-  [
     'auditCountLine',
     ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
     [],
@@ -194,7 +170,7 @@ const ROWS: ReadonlyArray<
   [
     'rolesHead',
     ['frontend/src/components/admin/users/RolesMatrix.tsx'],
-    ['toolbar.row-sync-pipeline'],
+    [],
     'Roles matrix head row: mb-3',
   ],
   [
@@ -292,7 +268,6 @@ const TEXTS: ReadonlyArray<
     [
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
-      'frontend/src/components/admin/SyncTab.tsx',
       'frontend/src/components/admin/users/RolesMatrix.tsx',
       'frontend/src/components/admin/geo/GeoManagementPage.tsx',
     ],
@@ -369,7 +344,6 @@ const TEXTS: ReadonlyArray<
     ['toolbar.toolbar-label'],
     'the KIT_FLABEL label as a span',
   ],
-  ['seasonLine', ['frontend/src/components/admin/SyncTab.tsx'], [], 'Sync season line, no wrap'],
   [
     'auditHint',
     ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
@@ -448,19 +422,9 @@ const DIVIDER_ENTRIES: KitEntry[] = [
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
     ],
-    ['toolbar.divider-well', 'toolbar.divider-geo'],
+    ['toolbar.divider-geo'],
     'a 24px rule between bulk-bar groups',
     () => <ToolbarDivider variant="bar" />
-  ),
-  make(
-    'toolbar.divider-well',
-    'ToolbarDivider',
-    'well',
-    'provisional',
-    ['frontend/src/components/admin/SyncTab.tsx'],
-    ['toolbar.divider-bar', 'toolbar.divider-geo'],
-    'a softer rule inside the Sync well',
-    () => <ToolbarDivider variant="well" />
   ),
   make(
     'toolbar.divider-geo',
@@ -468,7 +432,7 @@ const DIVIDER_ENTRIES: KitEntry[] = [
     'geo',
     'provisional',
     ['frontend/src/components/metrics/geo/GeoLayerToggles.tsx'],
-    ['toolbar.divider-bar', 'toolbar.divider-well'],
+    ['toolbar.divider-bar'],
     'a 20px rule, hidden below sm',
     () => <ToolbarDivider variant="geo" />
   ),

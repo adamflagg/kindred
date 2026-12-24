@@ -25,10 +25,6 @@ export type ToolbarRowVariant =
   | 'geoLayers'
   | 'zoom'
   | 'drillDown'
-  | 'syncControls'
-  | 'syncWell'
-  | 'syncChecks'
-  | 'syncPipeline'
   | 'auditCountLine'
   | 'users'
   | 'rolesHead'
@@ -66,7 +62,7 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
     'flex items-center justify-between gap-4',
   ],
   solverFilters: ['relative mb-4 flex items-center gap-3 text-sm'],
-  // the inner row only: the card around it is kit Card's (here and for velocity and sync below)
+  // the inner row only: the card around it is kit Card's (here and for velocity below)
   pipelineFilters: ['flex flex-wrap items-center gap-3'],
   roster: ['mb-3 flex flex-wrap items-center justify-between gap-3'],
   bulkFriend: [
@@ -78,12 +74,6 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
   geoLayers: ['flex flex-wrap items-center gap-x-4 gap-y-2'],
   zoom: ['mb-3 flex flex-wrap items-center gap-3 text-sm'],
   drillDown: ['border-border flex items-center gap-3 border-b px-6 py-3'],
-  syncControls: ['flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center'],
-  syncWell: [
-    'bg-muted/50 dark:bg-muted/30 border-border/50 flex items-center gap-2 rounded-xl border p-1.5',
-  ],
-  syncChecks: ['lg:border-border/50 flex items-center gap-4 lg:border-l lg:pl-4'],
-  syncPipeline: ['flex items-center justify-between gap-3'],
   auditCountLine: ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm'],
   users: ['flex flex-wrap items-center gap-2.5'],
   rolesHead: ['mb-3 flex items-center justify-between gap-3'],
@@ -142,7 +132,6 @@ export type ToolbarTextVariant =
   | 'hintXs'
   | 'muted'
   | 'flabel'
-  | 'seasonLine'
   | 'auditHint'
   | 'intro'
   | 'mutedXs'
@@ -186,7 +175,6 @@ const TOOLBAR_TEXTS: Record<ToolbarTextVariant, { tag: TextTag; className: strin
   hintXs: { tag: 'p', className: 'text-muted-foreground mt-1 text-xs' },
   muted: { tag: 'span', className: 'text-muted-foreground' },
   flabel: { tag: 'span', className: KIT_FLABEL },
-  seasonLine: { tag: 'p', className: 'text-muted-foreground text-sm whitespace-nowrap' },
   auditHint: { tag: 'p', className: 'text-muted-foreground px-0.5 text-xs' },
   intro: { tag: 'p', className: 'text-muted-foreground max-w-2xl text-sm' },
   mutedXs: { tag: 'span', className: 'text-muted-foreground text-xs' },
@@ -210,11 +198,10 @@ export function ToolbarText({
   return createElement(tag, { ...rest, className }, children)
 }
 
-export type ToolbarDividerVariant = 'bar' | 'well' | 'geo'
+export type ToolbarDividerVariant = 'bar' | 'geo'
 
 const TOOLBAR_DIVIDERS: Record<ToolbarDividerVariant, string> = {
   bar: 'bg-border h-6 w-px',
-  well: 'bg-border/50 h-6 w-px',
   geo: 'bg-border hidden h-5 w-px sm:block',
 }
 

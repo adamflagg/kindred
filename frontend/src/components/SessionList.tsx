@@ -677,7 +677,6 @@ export default function SessionList() {
                   <span className="hidden sm:inline">total </span>campers
                 </>
               }
-              labelSize="responsive"
             />
             {totalUnassigned > 0 && (
               <BandFigure
@@ -688,7 +687,6 @@ export default function SessionList() {
                   </>
                 }
                 ink="amber"
-                labelSize="responsive"
               />
             )}
           </>

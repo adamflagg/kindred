@@ -75,12 +75,7 @@ describe('plan 06 capture: SyncTab toolbars', () => {
         <SyncTab />
       </QueryClientProvider>
     )
-    const full = screen.getByRole('button', { name: 'Full' })
-    expectFixture(
-      'toolbar',
-      'sync-controls',
-      outer(need(full.closest('[class~="shadow-lodge-sm"]'), 'sync controls card'))
-    )
+    expectFixture('toolbar', 'sync-controls', outer(screen.getByTestId('sync-header')))
     const season = await screen.findByText(
       /Season 2027 · rolls over each Oct 15/,
       undefined,
