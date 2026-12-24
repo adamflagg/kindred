@@ -48,6 +48,7 @@ from api.services.financial_aid_intake_repository import (
     FinancialAidIntakeRepository,
     allowlist_filter,
 )
+from api.services.financial_aid_intake_types import SessionRow
 from api.services.financial_aid_ledger_service import (
     aid_dollars,
     effective_source_key,
@@ -63,6 +64,8 @@ from api.services.financial_aid_reconciliation import (
     LineOverride,
     SplitPart,
     camp_date,
+    counted_line,
+    counted_placement,
     override_placement,
     override_split,
 )
@@ -500,6 +503,9 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         )
         return [(row, payers.meaning(effective_source_key(row), int(year))) for row in rows]
 
+    async def _sessions_by_id(self, year: int) -> dict[int, SessionRow]:
+        return {s.cm_id: s for s in await self.fetch_sessions(year)}
+
     async def fetch_ledger_lines(self, year: int) -> list[LedgerLine]:
         """Every aid_postings line of the season in the Ledger, live and reversed, with when Kindred recorded and last
         wrote it (the recorded as-of axis): Money > Ledger's family rows and the lines behind their totals. A line
@@ -514,19 +520,20 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         """The season's camp-aid lines, live and reversed (spec §5.5): the lines the camp's own side pays by the
         who-pays rule over each line's effective description (who-pays spec §7).
         A line decided never aid, one nobody has decided and one whose description has no source row are none.
+        Each is on the session its aid counts for (counted_line), so D170, the ledger, Form intake and the match job
+        all read an Adult Reg guest's aid on the weekend their request is on.
         `recorded_times` also reads when Kindred recorded and last wrote each row, which only a past read needs
         (as_recorded)."""
         fields = f"{_LINE_FIELDS},created,updated" if recorded_times else _LINE_FIELDS
-        return [
-            camp_line(row, meaning) for row, meaning in await self._season_lines(year, fields) if meaning.side == "camp"
-        ]
+        rows, sessions = await asyncio.gather(self._season_lines(year, fields), self._sessions_by_id(year))
+        return [counted_line(camp_line(row, meaning), sessions) for row, meaning in rows if meaning.side == "camp"]
 
     async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]:
         """The season build's lines from one season load (fix round 1, I2, #3436): its camp lines, as fetch_camp_lines
         picks them, and every line of the season, camp or not, slim (who it is on, its description, who pays it, on
-        which side), which To place's changed-since check looks a family's lines up in. No read of its own."""
-        rows = await self._season_lines(year, _LINE_FIELDS)
-        camp = [camp_line(row, meaning) for row, meaning in rows if meaning.side == "camp"]
+        which side), which To place's changed-since check looks a family's lines up in. No postings read of its own."""
+        rows, sessions = await asyncio.gather(self._season_lines(year, _LINE_FIELDS), self._sessions_by_id(year))
+        camp = [counted_line(camp_line(row, meaning), sessions) for row, meaning in rows if meaning.side == "camp"]
         lines = [
             SeasonLine(
                 int(row.transaction_cm_id),
@@ -554,8 +561,11 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         return GrantHoldFacts(families=aid_families(links), fund_groups=fund_groups(payers, int(year)))
 
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]:
-        placements = (line_placement(row) for row in await FinancialAidRepository(self.pb).fetch_overrides(year))
-        return {p.transaction_cm_id: p for p in placements if p is not None}
+        overrides, sessions = await asyncio.gather(
+            FinancialAidRepository(self.pb).fetch_overrides(year), self._sessions_by_id(year)
+        )
+        placements = (line_placement(row) for row in overrides)
+        return {p.transaction_cm_id: counted_placement(p, sessions) for p in placements if p is not None}
 
     async def fetch_line_splits(self, year: int) -> dict[int, tuple[SplitPart, ...]]:
         """The lines a person split across requests (SP11-rest, D12), each with its parts."""
@@ -802,7 +812,8 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         )
 
     async def fetch_line_overrides(self, year: int) -> list[LineOverride]:
-        """Every override as it stands now: the replay's `current` for a past read (3c-1)."""
+        """Every override as it stands now: the replay's `current` for a past read (3c-1). As its log rows word it: the
+        past ledger puts each on the session it counts for once replayed (counted_placement)."""
         return [line_override(row) for row in await FinancialAidRepository(self.pb).fetch_overrides(year)]
 
     async def fetch_last_ledger_sync(self, year: int) -> datetime | None:

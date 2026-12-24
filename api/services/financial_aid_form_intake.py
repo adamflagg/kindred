@@ -38,7 +38,9 @@ since it was frozen is in Needs a look (`registration_ask_changed`) until Mark R
 already holds the new amount (ruling 7). A camper the rule could not decide for gets a row even when the form never
 named them. A live request on a session the row left is in Needs a look too (B3 ruling 2): `cancelled_no_reason` when
 CampMinder cancelled it and the cancellation still needs a reason, else `request_left_session`; a waitlisted
-registration is no left session.
+registration is no left session. An Adult Reg registration reads as its Family Camp weekend's throughout
+(counted_session), where the adult's request is: the row's session line names the weekend, and only leaving both is a
+left session.
 """
 
 from __future__ import annotations
@@ -115,6 +117,7 @@ from api.services.financial_aid_google_form import (
     form_filed_programs,
     is_form_request,
     linked_by_key,
+    weekend_set,
 )
 from api.services.financial_aid_grants_register import program_family_for_session_type
 from api.services.financial_aid_household import INCOME_FIELDS, enrolled_for
@@ -153,7 +156,7 @@ from api.services.financial_aid_registration_ask import (
     parse_instant,
     registration_ask_additions,
 )
-from api.services.financial_aid_session_resolver import FAMILY_ADULT, session_named_by
+from api.services.financial_aid_session_resolver import FAMILY_ADULT, counted_session, session_named_by
 from bunking.financial_aid.decisions.rounds import DecisionEvent, fold_rounds
 from bunking.financial_aid.rules.schema import AidRules
 
@@ -434,7 +437,8 @@ class _Explainer:
     def enrolled(self, subject: Subject) -> list[int]:
         household, person = subject
         if person:
-            sessions = self.enrolled_by_person.get(person, set())
+            # An Adult Reg session as the weekend their request is on, so its line says so (counted_session).
+            sessions = {counted_session(sid, self.s.by_id) for sid in self.enrolled_by_person.get(person, set())}
         else:
             # A household row is its Family Camp request's: its Family Camp weekends, not its campers' sessions.
             sessions = {
@@ -1026,9 +1030,12 @@ class _Explainer:
 
     def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
         household, person = subject
+        # A Family Camp weekend's registrations include those in its Adult Reg session.
+        counting = weekend_set(sid, self.s.sessions)
         mine = [
             d
-            for d in self.dated_by_session.get(sid, [])
+            for counted in sorted(counting)
+            for d in self.dated_by_session.get(counted, [])
             if (d.person_cm_id == person if person else d.household_cm_id == household)
         ]
         if mine:
@@ -1044,7 +1051,7 @@ class _Explainer:
         registered = [
             a.status_id
             for a in self.s.attendees
-            if a.session_cm_id == sid and (a.person_cm_id == person if person else a.household_cm_id == household)
+            if a.session_cm_id in counting and (a.person_cm_id == person if person else a.household_cm_id == household)
         ]
         status: LeftStatus = "waitlisted" if _WAITLISTED in registered else "other" if registered else "not_registered"
         return LeftSessionOut(session_cm_id=sid, status=status)

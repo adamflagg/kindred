@@ -102,6 +102,8 @@ type GoogleFormFetcher interface {
 // is only a cross-check) and every response, upserts one row per
 // responseId, marks a response Google no longer returns `deleted` (behind the
 // mass-vanish guard), and matches each live row to a 2027 person (GF-1 = A).
+// A row the job matched stays that person's until its name, birthdate or email
+// changes (confirmedLink): canceling or switching weekend never unlinks it.
 // Rows staff linked or ignored are never re-matched; their answers still
 // refresh. An unchanged pull writes nothing and does not trigger intake.
 //
@@ -215,17 +217,19 @@ func (s *AidGoogleFormResponsesSync) runIntakeTrigger(ctx context.Context, year 
 
 // aidFormPull is one pull's decided state, before anything is written.
 type aidFormPull struct {
-	year      int
-	formID    string
-	revision  string
-	qm        aidform.QuestionMap
-	choices   map[string]aidFormChoice
-	roster    *aidFormRoster
-	rows      []*aidFormRow
-	refused   string // the guard's refusal, "" when deletes are allowed
-	unsaved   int    // rows the collection refused this pull: skipped and counted, never fatal
-	problems  []string
-	responses int
+	year     int
+	formID   string
+	revision string
+	qm       aidform.QuestionMap
+	choices  map[string]aidFormChoice
+	roster   *aidFormRoster
+	// households is each matched row's person this season, whatever their registrations -> their household.
+	households map[int]int
+	rows       []*aidFormRow
+	refused    string // the guard's refusal, "" when deletes are allowed
+	unsaved    int    // rows the collection refused this pull: skipped and counted, never fatal
+	problems   []string
+	responses  int
 }
 
 // aidFormRow is one response row: the stored record (nil for a new response),
@@ -243,6 +247,9 @@ type aidFormRow struct {
 	choice        string
 	lastSubmitted string
 	staffOwned    bool
+	// matchedTo is the person the job's own stored match holds (auto, or superseded by a newer form of theirs) while
+	// the name, birthdate and email are the ones it was matched on; 0 for a row to match afresh.
+	matchedTo int
 }
 
 func (r *aidFormRow) get(field string) any {
@@ -313,6 +320,9 @@ func (s *AidGoogleFormResponsesSync) pull(
 	p.choices = mapAidFormChoices(labels, year, p.roster)
 
 	p.rows = s.planRows(p, responses, existing)
+	if p.households, err = loadMatchedHouseholds(s.App, year, p.rows); err != nil {
+		return err
+	}
 	planAidFormMatches(p)
 	if err := s.writeRows(p); err != nil {
 		return err
@@ -378,10 +388,22 @@ func (s *AidGoogleFormResponsesSync) planRows(
 			switch row.rec.GetString("match_status") {
 			case aidFormMatchStaff, aidFormMatchIgnored:
 				row.staffOwned = true
+			case aidform.StatusAuto, aidFormMatchSuperseded:
+				if row.identity == storedIdentity(row.rec) {
+					row.matchedTo = row.rec.GetInt("person_cm_id")
+				}
 			}
 		}
 	}
 	return rows
+}
+
+// storedIdentity is who a stored row said it was from when it was last matched.
+func storedIdentity(rec *core.Record) aidform.Identity {
+	return aidform.Identity{
+		Name: rec.GetString("name_typed"), Birthdate: rec.GetString("birthdate_typed"),
+		Email: rec.GetString("respondent_email"),
+	}
 }
 
 func stringOf(v any) string {
@@ -691,6 +713,22 @@ func (r *aidFormRoster) weekendOf(cmID int) int {
 	return cmID
 }
 
+// registrations is a person's registered sessions: those in the set, or, with
+// none there, all of theirs. Never nil, so it stores as [].
+func (r *aidFormRoster) registrations(person int, set []int) []int {
+	all := []int{}
+	for i := range r.people {
+		if r.people[i].PersonCMID == person {
+			all = append(all, r.people[i].Sessions...)
+		}
+	}
+	in := slices.DeleteFunc(slices.Clone(all), func(sid int) bool { return !slices.Contains(set, sid) })
+	if len(in) > 0 {
+		return in
+	}
+	return all
+}
+
 // split is the chosen weekend set's pool and everyone registered elsewhere,
 // each carrying only their registrations on that side.
 func (r *aidFormRoster) split(set []int) (pool, elsewhere []aidform.Person) {
@@ -802,6 +840,31 @@ func loadAidFormRoster(app core.App, year int) (*aidFormRoster, error) {
 	return roster, nil
 }
 
+// loadMatchedHouseholds reads the people the job's own matches hold from the
+// season's persons, never from the roster: that holds only registered people, so
+// an adult who cancelled is missing from it. A person not returned is gone.
+func loadMatchedHouseholds(app core.App, year int, rows []*aidFormRow) (map[int]int, error) {
+	out := map[int]int{}
+	var ids []string
+	for _, row := range rows {
+		if id := strconv.Itoa(row.matchedTo); row.matchedTo > 0 && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	err := forEachRosterIDChunk(ids, func(filter string, params dbx.Params) error {
+		params["year"] = year
+		persons, findErr := findAllRecords(app, "persons", "year = {:year} && ("+filter+")", params)
+		for _, rec := range persons {
+			out[rec.GetInt("cm_id")] = rec.GetInt("household_id")
+		}
+		return findErr
+	}, "cm_id")
+	if err != nil {
+		return nil, fmt.Errorf("loading matched persons: %w", err)
+	}
+	return out, nil
+}
+
 // planAidFormMatches decides each live, staff-untouched row's match, then
 // marks older responses from one person for one weekend superseded.
 func planAidFormMatches(p *aidFormPull) {
@@ -828,6 +891,9 @@ func planAidFormMatches(p *aidFormPull) {
 			}
 		} else {
 			row.match = decideAidFormMatch(row.identity, &choice, p.roster)
+			if household, ok := p.households[row.matchedTo]; ok {
+				row.match = confirmedLink(row, &choice, p.roster, household)
+			}
 			person, _ = row.match["person_cm_id"].(int)
 			weekend, _ = row.match["weekend_session_cm_id"].(int)
 		}
@@ -906,6 +972,50 @@ func decideAidFormMatch(id aidform.Identity, choice *aidFormChoice, roster *aidF
 		"person_cm_id": d.PersonCMID, "household_cm_id": d.HouseholdCMID,
 		"registered_session_cm_id": registered, "weekend_session_cm_id": weekend, "superseded_by": "",
 	}
+}
+
+// confirmedLink is the match-owned fields of a row the job already matched: it
+// stays that person's, whatever happened to their registration since, because a
+// request hangs on it and intake withdraws the request of an unlinked response.
+// What still moves is what the link says about them: their household, the
+// registration it names and the weekend. row.match is the fresh decision, used
+// while it agrees (it re-reads the evidence).
+func confirmedLink(row *aidFormRow, choice *aidFormChoice, roster *aidFormRoster, household int) map[string]any {
+	out := row.match
+	if out["match_status"] != aidform.StatusAuto || out["person_cm_id"] != row.matchedTo {
+		if household <= 0 {
+			household = row.rec.GetInt("household_cm_id")
+		}
+		sessions := roster.registrations(row.matchedTo, choice.SessionCMIDs)
+		registered := 0
+		if len(sessions) == 1 {
+			registered = sessions[0]
+		}
+		evidence := aidform.Candidate{Signals: []string{}}
+		var stored []aidform.Candidate
+		if raw := jsonFieldBytes(row.rec.Get("match_candidates")); json.Unmarshal(raw, &stored) == nil {
+			for i := range stored {
+				if stored[i].PersonCMID == row.matchedTo {
+					evidence = stored[i]
+				}
+			}
+		}
+		evidence.PersonCMID, evidence.HouseholdCMID, evidence.SessionCMIDs = row.matchedTo, household, sessions
+		out = map[string]any{
+			"match_status": aidform.StatusAuto, "match_tier": row.rec.GetInt("match_tier"),
+			"match_candidates": []aidform.Candidate{evidence},
+			"person_cm_id":     row.matchedTo, "household_cm_id": household,
+			"registered_session_cm_id": registered, "weekend_session_cm_id": choice.WeekendSessionCMID, "superseded_by": "",
+		}
+	}
+	// A choice that maps to no one weekend keeps the one it was settled on: the request's key names it. An edited
+	// choice only while that weekend is still one it could mean.
+	weekend := row.rec.GetInt("weekend_session_cm_id")
+	sameChoice := strings.TrimSpace(row.rec.GetString("program_choice")) == strings.TrimSpace(row.choice)
+	if choice.WeekendSessionCMID == 0 && weekend > 0 && (sameChoice || slices.Contains(choice.Weekends, weekend)) {
+		out["weekend_session_cm_id"] = weekend
+	}
+	return out
 }
 
 // writeRows writes every row whose stored state differs from the decided one.

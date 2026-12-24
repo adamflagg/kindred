@@ -47,6 +47,29 @@ globalThis.IntersectionObserver = class IntersectionObserver {
 // it can still reassign its own mock (`LodgingUnitsPanel.test.tsx` does).
 Element.prototype.scrollIntoView = vi.fn()
 
+// jsdom has no canvas and no `confirm()`. It returns nothing from both, but also
+// prints a "Not implemented" line on every call, which buries real warnings.
+// Plain functions, so no mock reset can undo them; a test can still spy.
+HTMLCanvasElement.prototype.getContext = () => null
+window.confirm = () => false
+
+// jsdom has no Web Animations. Without this, Headless UI installs the same
+// empty answer itself and warns about it in every file that opens a transition.
+Element.prototype.getAnimations = () => []
+
+// jsdom cannot load another page, and prints a "Not implemented" line when a
+// link is clicked. Only that report is dropped: the click still happens as it
+// did, and a test can still read `defaultPrevented`.
+const { jsdom } = globalThis as unknown as {
+  jsdom: { virtualConsole: { emit: (event: string, ...args: unknown[]) => boolean } }
+}
+const emit = jsdom.virtualConsole.emit.bind(jsdom.virtualConsole)
+jsdom.virtualConsole.emit = (event, ...args) =>
+  // No `instanceof`: jsdom's Error comes from another realm than this file's.
+  (event === 'jsdomError' &&
+    (args[0] as Error).message.startsWith('Not implemented: navigation')) ||
+  emit(event, ...args)
+
 // Mock ResizeObserver (required for Headless UI components)
 globalThis.ResizeObserver = class ResizeObserver {
   disconnect() {}

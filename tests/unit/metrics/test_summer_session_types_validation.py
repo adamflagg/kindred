@@ -6,7 +6,7 @@ pages. Every summer endpoint now validates against DISPLAY_SESSION_TYPES.
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -33,7 +33,10 @@ def client(monkeypatch):
     monkeypatch.setenv("AUTH_MODE", "bypass")
     monkeypatch.setenv("SKIP_PB_AUTH", "true")
     monkeypatch.setenv("METRICS_SQL_ENABLED", "false")
+    empty_pb = MagicMock()
+    empty_pb.collection.return_value.get_full_list.return_value = []
     with (
+        patch("api.routers.metrics.pb", empty_pb),
         patch("api.routers.metrics.metrics_cache", MetricsCache(ttl_seconds=300, max_size=100)),
         patch("api.routers.metrics.schedule_aid_warm"),
     ):
@@ -55,7 +58,7 @@ def test_non_summer_types_rejected(client, url, bad):
 @pytest.mark.parametrize("url", ENDPOINTS)
 def test_display_subsets_not_rejected(client, url, good):
     response = client.get(f"{url}&session_types={good}")
-    assert response.status_code != 422, (url, good, response.text[:200])
+    assert response.status_code == 200, (url, good, response.text[:200])
 
 
 def test_parser_strips_blanks_and_none():

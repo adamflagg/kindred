@@ -29,6 +29,7 @@ type trackingMock struct {
 	*MockSheetsWriter
 	writeErrFn         func() error
 	clearErrFn         func() error
+	clearLeftoverErrFn func() error
 	ensureErrFn        func() error
 	setColorErrFn      func() error
 	setIndexErrFn      func() error
@@ -38,6 +39,7 @@ type trackingMock struct {
 	applyFormatErrFn   func() error
 	writeCalls         atomic.Int32
 	clearCalls         atomic.Int32
+	clearLeftoverCalls atomic.Int32
 	ensureCalls        atomic.Int32
 	setColorCallCount  atomic.Int32
 	setIndexCallCount  atomic.Int32
@@ -71,6 +73,18 @@ func (t *trackingMock) ClearSheet(ctx context.Context, spreadsheetID, sheetTab s
 		}
 	}
 	return t.MockSheetsWriter.ClearSheet(ctx, spreadsheetID, sheetTab)
+}
+
+func (t *trackingMock) ClearLeftover(
+	ctx context.Context, spreadsheetID, sheetTab string, rows, cols int,
+) error {
+	t.clearLeftoverCalls.Add(1)
+	if t.clearLeftoverErrFn != nil {
+		if err := t.clearLeftoverErrFn(); err != nil {
+			return err
+		}
+	}
+	return t.MockSheetsWriter.ClearLeftover(ctx, spreadsheetID, sheetTab, rows, cols)
 }
 
 func (t *trackingMock) EnsureSheet(ctx context.Context, spreadsheetID, sheetTab string) error {
@@ -273,6 +287,20 @@ func TestRateLimitedWriter_RetriesClearOn429(t *testing.T) {
 	}
 	if mock.clearCalls.Load() != 2 {
 		t.Errorf("ClearSheet: inner called %d times, want 2", mock.clearCalls.Load())
+	}
+}
+
+func TestRateLimitedWriter_RetriesClearLeftoverOn429(t *testing.T) {
+	t.Parallel()
+	mock := newTrackingMock()
+	mock.clearLeftoverErrFn = failNTimes(1)
+	writer := NewRateLimitedSheetsWriter(mock, testConfig())
+
+	if err := writer.ClearLeftover(context.Background(), "s1", "tab", 3, 5); err != nil {
+		t.Fatalf("ClearLeftover should succeed after retry, got: %v", err)
+	}
+	if mock.clearLeftoverCalls.Load() != 2 {
+		t.Errorf("ClearLeftover: inner called %d times, want 2", mock.clearLeftoverCalls.Load())
 	}
 }
 

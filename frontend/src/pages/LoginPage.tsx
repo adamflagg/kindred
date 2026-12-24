@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthMethods } from '../lib/pocketbase'
+import { returnPath, safeReturnPath } from '../utils/loginRedirect'
 import { LogIn, Trees, Mountain } from 'lucide-react'
 import { ErrorPanel, Spinner, StateLine } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
@@ -31,8 +32,10 @@ const LoginPage = () => {
 
   // Get the 'from' location if redirected from a protected route or query param
   const searchParams = new URLSearchParams(location.search)
-  const fromQuery = searchParams.get('from')
-  const from = fromQuery ?? location.state?.from?.pathname ?? '/'
+  const fromState = location.state?.from
+  const from = safeReturnPath(
+    searchParams.get('from') ?? (fromState ? returnPath(fromState) : undefined)
+  )
 
   // Define handleProviderLogin BEFORE useEffects that use it
   const handleProviderLogin = useCallback(

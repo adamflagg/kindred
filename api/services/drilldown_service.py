@@ -354,14 +354,19 @@ class DrilldownService:
         else:
             scope_session_ids = cohort_session_ids & duration_ids
 
+        # On every Retention list a picked session chooses last year's group as the page does: the pick is this
+        # year's, found in the base year by its session lineage (match_lineage_in_year, the page's own resolver).
+        # Its id means nothing in the base year, so nothing below filters by it.
+        retention_pick = (
+            None if compare_year is None else await load_session_pick(self.repo, compare_year, session_cm_id)
+        )
+        if retention_pick is not None:
+            picked = match_lineage_in_year(await self.repo.fetch_sessions(year, None), retention_pick, year)
+            scope_session_ids = picked if scope_session_ids is None else scope_session_ids & picked
+            session_cm_id, ag_session_ids = None, set()
+
         # Retention card breakdowns (top cards: all, returned, not_returned)
         if breakdown_type in RETENTION_CARD_BREAKDOWNS and compare_year is not None:
-            # A picked session chooses last year's group as the card does: the pick is this year's, found in the
-            # base year by its session lineage (match_lineage_in_year, the card's own resolver).
-            card_pick = await load_session_pick(self.repo, compare_year, session_cm_id)
-            if card_pick is not None:
-                picked = match_lineage_in_year(await self.repo.fetch_sessions(year, None), card_pick, year)
-                scope_session_ids = picked if scope_session_ids is None else scope_session_ids & picked
             return await self._handle_retention_card_breakdown(
                 year=year,
                 compare_year=compare_year,
@@ -382,7 +387,6 @@ class DrilldownService:
                 sessions=sessions,
                 session_types=session_types,
                 status_filter=status_filter,
-                scope_session_ids=scope_session_ids,
                 effective_pipeline=effective_pipeline,
             )
 
@@ -453,6 +457,13 @@ class DrilldownService:
                 ag_session_ids=ag_session_ids,
                 scope_session_ids=scope_session_ids,
                 cohort_session_ids=cohort_session_ids,
+            )
+
+        # The Cancellations page's grade bars and gender rings (they name all its statuses) count every part of a picked
+        # program, as its cards do
+        if set(status_filter) == set(CANCELLED_STATUSES):
+            session_cm_id, ag_session_ids, scope_session_ids = await self._pick_by_lineage(
+                year, session_cm_id, ag_session_ids, session_types or list(SUMMER_SESSION_TYPES), scope_session_ids
             )
 
         # Fetch data in parallel
@@ -739,83 +750,69 @@ class DrilldownService:
         sessions: dict[int, Any],
         session_types: list[str] | None,
         status_filter: list[str],
-        scope_session_ids: set[int] | None = None,
         effective_pipeline: bool = False,
     ) -> list[DrilldownAttendee]:
-        """Handle retention_session breakdown - find base year campers who returned to a specific compare year session.
+        """The campers a "Retention by <this year> Session" bar counts as returned, by the bar's own rule
+        (``RetentionService._build_compare_year_session_breakdown``): in the clicked session or one of its all-gender
+        cabins this year, and in ANY summer program last year, aged-out campers left out. The view, length and session
+        picked choose which bars show, never whom a bar counts, so they don't narrow this list.
 
         Args:
             year: Base year (the year whose attendees we return).
             compare_year: Compare year (where we look for returnees).
-            target_session_cm_id: The compare year session cm_id to filter by.
+            target_session_cm_id: The clicked bar's compare year session cm_id.
             sessions: Base year sessions dict.
-            session_types: Session type filter.
+            session_types: The view: which of a camper's sessions the two session columns show.
             status_filter: Status filter for attendees.
-            scope_session_ids: The list's session scope: summer-window-gated (``_cohort_session_ids``), narrowed by duration when given.
             effective_pipeline: include_teen_pipeline; credits
                 the grade-10 -> teen bridge (mirrors the retention card).
 
         Returns:
             List of DrilldownAttendee records from the base year.
         """
-        # Fetch base year + compare year attendees and persons in parallel
-        base_attendees, compare_attendees, persons = await asyncio.gather(
+        base_attendees, compare_attendees, persons, base_sessions, compare_sessions = await asyncio.gather(
             self.repo.fetch_attendees(year, status_filter),
             self.repo.fetch_attendees(compare_year, ["enrolled"]),
             self.repo.fetch_persons(year),
+            self.repo.fetch_sessions(year, None),
+            self.repo.fetch_sessions(compare_year, session_types),
         )
 
-        # Exclude aged-out persons from retention drilldowns. effective_pipeline
-        # mirrors the retention card so the lists reconcile with its numbers.
         base_attendees = filter_aged_out_attendees(base_attendees, persons, effective_pipeline)
+        base_attendees = filter_attendees_by_session(
+            base_attendees, None, session_cm_ids=resolve_cohort_session_ids(base_sessions, None)
+        )
 
-        # Scope the base year's attendees: the teen-window gate, and duration when given
-        base_attendees = filter_attendees_by_session(base_attendees, session_types, session_cm_ids=scope_session_ids)
-
-        # Window-gate the returned set to match the retention card (off-season
-        # teen sessions don't count as a summer return). A length narrows the base only: a
-        # camper returned to any length of this year's view.
+        # Window-gate the returned set to match the retention card (off-season teen sessions don't count as a
+        # summer return). The clicked session is the list's own criterion and is not gated: it has a bar.
         returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year)
-
-        # Find compare year person_ids enrolled in the target (clicked) session.
-        # target_person_ids is the drilldown's own filter criterion and is NOT
-        # window-gated — the user picked a specific compare-year session.
-        target_person_ids: set[int] = set()
+        on_bar_ids = {target_session_cm_id} | find_ag_sessions_for_parent(compare_sessions, target_session_cm_id)
+        on_bar: set[int] = set()
         enrolled_attendee_groups: dict[int, list[Any]] = {}
         for a in compare_attendees:
             pid = getattr(a, "person_id", None)
             if pid is None:
                 continue
-            pid_int = int(pid)
             if self._matches_session_types(a, session_types):
-                enrolled_attendee_groups.setdefault(pid_int, []).append(a)
-            session = get_session_from_expand(a)
-            if session:
-                sid = getattr(session, "cm_id", None)
-                if sid is not None and int(sid) == target_session_cm_id:
-                    target_person_ids.add(pid_int)
-
+                enrolled_attendee_groups.setdefault(int(pid), []).append(a)
+            if getattr(get_session_from_expand(a), "cm_id", None) in on_bar_ids:
+                on_bar.add(int(pid))
         self._add_returned_elsewhere(enrolled_attendee_groups, compare_attendees, returned_person_ids)
 
-        # Filter base year attendees to those who returned to the target session
-        filtered: list[Any] = []
-        seen_persons: set[int] = set()
-        person_attendee_groups: dict[int, list[Any]] = {}
+        # Last year's sessions of the picked view; someone who was only in another program shows those instead, so
+        # nobody on the list reads as coming from nowhere
+        everywhere: dict[int, list[Any]] = {}
+        in_view: dict[int, list[Any]] = {}
         for a in base_attendees:
             pid = getattr(a, "person_id", None)
-            if pid is None:
-                continue
-            pid_int = int(pid)
-            # Build groups for base year attendees matching target, filtered by session type
-            if pid_int in target_person_ids:
+            if pid is not None and int(pid) in on_bar:
+                everywhere.setdefault(int(pid), []).append(a)
                 if self._matches_session_types(a, session_types):
-                    person_attendee_groups.setdefault(pid_int, []).append(a)
-                if pid_int not in seen_persons:
-                    seen_persons.add(pid_int)
-                    filtered.append(a)
+                    in_view.setdefault(int(pid), []).append(a)
+        person_attendee_groups = everywhere | in_view
 
         return self._build_response(
-            filtered,
+            [records[0] for records in person_attendee_groups.values()],
             persons,
             sessions,
             person_attendee_groups,

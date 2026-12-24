@@ -4,7 +4,7 @@ TDD Red Phase: These tests define the expected behavior for
 status/type/declined breakdown tracking that matches monolith observability.
 """
 
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
@@ -26,7 +26,7 @@ class TestExtendedStatsInitialization:
     @pytest.fixture
     def mock_pb(self):
         """Create mock PocketBase client."""
-        return Mock(spec=PocketBase)
+        return MagicMock(spec=PocketBase)
 
     @pytest.fixture
     def mock_factory(self):
@@ -103,7 +103,7 @@ class TestStatusBreakdownTracking:
     @pytest.fixture
     def mock_pb(self):
         """Create mock PocketBase client."""
-        return Mock(spec=PocketBase)
+        return MagicMock(spec=PocketBase)
 
     @pytest.fixture
     def mock_factory(self):
@@ -220,7 +220,7 @@ class TestTypeBreakdownTracking:
 
     @pytest.fixture
     def mock_pb(self):
-        return Mock(spec=PocketBase)
+        return MagicMock(spec=PocketBase)
 
     @pytest.fixture
     def mock_factory(self):
@@ -382,7 +382,7 @@ class TestDeclinedReasonTracking:
 
     @pytest.fixture
     def mock_pb(self):
-        return Mock(spec=PocketBase)
+        return MagicMock(spec=PocketBase)
 
     @pytest.fixture
     def mock_factory(self):
@@ -507,7 +507,7 @@ class TestAIQualityTracking:
 
     @pytest.fixture
     def mock_pb(self):
-        return Mock(spec=PocketBase)
+        return MagicMock(spec=PocketBase)
 
     @pytest.fixture
     def mock_factory(self):

@@ -56,7 +56,7 @@ class Database:
 @pytest.fixture
 def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Database]:
     monkeypatch.setenv("PB_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(metrics_sql_connection, "_connection", None)
+    metrics_sql_connection.close_connection()  # one another test left open reads another file
     database = Database(tmp_path / "data.db")
     yield database
     metrics_sql_connection.close_connection()
