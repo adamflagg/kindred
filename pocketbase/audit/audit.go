@@ -5,7 +5,8 @@
 // aid (which keeps its own aid_change_log), metrics, the CampMinder sync, reads,
 // token refreshes and failed sign-ins are never logged, and neither is anything
 // Kindred's own service account does (spec 2026-09-26-admin-audit-log-design §2),
-// except impersonating another account, which is always logged (signin.go).
+// except impersonating another account, which is always logged (signin.go), and a
+// Settings change it makes for a person, logged as that person (on_behalf.go).
 //
 // Three rules hold everywhere:
 //   - A logged record, schema or settings write commits in ONE transaction with
@@ -87,6 +88,8 @@ const (
 	ActionAdminRemoved   = "admin_removed"
 	ActionImpersonate    = "impersonate"
 	ActionSessionLineage = "session_lineage"
+	ActionSessionFee     = "session_fee"
+	ActionAidDeadline    = "aid_deadline"
 )
 
 // Actor kinds.
