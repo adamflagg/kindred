@@ -95,13 +95,15 @@ export function LeadLine({
     const note =
       holdWords ??
       frozenFact(state.show, state.draftVersion, state.approvedVersion, state.nextVersion)
-    // A grid while the discard question is open, so the row's least width is its controls alone: the question's column
-    // is minmax(0, …) and shrinks to nothing first. A flex row's least width counted the sentence's full text, and its
-    // min-w-0 let the controls spill left over the chapter strips at 1100px instead (owner 2026-10-14).
-    const layout =
-      question === null ? 'flex' : 'grid grid-flow-col grid-cols-[auto_minmax(0,max-content)]'
+    // A grid, not a flex row, so the controls stay packed to the right in every state, and the row's least width is its
+    // controls alone: the discard question's column is minmax(0, …) and shrinks to nothing first. A flex row's least
+    // width counted the sentence's full text, and its min-w-0 let the controls spill left over the chapter strips at
+    // 1100px instead (owner 2026-10-14).
+    const columns = question === null ? '' : 'grid-cols-[auto_minmax(0,max-content)]'
     return (
-      <div className={`${layout} min-w-0 items-center justify-end gap-2 whitespace-nowrap`}>
+      <div
+        className={`grid min-w-0 grid-flow-col ${columns} items-center justify-end gap-2 whitespace-nowrap`}
+      >
         <span data-testid="lead-switch" className={`${KIT_SEG} shrink-0`}>
           {seg(state.show === 'draft', draftWord, state.draftHref)}
           {seg(state.show === 'approved', inEffect, state.approvedHref)}

@@ -162,6 +162,13 @@ describe('the finance row never draws over the chapter strips (owner 2026-10-14)
   // At 1100px the switch, Discard Draft… and the folds are wider than the room the strips leave. The row's least width
   // is those controls, never its sentence, so the chapter bar scrolls sideways (its designed fallback) rather than
   // the row spilling left over the Setup chips.
+  it('keeps the controls packed to the right with no question open, none in a column that may shrink', () => {
+    lead(FINANCE, { children: <button type="button">Discard Draft…</button> })
+    const row = screen.getByTestId('lead-switch').parentElement as HTMLElement
+    expect(row).toHaveClass('grid', 'grid-flow-col', 'justify-end')
+    expect(row.className).not.toMatch(/minmax/)
+  })
+
   it('lays the row out with the question in a column that shrinks to nothing first, packed to the right', () => {
     lead(FINANCE, { asking: true, children: <button type="button">Discard</button> })
     const row = screen.getByTestId('lead-switch').parentElement as HTMLElement
