@@ -506,8 +506,7 @@ func TestCancelledStaffRunHoldsTheQueueUntilItsJobEnds(t *testing.T) {
 // same promise there: the setup job that is running ends first, no later one starts, and a queued
 // sync can start as soon as the run is over.
 func TestCancelDuringTheFirstTimeSetupWaitsForItsJob(t *testing.T) {
-	t.Setenv("CAMPMINDER_SEASON_ID", "")
-	withNow(t, afterRollover)
+	t.Parallel()
 	runInBubble(t, func(t *testing.T) {
 		setup := GetJobsForPhase(PhaseGlobal)
 		first, second, card := &rowJob{minutes: 10}, &rowJob{minutes: 10}, &rowJob{minutes: 1}
