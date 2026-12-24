@@ -408,7 +408,7 @@
     "kit/registry/overlays.tsx#popover": 42,
     "kit/registry/overlays.tsx#toast": 2,
     "kit/registry/pickers.tsx#picker": 65,
-    "kit/registry/states.tsx#state": 4,
+    "kit/registry/states.tsx#state": 3,
     "kit/registry/tables.tsx#table": 39,
     "kit/registry/tabs.tsx#page-tabs": 16,
     "kit/registry/tabs.tsx#switch": 31,

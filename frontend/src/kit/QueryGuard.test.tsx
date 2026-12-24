@@ -275,3 +275,26 @@ describe('the three states are the large centred ones', () => {
     expect(panel?.lastElementChild).toHaveTextContent('Try again')
   })
 })
+
+// A card, or a table's scroll box, already draws the box: a second border inside it reads as a mistake.
+describe('inside a card, frame={false}', () => {
+  const show = (error: Error | null) =>
+    render(
+      <QueryGuard
+        isLoading={false}
+        error={error}
+        data={undefined}
+        label="past seasons"
+        frame={false}
+      >
+        {() => null}
+      </QueryGuard>
+    ).container.querySelector('[data-kit-state]')
+
+  it('a failed load has no border of its own', () => {
+    expect(show(new Error('Boom'))).not.toHaveClass('border')
+  })
+  it('an empty read has no border of its own', () => {
+    expect(show(null)).not.toHaveClass('border')
+  })
+})

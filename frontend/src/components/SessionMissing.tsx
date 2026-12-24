@@ -7,7 +7,7 @@ import { Link, useLocation } from 'react-router'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import type { MissingSession } from '../hooks/useSessionForSeason'
 import { LoadError } from '../kit/QueryGuard'
-import { EmptyPanel, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 import { getProgramHomeUrl, keepSeason } from '../utils/programUrls'
 import { noSessionLine } from '../utils/noSessionLine'
@@ -60,9 +60,6 @@ export function SessionMissing({
   if (missing.status === 'failed') {
     return <LoadError label="session" error={missing.error} onRetry={missing.retry} />
   }
-  return (
-    <StateLine tone="bare" as="div">
-      {missing.status === 'loading' ? 'Loading sessions...' : 'Session not found'}
-    </StateLine>
-  )
+  if (missing.status === 'loading') return <LoadingBlock>Loading sessions...</LoadingBlock>
+  return <EmptyPanel title="Session not found" />
 }

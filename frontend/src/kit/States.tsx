@@ -88,7 +88,7 @@ export function LoadingBlock({
 /**
  * One line standing in for something small: a note inside a card, a list in a picker, a row's fold. A region on its own
  * (a page, a tab, a dialog's body, a table) is a panel instead. `loading` puts a small mark before the words, `small`
- * is the 12px size, and `className` is placement only. `bare` adds no class at all.
+ * is the 12px size, and `className` is placement only.
  */
 export function StateLine({
   tone = 'muted',
@@ -100,7 +100,7 @@ export function StateLine({
   testId,
   children,
 }: {
-  tone?: 'muted' | 'error' | 'bare'
+  tone?: 'muted' | 'error'
   small?: boolean
   loading?: boolean
   as?: 'p' | 'div' | 'span' | 'li'
@@ -110,12 +110,10 @@ export function StateLine({
   children: ReactNode
 }) {
   const Tag = as
-  const look =
-    tone !== 'bare' &&
-    `${tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'} ${small ? 'text-xs' : KIT_BODY}`
+  const look = `${tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'} ${small ? 'text-xs' : KIT_BODY}`
   return (
     <Tag
-      className={join(look, loading && 'flex items-center gap-2', className) || undefined}
+      className={join(look, loading && 'flex items-center gap-2', className)}
       role={role}
       data-testid={testId}
     >

@@ -55,6 +55,7 @@ export function CardState<T>({
   query,
   onRetry,
   busyWhat,
+  frame = true,
   children,
 }: {
   label: string
@@ -66,14 +67,18 @@ export function CardState<T>({
   }
   onRetry: () => void
   busyWhat: string
+  /** False inside a card that already draws the box. */
+  frame?: boolean
   children: (data: T) => ReactNode
 }) {
   if (query.isLoading) {
     return <LoadingBlock>Loading {label}…</LoadingBlock>
   }
-  if (query.error) return <LoadError label={label} error={query.error} onRetry={onRetry} />
+  if (query.error) {
+    return <LoadError label={label} error={query.error} onRetry={onRetry} frame={frame} />
+  }
   if (query.data === undefined) {
-    return <EmptyPanel frame={false} title={`No ${label} data yet`} />
+    return <EmptyPanel frame={frame} title={`No ${label} data yet`} />
   }
   return (
     <Busy busy={query.isPlaceholderData} what={busyWhat}>

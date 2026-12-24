@@ -175,13 +175,4 @@ describe('StateLine', () => {
     expect(screen.getByRole('alert').tagName).toBe('LI')
     expect(screen.getByRole('alert')).toHaveClass('py-2')
   })
-
-  it('bare renders no class attribute', () => {
-    render(
-      <StateLine tone="bare" as="div">
-        Session not found
-      </StateLine>
-    )
-    expect(screen.getByText('Session not found').hasAttribute('class')).toBe(false)
-  })
 })

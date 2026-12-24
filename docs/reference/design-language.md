@@ -381,7 +381,7 @@ A season older than the prior season N−1 of the configured season N is closed 
   - `frame={false}` drops the panel's own border where a card or dialog already draws the box. Nothing else changes.
 - **A one-line note inside a card, a picker, a row or a fold stays a line: `StateLine`** (muted, or `tone="error"`; `small` for 12px; `loading` puts a small mark before the words). A region on its own (a page, a tab, a dialog's body, a table) is a panel.
 - `Spinner` is the one turning mark: `inherit` inside a button, `primary` on its own.
-- Provisional still: `Busy`, `FullPageSpinner`, `PageSkeleton`, and `StateLine`'s `bare` tone.
+- Provisional still: `Busy`, `FullPageSpinner` and `PageSkeleton`.
 
 ## Overlays (dialogs, popovers, toasts, drawers)
 

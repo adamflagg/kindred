@@ -51,7 +51,7 @@ import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
 import { LoadError } from '../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 export default function SessionView() {
   const { sessionId, '*': tabPath } = useParams<{
@@ -370,11 +370,7 @@ export default function SessionView() {
   }
 
   if (!sessionId) {
-    return (
-      <StateLine tone="bare" as="div">
-        Invalid session URL
-      </StateLine>
-    )
+    return <EmptyPanel title="Invalid session URL" />
   }
 
   // No session, or its record arrives on the next render: never "not found" while it is unknown.

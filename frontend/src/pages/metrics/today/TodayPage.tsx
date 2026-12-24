@@ -515,6 +515,7 @@ export default function TodayPage() {
             <div className="pt-1.5 pr-2.5 pb-2 pl-3.5">
               <CardState
                 label="pace"
+                frame={false}
                 query={{
                   data: velocity.data,
                   // With a length picked, only Session fill knows whether each season ran it
@@ -538,6 +539,7 @@ export default function TodayPage() {
             <Card as="section" surface="flat">
               <CardState
                 label="newly enrolled"
+                frame={false}
                 query={recent}
                 onRetry={() => void recent.refetch()}
                 busyWhat={busyWhat}

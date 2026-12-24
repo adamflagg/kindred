@@ -16,7 +16,8 @@ import { campToday } from '../../../kit/dates'
 import { headingLines } from '../../../kit/report'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FigureCards } from '../../../kit/Cards'
-import { KIT_LINK, KIT_PANEL } from '../../../kit/tokens'
+import { EmptyPanel } from '../../../kit/States'
+import { KIT_LINK } from '../../../kit/tokens'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import {
   budgetCsvName,
@@ -151,12 +152,14 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
   const scope = scopePool(budget, pool)
   if (scope === undefined) {
     return (
-      <p className={`${KIT_PANEL} text-muted-foreground`}>
-        {`No pool "${pool ?? ''}" in ${String(view.year)}'s budget. `}
-        <Link to={aidHref('/aid/season/rounds-budget', view)} className={KIT_LINK}>
-          All Pools ›
-        </Link>
-      </p>
+      <EmptyPanel
+        title={`No pool "${pool ?? ''}" in ${String(view.year)}'s budget.`}
+        action={
+          <Link to={aidHref('/aid/season/rounds-budget', view)} className={KIT_LINK}>
+            All Pools ›
+          </Link>
+        }
+      />
     )
   }
   const preview =

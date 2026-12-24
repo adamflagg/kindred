@@ -20,13 +20,17 @@ export function LoadError({
   label,
   error,
   onRetry,
+  frame = true,
 }: {
   label: string
   error: Error
   onRetry?: (() => void) | undefined
+  /** False inside a card that already draws the box. */
+  frame?: boolean
 }) {
   return (
     <ErrorPanel
+      frame={frame}
       title={`Failed to load ${label} data: ${error.message}`}
       action={
         onRetry && (
@@ -88,6 +92,8 @@ interface QueryGuardProps<T> {
   isPlaceholderData?: boolean | undefined
   /** What is loading, for "Loading 2025…": the season (or scope) being fetched. */
   loadingLabel?: string | undefined
+  /** False inside a card that already draws the box: the failed and empty panels drop their border. */
+  frame?: boolean
   children: (data: T) => ReactNode
 }
 
@@ -100,6 +106,7 @@ export function QueryGuard<T>({
   onRetry,
   isPlaceholderData,
   loadingLabel,
+  frame = true,
   children,
 }: QueryGuardProps<T>) {
   if (isLoading) {
@@ -107,11 +114,11 @@ export function QueryGuard<T>({
   }
 
   if (error) {
-    return <LoadError label={label} error={error} onRetry={onRetry} />
+    return <LoadError label={label} error={error} onRetry={onRetry} frame={frame} />
   }
 
   if (!data) {
-    return <EmptyPanel title={emptyMessage ?? 'No data available'} />
+    return <EmptyPanel frame={frame} title={emptyMessage ?? 'No data available'} />
   }
 
   return (

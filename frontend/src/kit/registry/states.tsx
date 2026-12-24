@@ -178,15 +178,5 @@ export const entries: KitEntry[] = [
     'Suspense fallback for route transitions.',
     () => <PageSkeleton />
   ),
-  entry(
-    'line-bare',
-    'StateLine',
-    'provisional',
-    ['components/SessionView.tsx', 'components/SessionMissing.tsx'],
-    ['line'],
-    'No class at all: renders no class attribute unless the caller adds placement.',
-    () => <StateLine tone="bare">Session not found</StateLine>,
-    'bare'
-  ),
 ]
 export const captured: readonly KitFamily[] = ['state']

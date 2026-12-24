@@ -565,6 +565,10 @@ describe('states (§S5 M)', () => {
       </MemoryRouter>
     )
     expect(screen.getByText('No aid rules for 2028')).toBeInTheDocument()
+    // The whole tab is empty, so it says so in the kit's large centred panel.
+    expect(
+      screen.getByText('No aid rules for 2028').closest('[data-kit-state="empty"]')
+    ).not.toBeNull()
   })
 
   it('says nothing is held yet before the first update, Spend says to update, and Fit and Keep… are off', () => {
