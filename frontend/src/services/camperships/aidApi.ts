@@ -97,6 +97,7 @@ import type {
   ApiAidPlaceGrantsOut,
   ApiAidWithdrawIn,
   ApiAidCommitteeReport,
+  ApiAidPrices,
   ApiAidPrograms,
   ApiAidDevelopment,
   ApiAidZip,
@@ -1460,6 +1461,19 @@ export function fetchAidCommitteeReport(
     `${String(year)}/committee`,
     params,
     "Failed to load the committee's tables"
+  )
+}
+
+/** Prices beside aid (kindred#3668), seasons 2022 → `year`; live only. `view`. */
+export function fetchAidPricesReport(
+  fetchWithAuth: FetchWithAuth,
+  year: number
+): Promise<ApiAidPrices> {
+  return fetchAidReport<ApiAidPrices>(
+    fetchWithAuth,
+    `${String(year)}/prices`,
+    {},
+    'Failed to load prices beside aid'
   )
 }
 

@@ -14898,6 +14898,88 @@ export type PreviewShareOut = {
 }
 
 /**
+ * PricesResponse
+ */
+export type PricesResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Figures On
+   */
+  figures_on: string
+  /**
+   * Rows
+   */
+  rows: Array<PricesRowOut>
+}
+
+/**
+ * PricesRowOut
+ *
+ * One season. What each figure counts is bunking/financial_aid/reports/prices.py's header. None: not known.
+ */
+export type PricesRowOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * To Date
+   */
+  to_date: boolean
+  /**
+   * Price Per Day
+   */
+  price_per_day: number | null
+  /**
+   * Price Change Pct
+   */
+  price_change_pct: number | null
+  /**
+   * Fees
+   */
+  fees: number | null
+  /**
+   * Aid
+   */
+  aid: number | null
+  /**
+   * Aid Pct Of Fees
+   */
+  aid_pct_of_fees: number | null
+  /**
+   * Aid Pct Of Recipient Fees
+   */
+  aid_pct_of_recipient_fees: number | null
+  /**
+   * Pct Of Campers
+   */
+  pct_of_campers: number | null
+  /**
+   * Enrolled
+   */
+  enrolled: number | null
+  /**
+   * New
+   */
+  new: number | null
+  /**
+   * Waitlisted
+   */
+  waitlisted: number | null
+  /**
+   * No Spot
+   */
+  no_spot: number | null
+  /**
+   * Unpriced
+   */
+  unpriced: Array<string>
+}
+
+/**
  * PriorSessionPart
  *
  * One session's share of a prior summary that has sessions added in. The figures are the summary's own four.
@@ -32796,6 +32878,38 @@ export type GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponse
 
 export type GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponse =
   GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponses[keyof GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponses]
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/financial-aid/reports/{year}/prices'
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetError =
+  GetReportPricesApiFinancialAidReportsYearPricesGetErrors[keyof GetReportPricesApiFinancialAidReportsYearPricesGetErrors]
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: PricesResponse
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetResponse =
+  GetReportPricesApiFinancialAidReportsYearPricesGetResponses[keyof GetReportPricesApiFinancialAidReportsYearPricesGetResponses]
 
 export type GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetData = {
   body?: never

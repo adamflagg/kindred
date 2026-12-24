@@ -449,6 +449,76 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         spec="§9.7",
         rulings=("D131",),
     ),
+    # Year over year's prices table (approved mock 2026-12-23): what each figure counts is worked out in
+    # bunking/financial_aid/reports/prices.py.
+    Definition(
+        key="prices_per_day",
+        term="Average a day",
+        text=(
+            "Average a day: the full camp session prices of everyone enrolled, divided by the days they were enrolled"
+            " for. Session lengths change between seasons, so a day compares better than a session."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_fees",
+        term="Fees",
+        text=(
+            "Fees: full session prices of every enrolled camper in summer programs, before aid or any discount. "
+            "Before 2026 a session's price is what most of its campers were billed."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_aid",
+        term="Aid",
+        text=(
+            "Aid: the camp's own awards and every outside grant, on campers enrolled in summer programs, as on "
+            "Development. Family Camp, B*Mitzvah and weekends are left out."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_cover",
+        term="How much aid covers",
+        text=(
+            "How much aid covers: % of all fees is aid ÷ the fees of every enrolled camper. % of recipients' fees is "
+            "aid ÷ the fees of only the campers who got some. % of campers is campers with aid ÷ everyone enrolled. A"
+            " season stays blank until its Round 1 is posted."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_who",
+        term="Who is counted",
+        text=(
+            "Who is counted: every summer program (camp sessions, Quests and the teen programs), each camper once. "
+            "Average a day is camp sessions only."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_waitlist",
+        term="Waitlisted",
+        text=(
+            "Waitlisted: as CampMinder holds it now, each camper once. It can't show how long the waitlist was during"
+            " the season. No spot at all: waitlisted, and enrolled in no other summer session."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_reading",
+        term="Reading it",
+        text=("Reading it: the seasons show what moved together. They can't show that a price changed who came."),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
     Definition(
         key="appeals",
         term="Appeals",
@@ -1005,6 +1075,13 @@ SURFACES: Final[Mapping[str, tuple[str, ...]]] = {
         "as_reported",
         "round1_phases",
         "committee_appeals",
+        "prices_per_day",
+        "prices_fees",
+        "prices_aid",
+        "prices_cover",
+        "prices_who",
+        "prices_waitlist",
+        "prices_reading",
     ),
     "reports-development-zip": ("zip_who_counts", "zip_dollars", "zip_zip", "zip_families", "zip_geography"),
     "reports-funding-sources": ("source_facts",),

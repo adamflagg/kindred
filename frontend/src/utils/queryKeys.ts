@@ -966,7 +966,8 @@ export const queryKeys = {
 }
 
 /** The Reports reads that are per season (slice 4). */
-export type AidReportKey = 'statistics' | 'programs' | 'committee' | 'development' | 'zip'
+export type AidReportKey =
+  'statistics' | 'programs' | 'committee' | 'prices' | 'development' | 'zip'
 
 /**
  * Invalidate every React Query key consumed by request-derived UI

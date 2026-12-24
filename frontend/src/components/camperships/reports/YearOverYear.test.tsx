@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import { pickDay, typeDay } from '../../../test/dayBox'
 import { COMMITTEE } from './committeeFixtures'
+import { PRICES } from './pricesFixtures'
 import { YearOverYear } from './YearOverYear'
 
 const downloadCsv = vi.fn<(content: string, name: string) => void>()
@@ -30,6 +31,7 @@ const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 let fetchSpy: MockInstance<typeof fetch>
 let committee = COMMITTEE
 let committeeFor = null as ((url: string) => Response) | null
+let pricesFor: () => Response
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const committeeCalls = () =>
   fetchSpy.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/committee'))
@@ -38,13 +40,16 @@ beforeEach(() => {
   downloadCsv.mockClear()
   committee = COMMITTEE
   committeeFor = null
+  pricesFor = () => json(PRICES)
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation((url) =>
       Promise.resolve(
         String(url).includes('/definitions')
           ? json({ surface: 'reports-committee', notes: [] })
-          : (committeeFor?.(String(url)) ?? json(committee))
+          : String(url).includes('/prices')
+            ? pricesFor()
+            : (committeeFor?.(String(url)) ?? json(committee))
       )
     )
 })
@@ -72,6 +77,7 @@ const PHASES = 'Round 1 phases, year over year'
 const CUTOFF = 'Applications and Round 1 ask at the cutoff'
 const BUDGET = 'Budget against actuals by pool'
 const APPEALS = 'Appeals and % of ask in Round 1'
+const PRICES_TABLE = 'Prices beside aid, year over year'
 const headingRow = (name: string) =>
   screen
     .getByRole('heading', { name: new RegExp(`^${name}`) })
@@ -85,7 +91,9 @@ describe('YearOverYear (spec §9.7; approved final mock reports-yoy.html)', () =
     for (const name of [CUTOFF, BUDGET, APPEALS]) {
       expect(screen.getByRole('table', { name })).toBeInTheDocument()
     }
-    expect(screen.getAllByRole('table')).toHaveLength(4)
+    // and the prices table, from a read of its own
+    await screen.findByRole('table', { name: PRICES_TABLE })
+    expect(screen.getAllByRole('table')).toHaveLength(5)
     expect(screen.queryByRole('table', { name: 'Applications and appeals' })).toBeNull()
     expect(screen.queryByRole('table', { name: '% of ask awarded in Round 1' })).toBeNull()
     expect(committeeCalls()).toHaveLength(1)
@@ -372,11 +380,66 @@ describe('YearOverYear: words and type (R4)', () => {
   it('sets every table heading in the sans card heading, not the display serif', async () => {
     renderView()
     await screen.findByRole('table', { name: PHASES })
+    await screen.findByRole('table', { name: PRICES_TABLE })
     const headings = screen.getAllByRole('heading', { level: 2 })
-    expect(headings).toHaveLength(4)
+    expect(headings).toHaveLength(5)
     for (const h of headings) {
       expect(h.className).toContain(KIT_CARD_HEADING)
       expect(h.className).not.toContain('font-display')
     }
+  })
+})
+
+describe('YearOverYear: prices beside aid (kindred#3668; approved mock 2026-12-23)', () => {
+  it('draws the prices table last, a row a season, with its own Copy and Download CSV', async () => {
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    await screen.findByRole('table', { name: APPEALS })
+    expect(screen.getAllByRole('table').at(-1)).toBe(table)
+    expect(within(table).getAllByRole('row')).toHaveLength(2 + 3) // two header rows, three seasons
+    expect(within(table).getByText('$1,673,576')).toBeInTheDocument()
+    expect(within(table).getByText('to date')).toBeInTheDocument()
+    expect(
+      within(headingRow(PRICES_TABLE)).getByText(
+        'summer programs · what camp costs, and how much of the fees aid covers'
+      )
+    ).toBeInTheDocument()
+    await userEvent.click(
+      within(headingRow(PRICES_TABLE)).getByRole('button', { name: /download csv/i })
+    )
+    const [content, name] = downloadCsv.mock.calls[0] ?? []
+    expect(name).toBe('camperships-reports-year-over-year-prices-2027.csv')
+    expect(content).toContain('1673576.25')
+    expect(content).toContain('Waitlist · No spot at all')
+  })
+
+  it('opens no list: a count is a number, never a link', async () => {
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    expect(within(table).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('reads the prices once, and not again when Pools changes', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PRICES_TABLE })
+    await userEvent.click(within(toolbar()).getByRole('button', { name: 'By pool' }))
+    const reads = fetchSpy.mock.calls.filter(([url]) => String(url).includes('/prices'))
+    expect(reads).toHaveLength(1)
+  })
+
+  it('leaves the other tables standing when the prices fail to load', async () => {
+    pricesFor = () => json({ detail: 'no' }, 422)
+    renderView()
+    await screen.findByRole('table', { name: APPEALS })
+    expect(await screen.findByText(/prices beside aid/i)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: PRICES_TABLE })).toBeNull()
+  })
+
+  it('says under the table which season lacks a price', async () => {
+    const [first, ...rest] = PRICES.rows
+    pricesFor = () =>
+      json({ ...PRICES, rows: [{ ...first, fees: null, unpriced: ['Session 2'] }, ...rest] })
+    renderView()
+    expect(await screen.findByText(/^Blank for want of a price: 2025/)).toBeInTheDocument()
   })
 })

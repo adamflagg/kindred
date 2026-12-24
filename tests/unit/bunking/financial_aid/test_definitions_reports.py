@@ -26,6 +26,28 @@ def test_the_three_finance_report_surfaces_have_their_notes_in_order() -> None:
         "as_reported",
         "round1_phases",
         "committee_appeals",
+        # The prices table's own seven, after the page's first six (approved mock 2026-12-23, kindred#3668).
+        "prices_per_day",
+        "prices_fees",
+        "prices_aid",
+        "prices_cover",
+        "prices_who",
+        "prices_waitlist",
+        "prices_reading",
+    )
+
+
+def test_the_prices_notes_say_what_each_figure_counts_and_never_that_a_price_was_the_reason() -> None:
+    """kindred#3668: the seasons moved together; the page never says one thing caused another."""
+    assert "Session lengths change between seasons" in BY_KEY["prices_per_day"].text
+    assert "before aid or any discount" in BY_KEY["prices_fees"].text
+    assert "every outside grant" in BY_KEY["prices_aid"].text
+    assert "as on Development" in BY_KEY["prices_aid"].text
+    assert "blank until its Round 1 is posted" in BY_KEY["prices_cover"].text
+    assert "each camper once" in BY_KEY["prices_who"].text
+    assert "as CampMinder holds it now" in BY_KEY["prices_waitlist"].text
+    assert BY_KEY["prices_reading"].text == (
+        "Reading it: the seasons show what moved together. They can't show that a price changed who came."
     )
 
 

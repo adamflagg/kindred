@@ -54,6 +54,23 @@ export function seasonCell(
   }
 }
 
+/** A season with no basis of its own (prices beside aid): the year, and "to date" while its summer still runs. */
+export function yearCell(year: number, toDate: boolean): ReportValue {
+  return {
+    ...textValue(`${String(year)}${toDate ? ' · to date' : ''}`),
+    display: (
+      <span className="whitespace-nowrap">
+        <span className={toDate ? 'mr-1.5' : undefined}>{year}</span>
+        {toDate ? (
+          <StatusPill tone="line" title="To date: its last summer session hasn't ended">
+            to date
+          </StatusPill>
+        ) : null}
+      </span>
+    ),
+  }
+}
+
 type Position = 'within' | 'below' | 'above'
 const MARK: Record<Position, { glyph: string; ink: string }> = {
   within: { glyph: '✓', ink: 'text-forest-700 dark:text-forest-300' },
