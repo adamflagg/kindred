@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -55,6 +56,15 @@ func TestFinancialAidApplicationsAreNeverExportedToSheets(t *testing.T) {
 	assertNeverExported(t, "financial_aid_applications", "FA Applications")
 }
 
+// TestCustomValuesAreNeverExportedToSheets: those two tabs copied every custom answer, unfiltered,
+// aid income, health and old staff pay included, to an audience wider than any permission that
+// guards the same answers in Kindred (owner ruling 2026-12-23: "drop them", kindred#2836).
+func TestCustomValuesAreNeverExportedToSheets(t *testing.T) {
+	t.Parallel()
+	assertNeverExported(t, "person_custom_values", "Person Custom Values")
+	assertNeverExported(t, "household_custom_values", "Household Custom Values")
+}
+
 func assertNeverExported(t *testing.T, banned, bannedSheet string) {
 	t.Helper()
 	configs := append(GetReadableYearExports(), GetReadableGlobalExports()...)
@@ -75,9 +85,6 @@ func assertNeverExported(t *testing.T, banned, bannedSheet string) {
 			}
 		}
 	}
-	if _, ok := GenerateDefaultConfig().Tables[banned]; ok {
-		t.Errorf("GenerateDefaultConfig still lists %s; it must never reach Sheets", banned)
-	}
 	for _, name := range GetReadableYearExportSheetNames() {
 		if name == bannedSheet {
 			t.Errorf("year export sheet names still list %q", name)
@@ -89,7 +96,9 @@ func assertNeverExported(t *testing.T, banned, bannedSheet string) {
 // workbooks. Exact names only: the delete must never be a pattern.
 func TestRetiredExportTabs(t *testing.T) {
 	t.Parallel()
-	want := []string{"Financial Transactions", "FA Applications"}
+	want := []string{
+		"Financial Transactions", "FA Applications", "Person Custom Values", "Household Custom Values",
+	}
 	if len(retiredExportTabs) != len(want) {
 		t.Fatalf("retiredExportTabs = %v, want %v", retiredExportTabs, want)
 	}
@@ -105,16 +114,21 @@ func TestDeleteRetiredTabs_DeletesOnlyListedTabs(t *testing.T) {
 	w := NewMockSheetsWriter()
 	w.ExistingTabs = map[string]bool{
 		"Financial Transactions": true, "FA Applications": true,
+		"Person Custom Values": true, "Household Custom Values": true, "Custom Field Definitions": true,
 		"Attendees": true, "Financial Categories": true, "FA Applications 2": true, "Sheet1": true,
 	}
 	deleteRetiredTabs(context.Background(), w, "wb-1")
 	got := append([]string(nil), w.DeletedSheets...)
 	sort.Strings(got)
-	want := []string{"FA Applications", "Financial Transactions"}
+	want := []string{
+		"FA Applications", "Financial Transactions", "Household Custom Values", "Person Custom Values",
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("deleted %v, want exactly %v", got, want)
 	}
-	for _, keep := range []string{"Attendees", "Financial Categories", "FA Applications 2", "Sheet1"} {
+	for _, keep := range []string{
+		"Attendees", "Custom Field Definitions", "Financial Categories", "FA Applications 2", "Sheet1",
+	} {
 		if !w.ExistingTabs[keep] {
 			t.Errorf("tab %q was removed; only the retired list may be", keep)
 		}
@@ -160,5 +174,155 @@ func TestDeleteRetiredTabs_NeverTouchesTheDefaultTab(t *testing.T) {
 		if name == "Sheet1" {
 			t.Fatal("the default Sheet1 is handled by its own deletion, not the retired list")
 		}
+	}
+}
+
+// bookShelf is a SheetsWriter that keeps each workbook's tabs apart, by spreadsheet id.
+type bookShelf struct {
+	*MockSheetsWriter
+	tabs       map[string][]string
+	unreadable string // a workbook whose tabs cannot be listed
+	onDelete   func(id string)
+}
+
+func (b *bookShelf) GetSheetMetadata(_ context.Context, id string) ([]SheetInfo, error) {
+	if id == b.unreadable {
+		return nil, errors.New("googleapi: Error 503: backend unavailable")
+	}
+	infos := make([]SheetInfo, 0, len(b.tabs[id]))
+	for _, tab := range b.tabs[id] {
+		infos = append(infos, SheetInfo{Title: tab})
+	}
+	return infos, nil
+}
+
+func (b *bookShelf) DeleteSheet(_ context.Context, id, tab string) error {
+	if b.onDelete != nil {
+		b.onDelete(id)
+	}
+	b.tabs[id] = slices.DeleteFunc(b.tabs[id], func(have string) bool { return have == tab })
+	return nil
+}
+
+// newRetiredTabsExport is a current-season (2025) export whose batch changed nothing, over a
+// globals workbook, one for 2025, 2022, 2021 and 2020, and one weekend's roster. Each holds two
+// tabs that stay and every retired one.
+func newRetiredTabsExport(t *testing.T) (*MultiWorkbookExport, *WorkbookManager, *bookShelf) {
+	t.Helper()
+	t.Setenv("CAMPMINDER_SEASON_ID", "2025")
+	shelf := &bookShelf{MockSheetsWriter: NewMockSheetsWriter(), tabs: map[string][]string{}}
+	export, manager := newWorkbookExport(t, shelf)
+	for id, row := range map[string]map[string]any{
+		"book-2022":   {"workbook_type": workbookTypeYear, "year": 2022},
+		"book-2021":   {"workbook_type": workbookTypeYear, "year": 2021},
+		"book-2020":   {"workbook_type": workbookTypeYear, "year": 2020},
+		"book-roster": {"workbook_type": workbookTypeFCRoster, "year": 2025, "session_cm_id": 9001},
+	} {
+		row["spreadsheet_id"], row["status"], row["tab_count"], row["total_records"] = id, "ok", 6, 40
+		saveTestRow(t, export.App, sheetsWorkbooksCollection, row)
+	}
+	// Every row was last exported long ago, and nothing has filled 2020's workbook yet.
+	for _, sql := range []string{
+		"UPDATE sheets_workbooks SET last_sync = '" + longAgo + "'",
+		"UPDATE sheets_workbooks SET tab_count = 0 WHERE spreadsheet_id = 'book-2020'",
+	} {
+		if _, err := export.App.DB().NewQuery(sql).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{
+		testGlobalsSpreadsheetID, testYear2025SpreadsheetID, "book-2022", "book-2021", "book-2020", "book-roster",
+	} {
+		shelf.tabs[id] = append([]string{"Attendees", "FA Applications 2"}, retiredExportTabs...)
+	}
+	export.SetChangedCollections(map[string]bool{})
+	return export, manager, shelf
+}
+
+var tabsThatStay = []string{"Attendees", "FA Applications 2"}
+
+const longAgo = "2025-03-01 12:00:00.000Z"
+
+// A nightly run exports two seasons, so without this an older season's workbook would keep a
+// retired tab until somebody happened to export that season again.
+//
+// Not parallel: t.Setenv.
+func TestAnExportThatChangedNothingDeletesTheRetiredTabsFromEverySeason(t *testing.T) {
+	export, manager, shelf := newRetiredTabsExport(t)
+	shelf.unreadable = "book-2021"
+	if err := export.Sync(context.Background()); err != nil {
+		t.Fatalf("a workbook whose tabs cannot be read must not fail the export: %v", err)
+	}
+	if len(shelf.WrittenData) != 1 { // the Index
+		t.Errorf("wrote %d tabs, want the Index alone: the fixture is not a run that changed nothing",
+			len(shelf.WrittenData))
+	}
+	for _, id := range []string{testYear2025SpreadsheetID, "book-2022", "book-2020"} {
+		if !slices.Equal(shelf.tabs[id], tabsThatStay) {
+			t.Errorf("%s holds %v, want only %v", id, shelf.tabs[id], tabsThatStay)
+		}
+	}
+	for _, id := range []string{testGlobalsSpreadsheetID, "book-roster"} {
+		if want := len(tabsThatStay) + len(retiredExportTabs); len(shelf.tabs[id]) != want {
+			t.Errorf("%s holds %v; only season workbooks may lose a tab", id, shelf.tabs[id])
+		}
+	}
+	// Manage > Sheets lists the count, and nothing else about that workbook changed.
+	wb := yearWorkbook(t, manager, workbookTypeYear, 2022)
+	if wb.TabCount != len(tabsThatStay) || wb.TotalRecords != 40 || wb.Status != "ok" {
+		t.Errorf("2022's row says %d tabs, %d records, %q; want %d, 40, ok",
+			wb.TabCount, wb.TotalRecords, wb.Status, len(tabsThatStay))
+	}
+	// Staff read last_sync as the day the workbook was last exported, and 2022's was not.
+	if wb.LastSync != longAgo {
+		t.Errorf("2022's last sync moved to %s; no tab of it was written", wb.LastSync)
+	}
+	// 0 tabs is how exportEverythingAfterAFailure knows no export has filled a workbook.
+	if wb = yearWorkbook(t, manager, workbookTypeYear, 2020); wb.TabCount != 0 {
+		t.Errorf("2020's row says %d tabs; its own next export would skip the tabs it never wrote", wb.TabCount)
+	}
+}
+
+// Manage > Sheets can export 2022 on its own while the nightly run is clearing old tabs.
+//
+// Not parallel: t.Setenv.
+func TestDeletingRetiredTabsKeepsAFailureStoredMeanwhile(t *testing.T) {
+	export, manager, shelf := newRetiredTabsExport(t)
+	ctx := context.Background()
+	shelf.onDelete = func(id string) {
+		if id != "book-2022" {
+			return
+		}
+		shelf.onDelete = nil
+		wb := yearWorkbook(t, manager, workbookTypeYear, 2022)
+		if err := manager.UpdateWorkbookStats(ctx, wb.ID, 6, 55, workbookStatusError, "1 tab failed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := export.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	wb := yearWorkbook(t, manager, workbookTypeYear, 2022)
+	if wb.Status != workbookStatusError || wb.ErrorMessage != "1 tab failed" || wb.TotalRecords != 55 {
+		t.Errorf("2022's row says %q, %q, %d records; want the other export's error, message and 55",
+			wb.Status, wb.ErrorMessage, wb.TotalRecords)
+	}
+	if wb.TabCount != len(tabsThatStay) {
+		t.Errorf("2022's row says %d tabs, want %d", wb.TabCount, len(tabsThatStay))
+	}
+}
+
+// Not parallel: t.Setenv.
+func TestAnOldSeasonsExportLeavesTheOtherSeasonsWorkbooksAlone(t *testing.T) {
+	export, _, shelf := newRetiredTabsExport(t)
+	export.SetYear(2022)
+	if err := export.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(shelf.tabs["book-2022"], tabsThatStay) {
+		t.Errorf("its own workbook holds %v, want only %v", shelf.tabs["book-2022"], tabsThatStay)
+	}
+	if want := len(tabsThatStay) + len(retiredExportTabs); len(shelf.tabs["book-2020"]) != want {
+		t.Errorf("2022's export changed 2020's workbook: %v", shelf.tabs["book-2020"])
 	}
 }

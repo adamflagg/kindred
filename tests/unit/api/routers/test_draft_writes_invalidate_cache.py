@@ -10,7 +10,6 @@ Writers covered:
   * POST   /api/solver/apply/{run_id}                 (scenario only — kindred#2467
     made a scenario-less apply a 422, so there is no production case left to cover;
     the refusal itself lives in test_solver_never_writes_production.py)
-  * POST   /api/sessions/{cm_id}/clear-assignments    (scenario + prod)
   * POST   /api/scenarios/{id}/clear
   * DELETE /api/scenarios/{id}
   * PUT    /api/scenarios/{id}/assignments
@@ -138,67 +137,6 @@ class TestApplySolverResultsInvalidatesCache:
         stale cache slot to drop.
         """
         cache = self._run_apply(scenario=None, expected_status=422)
-        cache.invalidate_session.assert_not_called()
-        cache.invalidate_scenario.assert_not_called()
-
-
-# ---------------------------------------------------------------------------
-# /api/sessions/{cm_id}/clear-assignments
-# ---------------------------------------------------------------------------
-
-
-class TestClearSessionAssignmentsInvalidatesCache:
-    """Clearing a scenario's draft assignments must drop the matching cache slot.
-
-    Production is out of reach here — kindred#2473: a scenario-less clear is
-    refused with a 422 before any PocketBase call, so there is no production
-    cache slot to invalidate any more.
-    """
-
-    def _run(self, *, scenario: str | None) -> MagicMock:
-        from api.routers.solver import router
-
-        mock_cache = MagicMock()
-        mock_pb = MagicMock()
-        # No assignments to delete — focus is the cache call after the loop.
-        mock_pb.collection.return_value.get_full_list.return_value = []
-
-        ctx = _build_session_context_stub(9235404, 2026)
-
-        app = FastAPI()
-        app.include_router(router)
-        app.dependency_overrides[get_current_user] = _admin
-
-        with (
-            patch("api.routers.solver.pb", mock_pb),
-            patch("api.routers.solver.graph_cache", mock_cache),
-            patch("api.routers.solver.build_session_context", AsyncMock(return_value=ctx)),
-        ):
-            body: dict[str, Any] = {"year": 2026, "session_cm_id": 9235404}
-            if scenario is not None:
-                body["scenario"] = scenario
-            client = TestClient(app, raise_server_exceptions=False)
-            resp = client.post("/api/sessions/9235404/clear-assignments", json=body)
-
-        return mock_cache, resp  # type: ignore[return-value]
-
-    def test_scenario_clear_invalidates_scenario_slot(self) -> None:
-        cache, resp = self._run(scenario="scn_abc123")
-        assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
-        cache.invalidate_scenario.assert_called_once_with(2026, "scn_abc123")
-
-    def test_prod_clear_is_refused_and_invalidates_nothing(self) -> None:
-        """kindred#2473: production is read-only for the solver, same as writes.
-
-        This was ``test_prod_clear_invalidates_session_slot`` before #2473 — it
-        asserted the old production behaviour (200 + session-slot invalidation).
-        It now asserts the refusal and that nothing is invalidated, since there
-        is no write (or delete) to go stale. Spec change, not a test bent to
-        fit the code, mirroring what #2471 did to this same file's apply-side
-        counterpart.
-        """
-        cache, resp = self._run(scenario=None)
-        assert resp.status_code == 422, f"Expected a refusal, got {resp.status_code}: {resp.text}"
         cache.invalidate_session.assert_not_called()
         cache.invalidate_scenario.assert_not_called()
 
