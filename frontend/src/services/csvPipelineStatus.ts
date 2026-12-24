@@ -305,11 +305,16 @@ export async function fetchLatestDebugRun(
   }
 }
 
+/**
+ * One season's newest CSV-upload run. The season matters: CampMinder reuses session ids, so another
+ * season's run holds rows under this season's session id.
+ */
 export async function fetchLatestUploadRun(
-  fetchWithAuth: FetchWithAuth
+  fetchWithAuth: FetchWithAuth,
+  year: number
 ): Promise<DebugPipelineRun | null> {
   const res = await fetchWithAuth(
-    "/api/collections/debug_pipeline_runs/records?filter=trigger='upload'&sort=-created&perPage=1&fields=run_id,created,status_breakdown,session_breakdown"
+    `/api/collections/debug_pipeline_runs/records?filter=trigger='upload'%20%26%26%20year=${year}&sort=-created&perPage=1&fields=run_id,created,status_breakdown,session_breakdown`
   )
   if (!res.ok) return null
   const data = (await res.json()) as RawDebugListResponse

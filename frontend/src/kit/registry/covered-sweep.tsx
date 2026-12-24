@@ -1786,6 +1786,7 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       c('camper/ParsedRequestsPanel.tsx'),
       POST_VALIDATION,
       c('debug/PromptEditorTab.tsx'),
+      c('session/SessionUploadChangesModal.tsx'),
     ],
     note: 'en-US "Jul 4, 2026, 4:05 PM"',
   },

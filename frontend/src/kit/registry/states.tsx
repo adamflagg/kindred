@@ -257,10 +257,7 @@ const LOADING: Array<{
   {
     variant: 'modal',
     id: 'modal',
-    origin: [
-      'components/AllCamperRequestsModal.tsx',
-      'components/session/SessionUploadChangesModal.tsx',
-    ],
+    origin: ['components/AllCamperRequestsModal.tsx'],
     nearest: ['card', 'inline'],
     note: 'Muted text, 4 mark in the text colour, py-12.',
   },
