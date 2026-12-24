@@ -17,6 +17,7 @@ import type { ReactNode } from 'react'
 
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { AllergiesAndDiet } from './AllergiesAndDiet'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
 import { namedAdults } from './householdIdentity'
@@ -125,6 +126,7 @@ export function PartyRequestSections({
         year={year}
         frame={needsFold}
       />
+      {householdCmId > 0 && <AllergiesAndDiet householdCmId={householdCmId} year={year} />}
     </>
   )
 }

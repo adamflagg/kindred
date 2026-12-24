@@ -146,7 +146,8 @@ export function useHouseholdJourney(householdCmId: number | null) {
  * Two callers supply it themselves now, at two different grains, and each is
  * proportionate to what is actually on screen: `HousingNeedDetails`, which
  * `FamilyDetailsPanel` renders for ONE household at a time, so fetching on
- * MOUNT is fine; and `NeedGlyph`, the board's glyph tooltip, which mounts its
+ * MOUNT is fine (`AllergiesAndDiet` beside it watches that same read and makes
+ * none of its own); and `NeedGlyph`, the board's glyph tooltip, which mounts its
  * own fetch component only while the bubble is OPEN, so ~82 cards on a page
  * fetch nothing until a staff member actually asks one. `staleTime: 0,
  * gcTime: 0` is what keeps both honest: the narrative leaves the cache the
