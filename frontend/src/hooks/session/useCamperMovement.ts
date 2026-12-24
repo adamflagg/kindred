@@ -7,7 +7,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { solverService } from '../../services/solver'
-import { graphCacheService } from '../../services/GraphCacheService'
 import type { ScenarioAssignmentMove } from '../../types/api-generated'
 import type { AttendeesResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { queryKeys } from '../../utils/queryKeys'
@@ -189,12 +188,6 @@ export function useCamperMovement({
     void queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() })
     // Issue #1040 / #1041 — graph borders + satisfaction must refresh after move.
     invalidateAssignmentDerivedQueries(queryClient)
-
-    // Invalidate graph cache for the session
-    const sessionCmId = parseInt(selectedSession, 10)
-    if (!isNaN(sessionCmId)) {
-      graphCacheService.invalidate(sessionCmId)
-    }
   }
 
   const mutation = useMutation({

@@ -330,14 +330,16 @@ def test_an_empty_graph_served_from_the_cache_still_marks_the_rebuild() -> None:
 
 
 Clear = Callable[[GraphCacheManager], object]
-# What each scoped clear stops from being stored, of these four graphs in flight.
+EVERY_GRAPH = {"session prod", "session abc", "bunk abc", "other session", "other session abc"}
+# What each scoped clear stops from being stored, of these graphs in flight.
 SCOPED_CLEARS: dict[str, tuple[Clear, set[str]]] = {
-    "scenario": (lambda c: c.invalidate_scenario(SESSION, YEAR, "abc"), {"session abc", "bunk abc"}),
+    # Whatever session it was opened from: a board draws its all-gender sessions' cabins too.
+    "scenario": (lambda c: c.invalidate_scenario(YEAR, "abc"), {"session abc", "bunk abc", "other session abc"}),
     "session": (lambda c: c.invalidate_session(SESSION, YEAR), {"session prod", "session abc", "bunk abc"}),
     "bunk": (lambda c: c.invalidate_bunk(BUNK), {"bunk abc"}),
     # Who is in a graph still being built is unknown, so a person's clear stops them all.
-    "person": (lambda c: c.invalidate_for_person(1), {"session prod", "session abc", "bunk abc", "other session"}),
-    "everything": (lambda c: c.clear(), {"session prod", "session abc", "bunk abc", "other session"}),
+    "person": (lambda c: c.invalidate_for_person(1), EVERY_GRAPH),
+    "everything": (lambda c: c.clear(), EVERY_GRAPH),
 }
 
 
@@ -349,13 +351,15 @@ def test_a_scoped_clear_stops_only_the_graphs_it_covers(clear: Clear, dropped: s
         "session abc": lambda: cache.get_session_graph(SESSION, YEAR, scenario_id="abc"),
         "bunk abc": lambda: cache.get_bunk_graph(BUNK, SESSION, YEAR, scenario_id="abc"),
         "other session": lambda: cache.get_session_graph(OTHER_SESSION, YEAR),
+        "other session abc": lambda: cache.get_session_graph(OTHER_SESSION, YEAR, scenario_id="abc"),
     }
-    assert [read() for read in reads.values()] == [None] * 4
+    assert [read() for read in reads.values()] == [None] * len(EVERY_GRAPH)
     clear(cache)
     cache.cache_session_graph(SESSION, YEAR, _graph())
     cache.cache_session_graph(SESSION, YEAR, _graph(), scenario_id="abc")
     cache.cache_bunk_graph(BUNK, SESSION, YEAR, _graph(), scenario_id="abc")
     cache.cache_session_graph(OTHER_SESSION, YEAR, _graph())
+    cache.cache_session_graph(OTHER_SESSION, YEAR, _graph(), scenario_id="abc")
     assert {name for name, read in reads.items() if read() is None} == dropped
 
 
@@ -363,7 +367,7 @@ def test_what_a_scoped_clear_leaves_behind_goes_with_the_next_full_clear() -> No
     """One number per scenario edited since the last full clear, not one per scenario ever edited."""
     cache = GraphCacheManager()
     for n in range(5):
-        cache.invalidate_scenario(SESSION, YEAR, f"scenario{n}")
+        cache.invalidate_scenario(YEAR, f"scenario{n}")
     assert len(cache._clears._scoped) == 5
     cache.clear()
     assert cache._clears._scoped == {}
@@ -407,7 +411,7 @@ def test_a_session_graph_route_in_flight_across_a_scenario_clear_is_not_cached()
 
         first = pool.submit(nodes)
         assert building.wait(WAIT)
-        cache.invalidate_scenario(SESSION, YEAR, "abc")
+        cache.invalidate_scenario(YEAR, "abc")
         release.set()
         assert first.result(WAIT) == 1
         assert nodes() == 2

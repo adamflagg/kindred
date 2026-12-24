@@ -688,7 +688,7 @@ async def apply_solver_results(
     def drop_graph() -> None:
         # The cached graph carries the previous draft's bunk_cm_id node attrs for up to TTL (15 min) — the symptom
         # is "everyone in a big lump" because bubble grouping no longer matches the scenario's assignments.
-        graph_cache.invalidate_scenario(int(session_cm_id), run_year, scenario)
+        graph_cache.invalidate_scenario(run_year, scenario)
 
     try:
         for person_cm_id_str, bunk_name in assignments.items():
@@ -996,11 +996,9 @@ async def clear_session_assignments(
                 {"session_cm_id": sid, "session_name": session_names.get(sid, f"Session {sid}"), "deleted_count": count}
             )
 
-        # Invalidate the graph cache for every related session — clearing
-        # assignments materially changes the social graph, so any cached
-        # rendering would be stale.
-        for sid in ctx.related_session_ids:
-            graph_cache.invalidate_scenario(int(sid), int(ctx.year), scenario)
+        # Clearing assignments materially changes the social graph, so any
+        # cached rendering would be stale.
+        graph_cache.invalidate_scenario(int(ctx.year), scenario)
 
         return {
             "message": f"Cleared {total_deleted} assignments across {len(ctx.related_session_ids)} related sessions",
