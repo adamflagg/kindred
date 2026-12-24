@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
@@ -96,6 +97,8 @@ const NO_CANCELLED: ReadonlySet<number> = new Set()
  */
 type Editing = ReadonlySet<ApiAidRulesSection>
 const NONE: Editing = new Set()
+/** The chapter bar's height and the gap under it, as UNDER_BAR and Chapter's own scroll margin count it. */
+const BAR_PX = 56
 /** A jump lands a chapter or a card under the app header and the chapter bar (56px), not behind them. */
 const UNDER_BAR = '[&_[data-card]]:scroll-mt-[calc(var(--app-chrome-h,0px)+56px)]'
 
@@ -347,6 +350,9 @@ function ChaptersBody({
   const seasonFacts = useSeasonFacts(year)
   const [params, setSearchParams] = useSearchParams()
   const [inView, setInView] = useState<number | null>(null)
+  // The chapter a chip jumped to: it stays the current one until the reader scrolls, even when it is too near the end of
+  // the page to reach the top.
+  const jumpedTo = useRef<number | null>(null)
   // The discard question lives on the chapter bar (mock P.discardAsk): the bar steps Open All / Close All aside. It
   // holds the draft version it asks about, so a refetch that brings a newer draft can't inherit it (CodeRabbit #3116).
   const [askingFor, setAskingFor] = useState<number | null>(null)
@@ -410,17 +416,38 @@ function ChaptersBody({
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const n = Number((entry.target as HTMLElement).dataset['chapter'])
-        if (entry.isIntersecting && !Number.isNaN(n)) setInView(n)
-      }
-    })
+    // The current chapter is the top one still showing under the app header and the chapter bar.
+    const showing = new Set<number>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const n = Number((entry.target as HTMLElement).dataset['chapter'])
+          if (Number.isNaN(n)) continue
+          if (entry.isIntersecting) showing.add(n)
+          else showing.delete(n)
+        }
+        if (showing.size === 0) return
+        const jumped = jumpedTo.current
+        setInView(jumped !== null && showing.has(jumped) ? jumped : Math.min(...showing))
+      },
+      { rootMargin: `-${String(chromeHeight + BAR_PX)}px 0px 0px 0px` }
+    )
     for (const chapter of CHAPTERS) {
       const element = document.getElementById(`chap-${String(chapter.n)}`)
       if (element !== null) observer.observe(element)
     }
     return () => observer.disconnect()
+  }, [chromeHeight])
+
+  useEffect(() => {
+    const scrolling = () => {
+      jumpedTo.current = null
+    }
+    const events = ['wheel', 'keydown', 'pointerdown'] as const
+    for (const event of events) window.addEventListener(event, scrolling, { passive: true })
+    return () => {
+      for (const event of events) window.removeEventListener(event, scrolling)
+    }
   }, [])
 
   // The editor ends with the draft body (a 404 season, the switch to the version in effect), never carried to a later one;
@@ -433,6 +460,8 @@ function ChaptersBody({
 
   const jump = (n: number) => {
     if (!open.includes(n)) writeOpen([...open, n].sort((a, b) => a - b))
+    jumpedTo.current = n
+    setInView(n)
     document.getElementById(`chap-${String(n)}`)?.scrollIntoView({ block: 'start' })
   }
 

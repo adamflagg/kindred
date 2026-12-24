@@ -2,7 +2,7 @@
  * Season › Rules on screen (spec §6, §7.5; D39, D76), as chapters under a chapter bar. The reads are mocked with
  * rulesFixtures' invented 2027 rules; finance holds `rules`, the registrar doesn't.
  */
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -93,11 +93,16 @@ vi.mock('../../../../hooks/camperships/useLodgingCancelledSessions', () => ({
 }))
 
 const observed: Array<(entries: Array<{ isIntersecting: boolean; target: Element }>) => void> = []
+const observedMargins: Array<string | undefined> = []
 vi.stubGlobal(
   'IntersectionObserver',
   class {
-    constructor(cb: (entries: Array<{ isIntersecting: boolean; target: Element }>) => void) {
+    constructor(
+      cb: (entries: Array<{ isIntersecting: boolean; target: Element }>) => void,
+      options?: IntersectionObserverInit
+    ) {
       observed.push(cb)
+      observedMargins.push(options?.rootMargin)
     }
     observe() {}
     disconnect() {}
@@ -147,6 +152,7 @@ beforeEach(() => {
   draft = { data: rulesDraft(), isLoading: false, error: null }
   askedVersion.length = 0
   observed.length = 0
+  observedMargins.length = 0
   sessionNames = undefined
   catalog = CATALOG
   catalogError = null
@@ -623,6 +629,52 @@ describe('Rules as chapters (spec §6)', () => {
       observed.at(-1)?.([{ isIntersecting: true, target: document.getElementById('chap-5')! }])
     )
     expect(screen.getByRole('button', { name: /^Programs/ })).toHaveClass('bg-primary')
+  })
+
+  describe('the current chapter is the one at the top of the page, not the last one on it', () => {
+    const cross = (on: number[], off: number[] = []) =>
+      act(() =>
+        observed.at(-1)?.(
+          [...on, ...off].map((n) => ({
+            isIntersecting: on.includes(n),
+            target: document.getElementById(`chap-${String(n)}`)!,
+          }))
+        )
+      )
+    const current = () =>
+      within(screen.getByTestId('chapter-bar'))
+        .getAllByRole('button')
+        .filter((b) => b.classList.contains('font-bold'))
+        .map((b) => b.textContent)
+
+    beforeEach(() => {
+      granted = FINANCE
+      Element.prototype.scrollIntoView = vi.fn()
+      renderAt('/aid/season/rules')
+    })
+
+    it('with several chapters on the page, marks the top one, and the next as that one scrolls off', () => {
+      cross([1, 2, 3])
+      expect(current()).toEqual(['Tiers & equity'])
+      cross([], [1])
+      expect(current()).toEqual(['Awards'])
+      cross([1])
+      expect(current()).toEqual(['Tiers & equity'])
+    })
+
+    it('counts a chapter as gone once it is behind the app header and the bar', () => {
+      expect(observedMargins.at(-1)).toBe('-56px 0px 0px 0px')
+    })
+
+    it('marks the chapter you jump to, even one too near the end to reach the top, until you scroll', async () => {
+      cross([1])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      cross([5, 6, 7], [1])
+      expect(current()).toEqual(['Dates'])
+      fireEvent.wheel(window)
+      cross([4])
+      expect(current()).toEqual(['Checks'])
+    })
   })
 
   it('shows the six footnotes under the page', () => {
