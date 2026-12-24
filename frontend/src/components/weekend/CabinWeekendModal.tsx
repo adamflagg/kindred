@@ -12,10 +12,12 @@
  * does on the admin tab.
  */
 import { useMemo } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
+import { WEEKEND_SETUP_PATH } from '../../config/weekendSetup'
 import { useSessionAttributionQueue } from '../../hooks/useSessionAttributionQueue'
 import type { RosterPartyRow } from '../../types/lodging'
+import { keepSeason } from '../../utils/programUrls'
 import { LABEL } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
@@ -59,6 +61,7 @@ export function CabinWeekendModal({
   parties = [],
   onOpenFamily,
 }: CabinWeekendModalProps) {
+  const { search } = useLocation()
   // ON OPEN, NOT ON MOUNT. `CabinWeekendEntry` renders this modal
   // unconditionally and toggles `isOpen`, so this function — and every hook in
   // it — runs for the whole board session. The §12.8 evidence query is
@@ -165,7 +168,7 @@ export function CabinWeekendModal({
 
         <div className="border-border/50 flex flex-wrap items-center gap-2 border-t pt-4">
           <Link
-            to="/manage/lodging/attribution"
+            to={keepSeason(`${WEEKEND_SETUP_PATH}/attribution`, search)}
             onClick={onClose}
             className={BUTTON_LOOK.outlineMd}
           >

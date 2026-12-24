@@ -66,6 +66,7 @@ export function JotformPanel() {
   // The year's queue, for each weekend's needs-a-guest count only.
   const queue = useJotformQueue(currentYear, yearReady)
   const [searchParams] = useSearchParams()
+  const { search } = useLocation()
   const requested = Number(searchParams.get(SESSION_PARAM))
 
   return (
@@ -106,7 +107,12 @@ export function JotformPanel() {
                       <PageTab
                         key={entry.session_cm_id}
                         look="sub"
-                        to={{ search: `?${SESSION_PARAM}=${String(entry.session_cm_id)}` }}
+                        to={{
+                          search: keepSeason(
+                            `?${SESSION_PARAM}=${String(entry.session_cm_id)}`,
+                            search
+                          ),
+                        }}
                         active={isActive}
                         aria-current={isActive ? 'page' : undefined}
                       >

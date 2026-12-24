@@ -20,17 +20,16 @@ import { MANAGE_TABS } from './manageTabs'
 
 const appSource = readFileSync(resolve(__dirname, '../App.tsx'), 'utf-8')
 
-// App.tsx's route `path` (relative to /manage) for each tab. Lodging and
-// Config each have a bare index path too (`lodging`, `config`), but that's
-// just a <Navigate> to the parameterized sub-route below — the sub-route is
-// what actually renders content, so it's the one that must carry the guard.
+// App.tsx's route `path` (relative to /manage) for each tab. Config has a bare
+// index path too (`config`), but that's just a <Navigate> to the parameterized
+// sub-route below — the sub-route is what actually renders content, so it's
+// the one that must carry the guard.
 // The lineage route is written as its constant, `path={LINEAGE_ROUTE}`.
 const ROUTE_PATH: Record<string, string> = {
   geo: 'geo/*',
   registration: 'registration',
   lineage: '{LINEAGE_ROUTE}',
   sheets: 'sheets',
-  lodging: 'lodging/:section',
   sync: 'sync',
   config: 'config/:category',
   audit: 'audit',

@@ -2,7 +2,7 @@
  * The write surface for the staff-owned weekend cancellation flag
  * (kindred#2092).
  *
- * It lives HERE, at /manage/lodging, and not on the weekend lander: every
+ * It lives HERE, in Weekend › Setup, and not on the weekend lander: every
  * other season-grain fact — the registry, the aliases, the season
  * roll-forward — is edited on this screen, behind the same `bunking.manage`
  * gate. The lander badges the flag and never sets it.

@@ -833,7 +833,7 @@ export function LodgingBoard({
           <div className="flex flex-col gap-5 p-3">
             {board.areas.length === 0 ? (
               <StateLine tone="mutedSm">
-                No lodging units in the registry yet. Add them in Manage → Family Camp Lodging.
+                No lodging units in the registry yet. Add them in Weekend → Setup.
               </StateLine>
             ) : (
               board.areas.map((area) => {
