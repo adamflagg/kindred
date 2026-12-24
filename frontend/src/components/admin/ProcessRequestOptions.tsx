@@ -177,7 +177,7 @@ export default function ProcessRequestOptions({
           {/* Source Fields — fieldset/legend, not a <label>, because the
               caption applies to a whole group of checkboxes rather than one
               associable control. */}
-          <fieldset className="m-0 min-w-0 border-0 p-0">
+          <fieldset className="min-w-0 border-0 p-0">
             <legend className={`${KIT_FIELD_LABEL} mb-1.5`}>Source Fields</legend>
             <p className="text-muted-foreground mb-2 text-xs">
               Filter by field type (empty = all fields)

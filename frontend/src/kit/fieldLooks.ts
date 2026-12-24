@@ -27,8 +27,10 @@ export const KIT_FIELD_LOOKS: Readonly<Record<FieldLook, string>> = {
 export type FieldMark = 'blocked' | 'invalid' | 'changed' | 'readOnly'
 
 export const KIT_FIELD_MARKS: Readonly<Record<FieldMark, string>> = {
-  blocked: 'border-red-600 bg-red-50 dark:border-red-400 dark:bg-red-950/40',
-  invalid: 'border-red-600 dark:border-red-400',
+  blocked:
+    'border-red-600 bg-red-50 hover:border-red-600 focus-visible:border-red-600 dark:border-red-400 dark:bg-red-950/40 dark:hover:border-red-400 dark:focus-visible:border-red-400',
+  invalid:
+    'border-red-600 hover:border-red-600 focus-visible:border-red-600 dark:border-red-400 dark:hover:border-red-400 dark:focus-visible:border-red-400',
   changed:
     'border-amber-500 dark:border-amber-500 shadow-[0_0_0_2px_color-mix(in_oklab,var(--color-amber-400)_25%,transparent)]',
   readOnly:

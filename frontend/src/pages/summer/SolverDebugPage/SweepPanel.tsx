@@ -155,10 +155,10 @@ export function SweepPanel({
   }
 
   return (
-    <div className="shadow-lodge rounded-xl border border-gray-200 bg-white">
+    <div className="shadow-lodge dark:border-border dark:bg-card rounded-xl border border-gray-200 bg-white">
       {/* Header row — always visible */}
-      <div className="flex items-center justify-between border-b border-gray-200 px-4 py-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+      <div className="dark:border-border flex items-center justify-between border-b border-gray-200 px-4 py-2">
+        <h3 className="dark:text-foreground flex items-center gap-2 text-sm font-semibold text-gray-700">
           <Zap className="h-4 w-4 text-amber-500" />
           Run benchmark sweep
         </h3>
@@ -225,24 +225,24 @@ export function SweepPanel({
 
       {/* In-flight banner — always visible (status info, not config) */}
       {inFlightSweep ? (
-        <div className="bg-forest-50 border-forest-200 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
+        <div className="bg-forest-50 border-forest-200 dark:border-forest-800 dark:bg-forest-900/40 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
           <Chip
             as="div"
             shape="full-0x0-inherit+animate-pulse+h-2+w-2"
             tone="amber-500.noink.nodark"
           />
-          <span className="text-forest-700 font-medium">
+          <span className="text-forest-700 dark:text-forest-300 font-medium">
             Sweep {inFlightSweep.sweep_id} in progress
           </span>
           {inFlightSweep.total > 0 ? (
-            <span className="text-gray-600">
+            <span className="dark:text-muted-foreground text-gray-600">
               — {inFlightSweep.completed} of {inFlightSweep.total} complete
             </span>
           ) : (
-            <span className="text-gray-600">— spinning up…</span>
+            <span className="dark:text-muted-foreground text-gray-600">— spinning up…</span>
           )}
           {inFlightSweep.budgets && inFlightSweep.budgets.length > 0 ? (
-            <span className="text-xs text-gray-500">
+            <span className="dark:text-muted-foreground text-xs text-gray-500">
               ({inFlightSweep.budgets.map(formatBudget).join(', ')})
             </span>
           ) : null}
@@ -258,7 +258,7 @@ export function SweepPanel({
       {/* Collapsible body */}
       {expanded && (
         <div className="p-5">
-          <p className="mb-4 text-xs text-gray-500">
+          <p className="dark:text-muted-foreground mb-4 text-xs text-gray-500">
             Sequential runs at each time budget. Inputs frozen at kickoff.
           </p>
 

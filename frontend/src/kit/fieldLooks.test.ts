@@ -20,8 +20,10 @@ const LOOKS: Record<FieldLook, string> = {
 }
 
 const MARKS: Record<FieldMark, string> = {
-  blocked: 'border-red-600 bg-red-50 dark:border-red-400 dark:bg-red-950/40',
-  invalid: 'border-red-600 dark:border-red-400',
+  blocked:
+    'border-red-600 bg-red-50 hover:border-red-600 focus-visible:border-red-600 dark:border-red-400 dark:bg-red-950/40 dark:hover:border-red-400 dark:focus-visible:border-red-400',
+  invalid:
+    'border-red-600 hover:border-red-600 focus-visible:border-red-600 dark:border-red-400 dark:hover:border-red-400 dark:focus-visible:border-red-400',
   changed:
     'border-amber-500 dark:border-amber-500 shadow-[0_0_0_2px_color-mix(in_oklab,var(--color-amber-400)_25%,transparent)]',
   readOnly:
@@ -47,7 +49,9 @@ describe('KIT_FIELD_LOOKS', () => {
 })
 
 describe('KIT_FIELD_MARKS', () => {
-  it.each(Object.entries(MARKS))("each mark is today's state add-on, verbatim: %s", (key, mark) => {
+  // The two red marks also hold their border under KIT_FIELD's green hover and focus border (#3799): staff see the red
+  // while they type, as they did before.
+  it.each(Object.entries(MARKS))('each mark is its state add-on, verbatim: %s', (key, mark) => {
     expect(KIT_FIELD_MARKS[key as FieldMark]).toBe(mark)
   })
 

@@ -192,7 +192,7 @@
     "pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx": 12,
     "pages/summer/SolverDebugPage/SolverFiltersBar.tsx": 2,
     "pages/summer/SolverDebugPage/SolverRunsTable.tsx": 10,
-    "pages/summer/SolverDebugPage/SweepPanel.tsx": 9,
+    "pages/summer/SolverDebugPage/SweepPanel.tsx": 8,
     "utils/avatarUtils.ts": 3,
     "utils/retentionColors.ts": 3
   },

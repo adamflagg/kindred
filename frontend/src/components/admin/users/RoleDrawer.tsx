@@ -408,7 +408,7 @@ function DrawerBody({
           <label className={KIT_FIELD_LABEL}>
             Name
             <input
-              className={`${KIT_FIELD} w-full`}
+              className={`${KIT_FIELD} mt-1 w-full`}
               value={name}
               placeholder="e.g. Office Staff"
               onChange={(e) => {
@@ -421,7 +421,7 @@ function DrawerBody({
             <label>
               Slug
               <input
-                className={`${KIT_FIELD} w-full`}
+                className={`${KIT_FIELD} mt-1 w-full`}
                 value={slug}
                 placeholder="health-center"
                 disabled={Boolean(role?.is_system)}
@@ -440,7 +440,7 @@ function DrawerBody({
           <label className={`${KIT_FIELD_LABEL} col-span-2`}>
             Description
             <textarea
-              className={`${KIT_FIELD_AREA} w-full`}
+              className={`${KIT_FIELD_AREA} mt-1 w-full`}
               rows={2}
               value={description}
               placeholder="Who this role is for"
