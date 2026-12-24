@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from api.schemas.financial_aid_intake import FormSource, RequestOrigin
+from api.schemas.financial_aid_intake import FormSource, RequestOrigin, RequestOriginOut
 
 # Why a row has no request, or a session no request holds. Computed at read time from intake's own inputs (no table).
 WhyNot = Literal[
@@ -101,20 +101,13 @@ class AskChangedOut(BaseModel):
     request_ask: float | None = None
 
 
-class RequestAdditionOut(BaseModel):
+class RequestAdditionOut(RequestOriginOut):
     """The addition behind an added or rule-made request (Form intake's Became and the household request card share
     it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
     can say "Round N is posted: undo Posted first" before it is refused, and whether it is cancelled in Kindred (Remove…
     is refused then too: Reopen… it first)."""
 
     addition_id: str
-    origin: RequestOrigin
-    added_by: str
-    added_at: str
-    added_reason: str
-    reviewed: bool | None  # rule-made (registration_ask) only; None for a staff addition
-    reviewed_by: str = ""
-    reviewed_at: str = ""
     posted_rounds: list[int] = Field(default_factory=list)
     # Cancelled in Kindred (Cancel Request…): Remove… is refused until Reopen…, or the cancellation would stay on it.
     cancelled: bool = False

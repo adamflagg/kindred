@@ -1,12 +1,15 @@
 """What a request's addition says about it (PR 3): who added it, why, whether a rule-made one is reviewed, and which
-of its rounds are posted. One builder for Form intake's Became and the household page's request card, so the two agree.
+of its rounds are posted. One builder for Form intake's Became, the household page's request card and the Requests grid's mark (origin_view), so they agree.
 Pure: callers pass the season's additions and folded rounds."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
+from datetime import date
 
 from api.schemas.financial_aid_form_intake import AskChangedOut, RequestAdditionOut
+from api.schemas.financial_aid_intake import RequestOriginOut
 from api.services.financial_aid_intake_types import (
     ADDITION_SOURCE_REGISTRATION_ASK,
     ORIGIN_FORM,
@@ -19,6 +22,7 @@ from api.services.financial_aid_intake_types import (
     request_origin,
 )
 from api.services.financial_aid_registration_ask import AskChange
+from bunking.camp_time import pacific_day
 from bunking.financial_aid.decisions.rounds import RoundState
 
 _IN_PLAY = frozenset({STATUS_ACTIVE, STATUS_UNMATCHED, STATUS_DUPLICATE_PENDING})
@@ -31,8 +35,41 @@ def additions_by_request_key(additions: Iterable[AdditionRecord]) -> dict[Reques
     return {a.request_key: a for a in ordered}
 
 
+def additions_on(additions: Iterable[AdditionRecord], day: date) -> list[AdditionRecord]:
+    """The additions as a past read shows them: one reviewed after `day` (at camp) was not yet reviewed on it."""
+    return [
+        replace(a, reviewed_at="", reviewed_by="")
+        if (reviewed := pacific_day(a.reviewed_at)) is not None and reviewed > day
+        else a
+        for a in additions
+    ]
+
+
 def posted_rounds(rounds: Mapping[int, RoundState]) -> list[int]:
     return sorted(n for n, state in rounds.items() if state.posted)
+
+
+def _addition_of(request: RequestRecord, by_key: Mapping[RequestKey, AdditionRecord]) -> AdditionRecord | None:
+    """The addition that made the request; None for a request the aid form made (or one whose addition is not read)."""
+    return by_key.get(request.key) if request_origin(request.program_option_key) != ORIGIN_FORM else None
+
+
+def _origin(request: RequestRecord, addition: AdditionRecord) -> RequestOriginOut:
+    return RequestOriginOut(
+        origin=request_origin(request.program_option_key),
+        added_by=addition.actor,
+        added_at=addition.created,
+        added_reason=addition.reason,
+        reviewed=addition.reviewed if addition.source == ADDITION_SOURCE_REGISTRATION_ASK else None,
+        reviewed_by=addition.reviewed_by,
+        reviewed_at=addition.reviewed_at,
+    )
+
+
+def origin_view(request: RequestRecord, by_key: Mapping[RequestKey, AdditionRecord]) -> RequestOriginOut | None:
+    """What the request's origin mark says on the Requests grid: the household card's own words of it (addition_view)."""
+    addition = _addition_of(request, by_key)
+    return None if addition is None else _origin(request, addition)
 
 
 def addition_view(
@@ -51,20 +88,12 @@ def addition_view(
     `ask_changes`: the season's (financial_aid_registration_ask.ask_changes), by addition id (OD-19 ruling 3).
     `current_ask`: the request's ask now, a correction included (ruling 7), shown beside the change; a request that
     already holds the changed amount has nothing left to decide, so it carries no changed ask."""
-    origin = request_origin(request.program_option_key)
-    addition = by_key.get(request.key) if origin != ORIGIN_FORM else None
+    addition = _addition_of(request, by_key)
     if addition is None:
         return None
-    rule_made = addition.source == ADDITION_SOURCE_REGISTRATION_ASK
     return RequestAdditionOut(
+        **_origin(request, addition).model_dump(),
         addition_id=addition.id,
-        origin=origin,
-        added_by=addition.actor,
-        added_at=addition.created,
-        added_reason=addition.reason,
-        reviewed=addition.reviewed if rule_made else None,
-        reviewed_by=addition.reviewed_by,
-        reviewed_at=addition.reviewed_at,
         posted_rounds=posted_rounds(rounds),
         cancelled=cancelled,
         live=addition.live,

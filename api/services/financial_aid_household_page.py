@@ -916,7 +916,10 @@ class HouseholdPageService:
             changes = ask_changes(season_additions, history, dated)
         requesters = requester_names(contacts, season.requests.values())
         # A done season's Undo Posted is refused (_OPEN_YEAR), so its cards name no undo_to and price nothing again.
-        rows = [decisions.row_of(season, names, rid, requesters, with_undo_to=not done) for rid in scope.request_ids]
+        rows = [
+            decisions.row_of(season, names, rid, requesters, additions, with_undo_to=not done)
+            for rid in scope.request_ids
+        ]
         if done:  # CLOSED-SEASONS-DONE: history; no figure moves
             rows = [close_row(row) for row in rows]
         grant_rows = [

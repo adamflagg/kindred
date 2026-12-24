@@ -8113,6 +8113,7 @@ export type GridRowOut = {
    */
   ohc_grant_in_lock?: boolean
   award_type?: AwardTypeOut | null
+  came_from?: RequestOriginOut | null
 }
 
 /**
@@ -17056,10 +17057,6 @@ export type ReportedRecipientsResponse = {
  */
 export type RequestAdditionOut = {
   /**
-   * Addition Id
-   */
-  addition_id: string
-  /**
    * Origin
    */
   origin: 'form' | 'added' | 'registration_ask' | 'match'
@@ -17087,6 +17084,10 @@ export type RequestAdditionOut = {
    * Reviewed At
    */
   reviewed_at?: string
+  /**
+   * Addition Id
+   */
+  addition_id: string
   /**
    * Posted Rounds
    */
@@ -17120,6 +17121,44 @@ export type RequestAdditionOut = {
  * Reporting bucket — the scorecard grouping a request rolls into.
  */
 export type RequestBucket = 'material_parent' | 'immaterial_parent' | 'staff'
+
+/**
+ * RequestOriginOut
+ *
+ * What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why, and
+ * whether a rule-made one is reviewed. The Requests grid's `came_from`, and the facts the household card's and Form
+ * intake's `addition` start from, so the mark reads the same on every page.
+ */
+export type RequestOriginOut = {
+  /**
+   * Origin
+   */
+  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  /**
+   * Added By
+   */
+  added_by: string
+  /**
+   * Added At
+   */
+  added_at: string
+  /**
+   * Added Reason
+   */
+  added_reason: string
+  /**
+   * Reviewed
+   */
+  reviewed: boolean | null
+  /**
+   * Reviewed By
+   */
+  reviewed_by?: string
+  /**
+   * Reviewed At
+   */
+  reviewed_at?: string
+}
 
 /**
  * RequestOut

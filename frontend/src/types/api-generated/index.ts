@@ -1429,6 +1429,7 @@ export type {
   ReportRequestIdsOut,
   RequestAdditionOut,
   RequestBucket,
+  RequestOriginOut,
   RequestOut,
   RequestQueueResponse,
   RequestSetNote,

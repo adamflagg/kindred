@@ -17,6 +17,22 @@ RequestFlagFilter = Literal["awaiting_approved_rules", "no_program_for_session"]
 # Where a request came from: the aid form, a staff addition, (2027 on) a dated registration ask, or the camp's match
 # CampMinder posted for a camper with no request (a match-only request, spec A v2).
 RequestOrigin = Literal["form", "added", "registration_ask", "match"]
+
+
+class RequestOriginOut(BaseModel):
+    """What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why, and
+    whether a rule-made one is reviewed. The Requests grid's `came_from`, and the facts the household card's and Form
+    intake's `addition` start from, so the mark reads the same on every page."""
+
+    origin: RequestOrigin
+    added_by: str
+    added_at: str
+    added_reason: str
+    reviewed: bool | None  # rule-made (registration_ask) only; None for a staff addition
+    reviewed_by: str = ""
+    reviewed_at: str = ""
+
+
 # Which aid form made a form-origin request (adult-aid form design PR 2): CampMinder's, or the adult aid Google Form.
 FormSource = Literal["campminder", "google_form"]
 
