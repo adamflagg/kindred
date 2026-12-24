@@ -196,7 +196,7 @@ async def test_a_cut_on_or_after_the_reads_own_day_needs_no_past_read(monkeypatc
     )  # Rule M (owner 10-09): Asked counts at the session cost; live_asked too (owner A5, 2026-10-09)
 
 
-def test_freezing_asks_replaces_round_1_only_and_leaves_appeal_asks_out_of_the_snapshot() -> None:
+async def test_freezing_asks_replaces_round_1_only_and_leaves_appeal_asks_out_of_the_snapshot() -> None:
     """Owner 49 (RULED 2026-10-02): the snapshot is Round 1 asks as they stood. with_frozen_asks never writes a Round
     2 or 3 ask, and the snapshot row (`_counted`) sums Round 1 asks alone, so an appeal never reaches it."""
     request = req(EMMA, rnd(1, ask="5000"), rnd(2, ask="900"))

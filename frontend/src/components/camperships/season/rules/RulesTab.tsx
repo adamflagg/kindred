@@ -74,12 +74,11 @@ import {
   type RulesVocabulary,
   type StatusWords,
 } from './rulesModel'
-import type { CellControl } from './CardTables'
 import { bandsIn, gridClasses, notedCells, warnedCells } from './tierGrid'
 import type { EditContext } from './sectionEdit'
 import { ProgramsCostsCard, combinedStatus } from './ProgramsCostsCard'
 import { ProgramsCostsEditor } from './ProgramsCostsEditor'
-import { RulesSectionEditor } from './RulesSectionEditor'
+import { RulesSectionEditor, type EditorBody } from './RulesSectionEditor'
 import { SaveTurnProvider } from './SaveTurnProvider'
 import { CardBody, SectionCard } from './SectionCard'
 import { TierGridCard, TierGridTable, type GridPart } from './TierGridCard'
@@ -466,7 +465,7 @@ function ChaptersBody({
    * The tier grid card's editors (spec §6.2 E.2): the tiers editor with the grid following what it would save, or a
    * table's grid with a box in each cell that holds its own figure.
    */
-  const gridBody = (part: GridPart, content: Record<string, unknown>, cell: CellControl) => {
+  const gridBody = (part: GridPart, { content, seed, rebases, cell }: EditorBody) => {
     const tables = (value: unknown) => (value ?? {}) as TablesProp
     const programs = document_.programs as ProgramsProp
     // The saved draft's Round 1 marks stay while editing; they follow a save, not the typing (coordinator B1).
@@ -489,7 +488,10 @@ function ChaptersBody({
       return (
         <div className="space-y-2">
           <TiersEditor
+            // Its boxes hold their own text, so putting the edit on a newer draft starts them again, from both edits.
+            key={rebases}
             tiers={bandsAndCeiling(content)}
+            seed={bandsAndCeiling(seed)}
             onContent={setTiersContent}
             problem={null}
           />
@@ -534,13 +536,13 @@ function ChaptersBody({
         draft={draft}
         names={{ ...names, section }}
         context={editContext(draft.document, sessions, names, retiredSessions)}
-        renderBody={({ content, control, cell }) =>
+        renderBody={(body) =>
           isGridPart(section) ? (
-            gridBody(section, content, cell)
+            gridBody(section, body)
           ) : (
             <CardBody
               section={section}
-              content={content}
+              content={body.content}
               approved={approvedContent(section)}
               names={{ ...names, section }}
               changes={[]}
@@ -548,8 +550,8 @@ function ChaptersBody({
               dependentsMode={dependentsMode()}
               grantsHref={grantsHref}
               groups={groups}
-              rowControl={control}
-              cellControl={cell}
+              rowControl={body.control}
+              cellControl={body.cell}
             />
           )
         }

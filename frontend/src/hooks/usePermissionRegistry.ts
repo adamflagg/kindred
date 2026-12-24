@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ApiPermissionRegistry } from '../types/api-types'
+import { ApiError } from '../services/apiError'
 import { queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 
@@ -14,7 +15,7 @@ export function usePermissionRegistry() {
     queryKey: queryKeys.permissionRegistry(),
     queryFn: async (): Promise<ApiPermissionRegistry> => {
       const res = await fetchWithAuth('/api/permissions')
-      if (!res.ok) throw new Error(`Permission registry failed (${res.status})`)
+      if (!res.ok) throw new ApiError(`Permission registry failed (${res.status})`, res.status)
       return (await res.json()) as ApiPermissionRegistry
     },
     staleTime: Infinity,

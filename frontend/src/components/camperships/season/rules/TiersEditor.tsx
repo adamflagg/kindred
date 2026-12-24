@@ -12,6 +12,12 @@ import { bandsOf, countNote, evenOf, type Band } from './tierGrid'
 
 const WHOLE = /^\d+$/
 
+interface Tiers {
+  bands: Band[]
+  income_ceiling: string | null
+  floor_tier?: number
+}
+
 /**
  * The tiers editor (spec §6.2 E.2; owner Q6): start, band width, number of tiers and the income ceiling; the bands
  * rebuild live with the +$1 edge. By hand, each tier's top is a box and the width box steps aside. The lowest final
@@ -19,20 +25,24 @@ const WHOLE = /^\d+$/
  */
 export function TiersEditor({
   tiers,
+  seed = tiers,
   onContent,
   problem,
 }: {
-  tiers: { bands: Band[]; income_ceiling: string | null; floor_tier?: number }
+  /** The section as opened: what "was" and the saved section's other settings read. */
+  tiers: Tiers
+  /** What the boxes start from, when that is not the section as opened: my edit put on someone else's draft. */
+  seed?: Tiers | undefined
   onContent: (content: Record<string, unknown> | null) => void
   problem: string | null
 }) {
-  const even = evenOf(tiers.bands)
-  const [start, setStart] = useState(String(even?.start ?? Number(tiers.bands[0]?.lower ?? 0)))
+  const even = evenOf(seed.bands)
+  const [start, setStart] = useState(String(even?.start ?? Number(seed.bands[0]?.lower ?? 0)))
   const [width, setWidth] = useState(even === null ? '' : String(even.width))
-  const [count, setCount] = useState(String(tiers.bands.length))
-  const [ceiling, setCeiling] = useState(tiers.income_ceiling ?? '')
+  const [count, setCount] = useState(String(seed.bands.length))
+  const [ceiling, setCeiling] = useState(seed.income_ceiling ?? '')
   const [byHand, setByHand] = useState(even === null)
-  const [tops, setTops] = useState<string[]>(tiers.bands.map((b) => b.upper ?? ''))
+  const [tops, setTops] = useState<string[]>(seed.bands.map((b) => b.upper ?? ''))
   const was = tiers.bands.length
 
   const bands = useMemo((): Band[] | null => {

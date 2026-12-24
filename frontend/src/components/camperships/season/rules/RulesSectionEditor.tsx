@@ -40,16 +40,41 @@ interface Opened {
   /** The draft as read when the editor opened (or when the person put their edit on a newer one). */
   readonly draft: ApiAidRulesDraft
   readonly content: Record<string, unknown>
+  /** What a body that builds the section itself starts its boxes from: `content`, or the person's edit put on it. */
+  readonly seed: Record<string, unknown>
+  /** How many times the person has put their edit on a newer draft. */
+  readonly rebases: number
 }
 
 /** What a card's body draws while it is edited: the section as typed so far, and the box for a row or a table cell. */
 export interface EditorBody {
   readonly content: Record<string, unknown>
+  /** For a body that builds the section itself: its boxes' start, and a key that remounts them after each rebase. */
+  readonly seed: Record<string, unknown>
+  readonly rebases: number
   readonly control: (row: CardRow) => ReactNode
   readonly cell: CellControl
 }
 
 const NO_CONTENT: Record<string, unknown> = {}
+const UNREADABLE = "Fix first: a box isn't a figure"
+
+/**
+ * A built section put on someone else's draft, setting by setting: the settings this person changed, and theirs for the
+ * rest. `sectionChanges` decides what changed, never the text: the tiers editor writes every band again, and an
+ * untouched one can read differently from the stored one ("40000" for "40000.00").
+ */
+function putOn(
+  opened: Record<string, unknown>,
+  mine: Record<string, unknown>,
+  theirs: Record<string, unknown>
+): Record<string, unknown> {
+  const changed = new Set(sectionChanges(opened, mine).map((change) => change.path[0]))
+  return {
+    ...theirs,
+    ...Object.fromEntries(Object.entries(mine).filter(([key]) => changed.has(key))),
+  }
+}
 
 /** Why nothing was saved: someone else's change, found by the check before sending or by a 409. */
 type Refusal =
@@ -146,7 +171,10 @@ export function RulesSectionEditor({
 
   const open = useCallback(() => {
     void fetchFresh().then(
-      (fresh) => setOpened({ draft: fresh, content: sectionContent(fresh.document, section) }),
+      (fresh) => {
+        const content = sectionContent(fresh.document, section)
+        setOpened({ draft: fresh, content, seed: content, rebases: 0 })
+      },
       (caught: unknown) => setOpenError(reasonOf(caught))
     )
   }, [fetchFresh, section])
@@ -248,6 +276,8 @@ export function RulesSectionEditor({
     )
   }
 
+  // A built section with a box that can't be read: there is nothing to save, or to put on a newer draft, yet.
+  const unreadable = saveAs?.content === null
   const banner = (mine: readonly string[][]) => {
     const notes: ReactNode[] = []
     if (refusal !== null) {
@@ -276,10 +306,17 @@ export function RulesSectionEditor({
               section={section}
               opened={opened.content}
               mine={mine}
+              unreadable={unreadable}
               onRebase={() => {
+                const content = sectionContent(refusal.fresh.document, section)
                 setOpened({
                   draft: refusal.fresh,
-                  content: sectionContent(refusal.fresh.document, section),
+                  content,
+                  seed:
+                    saveAs?.content == null
+                      ? content
+                      : putOn(opened.content, saveAs.content, content),
+                  rebases: opened.rebases + 1,
                 })
                 setRefusal(null)
               }}
@@ -337,6 +374,8 @@ export function RulesSectionEditor({
   }
   const body: EditorBody = {
     content: draftState.applied.content,
+    seed: opened.seed,
+    rebases: opened.rebases,
     control: (row) => controlAt(row.path, false, row),
     cell: (path) => controlAt(path, true),
   }
@@ -345,7 +384,6 @@ export function RulesSectionEditor({
     saveAs?.content != null
       ? sectionChanges(opened.content, saveAs.content).map((change) => [...change.path])
       : draftState.applied.changed
-  const unreadable = saveAs?.content === null
   const blocked = draftState.applied.problems.size > 0 || unreadable
   const nothing =
     saveAs === undefined
@@ -394,9 +432,7 @@ export function RulesSectionEditor({
         )}
         {blocked && (
           <span className={KIT_AMBER_NOTE}>
-            {unreadable
-              ? "Fix first: a box isn't a figure"
-              : `Fix first: ${fixFirstWords(draftState.applied)}`}
+            {unreadable ? UNREADABLE : `Fix first: ${fixFirstWords(draftState.applied)}`}
           </span>
         )}
         {draftState.applied.gone.size > 0 && (
@@ -415,12 +451,15 @@ function Moved({
   section,
   opened,
   mine,
+  unreadable,
   onRebase,
 }: {
   fresh: ApiAidRulesDraft
   section: ApiAidRulesSection
   opened: Record<string, unknown>
   mine: readonly string[][]
+  /** A box can't be read: putting the edit on their draft now would throw the typing away. */
+  unreadable: boolean
   onRebase: () => void
 }) {
   const theirs = sectionChanges(opened, sectionContent(fresh.document, section))
@@ -447,7 +486,13 @@ function Moved({
           yours in place of theirs.
         </p>
       )}
-      <button type="button" className={KIT_BTN2} onClick={onRebase}>
+      <button
+        type="button"
+        className={KIT_BTN2}
+        disabled={unreadable}
+        title={unreadable ? UNREADABLE : undefined}
+        onClick={onRebase}
+      >
         {`Put My Edit on v${String(fresh.version)}`}
       </button>
     </>

@@ -110,15 +110,16 @@ function BunkCard({
           ? 'text-yellow-600 dark:text-yellow-400'
           : 'text-green-600 dark:text-green-400'
 
+  // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the order, the range, the gap
+  // warning and the CSV all read it, so none of them can disagree with the ages printed. Never the
+  // stored snapshot, which drifts with each row's sync date.
+  const displayAgeOf = (c: Camper) =>
+    getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date)
+
   // Calculate grade distribution, age range, and capacity warnings
   // React Compiler will automatically optimize these calculations
   const calculateBunkStats = () => {
-    // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the
-    // order, the range and the gap warning all read it, so none of them can
-    // disagree with the ages printed. Never the stored snapshot, which drifts
-    // with each row's sync date.
-    const ageOf = (c: Camper) =>
-      getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date) ?? 0
+    const ageOf = (c: Camper) => displayAgeOf(c) ?? 0
     const byAge = (a: Camper, b: Camper) => ageOf(a) - ageOf(b)
 
     // Quick path when dragging - just sort campers
@@ -345,7 +346,7 @@ function BunkCard({
                   .filter((c) => c.expand?.session)
                   .map((c) => c.expand!.session!)
                   .filter((s, idx, arr) => arr.findIndex((x) => x.cm_id === s.cm_id) === idx)
-                const rows = buildCamperRows(bunk.campers, sessions)
+                const rows = buildCamperRows(bunk.campers, sessions, { ageOf: displayAgeOf })
                 const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                 const sessionName = sessions[0]?.name ?? ''
                 const sessionPart = sessionName ? `-${slugify(sessionName)}` : ''

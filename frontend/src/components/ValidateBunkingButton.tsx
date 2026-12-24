@@ -79,7 +79,6 @@ export default function ValidateBunkingButton({
     enabled: showResults,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: false,
   })
 
   // The validation results displayed in the modal: prefer live query data
@@ -99,7 +98,6 @@ export default function ValidateBunkingButton({
     enabled: showResults,
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: false,
   })
 
   const handleValidate = async () => {

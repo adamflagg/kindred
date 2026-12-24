@@ -97,6 +97,21 @@ describe('queryKeys.postCheck', () => {
   })
 })
 
+describe('queryKeys.lastUploadSummary', () => {
+  it('holds one entry per season', () => {
+    expect(queryKeys.lastUploadSummary(2027)).not.toEqual(queryKeys.lastUploadSummary(2026))
+  })
+})
+
+describe('queryKeys.uploadedRequests', () => {
+  it('is refreshed with every other bunk-request read, so a staff decision reaches the count', () => {
+    const prefix = queryKeys.bunkRequestsPrefix()
+    const key = queryKeys.uploadedRequests('r1', [1000099, 1000001], [3, 1])
+    expect(key.slice(0, prefix.length)).toEqual([...prefix])
+    expect(key).toEqual(queryKeys.uploadedRequests('r1', [1000001, 1000099], [1, 3]))
+  })
+})
+
 describe('queryKeys.sessionUploadChanges', () => {
   // Mirrors cohortBunkAssignments / campersForSession: array key segments are
   // sorted so cache identity is stable regardless of caller-supplied order

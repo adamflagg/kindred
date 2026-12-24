@@ -9,7 +9,7 @@
  * Fictional campers and dates throughout.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { BunkWithCampers, Camper } from '../types/app-types'
 import type { CampSessionsResponse } from '../types/pocketbase-types'
 
@@ -49,6 +49,14 @@ vi.mock('./CamperCard', () => ({
 // A past-year board: the board year is 2025, today is in 2026.
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2025 }))
 
+const saved = vi.hoisted(() => ({ csv: '' }))
+vi.mock('../utils/csvExport', async (original) => ({
+  ...(await original<object>()),
+  downloadCsv: (csv: string) => {
+    saved.csv = csv
+  },
+}))
+
 import BunkCard from './BunkCard'
 
 const SESSION = { start_date: '2025-07-06 07:00:00.000Z' } as CampSessionsResponse
@@ -57,6 +65,7 @@ const camper = (name: string, age: number, birthdate: string) =>
   ({
     id: `${name}:1`,
     name,
+    first_name: name.split(' ')[0],
     age,
     birthdate,
     grade: 6,
@@ -117,6 +126,20 @@ describe('BunkCard ages on a past-year board', () => {
       'Riley Sam',
       'Olivia Chen',
       'Emma Johnson',
+    ])
+  })
+
+  it('exports the display age, not the snapshot', () => {
+    render(<BunkCard bunk={bunk} defaultCapacity={12} />)
+    fireEvent.click(screen.getByTitle('Export bunk to CSV'))
+    const ages = saved.csv
+      .split('\n')
+      .slice(1)
+      .map((line) => [line.split(',')[1], line.split(',')[5]])
+    expect(ages).toEqual([
+      ['Emma', '13.05'],
+      ['Olivia', '12.01'],
+      ['Riley', '11.04'],
     ])
   })
 })
