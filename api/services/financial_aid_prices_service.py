@@ -139,7 +139,7 @@ class FinancialAidPricesService:
         season = await self._source.season(year)
         prices = dict(season.prices)
         if any(stay.session_cm_id not in prices for stay in season.stays):
-            prices = {**await self._billed(year, season), **prices}
+            prices = {**await self._billed(year), **prices}
         to_date = _still_running(year, season, today)
         return SeasonFigures(
             year=year,
@@ -157,11 +157,14 @@ class FinancialAidPricesService:
             round1_posted=not to_date or await self._source.round_one_posted(year),
         )
 
-    async def _billed(self, year: int, season: SummerSeason) -> dict[int, Decimal]:
-        """Kept beside Development's past seasons: a whole season's bills are read for a dozen prices."""
+    async def _billed(self, year: int) -> dict[int, Decimal]:
+        """Kept beside Development's past seasons: a whole season's bills are read for a dozen prices. A build reads its
+        own season: the caller's was read before a sync's clear this build could straddle, and what is kept must hold
+        nothing older (AidSeasonCache)."""
 
         async def build() -> dict[int, Decimal]:
-            return billed_prices(await self._source.fee_lines(year), season.stays, season.sessions)
+            season, lines = await asyncio.gather(self._source.season(year), self._source.fee_lines(year))
+            return billed_prices(lines, season.stays, season.sessions)
 
         if self._past_cache is None:
             return await build()

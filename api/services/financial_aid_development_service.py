@@ -258,7 +258,7 @@ class PastSeason:
     funders: Mapping[FunderLine, Decimal] | None
     ages: Mapping[str, int] | None
     # Internal, for Year over year's shares (kindred#3668): NEVER copied into a response (D66).
-    campers: frozenset[int] | None = None  # the campers `ages` counts
+    campers: frozenset[int] | None = None  # the campers `ages` counts, and every camper a summer grant names
     families: frozenset[int] = frozenset()  # the households with a summer grant that names no camper
 
 
@@ -1037,6 +1037,10 @@ class FinancialAidDevelopmentService:
             funders[(_funder_key(line.source_key, payers.meaning(line.source_key, year), listed), line.group)] += (
                 line.amount
             )
+        if campers is not None:
+            # A grant's camper got aid even where the family's sheet row is for a sibling: her money is in the total.
+            # The age lines stay the sheet's own (CS-AGES25).
+            campers |= _campers_named(column, found)
         return PastSeason(outside, dict(funders), ages, campers, _families_named(column, found))
 
     async def _groups_from(self, year: int) -> Borrowed | None:
@@ -1353,6 +1357,12 @@ def _priced(season: Season) -> bool:
     )
 
 
+def _campers_named(column: DevelopmentColumn, found: Grouping) -> frozenset[int]:
+    """The campers with summer money in their own name."""
+    summer = {g.key for g in found.groups if g.kind == "summer"}
+    return frozenset(c for g in column.groups if g.group in summer for c in g.money_by_recipient)
+
+
 def _families_named(column: DevelopmentColumn, found: Grouping) -> frozenset[int]:
     """The households with a summer grant that names no camper."""
     summer = {g.key for g in found.groups if g.kind == "summer"}
@@ -1366,7 +1376,7 @@ def _native_summer(native: _Native) -> SummerAid | None:
         return None
     return SummerAid(
         sum((g.total_awards for g in figures), ZERO),
-        frozenset(c for g in figures for c in g.money_by_recipient),
+        _campers_named(native.column, native.grouping),
         _families_named(native.column, native.grouping),
     )
 

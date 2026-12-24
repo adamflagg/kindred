@@ -31,6 +31,7 @@ from tests.unit.api.services.test_financial_aid_development_past_seasons import 
 from tests.unit.api.services.test_financial_aid_development_service import (
     EMMA,
     LIAM,
+    OLIVIA,
     _asks_within_cost,
     _development,
     _on_sheet,
@@ -131,6 +132,20 @@ async def test_a_past_seasons_recipients_are_the_ones_its_age_lines_count() -> N
     found = await _aid_2025(_on_sheet(EMMA, HOME), _on_sheet(LIAM, LIAM_HOME, source="outside"))
     assert found is not None
     assert found.campers == frozenset({EMMA, LIAM})
+
+
+async def test_a_past_grant_names_its_camper_though_the_sheet_lists_only_a_sibling() -> None:
+    """Olivia's grant is in the total, so she is one of the campers who got some, as in a season priced here. The age
+    lines still count the sheet's own (CS-AGES25)."""
+    development = _past_store(_on_sheet(EMMA, HOME))
+    development.registrations.append(went(OLIVIA, HOME, year=2025, start=date(2025, 6, 20)))
+    lines = (_line("300", person=OLIVIA),)
+    service = _service(development, _history(2025), past_register=lines)
+    found = (await service.summer_aid(YEAR, [2025]))[2025]
+    assert found == SummerAid(Decimal(6300), frozenset({EMMA, OLIVIA}), NOBODY)
+    report = await service.development(YEAR)
+    ages = [_row(report, key, "camp_pool").values[0] for key in ("teens", "youth", "adults", "age_unknown")]
+    assert sum(age or 0 for age in ages) == 1
 
 
 async def test_a_past_grant_that_names_no_camper_names_its_family() -> None:

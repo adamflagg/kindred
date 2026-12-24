@@ -199,6 +199,30 @@ async def test_a_past_seasons_billed_prices_are_read_once() -> None:
     assert source.fee_reads == [2025]
 
 
+@pytest.mark.asyncio
+async def test_kept_billed_prices_are_built_from_nothing_read_before_the_build() -> None:
+    """A sync lands between a request's read of the season and its build of the prices: what is kept must hold the
+    camper it added, or every later request finds her session with no price."""
+    late = replace(SEASON, prices={})
+    early = replace(late, stays=late.stays[:1])
+
+    @dataclass
+    class _Syncing(FakeSource):
+        reads: int = 0
+
+        async def season(self, year: int) -> SummerSeason:
+            self.reads += year == 2025
+            self.seasons = {2025: early if self.reads == 1 else late}
+            return await super().season(year)
+
+    source = _Syncing(fees=[_fee(EMMA, WEEK, 1300), _fee(LIAM, FORTNIGHT, 3900)])
+    cache = AidSeasonCache(ttl_seconds=300, max_size=8)
+    await _service(source, cache=cache).prices(2027)
+    row = _row(await _service(source, cache=cache).prices(2027), 2025)
+    assert (row.fees, row.unpriced) == (5200.0, [])
+    assert source.fee_reads == [2025]
+
+
 def test_a_sessions_billed_price_is_the_one_most_campers_were_billed() -> None:
     stays = [Stay(p, HOME, WEEK) for p in (EMMA, LIAM, OLIVIA)]
     lines = [_fee(EMMA, WEEK, 1300), _fee(LIAM, WEEK, 1300), _fee(OLIVIA, WEEK, 1900)]
