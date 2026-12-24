@@ -80,7 +80,7 @@ const CALL_SITES: CallSite[] = [
     gone: ['hover:bg-forest-50/50', 'border-border/50 border-b py-2'],
   },
   {
-    file: 'components/admin/lodging/LodgingSettingsTab.tsx',
+    file: 'components/admin/lodging/WeekendSetupPage.tsx',
     uses: ['PageTab', 'PAGE_TAB_BAR'],
     gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
   },
@@ -215,6 +215,7 @@ const STANDARD_TAB_ROWS = [
   'pages/WeekendRosterPage.tsx',
   'components/metrics/MetricsTypeTabs.tsx',
   'components/ManageLayout.tsx',
+  'components/admin/lodging/WeekendSetupPage.tsx',
   'components/camperships/shell/AidTabNav.tsx',
   'components/debug/DebugTabs.tsx',
   'components/pipeline-debug/panels/IntentTabs.tsx',
@@ -233,7 +234,6 @@ describe('the standard tab', () => {
 const SECOND_ROWS = [
   'components/metrics/MetricsSubNav.tsx',
   'components/admin/geo/GeoManagementPage.tsx',
-  'components/admin/lodging/LodgingSettingsTab.tsx',
   'components/admin/lodging/JotformPanel.tsx',
 ]
 

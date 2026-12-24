@@ -200,16 +200,25 @@ function PostCheckPopoutPage() {
     )
   }
 
-  return <PostCheckPopoutContents sessionCmId={session.cm_id} scenarioId={scenarioId} year={year} />
+  return (
+    <PostCheckPopoutContents
+      sessionCmId={session.cm_id}
+      sessionName={session.name}
+      scenarioId={scenarioId}
+      year={year}
+    />
+  )
 }
 
 /** Inner component that can safely call hooks after param validation. */
 function PostCheckPopoutContents({
   sessionCmId,
+  sessionName,
   scenarioId,
   year,
 }: {
   sessionCmId: number
+  sessionName: string
   scenarioId: string | undefined
   year: number
 }) {
@@ -270,6 +279,8 @@ function PostCheckPopoutContents({
       <PostCheckContents
         results={postCheckQuery.data}
         sessionCmId={sessionCmId}
+        sessionName={sessionName}
+        year={year}
         scenarioId={scenarioId}
         impossibilityReport={preCheckQuery.data?.impossibility_report}
         preCheckError={preCheckQuery.isError}

@@ -80,6 +80,7 @@ describe('checkbox capture: camperships household, intake and money', () => {
         <LinkResponseEditor
           response={DANA}
           link={DANA_LINK}
+          year={2027}
           names={sessionIndex(ADULT_SESSIONS)}
           onLink={vi.fn(() => Promise.resolve())}
           onCancel={vi.fn()}

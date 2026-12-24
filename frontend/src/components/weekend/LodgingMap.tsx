@@ -27,8 +27,8 @@
  * record, which is the one thing this must not be.
  *
  * ACCESSIBILITY, stated rather than implied: a pan/zoom map is not
- * keyboard-navigable. The accessible equivalent is Manage → Family Camp
- * Lodging, which lists every unit for this season in a table. It can only
+ * keyboard-navigable. The accessible equivalent is Weekend →
+ * Setup, which lists every unit for this season in a table. It can only
  * discharge that promise since the registry became year-scoped: before, it
  * described no particular season. Nothing may be reachable ONLY here.
  *
@@ -190,6 +190,30 @@ export interface LodgingMapProps {
   maleOnly?: boolean
   /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
   weekendName?: string
+}
+
+/**
+ * The `?` on a room nobody has measured, drawn rather than typed. A letter sits
+ * where its font puts it, which on a 12px face was hard against the bottom of
+ * the ring. This shape's ink is 5 x 8 around the middle of its own 12px box, and
+ * the box fills the face exactly, so it is centred at any zoom and in any font.
+ */
+function UnknownCapacityGlyph() {
+  return (
+    <svg
+      data-testid="map-mark-unknown"
+      viewBox="0 0 12 12"
+      width={12}
+      height={12}
+      className="block"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+    >
+      <path d="M4.3 4.5a1.7 1.7 0 1 1 2.7 1.37c-.62.45-1 .83-1 1.73" />
+      <circle cx={6} cy={9.1} r={0.9} fill="currentColor" stroke="none" />
+    </svg>
+  )
 }
 
 export function LodgingMap({
@@ -678,8 +702,8 @@ export function LodgingMap({
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 p-3">
           {/* Pointer-driven pan/zoom canvas; per the ACCESSIBILITY note at the top of this file, this
-              surface is deliberately not keyboard-navigable (the accessible equivalent is Manage →
-              Family Camp Lodging). This click is background-dismiss only, and Escape already closes
+              surface is deliberately not keyboard-navigable (the accessible equivalent is Weekend →
+              Setup). This click is background-dismiss only, and Escape already closes
               the same popover via the keydown listener registered above. */}
           <div
             ref={canvasRef}
@@ -943,7 +967,7 @@ export function LodgingMap({
                 // Deliberately a plain clickable div, not role="button": see the ACCESSIBILITY note
                 // at the top of this file. A role this mark cannot honour with real keyboard/focus
                 // support (82 unreachable tab stops) is a worse lie than an honest non-control; the
-                // accessible equivalent is Manage → Family Camp Lodging.
+                // accessible equivalent is Weekend → Setup.
                 <div
                   key={key}
                   data-testid="map-mark"
@@ -1121,18 +1145,19 @@ export function LodgingMap({
                     style={{
                       backgroundColor: many || isOccupied(first) ? hue : 'white',
                       borderColor: hue,
+                      color: many || isOccupied(first) ? 'white' : hue,
                       boxShadow: halo,
                       width: many ? Math.min(17 + cluster.members.length * 2.6, 38) : 16,
                       height: many ? Math.min(17 + cluster.members.length * 2.6, 38) : 16,
                       borderRadius: allStaff ? 4 : '50%',
                       borderStyle: anyStaff ? 'dashed' : 'solid',
                     }}
-                    className="grid place-items-center border-2 text-xs font-bold text-white"
+                    className="grid place-items-center border-2 text-xs font-bold"
                   >
                     {/* A cluster spends its face on the member count, so the
                         `?` is a lone room's glyph. An unmeasured room inside a
                         cluster surfaces in the peek's grid instead. */}
-                    {many ? cluster.members.length : unmeasured ? '?' : ''}
+                    {many ? cluster.members.length : unmeasured && <UnknownCapacityGlyph />}
                   </span>
                   {bathhouse && (
                     <span

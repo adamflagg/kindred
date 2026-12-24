@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { GRID_ROWS } from '../requests/gridFixtures'
 import { NO_FILTERS, requestView } from '../requests/views'
-import { gridFiltersFrom, walkPosition, walkStops } from './queueWalk'
+import { DEFAULT_ORDER, gridFiltersFrom, walkPosition, walkStops } from './queueWalk'
 
 const TODAY = '2027-04-01'
 
@@ -130,6 +130,23 @@ describe("the grid's sort and grouping (I1)", () => {
     expect(ids('needs-offer', { sort: 'decided:asc', group: null })).toEqual([1000005, 1000001])
     expect(ids('needs-offer', { sort: 'decided:asc', group: 'flat' })).toEqual([1000005, 1000001])
     expect(ids('needs-offer', { sort: null, group: 'flat' })).toEqual([1000001, 1000005])
+  })
+})
+
+describe("Today's order (Start Queue Walk: owner ruling 2026-12-23, oldest first)", () => {
+  const walked = (view: string, households: readonly number[] | null) =>
+    walkStops(GRID_ROWS, requestView(view), TODAY, NO_FILTERS, DEFAULT_ORDER, households).map(
+      (s) => s.householdCmId
+    )
+
+  it("steps in the order Today lists the line's families, not the grid's groups", () => {
+    // The grid lists Round 1 (Johnson) before Round 2 (Chen); Chen has waited longer.
+    expect(walked('needs-offer', null)).toEqual([1000001, 1000005])
+    expect(walked('needs-offer', [1000005, 1000001])).toEqual([1000005, 1000001])
+  })
+
+  it('makes a stop only of a family both reads still have, so one that left the queue is never a stop', () => {
+    expect(walked('needs-offer', [1000099, 1000005])).toEqual([1000005])
   })
 })
 

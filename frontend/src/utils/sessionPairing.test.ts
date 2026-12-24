@@ -238,3 +238,121 @@ describe('pairedSummaryItems (rows for a ComparisonSummaryTable with matchKey="p
     expect(new Set(keys).size).toBe(3)
   })
 })
+
+describe('pairedSummaryItems with the sessions each season ran', () => {
+  const ran = (cm_id: number, name: string, session_type = 'main') => ({
+    cm_id,
+    name,
+    session_type,
+  })
+  const kept = (...ids: number[]): LineageSpec[] =>
+    ids.flatMap((cm_id) => [
+      { year: 2026, cm_id },
+      { year: 2025, cm_id },
+    ])
+  const pairs = (
+    current: Row[],
+    prior: Row[],
+    specs: LineageSpec[],
+    run: Parameters<typeof pairedSummaryItems>[4]
+  ) => {
+    const items = pairedSummaryItems(
+      current,
+      prior,
+      { lineages: lineageMap(specs), year: 2026, priorYear: 2025 },
+      (r) => r.n,
+      run
+    )
+    const table = [...new Set([...items.primaryData, ...items.compareData].map((i) => i.pairKey))]
+    return table.map((key) => {
+      const of = (side: typeof items.primaryData) => {
+        const item = side.find((i) => i.pairKey === key)
+        return item ? `${item.name} ${String(item.value)}` : null
+      }
+      return [of(items.primaryData), of(items.compareData)]
+    })
+  }
+
+  it('pairs a session both seasons ran at 0 when it has no row in one of them', () => {
+    const run = {
+      current: [ran(9100001, 'Session A'), ran(9100002, 'Session B')],
+      prior: [ran(9100001, 'Session A'), ran(9100002, 'Session B')],
+    }
+    const rows = pairs(
+      [row(9100001, 'Session A', 5)],
+      [row(9100002, 'Session B', 3)],
+      kept(9100001, 9100002),
+      run
+    )
+    expect(rows).toEqual([
+      ['Session A 5', 'Session A 0'],
+      ['Session B 0', 'Session B 3'],
+    ])
+  })
+
+  it('leaves a session only one season ran without a pair', () => {
+    const run = { current: [ran(9100001, 'Session A')], prior: [ran(9100002, 'Session B')] }
+    const rows = pairs(
+      [row(9100001, 'Session A', 5)],
+      [row(9100002, 'Session B', 3)],
+      [
+        { year: 2026, cm_id: 9100001 },
+        { year: 2025, cm_id: 9100002 },
+      ],
+      run
+    )
+    expect(rows).toEqual([
+      ['Session A 5', null],
+      [null, 'Session B 3'],
+    ])
+  })
+
+  it('adds one row for a program run in parts, not a row per part', () => {
+    const run = {
+      current: [ran(9100001, 'Session A North'), ran(9100002, 'Session A South')],
+      prior: [ran(9100003, 'Session A')],
+    }
+    const rows = pairs(
+      [],
+      [row(9100003, 'Session A', 3)],
+      [
+        { year: 2026, cm_id: 9100001, key: 'SUM:A', role: 'part' },
+        { year: 2026, cm_id: 9100002, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100003, key: 'SUM:A' },
+      ],
+      run
+    )
+    expect(rows).toEqual([['Session A North 0', 'Session A 3']])
+  })
+
+  it('does not add a second row for a session that has one', () => {
+    const run = { current: [ran(9100001, 'Session A')], prior: [] }
+    const rows = pairs(
+      [row(9100001, 'Session A', 9)],
+      [row(9100002, 'Session A1', 3), row(9100003, 'Session A2', 4)],
+      [
+        { year: 2026, cm_id: 9100001, key: 'SUM:A' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100003, key: 'SUM:A', role: 'part' },
+      ],
+      run
+    )
+    expect(rows).toEqual([
+      ['Session A 9', 'Session A1 3'],
+      [null, 'Session A2 4'],
+    ])
+  })
+
+  it('gives each current row what it compares with, 0 included, and nothing for a new session', () => {
+    const current = [row(9100001, 'Session A', 5), row(9100004, 'Session D', 2)]
+    const { priorOf } = pairedSummaryItems(
+      current,
+      [],
+      { lineages: lineageMap(kept(9100001)), year: 2026, priorYear: 2025 },
+      (r) => r.n,
+      { current: [], prior: [ran(9100001, 'Session A')] }
+    )
+    expect(priorOf.get(current[0]!)).toEqual({ session_name: 'Session A', value: 0 })
+    expect(priorOf.get(current[1]!)).toBeUndefined()
+  })
+})

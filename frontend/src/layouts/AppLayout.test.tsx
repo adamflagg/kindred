@@ -208,6 +208,46 @@ describe('Program Switcher', () => {
   })
 })
 
+describe('Weekend › Setup link (#3511)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockPerms = { hasPermission: (p: string) => p === 'bunking.manage', isAdmin: false }
+    syncStatusSpy.mockImplementation(() => ({ data: null }))
+  })
+  const setup = () => screen.queryByRole('link', { name: 'Setup' })
+
+  it('sits after Campers in Weekend, keeps the season, and is not lit elsewhere', () => {
+    renderAppLayout('/weekend/fc4/roster?year=2025')
+    expect(setup()).toHaveAttribute('href', '/weekend/setup?year=2025')
+    expect(setup()).not.toHaveClass('active')
+    const campers = screen.getByRole('link', { name: 'Campers' })
+    expect(campers.compareDocumentPosition(setup()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('is lit on any Setup section', () => {
+    renderAppLayout('/weekend/setup/aliases')
+    expect(setup()).toHaveClass('active')
+  })
+
+  it('is Weekend’s only', () => {
+    renderAppLayout('/summer/sessions')
+    expect(setup()).toBeNull()
+  })
+
+  it('is hidden without the bunking permission', () => {
+    mockPerms = { hasPermission: () => false, isAdmin: false }
+    renderAppLayout('/weekend/sessions')
+    expect(setup()).toBeNull()
+  })
+
+  it('leaves Manage out of the account menu for someone whose only page there moved', () => {
+    renderAppLayout('/weekend/sessions')
+    fireEvent.click(screen.getByText('Jane Smith'))
+    expect(screen.getByRole('link', { name: 'My Account' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull()
+  })
+})
+
 describe('View as switcher', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -1254,6 +1294,24 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
     await waitFor(() => expect(screen.getByTestId('board-bunks').textContent).toBe('Bunk 7'), {
       timeout: 3000,
     })
+  })
+
+  /**
+   * The press names the season on screen, so that season is the one it must
+   * refresh: after the Oct 15 rollover staff still view the prior one.
+   */
+  it.each([
+    [2027, 2026],
+    [2026, undefined],
+  ])('with %s the primary season, a press on 2026 sends the year %s', async (primary, sent) => {
+    currentStatus = bunkingStatus({ _configured_year: primary })
+    renderSummerShell()
+    await screen.findByText('Bunk 4')
+
+    fireEvent.click(screen.getByRole('button', { name: /Refresh Bunking/i }))
+    await waitFor(() =>
+      expect(vi.mocked(syncService.refreshBunking)).toHaveBeenCalledWith(expect.anything(), sent)
+    )
   })
 
   /**

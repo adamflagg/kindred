@@ -241,6 +241,15 @@ def match_lineage_in_year(sessions: Mapping[int, Any], pick: SessionPick, year: 
     return matched
 
 
+def match_with_cabins(sessions: Mapping[int, Any], pick: SessionPick, year: int) -> set[int]:
+    """The picked session in ``year`` (:func:`match_lineage_in_year`) and each match's all-gender cabins.
+
+    An all-gender cabin is part of its session. An embedded session is a session of its own, so it stays out.
+    """
+    matched = match_lineage_in_year(sessions, pick, year)
+    return matched.union(*(find_ag_sessions_for_parent(dict(sessions), cm_id) for cm_id in matched))
+
+
 def resolve_scope_ids(
     sessions: Mapping[int, Any],
     session_types: Sequence[str] | None,
@@ -259,7 +268,7 @@ def resolve_scope_ids(
        applied to SCIT/TLI (``resolve_cohort_session_ids``).
     2. The duration category, when given.
     3. A picked session, when given: "the same session" in this year by its
-       lineage (:func:`match_lineage_in_year`), plus each match's AG cabins. No
+       lineage, plus each match's AG cabins (:func:`match_with_cabins`). No
        match means an empty scope, never the whole year.
 
     Args:
@@ -284,13 +293,7 @@ def resolve_scope_ids(
     if pick is not None:
         if year is None:
             raise ValueError("resolve_scope_ids needs the year it reads when a session is picked")
-        matched = match_lineage_in_year(sessions, pick, year)
-        if not matched:
-            return set()
-        with_ag = set(matched)
-        for cm_id in matched:
-            with_ag |= find_ag_sessions_for_parent(dict(sessions), cm_id)
-        scope &= with_ag
+        scope &= match_with_cabins(sessions, pick, year)
 
     return scope
 

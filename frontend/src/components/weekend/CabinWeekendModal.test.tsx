@@ -296,3 +296,25 @@ describe('CabinWeekendModal', () => {
     expect(useSessionAttributionQueue).toHaveBeenCalledWith({ evidence: true })
   })
 })
+
+describe('the way to every cabin that needs a weekend (#3511)', () => {
+  it('opens Weekend › Setup’s Cabin Weekends, for the season on screen', () => {
+    useSessionAttributionQueue.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: [],
+      items: [],
+      confirm: vi.fn(),
+      isConfirming: false,
+    })
+    render(
+      <MemoryRouter initialEntries={['/weekend/fc2/housing?year=2025&scenario=7']}>
+        <CabinWeekendModal isOpen onClose={vi.fn()} weekendCmId={9309515} weekendLabel="FC2" />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('link', { name: 'See the full list' })).toHaveAttribute(
+      'href',
+      '/weekend/setup/attribution?year=2025'
+    )
+  })
+})

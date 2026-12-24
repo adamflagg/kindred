@@ -44,7 +44,7 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -149,6 +149,10 @@ export default function CancellationAnalysis() {
     isComparing,
     durationParam,
     filterOptions,
+    sessionsRun,
+    sessionsRunLoading,
+    sessionsRunError,
+    retrySessionsRun,
   } = useMetricsSession()
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
   const sessionTypeLookup = useMemo(() => buildSessionTypeLookup(sessions), [sessions])
@@ -167,7 +171,11 @@ export default function CancellationAnalysis() {
   )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
-  const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  // So does a comparison that is in before both seasons' session lists: they settle NEW and GONE.
+  const busy =
+    isPlaceholderData ||
+    comparison?.isPlaceholderData === true ||
+    (compData !== undefined && sessionsRunLoading)
   const addedIn = useAddedIn(compData)
   // With no comparison to show (MG-8) the charts read as one year, full width
   const comparing = isComparing && unavailableLine === null
@@ -223,6 +231,7 @@ export default function CancellationAnalysis() {
   // a comparison waits for it (`docs/reference/session-lineages.md`).
   const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
+  const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -230,12 +239,8 @@ export default function CancellationAnalysis() {
         : null,
     [lineages.data, currentYear, compareYear]
   )
-  // The one compare-year row each session pairs with; rows are never added together.
-  const comparedRows = useMemo(() => {
-    if (!seasons || !primarySession || !compSessionData) return null
-    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSessionData.sorted, seasons)
-    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
-  }, [seasons, primarySession, compSessionData])
+  // Each session with the one compare-year row it pairs with (rows are never added together), at 0 in a season that
+  // ran it with no cancellations.
   const sessionSummary = useMemo(
     () =>
       seasons && primarySession && compSessionData
@@ -243,10 +248,11 @@ export default function CancellationAnalysis() {
             primarySession.sorted,
             compSessionData.sorted,
             seasons,
-            (s) => s.total_cancelled
+            (s) => s.total_cancelled,
+            sessionsRun
           )
         : null,
-    [seasons, primarySession, compSessionData]
+    [seasons, primarySession, compSessionData, sessionsRun]
   )
 
   const primaryGrade = useMemo(() => (data ? transformCancelGradeData(data.by_grade) : []), [data])
@@ -255,12 +261,12 @@ export default function CancellationAnalysis() {
     [compData]
   )
 
-  if (lineagesNeeded && lineages.error && !isLoading && !error) {
+  if (pairingError && !isLoading && !error) {
     return (
       <LoadError
         label="session pairing"
-        error={lineages.error}
-        onRetry={() => void lineages.refetch()}
+        error={pairingError}
+        onRetry={() => (lineages.error ? void lineages.refetch() : retrySessionsRun())}
       />
     )
   }
@@ -750,7 +756,7 @@ export default function CancellationAnalysis() {
                               compData &&
                               (() => {
                                 // "was" when the one match is named differently.
-                                const matched = comparedRows?.get(session)
+                                const matched = sessionSummary?.priorOf.get(session)
                                 return matched && matched.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
                                     (was: {matched.session_name})
@@ -801,7 +807,7 @@ export default function CancellationAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const compTotal = comparedRows?.get(session)?.total_cancelled ?? null
+                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
                               const delta =
                                 compTotal !== null ? session.total_cancelled - compTotal : null
                               return (

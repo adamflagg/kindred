@@ -7,7 +7,7 @@
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -174,6 +174,48 @@ describe('DataTable: the opened row and its detail line', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByText(/^Detail of/)).toBeNull()
     expect(rowOf('Liam Garcia')).not.toHaveAttribute('data-highlighted')
+  })
+
+  it('two tables on one page walk as one list: the first owns the keys and goes on into the second', async () => {
+    const [first, ...rest] = ROWS
+    if (first === undefined) throw new Error('fixture')
+    const orders: string[][] = []
+    function Pair({ second }: { second: boolean }) {
+      const [highlighted, setHighlighted] = useState<string | null>(null)
+      const [after, setAfter] = useState<readonly string[]>([])
+      const report = useCallback((keys: readonly string[]) => {
+        orders.push([...keys])
+        setAfter(keys)
+      }, [])
+      const shared = {
+        columns: COLUMNS,
+        rowKey: (r: Row) => r.id,
+        csvFilename: 'x.csv',
+        highlighted,
+        onHighlight: setHighlighted,
+        renderDetail: (r: Row) => <span>Detail of {r.camper}</span>,
+      }
+      return (
+        <MemoryRouter>
+          <DataTable<Row> {...shared} rows={[first as Row]} arrowKeys arrowKeysAfter={after} />
+          {second && (
+            <DataTable<Row> {...shared} rows={rest} urlPrefix="b_" onRowOrderChange={report} />
+          )}
+        </MemoryRouter>
+      )
+    }
+    const { rerender } = render(<Pair second />)
+    expect(orders.at(-1)).toEqual(rest.map((r) => r.id))
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.getAllByText(/^Detail of/)).toHaveLength(1)
+    expect(screen.getByText(`Detail of ${rest[0]?.camper ?? ''}`)).toBeInTheDocument()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(screen.getByText(`Detail of ${first.camper}`)).toBeInTheDocument()
+    // The second table gone, its rows leave the walk.
+    rerender(<Pair second={false} />)
+    expect(orders.at(-1)).toEqual([])
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByText(`Detail of ${first.camper}`)).toBeInTheDocument()
   })
 
   it('leaves Esc to the search box while you type in it', async () => {

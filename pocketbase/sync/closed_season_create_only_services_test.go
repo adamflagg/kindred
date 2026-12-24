@@ -384,15 +384,12 @@ func TestFamilyCampDerivedUpsertsLeaveEveryStoredTableAsStoredOnAClosedSeason(t 
 			app := newFamilyCampReplayTestApp(t)
 			seedRow(t, app, "family_camp_adults", map[string]any{
 				"year": year, "household": "hh_1", "adult_number": 1, "name": "Stored Name",
-				enrollmentStatusColumn: enrollmentStatusEnrolled,
 			})
 			seedRow(t, app, "family_camp_registrations", map[string]any{
 				"year": year, "household": "hh_1", "goals": "stored goals",
-				enrollmentStatusColumn: enrollmentStatusEnrolled,
 			})
 			seedRow(t, app, "family_camp_medical", map[string]any{
 				"year": year, "household": "hh_1", "allergy_info": "stored allergy",
-				enrollmentStatusColumn: enrollmentStatusEnrolled,
 			})
 
 			s := NewFamilyCampDerivedSync(app)
@@ -404,16 +401,16 @@ func TestFamilyCampDerivedUpsertsLeaveEveryStoredTableAsStoredOnAClosedSeason(t 
 
 			// hh_1 is stored and differs; hh_2 is missing.
 			createdA, updatedA, _, _ := s.upsertAdults(ctx, []*adultData{
-				{householdPBID: "hh_1", adultNumber: 1, name: "Computed Name", enrollmentStatus: enrollmentStatusEnrolled},
-				{householdPBID: "hh_2", adultNumber: 1, name: "New Adult", enrollmentStatus: enrollmentStatusEnrolled},
+				{householdPBID: "hh_1", adultNumber: 1, name: "Computed Name"},
+				{householdPBID: "hh_2", adultNumber: 1, name: "New Adult"},
 			}, year, existingAdults)
 			createdR, updatedR, _, _ := s.upsertRegistrations(ctx, []*registrationData{
-				{householdPBID: "hh_1", goals: "computed goals", enrollmentStatus: enrollmentStatusEnrolled},
-				{householdPBID: "hh_2", goals: "new goals", enrollmentStatus: enrollmentStatusEnrolled},
+				{householdPBID: "hh_1", goals: "computed goals"},
+				{householdPBID: "hh_2", goals: "new goals"},
 			}, year, existingRegs)
 			createdM, updatedM, _, _ := s.upsertMedical(ctx, []*medicalData{
-				{householdPBID: "hh_1", allergyInfo: "computed allergy", enrollmentStatus: enrollmentStatusEnrolled},
-				{householdPBID: "hh_2", allergyInfo: "new allergy", enrollmentStatus: enrollmentStatusEnrolled},
+				{householdPBID: "hh_1", allergyInfo: "computed allergy"},
+				{householdPBID: "hh_2", allergyInfo: "new allergy"},
 			}, year, existingMedical)
 
 			if createdA != 1 || createdR != 1 || createdM != 1 {

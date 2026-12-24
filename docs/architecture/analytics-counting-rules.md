@@ -24,6 +24,11 @@ cancellations, or that compares one season with another.
 
 - Every applicant counts: enrolled, waitlisted, waiting for approval, or since cancelled. Only an unfinished registration
   (`incomplete`) does not.
+- **A form started, never sent in, and then cleared in CampMinder is not an applicant either** (owner, 2026-12-23: "if people are not
+  actually applied, they aren't applicants"). The sync sees it go from `incomplete` straight to `none`. One exception: CampMinder moved
+  the form's own date to the day it was cleared. It does that when a form is sent in, so that one was sent in and cleared between two
+  syncs, and it counts. Only a season synced live can tell: `attendee_status_history` misses the forms cleared earlier, so older seasons
+  still count theirs.
 - **The day applied is the day the application was sent in**, not the day the family started the form (owner, 2026-12-23). A form
   started on the opening day and sent in two weeks later counts two weeks later, on Day 1 and in Velocity's Applications view.
 - **Day 1** is the first 24 hours of each registration phase, 9am to 9am, each camper once per phase.
@@ -38,6 +43,9 @@ cancellations, or that compares one season with another.
   twice. Today's headline, Overview, Geographic, Retention and Trends > Overview count each camper once. So pages agree session by
   session, and their totals can differ. Pace's last point is Session fill's total, and so is Forecast's By session total.
 - A camper let in from the waitlist counts from the day they got the spot, not the day they applied.
+- **Weekend and Bay Area programs** are in Forecast's own two sections and in no summer number (#3696). A Family Camp weekend counts
+  people: its children, the adults each family says are coming, and adults who signed up on their own, in every season
+  (`api/services/family_camp_people.py`). Every other program counts who is enrolled; Hebrew, a child once in each class.
 - "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
 - A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
 
@@ -46,6 +54,10 @@ cancellations, or that compares one season with another.
 - **Both sides use the same rule.** Never compare this year's enrolled campers with last year's applicants. The gap is small most of the
   year and large around an opening, while the office is still approving.
 - **Compare day with day**, counted from each season's own opening.
+- **A weekend or Bay Area program counts its days from its own opening** (owner, 2026-12-23). CampMinder has no opening day, so it is
+  read from the applications: when the first came by the day after the season's last opening, the program opened with the season and
+  uses its registration day; otherwise it opened the day of that application. When either year had an opening of its own, last year is
+  read as many days after its own opening. Until someone applies, both years use the season's registration day.
 - **Compare the right sessions.** See "What a pick compares with" below.
 - **No exception on an opening date.** Last year is read on the same day there too, never through the next day.
 - **While the office catches up, say so.** For a day or so after an opening, this year waits for approvals last year already had. Today,
@@ -76,7 +88,8 @@ Overview, in every season it shows (`scope_across_seasons`). A page sends the pi
 and never maps it itself; the answer's `added_in` names what was added.
 
 Reads the session its lineage names, with nothing added in: Waitlist and Retention (a pick is last year's group, the campers
-followed), so the retention rate on Trends > Overview too.
+followed), so the retention rate on Trends > Overview too. The session's all-gender cabins count with it: they are part of
+the session, not added to it (`match_with_cabins`). An embedded session that ran inside its dates stays out.
 
 **A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length
 charts, Forecast's length table, and the lists behind them. With All Summer picked the charts leave Quests and Teens out and say
@@ -102,8 +115,8 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 - `enrollment_date` as a sign-up date. It is the date of the current status, so it moves.
 - The nightly `enrollment_snapshots` as a sign-up or enrolled count for a day.
 - `attendee_status_history` to count sign-ups or enrollment. It starts in February 2026, so no earlier season can be counted that way. It
-  is right for what only it knows, such as the status before a cancellation, or when an unfinished form was sent in: that dates an
-  application, it doesn't count one.
+  is right for what only it knows, such as the status before a cancellation, when an unfinished form was sent in, or that one was cleared
+  without being sent in. That dates an application or rules one out; it never adds one.
 
 ## Where each page stands
 
@@ -114,24 +127,27 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 | Velocity | Yes: Applications by `api/services/applications.py`, Enrolled by `api/services/day_enrolled.py` |
 | Today's Pace | Yes: enrolled, from Velocity's Enrolled line |
 | Forecast | Yes: enrolled, by `api/services/day_enrolled.py` |
+| Forecast's weekend and Bay Area programs (`/forecast/programs`, no page shows them yet) | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Today's other enrollment figures, Overview, Geographic | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Retention, Trends > Overview | Yes: enrolled, by `api/services/day_enrolled.py`. A finished season is read at its final |
 | Waitlist | Not covered. A past waitlist can't be rebuilt for a day |
 
-Update this table in the PR that changes a page. Two tests hold it:
+Update this table in the PR that changes a page. Three tests hold it:
 
 - `tests/unit/api/test_counting_rule_guard.py` fails if a page reads a season's raw dates for itself, or an old way to read a past day
   comes back.
 - `tests/unit/api/test_enrolled_agreement.py` serves one season to Today, Overview (its session rows and its length table), Geographic,
   Forecast, Velocity's Enrolled view, Retention and Trends > Overview and expects one count per session, and one per length on Today's,
   Forecast's and Overview's length tables. Overview, both Cancellations pages and Trends > Overview give one cancelled count too.
+- `tests/unit/api/test_programs_never_in_summer.py` reads every summer page with and without the weekend and Bay Area programs and
+  expects the same answer.
 
 `tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
 
 **A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
-replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick. Four figures wait for a ruling, and the
-test names them: Overview's "Enrollment by Session Length" bar (a camper in two sessions of one length counts twice on the bar and is one
-row on the list), Retention's "Returning Campers by Gender", Re-enrolled, and a school with no tidied name.
+replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick, and the teen waitlist numbers on
+Availability. One figure waits for a ruling, and the test names it: Overview's "Enrollment by Session Length" bar (a camper in two
+sessions of one length counts twice on the bar and is one row on the list).
 
 ## Adding or changing a number
 

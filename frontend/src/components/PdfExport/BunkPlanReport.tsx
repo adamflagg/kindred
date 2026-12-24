@@ -6,7 +6,10 @@ import type {
   ValidationStatistics,
 } from '../../services/solver'
 import { friendlyReasonLabel } from '../impossibility/reasonHints'
+import { CabinRosterPages } from './CabinRosterPages'
+import type { CabinRosters } from './cabinRosters'
 import { buildFamilyRows, cohortLabel } from './familyRows'
+import { leaveOutKeepAparts } from './keepAparts'
 import {
   BUNK_LEVEL_ISSUE_TYPES,
   SUPPRESSED_ISSUE_TYPES,
@@ -23,6 +26,9 @@ interface Props {
   /** Optional branded logo — pass /local/assets/camp-logo.png from caller */
   logoUrl?: string
   issues?: PostCheckIssue[]
+  /** When Check Bunking ran: the pages before the rosters are its findings. */
+  checkedAt?: string
+  rosters?: CabinRosters
 }
 
 // Theme: forest green, amber, cream (generic mountain-camp palette)
@@ -102,6 +108,7 @@ const styles = StyleSheet.create({
   cellWide: { flex: 2, fontSize: 8 },
   subtitle: { fontSize: 8, color: STONE_600, marginBottom: 6 },
   emptyNote: { fontSize: 8, color: STONE_600, fontStyle: 'italic', marginTop: 4 },
+  keepApartLine: { fontSize: 8, color: STONE_600, marginTop: 6, marginBottom: 6 },
   metaLine: { fontSize: 8, color: STONE_600, marginTop: 6 },
   footer: {
     position: 'absolute',
@@ -190,15 +197,29 @@ function camperCell(
   return `${person.name} (${person.grade}${person.gender ? `, ${person.gender}` : ''})`
 }
 
+/** Printed wherever leaving the keep-aparts out would otherwise read as "nothing here". */
+function KeepApartLine() {
+  return (
+    <Text style={styles.keepApartLine}>
+      Some keep-apart requests need a look. They are left off this PDF: Check Bunking lists them.
+    </Text>
+  )
+}
+
 export function BunkPlanReport({
   sessionName,
   year,
   plannerName,
-  statistics,
-  impossibilityReport,
   logoUrl,
   issues,
+  checkedAt,
+  rosters,
+  ...checked
 }: Props) {
+  const { statistics, impossibilityReport, leftOut } = leaveOutKeepAparts(
+    checked.statistics,
+    checked.impossibilityReport
+  )
   const mpRate = statistics.material_parent_request_satisfaction_rate
   const mpTotal = statistics.material_parent_requests ?? 0
   const mpSatisfied = statistics.satisfied_material_parent_requests ?? 0
@@ -219,6 +240,8 @@ export function BunkPlanReport({
               </Text>
               <Text style={styles.brandSubtitle}>
                 Generated {generatedAt} by {plannerName}
+                {checkedAt &&
+                  ` · Check Bunking ran ${formatDateLook(new Date(checkedAt), 'usMonthDayTime')}`}
               </Text>
             </View>
           </View>
@@ -246,6 +269,8 @@ export function BunkPlanReport({
             <Text style={styles.kpiLabel}>MSP reqs{'\n'}met</Text>
           </View>
         </View>
+
+        {leftOut && <KeepApartLine />}
 
         {/* Coverage — MSP only */}
         <Text style={styles.sectionTitle}>Coverage (MSP)</Text>
@@ -275,7 +300,9 @@ export function BunkPlanReport({
         {/* Impossible by reason */}
         <Text style={styles.sectionTitle}>Impossible by Reason</Text>
         {Object.keys(impossibilityReport.by_reason ?? {}).length === 0 ? (
-          <Text style={styles.emptyNote}>No impossible requests.</Text>
+          <Text style={styles.emptyNote}>
+            {leftOut ? 'None to print.' : 'No impossible requests.'}
+          </Text>
         ) : (
           <>
             <View style={styles.tableHead}>
@@ -343,6 +370,7 @@ export function BunkPlanReport({
               Sorted by grade then name. Each row needs a follow-up call. Sub-rows show per-session
               detail.
             </Text>
+            {leftOut && <KeepApartLine />}
             {familyRows.map((row) => (
               <View key={row.key} style={styles.familyRowGroup} wrap={false}>
                 <View style={styles.familyRowHeader}>
@@ -482,6 +510,8 @@ export function BunkPlanReport({
           />
         </Page>
       )}
+
+      {rosters && <CabinRosterPages rosters={rosters} sessionName={sessionName} year={year} />}
     </Document>
   )
 }

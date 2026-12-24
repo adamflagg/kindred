@@ -266,9 +266,23 @@ Cancellations and Waitlist with Compare on, Retention's session bars, a stale
 fees pair through the same map as its grades and goals, over every type);
 Velocity, Today and Forecast read the server's own match. Cancellations and Waitlist pair one-to-one
 (`pairSessionsOneToOne`): a row takes at most one row of the compare season, and
-a second one stays its own row, marked GONE. Velocity keeps one prior summary per
-current row and never adds two. While it loads, a page shows its loading
-state; if it fails, an error line with Try again. Nothing falls back to names.
+a second one stays its own row, marked GONE.
+
+**NEW and GONE mean the session has no match, not that it is at 0.** A breakdown has a row only for a session somebody
+is in, so on these pages a session both seasons ran can be missing from one of them: a teen program nobody has enrolled
+in yet, a quest with no cancellations, a session that had nobody by the same day last season. For each row left without
+a match, `sessionsWithNobody` looks for a session the other season ran (its own session list, in the page's types,
+length and picked session, never one CampMinder has retired) that matches by lineage, or by teen program type where the
+rows have a type, and adds it at 0. The row then shows its change. NEW, GONE and "not offered" are left for a session
+one season did not run. The added rows go to the comparison tables and Session Details only: no chart, no length table,
+and no capacity in the Total row. Tables of grades, genders and other categories match by name and still read a 0 as
+NEW or GONE.
+
+Velocity keeps one prior summary per current row and never adds two. While the
+map loads, a page shows its loading state; if it fails, an error line with Try
+again. The two session lists behave the same way on Overview, Cancellations and
+Waitlist: a comparison that arrives before them stays dimmed under "Loading",
+and a list that failed gives the error line. Nothing falls back to names.
 
 The answer is cached, as metric responses are (the API's in-memory metrics cache,
 two hours). Each saved edit asks the API to clear what `session_lineages` feeds,

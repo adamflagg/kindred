@@ -116,6 +116,7 @@ import {
   partyHeadcount,
 } from './householdIdentity'
 import { DeclinedShareChip, HistoryMark, NeedMarks, OneAdultMark, RequestMarks } from './PartyMarks'
+import { OccupantRooms } from './OccupantRooms'
 import { partyKey } from './partyKey'
 
 export interface FamilyCardProps {
@@ -130,6 +131,11 @@ export interface FamilyCardProps {
    * chips — a gitignored "spec §11" until kindred#2072).
    */
   sharedSlot?: boolean
+  /**
+   * Its room or rooms, on a building drawn as one card with other occupants
+   * (`roomNamerFor`). A string, so the memo below still holds.
+   */
+  rooms?: string
   /**
    * The card is in the unplaced queue rather than in a slot on the board.
    * Purely a surface choice: the popover's own background is already the
@@ -584,6 +590,7 @@ const FamilyCardInner = memo(function FamilyCardInner({
   party,
   unit,
   sharedSlot = false,
+  rooms = '',
   inQueue = false,
   isDraggable = false,
   sessionType,
@@ -648,6 +655,7 @@ const FamilyCardInner = memo(function FamilyCardInner({
         }}
         className="focus-visible:ring-ring flex w-full flex-col gap-1 rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none"
       >
+        <OccupantRooms rooms={rooms} />
         <FamilyCardIdentity party={party} sessionType={sessionType} />
       </button>
       <FamilyCardChips

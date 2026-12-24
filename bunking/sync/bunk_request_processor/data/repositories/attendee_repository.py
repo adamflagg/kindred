@@ -63,11 +63,11 @@ class AttendeeRepository:
                 filter_str += f" && session.cm_id = {session_cm_id}"
 
             result = self.pb.collection("attendees").get_list(
+                per_page=1,
                 query_params={
                     "filter": filter_str,
                     "expand": "session",
-                    "perPage": 1,
-                }
+                },
             )
 
             if result.items:

@@ -19,7 +19,6 @@ import {
   cannotLink,
   linkEffects,
   preselected,
-  registrationYear,
   typedLine,
   unreadWords,
   weekendUnread,
@@ -48,9 +47,9 @@ function Clue({ hit, children }: { hit: boolean; children: string }) {
 }
 const hit = (c: LinkCandidateOut, s: MatchSignal) => (c.signals ?? []).includes(s)
 
-function heading(r: FormResponseOut, n: number): string {
+function heading(r: FormResponseOut, n: number, year: number): string {
   // No one suggested: everyone listed came from the search, whatever they are registered for.
-  if (n === 0) return `Found in ${String(registrationYear(r))} registrations`
+  if (n === 0) return `Found in ${String(year)} registrations`
   const where =
     r.match_status === 'registered_elsewhere' || weekendUnread(r)
       ? 'another weekend'
@@ -69,6 +68,7 @@ function heading(r: FormResponseOut, n: number): string {
 export function LinkResponseEditor({
   response,
   link,
+  year,
   names,
   onLink,
   onCancel,
@@ -77,6 +77,8 @@ export function LinkResponseEditor({
   response: FormResponseOut
   /** Link…'s own read: the typed answers and the candidates with their birthdate and email. */
   link: LinkCandidatesOut
+  /** The page's season: the one the response is matched against and searched in, whenever it was sent. */
+  year: number
   names: SessionIndex
   /** The person, and where their request goes (`request_session_cm_ids`). */
   onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
@@ -109,7 +111,6 @@ export function LinkResponseEditor({
   const [saving, setSaving] = useState(false)
   const inFlight = useRef(false)
   const searchId = useId()
-  const year = registrationYear(response)
 
   const people = useMemo(() => {
     const seen = new Set(offered.map((c) => c.person_cm_id))
@@ -273,7 +274,7 @@ export function LinkResponseEditor({
       ) : (
         <>
           <span className={`${KIT_PHEAD} mt-0.5 mb-[3px] block`}>
-            {heading(response, offered.length)}
+            {heading(response, offered.length, year)}
           </span>
           <DataTable<LinkCandidateOut>
             rows={people}

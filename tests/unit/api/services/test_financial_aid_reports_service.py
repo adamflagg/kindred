@@ -843,6 +843,22 @@ async def test_the_committee_budget_lists_pools_in_the_rules_order_headline_afte
     ]
 
 
+async def test_the_committee_budget_sends_awarded_by_round_and_blank_for_a_typed_season() -> None:
+    """#3542: a priced season's rows carry Rounds 1, 2 and 3 and each one's % of awarded; a typed season's are None."""
+    history = FakeReportsStore()
+    for metric, value in (("awarded", "460000"), ("budget", "500000")):
+        history.seed(
+            ReportedFigure(2026, "finance", metric, "", 0, 0, "season_end", date(2026, 10, 10), Decimal(value))
+        )
+    out = await _service(report_season(), history).committee(YEAR)
+    typed = next(r for r in out.budget if r.year == 2026)
+    assert (typed.awarded, typed.rounds, typed.rounds_pct) == (460000.0, None, None)
+    camp = next(r for r in out.budget if r.pool == "camp_pool")
+    assert (camp.awarded, camp.rounds, camp.rounds_pct) == (1500.0, [1500.0, 0.0, 0.0], [100.0, 0.0, 0.0])
+    weekend = next(r for r in out.budget if r.pool == "weekend_pool")
+    assert (weekend.awarded, weekend.rounds, weekend.rounds_pct) == (0.0, [0.0, 0.0, 0.0], [None, None, None])
+
+
 def _ag_season(ag_end: str = "") -> tuple[FakeDecisionsStore, Any]:
     """report_season with the summer program claiming `main`/`embedded` by type (no `ag`), plus "AG Session 3"
     (1000109, an AG session no program claims by id or type) sitting under "Session 2" (1000101, which has no end

@@ -139,6 +139,69 @@ describe('NameChips measured layout', () => {
     expect(screen.getByTestId('chips-more')).toHaveAttribute('title', 'Patel · 2 more')
   })
 
+  describe('a first name too long for the cell (owner, 2026-12-23: the cell always shows a family)', () => {
+    const LONG = 'Alexandra & Maximilian Sam-Lindqvist-Okafor'
+    const chips = [
+      { key: '1', label: LONG, days: 12, href: '/aid/households/1000002', title: `Open ${LONG}` },
+      { key: '2', label: 'Garcia', href: '/aid/households/1000003', title: 'Garcia' },
+    ]
+    const show = (total: number, list = chips) =>
+      render(
+        <MemoryRouter>
+          <NameChips total={total} chips={list} />
+        </MemoryRouter>
+      )
+    const els = (container: HTMLElement) => [
+      ...container.querySelectorAll<HTMLElement>('[data-chip]'),
+    ]
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+        width: 300,
+        height: 22,
+        top: 0,
+        left: 0,
+        right: 300,
+        bottom: 22,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      })
+    })
+
+    it('stays, cut to the room beside "+N", and "+N" counts only the others', () => {
+      const { container } = show(3)
+      expect(els(container)[0]?.style.display).toBe('')
+      expect(els(container)[0]?.style.maxWidth).toBe('172px') // 210 less the 4px gap and the 34px for "+N"
+      expect(els(container)[1]?.style.display).toBe('none')
+      expect(screen.getByTestId('chips-more')).toHaveTextContent('+2')
+      expect(screen.getByTestId('chips-more')).toHaveAttribute('title', 'Garcia · 1 more')
+    })
+
+    it('takes the whole cell when nobody else is waiting', () => {
+      const { container } = show(1, chips.slice(0, 1))
+      expect(els(container)[0]?.style.maxWidth).toBe('206px')
+      expect(screen.queryByTestId('chips-more')).toBeNull()
+    })
+
+    it('cuts the name, never the days, and keeps the full name in its title', () => {
+      show(3)
+      expect(screen.getByText(LONG)).toHaveClass('min-w-0', 'truncate')
+      expect(screen.getByText('12d')).toHaveClass('flex-none')
+      expect(screen.getByRole('link', { name: /Alexandra/ })).toHaveAttribute(
+        'title',
+        `Open ${LONG}`
+      )
+    })
+
+    it('is whole again once the cell has room', () => {
+      const { container } = show(3)
+      vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(900)
+      act(() => resizeCallback?.())
+      expect(els(container)[0]?.style.maxWidth).toBe('')
+      expect(els(container)[1]?.style.display).toBe('')
+    })
+  })
+
   it('keeps a chip hidden after a re-measure that leaves the count unchanged', () => {
     const chips = [
       { key: '1', label: 'Garcia', href: '/aid/households/1000002', title: 'Garcia' },

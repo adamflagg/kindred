@@ -108,7 +108,7 @@ class PersonRepository(Repository):
         # Query database as fallback
         try:
             result = self.pb.collection("persons").get_list(
-                query_params={"filter": f"cm_id = {cm_id} && {LIVE_FILTER}", "perPage": 1}
+                per_page=1, query_params={"filter": f"cm_id = {cm_id} && {LIVE_FILTER}"}
             )
 
             if result.items:
@@ -156,7 +156,7 @@ class PersonRepository(Repository):
             if year is not None:
                 filter_str += f" && year = {year}"
 
-            result = self.pb.collection("persons").get_list(query_params={"filter": filter_str, "perPage": 30})
+            result = self.pb.collection("persons").get_list(per_page=30, query_params={"filter": filter_str})
 
             return [p for p in (self._map_to_person(item) for item in result.items) if p is not None]
 
@@ -195,10 +195,10 @@ class PersonRepository(Repository):
                 filter_str += f" && year = {year}"
 
             result = self.pb.collection("persons").get_list(
+                per_page=100,  # Higher limit for first-name-only searches
                 query_params={
                     "filter": filter_str,
-                    "perPage": 100,  # Higher limit for first-name-only searches
-                }
+                },
             )
 
             return [p for p in (self._map_to_person(item) for item in result.items) if p is not None]
@@ -229,10 +229,10 @@ class PersonRepository(Repository):
                 filter_str += f" && year = {year}"
 
             pb_result = self.pb.collection("persons").get_list(
+                per_page=100,
                 query_params={
                     "filter": filter_str,
-                    "perPage": 100,
-                }
+                },
             )
 
             return [p for p in (self._map_to_person(item) for item in pb_result.items) if p is not None]
@@ -311,7 +311,7 @@ class PersonRepository(Repository):
             # Batch fetch all persons
             cm_ids_str = ", ".join(map(str, person_cm_ids))
             persons = self.pb.collection("persons").get_list(
-                query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}", "perPage": len(person_cm_ids)}
+                per_page=len(person_cm_ids), query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}"}
             )
 
             return [p for p in (self._map_to_person(item) for item in persons.items) if p is not None]
@@ -402,7 +402,7 @@ class PersonRepository(Repository):
             cm_ids_str = ", ".join(map(str, uncached_ids))
 
             query_result = self.pb.collection("persons").get_list(
-                query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}", "perPage": len(uncached_ids)}
+                per_page=len(uncached_ids), query_params={"filter": f"cm_id IN ({cm_ids_str}) && {LIVE_FILTER}"}
             )
 
             for item in query_result.items:
@@ -450,11 +450,11 @@ class PersonRepository(Repository):
         filter_param = f"year = {year}" if year is not None else None
 
         while True:
-            query_params = {"sort": "cm_id", "page": page, "perPage": per_page}
+            query_params = {"sort": "cm_id"}
             if filter_param:
                 query_params["filter"] = filter_param
 
-            result = self.pb.collection("persons").get_list(query_params=query_params)
+            result = self.pb.collection("persons").get_list(page=page, per_page=per_page, query_params=query_params)
 
             for item in result.items:
                 person = self._map_to_person(item)

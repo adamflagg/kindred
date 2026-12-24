@@ -198,8 +198,11 @@ class Day1Service:
         if not all(tier.synced_live for tier in tiers):
             form_times = await self.repository.fetch_application_times(year)
         sent_in: dict[tuple[int, int], str] = {}
+        cleared: set[tuple[int, int]] = set()
         if any(tier.synced_live for tier in tiers):
-            sent_in = await self.repository.fetch_sent_in_times(year)
+            sent_in, cleared = await asyncio.gather(
+                self.repository.fetch_sent_in_times(year), self.repository.fetch_cleared_forms(year)
+            )
 
         # Per tier and category, the campers who applied: a camper with two applications is one of them
         campers: dict[str, dict[str, set[int]]] = {
@@ -210,14 +213,15 @@ class Day1Service:
 
         # Single pass over attendees
         for att in attendees:
-            if not is_applicant(att):
-                continue
-
             session = get_session_from_expand(att)
             session_cm_id = int(session.cm_id) if session else 0
+            place = (att.person_id, session_cm_id)
+            if not is_applicant(att, form_cleared=place in cleared):
+                continue
+
             stype = session_type_map.get(session_cm_id, "")
             forms = form_times.get(att.person_id, [])
-            sent = sent_in.get((att.person_id, session_cm_id))
+            sent = sent_in.get(place)
 
             holding = [tier for tier in tiers if tier.holds(att, forms, sent)]
             if holding:

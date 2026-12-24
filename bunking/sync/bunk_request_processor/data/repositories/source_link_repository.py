@@ -10,10 +10,12 @@ original_bunk_requests. Enables:
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
+from bunking.pocketbase_batch import BatchRequest
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -23,6 +25,15 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 COLLECTION_NAME = "bunk_request_sources"
+_PAGE_SIZE = 500
+
+
+@dataclass(frozen=True)
+class SourceLink:
+    """One row: which original request (what a family or staff wrote) stands behind a bunk_request."""
+
+    id: str
+    original_request_id: str
 
 
 class SourceLinkRepository:
@@ -340,59 +351,50 @@ class SourceLinkRepository:
         """
         return self.count_sources_for_request(bunk_request_id) == 1
 
-    def transfer_all_sources(
-        self,
-        from_request_id: str,
-        to_request_id: str,
-    ) -> int:
-        """Transfer all source links from one request to another.
+    def get_links(self, bunk_request_id: str) -> list[SourceLink]:
+        """Every source link of a request. Raises if they cannot be read: a merge must not go on without them."""
+        rows = self.pb.collection(COLLECTION_NAME).get_full_list(
+            batch=_PAGE_SIZE, query_params={"filter": f'bunk_request = "{pb_escape(bunk_request_id)}"'}
+        )
+        return [SourceLink(id=row.id, original_request_id=str(row.original_request)) for row in rows]  # type: ignore[attr-defined]
 
-        When merging request B into request A:
-        - Keep A's sources
-        - Transfer B's sources to A (as non-primary)
-        - Delete B's original links
+    @staticmethod
+    def new_link_write(
+        bunk_request_id: str,
+        original_request_id: str,
+        *,
+        is_primary: bool,
+        source_field: str,
+        parse_notes: str | None = None,
+    ) -> BatchRequest:
+        """Link a request to what the family or staff wrote. Builds the write; the caller sends it."""
+        body: dict[str, str | bool] = {
+            "bunk_request": bunk_request_id,
+            "original_request": original_request_id,
+            "is_primary": is_primary,
+            "source_field": source_field,
+        }
+        if parse_notes:
+            body["parse_notes"] = parse_notes
+        return BatchRequest.create(COLLECTION_NAME, body)
 
-        Args:
-            from_request_id: Request to transfer sources FROM (will be deleted)
-            to_request_id: Request to transfer sources TO (will be kept)
+    @staticmethod
+    def move_link_writes(links: list[SourceLink], to_request_id: str, already_linked: set[str]) -> list[BatchRequest]:
+        """Move a merged-away request's links to the kept one, as non-primary. Builds the writes; the caller sends them.
 
-        Returns:
-            Number of sources transferred
+        A request and an original are linked at most once, so a link the kept request already has is deleted instead.
+        ``already_linked`` holds the kept request's originals, and gains the ones moved here.
         """
-        try:
-            # Get all sources from the request being merged away
-            result = self.pb.collection(COLLECTION_NAME).get_list(
-                query_params={"filter": f'bunk_request = "{pb_escape(from_request_id)}"', "perPage": 100}
+        writes: list[BatchRequest] = []
+        for link in links:
+            if link.original_request_id in already_linked:
+                writes.append(BatchRequest.delete(COLLECTION_NAME, link.id))
+                continue
+            already_linked.add(link.original_request_id)
+            writes.append(
+                BatchRequest.update(COLLECTION_NAME, link.id, {"bunk_request": to_request_id, "is_primary": False})
             )
-
-            transferred = 0
-            for item in result.items:
-                # Create new link to the kept request (as non-primary)
-                try:
-                    self.pb.collection(COLLECTION_NAME).create(
-                        {
-                            "bunk_request": to_request_id,
-                            "original_request": item.original_request,  # type: ignore[attr-defined]
-                            "is_primary": False,  # Non-primary since it's a merge
-                            "source_field": getattr(item, "source_field", None),
-                        }
-                    )
-                    transferred += 1
-                except Exception as e:
-                    # May already exist if same original_request linked to both
-                    logger.debug(f"Could not transfer link (may be duplicate): {e}")
-
-                # Delete the old link
-                try:
-                    self.pb.collection(COLLECTION_NAME).delete(item.id)
-                except Exception as e:
-                    logger.warning(f"Error deleting old link {item.id}: {e}")
-
-            return transferred
-
-        except Exception as e:
-            logger.warning(f"Error transferring sources from {from_request_id} to {to_request_id}: {e}")
-            return 0
+        return writes
 
     def add_source_links_batch(
         self,
