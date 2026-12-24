@@ -22,6 +22,8 @@ describe('test setup browser stubs', () => {
 
   it('can see what jsdom reports as missing', () => {
     expect(virtualConsole).toBeDefined()
+    // Deliberately left unstubbed, and prints one line: it proves the listener
+    // is live, without which the empty-list assertions below would mean nothing.
     window.print()
     expect(reported.join('\n')).toContain('Not implemented')
   })
