@@ -266,6 +266,20 @@ export function Tooltip({
     }
   }, [pinned])
 
+  // A span never takes focus, so the trigger's own `onBlur` cannot drop its pin
+  // when focus moves on. The button around it is what loses focus: listen there.
+  useEffect(() => {
+    if (!inButton || !pinned) return
+    const host = triggerRef.current?.closest('button')
+    const onHostBlur = () => {
+      setPinned(false)
+    }
+    host?.addEventListener('blur', onHostBlur)
+    return () => {
+      host?.removeEventListener('blur', onHostBlur)
+    }
+  }, [inButton, pinned])
+
   // The pointer-opened half of the Escape story — see decision 4 in the file
   // header for why this is the CAPTURE phase and why it only exists while
   // focus is somewhere other than the trigger.

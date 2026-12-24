@@ -109,6 +109,21 @@ describe('Tooltip — a trigger drawn inside a button (inButton)', () => {
     expect(onPick).toHaveBeenCalledTimes(1)
   })
 
+  // The span never holds focus itself: the button around it does.
+  it('a pinned bubble closes when focus moves on from the button around it', () => {
+    const { mark } = renderInButton()
+    const host = mark.closest('button')!
+    act(() => {
+      host.focus()
+    })
+    fireEvent.click(mark)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    act(() => {
+      host.blur()
+    })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
   it('Escape closes it', () => {
     const { mark } = renderInButton()
     fireEvent.click(mark)
