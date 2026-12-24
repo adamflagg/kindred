@@ -177,11 +177,7 @@ export function WeekendStatusPanel() {
                             aria-label={
                               isCancelled ? `Reinstate ${session.name}` : `Cancel ${session.name}`
                             }
-                            className={
-                              isCancelled
-                                ? `${KIT_LINK_SM} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`
-                                : `${KIT_LINK_SM} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`
-                            }
+                            className={`${KIT_LINK_SM} inline-flex items-center gap-1 disabled:cursor-not-allowed disabled:opacity-45`}
                           >
                             {pending ? (
                               <Spinner size="3.5" />

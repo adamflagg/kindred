@@ -63,12 +63,7 @@ import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
-import {
-  KIT_GLYPH_BTN,
-  KIT_GLYPH_BTN_DANGER,
-  KIT_GLYPH_BTN_ON_GREEN,
-  KIT_LINK_CELL,
-} from '../kit/tokens'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -580,7 +575,7 @@ export default function AllCampersView() {
             {hasActiveFilters && (
               <button
                 onClick={clearAllFilters}
-                className={KIT_GLYPH_BTN_DANGER}
+                className={KIT_GLYPH_BTN_ON_GREEN}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />

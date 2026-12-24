@@ -32,7 +32,7 @@ import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
-import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER, KIT_LINK_CELL } from '../kit/tokens'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
 
 // Bunk area color based on bunk prefix with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
@@ -271,7 +271,7 @@ export default function CampersView({
             {(hasActiveFilters || searchTerm) && (
               <button
                 onClick={clearAllFilters}
-                className={KIT_GLYPH_BTN_DANGER}
+                className={KIT_GLYPH_BTN_ON_GREEN}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />

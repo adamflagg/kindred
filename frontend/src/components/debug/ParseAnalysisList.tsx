@@ -141,7 +141,7 @@ export function ParseAnalysisList({
                 title="Reparse this request"
               >
                 {isReparsing ? (
-                  <Spinner size="4" tone="forest" />
+                  <Spinner size="4" />
                 ) : (
                   <RefreshCw className="text-forest-600 h-4 w-4" />
                 )}

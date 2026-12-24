@@ -203,7 +203,7 @@ export function UnitAmenityFieldset({
                 DISABLED IS THE ORDINARY STATE, not an edge case: nine of the
                 ten groups on site already cover every room under their parent,
                 so there is usually nothing left to add. It takes
-                KIT_BTN2's own `disabled:opacity-50` — the admin form's
+                KIT_BTN2's own `disabled:opacity-45` — the admin form's
                 idiom — and deliberately NOT opacity-40, which the weekend
                 board reserves for its refusal signal. */}
             <li className="inline-flex items-center gap-1.5">

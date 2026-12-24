@@ -113,7 +113,6 @@ export function SectionCardHead({
           {canEdit && (
             <button
               type="button"
-              // Greyed as the kit's other buttons are when off: KIT_BTN_SM (pinned to the slice 1 string) has no look of its own.
               className={KIT_ROW_BTN}
               disabled={editOff !== null}
               title={editOff ?? undefined}
