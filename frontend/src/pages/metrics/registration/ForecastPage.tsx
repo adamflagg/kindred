@@ -4,7 +4,7 @@
  * reads every table on that day; Day 1 of an opening reads each season at the end of the day after its own. A length
  * picked is a plain filter, as on Today (owner, 2026-12-23): both tables stay, cut to its rows, and no row's figure moves.
  */
-import { Fragment, useState, useMemo, useEffect } from 'react'
+import { Fragment, useState, useMemo } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -60,10 +60,7 @@ export default function ForecastPage() {
   } = useMetricsSession()
   const [picked, setPicked] = useState<ForecastPoint>(null)
   const sort = useTableSort<ForecastField>('name')
-  const { data: weekOptions = [], isPending: optionsPending } = useWeekOptions(currentYear)
-  // An opening picked in another season is asked for only once this one is known to have it
-  const offered = typeof picked !== 'string' || weekOptions.some((o) => o.opening === picked)
-  const point = offered ? picked : null
+  const { data: weekOptions, isPending: optionsPending } = useWeekOptions(currentYear)
 
   // Always know "today's week" from the latest (current) season — React Query
   // deduplicates when currentYear === latestYear, so no extra fetch in that case
@@ -71,17 +68,14 @@ export default function ForecastPage() {
   const { data: latestYearOptions = [] } = useWeekOptions(latestYear)
   const todayWeek = latestYearOptions.find((o) => o.is_today)?.week_number ?? null
 
-  // Remap week selection when year changes or todayWeek becomes known
-  useEffect(() => {
-    // For past seasons, wait until todayWeek is loaded before remapping
-    const isPastSeason = !weekOptions.some((o) => o.is_today)
-    if (isPastSeason && todayWeek === null) return
-
-    const resolved = resolveWeekOffset(picked, weekOptions, todayWeek)
-    if (resolved !== undefined) {
-      setPicked(resolved)
-    }
-  }, [weekOptions, todayWeek]) // eslint-disable-line react-hooks/exhaustive-deps -- picked excluded to avoid feedback loop
+  // Where the pick lands in this season; undefined when it stands. Only once the season's weeks have loaded: while they
+  // load, or when they fail to, the pick is kept. Set while drawing, so no day of another season is asked for first
+  const moved = weekOptions && resolveWeekOffset(picked, weekOptions, todayWeek)
+  if (moved !== undefined) setPicked(moved)
+  // An opening picked in another season is asked for only once this one is known to have it
+  const offered =
+    typeof picked !== 'string' || (weekOptions ?? []).some((o) => o.opening === picked)
+  const point = offered ? picked : null
 
   // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's. A link can name a
   // session or a teen program beside a length; the filter's label reads that one, so the page does too
@@ -266,7 +260,7 @@ export default function ForecastPage() {
                 <SnapshotDateSelector
                   point={point}
                   onPointChange={setPicked}
-                  weekOptions={weekOptions}
+                  weekOptions={weekOptions ?? []}
                 />
               </div>
             </div>
