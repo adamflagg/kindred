@@ -824,8 +824,9 @@ def lowered_on(lines: Sequence[CampLine], at_least: Decimal) -> date | None:
     unrelated reverse-and-repost proves nothing. The day is the latest live line's post day or reversed line's reversal
     day; a reversed line with no reversal date dates nothing.
 
-    Known limit: a request lowered once already held the higher amount before, so a hand-ticked late match on it after
-    that lowering still passes."""
+    Known limits: a request lowered once already held the higher amount before, so a hand-ticked late match on it after
+    that lowering still passes. And a round ticked Posted by hand that CampMinder posts at the lowered amount from the
+    start, or lowers before its late match is posted, was never held whole there: it stays short, for a person."""
     held = (_live_net(lines, line.post_date) for line in lines if line.post_date is not None)
     if max(held, default=ZERO) < at_least:
         return None

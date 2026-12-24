@@ -4428,7 +4428,7 @@ class FinancialAidDecisionsService:
             if drop is None or plan is None:
                 continue
             came_down = lowered_on(season.ledger.lines(rid), held.locked - LOWER_TOLERANCE)
-            if came_down is None:  # CampMinder never held it: a hand-ticked late match not posted there yet
+            if came_down is None:  # CampMinder never held it (lowered_on): a hand-ticked late match not there yet
                 continue
             note = (
                 f"Lowered by {dollars(drop)} for the cost: CampMinder holds "
