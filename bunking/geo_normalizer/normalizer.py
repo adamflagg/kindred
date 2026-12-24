@@ -15,6 +15,7 @@ from typing import TypedDict
 from rapidfuzz import fuzz, process
 
 from api.constants.geo import GeoCategory
+from bunking.geo_normalizer.known_schools import KNOWN_SCHOOLS
 from bunking.geo_normalizer.names import (
     SCHOOL_LEVEL_ABBREVIATIONS,
     congregation_words,
@@ -108,10 +109,10 @@ def _load_city_location() -> dict[str, dict[str, str]]:
 
 
 def _load_school_lookup() -> tuple[dict[str, str], dict[str, list[float]]]:
-    """Load the schools lookup and coords from the data file.
+    """Load the schools lookup and coords from the data file, with the hand-kept names over it.
 
     Returns a tuple of (lookup dict, coords dict).
-    The lookup maps lowercase school names to their canonical spelling.
+    The lookup maps lowercase school names, other names included, to their canonical spelling.
     The coords maps canonical names to [lat, lng] pairs.
     Both are cached at module level for performance.
     """
@@ -123,19 +124,21 @@ def _load_school_lookup() -> tuple[dict[str, str], dict[str, list[float]]]:
     data = json.loads(data_file.read_text())
     lookup: dict[str, str] = data["lookup"]
     coords: dict[str, list[float]] = data.get("coords", {})
+    for name, other_names in KNOWN_SCHOOLS.items():
+        lookup.update({spelling.lower(): name for spelling in (name, *other_names)})
     _SCHOOL_LOOKUP = lookup
     _SCHOOL_COORDS = coords
     return lookup, coords
 
 
 def _load_school_keys() -> dict[str, list[str]]:
-    """The school list by school_key: key -> canonical names, more than one when only punctuation differs."""
+    """The school list by school_key: key -> lowercase names, more than one when only punctuation differs."""
     global _SCHOOL_KEYS
     if _SCHOOL_KEYS is None:
         lookup, _ = _load_school_lookup()
         keys: dict[str, list[str]] = {}
-        for canonical in lookup.values():
-            keys.setdefault(school_key(canonical), []).append(canonical)
+        for name in lookup:
+            keys.setdefault(school_key(name), []).append(name)
         _SCHOOL_KEYS = keys
     return _SCHOOL_KEYS
 
@@ -364,13 +367,13 @@ def normalize_school_value(school: str) -> str:
         limit=None,
     )
     same = [
-        (score, fuzz.ratio(lower, canonical.lower()), canonical)
+        (score, fuzz.ratio(lower, name), name)
         for key, score, _ in shortlist
-        for canonical in keys[key]
-        if _is_same_school(stripped, canonical)
+        for name in keys[key]
+        if _is_same_school(stripped, name)
     ]
     if same:
-        return max(same)[2]
+        return lookup[max(same)[2]]
 
     # No match - return stripped value (preserves unknown schools)
     return stripped

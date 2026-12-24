@@ -20,6 +20,12 @@ describe('getSchoolCoords', () => {
     expect(getSchoolCoords('Xyzzy Academy of Nonsense')).toBeUndefined()
   })
 
+  it('finds a school stored under the name families use, not the state list’s', () => {
+    expect(getSchoolCoords('Claire Lilienthal')).toEqual(
+      getSchoolCoords('Lilienthal (Claire) Elementary')
+    )
+  })
+
   it('is case-insensitive', () => {
     const knownSchool = Object.keys(SCHOOL_COORDS)[0]!
     const upper = getSchoolCoords(knownSchool.toUpperCase())

@@ -472,3 +472,107 @@ class TestSchoolTyposStillMatch:
 
     def test_an_abbreviated_level_is_not_the_label(self) -> None:
         assert set(_bulk("Bacich ES", "Bacich Elem", "Bacich Elementary").values()) == {"Bacich Elementary"}
+
+
+class TestSchoolsTheStateListGetsWrong:
+    """Schools whose usual name the state list doesn't have, kept by hand in known_schools.py."""
+
+    @pytest.mark.parametrize(
+        ("stored", "answers"),
+        [
+            ("Malcolm X Elementary", ["Malcolm X", "Malcom X", "Malcom X Elementary", "Malcolm X (Berkeley)"]),
+            (
+                "Claire Lilienthal",
+                ["Claire Lillienthal", "SFUSD Claire Lilienthal", "Claire Lilienthal Elementary School"],
+            ),
+            (
+                "Feinstein (Dianne) Elementary",
+                ["Dianne Feinstein ES", "Dianne Feinstein ElementarybSchool", "Diane Feinstein Elementary School"],
+            ),
+            ("Giannini (A.P.) Middle", ["AP Giannini", "A.P. Gianinni Middle School", "Giannini Middle School"]),
+            (
+                "Mary Collins Charter School At Cherry Valley",
+                [
+                    "Mary Collins at Cherry Valley",
+                    "Mary Collins School at Cherry Valley",
+                    "Mary Collins at Cherry Valley Elementary School",
+                    "Mary Collins Cherry Valley, Petaluma",
+                ],
+            ),
+            ("Stone Bridge", ["Stonebridge School", "Stonebridge"]),
+            ("Stanbridge Academy", ["Stanbridge"]),
+        ],
+    )
+    def test_every_way_to_write_it_is_one_school(self, stored: str, answers: list[str]) -> None:
+        assert _bulk(*answers) == dict.fromkeys(answers, stored)
+        # Alone too: each season is normalized on its own, with whatever spellings it has.
+        assert [_bulk(answer)[answer] for answer in answers] == [stored] * len(answers)
+
+    @pytest.mark.parametrize(
+        ("listed", "answer"),
+        [
+            ("Stanford Middle", "Stafford Middle School"),
+            ("Belleview Elementary", "Bellview Elementary"),
+            ("Fairmont Elementary", "Fairmount Elementary"),
+            ("Northridge Academy High", "Northbridge Academy"),
+            ("Community Montessori", "Montessori Community School"),
+            ("The Academy", "L'Academy"),
+        ],
+    )
+    def test_a_real_school_is_not_a_typo_of_a_similar_one(self, listed: str, answer: str) -> None:
+        assert _bulk(listed, answer) == {listed: listed, answer: answer}
+
+    @pytest.mark.parametrize(
+        ("one_season", "another"),
+        [
+            (["SF Friends School"], ["SF Friends", "SF Friends School"]),
+            (["SF Day School"], ["SF Day", "SF Day School"]),
+            (["King Middle School"], ["King Middle", "King Middle School"]),
+            (["Kent Middle School"], ["Kent Middle", "Kent Middle School"]),
+            (["Willie Brown Middle School"], ["Willie Brown Middle", "Willie Brown Jr Middle School"]),
+            (["Strawberry Point School"], ["Strawberry Point", "Strawberry Point School"]),
+            (["Wornick Jewish Day School"], ["Wornick Jewish Day", "Ronald Wornick Jewish Day School"]),
+        ],
+    )
+    def test_the_name_does_not_change_with_the_season(self, one_season: list[str], another: list[str]) -> None:
+        assert len({*_bulk(*one_season).values(), *_bulk(*another).values()}) == 1
+
+    def test_every_alias_leads_to_its_own_school(self) -> None:
+        """No alias takes a name another school on the state list already has, unless it says so on purpose."""
+        import json
+        from importlib.resources import files
+
+        from bunking.geo_normalizer.known_schools import KNOWN_SCHOOLS
+
+        listed = json.loads(files("bunking.geo_normalizer.data").joinpath("schools.json").read_text())["lookup"]
+        taken = {alias for aliases in KNOWN_SCHOOLS.values() for alias in aliases if alias.lower() in listed}
+
+        # The list has this one under a reversed name, and this one twice.
+        assert taken == {"Lilienthal (Claire) Elementary", "Ronald C Wornick Jewish Day School"}
+        aliases = [alias.lower() for names in KNOWN_SCHOOLS.values() for alias in names]
+        assert len(aliases) == len(set(aliases))
+
+
+class TestTheWordSchoolMisspelled:
+    """ "Shool" and "Highschool" say no more about which school it is than "School" does."""
+
+    @pytest.mark.parametrize(
+        ("answer", "stored"),
+        [
+            ("Berkeley Highschool", "Berkeley High"),
+            ("Willard Middleschool", "Willard Middle"),
+            ("Hall Middle Shool", "Hall Middle"),
+            ("Berkeley High Schooll", "Berkeley High"),
+            ("Berkeley High chool", "Berkeley High"),
+            ("Burlingame Intermediate Schoo", "Burlingame Intermediate"),
+        ],
+    )
+    def test_a_listed_school_is_still_found(self, answer: str, stored: str) -> None:
+        assert _bulk(answer) == {answer: stored}
+
+    def test_an_unlisted_school_still_clusters(self) -> None:
+        assert set(_bulk("Quillfeather Day School", "Quillfeather Dayschool").values()) == {"Quillfeather Day School"}
+
+    @pytest.mark.parametrize("answer", ["Quillfeather Preschool", "Quillfeather Schoolhouse"])
+    def test_a_preschool_or_a_schoolhouse_is_another_place(self, answer: str) -> None:
+        assert _bulk("Quillfeather School", answer) == {"Quillfeather School": "Quillfeather School", answer: answer}

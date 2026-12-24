@@ -3,7 +3,7 @@
  *
  * Wider Bay Area region schools from NCES EDGE geocode data
  * plus supplemental private/independent schools.
- * Coverage: 2589 schools within lat [36.5, 39.0], lng [-123.5, -121.0]
+ * Coverage: 2590 schools within lat [36.5, 39.0], lng [-123.5, -121.0]
  *
  * Data source: NCES EDGE Geocode Public School file (2024-25)
  * https://nces.ed.gov/programs/edge/geographic/schoollocations
@@ -468,6 +468,8 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Cipriani Elementary': [37.5163, -122.3063],
   'Circle Of Independent Learning': [37.5383, -121.9913],
   'City Arts & Leadership Academy': [37.7215, -122.4449],
+  // The list's "Lilienthal (Claire) Elementary", under the name Kindred stores (known_schools.py).
+  'Claire Lilienthal': [37.8033, -122.4432],
   'Clairmont Elementary': [38.0266, -121.2875],
   'Claremont Middle': [37.8454, -122.2514],
   'Clarendon Alternative Elementary': [37.7537, -122.4562],

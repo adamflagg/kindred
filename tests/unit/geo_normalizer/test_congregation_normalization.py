@@ -294,6 +294,17 @@ class TestSameCongregationStaysOne:
             ("Congregation Kol Shofar in Marin", "Congregation Kol Shofar"),
             ("Rodef Shalom Marin", "Congregation Rodef Sholom"),
             ("Kehillat Israel, Los Angeles", "Kehillat Israel"),
+            # Misspellings too far from the name for the word check.
+            ("Kol Shofer", "Congregation Kol Shofar"),
+            ("0r Shalom", "Or Shalom Jewish Community"),
+            ("Temple Isiaih", "Temple Isaiah"),
+            ("Eman-ul", "Congregation Emanu-El"),
+            ("Temple El Emanuel", "Congregation Emanu-El"),
+            ("Shir Hadesh", "Congregation Shir Hadash"),
+            ("Rodesh Shalom in San Rafael", "Congregation Rodef Sholom"),
+            ("Kohl Emet", "Congregation Kol Emeth"),
+            ("chochmat chlaev", "Chochmat HaLev"),
+            ("Kehilla Community Synagogue in Oakland", "Kehilla Community Synagogue"),
         ],
     )
     def test_a_spelling_of_a_listed_name_finds_it(self, answer: str, stored: str) -> None:
