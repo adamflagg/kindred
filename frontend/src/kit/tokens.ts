@@ -262,12 +262,17 @@ export const KIT_FCHIP_WARN =
 // ── The segmented switcher (§18; .cf-seg): every single-choice view filter, counts inside ──
 export const KIT_SEG_WELL =
   'border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** The same well where its choices may not fit on one line: it grows a row instead of overflowing. */
+export const KIT_SEG_WELL_WRAP =
+  'border-border box-border inline-flex min-h-[26px] max-w-full flex-wrap gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
 export const KIT_SEG_BUTTON =
   'inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap'
 export const KIT_SEG_ON = 'bg-primary text-primary-foreground'
 export const KIT_SEG_OFF = 'text-muted-foreground hover:text-foreground bg-transparent'
 /** A choice's count, inside its segment, 3px off its label (a flex button drops the space; mock `.ct`). */
 export const KIT_SEG_COUNT = 'ml-[3px] tabular-nums opacity-75'
+/** A choice's icon, before its label or its count. */
+export const KIT_SEG_ICON = 'mr-1 h-3.5 w-3.5 flex-none'
 /** A choice's second, amber count (the to-link flag): beside the count, never replacing it. */
 export const KIT_SEG_FLAG =
   'ml-1 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[10px] leading-none font-bold'

@@ -4,7 +4,7 @@ import { Camera } from 'lucide-react'
 import toast from '../kit/toast'
 
 import { Modal } from '../kit/Modal'
-import { SwitchButton, SWITCH_WELL } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'
@@ -148,19 +148,14 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
         <span id="feedback-category-label" className={`${KIT_CAPTION_LOOKS.stack} mb-2`}>
           Category
         </span>
-        <div role="group" aria-labelledby="feedback-category-label" className={SWITCH_WELL.grid}>
-          {CATEGORIES.map((cat) => (
-            <SwitchButton
-              key={cat.value}
-              look="grid"
-              type="button"
-              on={category === cat.value}
-              onClick={() => setCategory(cat.value)}
-            >
-              {cat.label}
-            </SwitchButton>
-          ))}
-        </div>
+        <Segmented
+          label="Category"
+          labelledBy="feedback-category-label"
+          wrap
+          value={category}
+          options={CATEGORIES}
+          onChange={setCategory}
+        />
       </div>
 
       {/* Description */}

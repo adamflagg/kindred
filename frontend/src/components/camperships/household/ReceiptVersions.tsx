@@ -5,7 +5,7 @@ import type { ApiAidHouseholdRequest } from '../../../types/api-types'
 import { NEGATIVE_INK } from '../../../kit/moneyInk'
 import type { AidView } from '../view/asOf'
 import { BINDING_TEXT } from '../../../kit/kitStyles'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { ReceiptLabelLine } from '../receipt/ReceiptSentence'
 import {
   bindingPhrase,
@@ -233,26 +233,17 @@ function VersionHead({
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
       {versions.length > 1 && (
-        <div className={SWITCH_WELL.raised}>
-          {versions.map((version) => {
-            const on = version === selected
-            return (
-              <SwitchButton
-                key={version.key}
-                look="raised-lead"
-                on={on}
-                type="button"
-                // A test handle (the switcher is queried by which version is picked).
-                aria-pressed={on}
-                onClick={() => pick(version.key)}
-                lead={version.name}
-              >
-                {version.date !== null && <span>{version.date}</span>}
-                {version.total !== null && <span className="tabular-nums">{version.total}</span>}
-              </SwitchButton>
-            )
-          })}
-        </div>
+        <Segmented
+          label="Version"
+          wrap
+          value={selected.key}
+          options={versions.map((version) => ({
+            value: version.key,
+            label: version.name,
+            details: [version.date, version.total].filter((part) => part !== null),
+          }))}
+          onChange={pick}
+        />
       )}
       <span className={`${HH_NOTE} ml-auto text-xs`}>{compare}</span>
     </div>

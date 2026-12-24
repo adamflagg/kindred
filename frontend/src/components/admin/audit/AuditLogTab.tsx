@@ -30,7 +30,7 @@ import { Card } from '../../../kit/CardSurface'
 import { StateLine } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { TYPE_TONE } from './auditStyles'
 import {
   TYPE_LABEL,
@@ -300,8 +300,8 @@ export function AuditLogTab() {
   const log = useAuditLog(query)
   const actors = useAuditLogActors()
   const typeButtons: Array<AuditFilterType | 'all'> = ['all', ...AUDIT_FILTER_TYPES]
-  const activeType =
-    query.types.length === 1 ? query.types[0] : query.types.length === 0 ? 'all' : null
+  // Nothing is picked while an address asks for several types at once.
+  const activeType = query.types.length > 1 ? null : (query.types[0] ?? 'all')
 
   // One full-value dialog shared by every row (kindred#2880), rather than one
   // Modal instance per row. `openView` drives `isOpen`; `displayView` is
@@ -325,19 +325,16 @@ export function AuditLogTab() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search a person, role, collection, record id or field…"
         />
-        <div className={SWITCH_WELL['well-55']}>
-          {typeButtons.map((type) => (
-            <SwitchButton
-              key={type}
-              look="compact"
-              type="button"
-              on={activeType === type}
-              onClick={() => apply({ types: selectType(type) })}
-            >
-              {type === 'all' ? 'All' : TYPE_LABEL[type]}
-            </SwitchButton>
-          ))}
-        </div>
+        <Segmented<AuditFilterType | 'all'>
+          label="Type"
+          wrap
+          value={activeType}
+          options={typeButtons.map((type) => ({
+            value: type,
+            label: type === 'all' ? 'All' : TYPE_LABEL[type],
+          }))}
+          onChange={(type) => apply({ types: selectType(type) })}
+        />
         <NativeSelect
           aria-label="Person"
           value={query.actor}
@@ -351,17 +348,13 @@ export function AuditLogTab() {
             </option>
           ))}
         </NativeSelect>
-        <div className={SWITCH_WELL['well-55']}>
-          <SwitchButton
-            look="compact"
-            type="button"
-            title="Include sign-ins"
-            on={query.signIns}
-            onClick={() => apply({ signIns: !query.signIns })}
-          >
-            Sign-ins
-          </SwitchButton>
-        </div>
+        {/* One choice, on or off: picked is on. */}
+        <Segmented
+          label="Sign-ins"
+          value={query.signIns ? 'signIns' : null}
+          options={[{ value: 'signIns', label: 'Sign-ins', title: 'Include sign-ins' }]}
+          onChange={() => apply({ signIns: !query.signIns })}
+        />
       </Card>
       <ToolbarText variant="auditHint">
         Search matches who did it, who or what it was done to (name or email), role names,

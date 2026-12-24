@@ -58,7 +58,7 @@ import {
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { FoldToggle } from '../../kit/FoldRow'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
 
@@ -593,24 +593,23 @@ export function SyncTab() {
             {/* Selection Group */}
             <ToolbarRow variant="syncWell">
               {/* Mode Toggle */}
-              <div className={SWITCH_WELL.inset}>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'full'}
-                  onClick={() => setSyncMode('full')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Full
-                </SwitchButton>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'phase'}
-                  onClick={() => setSyncMode('phase')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Phase
-                </SwitchButton>
-              </div>
+              <Segmented
+                label="Mode"
+                value={syncMode}
+                options={[
+                  {
+                    value: 'full',
+                    label: 'Full',
+                    disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                  },
+                  {
+                    value: 'phase',
+                    label: 'Phase',
+                    disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                  },
+                ]}
+                onChange={setSyncMode}
+              />
 
               <ToolbarDivider variant="well" />
 

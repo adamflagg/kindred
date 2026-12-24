@@ -110,7 +110,7 @@ import {
   type PlacementCandidate,
 } from './placementCandidates'
 import { NativeSelect } from '../../kit/NativeSelect'
-import { SwitchButton } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { effectiveBeds, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, writeInEntries } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
@@ -952,52 +952,34 @@ export function AssignFamilyModal({
         {parties.length > 0 && (
           <div
             data-testid="assign-group-chips"
-            // No padding and NO negative margin: this row lives INSIDE the
-            // search box's `flex flex-col gap-[9px] … pb-[9px]` container, so
-            // that container's gap is the single vertical rhythm, its padding
-            // the single bottom gap, and its `px-3.5` the left edge the chip
-            // BOX shares with the typeahead above and the candidate rows below.
-            //
-            // A `-ml-2` was tried here to flush the ICON rather than the box and
-            // it reads as overhanging — the Unplaced popout, which is the
-            // reference for this row, aligns the box and not the glyph.
-            className="flex flex-wrap items-center gap-1"
+            // No padding and NO negative margin: this row lives INSIDE the search box's
+            // `flex flex-col gap-[9px] … pb-[9px]` container, so that container's gap is the
+            // single vertical rhythm, its padding the single bottom gap, and its `px-3.5` the
+            // left edge the strip shares with the typeahead above and the rows below. A block
+            // of its own, because a flex column would stretch the strip across the dialog.
+            className="flex"
           >
-            {groups.map((spec) => {
-              const Icon = spec.Icon
-              const isActive = group === spec.key
-              const count = groupCounts[spec.key]
-              return (
-                <SwitchButton
-                  key={spec.key}
-                  look="icon-count"
-                  type="button"
-                  on={isActive}
-                  // Icon + count, no text label — the popout's locked style.
-                  // The label is the button's only name, a test handle per
-                  // frontend/CLAUDE.md rather than an accessibility posture.
-                  aria-label={spec.label}
-                  aria-pressed={isActive}
-                  title={spec.label}
-                  // Dimmed at zero, never hidden — a chip that vanished could
-                  // not say the group is empty. The active chip stays live at
-                  // zero so a pin can always be undone.
-                  disabled={(count === 0 && !isActive) || isSaving}
-                  // Geometry is the Unplaced popout's, verbatim — same radius,
-                  // padding, icon size and active treatment. One chip row means
-                  // one chip, and the popout is the reference (owner ruling,
-                  // 2026-08-24). Do not re-tune it on this side alone.
-                  onClick={() => {
-                    setGroup((current) => (current === spec.key ? null : spec.key))
-                  }}
-                >
-                  <Icon
-                    className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
-                  />
-                  {count}
-                </SwitchButton>
-              )
-            })}
+            {/* The Unplaced popout's own row of filters, drawn the same (owner ruling, 2026-08-24):
+                icon and count, dimmed at zero but never hidden, the picked one live at zero so a
+                pin can always be undone. */}
+            <Segmented<UnplacedFilterKey>
+              label="Group"
+              wrap
+              value={group}
+              options={groups.map((spec) => ({
+                value: spec.key,
+                label: spec.label,
+                title: spec.label,
+                icon: spec.Icon,
+                iconTone: spec.hueClassName,
+                iconOnly: true,
+                count: groupCounts[spec.key],
+                disabled: (groupCounts[spec.key] === 0 && group !== spec.key) || isSaving,
+              }))}
+              onChange={(key) => {
+                setGroup((current) => (current === key ? null : key))
+              }}
+            />
           </div>
         )}
 

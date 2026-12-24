@@ -18,7 +18,7 @@ import {
   User,
 } from 'lucide-react'
 import { Chip } from '../../kit/Chip'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 import { ParseIntentCard } from './ParseIntentCard'
 import { formatSourceField } from './types'
 import type {
@@ -54,28 +54,15 @@ function SourceToggle({
   onChange: (mode: SourceViewMode) => void
 }) {
   return (
-    <div className={SWITCH_WELL.bark}>
-      <SwitchButton
-        look="tone-amber"
-        on={viewMode === 'debug'}
-        icon={FlaskConical}
-        type="button"
-        onClick={() => onChange('debug')}
-        disabled={!hasDebug}
-      >
-        Debug
-      </SwitchButton>
-      <SwitchButton
-        look="tone-forest"
-        on={viewMode === 'production'}
-        icon={Database}
-        type="button"
-        onClick={() => onChange('production')}
-        disabled={!hasProduction}
-      >
-        Prod
-      </SwitchButton>
-    </div>
+    <Segmented
+      label="Source"
+      value={viewMode}
+      options={[
+        { value: 'debug', label: 'Debug', icon: FlaskConical, disabled: !hasDebug },
+        { value: 'production', label: 'Prod', icon: Database, disabled: !hasProduction },
+      ]}
+      onChange={onChange}
+    />
   )
 }
 

@@ -5,6 +5,7 @@
  */
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Info } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Segmented } from './Segmented'
@@ -80,6 +81,100 @@ describe('Segmented', () => {
     expect(off).toHaveClass('opacity-45', 'cursor-not-allowed')
     await userEvent.click(off)
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  // C2 of the switch family (#3800): what the captured pick-one switches needed of the one strip.
+  describe('what the other modules pick with', () => {
+    it('fills nothing when nothing is picked yet, or the pick was taken back', () => {
+      render(<Segmented label="Show" value={null} options={CHOICES} onChange={vi.fn()} />)
+      for (const button of screen.getAllByRole('button')) {
+        expect(button).toHaveAttribute('aria-pressed', 'false')
+        expect(button).not.toHaveClass('bg-primary')
+      }
+    })
+
+    it('reports a click on the picked choice too, so a page can take the pick back', async () => {
+      const onChange = vi.fn()
+      render(<Segmented label="Show" value="all" options={CHOICES} onChange={onChange} />)
+      await userEvent.click(screen.getByRole('button', { name: 'All 16' }))
+      expect(onChange).toHaveBeenCalledWith('all')
+    })
+
+    it('takes its name from a caption already on the page', () => {
+      render(
+        <>
+          <span id="cap">Category</span>
+          <Segmented
+            label="Show"
+            labelledBy="cap"
+            value="all"
+            options={CHOICES}
+            onChange={vi.fn()}
+          />
+        </>
+      )
+      const well = screen.getByRole('group', { name: 'Category' })
+      expect(well).toHaveAttribute('aria-labelledby', 'cap')
+      expect(well).not.toHaveAttribute('aria-label')
+    })
+
+    it('grows a second row instead of overflowing when it may wrap', () => {
+      const { rerender } = render(
+        <Segmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} wrap />
+      )
+      const well = () => screen.getByRole('group', { name: 'Show' })
+      expect(well()).toHaveClass('min-h-[26px]', 'flex-wrap', 'max-w-full')
+      expect(well()).not.toHaveClass('h-[26px]')
+      rerender(<Segmented label="Show" value="all" options={CHOICES} onChange={vi.fn()} />)
+      expect(well()).toHaveClass('h-[26px]')
+      expect(well()).not.toHaveClass('flex-wrap')
+    })
+
+    it('draws an icon before the label, in its own colour until the choice is picked', () => {
+      const options = [
+        { value: 'a', label: 'Popular', icon: Info, iconTone: 'text-pink-500' },
+        { value: 'b', label: 'A-Z', icon: Info, iconTone: 'text-pink-500' },
+      ] as const
+      render(<Segmented label="Sort" value="a" options={options} onChange={vi.fn()} />)
+      const icon = (name: string) => screen.getByRole('button', { name }).querySelector('svg')
+      expect(icon('Popular')).toHaveClass('h-3.5', 'w-3.5')
+      expect(icon('Popular')).not.toHaveClass('text-pink-500')
+      expect(icon('A-Z')).toHaveClass('text-pink-500')
+    })
+
+    it('draws an icon and its count alone, named by the label it does not print', () => {
+      render(
+        <Segmented
+          label="Need"
+          value={null}
+          options={[{ value: 'power', label: 'Needs power', icon: Info, iconOnly: true, count: 4 }]}
+          onChange={vi.fn()}
+        />
+      )
+      const button = screen.getByRole('button', { name: 'Needs power' })
+      expect(button.textContent.trim()).toBe('4')
+      expect(button.querySelector('span')).not.toHaveClass('opacity-75')
+    })
+
+    it('draws a choice of several parts as a bold name, then its details', () => {
+      render(
+        <Segmented
+          label="Version"
+          value="r1"
+          options={[
+            { value: 'r1', label: 'Round 1', details: ['Mar 9', '$1,200'] },
+            { value: 'now', label: 'Current', details: [] },
+          ]}
+          onChange={vi.fn()}
+        />
+      )
+      const picked = screen.getByRole('button', { name: /Round 1/ })
+      expect(picked.querySelector('b')).toHaveTextContent('Round 1')
+      expect([...picked.querySelectorAll('span')].map((s) => s.textContent)).toEqual([
+        'Mar 9',
+        '$1,200',
+      ])
+    })
   })
 
   describe('flagged', () => {
