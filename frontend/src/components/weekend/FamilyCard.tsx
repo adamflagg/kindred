@@ -615,8 +615,9 @@ const FamilyCardInner = memo(function FamilyCardInner({
   // The WHOLE card opens the party, except what has a click of its own: the
   // icons, the note corner, and the inner button (which opens it itself).
   // `contains`, because React passes up clicks from a tooltip's bubble and the
-  // note popover too, though both are drawn outside the card. A drag never
-  // gets here: dnd-kit swallows the click that ends one.
+  // note popover too, though both are drawn outside the card. A drop never
+  // gets here: dnd-kit swallows the click that ends one. A drag backed out of
+  // with Escape can, if the button is let go over the card, as on `CamperCard`.
   const openFromCard = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as Element
     if (!event.currentTarget.contains(target) || target.closest('button, a') !== null) return

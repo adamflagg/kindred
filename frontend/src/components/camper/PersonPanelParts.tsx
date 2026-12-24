@@ -22,7 +22,7 @@ import { isRetired } from '../../utils/retired'
 import { CampMinderIcon } from '../icons'
 import { journeyDisplayState } from './journeyRowModel'
 
-/** `Mary Ann`, `mary ann` and `MaryAnn` are one name. */
+/** `Anna Lise`, `anna lise` and `AnnaLise` are one name. */
 const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
 
 /**

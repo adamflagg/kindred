@@ -350,14 +350,11 @@ describe('GuestDetailsPanel — who is in the cabin', () => {
   it('shows a cut name whole when it is pointed at, a write-in’s too', () => {
     const cabin = {
       ...CABIN,
-      write_ins: [{ unit_id: 'u1', occupant_name: 'Rosalind Zabriskie-Featherstonehaugh' }],
+      write_ins: [{ unit_id: 'u1', occupant_name: 'Rosamund Thistlewood-Igwe' }],
     } as LodgingUnitRow
-    const mate = named(1000005, 'Persephone Vandermeulen-Achterberg')
+    const mate = named(1000005, 'Maximiliana Featherstonehaugh-Wickersham')
     show({ parties: [guest(), mate], units: [cabin] })
-    for (const name of [
-      'Persephone Vandermeulen-Achterberg',
-      'Rosalind Zabriskie-Featherstonehaugh',
-    ]) {
+    for (const name of ['Maximiliana Featherstonehaugh-Wickersham', 'Rosamund Thistlewood-Igwe']) {
       expect(screen.getByText(name)).toHaveAttribute('title', name)
     }
   })

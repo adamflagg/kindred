@@ -2221,10 +2221,10 @@ describe('FamilyCard — an adult weekend guest is two lines (kindred#2868)', ()
   })
 
   it('shows a cut name whole when it is pointed at', () => {
-    draw(guest({ display_name: 'Persephone Featherstonehaugh-Abernathy' }))
+    draw(guest({ display_name: 'Maximiliana Featherstonehaugh-Wickersham' }))
     expect(screen.getByTestId('family-card-name')).toHaveAttribute(
       'title',
-      'Persephone Featherstonehaugh-Abernathy'
+      'Maximiliana Featherstonehaugh-Wickersham'
     )
   })
 
