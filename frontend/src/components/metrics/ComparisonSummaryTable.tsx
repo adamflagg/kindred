@@ -1,5 +1,5 @@
 /**
- * ComparisonSummaryTable - Lightweight wrapper around ComparisonTable for
+ * ComparisonSummaryTable - A year-over-year comparison table for
  * common patterns. Accepts two arrays of {name, value} and merges them
  * into comparison rows with delta calculation.
  *

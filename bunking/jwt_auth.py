@@ -33,6 +33,10 @@ def _decode_jwt_claims_unsafe(token: str) -> dict[str, Any]:
         return {}
 
 
+class TokenCheckUnavailableError(Exception):
+    """PocketBase could not say whether a token is valid: unreachable, slow, failing or rate-limiting."""
+
+
 class PocketBaseTokenValidator:
     """Validates PocketBase-issued JWT tokens by calling PocketBase API."""
 
@@ -45,7 +49,9 @@ class PocketBaseTokenValidator:
         """
         Validate a PocketBase token by calling the auth-refresh endpoint.
 
-        Returns user claims if valid, None otherwise.
+        Returns user claims if valid, None if PocketBase refused the token. Raises
+        TokenCheckUnavailableError when PocketBase could not answer, which says nothing
+        about the token: the caller must not treat it as a sign-out.
         """
         # Security: Early rejection of admin tokens
         # Decode without verification to check collection ID
@@ -79,8 +85,14 @@ class PocketBaseTokenValidator:
                 timeout=5.0,
             )
 
+            if response.status_code == 429 or response.status_code >= 500:
+                raise TokenCheckUnavailableError(f"PocketBase auth-refresh answered {response.status_code}")
+
             if response.status_code == 200:
-                data = response.json()
+                try:
+                    data = response.json()
+                except ValueError as e:
+                    raise TokenCheckUnavailableError("PocketBase auth-refresh answered 200 without JSON") from e
                 record = data.get("record", {})
 
                 # Build claims from PocketBase user record
@@ -104,9 +116,14 @@ class PocketBaseTokenValidator:
             logger.debug(f"PocketBase auth-refresh returned status {response.status_code}")
             return None
 
-        except httpx.TimeoutException:
-            logger.warning("PocketBase token validation timed out")
+        except TokenCheckUnavailableError:
+            raise
+        except httpx.LocalProtocolError:
+            # The token itself cannot be sent as a header, so it is no token PocketBase issued.
+            logger.debug("Bearer token is not a legal header value")
             return None
+        except httpx.RequestError as e:
+            raise TokenCheckUnavailableError(f"PocketBase auth-refresh failed: {type(e).__name__}") from e
         except Exception as e:
             logger.error(f"Error validating PocketBase token: {type(e).__name__}: {e}")
             return None

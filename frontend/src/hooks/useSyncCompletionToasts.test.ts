@@ -456,9 +456,9 @@ describe('useSyncCompletionToasts stays quiet for hourly runs', () => {
   function finish(syncType: string, end: Record<string, unknown>) {
     mockSyncStatus = {
       [syncType]: { status: 'running', trigger: end['trigger'] },
-    } as unknown as SyncStatusResponse
+    }
     const { rerender } = renderHook(() => useSyncCompletionToasts())
-    mockSyncStatus = { [syncType]: end } as unknown as SyncStatusResponse
+    mockSyncStatus = { [syncType]: end }
     rerender()
   }
 

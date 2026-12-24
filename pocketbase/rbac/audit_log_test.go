@@ -54,7 +54,7 @@ func TestViewAsWritesAreRecordedAgainstTheRealAdmin(t *testing.T) {
 		authAs(t, headers, createUser(t, app, viewAsEmail, true, nil))
 		headers[ViewAsHeader] = "registration.manage"
 	}
-	regConfig := `{"key":"reg_dates","metadata":{"business_category":"registration"}}`
+	regConfig := `{"category":"registration","config_key":"priority_reg_date"}`
 	assertRealAdmin := func(t testing.TB, app *tests.TestApp, want int) {
 		t.Helper()
 		rows := audittest.RowsOfType(t, app, audit.TypeSettings)
@@ -73,7 +73,7 @@ func TestViewAsWritesAreRecordedAgainstTheRealAdmin(t *testing.T) {
 			Name: "a single write while previewing", Method: http.MethodPost,
 			URL: "/api/collections/config/records", Body: strings.NewReader(regConfig),
 			TestAppFactory: factory, BeforeTestFunc: asPreviewingAdmin, Headers: headers,
-			ExpectedStatus: 200, ExpectedContent: []string{`"key":"reg_dates"`},
+			ExpectedStatus: 200, ExpectedContent: []string{`"config_key":"priority_reg_date"`},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
 				assertRealAdmin(t, app, 1)
 			},

@@ -6,7 +6,7 @@ Verifies that:
 3. The set is used for filtering during resolution (tested elsewhere)"""
 
 from typing import Any, cast
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 
 class TestOrchestratorStaffNameDetection:
@@ -18,7 +18,7 @@ class TestOrchestratorStaffNameDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         assert hasattr(orchestrator, "staff_name_detector")
@@ -30,7 +30,7 @@ class TestOrchestratorStaffNameDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         raw_requests = [
@@ -61,7 +61,7 @@ class TestOrchestratorStaffNameDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         raw_requests: list[dict[str, Any]] = [
@@ -79,7 +79,7 @@ class TestOrchestratorStaffNameDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         raw_requests = [{"bunking_notes": "Per Jordan, bunk Sarah with Emily", "internal_notes": ""}]
@@ -99,7 +99,7 @@ class TestOrchestratorStaffNameDetection:
             RequestOrchestrator,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         raw_requests = [{"bunking_notes": "Mom called", "internal_notes": "Per Jordan, okay"}]
@@ -121,7 +121,7 @@ class TestOrchestratorStaffNameDetection:
             ResolutionResult,
         )
 
-        pb = Mock()
+        pb = MagicMock()
         orchestrator = RequestOrchestrator(pb=pb, year=2025, session_cm_ids=[])
 
         # Set up detected staff names

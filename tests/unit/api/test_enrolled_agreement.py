@@ -1,24 +1,39 @@
-"""Today, Overview, Forecast and Velocity's Enrolled view give one enrolled count per session (owner, 2026-12-22).
+"""Every page that counts enrolled campers gives one count per session (owner, 2026-12-22): Today, Overview, Geographic,
+Forecast, Velocity's Enrolled view, Retention and Trends > Overview. So do the pages that count who cancelled.
 
-One made-up season served to all four, holding every camper a page could count on the wrong day: approved after the day
+One made-up season served to them all, holding every camper a page could count on the wrong day: approved after the day
 shown, let in off the waitlist, cancelled in the evening, in two sessions, and never given a spot. Read on an ordinary
 day and on the day after each opening, where a page of its own would drift first.
 """
 
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from api.services.cancellation_service import CancellationService
 from api.services.forecast_service import ForecastService
+from api.services.historical_service import HistoricalService
 from api.services.registration_service import RegistrationService
+from api.services.retention_service import RetentionService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from tests.unit.api.test_velocity_enrolled import AG, CAMP, S1, S2, SESSIONS, STARTS, Charges, Records, _app, _on, _repo
 
 OPENS = {"priority_reg_date": 0, "early_reg_date": 7, "open_reg_date": 14}
 CANCELLED = 32
-PAGES = ("today", "overview", "overview_by_length", "forecast", "velocity")
+PAGES = (
+    "today",
+    "overview",
+    "overview_by_length",
+    "geographic",
+    "forecast",
+    "velocity",
+    "retention",
+    "trends_overview",
+)
+CANCELLED_PAGES = ("overview", "cancellations", "cancellations_by_session", "trends_cancellations", "trends_overview")
 
 
 def _evening(app: Any, day: int, year: int) -> Any:
@@ -52,6 +67,13 @@ def _served(records: Records) -> Any:
     repo.fetch_registration_dates.side_effect = lambda year, **_kw: (
         {name: _on(day, year) for name, day in OPENS.items()} if year in STARTS else {}
     )
+    # Geographic adds up its cities, so everybody lives in one
+    repo.fetch_persons.side_effect = lambda year: {
+        app.person_id: SimpleNamespace(**vars(app.expand["person"]), normalized_city="Springfield, IL")
+        for app in records.get(year, [])
+    }
+    repo.fetch_bunk_assignments.return_value = []
+    repo.fetch_status_history.return_value = []
     return repo
 
 
@@ -70,6 +92,26 @@ async def _per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
             2027, sid, compare_years=[2026], session_types=CAMP, today=today
         )
         velocity[sid] = page.daily[-1].enrolled if live else page.prior_years[0].at_current_point
+    retention = await RetentionService(repo).calculate_retention(
+        year - 1, year, CAMP, same_point_of=None if live else 2027, today=today
+    )
+    retention_rows = {row.session_cm_id: row.base_count for row in retention.by_session}
+    geographic: dict[int, int | None] = {}
+    trends: dict[int, int | None] = {}
+    for sid in (S1, S2):
+        picked = await RegistrationService(repo).calculate_registration(
+            year,
+            CAMP,
+            session_cm_id=sid,
+            all_parts=True,
+            picked_in=2027,
+            same_point_of=None if live else 2027,
+            today=today,
+        )
+        geographic[sid] = sum(city.count for city in picked.by_city)
+        # Its rows by year read every season as it stands; its live row sets that beside last year on the same day
+        [now] = (await HistoricalService(repo).calculate_historical_trends([2027], CAMP, sid)).years
+        trends[sid] = now.total_enrolled if live else picked.total_enrolled
     overview_rows = {row.session_cm_id: row.count for row in overview.by_session}
     # Length Enrollment Comparison and the length charts read these
     by_length = {s.session_cm_id: s.count for row in overview.by_session_length_by_session or [] for s in row.sessions}
@@ -77,6 +119,9 @@ async def _per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
         "today": {r.session_cm_id: r.enrolled if live else r.prior for r in fill.rows if r.session_cm_id in (S1, S2)},
         "overview": {sid: overview_rows.get(sid, 0) for sid in (S1, S2)},
         "overview_by_length": {sid: by_length.get(sid, 0) for sid in (S1, S2)},
+        "geographic": geographic,
+        "retention": {sid: retention_rows.get(sid, 0) for sid in (S1, S2)},
+        "trends_overview": trends,
         "forecast": {
             r.session_cm_id: r.enrolled if live else r.prior_year_count
             for r in forecast.sessions
@@ -126,3 +171,41 @@ async def test_a_length_is_one_count_on_every_by_length_table(day: int) -> None:
     assert {r.length: sum(enrolled[sid] for sid in r.session_cm_ids) for r in fill.lengths.rows} == {
         r.length: r.enrolled for r in forecast.lengths.rows
     }
+
+
+async def _cancelled_per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
+    """Each page's cancelled count for ``year``, looked at on 2027's registration day ``day``."""
+    repo, today = _served({2027: _season(2027), 2026: _season(2026)}), STARTS[2027] + timedelta(days=day)
+    live = year == 2027
+    ask: dict[str, Any] = {"picked_in": 2027, "same_point_of": None if live else 2027, "today": today}
+    counts: dict[str, dict[int, int | None]] = {page: {} for page in CANCELLED_PAGES}
+    for sid in (S1, S2):
+        overview = await RegistrationService(repo).calculate_registration(
+            year, CAMP, session_cm_id=sid, all_parts=True, **ask
+        )
+        page = await CancellationService(repo).calculate_cancellations(year, CAMP, session_cm_id=sid, **ask)
+        curve = await VelocityService(repo).get_velocity(
+            2027, sid, compare_years=[2026], session_types=CAMP, metric="cancellation", today=today
+        )
+        [now] = (await HistoricalService(repo).calculate_historical_trends([2027], CAMP, sid)).years
+        [last_year] = curve.prior_year_cancelled_to_date
+        counts["overview"][sid] = overview.total_cancelled
+        counts["cancellations"][sid] = page.total_cancelled
+        counts["cancellations_by_session"][sid] = sum(row.total_cancelled for row in page.by_session)
+        counts["trends_cancellations"][sid] = curve.cancelled_to_date if live else last_year.cancelled_at_current_week
+        counts["trends_overview"][sid] = now.total_cancelled if live else overview.total_cancelled
+    return counts
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("day", "session_1"),
+    [pytest.param(7, 0, id="the day before"), pytest.param(8, 1, id="the evening it happened"), pytest.param(9, 1)],
+)
+async def test_who_had_cancelled_last_year_by_the_same_day_is_one_count(day: int, session_1: int) -> None:
+    assert await _cancelled_per_session(2026, day) == {key: {S1: session_1, S2: 0} for key in CANCELLED_PAGES}
+
+
+@pytest.mark.asyncio
+async def test_who_has_cancelled_this_year_is_one_count() -> None:
+    assert await _cancelled_per_session(2027, 21) == {key: {S1: 1, S2: 0} for key in CANCELLED_PAGES}

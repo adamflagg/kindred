@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { ChartSideTable } from '../../components/metrics/ChartSideTable'
 import { ComparisonSummaryTable } from '../../components/metrics/ComparisonSummaryTable'
-import { ComparisonTable } from '../../components/metrics/ComparisonTable'
 import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
 import { GeoDetailList } from '../../components/metrics/geo/GeoDetailList'
 import { RetentionGenderTable } from '../../components/metrics/RetentionGenderTable'
@@ -174,22 +173,6 @@ describe('Analytics components', () => {
       />
     )
     expectFixture('table', 'comparison-summary-table-sortable', tablesOf(container, 'table', 2))
-  })
-
-  it('comparison-table', () => {
-    const { container } = render(
-      <ComparisonTable
-        title="Enrolment"
-        yearALabel="2026"
-        yearBLabel="2025"
-        rows={[
-          { label: 'Session A', yearA: 40, yearB: 30, change: 10, changePercent: 33.3 },
-          { label: 'Session B', yearA: 20, yearB: 30, change: -10, changePercent: -33.3 },
-          { label: 'Session C', yearA: 20, yearB: 20, change: 0, changePercent: 0 },
-        ]}
-      />
-    )
-    expectFixture('table', 'comparison-table', tablesOf(container, 'table', 2))
   })
 
   it('session-breakdown-table', () => {

@@ -29,12 +29,12 @@ vi.mock('../contexts/AuthContext', () => ({
 const originalFetch = globalThis.fetch
 
 describe('fetchWithAuth 401 handling', () => {
-  let mockLocation: { pathname: string; href: string }
+  let mockLocation: { pathname: string; search: string; hash: string; href: string }
 
   beforeEach(() => {
     mockClear.mockClear()
     // Mock window.location
-    mockLocation = { pathname: '/analytics/retention', href: '' }
+    mockLocation = { pathname: '/analytics/retention', search: '?year=2025', hash: '', href: '' }
     Object.defineProperty(window, 'location', {
       value: mockLocation,
       writable: true,
@@ -46,37 +46,36 @@ describe('fetchWithAuth 401 handling', () => {
     globalThis.fetch = originalFetch
   })
 
-  it('should clear auth and redirect on 401 response', async () => {
-    // Mock fetch to return 401
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response('Unauthorized', { status: 401 }))
+  async function call(status: number) {
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response('{}', { status }))
+    const { useApiWithAuth } = await import('./useApiWithAuth')
+    const { result } = renderHook(() => useApiWithAuth())
+    return result.current.fetchWithAuth('/api/test')
+  }
 
-    // fetchWithAuth wraps globalThis.fetch and checks for 401
-    // We verify the contract: 401 response => clear auth + redirect
-    const response = await globalThis.fetch('/api/test')
+  it('signs out and goes to sign in on a 401, keeping the season in the address', async () => {
+    const response = await call(401)
+
     expect(response.status).toBe(401)
-
-    // The hook should handle this - we verify the expected behavior pattern:
-    // pb.authStore.clear() is called and window.location.href is set
-    // This test documents the expected contract
+    expect(mockClear).toHaveBeenCalledTimes(1)
+    expect(mockLocation.href).toBe(
+      `/login?from=${encodeURIComponent('/analytics/retention?year=2025')}`
+    )
   })
 
-  it('should not redirect when already on login page', async () => {
+  it('does not redirect when already on the sign-in page', async () => {
     mockLocation.pathname = '/login'
-
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response('Unauthorized', { status: 401 }))
-
-    // The contract: when on /login, 401 should NOT trigger redirect
-    const response = await globalThis.fetch('/api/test')
-    expect(response.status).toBe(401)
+    await call(401)
     expect(mockLocation.href).toBe('')
   })
 
-  it('should pass through non-401 responses normally', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(new Response('OK', { status: 200 }))
+  // 503 is what the API answers when it could not check the session: the session stays.
+  it.each([200, 403, 500, 503])('stays signed in on a %i', async (status) => {
+    const response = await call(status)
 
-    const response = await globalThis.fetch('/api/test')
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(status)
     expect(mockClear).not.toHaveBeenCalled()
+    expect(mockLocation.href).toBe('')
   })
 })
 

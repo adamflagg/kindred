@@ -638,96 +638,96 @@ class AttendeeRepository:
                 - person_sessions: Dict[int, List[int]] - current year person → session mapping
                 - person_previous_year_sessions: Dict[int, List[int]] - previous year mapping
                 - stats: Dict with filtering/enrollment statistics
+
+        Raises:
+            Exception: Whatever the attendee read raised. An empty result means nobody is enrolled,
+                so a failed read must not look like one.
         """
-        try:
-            # Determine current year filter
-            if current_session_cm_ids:
-                current_year_valid = {sid for sid in current_session_cm_ids if sid in valid_session_ids}
-                if not current_year_valid:
-                    return {
-                        "person_sessions": {},
-                        "person_previous_year_sessions": {},
-                        "stats": {"error": "No valid bunking sessions in requested IDs"},
-                    }
-            else:
-                current_year_valid = valid_session_ids
+        # Determine current year filter
+        if current_session_cm_ids:
+            current_year_valid = {sid for sid in current_session_cm_ids if sid in valid_session_ids}
+            if not current_year_valid:
+                return {
+                    "person_sessions": {},
+                    "person_previous_year_sessions": {},
+                    "stats": {"error": "No valid bunking sessions in requested IDs"},
+                }
+        else:
+            current_year_valid = valid_session_ids
 
-            # Load attendees for current AND previous year
-            previous_year = year - 1
-            filter_str = f"(year = {year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}"
+        # Load attendees for current AND previous year
+        previous_year = year - 1
+        filter_str = f"(year = {year} || year = {previous_year}) && status = 'enrolled' && {LIVE_FILTER}"
 
-            attendees = self.pb.collection("attendees").get_full_list(
-                query_params={"filter": filter_str, "expand": "person,session"}
-            )
+        attendees = self.pb.collection("attendees").get_full_list(
+            query_params={"filter": filter_str, "expand": "person,session"}
+        )
 
-            # Build mappings
-            person_sessions: dict[int, list[int]] = {}
-            person_previous_year_sessions: dict[int, list[int]] = {}
-            multi_session_count = 0
-            filtered_count = 0
-            prev_year_count = 0
+        # Build mappings
+        person_sessions: dict[int, list[int]] = {}
+        person_previous_year_sessions: dict[int, list[int]] = {}
+        multi_session_count = 0
+        filtered_count = 0
+        prev_year_count = 0
 
-            for attendee in attendees:
-                person = get_person_from_expand(attendee)
-                session = get_session_from_expand(attendee)
+        for attendee in attendees:
+            person = get_person_from_expand(attendee)
+            session = get_session_from_expand(attendee)
 
-                if not person or not session:
-                    continue
+            if not person or not session:
+                continue
 
-                person_cm_id = getattr(person, "cm_id", None)
-                session_cm_id = getattr(session, "cm_id", None)
-                attendee_year = getattr(attendee, "year", None)
+            person_cm_id = getattr(person, "cm_id", None)
+            session_cm_id = getattr(session, "cm_id", None)
+            attendee_year = getattr(attendee, "year", None)
 
-                # Skip if any required field is missing
-                if person_cm_id is None or session_cm_id is None or attendee_year is None:
-                    continue
+            # Skip if any required field is missing
+            if person_cm_id is None or session_cm_id is None or attendee_year is None:
+                continue
 
-                # Filter by valid session CM IDs (all bunking sessions)
-                if session_cm_id not in valid_session_ids:
+            # Filter by valid session CM IDs (all bunking sessions)
+            if session_cm_id not in valid_session_ids:
+                filtered_count += 1
+                continue
+
+            if attendee_year == year:
+                # Current year - also filter by requested sessions
+                if session_cm_id not in current_year_valid:
                     filtered_count += 1
                     continue
 
-                if attendee_year == year:
-                    # Current year - also filter by requested sessions
-                    if session_cm_id not in current_year_valid:
-                        filtered_count += 1
-                        continue
+                if person_cm_id not in person_sessions:
+                    person_sessions[person_cm_id] = []
 
-                    if person_cm_id not in person_sessions:
-                        person_sessions[person_cm_id] = []
+                if session_cm_id not in person_sessions[person_cm_id]:
+                    person_sessions[person_cm_id].append(session_cm_id)
 
-                    if session_cm_id not in person_sessions[person_cm_id]:
-                        person_sessions[person_cm_id].append(session_cm_id)
+                if len(person_sessions[person_cm_id]) > 1:
+                    multi_session_count += 1
 
-                    if len(person_sessions[person_cm_id]) > 1:
-                        multi_session_count += 1
+            elif attendee_year == previous_year:
+                # Previous year - for disambiguation
+                if person_cm_id not in person_previous_year_sessions:
+                    person_previous_year_sessions[person_cm_id] = []
 
-                elif attendee_year == previous_year:
-                    # Previous year - for disambiguation
-                    if person_cm_id not in person_previous_year_sessions:
-                        person_previous_year_sessions[person_cm_id] = []
+                if session_cm_id not in person_previous_year_sessions[person_cm_id]:
+                    person_previous_year_sessions[person_cm_id].append(session_cm_id)
+                    prev_year_count += 1
 
-                    if session_cm_id not in person_previous_year_sessions[person_cm_id]:
-                        person_previous_year_sessions[person_cm_id].append(session_cm_id)
-                        prev_year_count += 1
+        # Build stats
+        unique_persons = len(person_sessions)
+        total_enrollments = sum(len(s) for s in person_sessions.values())
+        prev_year_persons = len(person_previous_year_sessions)
 
-            # Build stats
-            unique_persons = len(person_sessions)
-            total_enrollments = sum(len(s) for s in person_sessions.values())
-            prev_year_persons = len(person_previous_year_sessions)
-
-            return {
-                "person_sessions": person_sessions,
-                "person_previous_year_sessions": person_previous_year_sessions,
-                "stats": {
-                    "unique_persons": unique_persons,
-                    "total_enrollments": total_enrollments,
-                    "multi_session_count": multi_session_count,
-                    "filtered_count": filtered_count,
-                    "prev_year_persons": prev_year_persons,
-                    "prev_year_count": prev_year_count,
-                },
-            }
-
-        except Exception as e:
-            return {"person_sessions": {}, "person_previous_year_sessions": {}, "stats": {"error": str(e)}}
+        return {
+            "person_sessions": person_sessions,
+            "person_previous_year_sessions": person_previous_year_sessions,
+            "stats": {
+                "unique_persons": unique_persons,
+                "total_enrollments": total_enrollments,
+                "multi_session_count": multi_session_count,
+                "filtered_count": filtered_count,
+                "prev_year_persons": prev_year_persons,
+                "prev_year_count": prev_year_count,
+            },
+        }

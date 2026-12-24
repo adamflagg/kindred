@@ -44,17 +44,13 @@ export const SHEETS_WORKBOOK_LIST_FILTER = 'workbook_type != "fc_roster"'
  * Fetch the data-export workbooks, ordered by year descending.
  *
  * Exported separately from the hook so the filter is testable without rendering.
+ * A failed read is thrown, for the tab's error panel: an empty list means "No workbooks yet".
  */
 export async function fetchSheetsWorkbooks(): Promise<SheetsWorkbook[]> {
-  try {
-    return await pb.collection('sheets_workbooks').getFullList<SheetsWorkbook>({
-      filter: SHEETS_WORKBOOK_LIST_FILTER,
-      sort: '-year,workbook_type',
-    })
-  } catch (error) {
-    console.error('Failed to load sheets workbooks:', error)
-    return []
-  }
+  return pb.collection('sheets_workbooks').getFullList<SheetsWorkbook>({
+    filter: SHEETS_WORKBOOK_LIST_FILTER,
+    sort: '-year,workbook_type',
+  })
 }
 
 /**

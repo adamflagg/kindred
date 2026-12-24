@@ -48,6 +48,7 @@ EXPECTED_GRAPH_INVALIDATING_SYNCS = {
     "bunk_assignments",  # bunk_assignments -- the hourly job; the graph draws it
     "normalize_geographic",  # persons
     "stranded_assignment_cleanup",  # bunk_assignments_draft
+    "reconcile_request_lifecycle",  # bunk_requests -- a moved camper's old-session requests
     "process_requests",  # bunk_requests
 }
 

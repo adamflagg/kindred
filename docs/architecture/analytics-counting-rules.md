@@ -119,10 +119,16 @@ Update this table in the PR that changes a page. Two tests hold it:
 
 - `tests/unit/api/test_counting_rule_guard.py` fails if a page reads a season's raw dates for itself, or an old way to read a past day
   comes back.
-- `tests/unit/api/test_enrolled_agreement.py` serves one season to Today, Overview (its session rows and its length table), Forecast and
-  Velocity's Enrolled view and expects one count per session, and one per length on Today's, Forecast's and Overview's length tables.
+- `tests/unit/api/test_enrolled_agreement.py` serves one season to Today, Overview (its session rows and its length table), Geographic,
+  Forecast, Velocity's Enrolled view, Retention and Trends > Overview and expects one count per session, and one per length on Today's,
+  Forecast's and Overview's length tables. Overview, both Cancellations pages and Trends > Overview give one cancelled count too.
 
 `tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
+
+**A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
+replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick. Four figures wait for a ruling, and the
+test names them: Overview's "Enrollment by Session Length" bar (a camper in two sessions of one length counts twice on the bar and is one
+row on the list), Retention's "Returning Campers by Gender", Re-enrolled, and a school with no tidied name.
 
 ## Adding or changing a number
 

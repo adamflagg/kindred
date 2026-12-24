@@ -9,6 +9,7 @@ Fictional data: 2025 has a 1-week and a 2-week main session, 2026 the same two.
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -165,6 +166,50 @@ class TestDrilldownMatchesTheCard:
 
         assert {r.person_id for r in result} == {2, 4}
         assert all(r.is_returning for r in result)
+
+
+class TestThisYearsSessionBarList:
+    """The list behind a "Retention by <this year> Session" bar holds the campers the bar counts as returned."""
+
+    @staticmethod
+    async def _list(repo: Mock, **ask: Any) -> dict[int, list[str]]:
+        """Each listed camper and last year's sessions beside them, for this year's 2-week bar (2002)."""
+        card = await RetentionService(repo).calculate_retention(2025, 2026, **ask)
+        [bar] = [row for row in card.by_session if row.session_cm_id == 2002]
+        rows = await DrilldownService(repo).get_attendees_for_breakdown(
+            year=2025, breakdown_type="retention_session", breakdown_value="2002", compare_year=2026, **ask
+        )
+        assert len(rows) == bar.returned_count
+        assert all(row.is_returning for row in rows)
+        return {row.person_id: [s.session_name for s in row.sessions] for row in rows}
+
+    @pytest.mark.asyncio
+    async def test_an_all_gender_cabin_camper_is_on_the_sessions_list(self) -> None:
+        cabin = create_mock_session(2004, "All-Gender Cabin", 2026, "ag", "2026-06-21", "2026-07-04", parent_id=2002)
+        repo = _repo({2026: [create_mock_attendee(3, 2004, 2026, session=cabin)]}, {2026: {2004: cabin}})
+
+        assert set(await self._list(repo, session_types=["main", "embedded", "ag"])) == {2, 3, 4}
+
+    @pytest.mark.asyncio
+    async def test_a_returner_from_another_program_is_listed_with_where_they_were(self) -> None:
+        quest_25 = create_mock_session(1003, "Rock Quest", 2025, "quest", "2025-06-15", "2025-06-27")
+        repo = _repo(
+            {
+                2025: [create_mock_attendee(6, 1003, 2025, session=quest_25)],
+                2026: [create_mock_attendee(6, 2002, 2026, session=TWO_WEEK_26)],
+            },
+            {2025: {1003: quest_25}},
+        )
+        repo.fetch_persons.return_value = {**PERSONS, 6: create_mock_person(6, "Camper6", "Testfamily", "F", 5)}
+
+        listed = await self._list(repo, session_types=["main", "embedded", "ag"])
+
+        assert listed == {2: ["Taste"], 4: ["Taste"], 6: ["Rock Quest"]}
+
+    @pytest.mark.asyncio
+    async def test_a_length_picks_no_part_of_the_list(self) -> None:
+        # Last year's campers of the bar were in a 1-week session: the 2-week pick lists them all the same
+        assert set(await self._list(_repo(), session_types=["main", "embedded", "ag"], duration="2-week")) == {2, 4}
 
 
 QUEST_26 = create_mock_session(2003, "Rock Quest", 2026, "quest", "2026-06-14", "2026-06-26")

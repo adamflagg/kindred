@@ -2,7 +2,6 @@
 package rbac
 
 import (
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
-	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // flattenPermissions takes permission arrays from multiple roles,
@@ -75,35 +73,16 @@ func recomputeUserPermissions(app core.App, userID string) error {
 
 const permRegistrationManage = "registration.manage"
 
-// extractBusinessCategory reads metadata.business_category from a raw config
-// metadata value. The representation differs by source: Record.Get on a json
-// field returns a types.JSONRaw ([]byte), while a parsed request body yields a
-// map[string]any — handle both. Returns "" if the value is absent, unparseable,
-// or has no business_category key.
-func extractBusinessCategory(raw any) string {
-	var m map[string]any
-	switch v := raw.(type) {
-	case map[string]any:
-		m = v
-	case types.JSONRaw:
-		if len(v) == 0 {
-			return ""
-		}
-		if err := json.Unmarshal(v, &m); err != nil {
-			return ""
-		}
-	case []byte:
-		if len(v) == 0 {
-			return ""
-		}
-		if err := json.Unmarshal(v, &m); err != nil {
-			return ""
-		}
-	default:
-		return ""
-	}
-	cat, _ := m["business_category"].(string)
-	return cat
+// registrationManageCategories are the config categories Manage > Registration
+// writes, so the ones a non-admin holding registration.manage may write:
+// registration dates; participant goals (budget); and grade ranges, caps and the
+// Limited number (session_availability). Matched against the row's `category`
+// column. metadata.business_category only groups rows on the admin Config tab:
+// goals and grade rows carry none, and any caller can put one in a body.
+var registrationManageCategories = map[string]bool{
+	"registration":         true,
+	"budget":               true,
+	"session_availability": true,
 }
 
 // configWriteDecision is the authorization outcome for a config write, extracted
@@ -120,15 +99,14 @@ const (
 // decideConfigWrite is the pure authorization policy for a config write.
 //
 // Superusers (PocketBase _/ admin dashboard) and admins bypass every check.
-// A non-admin needs registration.manage AND may only write registration-category
-// configs, enforced on two categories:
-//   - originalCategory — the STORED value. For updates it must be "registration",
-//     so a non-admin can't edit a solver config (or relabel one to "registration"
+// A non-admin needs registration.manage AND may only write configs in
+// registrationManageCategories, enforced on two values of the category column:
+//   - originalCategory — the STORED value. For updates it must be in the set, so
+//     a non-admin can't edit a solver config (or relabel one to "registration"
 //     in the same write to gain access). Empty/ignored for creates.
-//   - resultCategory — the value that will be SAVED (post-body). It must be
-//     "registration" in all cases, so the config can't be moved out of the
-//     registration bucket by setting another category, blanking it, or dropping
-//     the metadata key.
+//   - resultCategory — the value that will be SAVED (post-body). It must be in
+//     the set in all cases, so the config can't be moved out of it by setting
+//     another category or blanking it. A blank or unknown category is refused.
 func decideConfigWrite(
 	isSuperuser, isAdmin, hasRegistrationManage bool,
 	originalCategory, resultCategory string,
@@ -140,13 +118,13 @@ func decideConfigWrite(
 	if !hasRegistrationManage {
 		return configWriteDenyMissingPermission
 	}
-	// Eligibility (updates only): the stored row must already be a registration
-	// config. Creates have no stored row, so this is governed by the result check.
-	if !isCreate && !isRegistrationConfig(originalCategory) {
+	// Eligibility (updates only): the stored row must already be in the set.
+	// Creates have no stored row, so this is governed by the result check.
+	if !isCreate && !registrationManageCategories[originalCategory] {
 		return configWriteDenyWrongCategory
 	}
-	// The resulting row must remain (or, for creates, be) a registration config.
-	if !isRegistrationConfig(resultCategory) {
+	// The resulting row must remain (or, for creates, be) in the set.
+	if !registrationManageCategories[resultCategory] {
 		if isCreate {
 			return configWriteDenyWrongCategory
 		}
@@ -155,13 +133,13 @@ func decideConfigWrite(
 	return configWriteAllow
 }
 
-// guardConfigWrite ensures non-admin users can only write registration-category
-// configs. Superusers and admin users bypass this check (they can write any
-// config). Non-admin users with registration.manage can only write configs whose
-// metadata.business_category is "registration" — evaluated on the stored record
-// (eligibility) and on the resulting post-body record (to prevent category
-// mutation). isCreate is true for OnRecordCreateRequest, where there is no stored
-// record yet.
+// guardConfigWrite ensures non-admin users can only write the configs behind
+// Manage > Registration. Superusers and admin users bypass this check (they can
+// write any config). Non-admin users with registration.manage can only write
+// configs whose `category` is in registrationManageCategories — evaluated on the
+// stored record (eligibility) and on the resulting post-body record (to prevent
+// category mutation). isCreate is true for OnRecordCreateRequest, where there is
+// no stored record yet.
 //
 // e.Record already has the request body applied (PocketBase's form.Load runs
 // before this request hook), so e.Record.Get reads the resulting state that will
@@ -173,9 +151,9 @@ func guardConfigWrite(e *core.RecordRequestEvent, isCreate bool) error {
 
 	originalCategory := ""
 	if !isCreate {
-		originalCategory = extractBusinessCategory(e.Record.Original().Get("metadata"))
+		originalCategory = e.Record.Original().GetString("category")
 	}
-	resultCategory := extractBusinessCategory(e.Record.Get("metadata"))
+	resultCategory := e.Record.GetString("category")
 
 	switch decideConfigWrite(
 		e.Auth.IsSuperuser(),
@@ -241,7 +219,7 @@ func RegisterHooks(app core.App) {
 	})
 
 	// Guard config writes: non-admin users with registration.manage can only
-	// write to configs with business_category = "registration"
+	// write the config categories Manage > Registration edits
 	app.OnRecordCreateRequest("config").BindFunc(func(e *core.RecordRequestEvent) error {
 		return guardConfigWrite(e, true)
 	})

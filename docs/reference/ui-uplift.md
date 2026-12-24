@@ -91,7 +91,7 @@ Four across is the shortest, keeps every program visible, and takes a fifth prog
 
 - `contexts/ProgramContext.tsx` — add the program to the `Program` union and the stored-selection guard.
 - `config/programButtons.ts` — the header's program menu is built from `PROGRAM_BUTTONS`; add the entry there.
-- `utils/programUrls.ts` — `PROGRAM_HOME`, `PROGRAM_PREFIXES`, `isProgramRoute`, `getProgramFromPath`.
+- `utils/programUrls.ts` — `PROGRAM_HOME`, `getProgramFromPath`.
 - `layouts/AppLayout.tsx` — nav links, logo target and the secondary bar.
 - **Filter by permission:** both `PROGRAM_BUTTONS` and `PROGRAM_CARDS` list only the programs the user can open, and `RootRedirect` (`App.tsx`) falls back when a saved program is no longer permitted.
 - **The landing card itself:** the mockup used a berry colour (`hsl(330 55% 42%)` light, `hsl(330 65% 72%)` dark — needs adding as a theme token), lucide's `HandHeart` icon, and "Financial aid applications and awards" with the features *Application review*, *Award rounds against the budget* and *Grantor ledger*. All proposals, not decisions.

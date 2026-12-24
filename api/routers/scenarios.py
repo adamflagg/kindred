@@ -257,7 +257,7 @@ async def create_scenario(
         # scenario should not have any cached graph yet, but if its id reuses
         # one that was deleted recently the slot could carry over — costing
         # ~µs to drop, much cheaper than serving a stale graph.
-        graph_cache.invalidate_scenario(int(request.session_cm_id), int(ctx.year), scenario.id)
+        graph_cache.invalidate_scenario(int(ctx.year), scenario.id)
 
         return SavedScenario(
             id=scenario.id,
@@ -540,13 +540,7 @@ async def delete_scenario(
 ) -> dict[str, str]:
     """Delete a scenario and all its data."""
     try:
-        # Expand session up front so we can grab session.cm_id for the
-        # post-delete cache invalidation without a second round-trip.
-        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
-        scenario_session = _expanded_session(scenario)
-        scenario_session_cm_id: int | None = None
-        if scenario_session is not None:
-            scenario_session_cm_id = int(getattr(scenario_session, "cm_id", 0)) or None
+        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id)
         scenario_year = int(getattr(scenario, "year", 0)) or None
 
         # Delete all related draft assignments first
@@ -564,8 +558,8 @@ async def delete_scenario(
 
         # Drop the cache slot so the next request rebuilds (or short-circuits
         # to "scenario not found" cleanly instead of serving a phantom graph).
-        if scenario_session_cm_id is not None and scenario_year is not None:
-            graph_cache.invalidate_scenario(scenario_session_cm_id, scenario_year, scenario_id)
+        if scenario_year is not None:
+            graph_cache.invalidate_scenario(scenario_year, scenario_id)
 
         return {"message": f"Scenario '{getattr(scenario, 'name', scenario_id)}' deleted successfully"}
 
@@ -609,7 +603,7 @@ async def update_scenario_assignment(
         await service.write_one(write)
         # One camper's cabin alters parent-compound grouping in the rendered graph, so the
         # cache must rebuild against current DB on the next request.
-        graph_cache.invalidate_scenario(int(ctx.session_cm_id), int(ctx.year), scenario_id)
+        graph_cache.invalidate_scenario(int(ctx.year), scenario_id)
 
         if write.action == "delete":
             return {"message": "Assignment removed", "person_id": update.person_id, "changed": True}
@@ -659,19 +653,13 @@ async def move_scenario_assignments(
 
     The cabin swap and the lock-group drag. Each row ends as `PUT /assignments` would leave it.
     """
-
-    def drop_graphs() -> None:
-        # Graphs are cached per session, and a board can hold campers of more than one.
-        for session_cm_id in {update.session_cm_id, *(move.session_cm_id for move in update.moves)}:
-            graph_cache.invalidate_scenario(session_cm_id, update.year, scenario_id)
-
     try:
         ctx = await build_session_context(update.session_cm_id, update.year, pb)
         service = SummerAssignmentService(pb)
         writes = await service.plan(ctx, scenario_id, update.moves)
         if writes:
             await service.write_all(writes)
-            drop_graphs()
+            graph_cache.invalidate_scenario(update.year, scenario_id)
     except ClientResponseError as e:
         logger.warning(f"PocketBase error reading for a batch move: scenario_id={scenario_id}, status={e.status}")
         raise pb_error_to_http(e)
@@ -679,7 +667,7 @@ async def move_scenario_assignments(
         logger.warning(f"Batch move failed: scenario_id={scenario_id}, moves={len(update.moves)}: {e}")
         if isinstance(e, BatchTransportError):
             # It may have committed, and a graph kept by mistake would be stale for the cache's 15 minutes.
-            drop_graphs()
+            graph_cache.invalidate_scenario(update.year, scenario_id)
         raise batch_error_to_http(e)
 
     logger.info(f"Moved {len(update.moves)} campers in scenario {scenario_id} ({len(writes)} rows changed)")
@@ -837,7 +825,8 @@ async def clear_scenario(
         #     relation, this endpoint reports "Cleared 0 assignments" over a
         #     full board the moment that happens -- exactly the bug #2021
         #     fixed, under a narrower trigger -- and reads unindexed besides.
-        #   bunk_assignments_draft   -> the `session` relation. Summer's draft
+        #   bunk_assignments_draft   -> the `session` relation, the scenario's
+        #     own and its all-gender children's. Summer's draft
         #     table has no session_cm_id column at all (1500000022), so a
         #     filter naming one is an "unknown field" error.
         is_weekend = _is_weekend_session_type(session_type)
@@ -862,10 +851,14 @@ async def clear_scenario(
                 f"&& session_cm_id = {scenario_session_cm_id} && year = {request.year}"
             )
         else:
-            filter_str = (
-                f'scenario = "{pb_escape(scenario_id)}" '
-                f'&& session = "{pb_escape(session_pb_id)}" && year = {request.year}'
-            )
+            # The board writes an all-gender camper's row under their own session, so the main session's
+            # relation alone leaves those cabins full. Asked for in the filter, not through
+            # `get_related_session_ids`: that one answers "none" when its read fails, and this clear would
+            # then report success over cabins it never looked in.
+            sessions = f'session = "{pb_escape(session_pb_id)}"'
+            if scenario_session_cm_id is not None:
+                sessions += f' || (session.session_type = "ag" && session.parent_id = {scenario_session_cm_id})'
+            filter_str = f'scenario = "{pb_escape(scenario_id)}" && ({sessions}) && year = {request.year}'
         assignments = await asyncio.to_thread(
             pb.collection(target_collection).get_full_list,
             batch=PB_PAGE_SIZE,
@@ -873,14 +866,14 @@ async def clear_scenario(
         )
 
         deleted_count = 0
-        for assignment in assignments:
-            await asyncio.to_thread(pb.collection(target_collection).delete, assignment.id)
-            deleted_count += 1
-
-        # Drop this scenario's cache slot so the next graph request rebuilds
-        # against the now-empty draft set.
-        if scenario_session_cm_id is not None:
-            graph_cache.invalidate_scenario(scenario_session_cm_id, int(request.year), scenario_id)
+        try:
+            for assignment in assignments:
+                await asyncio.to_thread(pb.collection(target_collection).delete, assignment.id)
+                deleted_count += 1
+        finally:
+            # Drop this scenario's cache slot so the next graph request rebuilds against what is left. After a
+            # failure too: rows go one at a time, so some cabins may already be empty.
+            graph_cache.invalidate_scenario(int(request.year), scenario_id)
 
         return {
             "message": f"Cleared {deleted_count} assignments from scenario for year {request.year}",

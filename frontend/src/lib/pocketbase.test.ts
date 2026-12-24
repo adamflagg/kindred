@@ -1,7 +1,11 @@
-import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest'
+import { describe, it, expect, beforeEach, beforeAll, afterAll, afterEach, vi } from 'vitest'
 import type { SendOptions } from 'pocketbase'
-import { pb } from './pocketbase'
+import { handlePocketBaseError, pb } from './pocketbase'
 import { readViewAs, writeViewAs, VIEW_AS_HEADER } from '../auth/viewAs'
+import { goToLogin } from '../utils/loginRedirect'
+
+// The redirect itself, address and all, is loginRedirect.test.ts's.
+vi.mock('../utils/loginRedirect', () => ({ goToLogin: vi.fn() }))
 
 // pb.authStore is a LocalAuthStore, which reads/writes through window.localStorage
 // (see pocketbase/dist -- LocalAuthStore.token re-reads storage on every access
@@ -83,5 +87,102 @@ describe('sign-out clears the persona', () => {
     pb.authStore.save('token-2', null)
     expect(readViewAs()).toEqual(registrar)
     pb.authStore.clear()
+  })
+})
+
+/** A token shaped like PocketBase's, unsigned: the browser reads only its expiry. */
+function tokenExpiring(secondsFromNow: number): string {
+  const part = (value: object) => btoa(JSON.stringify(value))
+  const exp = Math.floor(Date.now() / 1000) + secondsFromNow
+  return `${part({ alg: 'HS256' })}.${part({ id: 'user-123', exp })}.signature`
+}
+
+describe('when the session has ended', () => {
+  const originalFetch = globalThis.fetch
+  let fetchMock: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/campers?year=2025')
+    // What PocketBase answers a dead token: it is a guest, and a guest sees no rows.
+    fetchMock = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ items: [], totalItems: 0 }), { status: 200 }))
+    )
+    globalThis.fetch = fetchMock as unknown as typeof fetch
+  })
+
+  afterEach(() => {
+    pb.authStore.clear()
+    globalThis.fetch = originalFetch
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('rejects a read with an expired token instead of returning an empty list', async () => {
+    pb.authStore.save(tokenExpiring(-60), null)
+
+    await expect(pb.collection('persons').getFullList()).rejects.toMatchObject({ status: 401 })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(pb.authStore.token).toBe('')
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a save with an expired token', async () => {
+    pb.authStore.save(tokenExpiring(-60), null)
+
+    await expect(pb.collection('config').update('row', {})).rejects.toMatchObject({ status: 401 })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sends a request with a live token', async () => {
+    const token = tokenExpiring(3600)
+    pb.authStore.save(token, null)
+
+    await expect(pb.collection('persons').getFullList()).resolves.toEqual([])
+
+    expect(pb.authStore.token).toBe(token)
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
+  it('sends a request with no token at all', async () => {
+    await expect(pb.collection('persons').getFullList()).resolves.toEqual([])
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
+  it('leaves the sign-in page alone, where a dead token is normal', async () => {
+    window.history.replaceState(null, '', '/login')
+    pb.authStore.save(tokenExpiring(-60), null)
+
+    await expect(pb.collection('persons').getFullList()).resolves.toEqual([])
+
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['auth-methods', () => pb.collection('users').listAuthMethods()],
+    ['auth-refresh', () => pb.collection('users').authRefresh()],
+    ['auth-with-password', () => pb.collection('users').authWithPassword('a@example.com', 'x')],
+  ])('lets %s through, so signing in still works', async (path, request) => {
+    pb.authStore.save(tokenExpiring(-60), null)
+
+    await request().catch(() => undefined)
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(`/api/collections/users/${path}`)
+    expect(goToLogin).not.toHaveBeenCalled()
+  })
+
+  it('signs out and goes to sign in when PocketBase answers 401', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 401 }))
+    pb.authStore.save(tokenExpiring(3600), null)
+
+    await expect(pb.collection('persons').getFullList()).rejects.toMatchObject({ status: 401 })
+
+    expect(pb.authStore.token).toBe('')
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes to sign in from handlePocketBaseError', () => {
+    expect(handlePocketBaseError({ status: 401 })).toBe('Session expired. Please log in again.')
+    expect(goToLogin).toHaveBeenCalledTimes(1)
   })
 })

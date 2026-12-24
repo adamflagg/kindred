@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 
 import { ComparisonSummaryTable } from './ComparisonSummaryTable'
-import { ComparisonTable } from './ComparisonTable'
 import { SessionDetailsTable } from './SessionDetailsTable'
 import { lineageMap } from '../../test/lineageFixtures'
 import { SessionBunkHeatmap } from './SessionBunkHeatmap'
@@ -43,20 +42,6 @@ describe('ComparisonSummaryTable numbers', () => {
       />
     )
     expect(rowCells('Boys')).toEqual(['Boys', '1,000', '1,250', '−250(−20.0%)'])
-  })
-})
-
-describe('ComparisonTable numbers', () => {
-  it('separates values and writes the change with a true minus', () => {
-    render(
-      <ComparisonTable
-        title="Years"
-        yearALabel="2026"
-        yearBLabel="2025"
-        rows={[{ label: 'Total', yearA: 1000, yearB: 1250, change: -250, changePercent: -20 }]}
-      />
-    )
-    expect(rowCells('Total')).toEqual(['Total', '1,000', '1,250', '−250 (−20.0%)'])
   })
 })
 

@@ -131,9 +131,13 @@ export const queryKeys = {
   scenarioValidation: (scenarioId: string, sessionCmId: number, year: number) =>
     ['scenario-validation', scenarioId, sessionCmId, year] as const,
 
-  // Locked Groups (Tier 2 - user data)
-  lockedGroups: (scenarioId: string, sessionId: string, year: number) =>
+  // Locked Groups (Tier 2 - user data). The records themselves, as the board's lock provider reads them.
+  lockedGroups: (scenarioId: string | null, sessionId: string | null, year: number) =>
     ['locked-groups', scenarioId, sessionId, year] as const,
+  // Compare's camper → group pairs: another shape, so its own key. It starts with the one above, so a
+  // lock write that refreshes the records refreshes these too.
+  lockedGroupsByCamper: (scenarioId: string, sessionId: string, year: number) =>
+    ['locked-groups', scenarioId, sessionId, year, 'by-camper'] as const,
 
   // Sync Status (Tier 2 - frequently updated)
   syncStatus: () => ['sync-status'] as const,
@@ -522,8 +526,8 @@ export const queryKeys = {
   //   ['social-graph', 'scoped', sessionCmId, year, ...filterSig]    — scoped (live graph)
   //   ['bunk-social-graph', bunkCmId, sessionCmId, year, scenarioId] — bunk subgraph
   // The `'scoped'` variant lives under the same root so a single
-  // `socialGraphPrefix()` invalidation refreshes both useSocialGraphData and
-  // useScopedGraphData. SocialNetworkGraph.tsx renders from the latter.
+  // `socialGraphPrefix()` invalidation refreshes useScopedGraphData, which
+  // SocialNetworkGraph.tsx renders from.
   socialGraphPrefix: () => ['social-graph'] as const,
   bunkSocialGraphPrefix: () => ['bunk-social-graph'] as const,
 
@@ -980,7 +984,9 @@ export function invalidateRequestQueries(
   void queryClient.invalidateQueries({ queryKey: queryKeys.requestSatisfactionPrefix() })
   void queryClient.invalidateQueries({ queryKey: queryKeys.cohortRequestRelationsPrefix() })
   // Issue #1040 — social-graph node borders reflect request satisfaction; invalidate
-  // so approve/decline/merge/split immediately update the graph's node colours.
+  // so approve/decline/merge/split re-read the graph's node colours. The API keeps its
+  // own copy of a graph for up to 15 minutes (`graph_cache`, api/dependencies.py), and
+  // these writes do not clear it, so the new colours can lag by that much.
   void queryClient.invalidateQueries({ queryKey: queryKeys.socialGraphPrefix() })
   void queryClient.invalidateQueries({ queryKey: queryKeys.bunkSocialGraphPrefix() })
   // #1041 — satisfaction endpoint is authoritative; request mutations must refresh it.

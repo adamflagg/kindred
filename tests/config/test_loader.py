@@ -224,10 +224,7 @@ class TestLoaderFailsLoudOnMissingRequiredKey:
 
         with patch("bunking.config.loader.PocketBase", return_value=fake_pb):
             with pytest.raises(MissingKeyError):
-                ConfigLoader.initialize(
-                    pocketbase_url="http://127.0.0.1:19999",
-                    validate_on_init=True,
-                )
+                ConfigLoader.initialize(validate_on_init=True)
         ConfigLoader.reset()
 
     def test_validate_on_init_is_default_true(self) -> None:
@@ -264,10 +261,7 @@ class TestAgeSpreadRemovedFromWeightMappings:
         fake_pb.collection.return_value = fake_collection
 
         with patch("bunking.config.loader.PocketBase", return_value=fake_pb):
-            ConfigLoader.initialize(
-                pocketbase_url="http://127.0.0.1:19999",
-                validate_on_init=False,
-            )
+            ConfigLoader.initialize(validate_on_init=False)
             loader = ConfigLoader.get_instance()
             with pytest.raises(UnknownKeyError):
                 loader.get_soft_constraint_weight("age_spread")

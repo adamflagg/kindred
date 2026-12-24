@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { queryClient, invalidateSyncData } from './queryClient'
 import { aidRetry } from '../services/camperships/aidRetry'
 import { pb } from '../lib/pocketbase'
+import { goToLogin } from './loginRedirect'
+
+// The redirect itself, address and all, is loginRedirect.test.ts's.
+vi.mock('./loginRedirect', () => ({ goToLogin: vi.fn() }))
 
 vi.stubGlobal('fetch', vi.fn().mockResolvedValue({}))
 
@@ -137,5 +141,20 @@ describe('Camperships retry default', () => {
   it("leaves every other surface on the app's own retry rule", () => {
     expect(queryClient.getQueryDefaults(['sessions', 2026]).retry).not.toBe(aidRetry)
     expect(queryClient.getQueryDefaults(['camp-sessions', 'names', 2026]).retry).not.toBe(aidRetry)
+  })
+})
+
+describe('a mutation refused with 401', () => {
+  it('signs out and goes to sign in', async () => {
+    const clear = vi.spyOn(pb.authStore, 'clear').mockImplementation(() => undefined)
+
+    const mutation = queryClient.getMutationCache().build(queryClient, {
+      mutationFn: () => Promise.reject(Object.assign(new Error('expired'), { status: 401 })),
+    })
+    await expect(mutation.execute(undefined)).rejects.toThrow('expired')
+
+    expect(clear).toHaveBeenCalledTimes(1)
+    expect(goToLogin).toHaveBeenCalledTimes(1)
+    clear.mockRestore()
   })
 })

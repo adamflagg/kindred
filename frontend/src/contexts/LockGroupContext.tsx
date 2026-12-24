@@ -13,6 +13,7 @@ import type {
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
 import { resolveCamperName } from '../utils/camperName'
+import { queryKeys } from '../utils/queryKeys'
 
 // Animation duration must match CSS keyframes
 const ANIMATION_DURATION_MS = 2000
@@ -124,7 +125,7 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
   // Fetch lock groups for the scenario, session, and year
   // Only enabled in draft mode (when scenarioId is set)
   const { data: groups = [], isLoading: groupsLoading } = useQuery({
-    queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
+    queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
     queryFn: async () => {
       if (!sessionPbId || !scenarioId) return []
       const result = await pb.collection('locked_groups').getList<LockedGroupsResponse>(1, 500, {
@@ -326,7 +327,7 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
 
         // Invalidate queries to refresh
         void queryClient.invalidateQueries({
-          queryKey: ['locked-groups', scenarioId, sessionPbId, currentYear],
+          queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
         })
         void queryClient.invalidateQueries({
           queryKey: ['locked-group-members', scenarioId, sessionPbId],
