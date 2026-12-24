@@ -72,6 +72,7 @@ from api.services.financial_aid_intake_types import (
     SessionRow,
 )
 from api.services.financial_aid_payer_shares import PayerShareError, split_award
+from api.services.financial_aid_session_resolver import counted_session
 from bunking.financial_aid.calculator import CalcIssue
 from bunking.financial_aid.decisions import (
     DecisionEvent,
@@ -284,6 +285,20 @@ def override_placement(fields: Mapping[str, Any]) -> Placement | None:
     return Placement(
         int(fields.get("transaction_cm_id") or 0), person, session, str(fields.get("program_family") or "")
     )
+
+
+def counted_line(line: CampLine, sessions: Mapping[int, SessionRow]) -> CampLine:
+    """The line on the session its aid counts for (counted_session): Go attributes an Adult Reg guest's aid to the
+    Adult Reg session they registered in, and their request is on its Family Camp weekend."""
+    counted = counted_session(line.attributed_session_cm_id, sessions)
+    return line if counted == line.attributed_session_cm_id else replace(line, attributed_session_cm_id=counted)
+
+
+def counted_placement(placement: Placement, sessions: Mapping[int, SessionRow]) -> Placement:
+    """As counted_line, for a staff or sheet placement, which can name an Adult Reg session too. (A split's parts can't:
+    To place writes each part from the request it is for.)"""
+    counted = counted_session(placement.session_cm_id, sessions)
+    return placement if counted == placement.session_cm_id else replace(placement, session_cm_id=counted)
 
 
 def request_scope(request: RequestRecord, shares: Iterable[PayerShareRecord]) -> frozenset[int]:
