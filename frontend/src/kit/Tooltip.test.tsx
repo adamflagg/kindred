@@ -80,6 +80,43 @@ describe('Tooltip — the trigger', () => {
   })
 })
 
+describe('Tooltip — a trigger drawn inside a button (inButton)', () => {
+  function renderInButton(onPick = vi.fn()) {
+    const view = render(
+      <button type="button" onClick={onPick}>
+        <Tooltip content="Has a request" aria-label="Request" inButton>
+          R
+        </Tooltip>
+      </button>
+    )
+    return { ...view, onPick, mark: screen.getByLabelText('Request') }
+  }
+
+  it('is not a second button, and wears the same classes as one', () => {
+    const { container, mark } = renderInButton()
+    expect(container.querySelectorAll('button button')).toHaveLength(0)
+    const { container: plain } = render(<Tooltip content="Has a request">R</Tooltip>)
+    expect(mark.className).toBe(plain.querySelector('button')!.className)
+  })
+
+  it('opens on hover, and a click pins it and still reaches the button around it', () => {
+    const { mark, onPick } = renderInButton()
+    fireEvent.pointerEnter(mark)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Has a request')
+    fireEvent.click(mark)
+    fireEvent.pointerLeave(mark)
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    expect(onPick).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape closes it', () => {
+    const { mark } = renderInButton()
+    fireEvent.click(mark)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
 describe('Tooltip — hover', () => {
   /**
    * `fireEvent.pointerOut`, not `fireEvent.pointerLeave`: React synthesises

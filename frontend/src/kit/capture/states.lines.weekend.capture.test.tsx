@@ -171,7 +171,13 @@ describe('state capture: weekend panels', () => {
     hooks.groups = {
       data: {
         groups: [
-          { id: 'g1', name: 'Pine Group', color: '#ec4899', members: [], origin: 'staff_manual' },
+          {
+            group_id: 'g1',
+            name: 'Pine Group',
+            color: '#ec4899',
+            members: [],
+            origin: 'staff_manual',
+          },
         ],
       },
       isLoading: false,

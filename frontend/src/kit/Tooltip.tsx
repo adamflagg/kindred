@@ -127,6 +127,13 @@ export interface TooltipProps {
    */
   pinOnClick?: boolean
   /**
+   * The trigger sits inside a button already (a pick card that is one button).
+   * HTML allows no button in a button, so it is drawn as a span: hover, a click
+   * that pins and Escape work the same, the click still reaches the button
+   * around it, and only the trigger's own tab stop goes.
+   */
+  inButton?: boolean
+  /**
    * Reports open/close TRANSITIONS of the bubble, once each — the
    * lazy-content affordance. The need glyphs mount a permission-gated fetch
    * on the first `true` and drop what it brought on `false`, which is what
@@ -164,8 +171,11 @@ export function Tooltip({
   'data-testid': testId,
   onActivate,
   pinOnClick = true,
+  inButton = false,
   onOpenChange,
 }: TooltipProps) {
+  // Typed as the button in both cases: a span takes the same props but `type`.
+  const Trigger = (inButton ? 'span' : 'button') as 'button'
   const triggerRef = useRef<HTMLButtonElement>(null)
   const bubbleRef = useRef<HTMLDivElement>(null)
   /**
@@ -291,9 +301,9 @@ export function Tooltip({
 
   return (
     <>
-      <button
+      <Trigger
         ref={triggerRef}
-        type="button"
+        type={inButton ? undefined : 'button'}
         aria-label={ariaLabel}
         aria-pressed={ariaPressed}
         data-testid={testId}
@@ -349,7 +359,7 @@ export function Tooltip({
         }}
       >
         {children}
-      </button>
+      </Trigger>
 
       {open &&
         createPortal(

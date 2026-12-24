@@ -7,12 +7,16 @@
  */
 import type { BunkingRequest } from '../../types/lodging'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
-import { MarkRuns } from './MarkRun'
+import { MarkRuns, type MarkRunLook } from './MarkRun'
 
-export function BunkingRequestMark({ request }: { request: BunkingRequest }) {
+export function BunkingRequestMark({
+  request,
+  inButton = false,
+}: { request: BunkingRequest } & Pick<MarkRunLook, 'inButton'>) {
   return (
     <MarkRuns
       runs={resolveBunkingRequestRuns(request).filter((run) => run.key === 'bunking-anchor')}
+      inButton={inButton}
     />
   )
 }

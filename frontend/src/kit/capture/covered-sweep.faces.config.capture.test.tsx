@@ -19,6 +19,7 @@ vi.mock('../../hooks/useSolverConfig', () => ({
           description: 'Test',
           configs: [
             {
+              id: 'cfg_test_key',
               config_key: 'test_key',
               value: '10',
               description: 'A test config',
