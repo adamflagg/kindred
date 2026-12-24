@@ -31,6 +31,7 @@ from .debug.trace_collector import NoOpTraceCollector, TraceCollector
 from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
+from .shared.own_thread import on_own_thread
 
 # Setup logging
 logger = get_logger(__name__)
@@ -89,6 +90,7 @@ async def check_ai_model(orchestrator: RequestOrchestrator) -> str | None:
     return check.warning
 
 
+@on_own_thread
 async def process_bunk_requests(
     data_source: str,
     year: int,
