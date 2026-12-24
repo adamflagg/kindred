@@ -147,7 +147,8 @@ class ResolutionPipeline:
 
         # Load session data: use pre-loaded orchestrator data if available,
         # otherwise fall back to bulk_get_sessions_for_persons (for tests, CLI tools).
-        # Empty dict is falsy, so a failed orchestrator load falls through to the DB path.
+        # Empty dict is falsy, so a season with no enrollments falls through to the DB path.
+        # (A failed orchestrator load raises, so it never gets here.)
         if self._person_sessions:
             # Use pre-loaded session data from orchestrator (handles any scale)
             for person_id in all_person_ids:

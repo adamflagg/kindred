@@ -1,6 +1,7 @@
-import PocketBase, { type RecordModel } from 'pocketbase'
+import PocketBase, { ClientResponseError, type RecordModel } from 'pocketbase'
 import type { TypedPocketBase } from '../types/pocketbase-types'
 import { clearViewAs, viewAsHeaders } from '../auth/viewAs'
+import { goToLogin } from '../utils/loginRedirect'
 
 // Allow disabling auth for Playwright testing (set VITE_DISABLE_AUTH=true in .env)
 const DISABLE_AUTH = import.meta.env['VITE_DISABLE_AUTH'] === 'true'
@@ -109,9 +110,7 @@ export function handlePocketBaseError(error: unknown): string {
   if (!DISABLE_AUTH && (pbError?.status === 401 || pbError?.response?.code === 401)) {
     // Clear auth and redirect to login
     pb.authStore.clear()
-    if (typeof window !== 'undefined') {
-      window.location.href = `/login?from=${encodeURIComponent(window.location.pathname)}`
-    }
+    goToLogin()
     return 'Session expired. Please log in again.'
   }
 
@@ -128,10 +127,32 @@ export function handlePocketBaseError(error: unknown): string {
   return pbError?.message ?? 'An error occurred'
 }
 
+/**
+ * True when this request would go out on a session that has run out. PocketBase does not answer
+ * 401 to a dead token: it serves the caller as a guest, so a list comes back 200 with no rows and
+ * React Query keeps "there are no campers" for half an hour. The sign-in page and PocketBase's
+ * own auth endpoints are exempt, because that is where a dead token gets replaced.
+ */
+function sessionHasRunOut(url: string): boolean {
+  if (DISABLE_AUTH || !pb.authStore.token || pb.authStore.isValid) return false
+  if (typeof window !== 'undefined' && window.location.pathname === '/login') return false
+  return !/\/api\/collections\/[^/?]+\/auth-/.test(url)
+}
+
 // Every PocketBase request carries this tab's view-as persona, if any. The
 // server honours it only for a real admin (pocketbase/rbac/view_as.go).
-// 401s are handled by afterSend below.
+// 401s are handled by afterSend below. A session that has run out is stopped here, and the
+// request REJECTS: redirecting alone would still let the guest's empty answer be cached.
 pb.beforeSend = function (url, options) {
+  if (sessionHasRunOut(url)) {
+    pb.authStore.clear()
+    goToLogin()
+    throw new ClientResponseError({
+      url,
+      status: 401,
+      response: { message: 'Session expired. Please log in again.' },
+    })
+  }
   options.headers = { ...options.headers, ...viewAsHeaders() }
   return { url, options }
 }
@@ -147,9 +168,7 @@ pb.afterSend = function (response, data) {
   if (!DISABLE_AUTH && response.status === 401) {
     // Clear auth and redirect
     pb.authStore.clear()
-    if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-      window.location.href = `/login?from=${encodeURIComponent(window.location.pathname)}`
-    }
+    goToLogin()
   }
   return data
 }

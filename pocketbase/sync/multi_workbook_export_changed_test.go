@@ -3,8 +3,10 @@ package sync
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -15,13 +17,9 @@ import (
 )
 
 // newExportSchemaApp builds the throwaway PocketBase app newExportWithFakeWriter (and any
-// variant needing a non-default WorkbookManagerInterface) shares: just enough schema to reach
-// WriteToSheet -- "divisions" for one global export (its ExportConfig.Filter is "", so an
-// unfiltered query against a fieldless collection succeeds) and "bunks" for one year export
-// (SyncYearData filters on "year = N", so it needs a year field). Every other configured
-// collection is absent, which is fine -- queryCollection's error on a missing collection is
-// caught and skipped, exactly like a real deploy skipping a collection that legitimately had
-// no rows.
+// variant needing a non-default WorkbookManagerInterface) shares: every collection an export
+// reads, empty. An export whose rows cannot be read is a failed tab, so a missing collection
+// here would fail the run.
 func newExportSchemaApp(t *testing.T) core.App {
 	t.Helper()
 
@@ -30,19 +28,28 @@ func newExportSchemaApp(t *testing.T) core.App {
 		t.Fatalf("NewTestApp: %v", err)
 	}
 	t.Cleanup(app.Cleanup)
-
-	divisions := core.NewBaseCollection("divisions")
-	if saveErr := app.Save(divisions); saveErr != nil {
-		t.Fatalf("save divisions: %v", saveErr)
-	}
-
-	bunks := core.NewBaseCollection("bunks")
-	bunks.Fields.Add(&core.NumberField{Name: "year"})
-	if saveErr := app.Save(bunks); saveErr != nil {
-		t.Fatalf("save bunks: %v", saveErr)
-	}
-
+	addExportCollections(t, app)
 	return app
+}
+
+// addExportCollections saves every collection the export configs name: the year ones with the
+// year field SyncYearData filters on, the global ones with no fields.
+func addExportCollections(t *testing.T, app core.App) {
+	t.Helper()
+	for _, cfg := range append(GetReadableYearExports(), GetReadableGlobalExports()...) {
+		col := core.NewBaseCollection(cfg.Collection)
+		if !cfg.IsGlobal {
+			col.Fields.Add(&core.NumberField{Name: "year"})
+		}
+		if err := app.Save(col); err != nil {
+			t.Fatalf("save %s: %v", cfg.Collection, err)
+		}
+	}
+}
+
+// allExportTabs is how many tabs a current-season export of everything writes.
+func allExportTabs() int {
+	return len(GetReadableGlobalExports()) + len(GetReadableYearExports())
 }
 
 // newExportWithFakeWriter builds a MultiWorkbookExport on the package's existing
@@ -295,9 +302,8 @@ func TestHandleMultiWorkbookExportDefaultBranchClearsFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewMultiWorkbookExport: %v", err)
 	}
-	// Simulate a leftover filter from a prior queued batch that only touched "divisions" --
-	// newExportSchemaApp's app seeds both "divisions" (global) and "bunks" (year), so a stale
-	// filter naming only one of them is directly observable in what actually gets written.
+	// Simulate a leftover filter from a prior queued batch that only touched "divisions": a
+	// stale filter is directly observable in what actually gets written.
 	export.SetChangedCollections(map[string]bool{"divisions": true})
 
 	scheduler := NewScheduler(nil)
@@ -325,9 +331,8 @@ func TestHandleMultiWorkbookExportDefaultBranchClearsFilter(t *testing.T) {
 	if export.changed != nil {
 		t.Errorf("expected the default branch to clear the leftover filter to nil, got %v", export.changed)
 	}
-	if got := fakeWriterSheetsWritten(export); got != 2 {
-		t.Errorf("expected both seeded sheets (divisions + bunks) written once the filter was "+
-			"cleared, got %d", got)
+	if got := fakeWriterSheetsWritten(export); got != allExportTabs() {
+		t.Errorf("expected all %d tabs written once the filter was cleared, got %d", allExportTabs(), got)
 	}
 }
 
@@ -383,9 +388,9 @@ func TestHandleMultiWorkbookExportDefaultBranchResetsDryRun(t *testing.T) {
 	if export.DryRun {
 		t.Error("expected the default branch to clear the leftover dryRun flag")
 	}
-	if got := fakeWriterSheetsWritten(export); got != 2 {
-		t.Errorf("expected both seeded sheets (divisions + bunks) actually written once dryRun "+
-			"was cleared, got %d (Stats.Skipped=%d)", got, export.Stats.Skipped)
+	if got := fakeWriterSheetsWritten(export); got != allExportTabs() {
+		t.Errorf("expected all %d tabs actually written once dryRun was cleared, got %d (Stats.Skipped=%d)",
+			allExportTabs(), got, export.Stats.Skipped)
 	}
 }
 
@@ -557,5 +562,135 @@ func TestHandleMultiWorkbookExportExportsTheViewedPriorSeason(t *testing.T) {
 	}
 	if fakeWriterGlobalsWritten(export) {
 		t.Error("a single prior-season export must not write globals")
+	}
+}
+
+// setStatsService is a job whose result a test changes between runs. No client, no season.
+type setStatsService struct{ stats Stats }
+
+func (s *setStatsService) Sync(context.Context) error { return nil }
+func (s *setStatsService) GetStats() Stats            { return s.stats }
+
+// TestNightlyWritesTheTabsTheHourlyRunChanged is the bug that froze the current season's
+// workbook: the hourly run saves the day's sign-ups, so the nightly attendees job finds nothing
+// left to change, and an export handed only the nightly's own changes skipped the tab for good.
+// Both synced seasons run hourly and nightly, so both are checked.
+func TestNightlyWritesTheTabsTheHourlyRunChanged(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "")
+	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
+	withNow(t, time.Date(2026, time.October, 20, 10, 0, 0, 0, time.UTC)) // primary 2027
+	client := newTestCampMinderClient(t, 2027)
+
+	o, _ := newRecordingOrchestrator(t, nil, client, "attendees")
+	app, w, manager := newExportSchemaApp(t), newGridSheets(), NewMockWorkbookManager()
+	manager.YearWorkbookIDs = map[int]string{2027: "book-2027", 2026: "book-2026"}
+	exportFor := func(year int) *MultiWorkbookExport {
+		exp, err := NewMultiWorkbookExport(app, w, manager, year)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return exp
+	}
+	attendees := &setStatsService{stats: Stats{Created: 5}}
+	o.RegisterService("attendees", attendees)
+	o.RegisterService("multi_workbook_export", exportFor(2027))
+	o.yearServicesFn = func(year int, _ bool) map[string]Service {
+		return map[string]Service{"attendees": attendees, "multi_workbook_export": exportFor(year)}
+	}
+
+	_ = o.RunHourlySync(context.Background()) // jobs this test registers no service for fail; expected
+	attendees.stats = Stats{Skipped: 5}
+	if err := o.RunDailySync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, book := range []string{"book-2027", "book-2026"} {
+		if !w.wrote(book, "Attendees") {
+			t.Errorf("%s: the nightly export skipped the Attendees tab the hourly run had changed", book)
+		}
+		if w.wrote(book, "Bunks") {
+			t.Errorf("%s: the Bunks tab was rewritten though no job changed it", book)
+		}
+	}
+}
+
+// TestExportFilterAddsTheHourlyJobsTabs pins which runs get the hourly tabs added, and that the
+// list follows the hourly jobs: a job added to that cadence brings its exported tables with it,
+// and the aid Google Form's, which must never reach a sheet, stay out.
+func TestExportFilterAddsTheHourlyJobsTabs(t *testing.T) {
+	t.Setenv("GOOGLE_SHEETS_ENABLED", "true") // the aid form job is gated on both
+	t.Setenv("AID_GOOGLE_FORM_IDS", "2027:form-id")
+	if !slices.Contains(cadenceQueue(CadenceHourly), serviceNameAidGoogleFormResponses) {
+		t.Fatal("the aid form job is not in the hourly queue, so this proves nothing about it")
+	}
+	exported := map[string]bool{}
+	for _, cfg := range append(GetReadableYearExports(), GetReadableGlobalExports()...) {
+		exported[cfg.Collection] = true
+	}
+	hourly := map[string]bool{}
+	for _, job := range cadenceQueue(CadenceHourly) {
+		for _, col := range SyncJobToCollections[job] {
+			if exported[col] {
+				hourly[col] = true
+			}
+		}
+	}
+	for _, col := range []string{"attendees", "persons", "households", "camp_sessions", "bunk_assignments"} {
+		if !hourly[col] {
+			t.Errorf("%s is no longer written hourly; this test's premise moved", col)
+		}
+	}
+
+	filterOf := func(trigger string, registered bool) map[string]bool {
+		o := newTestOrchestrator(t)
+		spy := &changedCollectionsSpy{name: "export_spy"}
+		o.RegisterService("export_spy", spy)
+		origin := newBatch(trigger)
+		if registered {
+			o.registerBatch(origin.batchID)
+		}
+		if err := o.runSyncAndWait(context.Background(), "export_spy", origin); err != nil {
+			t.Fatal(err)
+		}
+		return spy.changed
+	}
+	for _, trigger := range []string{triggerDaily, triggerManual} {
+		if got := filterOf(trigger, true); !maps.Equal(got, hourly) {
+			t.Errorf("%s run where nothing changed: filter %v, want the hourly tables %v", trigger, got, hourly)
+		}
+	}
+	if got := filterOf(triggerWeekly, true); got == nil || len(got) != 0 {
+		t.Errorf("weekly globals run: filter %v, want only what it changed (nothing)", got)
+	}
+	if got := filterOf(triggerManual, false); got != nil {
+		t.Errorf("a single-job run must still export everything (nil), got %v", got)
+	}
+}
+
+// TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne: a failed year tab fails the run. A failed
+// globals tab lets the year data go ahead, but is counted, and a counted error is a failed run
+// (applyCompletionStatus).
+func TestSyncFailsWhenAYearTabFailsAndCountsAGlobalsOne(t *testing.T) {
+	t.Setenv("CAMPMINDER_SEASON_ID", "2025")
+
+	w := newGridSheets()
+	export, _ := newWorkbookExport(t, w)
+	w.failWrites["Bunks"] = true
+	if err := export.Sync(context.Background()); err == nil || export.SyncSuccessful {
+		t.Errorf("a failed year tab: err %v, SyncSuccessful %v, want a failed run", err, export.SyncSuccessful)
+	}
+
+	w = newGridSheets()
+	export, _ = newWorkbookExport(t, w)
+	w.failWrites["Divisions"] = true
+	if err := export.Sync(context.Background()); err != nil {
+		t.Errorf("a failed globals tab must not stop the year data, got %v", err)
+	}
+	if export.Stats.Errors != 1 {
+		t.Errorf("Stats.Errors = %d, want the failed globals tab counted", export.Stats.Errors)
+	}
+	if !w.wrote(testYear2025SpreadsheetID, "Attendees") {
+		t.Error("the year data was not written after a globals failure")
 	}
 }

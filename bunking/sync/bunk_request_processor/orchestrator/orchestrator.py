@@ -187,6 +187,16 @@ def needs_phase3(rr: ResolutionResult) -> bool:
     return not rr.is_resolved and rr.method != RequestType.AGE_PREFERENCE.value
 
 
+class EnrollmentLoadError(RuntimeError):
+    """The season's enrollments could not be read, so the run stops before reading any answer."""
+
+    def __init__(self, year: int, cause: Exception) -> None:
+        super().__init__(
+            f"Could not load enrollments for {year}, so the run stopped rather than treat everyone as not enrolled: "
+            f"{cause}"
+        )
+
+
 class RequestOrchestrator:
     """Main orchestrator for the three-phase bunk request processing.
 
@@ -852,10 +862,14 @@ class RequestOrchestrator:
         Session continuity is a strong signal - kids often return to the same session
         year after year, and knowing prior session helps disambiguate names like
         "Sarah from last year" to "Sarah who was in Session 2 last year".
+
+        Raises:
+            EnrollmentLoadError: If the sessions or attendees could not be read. A season with no
+                sessions or no enrollments is not a failure: both mappings stay empty.
         """
         try:
             # Use DB-based session lookup for valid bunking sessions
-            valid_session_ids = self._session_repo.get_valid_bunking_session_ids(self.year)
+            valid_session_ids = self._session_repo.get_valid_bunking_session_ids(self.year, raise_on_error=True)
 
             # Delegate to repository for data loading
             result = self._attendee_repo.build_person_session_mappings(
@@ -867,7 +881,7 @@ class RequestOrchestrator:
             self._person_previous_year_sessions = result["person_previous_year_sessions"]
             stats = result["stats"]
 
-            # Check for errors
+            # None of the requested sessions is a bunking session this season
             if "error" in stats:
                 logger.warning(stats["error"])
                 return
@@ -892,9 +906,7 @@ class RequestOrchestrator:
                 )
 
         except Exception as e:
-            logger.error(f"Failed to load person-session mappings: {e}")
-            self._person_sessions = {}
-            self._person_previous_year_sessions = {}
+            raise EnrollmentLoadError(self.year, e) from e
 
     def get_previous_year_session(self, person_cm_id: int) -> int | None:
         """Get the session a person attended in the previous year.

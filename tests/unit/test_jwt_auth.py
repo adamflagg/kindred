@@ -10,11 +10,13 @@ import time
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 from bunking.jwt_auth import (
     JWTValidator,
     PocketBaseTokenValidator,
+    TokenCheckUnavailableError,
     _decode_jwt_claims_unsafe,
     extract_bearer_token,
 )
@@ -821,48 +823,78 @@ class TestPocketBaseTokenValidator:
         # Only one HTTP call should have been made
         assert mock_post.call_count == 1
 
-    def test_validate_returns_none_on_401(self) -> None:
-        """Test that 401 response returns None."""
+    @pytest.mark.parametrize("status", [400, 401, 403, 404])
+    def test_validate_returns_none_when_pocketbase_refuses_the_token(self, status: int) -> None:
+        """PocketBase answered, and the answer is no: the token is invalid."""
         validator = PocketBaseTokenValidator("http://localhost:8090")
+        token = create_mock_token({"sub": "user-123", "collectionId": "users"})
 
-        payload = {"sub": "user-123", "collectionId": "users"}
-        token = create_mock_token(payload)
+        with patch("httpx.post", return_value=httpx.Response(status)):
+            assert validator.validate_token(token) is None
 
-        with patch("httpx.post") as mock_post:
-            mock_response = MagicMock()
-            mock_response.status_code = 401
-            mock_post.return_value = mock_response
-
-            result = validator.validate_token(token)
-
-        assert result is None
-
-    def test_validate_returns_none_on_timeout(self) -> None:
-        """Test that timeout returns None."""
-        import httpx
-
+    @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+    def test_validate_raises_when_pocketbase_cannot_answer(self, status: int) -> None:
+        """A failing or rate-limiting PocketBase said nothing about the token."""
         validator = PocketBaseTokenValidator("http://localhost:8090")
+        token = create_mock_token({"sub": "user-123", "collectionId": "users"})
 
-        payload = {"sub": "user-123", "collectionId": "users"}
-        token = create_mock_token(payload)
+        with patch("httpx.post", return_value=httpx.Response(status)):
+            with pytest.raises(TokenCheckUnavailableError):
+                validator.validate_token(token)
 
-        with patch("httpx.post") as mock_post:
-            mock_post.side_effect = httpx.TimeoutException("Timeout")
-
-            result = validator.validate_token(token)
-
-        assert result is None
-
-    def test_validate_returns_none_on_error(self) -> None:
-        """Test that other errors return None."""
+    @pytest.mark.parametrize(
+        "error",
+        [
+            httpx.ConnectTimeout("slow"),
+            httpx.ReadTimeout("slow"),
+            httpx.ConnectError("refused"),
+            httpx.ReadError("reset"),
+            httpx.RemoteProtocolError("closed mid-answer"),
+        ],
+        ids=lambda e: type(e).__name__,
+    )
+    def test_validate_raises_when_pocketbase_is_unreachable(self, error: httpx.HTTPError) -> None:
+        """No answer is not a refusal."""
         validator = PocketBaseTokenValidator("http://localhost:8090")
+        token = create_mock_token({"sub": "user-123", "collectionId": "users"})
 
-        payload = {"sub": "user-123", "collectionId": "users"}
-        token = create_mock_token(payload)
+        with patch("httpx.post", side_effect=error):
+            with pytest.raises(TokenCheckUnavailableError):
+                validator.validate_token(token)
 
-        with patch("httpx.post") as mock_post:
-            mock_post.side_effect = Exception("Network error")
+    def test_validate_raises_when_a_200_cannot_be_read(self) -> None:
+        """A 200 that is not JSON came from something other than a working PocketBase."""
+        validator = PocketBaseTokenValidator("http://localhost:8090")
+        token = create_mock_token({"sub": "user-123", "collectionId": "users"})
 
-            result = validator.validate_token(token)
+        with patch("httpx.post", return_value=httpx.Response(200, text="<html>starting</html>")):
+            with pytest.raises(TokenCheckUnavailableError):
+                validator.validate_token(token)
 
-        assert result is None
+    def test_validate_returns_none_for_a_token_no_header_can_carry(self) -> None:
+        """The token is what is broken here, so it is refused and PocketBase is never asked.
+
+        Nothing listens on port 9: a token that did reach the network would raise instead.
+        """
+        validator = PocketBaseTokenValidator("http://127.0.0.1:9")
+        assert validator.validate_token("caf\u00e9.b.c") is None
+
+    def test_validate_returns_none_when_the_token_breaks_the_request(self) -> None:
+        """LocalProtocolError is a transport error, but it means our request was illegal, not that PocketBase is down."""
+        validator = PocketBaseTokenValidator("http://localhost:8090")
+        with patch("httpx.post", side_effect=httpx.LocalProtocolError("Illegal header value")):
+            assert validator.validate_token("a\x00.b.c") is None
+
+    def test_a_failed_check_is_not_remembered(self) -> None:
+        """The next request asks again, so staff are back in as soon as PocketBase is."""
+        validator = PocketBaseTokenValidator("http://localhost:8090")
+        token = create_mock_token({"sub": "user-123", "collectionId": "users"})
+
+        with patch("httpx.post", side_effect=httpx.ConnectError("refused")):
+            with pytest.raises(TokenCheckUnavailableError):
+                validator.validate_token(token)
+        with patch("httpx.post", return_value=httpx.Response(200, json={"record": {"id": "user-123"}})):
+            claims = validator.validate_token(token)
+
+        assert claims is not None
+        assert claims["sub"] == "user-123"

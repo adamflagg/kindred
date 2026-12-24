@@ -7,6 +7,8 @@ One planner, two ways to save. `plan` turns moves into the exact record writes, 
 - `PUT /{scenario_id}/assignments/batch` moves several (the board's cabin swap and lock-group drag) and
   saves with `write_all`: one PocketBase transaction, so everyone moves or nobody does (kindred#2865).
 
+Applying a solver run (`api/routers/solver.py`) plans its own writes and saves them with `write_all` too.
+
 THE CLIENT IS INJECTED, NEVER IMPORTED, for the reason `summer_scenario_write_service.py` gives: the router
 passes its own `pb`, which is the object the router tests patch.
 """

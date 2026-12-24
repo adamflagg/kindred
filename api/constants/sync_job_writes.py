@@ -126,7 +126,7 @@ SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
     # never touches the live `lodging_assignments` rows.
     "stranded_assignment_cleanup": frozenset({BUNK_ASSIGNMENTS_DRAFT, LODGING_ASSIGNMENTS_DRAFT}),
     # Process phase.
-    "reconcile_request_lifecycle": frozenset({ORIGINAL_BUNK_REQUESTS}),
+    "reconcile_request_lifecycle": frozenset({ORIGINAL_BUNK_REQUESTS, BUNK_REQUESTS}),
     "bunk_requests": frozenset({ORIGINAL_BUNK_REQUESTS}),
     "process_requests": frozenset({ORIGINAL_BUNK_REQUESTS, BUNK_REQUESTS}),
     # kindred#2759: the adult-weekend Jotform pull. Writes its three tables

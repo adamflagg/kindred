@@ -508,14 +508,19 @@ class FinancialAidIntakeRepository:
         return await read_fa_contacts(self.pb, year)
 
     async def fetch_sessions(self, year: int) -> list[SessionRow]:
-        rows = await self._page(
-            CAMP_SESSIONS,
-            {
-                "filter": f"year = {year}",
-                "fields": "id,cm_id,name,session_type,start_date,end_date,parent_id,expand.session_group.cm_id",
-                "expand": "session_group",
-                "sort": STABLE_SORT,
-            },
+        """The season's sessions. Inside a build scope, one read shared with the camp lines and placements, which count
+        an Adult Reg session as its weekend (aid_build_reads)."""
+        rows = await shared_read(
+            (CAMP_SESSIONS, int(year), id(self.pb)),
+            lambda: self._page(
+                CAMP_SESSIONS,
+                {
+                    "filter": f"year = {year}",
+                    "fields": "id,cm_id,name,session_type,start_date,end_date,parent_id,expand.session_group.cm_id",
+                    "expand": "session_group",
+                    "sort": STABLE_SORT,
+                },
+            ),
         )
         return [
             SessionRow(

@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { pb } from '../lib/pocketbase'
 import { viewAsHeaders } from '../auth/viewAs'
+import { goToLogin } from '../utils/loginRedirect'
 
 export interface FetchOptions extends RequestInit {
   skipAuth?: boolean
@@ -37,12 +38,11 @@ export function useApiWithAuth() {
     const response = await fetch(url, finalOptions)
 
     // Handle 401 globally: clear auth and redirect to login
-    // This catches expired tokens on queries (not just mutations)
+    // This catches expired tokens on queries (not just mutations). Only 401: the API answers
+    // 503 when it could not check the token, and that session is still good.
     if (response.status === 401) {
       pb.authStore.clear()
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.href = `/login?from=${encodeURIComponent(window.location.pathname)}`
-      }
+      goToLogin()
     }
 
     return response

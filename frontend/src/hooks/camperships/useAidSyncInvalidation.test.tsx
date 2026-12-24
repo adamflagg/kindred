@@ -70,7 +70,11 @@ describe('useAidSyncInvalidation (spec §10: ledger-sync completion refreshes ev
   })
 
   describe('only a finished job moves it (a pending or running job has no end_time)', () => {
-    type Job = { status: string; end_time?: string; start_time?: string }
+    interface Job {
+      status: string
+      end_time?: string
+      start_time?: string
+    }
     const done = (end: string): Job => ({ status: 'success', end_time: end })
     const pending: Job = { status: 'pending' }
     const running: Job = { status: 'running', start_time: '2026-10-13T03:00:00Z' }

@@ -21,7 +21,7 @@ from api.settings import _allow_auth_bypass, get_settings
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 
-from .jwt_auth import JWTValidator, PocketBaseTokenValidator, extract_bearer_token
+from .jwt_auth import JWTValidator, PocketBaseTokenValidator, TokenCheckUnavailableError, extract_bearer_token
 from .rbac.view_as import VIEW_AS_HEADER, decide_view_as
 
 logger = get_logger(__name__)
@@ -408,7 +408,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
             logger.debug("Could not fetch PB permissions, using empty set", exc_info=True)
 
     async def _extract_user_from_jwt(self, request: Request) -> AuthUser | None:
-        """Extract user information from JWT token."""
+        """Extract user information from JWT token.
+
+        None means there is no valid token. Raises TokenCheckUnavailableError when PocketBase
+        could not be asked, so dispatch can answer 503 instead of signing the person out.
+        """
         authorization = request.headers.get("Authorization")
         logger.debug(f"Authorization header present: {'Yes' if authorization else 'No'}")
 
@@ -456,6 +460,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
                         return None
 
                     logger.debug("Token validated via PocketBase")
+            except TokenCheckUnavailableError:
+                raise
             except Exception as e:
                 logger.error(f"PocketBase token validation error: {type(e).__name__}: {e}")
 
@@ -629,7 +635,16 @@ class AuthMiddleware(BaseHTTPMiddleware):
         else:  # production
             # Extract from JWT
             logger.debug(f"Production mode: extracting user from JWT for {request.url.path}")
-            user = await self._extract_user_from_jwt(request)
+            try:
+                user = await self._extract_user_from_jwt(request)
+            except TokenCheckUnavailableError as e:
+                logger.warning(f"Could not check the session for {request.url.path}: {e}")
+                # 503, never 401: on a 401 the frontend drops the token and goes to sign in.
+                # Returned, not raised, for the same reason as the 401 below.
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "Could not check your sign-in just now. Please try again in a moment."},
+                )
 
         # Populate permissions from PocketBase (production mode only)
         # In bypass mode, is_admin=True already grants full access

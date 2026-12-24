@@ -84,6 +84,16 @@ func (w *RateLimitedSheetsWriter) ClearSheet(
 	})
 }
 
+// ClearLeftover delegates to inner writer with rate limiting and 429 retry.
+func (w *RateLimitedSheetsWriter) ClearLeftover(
+	ctx context.Context, spreadsheetID, sheetTab string, rows, cols int,
+) error {
+	return w.executeWithRetry(ctx, "ClearLeftover",
+		[]*rate.Limiter{w.readLimiter, w.writeLimiter}, func() error {
+			return w.inner.ClearLeftover(ctx, spreadsheetID, sheetTab, rows, cols)
+		})
+}
+
 // EnsureSheet delegates to inner writer with rate limiting and 429 retry.
 func (w *RateLimitedSheetsWriter) EnsureSheet(
 	ctx context.Context, spreadsheetID, sheetTab string,

@@ -336,9 +336,16 @@ func TestRetiredEnrollmentSkipped_PersonsGather(t *testing.T) {
 func TestRetiredEnrollmentSkipped_ReconcileRequestLifecycle(t *testing.T) {
 	t.Parallel()
 	f := newRetiredReaders(t, sessionTypeMain)
-	got, err := loadEnrolledRequesterSessions(f.app, retiredReadersYear)
+	enrollments, err := loadRequesterEnrollments(f.app, retiredReadersYear)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// A retired row still dates the change, so it is read, but it enrolls nobody.
+	got := map[int]bool{}
+	for cmID, e := range enrollments {
+		if len(e.sessions) > 0 {
+			got[cmID] = true
+		}
 	}
 	if keys := retiredSortedKeys(got); !slices.Equal(keys, []int{retiredReadersLiveCM}) {
 		t.Errorf("enrolled requesters = %v, want only the live one", keys)

@@ -64,6 +64,8 @@ var SyncJobToCollections = map[string][]string{
 	// recordBatchChange resolves each completed job's collections by its registered name, so
 	// without these the bounded pass's real writes were silently dropped from the export
 	// skip-optimization and the daily cron's fresh data never got exported.
+	// Neither table has a tab since the owner's ruling of 2026-12-23; these four entries stay as
+	// the record of what their jobs write.
 	"person_custom_values_family_camp":    {"person_custom_values"},
 	"household_custom_values_family_camp": {"household_custom_values"},
 	// Derived tables
@@ -523,7 +525,9 @@ func NewTableExporter(writer SheetsWriter, resolver *FieldResolver, spreadsheetI
 	}
 }
 
-// Export exports records to a Google Sheet tab
+// Export writes records to a Google Sheet tab, over what the tab holds, then clears what is left
+// of a longer or wider earlier write. Never clear first: a write that then failed would leave the
+// tab blank.
 func (e *TableExporter) Export(ctx context.Context, config *ExportConfig, records []map[string]any) error {
 	// Get the resolved sheet name
 	sheetName := config.GetResolvedSheetName(e.year)
@@ -536,15 +540,11 @@ func (e *TableExporter) Export(ctx context.Context, config *ExportConfig, record
 	// Build the data matrix
 	data := BuildDataMatrix(records, config.Columns, e.resolver)
 
-	// Clear existing data
-	if err := e.writer.ClearSheet(ctx, e.spreadsheetID, sheetName); err != nil {
-		// Log but continue - might be a new sheet
-		_ = err
-	}
-
-	// Write the data
 	if err := e.writer.WriteToSheet(ctx, e.spreadsheetID, sheetName, data); err != nil {
 		return fmt.Errorf("writing to sheet %s: %w", sheetName, err)
+	}
+	if err := e.writer.ClearLeftover(ctx, e.spreadsheetID, sheetName, len(data), len(config.Columns)); err != nil {
+		return fmt.Errorf("clearing old rows of sheet %s: %w", sheetName, err)
 	}
 
 	return nil
@@ -559,7 +559,6 @@ func (e *TableExporter) Export(ctx context.Context, config *ExportConfig, record
 
 // GetReadableYearExports returns export configurations for year-scoped tables
 // with human-readable tab names (no year prefix).
-// Includes person_custom_values and household_custom_values (now exported per-year).
 func GetReadableYearExports() []ExportConfig {
 	return []ExportConfig{
 		// Attendees - links persons to sessions with enrollment status
@@ -794,46 +793,9 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "raw_value", Header: "Raw Value", Type: FieldTypeText},
 			},
 		},
-		// Person Custom Values - custom field values for persons (now exported with per-year workbooks)
-		{
-			Collection: "person_custom_values",
-			SheetName:  "Person Custom Values",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "person_id", Header: "Person ID", Type: FieldTypeNumber},
-				{
-					Field: "person", Header: "First Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "first_name",
-				},
-				{
-					Field: "person", Header: "Last Name", Type: FieldTypeNestedField,
-					RelatedCol: "persons", NestedField: "last_name",
-				},
-				{
-					Field: "field_definition", Header: "Field Name", Type: FieldTypeRelation,
-					RelatedCol: "custom_field_defs", RelatedField: "name",
-				},
-				{Field: "value", Header: "Value", Type: FieldTypeText},
-			},
-		},
-		// Household Custom Values - custom field values for households (now exported with per-year workbooks)
-		{
-			Collection: "household_custom_values",
-			SheetName:  "Household Custom Values",
-			IsGlobal:   false,
-			Columns: []ColumnConfig{
-				{Field: "household_id", Header: "Household ID", Type: FieldTypeNumber},
-				{
-					Field: "household", Header: "Household", Type: FieldTypeRelation,
-					RelatedCol: "households", RelatedField: "mailing_title",
-				},
-				{
-					Field: "field_definition", Header: "Field Name", Type: FieldTypeRelation,
-					RelatedCol: "custom_field_defs", RelatedField: "name",
-				},
-				{Field: "value", Header: "Value", Type: FieldTypeText},
-			},
-		},
+		// Person and Household Custom Values are deliberately absent: they copied every custom
+		// answer, unfiltered, to the same wider audience (owner ruling 2026-12-23). Guarded by
+		// TestCustomValuesAreNeverExportedToSheets; deleteRetiredTabs removes the old tabs.
 		// Household Demographics - HH- fields from custom values, one row per
 		// (household, person, year). Person ID is not decoration: since
 		// kindred#2260 a household contributes one row per camper who answered,
