@@ -18,7 +18,7 @@ vi.mock('../hooks/useApiWithAuth', () => ({
 }))
 vi.mock('../hooks/useScenario', () => ({
   useScenario: () => ({
-    currentScenario: { id: 'scn1', name: 'Draft A' },
+    currentScenario: { id: 'scn1', name: 'Draft A', session_cm_id: 1001 },
     isProductionMode: false,
     scenarios: [],
     loadScenarios: vi.fn(),
