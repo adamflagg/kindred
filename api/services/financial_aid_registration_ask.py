@@ -116,8 +116,8 @@ class AttendeeDates:
 @dataclass(frozen=True)
 class AskFact:
     """An enrolled session no request holds, that no ask can be tied to (ambiguous or unattributed). `amount` is the
-    camper's newest ask above $0; `predates` (unattributed only): every ask is older than this registration. A Family Camp fact
-    is the FAMILY's (person 0); `asks_differ` (ambiguous only): its campers' tied asks are not one amount."""
+    camper's newest ask above $0; `predates` (unattributed only): every ask is older than this registration. A Family
+    Camp fact is the FAMILY's (person 0); `asks_differ` (ambiguous only): its campers' tied asks are not one amount."""
 
     household_cm_id: int
     person_cm_id: int

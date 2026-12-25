@@ -1,5 +1,5 @@
-"""PR 3's two casework writes: Mark Reviewed on a rule-made request (owner Q2-A) and Add a Request… recording
-CampMinder's posted money as Round 1, posted, in the same operation (owner Q5-A). Fictional data only."""
+"""PR 3's casework write: Add a Request… recording CampMinder's posted money as Round 1, posted, in the same operation
+(owner Q5-A). Fictional data only."""
 
 from __future__ import annotations
 

@@ -36,8 +36,10 @@ tied to that session (financial_aid_registration_ask, run here over the requests
 `registration_ask_ambiguous` when the one shared ask could be for another open enrolled registration too (detail
 `family_asks_differ` on a Family Camp family row whose campers asked different amounts), `registration_ask_unattributed`
 when no ask was typed at this registration (detail `ask_predates_registration` when every ask is older than it).
-A camper with one of these gets a row even when the form never named them. A live request on a session the row left is in Needs a look too (B3 ruling 2): `cancelled_no_reason` when
-CampMinder cancelled it and the cancellation still needs a reason, else `request_left_session`; a waitlisted
+A camper with one of these gets a row even when the form never named them.
+
+A live request on a session the row left is in Needs a look too (B3 ruling 2): `cancelled_no_reason` when CampMinder
+cancelled it and the cancellation still needs a reason, else `request_left_session`; a waitlisted
 registration is no left session. An Adult Reg registration reads as its Family Camp weekend's throughout
 (counted_session), where the adult's request is: the row's session line stands on the weekend, and only leaving both is
 a left session. The line still says Adults ("FC2 Adults"), from `adult_reg_session_cm_ids`.

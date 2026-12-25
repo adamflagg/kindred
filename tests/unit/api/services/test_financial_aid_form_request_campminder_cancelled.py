@@ -5,7 +5,7 @@ Intake re-resolves a form request from registration on every run, and only an EN
 when CampMinder cancels the only session (of that kind of program) a form request sat on, the next run found no enrolled
 candidate and left the request "session unclear" with no candidates: no ✕ chip, no Needs a look, no Give a Reason, only
 "not enrolled", while Today counted it under "Session not settled". The ruling: in that case the request KEEPS its
-session and is treated exactly like a rule-made request CampMinder cancelled (Give a Reason…, counted once on Today's
+session and is treated exactly like an added request CampMinder cancelled (Give a Reason…, counted once on Today's
 "Cancelled: give a reason" line), and Requests and Form intake agree.
 
 Scope: the no-remaining-enrolled-candidate case only. A camper who switched to another enrolled session of the same kind
