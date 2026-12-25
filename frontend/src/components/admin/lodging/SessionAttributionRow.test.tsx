@@ -60,7 +60,18 @@ describe('SessionAttributionRow', () => {
         isConfirming={false}
       />
     )
-    expect(screen.getByText(/last checked Aug 23 17:00$/)).toBeInTheDocument()
+    expect(screen.getByText(/last checked Aug 23, 5:00 PM$/)).toBeInTheDocument()
+  })
+
+  it('says nothing about when it was last checked if that was never recorded', () => {
+    render(
+      <SessionAttributionRow
+        item={itemFixture({ lastSeen: '' })}
+        onConfirm={vi.fn()}
+        isConfirming={false}
+      />
+    )
+    expect(screen.getByText(/seen 3×$/)).toBeInTheDocument()
   })
 
   it('shows the person id instead when the row is person-scoped', () => {
