@@ -6,6 +6,9 @@ import type { Camper } from '../types/app-types'
 import { normalizeGender } from './genderUtils'
 import { isAgSession } from './sessionTypePredicates'
 
+/** What a cabin sleeps. The solver places nobody when a group is larger than that. */
+export const MAX_GROUP_SIZE = 12
+
 interface MateSession {
   cm_id: number
   name: string

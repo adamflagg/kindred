@@ -215,6 +215,39 @@ describe('LockGroupActionBar — a group nobody can bunk', () => {
   })
 })
 
+describe('LockGroupActionBar — no more than twelve in a group', () => {
+  const show = (attendees: string[]) => {
+    mockSelectedGroupId = 'group-abc'
+    mockMembersByGroup = { 'group-abc': attendees.map((attendee) => ({ attendee })) }
+    render(
+      <LockGroupActionBar
+        pendingCampers={pendingList as unknown as Camper[]}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        year={2026}
+        onClearPending={onClearPending}
+        onGroupCreated={onGroupCreated}
+      />
+    )
+    return screen.getByRole('button', { name: /add to group/i })
+  }
+  const saved = (count: number) => Array.from({ length: count }, (_, i) => `saved-${i}`)
+
+  it('will not add two campers to a group of eleven', () => {
+    expect(show(saved(11))).toBeDisabled()
+    expect(screen.getByText('(max 12)')).toBeInTheDocument()
+  })
+
+  it('adds two campers to a group of ten', () => {
+    expect(show(saved(10))).toBeEnabled()
+    expect(screen.queryByText('(max 12)')).not.toBeInTheDocument()
+  })
+
+  it('counts a picked camper who is already in the group once', () => {
+    expect(show([...saved(10), 'att-1'])).toBeEnabled()
+  })
+})
+
 describe('LockGroupActionBar — add-mode partial-failure + re-entrancy guards', () => {
   it('does NOT clear pending if any addCamperToGroup returns false', async () => {
     mockSelectedGroupId = 'group-abc'

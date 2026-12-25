@@ -13,7 +13,12 @@ import type {
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
 import { resolveCamperName } from '../utils/camperName'
-import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
+import {
+  camperAsMate,
+  groupProblems,
+  MAX_GROUP_SIZE,
+  memberAsMate,
+} from '../utils/friendGroupRules'
 import { queryKeys } from '../utils/queryKeys'
 
 // Animation duration must match CSS keyframes
@@ -62,9 +67,10 @@ interface LockGroupContextValue {
   getCamperLockState: (camperCmId: number) => 'none' | 'pending' | 'locked'
   getCamperLockGroupColor: (camperCmId: number) => string | undefined
   getGroupMembers: (groupId: string) => number[] // Returns person CM IDs
-  // Add camper directly to existing group. Returns true on success (PB write
-  // confirmed) and false on any failure path: not in draft mode, missing
-  // attendee id, a group no cabin could hold, conflict cancelled by staff, or PB error. Callers iterating
+  // Add camper directly to existing group. Returns true once the camper is in
+  // it (written now, or already there), and takes them off the picks. False on
+  // any failure path: not in draft mode, missing attendee id, a full group or
+  // one no cabin could hold, conflict cancelled by staff, or PB error. Callers iterating
   // over multiple campers should check the return value before clearing
   // pending state.
   addCamperToGroup: (camper: Camper, groupId: string) => Promise<boolean>
@@ -288,8 +294,8 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
     [membersByGroup]
   )
 
-  // Add camper directly to an existing lock group. Returns true iff the PB
-  // write succeeded; false for every "didn't happen" path (not draft, missing
+  // Add camper directly to an existing lock group. Returns true iff the camper
+  // is in it; false for every "didn't happen" path (not draft, missing
   // attendee id, conflict cancelled, PB error) so iterating callers can avoid
   // clearing pending state on partial failure.
   const addCamperToGroup = useCallback(
@@ -321,6 +327,34 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
         toast.error('Failed to add camper to group')
         return false
       }
+
+      const nowInGroup = () => {
+        removePendingCamper(camper.id)
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['locked-group-members', scenarioId, sessionPbId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
+        })
+      }
+      // An earlier try may have saved this camper although its answer never came back.
+      if (members.some((member) => member.attendee === attendeePbId)) {
+        nowInGroup()
+        return true
+      }
+
+      if (members.length >= MAX_GROUP_SIZE) {
+        toast.error(
+          `Can't add ${resolveCamperName(camper)} to ${groupName} (max ${MAX_GROUP_SIZE})`
+        )
+        return false
+      }
       const [problem] = groupProblems([...members.map(memberAsMate), camperAsMate(camper)])
       if (problem) {
         toast.error(`Can't add ${resolveCamperName(camper)} to ${groupName}. ${problem}`)
@@ -348,20 +382,7 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
           added_by: pb.authStore.record?.['email'] ?? 'unknown',
         })
 
-        // Invalidate queries to refresh
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['locked-group-members', scenarioId, sessionPbId],
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['locked-groups-panel', scenarioId, sessionPbId, currentYear],
-        })
-        void queryClient.invalidateQueries({
-          queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
-        })
-
+        nowInGroup()
         toast.success(`Added ${camper.name} to ${groupName}`)
         return true
       } catch (error) {
@@ -379,6 +400,7 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
       currentYear,
       groups,
       conflictConfirm,
+      removePendingCamper,
     ]
   )
 
