@@ -6,6 +6,7 @@
 
 import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import toast from '../kit/toast'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import * as geoService from '../services/geoService'
@@ -111,104 +112,93 @@ export function useGeoOverrides(category: string, year: number) {
   })
 }
 
-export function useCreateOverride(category: string, year: number) {
+type FetchWithAuth = ReturnType<typeof useApiWithAuth>['fetchWithAuth']
+
+interface GeoSave<TData, TInput> {
+  save: (input: TInput, fetchWithAuth: FetchWithAuth) => Promise<TData>
+  /** Said when the server refuses it. */
+  failed?: string
+  /** True when it gave campers another name: the page shows that at once, Analytics only after a sync. */
+  renames?: (input: TInput) => boolean
+}
+
+/**
+ * Every save on the Geographic Data page. It makes all geo reads ask again, not only this category and season: a
+ * spot or a name saved here is also on the map, behind "Search all", and in later seasons. Reads nobody is looking at
+ * wait until they are opened. After a failure too, since a save can stop halfway.
+ *
+ * The app's default mutation handler signs out on a 401, and an `onError` here replaces it; `fetchWithAuth` does the
+ * same by itself.
+ */
+function useGeoSave<TData, TInput>({
+  save,
+  failed = "That wasn't saved. Try again in a minute.",
+  renames = () => false,
+}: GeoSave<TData, TInput>) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
   return useMutation({
-    mutationFn: (data: OverrideCreateData) => geoService.createOverride(data, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoOverrides(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
+    mutationFn: (input: TInput) => save(input, fetchWithAuth),
+    onSuccess: (_data, input) => {
+      if (renames(input)) toast.success('Saved. Analytics shows it after the next sync.')
+    },
+    onError: () => {
+      toast.error(failed)
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.geoPrefix() })
     },
   })
 }
 
-export function useUpdateOverride(category: string, year: number) {
-  const queryClient = useQueryClient()
-  const { fetchWithAuth } = useApiWithAuth()
-  return useMutation({
-    mutationFn: ({ overrideId, data }: { overrideId: string; data: Partial<OverrideCreateData> }) =>
-      geoService.updateOverride(overrideId, data, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoOverrides(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
-    },
+export function useCreateOverride() {
+  return useGeoSave({
+    save: geoService.createOverride,
+    renames: ({ raw_value, canonical_name }) => !!raw_value && raw_value !== canonical_name,
   })
 }
 
-export function useDeleteOverride(category: string, year: number) {
-  const queryClient = useQueryClient()
-  const { fetchWithAuth } = useApiWithAuth()
-  return useMutation({
-    mutationFn: (overrideId: string) => geoService.deleteOverride(overrideId, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoOverrides(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
-    },
+export function useUpdateOverride() {
+  return useGeoSave({
+    save: (
+      { overrideId, data }: { overrideId: string; data: Partial<OverrideCreateData> },
+      fetchWithAuth
+    ) => geoService.updateOverride(overrideId, data, fetchWithAuth),
   })
+}
+
+export function useDeleteOverride() {
+  return useGeoSave({ save: geoService.deleteOverride })
 }
 
 export function useBatchResolveCoords(category: string, year: number) {
-  const { fetchWithAuth } = useApiWithAuth()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: () => geoService.batchResolveCoords(category, year, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoOverrides(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
-    },
+  return useGeoSave({
+    save: (_nothing: undefined, fetchWithAuth) =>
+      geoService.batchResolveCoords(category, year, fetchWithAuth),
+    failed: "Auto-fill didn't finish. Try again in a minute.",
   })
 }
 
 export function useMergeCanonical(category: string, year: number) {
-  const { fetchWithAuth } = useApiWithAuth()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (data: { canonicalName: string; target: string }) =>
+  return useGeoSave({
+    save: (data: { canonicalName: string; target: string }, fetchWithAuth) =>
       mergeCanonical(data.canonicalName, { target: data.target, category, year }, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoOverrides(category, year) })
-    },
+    renames: () => true,
   })
 }
 
 export function useApproveSuggested(category: string, year: number) {
-  const { fetchWithAuth } = useApiWithAuth()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (data: {
-      canonicalName: string
-      city?: string
-      state?: string
-      country?: string
-    }) => approveSuggested(data.canonicalName, { category, year, ...data }, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoOverrides(category, year) })
-    },
+  return useGeoSave({
+    save: (
+      data: { canonicalName: string; city?: string; state?: string; country?: string },
+      fetchWithAuth
+    ) => approveSuggested(data.canonicalName, { category, year, ...data }, fetchWithAuth),
   })
 }
 
 export function useRejectSuggested(category: string, year: number) {
-  const { fetchWithAuth } = useApiWithAuth()
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (data: { canonicalName: string }) =>
+  return useGeoSave({
+    save: (data: { canonicalName: string }, fetchWithAuth) =>
       rejectSuggested(data.canonicalName, { category, year }, fetchWithAuth),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoGapsPrefix(category, year) })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.geoAllCanonicals(category, year) })
-    },
   })
 }

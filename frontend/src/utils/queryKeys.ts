@@ -491,7 +491,8 @@ export const queryKeys = {
   bunkStaffPrefix: () => ['bunk-staff'] as const,
 
   // Geo Management (Tier 2 - user data)
-  geoGapsPrefix: (category: string, year: number) => ['geo', 'gaps', category, year] as const,
+  // Every geo read, the Analytics map's included: what a save on that page makes stale.
+  geoPrefix: () => ['geo'] as const,
   geoGaps: (category: string, year: number, activeOnly?: boolean) =>
     ['geo', 'gaps', category, year, activeOnly] as const,
   geoCanonicals: (category: string, query: string, year: number) =>

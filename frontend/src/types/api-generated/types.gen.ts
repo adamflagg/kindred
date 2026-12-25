@@ -7263,7 +7263,7 @@ export type GapsResponse = {
   /**
    * Canonical No Coords
    *
-   * Known canonical entries (in static lookup) missing coordinates
+   * Known entries (in the static lookup, or approved by staff) missing coordinates
    */
   canonical_no_coords: Array<GapItem>
   /**
@@ -14455,6 +14455,36 @@ export type PipelineTracesByCamperResponse = {
    * Total traces found
    */
   total: number
+}
+
+/**
+ * PlaceCoords
+ *
+ * A place staff located by hand: its name and its spot, and nothing about who saved it or why.
+ */
+export type PlaceCoords = {
+  /**
+   * Category: city, school, or congregation
+   */
+  category: GeoCategory
+  /**
+   * Name
+   *
+   * The canonical name the map looks up
+   */
+  name: string
+  /**
+   * Lat
+   *
+   * Latitude coordinate
+   */
+  lat: number
+  /**
+   * Lng
+   *
+   * Longitude coordinate
+   */
+  lng: number
 }
 
 /**
@@ -33816,6 +33846,42 @@ export type CreateOverrideApiGeoOverridesPostResponses = {
 
 export type CreateOverrideApiGeoOverridesPostResponse =
   CreateOverrideApiGeoOverridesPostResponses[keyof CreateOverrideApiGeoOverridesPostResponses]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Season; spots saved in earlier seasons carry over
+     */
+    year: number
+  }
+  url: '/api/geo/place-coords'
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetError =
+  GetPlaceCoordsApiGeoPlaceCoordsGetErrors[keyof GetPlaceCoordsApiGeoPlaceCoordsGetErrors]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponses = {
+  /**
+   * Response Get Place Coords Api Geo Place Coords Get
+   *
+   * Successful Response
+   */
+  200: Array<PlaceCoords>
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponse =
+  GetPlaceCoordsApiGeoPlaceCoordsGetResponses[keyof GetPlaceCoordsApiGeoPlaceCoordsGetResponses]
 
 export type DeleteOverrideApiGeoOverridesOverrideIdDeleteData = {
   body?: never
