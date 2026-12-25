@@ -752,16 +752,13 @@ describe('a C1 round on the decision panel', () => {
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent('Set by Registrar, Oct 7:')
   })
 
-  describe('an added or rule-made request (PR 3; design rule 9)', () => {
+  describe('an added or match request (PR 3; design rule 9)', () => {
     const added = {
       addition_id: 'addemmatwr0001',
       origin: 'added' as const,
       added_by: 'registrar@example.com',
       added_at: '2027-03-03 18:00:00.000Z',
       added_reason: 'Asked at TWR registration; the form names one program',
-      reviewed: null,
-      reviewed_by: '',
-      reviewed_at: '',
       posted_rounds: [],
       live: true,
     }
@@ -778,40 +775,28 @@ describe('a C1 round on the decision panel', () => {
       )
     })
 
-    it('marks a rule-made request amber until it is reviewed, with no Added by line', () => {
+    it('marks one the retired registration rule left stored "added", in the words it was made with', () => {
+      const reason =
+        "CampMinder registration ask $290, typed 2027-09-30 at this session's registration"
       renderCard(
         householdRequest(ROW_EMMA, {
-          addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: false },
+          addition: { ...added, added_by: 'system:registration_ask', added_reason: reason },
         })
       )
-      expect(screen.getByText('from registration · review')).toBeInTheDocument()
-      expect(screen.queryByTestId('added-by')).toBeNull()
-    })
-
-    it("says the family's ask changed since a rule-made request was made (OD-19 ruling 3)", () => {
-      renderCard(
-        householdRequest(ROW_EMMA, {
-          addition: {
-            ...added,
-            origin: 'registration_ask',
-            added_reason: '',
-            reviewed: true,
-            ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
-          },
-        })
-      )
-      expect(screen.getByTestId('ask-changed')).toHaveTextContent(
-        'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
+      expect(screen.getByText('added')).toBeInTheDocument()
+      expect(screen.getByTestId('added-by')).toHaveTextContent(
+        `Added by Registration ask, Mar 3: “${reason}”`
       )
     })
 
-    it('says nothing of the ask when it has not changed', () => {
+    it('says a request made for a match was, in one line', () => {
       renderCard(
-        householdRequest(ROW_EMMA, {
-          addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: true },
-        })
+        householdRequest(ROW_EMMA, { addition: { ...added, origin: 'match', added_reason: '' } })
       )
-      expect(screen.queryByTestId('ask-changed')).toBeNull()
+      expect(screen.getByText('match')).toBeInTheDocument()
+      expect(screen.getByTestId('origin-reason')).toHaveTextContent(
+        'Made Mar 3 for a match CampMinder posted. Change the match in CampMinder, not here.'
+      )
     })
 
     it('says who removed an added request, when and why, and that its decisions are kept (mock step 17)', () => {
@@ -836,6 +821,16 @@ describe('a C1 round on the decision panel', () => {
       ).toBeTruthy()
     })
 
+    it('a removed match request gives no instruction about its match', () => {
+      renderCard(
+        householdRequest(ROW_EMMA, {
+          addition: { ...added, origin: 'match', added_reason: '', live: false },
+        })
+      )
+      expect(screen.getByTestId('removed-by')).toBeInTheDocument()
+      expect(screen.queryByTestId('origin-reason')).toBeNull()
+    })
+
     it('draws no Removed by line on a live added request', () => {
       renderCard(householdRequest(ROW_EMMA, { addition: added }))
       expect(screen.queryByTestId('removed-by')).toBeNull()
@@ -844,7 +839,8 @@ describe('a C1 round on the decision panel', () => {
     it('draws no mark on a request the form made', () => {
       renderCard(householdRequest(ROW_EMMA, { addition: null }))
       expect(screen.queryByText('added')).toBeNull()
-      expect(screen.queryByText(/reg\. ask/)).toBeNull()
+      expect(screen.queryByText('check')).toBeNull()
+      expect(screen.queryByTestId('origin-reason')).toBeNull()
     })
   })
 })

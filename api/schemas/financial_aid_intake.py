@@ -14,9 +14,22 @@ RequestStatus = Literal["active", "unmatched_session", "duplicate_pending", "dup
 PayerShareStatus = Literal["", "complete", "incomplete"]
 # Request flags the queue can narrow to (Task 12): the rules-dependent states of owner ruling Q4.
 RequestFlagFilter = Literal["awaiting_approved_rules", "no_program_for_session"]
-# Where a request came from: the aid form, a staff addition, (2027 on) a dated registration ask, or the camp's match
-# CampMinder posted for a camper with no request (a match-only request, spec A v2).
-RequestOrigin = Literal["form", "added", "registration_ask", "match"]
+# Where a request came from: the aid form, a staff addition, or the camp's match CampMinder posted for a camper with no
+# request (a match-only request, spec A v2). Never an amount typed at registration (owner 2026-12-25).
+RequestOrigin = Literal["form", "added", "match"]
+
+
+class RequestOriginOut(BaseModel):
+    """What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why. The
+    Requests grid's `came_from`, and the facts the household card's `addition` starts from, so the mark reads the same on
+    every page."""
+
+    origin: RequestOrigin
+    added_by: str
+    added_at: str
+    added_reason: str
+
+
 # Which aid form made a form-origin request (adult-aid form design PR 2): CampMinder's, or the adult aid Google Form.
 FormSource = Literal["campminder", "google_form"]
 
@@ -90,7 +103,7 @@ class RequestOut(BaseModel):
     payer_share_status: PayerShareStatus = ""
     issues: list[IssueOut] = Field(default_factory=list)
     origin: RequestOrigin = "form"
-    # None for an added or rule-made request (no form made it).
+    # None for an added or match request (no form made it).
     form_source: FormSource | None = None
     # GF-2 = B: "google_form" when the request carries its OWN answer set (the adult aid form's figures), which prices
     # it in place of the household application's; `answers` is that set with its request-scoped corrections. None
@@ -143,9 +156,6 @@ class CorrectionCreate(BaseModel):
     # B30 (owner 2026-10-05): a correction's reason is optional; a blank one is stored as "". Other forms' stay required.
     reason: str = Field(default="", max_length=2000)
     request_id: str = Field(default="", max_length=15)
-    # Update amount (OD-19, owner 2026-12-08): an ask correction that also Marks this rule-made addition Reviewed, in
-    # the same commit. Only with request_id and field "ask".
-    review_addition_id: str = Field(default="", max_length=15)
 
 
 class UseFormIn(BaseModel):
@@ -255,8 +265,6 @@ class AdditionOut(BaseModel):
     retired_by: str
     retire_reason: str
     request_id: str  # the request it stands for; "" when none exists
-    reviewed_at: str = ""  # Mark Reviewed (owner Q2-A): a rule-made request a person checked; "" until then
-    reviewed_by: str = ""
     round1_posted: float | None = None  # the request's posted Round 1 amount (Q5's recorded one included); None if none
 
 

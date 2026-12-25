@@ -99,8 +99,8 @@ export function walkStops(
   households: readonly number[] | null = null
 ): WalkStop[] {
   const inView = filterRows(rows, view.key, filters)
-  const reason = reasonGroup(view, today)
-  const shown = columnContext(view, today)
+  const reason = reasonGroup(view, today, filters.round)
+  const shown = columnContext(view, today, filters.round)
   // What DataTable does with the same URL: sort first (a column the view lacks is no sort; tick is
   // taken as present, and so is CM ✓), then group in the order the rows now stand. `group=flat` is
   // no grouping, and an unset or unknown one is the view's own (by reason for a queue, flat for All),

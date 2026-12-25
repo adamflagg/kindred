@@ -21,6 +21,7 @@ import { Money } from '../../../kit/MoneyText'
 import { NameChips, type NameChip } from '../../../kit/NameChips'
 import { StatusPill } from '../../../kit/Pills'
 import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
+import { parseTodayLine } from '../requests/todayFilter'
 import { REQUEST_VIEWS } from '../requests/views'
 import {
   clockWords,
@@ -76,13 +77,15 @@ function viewSlug(key: string): string | undefined {
 
 /**
  * Where a line's Open › goes. `key` is a string: finance's synthetic 'over_budget' line has no
- * destination and gets no link. The grid has no listed-ids parameter (its `ids=1` only shows an
- * ID column), so `late_outside_grant`, `lower_award`, `refund_grant`, `ohc_both` and `intake` open Requests unfiltered.
+ * destination and gets no link. A line that is no Requests view but names its own requests (todayFilter's LISTED_LINES)
+ * opens exactly those: `?today=<key>`.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- pure helper shared with the Today pages
 export function openHref(key: TodayKey | string, view: AidView): string | undefined {
   const slug = viewSlug(key)
   if (slug !== undefined) return aidHref('/aid/requests', view, { view: slug })
+  const listed = parseTodayLine(key)
+  if (listed !== null) return aidHref('/aid/requests', view, { today: listed })
   switch (key) {
     case 'grants':
       return aidHref('/aid/money/grants', view)
@@ -95,12 +98,6 @@ export function openHref(key: TodayKey | string, view: AidView): string | undefi
       const needsOffer = viewSlug('needs_offer')
       return aidHref('/aid/requests', view, needsOffer === undefined ? {} : { view: needsOffer })
     }
-    case 'late_outside_grant':
-    case 'lower_award':
-    case 'refund_grant':
-    case 'ohc_both':
-    case 'intake':
-      return aidHref('/aid/requests', view)
     case 'rules_sections':
     case 'equity_field_never_true':
       return aidHref('/aid/season/rules', view)

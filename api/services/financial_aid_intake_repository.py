@@ -400,8 +400,6 @@ def _addition(record: Any) -> AdditionRecord:
         retired_at=_stamp(getattr(record, "retired_at", "")),
         retired_by=_str(getattr(record, "retired_by", "")),
         retire_reason=_str(getattr(record, "retire_reason", "")),
-        reviewed_at=_stamp(getattr(record, "reviewed_at", "")),
-        reviewed_by=_str(getattr(record, "reviewed_by", "")),
     )
 
 
@@ -597,8 +595,8 @@ class FinancialAidIntakeRepository:
         ]
 
     async def fetch_registration_ask_history(self, year: int) -> list[AskHistoryRow]:
-        """The season's dated camper registration asks (PR 4a's aid_registration_ask_history, field 28906 only: the
-        rule never reads the adult-weekend slot). All five rules are null; this client is the superuser."""
+        """The season's dated camper registration asks (PR 4a's aid_registration_ask_history, field 28906 only:
+        Form intake reads no date for the adult-weekend slot). All five rules are null; this client is the superuser."""
         rows = await self._page(
             ASK_HISTORY_COLLECTION,
             {
@@ -621,8 +619,8 @@ class FinancialAidIntakeRepository:
     async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]:
         """Every registration of the season, ANY status, with its registration day (effective_date), status date
         (enrollment_date), the time the sync first saw it (created) and, for one it saw half-finished, the time it
-        first saw it sent in (attendee_status_history): the registration-ask rule's match (which counts only the
-        enrolled ones, OD-19) and a Family Camp request's changed ask. Wider than fetch_registered_attendees, which
+        first saw it sent in (attendee_status_history): the registration-ask match (which counts only the enrolled
+        ones, OD-19) and the registrations CampMinder cancelled. Wider than fetch_registered_attendees, which
         reads registered statuses and no dates."""
         rows, left_incomplete = await asyncio.gather(
             self._page(
@@ -701,9 +699,8 @@ class FinancialAidIntakeRepository:
         return await FinancialAidRepository(self.pb).fetch_links(year)
 
     async def fetch_request_additions(self, year: int) -> list[AdditionRecord]:
-        """The season's added requests, staff-added and (2027 on) rule-made, retired ones included
-        (aid_request_additions; no sync writes it). Keep the retired ones: the registration-ask rule never re-makes a
-        slot any addition held."""
+        """The season's added requests, retired ones included (aid_request_additions; no sync writes it): a removed
+        one still says who added and removed its request."""
         rows = await self._page(AID_REQUEST_ADDITIONS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT})
         return [_addition(r) for r in rows]
 

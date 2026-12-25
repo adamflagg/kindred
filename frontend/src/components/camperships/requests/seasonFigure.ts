@@ -85,10 +85,16 @@ function roundWords(round: FigureRound): string {
   return round === 'all' ? 'any round' : `Round ${String(round)}`
 }
 
-/** "Posted in Round 1": the grid's line over a figure's rows. */
+/** "Posted in Round 1": a figure in full, on its chip's title. */
 export function figureWords(figure: SeasonFigure): string {
   const measure = figure.measure === 'posted' ? 'Posted' : 'Accepted'
   return `${measure} in ${roundWords(figure.round)}`
+}
+
+/** The toolbar chip's words: "Posted R1"; "Posted" for any round. */
+export function figureChipWords(figure: SeasonFigure): string {
+  const measure = figure.measure === 'posted' ? 'Posted' : 'Accepted'
+  return figure.round === 'all' ? measure : `${measure} R${String(figure.round)}`
 }
 
 /** The CSV file name's words for a figure: "posted round 1", "accepted any round". */

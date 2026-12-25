@@ -14,7 +14,7 @@ Per-camper filing (owner 2026-12-09, "each child needs their own form, basically
 the camper's OWN row, Family Camp by the household. A sibling's summer or B*Mitzvah answer files nothing for Noah, so a
 shape about the rule's matching gives him his own row (`NOAHS_OWN`).
 
-This file holds the registration-ask rule's half (financial_aid_registration_ask); Form intake's half follows. Every
+This file holds what is told about an amount typed at registration (financial_aid_registration_ask); Form intake's half follows. Every
 person, household and session is fictional (tests/CLAUDE.md)."""
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ from api.services.financial_aid_intake_types import AttendeeRow, FaRow
 from api.services.financial_aid_registration_ask import (
     AskHistoryRow,
     AttendeeDates,
-    RegistrationAskResult,
-    registration_ask_additions,
+    RegistrationAskFacts,
+    registration_ask_facts,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_row
 from tests.unit.api.services.test_financial_aid_registration_ask import (
@@ -42,22 +42,23 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     FAMILY_CAMP_2,
     JOHNSON,
     NOAH,
+    NOTHING,
     QUEST,
     SEASON_SESSIONS,
     SESSION_2,
     TASTE_1,
     TWR,
     ask,
-    build,
-    made,
     make_store,
     register,
     summer,
+    told,
 )
 
 ADULT_WEEKEND_A = 1000401  # the fakes' adult weekend (financial_aid_fakes.SESSIONS)
 ASK_DAY = "2027-01-12"
 ASK_AT = "2027-01-12T18:00:00.000+00:00"
+ELSEWHERE = "2026-10-20T18:00:00.000+00:00"  # typed at no registration of theirs: told about where a form is filed
 NOAHS_OWN = summer(NOAH, JOHNSON, "Session 2")
 
 
@@ -69,14 +70,13 @@ def bmitzvah_form(person: int = EMMA) -> FaRow:
     return fa_row(person, JOHNSON, tbm="B*Mitzvah", tbm_ask=2000.0, total_gross_income=85000.0)
 
 
-def rule(fa_rows: list[FaRow], attendees: list[AttendeeDates], history: list[AskHistoryRow]) -> RegistrationAskResult:
-    return registration_ask_additions(
+def run(fa_rows: list[FaRow], attendees: list[AttendeeDates], history: list[AskHistoryRow]) -> RegistrationAskFacts:
+    return registration_ask_facts(
         YEAR,
         fa_rows=fa_rows,
         sessions=SEASON_SESSIONS,
         attendees=attendees,
         history=history,
-        additions=[],
         requests=[],
     )
 
@@ -85,7 +85,7 @@ def dated(person: int, session: int, day: str = ASK_DAY, status: int = 2) -> Att
     return AttendeeDates(person, JOHNSON, session, status, f"{day} 00:00:00.000Z", f"{day} 19:00:00.000Z")
 
 
-# -- item 1: a filing for another bucket makes no summer request -----------------------------------------------------------
+# -- item 1: a filing for another bucket opens nothing in summer -----------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -93,74 +93,63 @@ def dated(person: int, session: int, day: str = ASK_DAY, status: int = 2) -> Att
     "form",
     [pytest.param(family_camp_form, id="family-camp-only"), pytest.param(bmitzvah_form, id="bmitzvah-only")],
 )
-async def test_a_filing_for_another_bucket_makes_no_summer_request_from_a_siblings_ask(
+async def test_a_filing_for_another_bucket_tells_nothing_about_a_siblings_summer_ask(
     form: Callable[[], FaRow],
 ) -> None:
     store = make_store()
     store.fa_rows = [form()]
     register(store, NOAH, JOHNSON, SESSION_2, day=ASK_DAY)
-    ask(store, NOAH, 1500.0, ASK_AT)
-    report = await build(store)
-    assert made(store) == []
-    # Not a target at all: nothing for Form intake to explain as ambiguous or unattributed either.
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
+    ask(store, NOAH, 1500.0, ELSEWHERE)
+    assert await told(store) == NOTHING
 
 
 @pytest.mark.asyncio
-async def test_a_siblings_summer_filing_no_longer_makes_a_summer_request() -> None:
+async def test_a_siblings_summer_filing_tells_nothing_about_a_campers_own_ask() -> None:
     # Flipped by the owner's 2026-12-09 ruling ("each child needs their own form, basically"): Emma's summer answer
-    # used to make Noah's Quest request from his own ask. It files nothing for him now.
+    # files nothing for Noah.
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
     register(store, NOAH, JOHNSON, QUEST, day=ASK_DAY)
-    ask(store, NOAH, 1500.0, ASK_AT)
-    report = await build(store)
-    assert made(store) == []
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
+    ask(store, NOAH, 1500.0, ELSEWHERE)
+    assert await told(store) == NOTHING
 
 
-# -- item 2: a summer filing makes no B*Mitzvah request (IB-1) -------------------------------------------------------------
+# -- item 2: a summer filing opens nothing in B*Mitzvah (IB-1) -------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_a_summer_filing_makes_no_bmitzvah_request_from_the_campers_ask() -> None:
+async def test_a_summer_filing_tells_nothing_about_the_campers_bmitzvah_ask() -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-11-12")
     register(store, EMMA, JOHNSON, BMITZVAH, day="2027-07-27")
-    ask(store, EMMA, 5000.0, "2027-07-28T05:40:00.000+00:00")
-    report = await build(store)
-    assert made(store) == []
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
+    ask(store, EMMA, 5000.0, ELSEWHERE)
+    assert await told(store) == NOTHING
 
 
 @pytest.mark.asyncio
-async def test_a_siblings_bmitzvah_filing_no_longer_makes_a_bmitzvah_request_from_their_ask() -> None:
+async def test_a_siblings_bmitzvah_filing_tells_nothing_about_a_campers_own_ask() -> None:
     # Flipped by the owner's 2026-12-09 ruling ("summer and tbm be per camper, not family"): the B*Mitzvah question
-    # answered for Emma used to open the bucket for Noah too. It files nothing for him now.
+    # answered for Emma files nothing for Noah.
     store = make_store()
     store.fa_rows = [bmitzvah_form(EMMA)]
     register(store, EMMA, JOHNSON, BMITZVAH, day="2026-11-12")
     register(store, NOAH, JOHNSON, BMITZVAH, day="2027-07-27")
-    ask(store, NOAH, 5000.0, "2027-07-28T05:40:00.000+00:00")
-    await build(store)
-    assert made(store) == []
+    ask(store, NOAH, 5000.0, ELSEWHERE)
+    assert await told(store) == NOTHING
 
 
 # -- item 3: which registrations the same day make an ask ambiguous -------------------------------------------------------
 
 
 def test_an_adult_weekend_registration_the_same_day_does_not_make_a_summer_ask_ambiguous() -> None:
-    result = rule(
+    result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
         [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, ADULT_WEEKEND_A)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert [(a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
-        (NOAH, TASTE_1, "summer", 1500.0)
-    ]
-    assert result.ambiguous == ()
+    assert result == RegistrationAskFacts()
 
 
 def test_a_family_camp_registration_the_same_day_makes_a_summer_ask_ambiguous() -> None:
@@ -169,30 +158,28 @@ def test_a_family_camp_registration_the_same_day_makes_a_summer_ask_ambiguous() 
     # This reverses the 10-28 per-bucket reading for Family Camp; the adult-weekend ask (WW-) is its own field. The
     # household filed no Family Camp here: a registration the same day still leaves the ask unclear, as the date match
     # reads every enrolled registration, filed or not (the cautious reading, kept 2026-12-09).
-    result = rule(
+    result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
         [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, FAMILY_CAMP_2)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert result.additions == ()
     assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, TASTE_1)]
 
 
 def test_two_summer_registrations_the_same_day_are_still_ambiguous() -> None:
-    result = rule(
+    result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
         [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, TWR)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert result.additions == ()
     assert sorted((f.person_cm_id, f.session_cm_id) for f in result.ambiguous) == [(NOAH, TASTE_1), (NOAH, TWR)]
 
 
 def test_with_both_buckets_filed_one_ask_on_a_summer_and_a_bmitzvah_registration_is_ambiguous_for_both() -> None:
     # Owner 2026-10-29: asks are per session; one amount over two kinds is ambiguous. CampMinder's one ask carries no
-    # session, so it cannot be attributed to either kind, and must never make two requests at the same amount.
-    # (This overturns the 10-28 per-bucket reading, which made one request in each bucket.)
-    result = rule(
+    # session, so it cannot be tied to either kind.
+    # (This overturns the 10-28 per-bucket reading, which read one in each bucket.)
+    result = run(
         [summer(EMMA, JOHNSON, "Session 2"), bmitzvah_form(EMMA), NOAHS_OWN, bmitzvah_form(NOAH)],
         [
             dated(EMMA, SESSION_2, "2026-11-12"),
@@ -202,49 +189,43 @@ def test_with_both_buckets_filed_one_ask_on_a_summer_and_a_bmitzvah_registration
         ],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert result.additions == ()
     assert sorted((f.person_cm_id, f.session_cm_id) for f in result.ambiguous) == [(NOAH, TASTE_1), (NOAH, BMITZVAH)]
 
 
 def test_a_bmitzvah_registration_the_same_day_makes_a_summer_ask_ambiguous_even_when_only_summer_is_filed() -> None:
     # The same-day match reads every enrolled registration, filed or not; the ambiguous fact is only for the open
     # (filed) target. Noah's own row files summer only.
-    result = rule(
+    result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
         [dated(EMMA, SESSION_2, "2026-11-12"), dated(NOAH, TASTE_1), dated(NOAH, BMITZVAH)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert result.additions == ()
     assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(NOAH, TASTE_1)]
 
 
-def test_one_bmitzvah_registration_alone_is_attributed() -> None:
-    result = rule(
+def test_one_bmitzvah_registration_alone_is_tied() -> None:
+    result = run(
         [bmitzvah_form(EMMA), bmitzvah_form(NOAH)],
         [dated(EMMA, BMITZVAH, "2026-11-12"), dated(NOAH, BMITZVAH)],
         [AskHistoryRow(NOAH, 1500.0, ASK_AT)],
     )
-    assert [(a.person_cm_id, a.session_cm_id, a.program_key) for a in result.additions] == [
-        (NOAH, BMITZVAH, "bmitzvah")
-    ]
-    assert result.ambiguous == ()
+    assert result == RegistrationAskFacts()
 
 
-# -- 2026 is the tie-off season: the rule never runs there ---------------------------------------------------------------
+# -- 2026 is the tie-off season: nothing is told there ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize("form", [family_camp_form, bmitzvah_form])
-def test_the_rule_still_makes_nothing_in_2026(form: Callable[[], FaRow]) -> None:
-    result = registration_ask_additions(
+def test_nothing_is_told_in_2026(form: Callable[[], FaRow]) -> None:
+    result = registration_ask_facts(
         2026,
         fa_rows=[form()],
         sessions=SEASON_SESSIONS,
         attendees=[dated(NOAH, SESSION_2)],
         history=[AskHistoryRow(NOAH, 1500.0, ASK_AT)],
-        additions=[],
         requests=[],
     )
-    assert result == RegistrationAskResult()
+    assert result == RegistrationAskFacts()
 
 
 # == Form intake (financial_aid_form_intake) ==============================================================================

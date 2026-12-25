@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { gridRow, roundOut } from './gridFixtures'
+import { gridRow, roundOut, ROW_AVERY, ROW_EMMA } from './gridFixtures'
 import { RequestsGrid } from './RequestsGrid'
 import { filterRows, NO_FILTERS, requestView } from './views'
 
@@ -13,12 +13,12 @@ const links = {
   toPlace: () => '/aid/money/to-place',
 }
 
-function renderGrid(rows: Array<ReturnType<typeof gridRow>>) {
+function renderGrid(rows: Array<ReturnType<typeof gridRow>>, shown = view) {
   render(
     <MemoryRouter>
       <RequestsGrid
-        rows={filterRows(rows, view.key, NO_FILTERS)}
-        view={view}
+        rows={filterRows(rows, shown.key, NO_FILTERS)}
+        view={shown}
         showIds={false}
         tickedSeason
         today="2027-04-01"
@@ -99,5 +99,22 @@ describe('Round 1 with the camp match', () => {
     ])
     expect(within(r1Cell('Casey Testcamper')).getByText('incl. match $500')).toBeInTheDocument()
     expect(within(r1Cell('Dana Testcamper')).queryByText(/incl\./)).toBeNull()
+  })
+})
+
+describe('a late match in Needs an offer', () => {
+  it('has no blank Round, Decided or reason, under Round 1 with the other offers', () => {
+    renderGrid([ROW_EMMA, ROW_AVERY], requestView('needs-offer'))
+    const heads = within(screen.getAllByRole('row')[0] as HTMLElement).getAllByRole('columnheader')
+    const row = screen.getByText('Avery Testcamper').closest('tr') as HTMLElement
+    const cellOf = (header: string) =>
+      within(row).getAllByRole('cell')[
+        heads.findIndex((th) => th.textContent.startsWith(header))
+      ] as HTMLElement
+    expect(cellOf('Round')).toHaveTextContent('R1')
+    expect(cellOf('Decided')).toHaveTextContent('$500')
+    expect(cellOf('Needs attention')).toHaveTextContent('Late match')
+    expect(screen.getByText('Round 1')).toBeInTheDocument()
+    expect(screen.queryByText('Round ?')).toBeNull()
   })
 })

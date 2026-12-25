@@ -55,9 +55,9 @@ describe("today's refund-the-grant line", () => {
     expect(top).toEqual([])
   })
 
-  it('is worded with its deadline, and opens Requests', () => {
+  it('is worded with its deadline, and opens exactly the requests it counts', () => {
     expect(LINE_WORDS.refund_grant).toBe('Cancelled: refund by Oct 30')
-    expect(openHref('refund_grant', VIEW)).toBe('/aid/requests?year=2027')
+    expect(openHref('refund_grant', VIEW)).toBe('/aid/requests?today=refund_grant&year=2027')
   })
 
   it('says in its Why how much to refund in all', () => {

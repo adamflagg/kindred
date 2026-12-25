@@ -9,6 +9,7 @@ import { formatShortDate, parseIsoDay } from '../../../kit/dates'
 import { formatGap } from '../money/formatGap'
 import { formatMoney } from '../../../kit/money'
 import type { AttentionItem } from './NeedsAttentionCell'
+import { lateMatchOwed, matchFundWords } from './matchWords'
 import { ROUND_STATUS_WORDS } from './stage'
 
 /** Short words per check and hold code; an unknown code reads as its own words. */
@@ -404,6 +405,19 @@ export function attentionItems(
           : money.code === 'family_level'
             ? TO_PLACE_STEP
             : null
+      )
+    )
+  }
+  // A match recorded after Round 1 posted is its own offer: before the wait on the family, as the strip's stages run.
+  const late = (row.queues?.includes('needs_offer') ?? false) ? lateMatchOwed(row) : null
+  if (late !== null) {
+    items.push(
+      note(
+        'Late match',
+        `${sentence(matchFundWords(late.round.late_match?.fund_name))} ${formatMoney(late.amount)} was recorded after Round 1 posted, so it needs its own offer.`,
+        'needs_offer',
+        // Mark Posted for the match is on the request's card.
+        OPEN_REQUEST
       )
     )
   }

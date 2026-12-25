@@ -862,7 +862,7 @@ export const GRID_SEGMENTS: ReadonlyArray<{
     value: 'look',
     label: 'Needs a look',
     title:
-      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, a request made from a registration ask that no one has reviewed, or an adult aid form response deleted in Google or no longer linked, or a second one sent after a decision (flagged, not applied).',
+      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, or an adult aid form response deleted in Google or no longer linked, or a second one sent after a decision (flagged, not applied).',
   },
   {
     value: 'link',

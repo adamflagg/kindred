@@ -1,5 +1,5 @@
 """Form intake B3, owner rulings 2026-12-08 (round two): what a left session asks staff to do, the Family Camp request a
-camper's weekend already sits on, and the request's CURRENT amount beside a changed registration ask.
+camper's weekend already sits on, and the request's CURRENT amount.
 
 - Ruling 2 (+ clarification): a WAITLISTED registration is not a left session at all (the request stays, unflagged).
   A session CampMinder cancelled is listed only while its cancellation still needs a reason ("Cancelled in CampMinder:
@@ -7,8 +7,7 @@ camper's weekend already sits on, and the request's CURRENT amount beside a chan
   cancellations_by_request. Any other left session (no registration, dismissed, ...) is staff's to cancel
   (`request_left_session`). Each names the request that stands on it.
 - Ruling 6: a camper row names the weekends it is enrolled in that the household's live Family Camp request stands on.
-- Ruling 7: "This request is $X" reads the request's current ask (a request-scoped ask correction wins), and once the
-  request already holds the family's new amount there is nothing left to decide: no changed-ask note, no look.
+- Ruling 7: a request's current ask is its latest request-scoped ask correction, else the ask it was made with.
 
 Fictional families only."""
 
@@ -19,7 +18,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from api.schemas.financial_aid_form_intake import BecameOut, FormIntakeRowOut
+from api.schemas.financial_aid_form_intake import FormIntakeRowOut
 from api.services.aid_season_state import season_done
 from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
@@ -39,10 +38,9 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     build,
     make_store,
     register,
-    rule_made,
     set_status,
 )
-from tests.unit.api.services.test_financial_aid_registration_ask_od19 import FC3, _captured, _fired_store
+from tests.unit.api.services.test_financial_aid_registration_ask_od19 import FC3
 
 
 async def _row(store: FakeAidStore, person: int, household: int = JOHNSON) -> FormIntakeRowOut:
@@ -101,7 +99,7 @@ async def test_a_campminder_cancellation_dates_from_the_cancellation_the_househo
 async def test_a_camper_who_switched_to_another_summer_session_is_staffs_to_move_not_a_campminder_cancellation() -> (
     None
 ):
-    """Starter Camp 1 cancelled, Quest enrolled: the rule-made request's session is staff-held, so the household page
+    """Starter Camp 1 cancelled, Quest enrolled: the added request's session is staff-held, so the household page
     reads the program and calls it a switch, not a cancellation. Form intake agrees: staff cancel or move the request."""
     store = _dropped_backup()
     await build(store)
@@ -260,85 +258,27 @@ async def test_a_cancelled_family_request_stands_on_nothing() -> None:
     assert emma.family_request_session_cm_ids == []
 
 
-# == Ruling 7: the request's current ask beside a changed registration ask =============================================
-
-
-async def _changed_to_600() -> tuple[FakeAidStore, str]:
-    store = _fired_store()
-    await build(store)
-    _captured(store, 600.0, "2027-10-05T21:00:00.000+00:00", "2027-10-06 04:00:00.000Z")
-    (request,) = [r for r in store.requests.values() if r.person_cm_id == EMMA and r.session_cm_id == TWR]
-    return store, request.id
-
-
-async def _emma_twr(store: FakeAidStore) -> tuple[FormIntakeRowOut, BecameOut]:
-    emma = await _row(store, EMMA)
-    (became,) = [b for b in emma.became if b.session_cm_id == TWR]
-    return emma, became
-
-
-@pytest.mark.asyncio
-async def test_a_changed_ask_names_the_requests_amount_as_made_when_nobody_corrected_it() -> None:
-    store, _ = await _changed_to_600()
-    _, became = await _emma_twr(store)
-    assert became.ask_changed is not None
-    assert became.ask_changed.request_ask == 290.0
-
-
-@pytest.mark.asyncio
-async def test_a_changed_ask_names_the_requests_corrected_amount() -> None:
-    store, request_id = await _changed_to_600()
-    await FinancialAidCaseworkService(store).add_correction(YEAR, JOHNSON, "ask", "450", "", ACTOR, request_id)
-    emma, became = await _emma_twr(store)
-    assert became.ask_changed is not None
-    assert (became.ask_changed.amount, became.ask_changed.request_ask) == (600.0, 450.0)
-    assert "registration_ask_changed" in emma.look_reasons
-
-
-@pytest.mark.asyncio
-async def test_a_request_already_at_the_familys_new_amount_has_nothing_left_to_decide() -> None:
-    store, request_id = await _changed_to_600()
-    await FinancialAidCaseworkService(store).add_correction(YEAR, JOHNSON, "ask", "600", "", ACTOR, request_id)
-    emma, became = await _emma_twr(store)
-    assert became.ask_changed is None
-    assert "registration_ask_changed" not in emma.look_reasons
+# == Ruling 7: the request's current ask ================================================================================
 
 
 @pytest.mark.asyncio
 async def test_a_request_carries_its_current_ask_after_update_amount() -> None:
-    """Review 2026-12-08: once Update Amount makes the request the family's new amount, ask_changed is gone, so the
-    request's own current_ask is what Check Request… and its Sessions line show; ask stays the amount it was made
-    from."""
-    store, request_id = await _changed_to_600()
-    (addition,) = rule_made(store)
-    await FinancialAidCaseworkService(store).add_correction(
-        YEAR, JOHNSON, "ask", "600", "", ACTOR, request_id, review_addition_id=addition.id
-    )
-    _, became = await _emma_twr(store)
-    assert became.ask_changed is None
-    assert (became.ask, became.current_ask) == (290.0, 600.0)
+    """`ask` stays the amount it was made with; the request's own current_ask is what its Sessions line shows."""
+    store = make_store()
+    store.fa_rows = [fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0, total_gross_income=85000.0)]
+    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
+    register(store, EMMA, JOHNSON, TWR, day="2027-09-30")
+    await build(store)
+    casework = FinancialAidCaseworkService(store)
+    added = await casework.add_request(YEAR, JOHNSON, EMMA, TWR, 290.0, "Called in", ACTOR)
 
+    async def twr() -> tuple[float, float | None]:
+        (became,) = [b for b in (await _row(store, EMMA)).became if b.session_cm_id == TWR]
+        return became.ask, became.current_ask
 
-@pytest.mark.asyncio
-async def test_a_request_nobody_corrected_has_its_made_ask_as_current() -> None:
-    store, _ = await _changed_to_600()
-    _, became = await _emma_twr(store)
-    assert became.current_ask == 290.0
-
-
-@pytest.mark.asyncio
-async def test_updating_the_amount_with_the_review_clears_the_look_in_one_operation() -> None:
-    """Update amount: the correction and Mark Reviewed are one commit."""
-    store, request_id = await _changed_to_600()
-    (addition,) = rule_made(store)
-    before = len(store.operations)
-    await FinancialAidCaseworkService(store).add_correction(
-        YEAR, JOHNSON, "ask", "600", "", ACTOR, request_id, review_addition_id=addition.id
-    )
-    assert len(store.operations) == before + 1
-    assert store.additions[addition.id].reviewed_by == ACTOR
-    emma, _ = await _emma_twr(store)
-    assert not {"registration_ask_changed", "registration_ask_unreviewed"} & set(emma.look_reasons)
+    assert await twr() == (290.0, 290.0)
+    await casework.add_correction(YEAR, JOHNSON, "ask", "600", "", ACTOR, added.request.id)
+    assert await twr() == (290.0, 600.0)
 
 
 # == Today counts it once (owner 2026-12-08: "once, correct") ==========================================================
@@ -374,11 +314,9 @@ async def test_today_drops_a_row_whose_only_look_is_a_campminder_cancellation_wi
 
 
 @pytest.mark.asyncio
-async def test_a_campminder_cancelled_request_is_not_also_a_new_request_to_check() -> None:
-    """Review 2026-12-08 ("once, correct"): Noah's Taste 1 request was made from his registration amount and nobody
-    checked it, but CampMinder cancelled it with no reason. Its one thing to do is Give a Reason…, so the row does not
-    also say "new request from registration", and Today, which leaves the cancellation to its own line, has nothing of
-    Noah's to count."""
+async def test_a_campminder_cancelled_request_has_one_thing_to_do() -> None:
+    """Review 2026-12-08 ("once, correct"): CampMinder cancelled Noah's Taste 1 request with no reason. Its one thing to
+    do is Give a Reason…, and Today, which leaves the cancellation to its own line, has nothing of Noah's to count."""
     store = await _cancelled_by_campminder()
     noah = await _row(store, NOAH)
     assert noah.look_reasons == ["cancelled_no_reason"]

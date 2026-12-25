@@ -84,9 +84,9 @@ export interface IntakeMarks {
 }
 
 /**
- * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Check Request…,
- * Update Amount…, Add a Request…, Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a
- * response no person holds, Link… · Ignore… (Link… alone on an ignored one).
+ * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Add a Request…,
+ * Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a response no person holds,
+ * Link… · Ignore… (Link… alone on an ignored one).
  */
 export type RowActionOf = (row: IntakeGridRow) => RowActionSpec | readonly RowActionSpec[] | null
 
@@ -190,9 +190,6 @@ function SessionsCell({
               >
                 <span className="mr-[6px] font-semibold">{l.name}</span>
                 <span className={`font-semibold ${word.ink}`}>{word.words}</span>
-                {l.amount !== null && (
-                  <span className={MUTED}>{`\u00A0${formatMoney(l.amount)}`}</span>
-                )}
               </SessionChip>
               {l.note !== null && (
                 <>
@@ -246,8 +243,7 @@ function TodoCell({
 const sessionsText = (row: FormIntakeRowOut, names: SessionIndex): string =>
   sessionLines(row, names)
     .map(
-      (l) =>
-        `${l.name} ${REQUEST_WORD[l.request].words}${l.amount === null ? '' : ` ${formatMoney(l.amount)}`}${l.note === null ? '' : ` · ${l.note}`}`
+      (l) => `${l.name} ${REQUEST_WORD[l.request].words}${l.note === null ? '' : ` · ${l.note}`}`
     )
     .join(' · ')
 
@@ -400,15 +396,13 @@ function IntakeDetail({
         ? `added by ${b.added_by ? INTAKE_WORDS.who(b.added_by) : 'staff'}${b.added_at ? `, ${INTAKE_WORDS.day(b.added_at)}` : ''}${b.round1_posted != null ? `; Round 1 ${formatMoney(b.round1_posted)} posted` : ''}`
         : b.origin === 'match'
           ? "from CampMinder's match"
-          : b.origin === 'registration_ask'
-            ? 'from the registration ask'
-            : b.status === 'withdrawn'
-              ? 'withdrawn'
-              : b.status === 'cancelled'
-                ? 'cancelled'
-                : b.form_source === 'google_form'
-                  ? 'from the adult aid form'
-                  : 'from the form'
+          : b.status === 'withdrawn'
+            ? 'withdrawn'
+            : b.status === 'cancelled'
+              ? 'cancelled'
+              : b.form_source === 'google_form'
+                ? 'from the adult aid form'
+                : 'from the form'
     return `${becameSession(b, names)} (${source})`
   })
   // A form taken off its person (Link to Someone Else…, Ignore…) leaves the row far shorter, and the list was often

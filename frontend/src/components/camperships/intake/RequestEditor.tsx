@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
-import { useAidReviewAddition } from '../../../hooks/camperships/useAidIntakeWrites'
 import { useAidCorrection } from '../../../hooks/camperships/useAidWrites'
 import type { AidView } from '../view/asOf'
 import {
@@ -17,48 +16,32 @@ import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit
 import { formatMoney } from '../../../kit/money'
 import type { BecameOut, FormIntakeRowOut } from './intakeTypes'
 import {
-  addedByWords,
   camperLabel,
-  campDayOf,
   fullName,
   householdHref,
   INTAKE_WORDS,
+  originReason,
   tinyName,
-  wordsOr,
   type SessionIndex,
 } from './intakeModel'
 import { OPEN_HOUSEHOLD } from './sessionsAndTodo'
 
 const KEYS = 'Enter saves · Esc cancels'
 
-/** 'check': Check Request… (Looks Right, Correct…); 'update': Update Amount… (Correct… opened); 'view': a plain chip. */
-export type CheckMode = 'check' | 'update' | 'view'
-
-/** The rule-made request still waiting for Mark Reviewed: Looks Right and a correction both stamp it. */
-const reviewable = (b: BecameOut): boolean =>
-  b.origin === 'registration_ask' &&
-  (b.addition_id ?? '') !== '' &&
-  (b.reviewed !== true || b.ask_changed?.reviewed === false)
-
-function whereFrom(b: BecameOut): string {
-  if (b.origin === 'registration_ask')
-    return `From the ${formatMoney(b.ask)} entered at registration.`
-  if (b.origin === 'added') return `${addedByWords(b, INTAKE_WORDS)}.`
-  return 'From the aid form.'
+const whereFrom = (b: BecameOut): string => {
+  const reason = originReason(b, INTAKE_WORDS)
+  return reason === '' ? 'From the aid form.' : reason
 }
 
 /**
- * Form intake B4 (owner 2026-12-08): the request opened in place under its row. Check Request… shows it with Looks
- * Right (Mark Reviewed, under its plain name) and Correct…; Update Amount… is Correct… opened directly on the family's
- * new amount. A correction on a rule-made request waiting for review stamps the review in the same write
- * (`review_addition_id`), so saving takes the row off Needs a look. The kit's white card, on the row's cream.
+ * Form intake B4 (owner 2026-12-08): a session chip's request opened in place under its row, to read, or to Correct… its
+ * amount. The kit's white card, on the row's cream.
  */
-export function CheckRequestEditor({
+export function RequestEditor({
   row,
   request,
   names,
   view,
-  mode,
   onSaved,
   onCancel,
 }: {
@@ -66,18 +49,15 @@ export function CheckRequestEditor({
   request: BecameOut
   names: SessionIndex
   view: AidView
-  mode: CheckMode
   /** The toolbar status words after a save; the page keeps the row in view. */
   onSaved: (words: string) => void
   onCancel: () => void
 }) {
-  const review = useAidReviewAddition()
   const correct = useAidCorrection()
-  const change = request.ask_changed && !request.ask_changed.reviewed ? request.ask_changed : null
   // Ruling 7: the request's amount now, a correction included.
-  const current = request.ask_changed?.request_ask ?? request.current_ask ?? request.ask
-  const [editing, setEditing] = useState(mode === 'update')
-  const [amount, setAmount] = useState(String(change?.amount ?? current))
+  const current = request.current_ask ?? request.ask
+  const [editing, setEditing] = useState(false)
+  const [amount, setAmount] = useState(String(current))
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const inFlight = useRef(false)
@@ -95,10 +75,8 @@ export function CheckRequestEditor({
 
   const who = camperLabel(row)
   const tiny = tinyName(request.session_cm_id, names)
-  const stamps = reviewable(request)
-  const busy = review.isPending || correct.isPending
+  const busy = correct.isPending
   const parsed = parseMoneyInput(amount)
-  const first = row.person_cm_id === 0 ? 'the family' : wordsOr(row.camper_name, '').split(' ')[0]
 
   const run = async (write: () => Promise<string>) => {
     if (inFlight.current) return
@@ -112,15 +90,6 @@ export function CheckRequestEditor({
       inFlight.current = false
     }
   }
-
-  const looksRight = () =>
-    run(() =>
-      review
-        .mutateAsync({ year: view.year, additionId: request.addition_id ?? '' })
-        .then(
-          () => `✓ Looks right: ${who}'s ${tiny} request from the amount entered at registration`
-        )
-    )
 
   const save = () => {
     if (parsed.kind !== 'ok') {
@@ -138,22 +107,15 @@ export function CheckRequestEditor({
             new_value: String(value),
             reason: reason.trim(),
             request_id: request.request_id,
-            ...(stamps ? { review_addition_id: request.addition_id ?? '' } : {}),
           },
         })
         .then(() => `✓ Updated: ${who}'s ${tiny} request is now ${formatMoney(value)}`)
     )
   }
 
-  const title = editing
-    ? `Update Amount · ${who} · ${tiny}`
-    : mode === 'view'
-      ? `Request · ${who} · ${tiny}`
-      : `Check Request · ${who} · ${tiny}`
+  const title = editing ? `Update Amount · ${who} · ${tiny}` : `Request · ${who} · ${tiny}`
   const saves =
-    parsed.kind === 'ok'
-      ? `Saving makes the request ${formatMoney(parsed.amount)}${stamps ? ` and takes ${first}'s row off Needs a look` : ''}.`
-      : null
+    parsed.kind === 'ok' ? `Saving makes the request ${formatMoney(parsed.amount)}.` : null
   const household =
     row.household_cm_id > 0 ? (
       <Link to={householdHref(view, row.household_cm_id)} className={KIT_LINK_SM}>
@@ -169,7 +131,6 @@ export function CheckRequestEditor({
       onSubmit={(event) => {
         event.preventDefault()
         if (editing) save()
-        else if (mode === 'check' && stamps) void looksRight()
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -189,19 +150,9 @@ export function CheckRequestEditor({
               </button>
             ) : (
               <>
-                {mode === 'check' && stamps && (
-                  <button
-                    type="submit"
-                    className={KIT_BTN}
-                    disabled={busy}
-                    title="The request is right as it is: it leaves Needs a look"
-                  >
-                    Looks Right
-                  </button>
-                )}
                 <button
                   type="button"
-                  className={mode === 'check' && stamps ? KIT_BTN2 : KIT_BTN}
+                  className={KIT_BTN}
                   disabled={busy}
                   onClick={() => {
                     setError(null)
@@ -231,11 +182,6 @@ export function CheckRequestEditor({
       >
         {editing ? (
           <>
-            {change !== null && (
-              <p className="mb-1.5">
-                {`The family changed the amount they entered at registration from ${formatMoney(change.made_at)} to ${formatMoney(change.amount)} on ${campDayOf(change.changed_on)}.`}
-              </p>
-            )}
             <EditorGrid>
               <EditorField label="Amount" htmlFor={amountId}>
                 <span className="flex min-w-0 items-center gap-2">

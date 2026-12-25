@@ -35,39 +35,14 @@ const SESSIONS: IntakeSessionOut[] = [
 ]
 const names = sessionIndex(SESSIONS)
 
-const ruleMade = (over: Parameters<typeof became>[0]) =>
-  became({
-    origin: 'registration_ask',
-    addition_id: 'add00000000001',
-    reviewed: false,
-    added_by: 'registration ask',
-    ...over,
-  })
-
-const MATEO = intakeRow({
-  key: '2:21',
-  camper_name: 'Mateo Chen',
-  enrolled_session_cm_ids: [TWR],
-  became: [ruleMade({ request_id: 'r3', session_cm_id: TWR, ask: 900 })],
-  needs_look: true,
-  look_reasons: ['registration_ask_unreviewed'],
-})
-
 const EMMA = intakeRow({
   key: '1:11',
   camper_name: 'Emma Garcia',
   enrolled_session_cm_ids: [S2, TWR],
   became: [
     became({ request_id: 'r1', session_cm_id: S2, ask: 3000 }),
-    ruleMade({
-      request_id: 'r2',
-      session_cm_id: TWR,
-      ask: 290,
-      ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
-    }),
+    became({ request_id: 'r2', origin: 'added', session_cm_id: TWR, ask: 290 }),
   ],
-  needs_look: true,
-  look_reasons: ['registration_ask_unreviewed', 'registration_ask_changed'],
 })
 
 const OLIVIA = intakeRow({
@@ -149,20 +124,6 @@ const fixes = (row: FormIntakeRowOut) =>
   )
 
 describe("rowFixes: the row's main buttons (the B4 CTA table)", () => {
-  it('a new request from registration: Check Request…', () => {
-    expect(fixes(MATEO)).toEqual([['Check Request…', 'r3', TWR]])
-  })
-
-  it('an amount the family changed since: Update Amount…', () => {
-    expect(fixes(EMMA)).toEqual([['Update Amount…', 'r2', TWR]])
-    const reviewed = {
-      ...EMMA,
-      became: [EMMA.became![0]!, { ...EMMA.became![1]!, reviewed: true }],
-      look_reasons: ['registration_ask_changed' as const],
-    }
-    expect(fixes(reviewed)).toEqual([['Update Amount…', 'r2', TWR]])
-  })
-
   it('an enrolled session with no request, or an amount we cannot place: Add a Request…', () => {
     expect(fixes(OLIVIA)).toEqual([['Add a Request…', null]])
     expect(fixes(NOAH)).toEqual([['Add a Request…', null]])
@@ -187,14 +148,8 @@ describe("rowFixes: the row's main buttons (the B4 CTA table)", () => {
 
   it('a row with nothing to do has no fix', () => {
     expect(fixes(SAMUEL)).toEqual([])
-    expect(
-      fixes({
-        ...MATEO,
-        look_reasons: [],
-        needs_look: false,
-        became: [{ ...MATEO.became![0]!, reviewed: true }],
-      })
-    ).toEqual([])
+    // Two requests, one of them added: nothing to check on either.
+    expect(fixes(EMMA)).toEqual([])
   })
 })
 
@@ -205,12 +160,11 @@ describe('chipFix: what a session chip opens, and its tint', () => {
       return c === null ? null : [c.tint, c.fix.kind, c.fix.requestId, c.fix.sessionCmId]
     })
 
-  it('a request to check is forest; a plain request just opens it', () => {
+  it('a request just opens, whoever made it', () => {
     expect(chips(EMMA)).toEqual([
       [null, 'view', 'r1', S2],
-      ['ok', 'update', 'r2', TWR],
+      [null, 'view', 'r2', TWR],
     ])
-    expect(chips(MATEO)).toEqual([['ok', 'check', 'r3', TWR]])
   })
 
   it("a gap no form of the camper's own covers needs no look: a plain chip, still Add a Request… (owner 12-09)", () => {

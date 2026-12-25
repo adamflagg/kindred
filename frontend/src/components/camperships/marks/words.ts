@@ -1,21 +1,14 @@
 /**
- * Where a request came from (design-language rule 9): staff made it with Add a Request… ("added"), the dashboard made
- * it from a registration ask ("from registration", OD-19 ruling 4), or made it from one that no one has reviewed yet (amber). `OriginMark`
- * draws them; a CSV or a sentence reuses the words.
+ * Where a request came from (design-language rule 9), one short word each so no list column grows for it: staff made it
+ * with Add a Request… ("added"), or the dashboard made it for a match CampMinder posted ("match", never a fund's name).
+ * The reason is a line of its own (`originReason`). `OriginMark` draws them.
  */
-export type RequestOrigin = 'added' | 'reg_ask' | 'reg_ask_review'
+export type MarkOrigin = 'added' | 'match'
 
-export const ORIGIN_WORDS: Readonly<Record<RequestOrigin, string>> = {
+export const ORIGIN_WORDS: Readonly<Record<MarkOrigin, string>> = {
   added: 'added',
-  reg_ask: 'from registration',
-  reg_ask_review: 'from registration · review',
+  match: 'match',
 }
-
-/** A request the dashboard made only for a match CampMinder posted. Its chip says "match", never a fund's name. */
-export const MATCH_ORIGIN_WORD = 'match'
-
-/** Every origin a chip can show. */
-export type MarkOrigin = RequestOrigin | 'match'
 
 /**
  * Which aid form an answer came from (adult aid form design §10, mock K1 a): CampMinder's own aid form, or the Google

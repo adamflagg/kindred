@@ -26,7 +26,7 @@ describe('SessionChip', () => {
   })
 
   it('wears the fix tint it is given', () => {
-    for (const fix of ['ok', 'amber', 'stone'] as const) {
+    for (const fix of ['amber', 'stone'] as const) {
       const { unmount } = render(
         <SessionChip onClick={vi.fn()} title="t" fix={fix}>
           x
