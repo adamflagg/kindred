@@ -118,9 +118,7 @@ export function LeadLine({
         <div className="flex h-[26px] flex-wrap justify-end gap-2 overflow-clip whitespace-nowrap [overflow-clip-margin:3px]">
           <div className="flex items-center gap-2">
             {switcher}
-            <span className="w-[84px] shrink-0 text-xs leading-[13px] whitespace-normal text-amber-700 dark:text-amber-400">
-              {holdWords}
-            </span>
+            <ToolbarStatus tone="hold">{holdWords}</ToolbarStatus>
             {noteInTabRow}
             {doneSeason}
             {children}

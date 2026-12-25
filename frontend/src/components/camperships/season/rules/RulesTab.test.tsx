@@ -706,6 +706,52 @@ describe('Rules as chapters (spec §6)', () => {
       cross([5, 6, 7])
       expect(current()).toEqual(['Grants'])
     })
+
+    it("marks Tiers & equity after the Awards head's link up to its tier grid", async () => {
+      cross([1, 2])
+      await userEvent.click(
+        within(screen.getByTestId('chapter-bar')).getByRole('button', { name: /^Awards/ })
+      )
+      expect(current()).toEqual(['Awards'])
+      await userEvent.click(screen.getByRole('button', { name: /in the tier grid/ }))
+      expect(current()).toEqual(['Tiers & equity'])
+      cross([1, 2])
+      expect(current()).toEqual(['Tiers & equity'])
+    })
+
+    it('scrolls to a folded chapter, or a card in one, only once it is open', async () => {
+      cleanup()
+      renderAt('/aid/season/rules?open=2')
+      const landed: string[] = []
+      Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+        const folded = this.closest('[data-chapter]')?.textContent.startsWith('▸') ?? false
+        landed.push(`${this.id} ${folded ? 'folded' : 'open'}`)
+      })
+      await userEvent.click(screen.getByRole('button', { name: /in the tier grid/ }))
+      expect(landed).toEqual(['card-tiergrid open'])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      expect(landed).toEqual(['card-tiergrid open', 'chap-6 open'])
+    })
+
+    it('does not flash the chapter you left when the jump itself scrolls the page', async () => {
+      cross([1])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Dates'])
+    })
+
+    it('keeps the mark when Space presses a button or a picker takes the arrow keys', async () => {
+      cross([5, 6, 7])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      const card = document.getElementById('chap-6')!
+      const button = card.appendChild(document.createElement('button'))
+      fireEvent.keyDown(button, { key: ' ' })
+      const list = card.appendChild(document.createElement('div'))
+      list.addEventListener('keydown', (event) => event.preventDefault())
+      fireEvent.keyDown(list, { key: 'ArrowDown' })
+      cross([], [7])
+      expect(current()).toEqual(['Dates'])
+    })
   })
 
   it('shows the six footnotes under the page', () => {
