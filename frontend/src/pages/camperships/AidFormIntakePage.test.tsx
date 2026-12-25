@@ -44,8 +44,13 @@ import { KIT_ROW_BTN_MAIN, KIT_ROW_BTN_QUIET } from '../../kit/tokens'
 import { aidPicked, chooseAid } from '../../test/aidPicker'
 import AidFormIntakePage from './AidFormIntakePage'
 
+// The season's sessions (useAidSessionRecords).
+let campSessions: () => Promise<unknown[]> = () => Promise.resolve([])
 vi.mock('../../lib/pocketbase', () => ({
-  pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
+  pb: {
+    authStore: { token: 'test-jwt', clear: vi.fn() },
+    collection: () => ({ getFullList: () => campSessions() }),
+  },
 }))
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ isLoading: false, user: { id: 'u1' } }),
@@ -109,6 +114,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 beforeEach(() => {
   granted = ['financial_aid.view', 'financial_aid.casework']
   forms = formsRead()
+  campSessions = () => Promise.resolve([])
   unlisted = { year: 2027, rows: [], sessions: SESSIONS }
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const path = String(url)
@@ -526,6 +532,57 @@ describe('Requests › Form intake', () => {
       await screen.findByText('✓ Added a S1 request for Sofia Chen · ask $1,500')
     ).toBeInTheDocument()
     expect(screen.queryByTestId('find-unlisted')).toBeNull()
+  })
+
+  // Ruling 98: the session reads as on Requests, though the cabin it shares "AG 2" with is on no row here.
+  describe("a session that shares its tiny name with one only the season's list holds", () => {
+    const FIFTHS = {
+      session_cm_id: 9300201,
+      name: 'All-Gender Cabin-Session 2 (5th & 6th grades)',
+      session_type: 'ag',
+      program_key: 'summer',
+    }
+    const SEASON = [
+      { cm_id: 9300201, name: FIFTHS.name, session_type: 'ag' },
+      {
+        cm_id: 9300202,
+        name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
+        session_type: 'ag',
+      },
+    ]
+    const olivia = intakeRow({
+      key: '1000061:1000611',
+      household_cm_id: 1000061,
+      household_label: 'Grace Chen',
+      person_cm_id: 1000611,
+      camper_name: 'Olivia Chen',
+      enrolled_session_cm_ids: [FIFTHS.session_cm_id],
+      needs_look: true,
+      look_reasons: ['enrolled_no_request'],
+    })
+
+    it('reads a step longer on its row once the season is read, and as before until then', async () => {
+      let read: (rows: unknown[]) => void = () => undefined
+      campSessions = () => new Promise((resolve) => (read = resolve))
+      forms = { ...formsRead([olivia]), sessions: [FIFTHS] }
+      renderAt()
+      await screen.findByText('Olivia Chen')
+      expect(within(rowOf('Olivia Chen')).getByText('AG 2')).toBeInTheDocument()
+      read(SEASON)
+      expect(await within(rowOf('Olivia Chen')).findByText('AG 2 (5-6)')).toBeInTheDocument()
+    })
+
+    it('reads a step longer in Find a Camper Not Listed…', async () => {
+      campSessions = () => Promise.resolve(SEASON)
+      unlisted = { year: 2027, rows: [olivia], sessions: [FIFTHS] }
+      renderAt()
+      await screen.findByText('Emma Johnson')
+      await userEvent.click(screen.getByRole('button', { name: 'Find a Camper Not Listed…' }))
+      const panel = screen.getByTestId('find-unlisted')
+      await userEvent.type(within(panel).getByRole('searchbox', { name: "A camper's name" }), 'Oli')
+      await within(panel).findByText('Olivia Chen')
+      expect(within(panel).getByText(/AG 2 \(5-6\)/)).toBeInTheDocument()
+    })
   })
 
   describe('the visual audit (2026-10-15)', () => {
@@ -1452,6 +1509,37 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     const [, init] = posts().find(([url]) => String(url).endsWith('/link'))!
     expect(JSON.parse(init?.body as string)).toEqual({ person_cm_id: 1000121 })
     expect(await screen.findByText(/✓ Linked/)).toBeInTheDocument()
+  })
+
+  it("Link… names a candidate's weekend by the season, not by the weekends its own read brings", async () => {
+    const twoNights = {
+      session_cm_id: 9300211,
+      name: "Women's Weekend (2 nights)",
+      session_type: 'adult',
+      program_key: 'adult_weekend',
+    }
+    campSessions = () =>
+      Promise.resolve([
+        { cm_id: 9300211, name: twoNights.name, session_type: 'adult' },
+        { cm_id: 9300212, name: "Women's Weekend (3 nights)", session_type: 'adult' },
+      ])
+    const [dana] = DANA_LINK.candidates ?? []
+    const answer = fetchSpy.getMockImplementation()!
+    fetchSpy.mockImplementation((url, init) =>
+      String(url).includes('/candidates')
+        ? Promise.resolve(
+            json({
+              ...DANA_LINK,
+              candidates: [{ ...dana, session_cm_ids: [9300211] }],
+              sessions: [twoNights],
+            })
+          )
+        : answer(url, init)
+    )
+    renderAt('/aid/requests/intake?year=2027&show=link')
+    const row = (await screen.findByText('“Dana Okafor”')).closest('tr') as HTMLElement
+    await userEvent.click(within(row).getByRole('button', { name: 'Link…' }))
+    expect(await screen.findByText("Women's Weekend (2 nights) · enrolled")).toBeInTheDocument()
   })
 
   it('Ignore…: Ignore Response stays off until a reason is picked, then posts it', async () => {

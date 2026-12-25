@@ -6,7 +6,6 @@
 import type { PillTone } from '../../../kit/kitStyles'
 import { formatCampDateTime } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
-import { aidCellShortName } from '../sessions/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type {
   BecameOut,
@@ -24,6 +23,7 @@ import type {
 import {
   amberAid,
   campDayOf,
+  cellName,
   fullName,
   inChip,
   inSegment,
@@ -68,11 +68,6 @@ const SIGNAL_ORDER: readonly MatchSignal[] = ['name', 'birthdate', 'email']
 const signalWords = (signals: readonly MatchSignal[]) =>
   andList(SIGNAL_ORDER.filter((s) => signals.includes(s)))
 
-/** A session in the one-line short form a reader names a weekend by: "Family Camp 4", "Family Camp 4 Adults". */
-function weekendShort(id: number, names: SessionIndex): string {
-  const s = names.get(id)
-  return s === undefined ? 'a session' : aidCellShortName(s.name, s.session_type)
-}
 const firstSession = (c: FormCandidateOut | undefined) => c?.session_cm_ids?.[0] ?? 0
 /** The read leaves empty lists and words out of the JSON: these read them back as empty. */
 const candidatesOf = (r: FormResponseOut): readonly FormCandidateOut[] => r.candidates ?? []
@@ -240,7 +235,7 @@ export function matchEvidence(
           segs: [
             { text: 'Suggested: ' },
             { text: `${countWords(candidates.length)} people`, bold: true },
-            { text: ` registered for ${weekendShort(weekendOf(r), names)} ${m.verb}` },
+            { text: ` registered for ${cellName(weekendOf(r), names)} ${m.verb}` },
             { text: m.clues, bold: true },
             { text: m.tail },
           ],
@@ -261,9 +256,9 @@ export function matchEvidence(
       return {
         segs: [
           { text: 'Chose ' },
-          { text: weekendShort(weekendOf(r), names), bold: true },
+          { text: cellName(weekendOf(r), names), bold: true },
           { text: ', registered for ' },
-          { text: weekendShort(firstSession(first), names), bold: true },
+          { text: cellName(firstSession(first), names), bold: true },
         ],
         muted: `· ${wordsOr(first?.camper_name, 'someone')} matches on ${signalWords(signalsOf(first))}, in another weekend`,
       }
@@ -443,14 +438,14 @@ export function responseBecame(
           tone: 'amber',
           words: 'Suggested',
           why: `${people} · ${m.why}`,
-          title: `Suggested: ${countWords(candidates.length)} people registered for ${weekendShort(weekendOf(r), names)} ${m.verb}${m.clues}${m.tail}. Link… shows them with their evidence.`,
+          title: `Suggested: ${countWords(candidates.length)} people registered for ${cellName(weekendOf(r), names)} ${m.verb}${m.clues}${m.tail}. Link… shows them with their evidence.`,
         }
       }
       return {
         tone: 'amber',
         words: 'Suggested',
         why: `${people} · ${signalWords(signalsOf(first))}`,
-        title: `Suggested: one person registered for ${weekendShort(weekendOf(r), names)} matches on ${signalWords(signalsOf(first))}. Link… shows the evidence.`,
+        title: `Suggested: one person registered for ${cellName(weekendOf(r), names)} matches on ${signalWords(signalsOf(first))}. Link… shows the evidence.`,
       }
     }
     case 'registered_elsewhere':
@@ -498,9 +493,7 @@ export function responseNoRequestLine(r: FormResponseOut, year: number): string 
 /** The weekend a response chose, the short way, or its own words when they name no session. */
 export function askedWeekend(r: FormResponseOut, names: SessionIndex): string {
   const s = names.get(weekendOf(r))
-  return s === undefined
-    ? wordsOr(r.program_choice, 'a weekend')
-    : aidCellShortName(s.name, s.session_type)
+  return s === undefined ? wordsOr(r.program_choice, 'a weekend') : s.cell
 }
 
 /** Form asked for a response no person holds: the weekend chosen the short way (callout 2: no program prefix). */
@@ -822,14 +815,14 @@ export function linkEffects(
     out.push({
       sym: 'hand',
       lead: '',
-      rest: `They are enrolled for ${andList(sessions.map((s) => weekendShort(s, names)))}, and the form names ${weekendOf(r) === 0 ? 'no one weekend' : `none of them`}`,
+      rest: `They are enrolled for ${andList(sessions.map((s) => cellName(s, names)))}, and the form names ${weekendOf(r) === 0 ? 'no one weekend' : `none of them`}`,
       then: '→ pick one with Settle Session… on its row',
     })
   else if (session !== undefined && weekendOf(r) !== 0 && session !== weekendOf(r))
     out.push({
       sym: 'hand',
       lead: '',
-      rest: `The request follows the registration, ${weekendShort(session, names)}, not the ${weekendShort(weekendOf(r), names)} the form chose`,
+      rest: `The request follows the registration, ${cellName(session, names)}, not the ${cellName(weekendOf(r), names)} the form chose`,
       then: '→ noted "session differs from the answer"',
     })
   out.push(
