@@ -395,7 +395,7 @@ class ForecastProgramsService:
             year=year,
             weekend=weekend,
             bay_area=bay_area,
-            all_programs=_everyone(summer, [(weekend.total, weekend_ran), (bay_area.total, bay_area_ran)]),
+            all_programs=_everyone(summer, [(weekend, weekend_ran), (bay_area, bay_area_ran)]),
             as_of_date=_iso(as_of) if past else None,
             prior_unavailable_reason=reason,
         )
@@ -634,11 +634,11 @@ class ForecastProgramsService:
                 ran_none.append(False)
                 gone.append((None, None))
                 continue
-            left = [found for kind in kinds for found in prior.gone.get(kind, ())]
+            left = [(kind, *found) for kind in kinds for found in prior.gone.get(kind, ())]
             beside = [prior.rows[i].count for i in mine if prior.rows[i].names is not None]
-            totals.append(_whole([*beside, *(people for _name, people in left)]))
+            totals.append(_whole([*beside, *(people for _kind, _name, people in left)]))
             ran_none.append(prior.ran.isdisjoint(kinds))
-            parts = [ProgramNotOffered(name=n, prior=people) for n, people in left if people]
+            parts = [ProgramNotOffered(name=n, program_type=kind, prior=people) for kind, n, people in left if people]
             gone.append((sum(p.prior for p in parts), parts) if parts else (None, None))
         (last, last_parts), (older, older_parts) = gone
         not_offered = ProgramsNotOffered(
@@ -691,15 +691,17 @@ def _total(name: str, rows: Sequence[ProgramForecast], prior: int | None, two_ye
     return _derived(total, total.goal_enrolled, total.goal_revenue)
 
 
-def _everyone(summer: ForecastResponse, sections: Sequence[tuple[ProgramForecast, list[bool]]]) -> ProgramForecast:
+def _everyone(
+    summer: ForecastResponse, sections: Sequence[tuple[ForecastProgramSection, list[bool]]]
+) -> ProgramForecast:
     """Every program: summer's grand total and the two sections'. A comparison is shown only when all three have one, or
-    ran nothing that season."""
+    ran nothing that season, and a goal only when all three have one, or run nothing this season."""
     top = summer.grand_total
     compares = summer.prior_basis != "unavailable"
-    totals = [total for total, _ran_none in sections]
+    totals = [section.total for section, _ran_none in sections]
 
     def prior(back: int, summers: int | None, field: str) -> int | None:
-        found = [0 if ran_none[back] else getattr(total, field) for total, ran_none in sections]
+        found = [0 if ran_none[back] else getattr(section.total, field) for section, ran_none in sections]
         return _whole([summers, *found]) if compares else None
 
     last, older = (
@@ -707,19 +709,23 @@ def _everyone(summer: ForecastResponse, sections: Sequence[tuple[ProgramForecast
         prior(1, top.two_year_prior_count, "two_year_prior_count"),
     )
     enrolled = top.enrolled + sum(t.enrolled for t in totals)
+    has_goals = top.participant_goal is not None and all(
+        section.total.participant_goal is not None for section, _ran_none in sections if section.rows
+    )
     budgeted = [(top.budget_revenue, top.actual_revenue), *((t.budget_revenue, t.goal_revenue) for t in totals)]
     everyone = ProgramForecast(
         name="All programs",
         program_type="total",
         enrolled=enrolled,
         waitlisted=_known([top.waitlisted, *(t.waitlisted for t in totals)]),
-        participant_goal=_known([top.participant_goal, *(t.participant_goal for t in totals)]),
-        goal_enrolled=_known([top.goal_enrolled, *(t.goal_enrolled for t in totals)]),
         prior_year_count=last,
         participants_vs_prior_year=_less(enrolled, last),
         two_year_prior_count=older,
-        budget_revenue=_known([top.budget_revenue, *(t.budget_revenue for t in totals)]),
         actual_revenue=_known([top.actual_revenue, *(t.actual_revenue for t in totals)]),
-        goal_revenue=_whole(revenue for budget, revenue in budgeted if budget is not None),
     )
+    if has_goals:
+        everyone.participant_goal = _known([top.participant_goal, *(t.participant_goal for t in totals)])
+        everyone.goal_enrolled = _known([top.goal_enrolled, *(t.goal_enrolled for t in totals)])
+        everyone.budget_revenue = _known(budget for budget, _revenue in budgeted)
+        everyone.goal_revenue = _whole(revenue for budget, revenue in budgeted if budget is not None)
     return _derived(everyone, everyone.goal_enrolled, everyone.goal_revenue)
