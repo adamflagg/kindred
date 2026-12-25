@@ -951,7 +951,7 @@ describe('AppLayout weekend freshness stack', () => {
         .getByText(/Housing synced/)
         .closest('[title]')
         ?.getAttribute('title') ?? ''
-    expect(title).toBe('Last housing sync • Apr 22 05:00')
+    expect(title).toBe('Last housing sync • Apr 22, 5:00 AM')
   })
 
   /**
