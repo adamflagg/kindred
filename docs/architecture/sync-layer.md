@@ -84,7 +84,8 @@ completion toast for the export, same as any other job; the daily cron's changed
 skip now applies to every full or historical run's export, not only the daily one; and the
 Sunday-2am global cron (`CadenceWeeklyGlobal`) now exports too, every tab, the four global tables it
 just refreshed included, which nothing did before. The export button (`handleMultiWorkbookExport`)
-registers its run the same way, so a second press while an export is running is refused (409).
+registers its run the same way, so a second press while an export is running is refused (409). A
+queue whose own export comes up while the button's is running waits for it (`waitForRunningExport`).
 
 **Four exported tables, five global jobs — both numbers are right.** `GetReadableGlobalExports()`
 returns four `ExportConfig`s (`person_tag_defs`, `custom_field_defs`, `financial_categories`,

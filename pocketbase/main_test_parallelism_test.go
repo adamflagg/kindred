@@ -90,6 +90,8 @@ var serialGroups = []struct {
 			"TestTheExportButtonStartsOneExportAtATime",
 			"TestTheExportButtonFilesItsRunUnderTheSeasonItWrote",
 			"TestASeasonExportsRunReportsItsOwnResult",
+			"TestAQueuesExportWaitsForTheButtons",
+			"TestACancelledQueueStopsWaitingForTheButtonsExport",
 			"TestStandaloneRunClearsTheFilter",
 			"TestStandaloneRunResetsYear",
 			"TestStandaloneRunFailsClosedOnUnresolvableSeason",

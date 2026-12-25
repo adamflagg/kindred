@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // heldWorkbookManager holds every export at its first year workbook until release is closed, and
@@ -124,10 +125,67 @@ func TestASeasonExportsRunReportsItsOwnResult(t *testing.T) {
 		t.Fatalf("got %d %v, want 200", code, body)
 	}
 	got := waitForFinished(t, o, exportJobID)
-	if got.Status != statusFailed {
-		t.Errorf("status = %s, want failed", got.Status)
+	// The reason has to be Google's, not a count: the Sync page and its message show this text.
+	if got.Status != statusFailed || !strings.Contains(got.Error, "quota") {
+		t.Errorf("run = %s (%q), want failed with the reason", got.Status, got.Error)
 	}
 	if got.Summary.Errors != 1 || got.Summary.Created != 0 {
 		t.Errorf("errors = %d, created = %d; want 1 and 0", got.Summary.Errors, got.Summary.Created)
 	}
+}
+
+// The nightly's or a staff full run's own export waits for a button's export instead of being
+// refused: refused, it is not retried, and the tabs that run changed stay stale until Sunday.
+// It also leaves the shared export alone until the button's run is over.
+func TestAQueuesExportWaitsForTheButtons(t *testing.T) {
+	manager := &heldWorkbookManager{
+		MockWorkbookManager: NewMockWorkbookManager(), release: make(chan struct{}),
+	}
+	export, o, press := newExportButton(t, manager)
+	if code, body := press("/"); code != http.StatusOK {
+		t.Fatalf("press got %d %v, want 200", code, body)
+	}
+	for manager.started.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- o.runJobToEnd(context.Background(), exportJobID, newBatch(triggerManual).forYear(2024), nil)
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("the queue's export did not wait: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if export.year != 2027 {
+		t.Errorf("the running export's year became %d", export.year)
+	}
+
+	close(manager.release)
+	if err := <-done; err != nil {
+		t.Errorf("the queue's export: %v", err)
+	}
+	if n := manager.started.Load(); n != 2 {
+		t.Errorf("%d exports ran, want both", n)
+	}
+}
+
+// Cancel ends the wait, and the job counts as never started.
+func TestACancelledQueueStopsWaitingForTheButtonsExport(t *testing.T) {
+	manager := &heldWorkbookManager{
+		MockWorkbookManager: NewMockWorkbookManager(), release: make(chan struct{}),
+	}
+	_, o, press := newExportButton(t, manager)
+	if code, body := press("/"); code != http.StatusOK {
+		t.Fatalf("press got %d %v, want 200", code, body)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := o.runJobToEnd(ctx, exportJobID, newBatch(triggerManual), nil); !errors.Is(err, errJobNotStarted) {
+		t.Errorf("got %v, want errJobNotStarted", err)
+	}
+	close(manager.release)
+	waitForSyncToFinish(t, o, exportJobID)
 }

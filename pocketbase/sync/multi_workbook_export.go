@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -135,11 +136,10 @@ func (m *MultiWorkbookExport) SetDryRun(dryRun bool) {
 // than refusing to run at all.
 //
 // Sync deliberately does NOT delegate to SyncForYears, even though the two look like near
-// duplicates. They have different error contracts on purpose: SyncForYears is a
-// fire-and-forget multi-year admin batch (RunSyncWithOptions's two epilogues, and the
-// individual multi-workbook-export POST route -- both off limits to this stage) where one
-// year failing must never abort the others, so every step there logs and continues, and it
-// always returns nil. Sync(), once queued (a later stage in this series), publishes a
+// duplicates. They have different error contracts on purpose: SyncForYears is the export
+// button's multi-year admin batch (the multi-workbook-export POST route), where one year
+// failing must never abort the others, so every step there logs and continues, and every
+// failure, a globals one included, is returned at the end. Sync(), once queued, publishes a
 // sync_runs row and a completion toast for THIS run alone -- a fully failed year-data export
 // has to surface as a failure, not report green. So Sync() keeps its own body and its own
 // asymmetry, matching what it has always done: a globals failure is soft (log, continue to
@@ -458,7 +458,7 @@ func (m *MultiWorkbookExport) storeExportResult(
 // SyncForYears exports year-specific tables for the specified years.
 // Each year goes to its own workbook.
 // If changedCollections is non-nil, only exports collections that had changes.
-// A failure is counted in Stats.Errors, which is what marks the run failed; it returns nil.
+// A failure does not stop the rest; each is counted in Stats.Errors, and all are returned at the end.
 func (m *MultiWorkbookExport) SyncForYears(
 	ctx context.Context,
 	years []int,
@@ -484,10 +484,13 @@ func (m *MultiWorkbookExport) SyncForYears(
 		changed = changedCollections[0]
 	}
 
+	var errs []error
+
 	// Export globals first if requested
 	if includeGlobals {
 		if err := m.SyncGlobalsOnly(ctx, changed); err != nil {
 			slog.Error("Failed to export globals", "error", err)
+			errs = append(errs, err)
 			// Continue with year data anyway
 		}
 	}
@@ -499,6 +502,7 @@ func (m *MultiWorkbookExport) SyncForYears(
 				"year", year,
 				"error", err,
 			)
+			errs = append(errs, err)
 			// Continue with other years
 		}
 	}
@@ -508,7 +512,7 @@ func (m *MultiWorkbookExport) SyncForYears(
 		slog.Warn("Failed to update master index", "error", err)
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 // queryCollection queries records from a PocketBase collection.
