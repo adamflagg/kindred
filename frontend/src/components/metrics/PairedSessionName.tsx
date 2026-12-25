@@ -1,5 +1,5 @@
 import { Chip } from '../../kit/Chip'
-import type { PairedSessionRow } from '../../utils/sessionPairing'
+import { unmatchedLabel, type PairedSessionRow } from '../../utils/sessionPairing'
 
 /**
  * A session's name in Session Details on Cancellations and Waitlist: what it was called in the season it compares
@@ -22,7 +22,7 @@ export function PairedSessionName({ row, year }: { row: PairedSessionRow<unknown
             tone="muted.muted-foreground.nodark"
             className="ml-0.5 whitespace-nowrap"
           >
-            {row.otherLength ? 'another length' : 'not offered'} in {year}
+            {unmatchedLabel(row.otherLength, year)}
           </Chip>
         </>
       )}

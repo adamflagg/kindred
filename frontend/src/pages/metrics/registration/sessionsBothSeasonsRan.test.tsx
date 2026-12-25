@@ -193,6 +193,24 @@ describe('Registration › Overview', () => {
     expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
   })
 
+  it('Session Details says a session runs at another length, not that it is not offered, in its copy too', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    // A length is picked: Session 9 ran it last season, and runs another one this season
+    show([enrolled(9100001, 50)], [enrolled(9100006, 7), enrolled(9100004, 3)])
+    const row = rowOf('Session Details', 'Session 9') as HTMLElement
+    expect(within(row).getByText('another length in 2027')).toBeInTheDocument()
+    expect(row).not.toHaveTextContent('not offered')
+    expect(cells('Session Details', 'Session 9').slice(1)).toEqual(['—', '—', '—', '7', '−7'])
+    expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+
+    fireEvent.click(within(card('Session Details')).getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+    const copied = String(writeText.mock.calls[0]?.[0])
+    expect(copied).toContain('Session 9 (another length in 2027)')
+    expect(copied).toContain('Session 8 (not offered in 2027)')
+  })
+
   it('keeps the added rows off the session charts', () => {
     show([enrolled(9100001, 50)], [enrolled(9100001, 40), enrolled(9100005, 6)])
     expect(screen.getByText('2027 Session').closest('.card-lodge')).not.toHaveTextContent(

@@ -183,6 +183,31 @@ export function sessionsWithNobody(
   }
 }
 
+/**
+ * Whether a prior session left without a match runs this season all the same, at another length than the one picked:
+ * both seasons' rows are cut to that length, so a session whose length changed is left without its match.
+ */
+export function otherLengthTest(
+  currentRows: readonly PairableSession[],
+  { lineages, year, priorYear }: PairingSeasons,
+  run: SessionsRun | undefined
+): (prior: PairableSession) => boolean {
+  if (!run) return () => false
+  const shown = new Set([
+    ...currentRows.map((r) => r.session_cm_id),
+    ...run.current.map((s) => s.cm_id),
+  ])
+  return (prior) => {
+    const ids = sameSessionIn(lineages, priorYear, prior.session_cm_id, year)
+    return ids.length > 0 && !ids.some((id) => shown.has(id))
+  }
+}
+
+/** What Session Details says of a prior session with no match in `year`. */
+export function unmatchedLabel(otherLength: boolean | undefined, year: number): string {
+  return `${otherLength ? 'another length' : 'not offered'} in ${String(year)}`
+}
+
 /** One side of a `ComparisonSummaryTable` row; the table pairs rows by `pairKey`. */
 export interface PairedSummaryItem {
   name: string
@@ -300,15 +325,7 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
       prior: match && priorFigure(match),
     }
   })
-  // Both seasons' rows are cut to the picked length, so a session whose length changed is left without its match
-  const shown = new Set([
-    ...currentRows.map((r) => r.session_cm_id),
-    ...(run?.current ?? []).map((s) => s.cm_id),
-  ])
-  const atOtherLength = (p: Figure) => {
-    const ids = sameSessionIn(seasons.lineages, seasons.priorYear, p.session_cm_id, seasons.year)
-    return run !== undefined && ids.length > 0 && !ids.some((id) => shown.has(id))
-  }
+  const atOtherLength = otherLengthTest(currentRows, seasons, run)
   priorRows.forEach((p, j) => {
     if (pairOfPrior.has(p)) return
     rows.push({
