@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal } from '../kit/Modal'
 import { SortableColumnHeader } from '../kit/SortableColumnHeader'
-import { SwitchButton } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import type { ImpossibilityReport, ImpossibilityReportItem } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
@@ -108,31 +108,6 @@ function BucketChip({ bucket }: { bucket: Bucket }) {
   )
 }
 
-function FilterChip({
-  label,
-  count,
-  active,
-  onClick,
-}: {
-  label: string
-  count: number
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <SwitchButton
-      look="stone"
-      on={active}
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      count={count}
-    >
-      {label}
-    </SwitchButton>
-  )
-}
-
 export default function SolverDebugImpossibilityModal({
   isOpen,
   onClose,
@@ -170,7 +145,7 @@ export default function SolverDebugImpossibilityModal({
     persistFilter(bucketFilter)
   }, [bucketFilter])
 
-  const handleBucketChipClick = (bucket: Bucket) => {
+  const handleBucketClick = (bucket: BucketFilter) => {
     // Click an inactive bucket → isolate to it. Click the already-isolated
     // bucket → toggle back to all. Click "All" while isolated → reset to all.
     setBucketFilter((prev) => (prev === bucket ? 'all' : bucket))
@@ -330,22 +305,21 @@ export default function SolverDebugImpossibilityModal({
           </div>
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
-              <FilterChip
-                label="All"
-                count={report.total_impossible}
-                active={bucketFilter === 'all'}
-                onClick={() => setBucketFilter('all')}
+            <div className="mb-3 font-sans">
+              <Segmented<BucketFilter>
+                label="Bucket"
+                wrap
+                value={bucketFilter}
+                options={[
+                  { value: 'all', label: 'All', count: report.total_impossible },
+                  ...BUCKET_ORDER.map((b) => ({
+                    value: b,
+                    label: BUCKET_CHIP_LABEL[b],
+                    count: report.by_bucket_count?.[b] ?? 0,
+                  })),
+                ]}
+                onChange={handleBucketClick}
               />
-              {BUCKET_ORDER.map((b) => (
-                <FilterChip
-                  key={b}
-                  label={BUCKET_CHIP_LABEL[b]}
-                  count={report.by_bucket_count?.[b] ?? 0}
-                  active={bucketFilter === b}
-                  onClick={() => handleBucketChipClick(b)}
-                />
-              ))}
             </div>
             <table className={LOOK.table}>
               {/* Column widths: Detail is the long column (k=v lists) so cap

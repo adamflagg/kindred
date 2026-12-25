@@ -11,7 +11,8 @@ const SOURCES = import.meta.glob<string>(['../../**/*.{ts,tsx}', '!../../**/*.te
   eager: true,
 })
 
-type KitName = 'PageTab' | 'SwitchButton' | 'PAGE_TAB_BAR' | 'SWITCH_WELL' | 'KIT_TABBAR'
+type KitName =
+  'PageTab' | 'SwitchButton' | 'Segmented' | 'PAGE_TAB_BAR' | 'SWITCH_WELL' | 'KIT_TABBAR'
 
 interface CallSite {
   /** Path under frontend/src. */
@@ -45,27 +46,27 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'pages/ScenarioComparisonPage.tsx',
-    uses: ['PageTab', 'PAGE_TAB_BAR', 'SwitchButton'],
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'Segmented'],
     gone: ['bg-white/10 p-1', "'bg-muted/50 text-muted-foreground hover:bg-muted'"],
   },
   {
     file: 'components/session/AreaFilterBar.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
   },
   {
     file: 'components/graph/GenderTabBar.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['bg-primary text-primary-foreground', 'rounded-xl border p-0.5'],
   },
   {
     file: 'components/debug/ParseAnalysisDetail.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['shadow-sm dark:bg-amber-900/60', 'inline-flex rounded-lg p-0.5'],
   },
   {
     file: 'components/SolverDebugImpossibilityModal.tsx',
-    uses: ['SwitchButton'],
+    uses: ['Segmented'],
     gone: ['border-stone-900 bg-stone-900'],
   },
   {
@@ -96,17 +97,17 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'components/weekend/HouseholdYearMembersModal.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
   },
   {
     file: 'components/weekend/FloatingUnplacedBadge.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['shadow-lodge-sm', 'bg-muted ml-auto'],
   },
   {
     file: 'components/weekend/AssignFamilyModal.tsx',
-    uses: ['SwitchButton'],
+    uses: ['Segmented'],
     gone: ['shadow-lodge-sm', 'disabled:hover:bg-transparent'],
   },
   // Analytics
@@ -148,27 +149,27 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'components/admin/SyncTab.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['bg-background flex rounded-lg p-0.5', "'bg-primary text-primary-foreground'"],
   },
   {
     file: 'components/admin/audit/AuditLogTab.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['GROUP_BUTTON_ON', 'GROUP_BUTTON_OFF'],
   },
   {
     file: 'components/admin/geo/CanonicalReferenceList.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['rounded-l-md px-2 py-1', 'rounded-r-md px-2 py-1'],
   },
   {
     file: 'components/admin/users/UsersTable.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['rounded-lg px-2.5 py-1 text-[13px]', 'bg-muted/50 border-border/50 flex gap-1'],
   },
   {
     file: 'components/FeedbackModal.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['rounded-xl px-3 py-2 text-sm font-medium transition-colors', 'grid grid-cols-2 gap-2'],
   },
   // Camperships
@@ -184,7 +185,7 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'components/camperships/household/ReceiptVersions.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['HH_SEG_BUTTON', 'HH_SEG_ON', 'HH_SEG_OFF', 'HH_SEG_NAME'],
   },
   {
@@ -244,5 +245,47 @@ describe('the second row of tabs', () => {
     const looks = [...source.matchAll(/<PageTab\b[^>]*?\blook="([^"]+)"/g)].map((m) => m[1])
     expect(looks).toEqual(['sub'])
     expect(source).toContain("PAGE_TAB_BAR['sub-well']")
+  })
+})
+
+/** Owner, 2026-12-23: "A switch that picks one thing is the 26px grey strip with the green pick" (#3800). */
+const PICK_ONE = [
+  'components/session/AreaFilterBar.tsx',
+  'components/graph/GenderTabBar.tsx',
+  'pages/ScenarioComparisonPage.tsx',
+  'components/SolverDebugImpossibilityModal.tsx',
+  'components/debug/ParseAnalysisDetail.tsx',
+  'components/weekend/HouseholdYearMembersModal.tsx',
+  'components/weekend/FloatingUnplacedBadge.tsx',
+  'components/weekend/AssignFamilyModal.tsx',
+  'components/admin/SyncTab.tsx',
+  'components/admin/audit/AuditLogTab.tsx',
+  'components/admin/geo/CanonicalReferenceList.tsx',
+  'components/admin/users/UsersTable.tsx',
+  'components/FeedbackModal.tsx',
+  'components/camperships/household/ReceiptVersions.tsx',
+]
+
+describe('a switch that picks one thing', () => {
+  it.each(PICK_ONE)('%s draws the one strip', (file) => {
+    const source = SOURCES[`../../${file}`] ?? ''
+    expect(source).toMatch(/<Segmented\b/)
+    expect(source).not.toMatch(/\bSwitchButton\b|\bSWITCH_WELL\b/)
+  })
+
+  it('leaves SwitchButton to the filters where several can be ticked, and to Velocity', () => {
+    const drawn = Object.entries(SOURCES).flatMap(([path, source]) =>
+      path.startsWith('../../components/') || path.startsWith('../../pages/')
+        ? [...source.matchAll(/<SwitchButton\b[\s\S]*?\blook=("[^"]*"|\{[^}]*\})/g)].map(
+            (m) => `${path.replace('../../', '')} ${(m[1] ?? '').replaceAll('"', '')}`
+          )
+        : []
+    )
+    expect([...new Set(drawn)].sort()).toEqual([
+      'components/RequestReviewPanel.tsx check',
+      'components/RequestReviewPanel.tsx check-caps',
+      'components/weekend/HouseholdRosterTable.tsx well-icon',
+      'pages/metrics/trends/VelocityPage.tsx joined',
+    ])
   })
 })

@@ -58,7 +58,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 | 9 | Chips are one line, 11.5px/600, in sentence case. A request's origin is one mark: "added", "from registration", or amber "from registration · review". A form's source is one mark: "adult aid form" or "CM form" | `StatusPill`, `PILL`, `OriginMark`, `FormSourceMark` |
 | 10 | Footnote marks are 0.72em. At most 6 notes, each with its term in bold | `DefRef`, `DefinitionNotes`, `NOTES_CAP`, `notesCap.guard.test.ts` |
 | 11 | Every truncated text carries a native `title` | `Cut`, `DataColumn.title` |
-| 12 | A single-choice view filter is the segmented well. Only the Requests pipeline uses the stage strip | `Segmented`; `REQUEST_STRIP` (`kit/kitStyles.ts`) |
+| 12 | A switch that picks one thing is the segmented well, in every module. Only the Requests pipeline uses the stage strip | `Segmented`; `REQUEST_STRIP` (`kit/kitStyles.ts`) |
 | 13 | A scroll box is a bounded card in the page flow, never sticky to the window | `bounded`, `scrollBox`, `KIT_BOUNDED`, `useFitToViewport` |
 | 14 | Editors are wide and short. Dependent choices are shown switched off, never hidden. The card is white on a surface that is not white, and band-tinted on a white one. A checkbox is a field too: one 30px row | `EditorForm` (`onWhite`), `EditorGrid`, `EditorField`, `EditorCheck`, `EditorActions` |
 | 15 | Page chrome: the band is 80px, 4px to the tabs, 10px to the toolbar | `PageHead`; *(Camperships)* `AidPageBand`, `AidTabNav` (`shell/`) |
@@ -206,7 +206,12 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 ## 9. Switchers and the stage strip
 
-- **A single-choice view filter is `Segmented`** (`kit/Segmented.tsx`, `KIT_SEG_*`): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
+- **A switch that picks one thing is `Segmented`, in every module** (`kit/Segmented.tsx`, `KIT_SEG_*`; owner, 2026-12-23, #3800; summer, weekend, Manage and the debug pages included): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
+  - `value` is null while nothing is picked. A click on the picked choice is reported too, so a page can let staff take the pick back (Users' groups, the Unplaced list's icons).
+  - `wrap` lets it take a second row: a narrow panel, or as many choices as the data has. A toolbar's own switch wraps only on a phone.
+  - A choice may lead with an `icon` (`iconTone` is its colour until it is picked), be an icon and its count alone (`iconOnly`, always with a `title`), or be a bold name and its `details` (the receipt's versions).
+  - In a flex column, give it a block of its own: the column would stretch it.
+- **A filter where several can be ticked is not a switch.** Requests' status and type pills and the weekend Roster tab's needs keep their own look.
 - **A choice's second, amber count is `flagged`** (`SegmentedOption.flagged`, `KIT_SEG_FLAG`): the to-link number beside the choice's own count. It draws nothing at 0 and carries its words in a `title`.
 - **Two seasons side by side are a `SeasonPairStrip`** (`kit/SeasonPairStrip.tsx`, rules in `kit/seasonPair.ts`): the segmented well with a white two-page spread and a spine over the two seasons on show, older on the left. A year on screen swaps sides; an earlier year off screen lands on the left page, a later one on the right; at either end the spread nudges 5px and settles (300ms) and the page says why in the toolbar's status slot. A page whose arrow keys reach the same edge nudges it through its `ref` (`SeasonPairStripHandle`).
 - **The count-bearing lens strip** (`REQUEST_STRIP`, `kit/kitStyles.ts`) is used **only for a pipeline navigator**: stages that run in order, a lens that narrows every count beside it, and exception badges. Requests' strip is the only one.
@@ -214,7 +219,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
 - **A closed season's strip (rule 25) counts 0 at every stage and draws no flag.** One stone `ClosedChip` (`kit/Pills.tsx`, `STRIP_BADGE_CLOSED` in `kit/kitStyles.ts`) after the flags counts its Closed requests, so they don't seem to vanish. It is not a link: nothing about a closed season needs opening from the strip.
 - **Jump chips are neither.** Chips that jump within a page (Rules' chapters) are not filters, so neither rule applies.
-- Captured, provisional (C1): `SwitchButton` and `SWITCH_WELL` (`kit/SwitchButton.tsx`), each switch exactly as it looked; new code uses `Segmented`.
+- Captured, provisional (C1): what is left in `SwitchButton` and `SWITCH_WELL` (`kit/SwitchButton.tsx`): the filters where several can be ticked (`check`, `check-caps`, `well-icon`) and Velocity's `joined` pair. New code does not use them.
 
 ## 10. Scroll boxes
 

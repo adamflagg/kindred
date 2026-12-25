@@ -21,7 +21,7 @@ import clsx from 'clsx'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { CsvButton } from '../kit/CsvButton'
 import { PopoverCard } from '../kit/PopoverCard'
-import { SwitchButton } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { BackBand } from '../kit/PageBand'
 import {
   ListPicker,
@@ -83,6 +83,13 @@ import { Card, MovePill } from '../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
 const LOOK = TABLE_LOOK.scenarioChanges
+
+const BUNK_AREA_LABEL: Readonly<Record<BunkArea, string>> = {
+  all: 'All',
+  boys: 'Boys',
+  girls: 'Girls',
+  ag: 'AG',
+}
 
 // Expanded member type for locked_group_members with attendee.person (double-expanded).
 type ExpandedGroupMember = LockedGroupMembersResponse & {
@@ -1061,22 +1068,15 @@ export default function ScenarioComparisonPage() {
                     <ToolbarRow variant="scenarioFilter">
                       <Filter className="text-muted-foreground h-4 w-4" />
                       <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
-                      {availableBunkAreas.map((area) => (
-                        <SwitchButton
-                          key={area}
-                          look="loose"
-                          on={effectiveBunkArea === area}
-                          onClick={() => setSelectedBunkArea(area)}
-                        >
-                          {area === 'all'
-                            ? 'All'
-                            : area === 'boys'
-                              ? 'Boys'
-                              : area === 'girls'
-                                ? 'Girls'
-                                : 'AG'}
-                        </SwitchButton>
-                      ))}
+                      <Segmented
+                        label="Area"
+                        value={effectiveBunkArea}
+                        options={availableBunkAreas.map((area) => ({
+                          value: area,
+                          label: BUNK_AREA_LABEL[area],
+                        }))}
+                        onChange={setSelectedBunkArea}
+                      />
                     </ToolbarRow>
                   )}
 
@@ -1085,30 +1085,24 @@ export default function ScenarioComparisonPage() {
                     <ToolbarRow variant="scenarioFilterWrap">
                       <Filter className="text-muted-foreground h-4 w-4" />
                       <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
-                      {[
-                        { id: 'all' as ChangeFilter, label: 'All Changes' },
-                        {
-                          id: 'moved' as ChangeFilter,
-                          label: `Moved (${comparison.metrics.movedCount})`,
-                        },
-                        {
-                          id: 'newly-assigned' as ChangeFilter,
-                          label: `New (${comparison.metrics.newlyAssignedCount})`,
-                        },
-                        {
-                          id: 'newly-unassigned' as ChangeFilter,
-                          label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
-                        },
-                      ].map((filter) => (
-                        <SwitchButton
-                          key={filter.id}
-                          look="loose"
-                          on={changeFilter === filter.id}
-                          onClick={() => setChangeFilter(filter.id)}
-                        >
-                          {filter.label}
-                        </SwitchButton>
-                      ))}
+                      <Segmented
+                        label="Show"
+                        wrap
+                        value={changeFilter}
+                        options={[
+                          { value: 'all', label: 'All Changes' },
+                          { value: 'moved', label: `Moved (${comparison.metrics.movedCount})` },
+                          {
+                            value: 'newly-assigned',
+                            label: `New (${comparison.metrics.newlyAssignedCount})`,
+                          },
+                          {
+                            value: 'newly-unassigned',
+                            label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
+                          },
+                        ]}
+                        onChange={setChangeFilter}
+                      />
                       {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
                       {(changeFilter === 'moved' || changeFilter === 'all') &&
                         listedChanges.length > 0 && (

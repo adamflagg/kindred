@@ -202,6 +202,21 @@ describe('SolverDebugImpossibilityModal — filter chips', () => {
     expect(screen.getByRole('button', { name: /^Staff\s*1/ })).toBeInTheDocument()
   })
 
+  it('draws the bucket switch in the app font, inside a window that is monospace', () => {
+    render(
+      <SolverDebugImpossibilityModal
+        isOpen
+        onClose={() => {}}
+        report={makeReport()}
+        sessionCmId={12}
+        year={2026}
+      />
+    )
+    const strip = screen.getByRole('group', { name: 'Bucket' })
+    const nearestFont = strip.closest('.font-mono, .font-sans')
+    expect(nearestFont).toHaveClass('font-sans')
+  })
+
   it('defaults to All-on (all 6 rows visible)', () => {
     render(
       <SolverDebugImpossibilityModal
