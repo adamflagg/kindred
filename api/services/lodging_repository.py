@@ -326,10 +326,10 @@ def _request_value(label: str, raw_text: str, person: Any) -> tuple[str, Request
 
 def _live_jotform_submissions(year: int, relation: str = "") -> str:
     """The filings the board reads: not deleted on Jotform, and matched to a
-    guest or a write-in. The one condition for both of
-    `fetch_jotform_bunking_rows`' reads; the answers read passes
-    `relation="submission."`. A filing unlinked or deleted between the two
-    reads shows a blank request for that one response; the write's cache
+    guest or a write-in. The one condition for every filing read of
+    `fetch_jotform_bunking_rows`; the answers and names reads pass
+    `relation="submission."`. A filing unlinked or deleted between two reads
+    shows a blank request for that one response; the write's cache
     invalidation keeps it from being stored."""
     return (
         f"{relation}year = {year} && {relation}jotform_status != 'DELETED' "
@@ -1665,7 +1665,7 @@ class LodgingRepository:
                 JOTFORM_ANSWERS,
                 query_params={
                     "filter": (
-                        f"submission.year = {year} && submission.jotform_status != 'DELETED' "
+                        f"{_live_jotform_submissions(year, 'submission.')} "
                         f"&& submission.match_status = 'write_in' && {names_filter}"
                     ),
                     "fields": "submission,question_id,question_type,answer_text,answer_json",

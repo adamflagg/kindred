@@ -1536,9 +1536,12 @@ class TestFetchJotformBunkingRows:
 
         assert (rows.answers, rows.names) == (["an answer"], ["a name"])
         names = self._query(tables["jotform_answers"])
-        assert names["filter"] == (
-            "submission.year = 2026 && submission.jotform_status != 'DELETED' "
-            "&& submission.match_status = 'write_in' "
+        # The submissions read's own conditions, narrowed to write-ins: a filing
+        # that read keeps must never lose its name to a condition of this one.
+        sub_filter = self._query(tables["jotform_submissions"])["filter"]
+        assert names["filter"].replace("submission.", "").startswith(f"{sub_filter} && match_status = 'write_in' && ")
+        assert names["filter"].endswith(
+            " && submission.match_status = 'write_in' "
             "&& ((submission.form = 'form_ww' && (question_id = '4' || question_id = '5')) "
             "|| (submission.form = 'form_mw' && (question_id = '3')))"
         )

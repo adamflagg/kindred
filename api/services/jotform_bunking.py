@@ -394,8 +394,9 @@ def coming_with_tokens(answer_text: str, answer_json: object) -> list[ComingWith
     return [token for token, pattern in _COMING_PATTERNS if pattern.search(raw)]
 
 
-# Field-map roles the ROSTER reads. Identity and emergency roles are the
-# ingest's and the admin queue's, never the board's.
+# Field-map roles the ROSTER reads for every filing. Identity and emergency
+# roles are the ingest's and the admin queue's; the one the board reads is a
+# write-in filer's name (`NAME_ROLES`).
 ROLE_BUNKING_REQUEST = "bunking_request"
 ROLE_COMING_WITH = "coming_with"
 ROLE_HOUSING_ACCOMMODATION = "housing_accommodation"
