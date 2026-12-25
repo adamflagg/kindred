@@ -418,6 +418,34 @@ describe('RoundChecklist (§5.2; D47)', () => {
     })
   })
 
+  // The server refuses both on a loaded round (LOADED in decisions/rounds.py): the card says read-only, so they are off.
+  it.each(['reproduced', 'campminder_only'])(
+    'offers neither box on a round loaded from past records (%s), ticked or not',
+    (lock_source) => {
+      const loaded = (accepted: boolean) =>
+        householdRequest(
+          gridRow({
+            rounds: [
+              roundOut(1, 'posted', {
+                posted: 900,
+                posted_on: '2026-03-09',
+                accepted,
+                lock_source,
+              }),
+            ],
+          })
+        )
+      for (const request of [loaded(false), loaded(true)]) {
+        const { unmount } = render(
+          <RoundChecklist request={request} line={lineOf(request)} year={2026} />
+        )
+        expect(screen.getByRole('checkbox', { name: /^Posted/ })).toBeDisabled()
+        expect(screen.getByRole('checkbox', { name: 'Accepted' })).toBeDisabled()
+        unmount()
+      }
+    }
+  )
+
   it('offers neither box on a round not yet posted: Mark posted is the way', () => {
     render(<RoundChecklist request={emma} line={lineOf(emma)} year={2027} />)
     expect(screen.getByRole('checkbox', { name: /^Posted/ })).toBeDisabled()
