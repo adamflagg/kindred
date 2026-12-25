@@ -119,7 +119,7 @@
     "components/debug/ParseAnalysisGroupedList.tsx": 1,
     "components/debug/ParseAnalysisList.tsx": 1,
     "components/debug/ParseIntentCard.tsx": 3,
-    "components/debug/PromptEditorTab.tsx": 2,
+    "components/debug/PromptEditorTab.tsx": 1,
     "components/FeedbackModal.tsx": 1,
     "components/graph/filter/GraphFilterTree.tsx": 3,
     "components/graph/GraphLegend.tsx": 6,

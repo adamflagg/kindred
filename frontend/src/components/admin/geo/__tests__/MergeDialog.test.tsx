@@ -289,6 +289,39 @@ describe('MergeDialog — Search All toggle', () => {
   })
 })
 
+describe('MergeDialog when the entries are not here', () => {
+  const refetch = vi.fn()
+  const entries = (read: object) =>
+    mockUseAllCanonicals.mockReturnValue({
+      isLoading: false,
+      isLoadingError: false,
+      error: null,
+      refetch,
+      ...read,
+    } as unknown as ReturnType<typeof useAllCanonicals>)
+
+  it('says they could not be loaded, not that none match, and offers Try again', async () => {
+    entries({ isLoadingError: true, error: new Error('read timed out') })
+    render(<MergeDialog {...defaultProps} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByPlaceholderText(/search/i), 'Oak')
+
+    expect(screen.getByText('Failed to load entry data: read timed out')).toBeInTheDocument()
+    expect(screen.queryByText('No matching entries found.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('says they are loading, not that none match', async () => {
+    entries({ isLoading: true })
+    render(<MergeDialog {...defaultProps} />)
+    await userEvent.setup().type(screen.getByPlaceholderText(/search/i), 'Oak')
+
+    expect(screen.getByText('Loading entries...')).toBeInTheDocument()
+    expect(screen.queryByText('No matching entries found.')).not.toBeInTheDocument()
+  })
+})
+
 describe('MergeDialog — a refused merge', () => {
   it('keeps the picked target, so Merge can be pressed again', async () => {
     mockMutateAsync.mockRejectedValueOnce(new Error('Internal server error'))

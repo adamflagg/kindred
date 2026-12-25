@@ -150,3 +150,14 @@ describe('ScenarioContext loading vs mutating', () => {
     expect(result.current.isLoading).toBe(false)
   })
 })
+
+describe('ScenarioContext when the list cannot be read', () => {
+  it('reports it as a failed load, and clears once the list is read again', async () => {
+    getCollection('saved_scenarios').getFullList.mockRejectedValueOnce(new Error('read timed out'))
+    const { result } = renderHook(() => useScenario(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.loadError?.message).toBe('read timed out'))
+
+    act(() => result.current.reloadScenarios?.())
+    await waitFor(() => expect(result.current.loadError).toBeNull())
+  })
+})

@@ -85,7 +85,7 @@ describe('state capture: camper panel lines', () => {
     expectFixture(
       'state',
       'siblings-panel-failed',
-      stateOuterHtml(screen.getByText('Error loading siblings').parentElement as Element)
+      stateOuterHtml(screen.getByText('Failed to load siblings data: x').parentElement as Element)
     )
   })
   it('SiblingsPanel empty', () => {

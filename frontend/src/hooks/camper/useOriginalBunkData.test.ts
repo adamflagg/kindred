@@ -5,8 +5,10 @@
  * than swallowing them and returning null (which is indistinguishable from
  * "no parent input recorded").
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createElement, type ReactNode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { createWrapper } from '../../test/testUtils'
 import { useOriginalBunkData } from './useOriginalBunkData'
 
@@ -50,5 +52,23 @@ describe('useOriginalBunkData', () => {
     })
     expect(result.current.error).toBeNull()
     expect(result.current.originalBunkData).toBeNull()
+  })
+
+  it('does not report a camper with no parent input as unread when only a later refresh fails', async () => {
+    mockGetList.mockResolvedValue({ items: [], totalItems: 0 })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result } = renderHook(() => useOriginalBunkData(1000001, 2026), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    mockGetList.mockRejectedValue(new Error('network down'))
+    await act(async () => {
+      await client.invalidateQueries()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(client.getQueryCache().getAll()[0]?.state.status).toBe('error')
+    expect(result.current.error).toBeNull()
   })
 })

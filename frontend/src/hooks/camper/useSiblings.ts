@@ -34,7 +34,9 @@ import type { SiblingWithEnrollment } from './types'
 export interface UseSiblingsResult {
   siblings: SiblingWithEnrollment[]
   isLoading: boolean
+  /** Set only when there is no list to show; a later refresh that fails keeps the one on screen. */
   error: Error | null
+  refetch: () => unknown
 }
 
 type SessionOrderFields = Pick<CampSessionsResponse, 'start_date' | 'name'>
@@ -85,6 +87,8 @@ export function useSiblings(
     data: siblings = [],
     isLoading,
     error,
+    isLoadingError,
+    refetch,
   } = useQuery({
     queryKey: ['camper-siblings', householdId, personCmId, currentYear, viewer],
     queryFn: async () => {
@@ -97,16 +101,10 @@ export function useSiblings(
       // re-add a `grade > 0` filter here.
       const siblingFilter = `household_id = ${householdId} && cm_id != ${personCmId} && year = ${currentYear}`
 
-      let siblingPersons: PersonsResponse[]
-      try {
-        siblingPersons = await pb.collection<PersonsResponse>('persons').getFullList({
-          filter: siblingFilter,
-          sort: '-birthdate', // Oldest first
-        })
-      } catch (err) {
-        console.error('Error fetching siblings:', err)
-        return []
-      }
+      const siblingPersons = await pb.collection<PersonsResponse>('persons').getFullList({
+        filter: siblingFilter,
+        sort: '-birthdate', // Oldest first
+      })
 
       if (siblingPersons.length === 0) return []
 
@@ -121,103 +119,94 @@ export function useSiblings(
               : buildKidProgramSessionTypeFilter()
           const enrollmentFilter = `person_id = ${siblingPerson.cm_id} && year = ${currentYear} && status_id = 2 && retired_at = "" && (${sessionTypeFilter})`
 
-          try {
-            const attendees = await pb
-              .collection('attendees')
-              .getFullList<AttendeesResponse<{ session?: CampSessionsResponse }>>({
-                filter: enrollmentFilter,
-                expand: 'session',
+          const attendees = await pb
+            .collection('attendees')
+            .getFullList<AttendeesResponse<{ session?: CampSessionsResponse }>>({
+              filter: enrollmentFilter,
+              expand: 'session',
+              $autoCancel: false,
+            })
+
+          if (attendees.length === 0) {
+            return null // No attendee records this year
+          }
+
+          // Sort enrolled first, then by session type priority (summer types
+          // first). Family, teen and adult programs all share one priority,
+          // so break those ties by start date, then name — otherwise the
+          // primary program would depend on PocketBase's return order.
+          const sortedAttendees = attendees.sort((a, b) => {
+            const aSession = a.expand.session
+            const bSession = b.expand.session
+            const aType = aSession?.session_type ?? 'unknown'
+            const bType = bSession?.session_type ?? 'unknown'
+            return (
+              sortEnrolledFirst(a.status, aType, b.status, bType) ||
+              compareStartThenName(aSession, bSession)
+            )
+          })
+
+          const primaryAttendee = sortedAttendees[0]
+          if (!primaryAttendee) {
+            return null
+          }
+          const session = primaryAttendee.expand.session
+          const earliestStart = earliestSessionStart(sortedAttendees.map((a) => a.expand.session))
+          const nameOf = await panelNames(
+            sortedAttendees.map((a) => a.expand.session),
+            currentYear
+          )
+          const additionalSessions = sortedAttendees
+            .slice(1)
+            .map((a) => a.expand.session)
+            .filter((s): s is CampSessionsResponse => s !== undefined)
+            .map((s) => ({ name: nameOf(s), session_type: s.session_type }))
+
+          // Try to get bunk assignment. Family camp, adult programs and Adult
+          // Reg sessions (kindred#3213) have no cabin here: CampMinder's bunk for a family session is the
+          // day group, which must never render as a cabin (kindred#2466).
+          // Nor do TLI/SCIT and Quest (owner ruling 2026-09-22 late, Q9):
+          // a teen program's bunk is a program group ("SCIT A", "TLI") and
+          // a Quest's is a trip name.
+          let bunkName: string | null = null
+          if (
+            session &&
+            !isFamilySessionType(session.session_type) &&
+            !isAdultSessionType(session.session_type) &&
+            !isFamilyAdultSessionType(session.session_type) &&
+            !isTeenProgramType(session.session_type) &&
+            !isQuestSessionType(session.session_type)
+          ) {
+            const assignments = await pb
+              .collection('bunk_assignments')
+              .getFullList<BunkAssignmentsResponse<{ bunk?: BunksResponse }>>({
+                filter: `person = "${siblingPerson.id || ''}" && session = "${session.id || ''}" && year = ${currentYear}`,
+                expand: 'bunk',
                 $autoCancel: false,
               })
 
-            if (attendees.length === 0) {
-              return null // No attendee records this year
+            if (assignments.length > 0 && assignments[0]) {
+              bunkName = assignments[0].expand.bunk?.name ?? null
             }
-
-            // Sort enrolled first, then by session type priority (summer types
-            // first). Family, teen and adult programs all share one priority,
-            // so break those ties by start date, then name — otherwise the
-            // primary program would depend on PocketBase's return order.
-            const sortedAttendees = attendees.sort((a, b) => {
-              const aSession = a.expand.session
-              const bSession = b.expand.session
-              const aType = aSession?.session_type ?? 'unknown'
-              const bType = bSession?.session_type ?? 'unknown'
-              return (
-                sortEnrolledFirst(a.status, aType, b.status, bType) ||
-                compareStartThenName(aSession, bSession)
-              )
-            })
-
-            const primaryAttendee = sortedAttendees[0]
-            if (!primaryAttendee) {
-              return null
-            }
-            const session = primaryAttendee.expand.session
-            const earliestStart = earliestSessionStart(sortedAttendees.map((a) => a.expand.session))
-            const nameOf = await panelNames(
-              sortedAttendees.map((a) => a.expand.session),
-              currentYear
-            )
-            const additionalSessions = sortedAttendees
-              .slice(1)
-              .map((a) => a.expand.session)
-              .filter((s): s is CampSessionsResponse => s !== undefined)
-              .map((s) => ({ name: nameOf(s), session_type: s.session_type }))
-
-            // Try to get bunk assignment. Family camp, adult programs and Adult
-            // Reg sessions (kindred#3213) have no cabin here: CampMinder's bunk for a family session is the
-            // day group, which must never render as a cabin (kindred#2466).
-            // Nor do TLI/SCIT and Quest (owner ruling 2026-09-22 late, Q9):
-            // a teen program's bunk is a program group ("SCIT A", "TLI") and
-            // a Quest's is a trip name.
-            let bunkName: string | null = null
-            if (
-              session &&
-              !isFamilySessionType(session.session_type) &&
-              !isAdultSessionType(session.session_type) &&
-              !isFamilyAdultSessionType(session.session_type) &&
-              !isTeenProgramType(session.session_type) &&
-              !isQuestSessionType(session.session_type)
-            ) {
-              try {
-                const assignments = await pb
-                  .collection('bunk_assignments')
-                  .getFullList<BunkAssignmentsResponse<{ bunk?: BunksResponse }>>({
-                    filter: `person = "${siblingPerson.id || ''}" && session = "${session.id || ''}" && year = ${currentYear}`,
-                    expand: 'bunk',
-                    $autoCancel: false,
-                  })
-
-                if (assignments.length > 0 && assignments[0]) {
-                  bunkName = assignments[0].expand.bunk?.name ?? null
-                }
-              } catch {
-                // Assignment fetch failed, continue without bunk
-              }
-            }
-
-            return {
-              ...siblingPerson,
-              ...(session && {
-                session: {
-                  id: session.id,
-                  cm_id: session.cm_id,
-                  name: nameOf(session),
-                  session_type: session.session_type,
-                  start_date: session.start_date,
-                  end_date: session.end_date,
-                },
-              }),
-              bunkName,
-              attendeeStatus: primaryAttendee.status,
-              additionalSessions,
-              ...(earliestStart && { earliestSessionStart: earliestStart }),
-            } satisfies SiblingWithEnrollment
-          } catch (err) {
-            console.error(`Error checking enrollment for sibling ${siblingPerson.cm_id}:`, err)
-            return null
           }
+
+          return {
+            ...siblingPerson,
+            ...(session && {
+              session: {
+                id: session.id,
+                cm_id: session.cm_id,
+                name: nameOf(session),
+                session_type: session.session_type,
+                start_date: session.start_date,
+                end_date: session.end_date,
+              },
+            }),
+            bunkName,
+            attendeeStatus: primaryAttendee.status,
+            additionalSessions,
+            ...(earliestStart && { earliestSessionStart: earliestStart }),
+          } satisfies SiblingWithEnrollment
         })
       )
 
@@ -238,6 +227,7 @@ export function useSiblings(
   return {
     siblings,
     isLoading,
-    error: error,
+    error: isLoadingError ? error : null,
+    refetch,
   }
 }
