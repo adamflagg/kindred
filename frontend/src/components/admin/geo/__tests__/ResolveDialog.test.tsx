@@ -405,3 +405,51 @@ describe('ResolveDialog — Search All toggle', () => {
     expect(screen.getByText('Riverside Elementary')).toBeInTheDocument()
   })
 })
+
+// ============================================================================
+// A save the server refuses (the hook says so; the box must not lose the work)
+// ============================================================================
+describe('ResolveDialog — a refused save', () => {
+  beforeEach(() => {
+    mockMutateAsync.mockRejectedValueOnce(new Error('Internal server error'))
+  })
+
+  it('keeps the new entry open as it was typed', async () => {
+    const user = userEvent.setup()
+    render(<ResolveDialog {...defaultProps} />)
+    await user.click(screen.getByText('Create new'))
+    await user.clear(screen.getByLabelText('Name'))
+    await user.type(screen.getByLabelText('Name'), 'Hillcrest High School')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1)
+    expect(defaultProps.onClose).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Name')).toHaveValue('Hillcrest High School')
+  })
+
+  it('keeps the picked entry, so Save can be pressed again', async () => {
+    const user = userEvent.setup()
+    render(<ResolveDialog {...defaultProps} />)
+    await user.click(screen.getByText('Riverside Elementary'))
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(defaultProps.onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(mockMutateAsync).toHaveBeenCalledTimes(2)
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps typed coordinates', async () => {
+    const user = userEvent.setup()
+    render(<ResolveDialog {...defaultProps} gapType="canonical_no_coords" />)
+    await user.type(screen.getByLabelText('Latitude'), '37.5')
+    await user.type(screen.getByLabelText('Longitude'), '-122.1')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(defaultProps.onClose).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Latitude')).toHaveValue('37.5')
+  })
+})
