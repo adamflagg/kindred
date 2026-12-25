@@ -2,6 +2,7 @@ import type { ApiOverviewPair } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import type { SessionLineageMap } from '../../utils/sessionLineage'
 import { sessionName } from '../../utils/sessionName'
+import { unmatchedLabel, type SessionsRun } from '../../utils/sessionPairing'
 import { Chip } from '../../kit/Chip'
 import { FoldedFigure } from './FoldedFigure'
 import {
@@ -45,7 +46,7 @@ const TOTAL_LABEL = 'Total placements'
 /**
  * The Overview's Session Details table. In compare mode a prior-year session with no current
  * match shows as its own row after the current ones, with a muted "not offered in {year}" pill
- * (decision 43 / K8).
+ * (decision 43 / K8), or "another length in {year}" when it runs at another length than the one picked.
  */
 export function SessionDetailsTable({
   current,
@@ -56,6 +57,7 @@ export function SessionDetailsTable({
   lineages,
   picked,
   pairs,
+  run,
   fullNames = false,
 }: {
   current: readonly SessionBreakdown[]
@@ -69,6 +71,8 @@ export function SessionDetailsTable({
   picked?: PickedCampers | undefined
   /** With no session picked, the sessions a split or a merge links to several of last year's, by Today's rule. */
   pairs?: readonly ApiOverviewPair[] | undefined
+  /** The sessions each season ran in the page's scope: they tell another length from not offered. */
+  run?: SessionsRun | undefined
   /** A picked split: its parts' names in full, since the short form of "Session 3 North" and "South" is one name. */
   fullNames?: boolean
 }) {
@@ -82,7 +86,15 @@ export function SessionDetailsTable({
   const seasons =
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
-  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons, picked, pairs)
+  const naturalRows = buildSessionDetailRows(
+    current,
+    prior,
+    isComparing,
+    seasons,
+    picked,
+    pairs,
+    run
+  )
   const waiting = useWaiting()
   const sort = useTableSort<Field>('name')
   const rows = sort.apply(naturalRows, (row, field) => {
@@ -114,7 +126,7 @@ export function SessionDetailsTable({
   const exportRows = [
     ...rows.map((row) => [
       rowName(row.sessionName) +
-        (row.retired ? ` (not offered in ${String(currentYear)})` : '') +
+        (row.retired ? ` (${unmatchedLabel(row.otherLength, currentYear)})` : '') +
         (row.together ? ` (${row.together})` : ''),
       row.enrolled,
       row.capacity,
@@ -197,7 +209,7 @@ export function SessionDetailsTable({
                       tone="muted.muted-foreground.nodark"
                       className="ml-1.5"
                     >
-                      not offered in {currentYear}
+                      {unmatchedLabel(row.otherLength, currentYear)}
                     </Chip>
                   )}
                 </td>
