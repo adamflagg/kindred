@@ -6,7 +6,11 @@
  * matching the `pushCounts.ts` / `verdictTone.ts` precedent for this
  * surface's shared derivation logic.
  */
-import type { LodgingAliasRecord, LodgingIngestIssueRecord } from '../../types/lodging'
+import type {
+  LodgingAliasRecord,
+  LodgingIngestIssueRecord,
+  LodgingUnitRecord,
+} from '../../types/lodging'
 
 /**
  * `pocketbase/sync/lodging_alias_resolver.go:132-139` — trim + lowercase,
@@ -19,24 +23,45 @@ export function aliasLookupKey(value: string): string {
   return value.trim().toLowerCase()
 }
 
+/** `covers` in the Go resolver: 0 means no bound on that side. */
+function aliasCoversYear(alias: LodgingAliasRecord, year: number): boolean {
+  if (alias.valid_from_year > 0 && year < alias.valid_from_year) return false
+  if (alias.valid_to_year > 0 && year > alias.valid_to_year) return false
+  return true
+}
+
 /**
  * Resolve a raw CampMinder cabin string to the real unit name(s) it denotes,
- * through the alias table — never through literal string comparison. Two of
- * the eight currently-open households carry an alias-ONLY match (an
- * area-prefixed CampMinder value whose alias_string differs from the unit
- * name it maps to), which is exactly the case naive equality gets wrong.
+ * by the Go resolver's own order (`AliasResolver.Resolve`):
  *
- * Returns every member unit's name for a merge alias (2+ members), in the
- * alias row's own member order. Returns `[]` when nothing in the table
- * matches — the ingest that produced this row already ran the same resolver,
- * so an unmatched raw value here means the alias table changed since, not
- * that the row is malformed.
+ * 1. An alias covering `year` wins. Every member's name comes back for a merge
+ *    alias (2+ members), in the alias row's own member order. Many CampMinder
+ *    values carry an area prefix, so they match only here.
+ * 2. Otherwise a cabin's own name or code. Two units sharing it, or a whole
+ *    building carrying it, leaves it unresolved, as the sync does.
+ *
+ * `units` must be `year`'s units: a name is only stable within one season.
+ * Returns `[]` when nothing matches. The ingest that produced this row already
+ * ran the same resolver, so that means the registry changed since, not that
+ * the row is malformed.
  */
-export function resolveCabinAlias(rawValue: string, aliases: LodgingAliasRecord[]): string[] {
+export function resolveCabinAlias(
+  rawValue: string,
+  aliases: readonly LodgingAliasRecord[],
+  units: readonly LodgingUnitRecord[],
+  year: number
+): string[] {
   const key = aliasLookupKey(rawValue)
-  const match = aliases.find((a) => aliasLookupKey(a.alias_string) === key)
-  if (!match) return []
-  return (match.expand?.member_units ?? []).map((u) => u.name)
+  const match = aliases.find(
+    (a) => aliasLookupKey(a.alias_string) === key && aliasCoversYear(a, year)
+  )
+  if (match) return (match.expand?.member_units ?? []).map((u) => u.name)
+
+  const named = units.filter(
+    (u) => aliasLookupKey(u.name) === key || aliasLookupKey(u.code) === key
+  )
+  const [only] = named
+  return only !== undefined && named.length === 1 && !only.is_container ? [only.name] : []
 }
 
 /**

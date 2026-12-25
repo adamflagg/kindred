@@ -1,5 +1,4 @@
 import { formatDateLook } from '../kit/dateFormats'
-import { formatCampDateTime } from '../kit/dates'
 import { Spinner } from '../kit/States'
 import { useState, useEffect, useRef } from 'react'
 import { Avatar } from '../kit/Avatar'
@@ -141,7 +140,7 @@ function WeekendFreshness({
           // The hover names the SAME run as the relative time beside it
           // (kindred#2760). `lodging_assignments` is a different, year-wide
           // job, so its time and counts could contradict the "N ago".
-          title={`Last housing sync • ${formatCampDateTime(housingSyncedAt)}`}
+          title={`Last housing sync • ${formatDateLook(new Date(housingSyncedAt), 'usMonthDayTime')}`}
         />
       )}
       {/*

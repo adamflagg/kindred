@@ -17,28 +17,37 @@ import type {
 } from '../../types/lodging'
 import { computeStaleQueueIds, resolveCabinAlias } from './sessionAttributionMatch'
 
-function unit(id: string, name: string): LodgingUnitRecord {
-  return { id, name } as LodgingUnitRecord
+function unit(id: string, name: string, over: Partial<LodgingUnitRecord> = {}): LodgingUnitRecord {
+  return { id, name, code: id, is_container: false, ...over } as LodgingUnitRecord
 }
 
-function alias(aliasString: string, members: LodgingUnitRecord[]): LodgingAliasRecord {
+function alias(
+  aliasString: string,
+  members: LodgingUnitRecord[],
+  over: Partial<LodgingAliasRecord> = {}
+): LodgingAliasRecord {
   return {
     id: `alias_${aliasString}`,
     alias_string: aliasString,
     member_units: members.map((m) => m.id),
+    valid_from_year: 0,
+    valid_to_year: 0,
     expand: { member_units: members },
+    ...over,
   } as LodgingAliasRecord
 }
+
+const YEAR = 2026
 
 describe('resolveCabinAlias', () => {
   it('resolves an exact (trim + lowercase) alias_string match to its member unit names', () => {
     const aliases = [alias('Willow 1', [unit('u1', 'Willow 1')])]
-    expect(resolveCabinAlias('Willow 1', aliases)).toEqual(['Willow 1'])
+    expect(resolveCabinAlias('Willow 1', aliases, [], YEAR)).toEqual(['Willow 1'])
   })
 
   it('is case- and whitespace-insensitive, mirroring aliasLookupKey', () => {
     const aliases = [alias('willow 1', [unit('u1', 'Willow 1')])]
-    expect(resolveCabinAlias('  Willow 1  ', aliases)).toEqual(['Willow 1'])
+    expect(resolveCabinAlias('  Willow 1  ', aliases, [], YEAR)).toEqual(['Willow 1'])
   })
 
   // The measured case naive string equality gets wrong: the alias string is
@@ -46,7 +55,9 @@ describe('resolveCabinAlias', () => {
   // real unit name it maps to.
   it('resolves an alias-only match a naive string comparison would miss', () => {
     const aliases = [alias('North Area - Larkspur Lodge', [unit('u9', 'Larkspur Lodge')])]
-    expect(resolveCabinAlias('North Area - Larkspur Lodge', aliases)).toEqual(['Larkspur Lodge'])
+    expect(resolveCabinAlias('North Area - Larkspur Lodge', aliases, [], YEAR)).toEqual([
+      'Larkspur Lodge',
+    ])
     // The naive check this guards against:
     expect('North Area - Larkspur Lodge'.trim().toLowerCase()).not.toBe(
       'clouds rest'.trim().toLowerCase()
@@ -57,14 +68,67 @@ describe('resolveCabinAlias', () => {
     const aliases = [
       alias('North Area - Willow 2and3', [unit('u1', 'Willow 2'), unit('u2', 'Willow 3')]),
     ]
-    expect(resolveCabinAlias('North Area - Willow 2and3', aliases)).toEqual([
+    expect(resolveCabinAlias('North Area - Willow 2and3', aliases, [], YEAR)).toEqual([
       'Willow 2',
       'Willow 3',
     ])
   })
 
   it('returns an empty array for a raw value with no alias row', () => {
-    expect(resolveCabinAlias('Not A Real Cabin', [])).toEqual([])
+    expect(resolveCabinAlias('Not A Real Cabin', [], [], YEAR)).toEqual([])
+  })
+
+  describe("a cabin typed by its own name, with no alias (the sync's direct-name rule)", () => {
+    it('resolves to the cabin, ignoring case and outer spaces', () => {
+      const units = [unit('u1', 'Willow 1'), unit('u2', 'Willow 2')]
+      expect(resolveCabinAlias('Willow 2', [], units, YEAR)).toEqual(['Willow 2'])
+      expect(resolveCabinAlias('  willow 2 ', [], units, YEAR)).toEqual(['Willow 2'])
+    })
+
+    it("resolves a cabin's code to its name", () => {
+      const units = [unit('u1', 'Willow 1', { code: 'WIL-1' })]
+      expect(resolveCabinAlias('wil-1', [], units, YEAR)).toEqual(['Willow 1'])
+    })
+
+    it('lets an alias win over a cabin that carries the same name', () => {
+      const aliases = [alias('Willow 1', [unit('u9', 'Larkspur Lodge')])]
+      const units = [unit('u1', 'Willow 1'), unit('u9', 'Larkspur Lodge')]
+      expect(resolveCabinAlias('Willow 1', aliases, units, YEAR)).toEqual(['Larkspur Lodge'])
+    })
+
+    it('is not blocked by an alias whose years do not cover this season', () => {
+      const old = unit('u9', 'Larkspur Lodge')
+      const units = [unit('u1', 'Willow 1'), old]
+      expect(
+        resolveCabinAlias(
+          'Willow 1',
+          [alias('Willow 1', [old], { valid_to_year: 2025 })],
+          units,
+          YEAR
+        )
+      ).toEqual(['Willow 1'])
+      expect(
+        resolveCabinAlias(
+          'Willow 1',
+          [alias('Willow 1', [old], { valid_from_year: 2027 })],
+          units,
+          YEAR
+        )
+      ).toEqual(['Willow 1'])
+    })
+
+    it('stays unrecognized when two cabins share the name', () => {
+      const units = [unit('u1', 'Willow 1'), unit('u2', 'Willow 1')]
+      expect(resolveCabinAlias('Willow 1', [], units, YEAR)).toEqual([])
+    })
+
+    it('never resolves to a whole building, nor to a room that shares its name', () => {
+      const building = unit('b1', 'Larkspur Lodge', { is_container: true })
+      expect(resolveCabinAlias('Larkspur Lodge', [], [building], YEAR)).toEqual([])
+      expect(
+        resolveCabinAlias('Larkspur Lodge', [], [building, unit('u1', 'Larkspur Lodge')], YEAR)
+      ).toEqual([])
+    })
   })
 })
 
