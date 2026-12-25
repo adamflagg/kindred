@@ -106,12 +106,16 @@ export function transformSessionData(
   }))
 }
 
+export function summerYearsLabel(years: number): string {
+  return years === 1 ? '1 summer' : `${years} summers`
+}
+
 export function transformSummerYearsData(
   data: SummerYearsBreakdown[] | undefined
 ): ChartDataPoint[] {
   if (!data?.length) return []
   return data.map((y) => ({
-    name: y.summer_years === 1 ? '1 summer' : `${y.summer_years} summers`,
+    name: summerYearsLabel(y.summer_years),
     value: y.count,
     percentage: y.percentage,
     id: y.summer_years,
@@ -174,7 +178,7 @@ export function transformRetentionSummerYearsData(
 ): ChartDataPoint[] {
   if (!data?.length) return []
   return data.map((y) => ({
-    name: y.summer_years === 1 ? '1 summer' : `${y.summer_years} summers`,
+    name: summerYearsLabel(y.summer_years),
     value: y.returned_count,
     percentage: y.retention_rate * 100,
   }))

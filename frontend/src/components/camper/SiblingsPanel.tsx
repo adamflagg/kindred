@@ -9,7 +9,7 @@ import { Users, Home, Calendar, ChevronRight } from 'lucide-react'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { formatAge } from '../../utils/age'
 import { sessionName } from '../../utils/sessionName'
-import { getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText } from '../../utils/displayAge'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { StatusBadge } from '../StatusBadge'
 import { useYear } from '../../hooks/useCurrentYear'
@@ -73,15 +73,10 @@ export function SiblingsPanel({
                   </div>
                   <div className="text-muted-foreground mt-0.5 text-xs">
                     {(() => {
-                      const age = getDisplayAgeForYear(
-                        sibling,
-                        viewingYear,
-                        sibling.earliestSessionStart
-                      )
                       // The grade in the short style ("K", "Pre-K", "5th"), bare
                       // like the age; none without a grade name -- kindred#2779.
                       const parts = [
-                        age !== null ? formatAge(age) : null,
+                        ageText(sibling, viewingYear, sibling.earliestSessionStart, formatAge),
                         formatGradeName(sibling.grade_name, 'short'),
                       ].filter((part): part is string => part !== null)
                       return parts.join(' • ')

@@ -12,6 +12,7 @@ import type { ApiAidHouseholdRequest } from '../../../types/api-types'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { cancelled } from '../requests/ticks'
+import { LOADED_LOCKS } from './cardEdits'
 import type { RoundLine } from './householdModel'
 import { HH_AMBER_NOTE as AMBER_NOTE, HH_NOTE as MUTED } from '../../../kit/kitStyles'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
@@ -120,6 +121,10 @@ export function RoundChecklist({
   const round = asRound(line.round)
   const requestId = request.row.request_id
   if (round === null) return null
+  // A round loaded from past records is read-only: the server refuses both boxes, either way (LOADED).
+  const loaded = request.row.rounds.some(
+    (r) => r.round === round && LOADED_LOCKS.includes(r.lock_source ?? '')
+  )
   const noAcceptOnReversed = line.clawedBack && !line.accepted
   return (
     <div className="flex flex-col gap-1">
@@ -128,7 +133,7 @@ export function RoundChecklist({
           label="Posted"
           aside={line.posted && line.postedOn ? formatShortDate(line.postedOn) : null}
           checked={line.posted}
-          disabled={!line.posted || editing}
+          disabled={!line.posted || editing || loaded}
           onChange={() => setUndoing(true)}
         />
         <TickCheck
@@ -140,6 +145,7 @@ export function RoundChecklist({
             !(line.posted || line.cmPending) ||
             accept.isPending ||
             editing ||
+            loaded ||
             ((cancelled(request.row) || line.clawedBack) && !line.accepted)
           }
           onChange={(checked) => {

@@ -1075,6 +1075,7 @@ export default function RegistrationOverview() {
             compareYear={compareYear}
             lineages={lineages.data}
             pairs={samePairs?.pairs}
+            run={sessionsRun}
             picked={
               selectedSessionCmId !== null && compData
                 ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }

@@ -13,6 +13,7 @@ import type { AidView } from '../view/asOf'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FilterChip, Toolbar, ToolbarLead, ToolbarStatus } from '../../../kit/Toolbar'
 import { ToolbarText } from '../../../kit/ToolbarParts'
+import { KIT_AMBER_NOTE } from '../../../kit/tokens'
 import { hiddenTicks } from '../requests/ticks'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { BulkPlaceBar } from './BulkPlaceBar'
@@ -170,22 +171,18 @@ function ToPlaceBody({
 
   const grantAmounts = grantLines.map((n) => n.grant)
   const lead = leadWords(data.open_count, data.open_total, grantAmounts)
-  // The one status slot (§5–6): the checked count while anything is checked, else the last write's
-  // result or refusal. It truncates; the full words are its title.
+  // The one status slot (§5–6): the checked count while anything is checked, else the last write's result. It
+  // truncates, with the full words in its title, so a refusal, which staff must read, gets a line of its own instead.
   const status =
     checked.length > 0
       ? {
           text: `${String(checked.length)} checked${hidden.size > 0 ? ` · ${String(hidden.size)} hidden` : ''}`,
           title: `${String(checked.length)} checked${hidden.size > 0 ? `, ${String(hidden.size)} of them hidden by the search` : ''}. Checks stay when you search; the dialog lists the hidden ones.`,
-          refused: false,
         }
-      : shown !== null
-        ? {
-            text: shown.tone === 'done' ? `✓ ${shown.words}` : shown.words,
-            title: shown.tone === 'done' ? `✓ ${shown.title ?? shown.words}` : shown.words,
-            refused: shown.tone === 'refused',
-          }
+      : shown?.tone === 'done'
+        ? { text: `✓ ${shown.words}`, title: `✓ ${shown.title ?? shown.words}` }
         : null
+  const refusal = checked.length === 0 && shown?.tone === 'refused' ? shown.words : null
   const scoped = every.find((l) => l.household_cm_id === householdCmId)
   const family = scoped === undefined ? 'This family' : lineFamily(scoped).text
 
@@ -224,9 +221,14 @@ function ToPlaceBody({
         }
         toolbarStatus={
           status === null ? undefined : (
-            <ToolbarStatus title={status.title} tone={status.refused ? 'warn' : 'muted'}>
-              {status.text}
-            </ToolbarStatus>
+            <ToolbarStatus title={status.title}>{status.text}</ToolbarStatus>
+          )
+        }
+        belowToolbar={
+          refusal === null ? undefined : (
+            <p data-testid="to-place-refusal" className={KIT_AMBER_NOTE}>
+              {refusal}
+            </p>
           )
         }
         toolbarActions={

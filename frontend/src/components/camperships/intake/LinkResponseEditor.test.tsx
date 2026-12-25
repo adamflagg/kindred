@@ -526,10 +526,11 @@ describe('Link to Someone Else… (a form already linked, owner 2026-12-23)', ()
     expect(screen.getByText("Keeps Dana Okafor's WW request as decided")).toBeInTheDocument()
   })
 
-  it('no one else matches: says so, and to search', () => {
+  // The hourly match keeps only the person it chose, so the page can't say that nobody else would match.
+  it('no one else to offer: says no one is suggested, and to search', () => {
     renderEditor({ response: LINKED, held, link: { ...DANA_LINK, candidates: [DANA_ROW] } })
     expect(
-      screen.getByText('No one else matches it. Search for them under Someone else.')
+      screen.getByText('No one else is suggested. Search for them under Someone else.')
     ).toBeInTheDocument()
     expect(screen.queryByText(/Checked every hour/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()

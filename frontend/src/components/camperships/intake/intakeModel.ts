@@ -232,11 +232,16 @@ export function askedTitle(
     : `${asked}; and a registration ask of ${formatMoney(reg.amount)}${regDate(reg)}`
 }
 
+/** The session whose name a Family Camp line shows: the weekend, or the Adult Reg session of an adult registered for the
+ * weekend only through it, so the line reads "FC2 Adults" (owner, question 128). The line itself stays on the weekend. */
+export const namedSession = (row: FormIntakeRowOut, sid: number): number =>
+  row.adult_reg_session_cm_ids?.[sid] ?? sid
+
 export function enrolledWords(
   row: FormIntakeRowOut,
   names: SessionIndex
 ): { text: string; title: string } {
-  const ids = row.enrolled_session_cm_ids ?? []
+  const ids = (row.enrolled_session_cm_ids ?? []).map((id) => namedSession(row, id))
   if (ids.length === 0) return { text: 'none', title: 'Enrolled in nothing this season (status 2)' }
   return {
     text: ids.map((id) => tinyName(id, names)).join(' · '),
@@ -782,7 +787,7 @@ export function addEffects(
       sym: 'hand',
       lead: '',
       rest: 'No aid form: a blank application is made',
-      then: '→ type income later on the household: Income, then Correct… on each answer',
+      then: '→ type income later on the household: Income, then “All … answers match”, then Correct… on each answer',
     })
   effects.push({
     sym: 'info',

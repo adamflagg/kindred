@@ -202,12 +202,12 @@ it('puts them in both files, and staff in neither', async () => {
   await compare()
   await screen.findByRole('button', { name: 'Moved (2)' })
   expect(await file(/^All Changes/, 'Export All')).toEqual([
-    '1001,Pilar,Birdsong,AG-8,G-1,Session 2,11.08,7,Moved',
-    '1003,Shiloh,Achterberg,G-1,AG-8,Session 2,11.08,7,Moved',
+    '1001,Pilar,Birdsong,AG-8,G-1,Session 2,11,8,7,Moved',
+    '1003,Shiloh,Achterberg,G-1,AG-8,Session 2,11,8,7,Moved',
   ])
   expect(await file(/^Moved/, 'Export Moved')).toEqual([
-    '1001,Pilar,Birdsong,AG-8,G-1,Session 2,11.08,7',
-    '1003,Shiloh,Achterberg,G-1,AG-8,Session 2,11.08,7',
+    '1001,Pilar,Birdsong,AG-8,G-1,Session 2,11,8,7',
+    '1003,Shiloh,Achterberg,G-1,AG-8,Session 2,11,8,7',
   ])
 })
 

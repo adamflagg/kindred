@@ -1,4 +1,5 @@
 import { Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { NO_BIRTHDATE } from '../../utils/age'
 import type { CabinRoster, CabinRosters, RosterRequest } from './cabinRosters'
 
 const INK = '#1c1917'
@@ -94,7 +95,8 @@ function fitToPage(cabin: CabinRoster) {
           n + Math.max(linesFor(r.text, TEXT_WIDTH, size), linesFor(r.result, RESULT_WIDTH, size)),
         0
       )
-      return sum + Math.max(linesFor(`${c.firstName} ${c.lastName}`, CAMPER_WIDTH, size), requests)
+      const name = linesFor(`${c.firstName} ${c.lastName}`, CAMPER_WIDTH, size)
+      return sum + Math.max(name, c.age === NO_BIRTHDATE ? 2 : 1, requests)
     }, 0)
   const gaps = cabin.campers.reduce((sum, c) => sum + Math.max(0, c.requests.length - 1), 0)
   const spacing = cabin.campers.length * ROW_PADDING * 2 + gaps * REQUEST_GAP
@@ -105,6 +107,8 @@ function fitToPage(cabin: CabinRoster) {
   const closeUp = Math.max(TIGHTEST, Math.min(1, (ROOM - linesAt(font) * LINE * font) / spacing))
   return {
     row: { fontSize: font, paddingVertical: ROW_PADDING * closeUp },
+    // Two lines in the narrow Age column; any larger and "birthdate" runs into the next column.
+    noBirthdate: { fontSize: SMALLEST_FONT, color: MUTED },
     nextRequest: { marginTop: REQUEST_GAP * closeUp },
   }
 }
@@ -154,7 +158,12 @@ export function CabinRosterPages({
               {camper.firstName} <Text style={{ fontWeight: 'bold' }}>{camper.lastName}</Text>
             </Text>
             <Text style={styles.short}>{camper.grade}</Text>
-            <Text style={styles.short}>{camper.age}</Text>
+            <Text
+              style={[styles.short, camper.age === NO_BIRTHDATE ? fit.noBirthdate : {}]}
+              hyphenationCallback={(word) => [word]}
+            >
+              {camper.age}
+            </Text>
             <View style={styles.requests}>
               {/* Not "No family requests": a keep-apart may be left off. */}
               {camper.requests.length === 0 && <Text style={{ color: FAINT }}>None listed</Text>}

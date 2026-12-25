@@ -1234,6 +1234,26 @@ describe('CamperDetailsPanel', () => {
       expect(screen.getByText('Siblings')).toBeInTheDocument()
     })
 
+    // The camper has no birthdate either: both say so, and neither reads as 0 years old.
+    it.each([true, false])(
+      'says No birthdate for camper and sibling (embedded: %s)',
+      async (embedded) => {
+        const none = { age: 0, birthdate: '' }
+        mockGetListPersons.mockResolvedValue({ items: [{ ...EMMA_H, ...none }], totalItems: 1 })
+        mockGetFullListPersons.mockImplementation((opts: { filter?: string } = {}) =>
+          Promise.resolve(
+            (opts.filter ?? '').includes(`household_id = ${String(HOUSEHOLD)}`)
+              ? [{ ...SAM, ...none }]
+              : [{ ...EMMA_H, ...none }]
+          )
+        )
+        render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} embedded={embedded} />)
+        await screen.findByText('Sam Johnson')
+        expect(screen.getAllByText('No birthdate')).toHaveLength(2)
+        expect(screen.queryByText('0 years')).toBeNull()
+      }
+    )
+
     it('leaves out a waitlisted sibling and a parent', async () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
       await screen.findByText('Sam Johnson')
