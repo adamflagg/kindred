@@ -186,9 +186,6 @@ export function AllCamperRequestsModal({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<BunkRequestsResponse> }) =>
       pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
-      })
       invalidateRequestQueries(queryClient)
       toast.success('Request updated')
       setConfirmPopover(null)

@@ -55,6 +55,59 @@ describe('useAidSyncInvalidation (spec §10: ledger-sync completion refreshes ev
     expect(invalidate).toHaveBeenCalledTimes(1)
   })
 
+  describe('the hourly jobs, which run for this season and then for last season', () => {
+    const run = (year: number, end: string) => ({
+      status: 'success',
+      end_time: end,
+      year,
+      summary: { created: 0, updated: 0, skipped: 40, errors: 0 },
+    })
+    const hourly = (job: string, state: unknown) =>
+      ({ [job]: state }) as unknown as SyncStatusResponse
+
+    it.each([
+      ['a new adult aid form', 'aid_google_form_responses'],
+      ['an enrollment or a cancellation', 'attendees'],
+      ['a changed person', 'persons'],
+      ['a changed session', 'sessions'],
+    ])('refreshes for %s', (_what, job) => {
+      const { invalidate, wrapper } = setup()
+      const { rerender } = renderHook(({ s }) => useAidSyncInvalidation(s), {
+        wrapper,
+        initialProps: { s: hourly(job, run(2027, '2026-12-23T18:00:10Z')) },
+      })
+      rerender({ s: hourly(job, run(2027, '2026-12-23T19:00:10Z')) })
+      expect(invalidate).toHaveBeenCalledTimes(1)
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['financial-aid'] })
+    })
+
+    it("refreshes though last season's run finished last and wrote nothing: it hides what this season's wrote", () => {
+      const { invalidate, wrapper } = setup()
+      const { rerender } = renderHook(({ s }) => useAidSyncInvalidation(s), {
+        wrapper,
+        initialProps: { s: hourly('attendees', run(2026, '2026-12-23T18:01:10Z')) },
+      })
+      rerender({ s: hourly('attendees', run(2026, '2026-12-23T19:01:10Z')) })
+      expect(invalidate).toHaveBeenCalledTimes(1)
+    })
+
+    it('refreshes once when several of them are seen to have finished together', () => {
+      const { invalidate, wrapper } = setup()
+      const all = (end: string) =>
+        ({
+          attendees: run(2026, end),
+          persons: run(2026, end),
+          sessions: run(2026, end),
+        }) as unknown as SyncStatusResponse
+      const { rerender } = renderHook(({ s }) => useAidSyncInvalidation(s), {
+        wrapper,
+        initialProps: { s: all('2026-12-23T18:01:10Z') },
+      })
+      rerender({ s: all('2026-12-23T19:01:10Z') })
+      expect(invalidate).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('ignores a missing status (a 401 answers null)', () => {
     const { invalidate, wrapper } = setup()
     const { rerender } = renderHook<unknown, { s: SyncStatusResponse | null }>(

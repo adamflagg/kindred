@@ -27,6 +27,7 @@ import type {
   CampSessionsResponse,
 } from '../../types/pocketbase-types'
 import { sortEnrolledFirst } from '../../utils/enrollmentSort'
+import { queryKeys } from '../../utils/queryKeys'
 import { earliestSessionStart } from '../../utils/displayAge'
 import type { SiblingWithEnrollment } from './types'
 
@@ -64,7 +65,7 @@ export function useSiblings(
     isLoading,
     error,
   } = useQuery({
-    queryKey: ['camper-siblings', householdId, personCmId, currentYear, viewer],
+    queryKey: queryKeys.camperSiblings(householdId, personCmId, currentYear, viewer),
     queryFn: async () => {
       if (!householdId || householdId === 0 || !personCmId) {
         return []
@@ -203,9 +204,9 @@ export function useSiblings(
     },
     enabled: !!(householdId && householdId > 0),
     // Deliberately below the app default: each sibling's cabin comes from
-    // bunk_assignments, and none of its writers (board drag-drop, Refresh
-    // Bunking) invalidate 'camper-siblings', so a cached list would keep
-    // showing a cabin the board has since changed.
+    // bunk_assignments. Refresh Bunking and a sync invalidate this key, but a
+    // move on the board doesn't, so a cached list would keep showing a cabin
+    // the board has since changed.
     staleTime: 0,
   })
 

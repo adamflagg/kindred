@@ -393,7 +393,7 @@ export default function ScenarioComparisonPage() {
   // `dataUpdatedAt` below is 0 until a read has succeeded, and stays set when only a later refresh fails.
   // Fetch production assignments (bunk_assignments)
   const { data: productionAssignments = [], dataUpdatedAt: productionReadAt } = useQuery({
-    queryKey: ['production-assignments', sessionCmId, currentYear],
+    queryKey: queryKeys.productionAssignments(sessionCmId, currentYear),
     queryFn: async () => {
       const result = await pb.collection('bunk_assignments').getFullList<
         BunkAssignmentsResponse<{

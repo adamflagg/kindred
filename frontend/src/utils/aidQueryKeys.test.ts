@@ -83,6 +83,8 @@ describe("invalidateAidMoneyQueries (spec §10; #2924's invalidation table)", ()
       ['financial-aid', 'reports'],
       // Form intake (PR 3): a cancel, a settled session or an added request moves a row's Became.
       ['financial-aid', 'intake'],
+      // Manage › Registration reads Round 1's lock and the sessions the aid rules say aren't running.
+      ['season-facts'],
     ])
   })
 
@@ -104,6 +106,7 @@ describe("invalidateAidMoneyQueries (spec §10; #2924's invalidation table)", ()
       ['financial-aid', 'ledger'],
       ['financial-aid', 'reports'],
       ['financial-aid', 'intake'],
+      ['season-facts'],
       ['financial-aid', 'jump-index'],
     ])
     expect(queryKeys.aidJumpIndex(2027).slice(0, 2)).toEqual(queryKeys.aidJumpIndexPrefix())
@@ -195,6 +198,19 @@ describe('invalidateAidRulesQueries (slice 2; spec §10)', () => {
     void invalidateAidRulesQueries({ invalidateQueries }, { priced: true })
     const keys = keysOf(invalidateQueries).map((k) => JSON.stringify(k))
     expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('Manage › Registration after a change made elsewhere', () => {
+  const facts = [queryKeys.seasonFacts(2026), queryKeys.seasonFacts(2027)]
+  it.each<[string, (qc: QueryClient) => Promise<void>]>([
+    ['the aid rules are approved', (qc) => invalidateAidRulesQueries(qc, { priced: true })],
+    ['Round 1 posts, or is undone', (qc) => invalidateAidMoneyQueries(qc)],
+  ])('reads both seasons again when %s', async (_what, write) => {
+    const qc = new QueryClient()
+    for (const key of facts) qc.setQueryData(key, { prices: [] })
+    await write(qc)
+    for (const key of facts) expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
   })
 })
 
