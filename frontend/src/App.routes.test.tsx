@@ -141,3 +141,16 @@ describe('/admin route retirement', () => {
     expect(appSource).not.toContain('AdminConfigCategoryRedirect')
   })
 })
+
+/** AppLayout holds every page's body until the season is known; the two bare windows have no AppLayout. */
+describe('the popout windows wait for the season', () => {
+  const appSource = readFileSync(resolve(__dirname, './App.tsx'), 'utf-8')
+
+  it.each(['PostCheckPopout', 'CamperPopout'])('%s renders inside SeasonGate', (page) => {
+    expect(appSource).toMatch(
+      new RegExp(
+        `<SeasonGate>\\s*<Suspense[^>]*/>}>\\s*<${page} />\\s*</Suspense>\\s*</SeasonGate>`
+      )
+    )
+  })
+})

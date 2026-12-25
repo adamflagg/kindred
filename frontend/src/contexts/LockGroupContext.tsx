@@ -13,6 +13,7 @@ import type {
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
 import { resolveCamperName } from '../utils/camperName'
+import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
 import { queryKeys } from '../utils/queryKeys'
 
 // Animation duration must match CSS keyframes
@@ -30,7 +31,9 @@ type ExpandedMember = LockedGroupMembersResponse & {
         }
         session?: {
           id: string
-          session_type?: string
+          cm_id: number
+          name: string
+          session_type: string
         }
       }
     }
@@ -61,7 +64,7 @@ interface LockGroupContextValue {
   getGroupMembers: (groupId: string) => number[] // Returns person CM IDs
   // Add camper directly to existing group. Returns true on success (PB write
   // confirmed) and false on any failure path: not in draft mode, missing
-  // attendee id, conflict cancelled by staff, or PB error. Callers iterating
+  // attendee id, a group no cabin could hold, conflict cancelled by staff, or PB error. Callers iterating
   // over multiple campers should check the return value before clearing
   // pending state.
   addCamperToGroup: (camper: Camper, groupId: string) => Promise<boolean>
@@ -302,17 +305,37 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
         return false
       }
 
+      // A group whose name was cleared has '' here
+      const targetGroup = groups.find((g) => g.id === groupId)
+      const groupName = (targetGroup?.name ?? '') || 'this group'
+      // Who is in the group is read as saved, not as loaded here: the board's copy is empty until its read lands,
+      // and after a failed one, and it is a step behind right after an add.
+      let members: ExpandedMember[]
+      try {
+        members = await pb.collection('locked_group_members').getFullList<ExpandedMember>({
+          filter: pb.filter('group = {:group}', { group: groupId }),
+          expand: 'attendee,attendee.person,attendee.session',
+        })
+      } catch (error) {
+        console.error('Failed to read friend group members:', error)
+        toast.error('Failed to add camper to group')
+        return false
+      }
+      const [problem] = groupProblems([...members.map(memberAsMate), camperAsMate(camper)])
+      if (problem) {
+        toast.error(`Can't add ${resolveCamperName(camper)} to ${groupName}. ${problem}`)
+        return false
+      }
+
       // If camper is already in a different group in this scenario, confirm with staff
       // before proceeding (the solver merges overlapping groups transitively).
       const existingGroup = camperToGroup.get(camper.person_cm_id)
       if (existingGroup && existingGroup.id !== groupId && scenarioId) {
-        const targetGroup = groups.find((g) => g.id === groupId)
-        const targetGroupName = targetGroup?.name ?? 'this group'
         setConflictCamperName(resolveCamperName(camper))
         const outcome = await conflictConfirm.checkConflict({
           attendeePbId,
           targetGroupId: groupId,
-          targetGroupName,
+          targetGroupName: groupName,
           scenarioId,
         })
         if (outcome === 'cancelled') return false
@@ -339,8 +362,6 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
           queryKey: ['locked-group-members-panel', scenarioId, sessionPbId],
         })
 
-        const group = groups.find((g) => g.id === groupId)
-        const groupName = group?.name ?? 'friend group'
         toast.success(`Added ${camper.name} to ${groupName}`)
         return true
       } catch (error) {
