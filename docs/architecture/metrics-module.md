@@ -162,8 +162,10 @@ the season, prior seasons are compared at their final. Two questions, one place 
 - **Forecast's weekend and Bay Area programs** (`forecast_programs.py`, #3696): a row is a session lineage, a weekend with
   its Adult Reg, or every Hebrew class. Last year is as many days after the program's own opening (`_opening`), and its
   final once this year's has started; each row says its own `prior_as_of_date`. Earlier programs no row continues are in
-  `not_offered` and in the total. Goals are the `budget` config's `session_<id>` rows, and `type_hebrew`. `all_programs`
-  adds the cached `/forecast` total for all of summer to the two sections.
+  `not_offered` and in the total. Goals are the `budget` config's `session_<id>` rows, and `type_hebrew`, typed on
+  Manage › Registration beside the fees (one per B*Mitzvah session, under their one fee). `all_programs` adds the cached
+  `/forecast` total for all of summer to the two sections, and has a goal only once summer and both sections do. The page
+  (`ForecastPrograms.tsx`) shows them with All Summer picked and nothing narrower, below the Summer total.
 - **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
   of them has none, the session has none and says which is missing, never a partial total.
 - **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day record by

@@ -55,6 +55,7 @@ import {
 } from '../../components/camperships/money/ledgerFixtures'
 import { SOURCES_2027 } from '../../components/camperships/money/registryFixtures'
 import { COMMITTEE } from '../../components/camperships/reports/committeeFixtures'
+import { PRICES } from '../../components/camperships/reports/pricesFixtures'
 import { DevelopmentReport } from '../../components/camperships/reports/DevelopmentReport'
 import {
   DEVELOPMENT,
@@ -274,15 +275,15 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
 
   it('table/aid-reports-year-over-year renders as captured', async () => {
     state.granted = ['financial_aid.view']
-    fetchWith((url) =>
-      url.includes('/definitions')
-        ? json({ surface: 'reports-committee', notes: [] })
-        : json(COMMITTEE)
-    )
+    fetchWith((url) => {
+      if (url.includes('/definitions')) return json({ surface: 'reports-committee', notes: [] })
+      return json(url.includes('/prices') ? PRICES : COMMITTEE)
+    })
     const { container } = render(
       inRouter(<YearOverYear view={VIEW} />, '/aid/reports/year-over-year')
     )
     await screen.findByRole('table', { name: 'Round 1 phases, year over year' }, CAPTURE_WAIT)
+    await screen.findByRole('table', { name: 'Prices beside aid, year over year' }, CAPTURE_WAIT)
     snap('table', 'aid-reports-year-over-year', container)
   })
 
