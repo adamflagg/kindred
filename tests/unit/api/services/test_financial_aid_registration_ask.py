@@ -218,7 +218,8 @@ def emmas(attendees: list[AttendeeDates], *asks: tuple[float, str], bmitzvah: bo
 def test_nothing_is_told_before_the_first_season_with_dates() -> None:
     assert ASK_DATES_FIRST_SEASON == 2027
     quest = AttendeeDates(EMMA, JOHNSON, QUEST, 2, "2026-02-19 00:00:00.000Z", "2026-02-19 19:00:00.000Z")
-    for year, found in ((2026, ([], [])), (2027, ([], [(EMMA, QUEST, False)]))):
+    told: dict[int, tuple[list[Any], list[Any]]] = {2026: ([], []), 2027: ([], [(EMMA, QUEST, False)])}
+    for year in told:
         result = registration_ask_facts(
             year,
             fa_rows=[summer(EMMA, JOHNSON, "Session 2")],
@@ -227,7 +228,7 @@ def test_nothing_is_told_before_the_first_season_with_dates() -> None:
             history=[AskHistoryRow(EMMA, 290.0, "2026-09-30T21:00:00.000+00:00")],
             requests=[],
         )
-        assert words(result) == found
+        assert words(result) == told[year]
 
 
 # -- rows 1 to 4: an amount typed at the registration is tied to it, so nothing is unclear ------------------------------

@@ -30,7 +30,7 @@ def test_form_intake_shows_five_notes_in_the_mocks_order() -> None:
 
 def test_the_needs_a_look_note_says_what_the_filter_counts() -> None:
     text = BY_KEY["intake_needs_a_look"].text
-    for words in ("What to do", "no request behind it", "unclear", "entered at registration", "changed"):
+    for words in ("What to do", "no request behind it", "unclear"):
         assert words in text
     assert "shown, never counted" in BY_KEY["intake_campminder_aid"].text
 
@@ -45,10 +45,10 @@ def test_no_note_uses_the_old_lingo() -> None:
             assert word not in BY_KEY[key].text, (key, word)
 
 
-def test_the_sessions_note_says_what_each_mark_and_amount_means() -> None:
+def test_the_sessions_note_says_what_each_mark_means() -> None:
     text = BY_KEY["intake_became"].text
     # B4 ruling 3 (owner 2026-12-08): a waitlisted session is no longer listed, so "WL waitlisted" left this list.
-    for words in ("✓ enrolled", "✕ cancelled", "entered at registration", "only while"):
+    for words in ("✓ enrolled", "✕ cancelled", "only while"):
         assert words in text
 
 
@@ -115,3 +115,9 @@ def test_the_notes_say_a_family_camp_camper_is_on_the_familys_form() -> None:
         '"On the family\'s form": the camper is at Family Camp and their household filed the Family Camp form.' in asked
     )
     assert "the camper has no aid form of their own for that kind of program; a sibling's form never counts" in asked
+
+
+def test_no_note_says_a_request_comes_from_an_amount_entered_at_registration() -> None:
+    """Owner 2026-12-25: it never does; the amount is a signal in What to do."""
+    for key in ("intake_became", "intake_needs_a_look"):
+        assert "registration" not in BY_KEY[key].text, key
