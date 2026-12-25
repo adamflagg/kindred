@@ -7,6 +7,9 @@ const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
  * "Goes by" line both ask here, so they can't disagree about a person.
  */
 export function distinctNickname(first: string | undefined, preferred: string | undefined): string {
-  const nickname = (preferred ?? '').trim().replace(/^["']|["']$/g, '')
+  const nickname = (preferred ?? '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim()
   return sameNameKey(nickname) === sameNameKey(first ?? '') ? '' : nickname
 }

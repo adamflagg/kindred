@@ -102,7 +102,7 @@ import {
   type DraggableSyntheticListeners,
 } from '@dnd-kit/core'
 import { Users } from 'lucide-react'
-import { Fragment, memo, type MouseEvent } from 'react'
+import { Fragment, memo, useRef, type MouseEvent, type PointerEvent } from 'react'
 
 import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/lodging'
 import type { CardNoteSlots } from '../../types/noteSlots'
@@ -618,9 +618,19 @@ const FamilyCardInner = memo(function FamilyCardInner({
   // note popover too, though both are drawn outside the card. A drop never
   // gets here: dnd-kit swallows the click that ends one. A drag backed out of
   // with Escape can, if the button is let go over the card, as on `CamperCard`.
+  //
+  // Where the press BEGAN counts too: pressed on an icon or the note corner and
+  // slid off, the click lands on this frame. The inner button is not one of
+  // those (it is the frame's own child): name and padding are one target.
+  const pressedOwnControl = useRef(false)
+  const notePress = (event: PointerEvent<HTMLDivElement>) => {
+    const control = (event.target as Element).closest('button, a')
+    pressedOwnControl.current = control !== null && control.parentElement !== event.currentTarget
+  }
   const openFromCard = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as Element
     if (!event.currentTarget.contains(target) || target.closest('button, a') !== null) return
+    if (pressedOwnControl.current) return
     onOpen(party)
   }
   return (
@@ -644,6 +654,7 @@ const FamilyCardInner = memo(function FamilyCardInner({
       data-family-card
       ref={setNodeRef}
       {...(isDraggable ? listeners : {})}
+      onPointerDownCapture={notePress}
       onClick={openFromCard}
       className={`${CARD_FRAME}${relativeClass} hover:border-primary/50 transition-colors ${
         inQueue ? 'bg-card' : 'bg-background'

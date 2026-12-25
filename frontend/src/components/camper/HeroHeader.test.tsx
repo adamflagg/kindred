@@ -67,6 +67,7 @@ describe('HeroHeader "Goes by" line', () => {
     ['plain', 'Em'],
     ['quotes round it', '"Em"'],
     ['a space after it', 'Em '],
+    ['a space inside the quotes', '"Em "'],
   ])('shows a nickname that differs from the first name: %s', (_label, preferred) => {
     named('Emma', preferred)
     expect(screen.getByText(/^Goes by/).textContent).toBe('Goes by "Em"')

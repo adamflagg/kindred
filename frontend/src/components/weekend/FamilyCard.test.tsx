@@ -768,6 +768,35 @@ describe('FamilyCard — opening the detail panel', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  // Pressed and slid off, the browser sends the click to the frame, the nearest element round both points.
+  it('does not open when the press began on an icon or the note corner and ended on the card', async () => {
+    const onOpen = vi.fn()
+    const corner = <button type="button">Note</button>
+    const { container } = render(
+      <FamilyCard
+        party={party({ is_returning: true })}
+        noteSlots={{ corner: <span>{corner}</span> }}
+        onOpen={onOpen}
+      />
+    )
+    const frame = container.querySelector('[data-family-card]') as HTMLElement
+    const slideOnto = (target: Element) =>
+      userEvent.pointer([
+        { keys: '[MouseLeft>]', target },
+        { keys: '[/MouseLeft]', target: frame },
+      ])
+    await slideOnto(screen.getByRole('button', { name: 'Note' }))
+    await slideOnto(screen.getByTestId('family-card-history'))
+    expect(onOpen).not.toHaveBeenCalled()
+    // From the name it does: the name and the padding round it are one target.
+    await slideOnto(screen.getByTestId('family-card-name'))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    // And one slip does not stop the next plain click.
+    await slideOnto(screen.getByRole('button', { name: 'Note' }))
+    await userEvent.click(frame)
+    expect(onOpen).toHaveBeenCalledTimes(2)
+  })
+
   it('is a real button, so it is reachable by keyboard', () => {
     render(<FamilyCard party={party()} onOpen={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Johnson/ })).toBeInTheDocument()
