@@ -365,7 +365,7 @@ export function IncomeCorrection({
     return (
       <button
         type="button"
-        // D29: the mock's forest link with a visible dotted underline; no hover reveal.
+        // D29: always there, never revealed by pointing at the row. Drawn as the kit's green link (#3803).
         className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
         onClick={() => {
           if (exits === undefined) setOpen(true)

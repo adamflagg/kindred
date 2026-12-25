@@ -33,7 +33,7 @@ import { CsvButton } from '../../kit/CsvButton'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
-import { KIT_BTN2, KIT_GLYPH_BTN } from '../../kit/tokens'
+import { KIT_BTN2_BAR, KIT_GLYPH_BTN } from '../../kit/tokens'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
@@ -761,7 +761,7 @@ export function DrillDownModal({
         >
           <button
             type="button"
-            className={KIT_BTN2}
+            className={KIT_BTN2_BAR}
             disabled={!grouped || !anyFolded}
             onClick={() => setFolded(new Set())}
           >
@@ -769,7 +769,7 @@ export function DrillDownModal({
           </button>
           <button
             type="button"
-            className={KIT_BTN2}
+            className={KIT_BTN2_BAR}
             disabled={!grouped || allFolded}
             onClick={() => setFolded(new Set(groups.map((g) => g.key)))}
           >

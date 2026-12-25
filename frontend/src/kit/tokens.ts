@@ -268,11 +268,13 @@ export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>
   stone: 'bg-stone-100 ring-1 ring-inset ring-stone-300 dark:bg-stone-800 dark:ring-stone-700',
 }
 // A toolbar control, so it stays 26px beside the pickers of a dialog too.
-const CSV_SHAPE = `${KIT_CTL_H} ${BTN_BASE} flex-none`
+const BAR_SHAPE = `${KIT_CTL_H} ${BTN_BASE} flex-none`
+/** The white button on a dialog's toolbar (Open All, Close All), as tall as the switches beside it. */
+export const KIT_BTN2_BAR = `${BAR_SHAPE} ${BTN_WHITE} text-foreground`
 /** Download CSV and Copy: the white button, the same on every page, always last on its row. */
-export const KIT_BTN_CSV = `${CSV_SHAPE} ${BTN_WHITE} text-foreground`
+export const KIT_BTN_CSV = KIT_BTN2_BAR
 /** The same button on a WHITE surface (a dialog, a white card), in the band's green: white on white disappears. */
-export const KIT_BTN_CSV_ON_WHITE = `${CSV_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
+export const KIT_BTN_CSV_ON_WHITE = `${BAR_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
 /** @deprecated The 38px tool button; Download CSV is the small one now. */
 export const KIT_BTN_TOOL = KIT_BTN_CSV
 
