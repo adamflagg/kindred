@@ -16,6 +16,7 @@ import {
   suggestionCell,
   suggestionShort,
 } from './placeModel'
+import { aidSessionNamer } from '../sessions/sessionShort'
 
 const [GARCIA] = GRANTS.needs_camper
 
@@ -140,6 +141,26 @@ describe('placeModel', () => {
         { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' },
       ])[0]?.label
     ).toBe('SCIT')
+  })
+
+  it('names a Session option by the season, in full where one the camper is not in reads the same', () => {
+    const short = {
+      session_cm_id: 1000109,
+      name: "Women's Weekend (2 nights)",
+      session_type: 'adult',
+    }
+    const cit = { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' }
+    const sit = { session_cm_id: 1000108, name: 'Specialist In-Training', session_type: 'scit' }
+    const nameOf = aidSessionNamer([
+      short,
+      { name: "Women's Weekend (3 nights)", session_type: 'adult' },
+      cit,
+      sit,
+    ])
+    const labels = (own: Parameters<typeof sessionOptions>[0]) =>
+      sessionOptions(own, nameOf).map((o) => o.label)
+    expect(labels([short, cit])).toEqual(["Women's Weekend (2 nights)", 'SCIT'])
+    expect(labels([cit, sit])).toEqual(['Counselor In-Training', 'Specialist In-Training'])
   })
 
   it('places on the session picked, over the suggestion', () => {

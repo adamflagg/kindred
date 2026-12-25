@@ -273,8 +273,9 @@ export function cardView(
   }
   const adultRegs = offered.filter(ridesOnWeekend)
   const riding = new Set(adultRegs.map((a) => a.cmId))
+  // The whole season, retired sessions too: they still hold a name on the Weekend list.
   const nameOf = seasonNamer(
-    offered.map((s) => ({ name: s.name, session_type: s.type })),
+    sessions.map((s) => ({ name: s.name, session_type: s.type })),
     'short'
   )
   const rowOf = (session: CatalogSession): CardRow => {

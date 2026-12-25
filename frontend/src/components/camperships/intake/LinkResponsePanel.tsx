@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 
 import { useAidLinkCandidates } from '../../../hooks/camperships/useAidFormResponses'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { fetchAidLinkCandidates } from '../../../services/camperships/aidApi'
 import { queryKeys } from '../../../utils/queryKeys'
@@ -38,9 +39,14 @@ export function LinkResponsePanel({
   // A person offered or found may be registered for a weekend no Form intake row names, so each read brings its own.
   const [foundSessions, setFoundSessions] = useState<readonly IntakeSessionOut[]>([])
   const readSessions = read.data?.sessions
+  const season = useAidSessionRecords(year)
   const known = useMemo<SessionIndex>(
-    () => new Map([...names, ...sessionIndex([...(readSessions ?? []), ...foundSessions])]),
-    [names, readSessions, foundSessions]
+    () =>
+      new Map([
+        ...names,
+        ...sessionIndex([...(readSessions ?? []), ...foundSessions], season?.values()),
+      ]),
+    [names, readSessions, foundSessions, season]
   )
   const search = useCallback(
     async (q: string): Promise<readonly LinkCandidateOut[]> => {

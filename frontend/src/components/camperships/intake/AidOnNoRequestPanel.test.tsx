@@ -13,8 +13,13 @@ import { SeasonStatusContext } from '../season/seasonStatus'
 import { AidOnNoRequestPanel } from './AidOnNoRequestPanel'
 import { LUCAS, OKAFOR_HH, aidOnNoRequestRead, formsRead } from './intakeFixtures'
 
+// The season's sessions (useAidSessionRecords).
+let campSessions: unknown[] = []
 vi.mock('../../../lib/pocketbase', () => ({
-  pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
+  pb: {
+    authStore: { token: 'test-jwt', clear: vi.fn() },
+    collection: () => ({ getFullList: () => Promise.resolve(campSessions) }),
+  },
 }))
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ isLoading: false, user: { id: 'u1' } }),
@@ -36,6 +41,7 @@ const setStatus = vi.fn()
 beforeEach(() => {
   granted = ['financial_aid.view', 'financial_aid.casework']
   lines = aidOnNoRequestRead()
+  campSessions = []
   setStatus.mockReset()
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const path = String(url)
@@ -85,6 +91,27 @@ describe("Season's CampMinder aid on no request, opened in place", () => {
     expect(within(rowOf('⌂ Daniel & Priya Chen-Okafor')).getByText('FC2')).toBeInTheDocument()
     expect(screen.getByText('2 families · 2 lines')).toBeInTheDocument()
     expect(screen.getByText('$2,716').className).toMatch(/amber/)
+  })
+
+  it('names a session in full when another of the season, on no line here, has the same short name', async () => {
+    const read = aidOnNoRequestRead()
+    const school = {
+      session_cm_id: 9300221,
+      name: 'Family School - East Bay cohort',
+      session_type: 'school',
+      program_key: 'school',
+    }
+    lines = {
+      ...read,
+      sessions: [school],
+      lines: read.lines.slice(0, 1).map((l) => ({ ...l, session_cm_id: school.session_cm_id })),
+    }
+    campSessions = [
+      { cm_id: 9300221, name: school.name, session_type: 'school' },
+      { cm_id: 9300222, name: 'Family School - East Bay Saturday cohort', session_type: 'school' },
+    ]
+    renderPanel()
+    expect(await screen.findByText('Family School - East Bay cohort')).toBeInTheDocument()
   })
 
   it("shows only Season's selected pool's lines, its footer and total that pool's (?pool=)", async () => {

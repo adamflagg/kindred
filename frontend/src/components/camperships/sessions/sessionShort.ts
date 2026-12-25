@@ -60,8 +60,21 @@ export function aidTinyName(name: string, sessionType: string): string {
 }
 
 /**
- * The season's Camperships tiny names, two that would print the same each a step longer (owner, 2026-12-23, #2790).
- * Both in-training sessions stay the one "SCIT".
+ * The season's Camperships names, two that would print the same each a step longer (owner, 2026-12-23, #2790). `season`
+ * is EVERY session of the season (`useAidSessionRecords`), not the ones a list holds: else a session reads short on
+ * that list and longer on every other page. Both in-training sessions stay the one "SCIT".
  */
-export const aidTinyNamer = (season: readonly TypedSessionName[]): SessionNamer =>
-  namerBy(season, (s) => (s.session_type === 'scit' ? [SCIT] : sessionNameLadder(s, 'tiny')))
+const aidNamer =
+  (ladder: (session: TypedSessionName) => string[]) =>
+  (season: readonly TypedSessionName[]): SessionNamer =>
+    namerBy(season, (s) => (s.session_type === 'scit' ? [SCIT] : ladder(s)))
+
+/** `aidTinyName` by the season. */
+export const aidTinyNamer = aidNamer((s) => sessionNameLadder(s, 'tiny'))
+/** `aidSessionName` by the season. */
+export const aidSessionNamer = aidNamer(aidSessionLadder)
+/** `aidCellShortName` by the season. */
+export const aidCellShortNamer = aidNamer((s) => [
+  aidCellShortName(s.name, s.session_type),
+  ...sessionNameLadder(s, 'short'),
+])

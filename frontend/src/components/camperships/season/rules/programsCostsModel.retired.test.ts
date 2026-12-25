@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
-import { cardView } from './programsCostsModel'
+import { cardView, rowsOf } from './programsCostsModel'
 import { offeredSessionIds } from './rulesModel'
 
 const ids = (view: ReturnType<typeof cardView>) => [
@@ -20,6 +20,18 @@ describe('cardView retired sessions (OD-08)', () => {
     )
     expect(ids(cardView(pcDoc(), GROUPS, CATALOG, new Set()))).toContain(1000102)
     expect(ids(cardView(pcDoc(), GROUPS, retired, new Set()))).not.toContain(1000102)
+  })
+
+  it('names a weekend in full when a retired one shares its short name, as the Weekend list does', () => {
+    const weekend = CATALOG.find((s) => s.type === 'family')!
+    const [kept, gone] = ['Family Camp 9: Harvest', 'Family Camp 9: Lanterns']
+    const sessions: CatalogSession[] = [
+      ...CATALOG.map((s) => (s === weekend ? { ...s, name: kept! } : s)),
+      { ...weekend, cmId: 9300231, name: gone!, retired: true },
+    ]
+    const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set()))
+    const row = rows.find((r) => r.session.cmId === weekend.cmId)
+    expect(row?.weekendName).toBe(kept)
   })
 
   it("does not promote a retired parent's AG session to a row of its own", () => {
