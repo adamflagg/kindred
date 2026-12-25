@@ -6190,6 +6190,12 @@ export type FormIntakeRowOut = {
    */
   enrolled_session_cm_ids?: Array<number>
   /**
+   * Adult Reg Session Cm Ids
+   */
+  adult_reg_session_cm_ids?: {
+    [key: string]: number
+  }
+  /**
    * Became
    */
   became?: Array<BecameOut>

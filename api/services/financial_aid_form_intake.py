@@ -39,8 +39,8 @@ already holds the new amount (ruling 7). A camper the rule could not decide for 
 named them. A live request on a session the row left is in Needs a look too (B3 ruling 2): `cancelled_no_reason` when
 CampMinder cancelled it and the cancellation still needs a reason, else `request_left_session`; a waitlisted
 registration is no left session. An Adult Reg registration reads as its Family Camp weekend's throughout
-(counted_session), where the adult's request is: the row's session line names the weekend, and only leaving both is a
-left session.
+(counted_session), where the adult's request is: the row's session line stands on the weekend, and only leaving both is
+a left session. The line still says Adults ("FC2 Adults"), from `adult_reg_session_cm_ids`.
 """
 
 from __future__ import annotations
@@ -440,7 +440,7 @@ class _Explainer:
     def enrolled(self, subject: Subject) -> list[int]:
         household, person = subject
         if person:
-            # An Adult Reg session as the weekend their request is on, so its line says so (counted_session).
+            # An Adult Reg session as the weekend their request is on (counted_session); adult_reg_sessions names it.
             sessions = {counted_session(sid, self.s.by_id) for sid in self.enrolled_by_person.get(person, set())}
         else:
             # A household row is its Family Camp request's: its Family Camp weekends, not its campers' sessions.
@@ -450,6 +450,27 @@ class _Explainer:
                 if self.program(sid) == PROGRAM_FAMILY_CAMP
             }
         return sorted(sessions, key=self.key)
+
+    def adult_reg_sessions(
+        self, subject: Subject, enrolled: Sequence[int], left: Sequence[LeftSessionOut]
+    ) -> dict[int, int]:
+        """The row's Family Camp weekends whose line stands on this adult's Adult Reg registration: weekend -> that
+        session. A household row, and anyone on the weekend itself: none."""
+        _, person = subject
+        if not person:
+            return {}
+        out: dict[int, int] = {}
+        for sid in enrolled:
+            held = weekend_set(sid, self.s.sessions) & self.enrolled_by_person.get(person, set())
+            if held and sid not in held:
+                out[sid] = min(held)
+        for sid in (s.session_cm_id for s in left):
+            # The registration the line's status and day came from (_left), which has dates from 2027, Adult Reg's first
+            # season: an adult who moved here from the weekend, then cancelled, still reads Adults.
+            last = self._last_registration(subject, sid)
+            if last is not None and last.session_cm_id != sid:
+                out[sid] = last.session_cm_id
+        return out
 
     def answers(self, subject: Subject) -> list[FormAnswerOut]:
         household, person = subject
@@ -978,6 +999,7 @@ class _Explainer:
             answers=answers,
             registration_ask=registration,
             enrolled_session_cm_ids=enrolled,
+            adult_reg_session_cm_ids=self.adult_reg_sessions(subject, enrolled, left),
             became=became,
             campminder_aid=aid,
             why_not=why,
@@ -1031,19 +1053,22 @@ class _Explainer:
         held = self.family_request_sessions.get(household, set())
         return [sid for sid in enrolled if sid in held]
 
-    def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
+    def _last_registration(self, subject: Subject, sid: int) -> AttendeeDates | None:
+        """The row's registration on the session whose status changed last: what CampMinder says now. A Family Camp
+        weekend's registrations include those in its Adult Reg session. None before 2027, which has no dates."""
         household, person = subject
-        # A Family Camp weekend's registrations include those in its Adult Reg session.
-        counting = weekend_set(sid, self.s.sessions)
         mine = [
             d
-            for counted in sorted(counting)
+            for counted in sorted(weekend_set(sid, self.s.sessions))
             for d in self.dated_by_session.get(counted, [])
             if (d.person_cm_id == person if person else d.household_cm_id == household)
         ]
-        if mine:
-            # The registration whose status changed last: what CampMinder says now.
-            last = max(mine, key=lambda d: (parse_instant(d.enrollment_date) is not None, d.enrollment_date))
+        return max(mine, key=lambda d: (parse_instant(d.enrollment_date) is not None, d.enrollment_date), default=None)
+
+    def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
+        household, person = subject
+        last = self._last_registration(subject, sid)
+        if last is not None:
             at = parse_instant(last.enrollment_date)
             return LeftSessionOut(
                 session_cm_id=sid,
@@ -1051,6 +1076,7 @@ class _Explainer:
                 on=at.astimezone(CAMP_TZ).date().isoformat() if at is not None else None,
             )
         # Before 2027 the season reads only registered statuses, with no dates.
+        counting = weekend_set(sid, self.s.sessions)
         registered = [
             a.status_id
             for a in self.s.attendees
@@ -1408,6 +1434,7 @@ def _referenced(rows: Iterable[FormIntakeRowOut]) -> set[int]:
     out: set[int] = set()
     for r in rows:
         out.update(r.enrolled_session_cm_ids)
+        out.update(r.adult_reg_session_cm_ids.values())
         out.update(a.named_session_cm_id for a in r.answers)
         out.update(g.session_cm_id for g in r.gap_sessions)
         out.update(c.session_cm_id for c in r.campminder_aid)
