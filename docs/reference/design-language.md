@@ -191,7 +191,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **A mark is `DefRef`:** a `<sup>` at **0.72em**, 500 weight, muted (`KIT_SUP`). Its `title` carries the note's words.
 - **Notes are `DefinitionNotes`** (11.5/16 muted, `KIT_NOTES`), fed from the server registry through `AidDefinitionNotes` (`shell/`). Each note reads **Term:** definition, with the term in bold, in one or two lines.
 - Captured, provisional (C1): `DefRef look` (`em80`, `chartTitle`, `onPrimary`, `onForestBand`: today's hand-rolled footnote marks). Never use one for new work; new code uses `DefRef` with no `look`. C2 merges them. The ratchet counts every `<sup>` tag except the kit mark inside `DefRef` (`rawSup`). The captured looks share one counted `<sup>` inside `DefinitionNotes.tsx`, so a new `look` call site does not raise that count; the same `covered-sweep.test.ts` origin check is what stops one.
-- **At most 6 notes per page view** (`NOTES_CAP`, `notesOverCap` in `kit/notesCap.ts`). `notesCap.guard.test.ts` holds the cap: it counts each page's server notes (`SURFACES`) plus the notes the page adds itself, and fails above 6. A page that adds its own notes must be listed there. Merge overlapping definitions. Delete notes that restate a header, describe what is visible, or state a data rule rather than a figure. A surface's registry list lives in `bunking/financial_aid/definitions.py` `SURFACES`.
+- **At most 6 notes per page view** (`NOTES_CAP`, `notesOverCap` in `kit/notesCap.ts`). `notesCap.guard.test.ts` holds the cap: it counts each page's server notes (`SURFACES`) plus the notes the page adds itself, and fails above 6. A page that adds its own notes must be listed there. A later table's notes past six fold under the page's own in a `DisclosureSection`, numbered on from them (`AidDefinitionNotes after`), as Year over year's prices notes do. Merge overlapping definitions. Delete notes that restate a header, describe what is visible, or state a data rule rather than a figure. A surface's registry list lives in `bunking/financial_aid/definitions.py` `SURFACES`.
 - **No trailing paragraphs after a table**, and no internal ids (D123, RPT-9) in any note, header or label.
 
 ## 8. Truncation
@@ -220,6 +220,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **A scroll box is a bounded card in the page's flow** (`DataTable bounded`, `ReportTable bounded`, `KIT_BOUNDED`: 420px at most). It is never `position: fixed`, never sticky to the window, and never sized to fill the window exactly.
 - **A viewport-sized box** (`DataTable scrollBox`, `useFitToViewport`) stops 40px short of the window's bottom edge and is never under 420px. That way the first footnote peeks above the fold.
+- **A list whose rows open takes the viewport-sized box, not the 420px one** (the Requests grid; Form intake past 14 rows). An editor opened in a row that is already open brings itself into view, and the list moves no further than it must (`camperships/intake/OpenedEditor.tsx`).
 - Inside a box, the header sticks to the box's top and the total row to its bottom. **Nothing sticks to the window.** Notes and later tables render below the box, and the page scrolls to them.
 - Leave scroll chaining on. Never add `overscroll-behavior: contain`.
 

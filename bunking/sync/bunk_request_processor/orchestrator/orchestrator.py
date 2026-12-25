@@ -86,7 +86,7 @@ from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
 from ..validation.rules.self_reference import SelfReferenceRule
 from .reconciliation import log_obr_reconciliation
-from .target_enrollment_reconcile import run_target_reconcile_phase
+from .target_enrollment_reconcile import reconcile_targets
 
 logger = get_logger(__name__)
 
@@ -312,6 +312,7 @@ class RequestOrchestrator:
             # Phase C bidirectional enrollment reconciliation (#1069, #1375)
             "target_declined_count": 0,
             "target_reopened_count": 0,
+            "target_updated_count": 0,
             "target_declined_errors": 0,
         }
         self._phase1_first_error: str | None = None
@@ -921,6 +922,7 @@ class RequestOrchestrator:
         clear_existing: bool = True,
         progress_callback: Callable[..., Any] | None = None,
         before_ai_parse: Callable[[], Awaitable[None]] | None = None,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Process bunk requests through all three phases.
 
@@ -932,6 +934,8 @@ class RequestOrchestrator:
             progress_callback: Optional callback for progress updates
             before_ai_parse: Awaited once before the first AI call, and only when some answer needs
                 AI (dropdown answers do not). It stops the run by raising.
+            dry_run: If True, call the AI as usual but write nothing: no request is cleared,
+                created or updated.
 
         Returns:
             Processing results with statistics
@@ -960,13 +964,14 @@ class RequestOrchestrator:
             await before_ai_parse()
 
         # Clear only once the model check has passed, so a refused model leaves the old requests in place
-        if clear_existing:
+        if clear_existing and not dry_run:
             await self._clear_existing_requests(raw_requests)
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
             pre_parsed_results=pre_parsed_results,
             progress_callback=progress_callback,
+            dry_run=dry_run,
         )
         result["failed_source_request_ids"] = sorted(self._failed_source_request_ids)
         return result
@@ -1664,31 +1669,13 @@ class RequestOrchestrator:
         # full pipeline math is verifiable from the log alone.
         log_obr_reconciliation(self._stats)
 
-        # Phase C (#1069, #1375): bidirectional enrollment reconciliation.
-        # Forward: sweep non-declined BRs whose requestee is no longer attending
-        # or now in a different session → decline in place.
-        # Reverse: sweep eligible declined BRs whose target is now actively
-        # enrolled in the BR's session → reopen with disposition_reason=
-        # "enrollment_change". Sidecar: usually empty, never fails the pipeline.
-        # Skipped under dry_run since it issues real writes.
+        # Phase C (#1069, #1375): bring every stored request in line with where the camper it
+        # names is enrolled today. A run with no new answers does the same without this pipeline
+        # (process_requests.py). Skipped under dry_run since it issues real writes.
         if dry_run:
             logger.info("=== Skipping Phase C target-reconcile (dry_run=True) ===")
         else:
-            try:
-                target_reconcile_stats = run_target_reconcile_phase(self.pb, self.year)
-                self._stats["target_declined_count"] = target_reconcile_stats.get("declined_count", 0)
-                self._stats["target_reopened_count"] = target_reconcile_stats.get("reopened_count", 0)
-                self._stats["target_declined_errors"] = target_reconcile_stats.get("error_count", 0)
-            except Exception:
-                logger.exception("target_reconcile phase raised; continuing")
-                self._stats["target_declined_errors"] = 1
-                self._stats["target_reopened_count"] = 0
-            logger.info(
-                f"Phase C target-reconcile: "
-                f"declined={self._stats['target_declined_count']}, "
-                f"reopened={self._stats['target_reopened_count']}, "
-                f"errors={self._stats['target_declined_errors']}"
-            )
+            self._stats.update(reconcile_targets(self.pb, self.year))
 
         # Log cache statistics if monitor is available
         if self.cache_monitor:

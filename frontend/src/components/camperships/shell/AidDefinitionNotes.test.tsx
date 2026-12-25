@@ -61,6 +61,12 @@ describe('AidDefinitionNotes', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('1. Outside: a fund.')
   })
 
+  it("starts after another surface's notes on the same page", () => {
+    state = { notes: [{ n: 1, text: 'Fees: full prices.' }], isPending: false, error: null }
+    render(<AidDefinitionNotes surface="reports-prices" after={6} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent('7. Fees: full prices.')
+  })
+
   it('appends text to the last registry note, never as a new numbered note', () => {
     state = {
       notes: [

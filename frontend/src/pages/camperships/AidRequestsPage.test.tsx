@@ -134,6 +134,9 @@ vi.mock('../../hooks/camperships/useAidWrites', () => ({
 
 /** The write's refusal once Round 2 is posted, as the read's `appeal_refusal` carries it (#2997). */
 const R2_POSTED = "Round 2 is posted; its ask can't change"
+/** MATCH_ONLY_NO_ASK in api/services/financial_aid_decisions_service.py. */
+const MATCH_ONLY_REFUSAL =
+  "This request holds only the camp's match from CampMinder, so there is no offer to appeal. The family needs an aid form first: once it's in, it takes over this request overnight."
 
 const LIVE: ApiAidGrid = { year: 2027, rules_version: 1, rows: [...GRID_ROWS], ticked_season: true }
 /** LIVE with Riley's request not cancelled, so a bulk check takes it (#3023 refuses any cancellation). */
@@ -886,6 +889,28 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     await userEvent.keyboard('1')
     // The row's own `appeal_refusal` (#2997), drawn as the server sent it.
     expect(screen.getByText(APPEAL_REFUSAL_R1)).toBeInTheDocument()
+  })
+
+  // Owner 2026-12-23: a request that exists only because CampMinder posted the camp's match takes no
+  // appeal. The server names the refusal, so the row offers no ask, as the household card doesn't.
+  it("offers no appeal on a request that holds only the camp's match, and says what the family needs", async () => {
+    grid = {
+      ...grid,
+      data: {
+        ...LIVE,
+        rows: LIVE.rows.map((r) =>
+          r.request_id === 'reqsamuel000005'
+            ? { ...r, match_only: true, appeal_refusal: MATCH_ONLY_REFUSAL }
+            : r
+        ),
+      },
+    }
+    renderAt('/aid/requests')
+    await userEvent.click(sessionCell('Samuel Johnson'))
+    expect(screen.queryByLabelText('Round 2 ask')).toBeNull()
+    await userEvent.keyboard('1')
+    expect(screen.getByText(MATCH_ONLY_REFUSAL)).toBeInTheDocument()
+    expect(keyAsk).not.toHaveBeenCalled()
   })
 
   it('opens the editor inside the detail line, under its text, with no household caption of its own', async () => {

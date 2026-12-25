@@ -1,27 +1,29 @@
 """Phase C: bidirectional enrollment reconciliation sidecar.
 
-After the OBR-driven pipeline completes, sweep `bunk_requests` in both
-directions:
+After the OBR-driven pipeline completes, and on a run with no new answers to read, sweep
+`bunk_requests` so each row still says what `disposition/disposition_rules.py` would say about
+today's enrollment of the camper it names:
 
-  FORWARD (decline direction):
-    Non-declined BRs whose `requestee_id` refers to a person who is no longer
-    actively enrolled in the BR's session for the year → flip to declined with
-    disposition_reason ∈ {target_not_attending, session_mismatch}.
+  FORWARD (a request that is not declined):
+    - bunk_with: the friend is not coming, or is in another session → declined
+      (target_not_attending, session_mismatch).
+    - not_bunk_with: the other camper is not coming → declined. In another summer session the two
+      are apart already, so the request keeps its status (resolved reads cross_session_satisfied).
 
-  REVERSE (reopen direction):
-    Declined BRs whose disposition_reason ∈ {target_not_attending,
-    session_mismatch, target_not_enrolled} AND whose target is now actively
-    enrolled in the BR's session (as the requester must be too) → flip to
-    pending with disposition_reason="enrollment_change". Only these three
-    reasons are eligible; other declines (self_referential,
-    requester_not_attending, empty/manual-decline) stay declined, and so does one
-    reconcile_request_lifecycle is holding for a requester who left the session.
+  REVERSE (a request declined for one of the enrollment reasons, whose requester is in the session):
+    - the other camper is now enrolled in the session → pending, enrollment_change.
+    - not_bunk_with, now in another summer session → resolved, or pending for review below the
+      confidence at which the rules resolve a separation.
+    Other declines (self_referential, requester_not_attending, a manual decline) stay declined, and so
+    does one reconcile_request_lifecycle is holding for a requester who left the session.
 
 Active enrollment is keyed per-session: a person can be enrolled in
 multiple sessions in the same year, and a separate cancelled/withdrawn row
 on another session does not invalidate their active enrollments. Phase C
 treats only `status_id == 2` rows as authoritative for "where this person
-currently is".
+currently is". Waitlisted is not enrolled (owner ruling, 2026-12-23): a request
+naming a waitlisted camper is declined, one staff approved included, until the
+camper gets in.
 
 This is the requestee-side complement to:
   - the orphan purge in the Go bunk_requests CSV sync (deletes BRs/OBRs
@@ -33,11 +35,17 @@ Both halves running together close the gap where attendee state changes
 silently leave stale `resolved` rows in `bunk_requests` between CSV uploads.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
+
+from ..data.repositories.session_repository import VALID_BUNKING_SESSION_TYPES
+from ..disposition.disposition_rules import NOT_BUNK_WITH_THRESHOLD
+from ..shared.constants import ENROLLED_STATUS_ID
 
 logger = get_logger(__name__)
 
@@ -60,118 +68,165 @@ class TargetReconcileAction:
     """A single bunk_requests row to update.
 
     action="decline": flip to declined with the given enrollment-state reason.
-    action="reopen":  flip to pending with reason="enrollment_change".
+    action="reopen":  a declined row comes back as `status`.
+    action="update":  a resolved separation gets the reason that now fits it.
     """
 
     bunk_request_id: str
-    action: Literal["decline", "reopen"]
-    reason: str  # decline: "target_not_attending" | "session_mismatch"; reopen: "enrollment_change"
+    action: Literal["decline", "reopen", "update"]
+    reason: str
+    status: Literal["pending", "resolved"] = "pending"  # not read for a decline
+
+
+# sync_runs columns that say an attendee sync may have dropped someone who is still enrolled.
+_INCOMPLETE_SYNC_COUNTS = {
+    "errors_count": "counted errors",
+    "rejected_count": "rejected records",
+    "deleted_count": "removed rows",
+}
+
+_STAT_KEY = {"decline": "declined_count", "reopen": "reopened_count", "update": "updated_count"}
+
+
+def _no_changes(errors: int = 0) -> dict[str, int]:
+    return {"declined_count": 0, "reopened_count": 0, "updated_count": 0, "error_count": errors}
 
 
 def compute_target_reconcile_actions(
     bunk_requests: list[dict[str, Any]],
     active_sessions_by_cm_id: dict[int, set[int]],
+    bunking_session_ids: set[int] | None = None,
 ) -> list[TargetReconcileAction]:
-    """Pure-function decision: which BRs need to be declined or reopened and why.
+    """Pure-function decision: which BRs need to change, and to what.
 
     Args:
         bunk_requests: rows with at least `id`, `requester_id`, `requestee_id`,
-            `session_id`, `status`, and `disposition_reason` keys, and `metadata`
-            when they have any.
+            `session_id`, `request_type`, `status`, `disposition_reason`, `confidence_score`
+            and `staff_touched` keys, and `metadata` when they have any.
         active_sessions_by_cm_id: cm_id → set of session_cm_ids the person is
             actively enrolled in (status_id == 2). A person absent from this
             map has no active enrollment and is treated as not attending.
+        bunking_session_ids: which of those sessions have cabins to request (main, embedded, ag).
+            A family weekend is not a session two campers can be apart in.
 
     Returns:
-        One `TargetReconcileAction` per BR that should flip, combining both
-        action types in a single pass. Already-declined rows with ineligible
-        reasons are skipped. Rows with no `requestee_id` (placeholders, age
+        One `TargetReconcileAction` per BR whose status or reason should change; a BR that
+        already reads right gets none. Rows with no `requestee_id` (placeholders, age
         preferences) or with a negative-hash placeholder `requestee_id`
         (unresolved-name rows from orchestrator.generate_unresolved_person_id)
         are skipped — those are not real cm_ids and never carried an enrollment
         claim.
     """
+    bunking = bunking_session_ids or set()
     actions: list[TargetReconcileAction] = []
     for br in bunk_requests:
-        status = br.get("status")
         requestee = br.get("requestee_id")
-
-        # Skip rows with no real requestee cm_id
         if not requestee or requestee < 0:
             continue
-
-        active_sessions = active_sessions_by_cm_id.get(requestee)
-
-        if status == "declined":
-            # Reverse direction: only reopen declines caused by enrollment state
-            disposition_reason = br.get("disposition_reason") or ""
-            if disposition_reason not in _REOPEN_ELIGIBLE_REASONS:
-                continue
-            # A requester who left the BR's session took the request with them:
-            # reconcile_request_lifecycle declined this one, and it stays declined.
-            requester = br.get("requester_id")
-            if requester and br.get("session_id") not in active_sessions_by_cm_id.get(requester, set()):
-                continue
-            # Requester back again: that job still puts the request back as it stood, staff's
-            # approval included. This phase also runs on uploads, so it can get here first.
-            if _session_move_will_restore(br):
-                continue
-            # Only reopen if target is now actively enrolled in the BR's session
-            if active_sessions and br.get("session_id") in active_sessions:
-                actions.append(
-                    TargetReconcileAction(
-                        bunk_request_id=br["id"],
-                        action="reopen",
-                        reason="enrollment_change",
-                    )
-                )
-        else:
-            # Forward direction: decline stale non-declined rows
-            if not active_sessions:
-                actions.append(
-                    TargetReconcileAction(
-                        bunk_request_id=br["id"],
-                        action="decline",
-                        reason="target_not_attending",
-                    )
-                )
-                continue
-            if br.get("session_id") not in active_sessions:
-                actions.append(
-                    TargetReconcileAction(
-                        bunk_request_id=br["id"],
-                        action="decline",
-                        reason="session_mismatch",
-                    )
-                )
-
+        requester = br.get("requester_id")
+        requester_here = not requester or br.get("session_id") in active_sessions_by_cm_id.get(requester, set())
+        enrolled = active_sessions_by_cm_id.get(requestee, set())
+        here = br.get("session_id") in enrolled
+        target = _TargetEnrollment(here=here, elsewhere=not here and bool(enrolled & bunking), anywhere=bool(enrolled))
+        action = _action_for_declined(br, target) if br.get("status") == "declined" else _action_for_live(br, target)
+        # A requester who left the session took the request with them: reconcile_request_lifecycle
+        # declines it and notes what it was, so nothing here brings it back or changes it first.
+        if action and (requester_here or action.action == "decline"):
+            actions.append(action)
     return actions
+
+
+@dataclass(frozen=True)
+class _TargetEnrollment:
+    """Where the named camper is enrolled, seen from the request's session."""
+
+    here: bool  # in the session
+    elsewhere: bool  # not in it, but in another summer session
+    anywhere: bool  # in anything, a family weekend included
+
+
+def _action_for_declined(br: dict[str, Any], target: _TargetEnrollment) -> TargetReconcileAction | None:
+    """Bring back a request that was declined only for where the other camper was."""
+    if (br.get("disposition_reason") or "") not in _REOPEN_ELIGIBLE_REASONS:
+        return None
+    # Requester back again: that job still puts the request back as it stood, staff's
+    # approval included. This phase also runs on uploads, so it can get here first.
+    if _session_move_will_restore(br):
+        return None
+    if target.here:
+        return TargetReconcileAction(br["id"], "reopen", "enrollment_change")
+    # Reject on a request already declined changes nothing but staff_touched, so this may be staff's
+    # own decline. A friend enrolling in the session is news they get to see; nothing less is.
+    if br.get("staff_touched"):
+        return None
+    if target.elsewhere and br.get("request_type") == "not_bunk_with":
+        merged = _metadata(br).get("merged_from")  # staff's work: they look again, as for any merged one
+        if not merged and (br.get("confidence_score") or 0) >= NOT_BUNK_WITH_THRESHOLD:
+            return TargetReconcileAction(br["id"], "reopen", "cross_session_satisfied", "resolved")
+        return TargetReconcileAction(br["id"], "reopen", "needs_review")
+    return None
+
+
+def _action_for_live(br: dict[str, Any], target: _TargetEnrollment) -> TargetReconcileAction | None:
+    """Decline a request the other camper's enrollment has ended, or correct what it reads."""
+    if target.here or (target.elsewhere and br.get("request_type") == "not_bunk_with"):
+        # The two reasons the rules resolve a separation with. Any other is staff's approval of it.
+        met = ("auto_resolved", "cross_session_satisfied")
+        reason = br.get("disposition_reason") or ""
+        if br.get("status") == "resolved" and reason in met and reason != met[target.elsewhere]:
+            return TargetReconcileAction(br["id"], "update", met[target.elsewhere], "resolved")
+        return None
+    reason = "session_mismatch" if target.anywhere else "target_not_attending"
+    return TargetReconcileAction(br["id"], "decline", reason)
+
+
+def _metadata(br: dict[str, Any]) -> dict[str, Any]:
+    metadata = br.get("metadata")
+    return metadata if isinstance(metadata, dict) else {}
 
 
 def _session_move_will_restore(br: dict[str, Any]) -> bool:
     """Whether reconcile_request_lifecycle puts this declined request back itself.
 
-    Mirrors restoreAfterReturn there. A merge makes a request staff's own and can copy another's note
-    onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
+    Mirrors restoreAfterReturn there. A merge makes a request staff's own, an older one may have copied
+    another's note onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
     merged one comes up for review here instead. A staff save drops the note, so it needs no check.
     """
-    metadata = br.get("metadata")
-    if not isinstance(metadata, dict) or _SESSION_MOVE_KEY not in metadata:
+    metadata = _metadata(br)
+    if _SESSION_MOVE_KEY not in metadata:
         return False
     return not metadata.get("merged_from") or metadata[_SESSION_MOVE_KEY].get("staff_request") == br["id"]
 
 
+def reconcile_targets(pb_client: Any, year: int) -> dict[str, int]:
+    """Run Phase C and return its counts under the names a processing run reports them by. It never raises."""
+    try:
+        counts = run_target_reconcile_phase(pb_client, year)
+    except Exception:
+        logger.exception("target_reconcile phase raised; continuing")
+        counts = _no_changes(errors=1)
+    logger.info(
+        f"Phase C target-reconcile: declined={counts['declined_count']}, reopened={counts['reopened_count']}, "
+        f"updated={counts['updated_count']}, errors={counts['error_count']}"
+    )
+    return {
+        "target_declined_count": counts["declined_count"],
+        "target_reopened_count": counts["reopened_count"],
+        "target_updated_count": counts["updated_count"],
+        "target_declined_errors": counts["error_count"],
+    }
+
+
 def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
-    """End-to-end Phase C runner for use inside the orchestrator pipeline.
+    """End-to-end Phase C runner.
 
     Fetches the year's attendees and bunk_requests, computes which BRs should
-    flip (in either direction), and applies the updates. Empty inputs ⇒ empty
-    stats.
+    change, and applies the updates. Empty inputs ⇒ empty stats.
 
     Errors are caught and logged; this phase MUST NOT fail the surrounding
     pipeline (it's a sidecar that is usually empty).
 
-    Returns stats dict: {"declined_count": int, "reopened_count": int, "error_count": int}
+    Returns stats dict: {"declined_count": int, "reopened_count": int, "updated_count": int, "error_count": int}
     """
     try:
         attendees = pb_client.collection("attendees").get_full_list(
@@ -179,18 +234,20 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         )
     except Exception as e:
         logger.warning(f"target_reconcile: failed to fetch attendees: {e}")
-        return {"declined_count": 0, "reopened_count": 0, "error_count": 1}
+        return _no_changes(errors=1)
 
     active_sessions_by_cm_id: dict[int, set[int]] = {}
+    bunking_session_ids: set[int] = set()
     for a in attendees:
         person_id = getattr(a, "person_id", None)
-        status_id = getattr(a, "status_id", None)
-        if not person_id or status_id != 2:
+        if getattr(a, "status_id", None) != ENROLLED_STATUS_ID:
             continue
         session_cm_id = _attendee_session_cm_id(a)
-        if session_cm_id is None:
+        if not person_id or session_cm_id is None:
             continue
-        active_sessions_by_cm_id.setdefault(int(person_id), set()).add(int(session_cm_id))
+        active_sessions_by_cm_id.setdefault(int(person_id), set()).add(session_cm_id)
+        if _session_field(a, "session_type") in VALID_BUNKING_SESSION_TYPES:
+            bunking_session_ids.add(session_cm_id)
 
     try:
         brs = pb_client.collection("bunk_requests").get_full_list(
@@ -198,7 +255,7 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
         )
     except Exception as e:
         logger.warning(f"target_reconcile: failed to fetch bunk_requests: {e}")
-        return {"declined_count": 0, "reopened_count": 0, "error_count": 1}
+        return _no_changes(errors=1)
 
     br_dicts: list[dict[str, Any]] = [
         {
@@ -206,8 +263,11 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
             "requester_id": getattr(br, "requester_id", None),
             "requestee_id": getattr(br, "requestee_id", None),
             "session_id": getattr(br, "session_id", None),
+            "request_type": getattr(br, "request_type", None),
             "status": getattr(br, "status", None),
             "disposition_reason": getattr(br, "disposition_reason", None),
+            "confidence_score": getattr(br, "confidence_score", None),
+            "staff_touched": getattr(br, "staff_touched", None),
             "metadata": getattr(br, "metadata", None),
         }
         for br in brs
@@ -216,18 +276,56 @@ def run_target_reconcile_phase(pb_client: Any, year: int) -> dict[str, int]:
     actions = compute_target_reconcile_actions(
         bunk_requests=br_dicts,
         active_sessions_by_cm_id=active_sessions_by_cm_id,
+        bunking_session_ids=bunking_session_ids,
     )
+    declines = sum(a.action == "decline" for a in actions)
+    if declines and (hold := _decline_hold_reason(pb_client, year)):
+        logger.warning(f"target_reconcile: {declines} declines wait for a complete attendee sync (year={year}): {hold}")
+        actions = [a for a in actions if a.action != "decline"]
     if not actions:
         logger.debug(f"target_reconcile: no actions for year={year}")
-        return {"declined_count": 0, "reopened_count": 0, "error_count": 0}
+        return _no_changes()
 
-    decline_count = sum(1 for a in actions if a.action == "decline")
-    reopen_count = sum(1 for a in actions if a.action == "reopen")
+    to_do = Counter(a.action for a in actions)
     logger.info(
-        f"target_reconcile: {decline_count} to decline, {reopen_count} to reopen "
+        f"target_reconcile: {to_do['decline']} to decline, {to_do['reopen']} to reopen, {to_do['update']} to update "
         f"(year={year}, active_targets={len(active_sessions_by_cm_id)})"
     )
     return apply_target_reconcile(pb_client, actions)
+
+
+def _decline_hold_reason(pb_client: Any, year: int) -> str:
+    """Why the declines must wait a run, or "" when the season's newest attendee sync was complete enough to trust.
+
+    A decline reads "no longer enrolled" off the attendees table, and an incomplete sync can thin that table out
+    for a night. Mirrors enrollmentDeleteHoldReason in pocketbase/sync/stranded_assignment_cleanup.go, which says how
+    each case drops a row. A real cancellation changes a row's status and removes none, so it is not held. Unlike
+    there, a season with no sync on record is not held: nothing says its rows are short, and nothing is deleted here.
+    """
+    try:
+        newest = pb_client.collection("sync_runs").get_list(
+            1,
+            1,
+            query_params={
+                "filter": f'service = "attendees" && year = {year} && dry_run = false',
+                "sort": "-started,-id",
+            },
+        )
+        for run in newest.items:
+            if run.status != "success":
+                return "the latest attendee sync failed"
+            for count, what in _INCOMPLETE_SYNC_COUNTS.items():
+                if getattr(run, count):
+                    return f"the latest attendee sync {what}"
+            # A closed season's sync retires a row instead of deleting it, which its run counts as an update.
+            retired = pb_client.collection("attendees").get_list(
+                1, 1, query_params={"filter": f'year = {year} && retired_at >= "{pb_escape(run.started)}"'}
+            )
+            if retired.total_items:
+                return "the latest attendee sync retired rows"
+    except Exception as e:
+        return f"the attendee sync history could not be read: {e}"
+    return ""
 
 
 def _attendee_session_cm_id(attendee: Any) -> int | None:
@@ -238,16 +336,15 @@ def _attendee_session_cm_id(attendee: Any) -> int | None:
     drops such rows rather than guessing, since attendees.session is a
     PocketBase relation ID (string) and cannot be substituted for cm_id.
     """
+    cm_id = _session_field(attendee, "cm_id")
+    return None if cm_id is None else int(cm_id)
+
+
+def _session_field(attendee: Any, field: str) -> Any:
+    """A field of the attendee's expanded session, or None. Either level can be a dict or an object."""
     expand = getattr(attendee, "expand", None)
-    if expand is None:
-        return None
     session = expand.get("session") if isinstance(expand, dict) else getattr(expand, "session", None)
-    if session is None:
-        return None
-    cm_id = session.get("cm_id") if isinstance(session, dict) else getattr(session, "cm_id", None)
-    if cm_id is None:
-        return None
-    return int(cm_id)
+    return session.get(field) if isinstance(session, dict) else getattr(session, field, None)
 
 
 def apply_target_reconcile(
@@ -265,30 +362,21 @@ def apply_target_reconcile(
         actions: list returned by `compute_target_reconcile_actions`.
 
     Returns:
-        Stats dict: {"declined_count": int, "reopened_count": int, "error_count": int}
+        Stats dict: {"declined_count": int, "reopened_count": int, "updated_count": int, "error_count": int}
     """
-    stats = {"declined_count": 0, "reopened_count": 0, "error_count": 0}
+    stats = _no_changes()
     if not actions:
         return stats
 
     collection = pb_client.collection("bunk_requests")
     for action in actions:
-        if action.action == "decline":
-            payload: dict[str, str] = {
-                "status": "declined",
-                "disposition_reason": action.reason,
-            }
-            stat_key = "declined_count"
-        else:
-            payload = {
-                "status": "pending",
-                "disposition_reason": action.reason,
-            }
-            stat_key = "reopened_count"
-
+        payload = {
+            "status": "declined" if action.action == "decline" else action.status,
+            "disposition_reason": action.reason,
+        }
         try:
             collection.update(action.bunk_request_id, payload)
-            stats[stat_key] += 1
+            stats[_STAT_KEY[action.action]] += 1
         except Exception as e:
             stats["error_count"] += 1
             logger.warning(

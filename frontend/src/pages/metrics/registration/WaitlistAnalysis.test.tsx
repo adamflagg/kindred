@@ -110,13 +110,12 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 
 // Mock useDrilldown hook
 const mockSetFilter = vi.fn()
-const MockDrilldownModal = () => null
 vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({
     filter: null,
     setFilter: mockSetFilter,
     clearFilter: vi.fn(),
-    DrilldownModal: MockDrilldownModal,
+    drilldownModal: null,
   })),
 }))
 

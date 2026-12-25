@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.bunk_cross_scope import collect_bunk_cross_scope
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
+from bunking.graph.request_lines import request_lines
 from bunking.graph.scope_filter import apply_scope, parse_scope_query, resolve_scope_bunk_ids
 from bunking.logging_config import get_logger
 from bunking.rbac.permissions import Permission
@@ -75,6 +76,22 @@ def _fetch_person_labels(cm_ids: list[int], year: int) -> dict[int, Any]:
             if cm_id is not None:
                 by_cm_id[int(cm_id)] = person
     return by_cm_id
+
+
+def _edge_lines(graph: nx.DiGraph, source: int, target: int, edge_type: str) -> list[SocialGraphEdge]:
+    """The response edges for one graph edge: a line per request type it carries."""
+    return [
+        SocialGraphEdge(
+            source=source,
+            target=target,
+            weight=line.weight,
+            edge_type=edge_type,
+            reciprocal=line.reciprocal,
+            confidence=line.confidence,
+            request_type=line.request_type,
+        )
+        for line in request_lines(graph, source, target)
+    ]
 
 
 def _require_manage_for_scenario(user: AuthUser, scenario_id: str | None) -> None:
@@ -298,18 +315,7 @@ async def get_session_social_graph(
             if allowed_edge_types and edge_type not in allowed_edge_types:
                 continue
 
-            edges.append(
-                SocialGraphEdge(
-                    source=source,
-                    target=target,
-                    weight=data.get("weight", 1.0),
-                    edge_type=edge_type,
-                    reciprocal=graph.has_edge(target, source),
-                    confidence=data.get("confidence"),
-                    request_type=data.get("request_type"),
-                    metadata=data.get("metadata", {}),
-                )
-            )
+            edges.extend(_edge_lines(graph, source, target, edge_type))
 
         # Calculate metrics if requested
         metrics = {}
@@ -539,55 +545,11 @@ async def get_bunk_social_graph(
                 )
             )
 
-        # Convert edges - handle edges that may have both primary and secondary types.
-        edges = []
-
-        for source, target, data in bunk_graph.edges(data=True):
-            # Use reciprocal flag from edge data (set during graph building)
-            is_reciprocal = data.get("reciprocal", False)
-
-            # Handle edges with both a primary type and a secondary_type.
-            if data.get("secondary_type"):
-                primary_type = data.get("edge_type", "request")
-                is_request = primary_type == "request"
-                secondary_type = data.get("secondary_type")
-
-                # Add primary edge (always)
-                edges.append(
-                    SocialGraphEdge(
-                        source=source,
-                        target=target,
-                        weight=data.get("weight", 1.0),
-                        edge_type=primary_type,
-                        reciprocal=is_reciprocal,
-                        confidence=data.get("confidence") if is_request else None,
-                        request_type=data.get("request_type") if is_request else None,
-                    )
-                )
-
-                edges.append(
-                    SocialGraphEdge(
-                        source=source,
-                        target=target,
-                        weight=1.0,
-                        edge_type=secondary_type,
-                        reciprocal=is_reciprocal,
-                        confidence=data.get("request_confidence"),
-                    )
-                )
-            else:
-                edge_type = data.get("edge_type", "request")
-                edges.append(
-                    SocialGraphEdge(
-                        source=source,
-                        target=target,
-                        weight=data.get("weight", 1.0),
-                        edge_type=edge_type,
-                        reciprocal=is_reciprocal,
-                        confidence=data.get("confidence"),
-                        request_type=data.get("request_type"),
-                    )
-                )
+        edges = [
+            line
+            for source, target, data in bunk_graph.edges(data=True)
+            for line in _edge_lines(bunk_graph, source, target, data.get("edge_type", "request"))
+        ]
 
         # Log final edge counts
         edge_type_summary: dict[str, int] = {}

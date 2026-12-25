@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SessionForecast, ForecastResponse, WeekOption } from '../../../types/forecast'
+import { NO_PROGRAMS } from '../../../test/forecastPrograms'
 import { sectionTotals } from '../../../test/forecastTotals'
 import { forecastCsvRows } from './forecastRows'
 
@@ -110,10 +111,10 @@ function mockResponse(
 }
 
 function setupMockFetch(response: ForecastResponse) {
-  mockFetch.mockResolvedValue({
+  mockFetch.mockImplementation(async (url: string) => ({
     ok: true,
-    json: async () => response,
-  })
+    json: async () => (url.includes('/forecast/programs') ? NO_PROGRAMS : response),
+  }))
 }
 
 // Default metrics session state: all sessions view

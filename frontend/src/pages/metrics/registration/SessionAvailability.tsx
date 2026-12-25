@@ -564,7 +564,7 @@ export default function SessionAvailability() {
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
 
   // Drilldown
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
@@ -817,7 +817,7 @@ export default function SessionAvailability() {
               gradeSuffix={tooltipData?.gradeSuffix}
             />
 
-            <DrilldownModal />
+            {drilldownModal}
           </div>
         )
       }}

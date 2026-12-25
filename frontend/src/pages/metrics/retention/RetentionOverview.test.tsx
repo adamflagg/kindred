@@ -101,11 +101,11 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026 }),
 }))
 
-// Mock useDrilldown — it returns { setFilter, DrilldownModal }
+// Mock useDrilldown — it returns { setFilter, drilldownModal }
 vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: () => ({
     setFilter: vi.fn(),
-    DrilldownModal: () => null,
+    drilldownModal: null,
   }),
 }))
 

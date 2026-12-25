@@ -255,8 +255,8 @@ export function SheetsTab() {
 
       {/* Help Text */}
       <p className="text-muted-foreground text-xs">
-        <span className="font-medium">Full Export</span> updates all workbooks. Click any row to
-        open in Google Sheets.
+        <span className="font-medium">Full Export</span> updates Globals and the current
+        season&apos;s workbook. Click any row to open in Google Sheets.
       </p>
     </div>
   )

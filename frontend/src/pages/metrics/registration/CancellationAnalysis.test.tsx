@@ -50,7 +50,7 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
 }))
 
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
@@ -112,7 +112,7 @@ describe('CancellationAnalysis: every card opens its list', () => {
     const setFilter = vi.fn()
     vi.mocked(useDrilldown).mockReturnValue({
       setFilter,
-      DrilldownModal: () => null,
+      drilldownModal: null,
     } as unknown as ReturnType<typeof useDrilldown>)
     vi.mocked(useComparisonCancellationData).mockReturnValue({
       primary: {

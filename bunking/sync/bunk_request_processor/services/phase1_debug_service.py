@@ -15,10 +15,10 @@ from typing import TYPE_CHECKING, Any
 from bunking.logging_config import get_logger
 
 from ..core.models import ParseRequest, ParseResult, RequestType
+from ..integration.original_requests_loader import OriginalRequest, OriginalRequestsLoader
 
 if TYPE_CHECKING:
     from ..data.repositories.debug_parse_repository import DebugParseRepository
-    from ..integration.original_requests_loader import OriginalRequest, OriginalRequestsLoader
     from .phase1_parse_service import Phase1ParseService
 
 logger = get_logger(__name__)
@@ -46,6 +46,13 @@ class Phase1DebugService:
         self.original_requests_loader = original_requests_loader
         self.phase1_service = phase1_service
         self.prompt_version = prompt_version or "unknown"
+        self._season_loaders: dict[int, OriginalRequestsLoader] = {}
+
+    def _season_loader(self, year: int) -> OriginalRequestsLoader:
+        """The loader for the season an answer belongs to, so a re-parse sends that season's session."""
+        if year not in self._season_loaders:
+            self._season_loaders[year] = self.original_requests_loader.for_year(year)
+        return self._season_loaders[year]
 
     async def parse_selected_records(
         self, original_request_ids: list[str], force_reparse: bool = False
@@ -76,10 +83,6 @@ class Phase1DebugService:
             # Need to parse this one
             to_parse_ids.append(orig_id)
 
-            # If force reparse, delete old cache
-            if force_reparse:
-                self.debug_repo.delete_by_original_request(orig_id)
-
         if not to_parse_ids:
             return results
 
@@ -89,6 +92,15 @@ class Phase1DebugService:
         if not original_records:
             logger.warning(f"No original records found for IDs: {to_parse_ids}")
             return results
+
+        # Before the saved results go, and outside the conversion's own catch: a failed read must not
+        # look like an answer with nothing in it
+        for year in {orig.year for orig in original_records}:
+            self._season_loader(year)
+
+        if force_reparse:
+            for orig_id in to_parse_ids:
+                self.debug_repo.delete_by_original_request(orig_id)
 
         # Convert to ParseRequest format
         parse_requests: list[ParseRequest] = []
@@ -188,7 +200,7 @@ class Phase1DebugService:
         Args:
             original: OriginalRequest or PocketBase record
             session_cm_id: Session CM ID (optional, will try to get from person cache)
-            session_name: Session name (optional)
+            session_name: Session name (optional; the nightly run sends the first step none, so neither does this)
 
         Returns:
             ParseRequest or None if conversion fails
@@ -221,9 +233,13 @@ class Phase1DebugService:
 
             # Get session info if not provided
             if session_cm_id is None:
-                session_cm_id = self.original_requests_loader.get_session_for_person(requester_cm_id) or 0
-            if session_name is None:
-                session_name = f"Session {session_cm_id}" if session_cm_id else "Unknown"
+                session_cm_id = self._season_loader(year).get_session_for_person(requester_cm_id) or 0
+            # The nightly run's own row, so what the first step reads from it cannot differ here
+            row_data = (
+                self._season_loader(year).build_row([original], session_cm_id)
+                if isinstance(original, OriginalRequest)
+                else {}
+            )
 
             return ParseRequest(
                 request_text=content,
@@ -232,9 +248,9 @@ class Phase1DebugService:
                 requester_cm_id=requester_cm_id,
                 requester_grade=str(grade) if grade else "",
                 session_cm_id=session_cm_id,
-                session_name=session_name,
+                session_name=session_name or "",
                 year=year,
-                row_data={"_original_request_id": getattr(original, "id", "")},
+                row_data=row_data,
             )
         except Exception as e:
             logger.warning(f"Failed to convert original request: {e}")

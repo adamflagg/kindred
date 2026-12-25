@@ -38,7 +38,6 @@ import type {
   PersonsResponse,
   BunksResponse,
   BunkPlansResponse,
-  CampSessionsResponse,
   LockedGroupsResponse,
   LockedGroupMembersResponse,
   AttendeesResponse,
@@ -52,6 +51,9 @@ import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
 import { useSessionForSeason } from '../hooks/useSessionForSeason'
+import { boardYearSessionsQuery, childPlanCountsQuery } from '../hooks/session/boardYearSessions'
+import { getAgSessions } from '../hooks/session/useSessionHierarchy'
+import { isMainOrEmbedded } from '../utils/sessionTypePredicates'
 import { SessionMissing } from '../components/SessionMissing'
 import {
   compareCamperByName,
@@ -65,9 +67,14 @@ import type { ValidationStatistics } from '../services/solver'
 export type { ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
 import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
-import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
-import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
+import {
+  buildChangeRows,
+  buildMovedRows,
+  CHANGES_CSV_HEADERS,
+  MOVED_CSV_HEADERS,
+  type ChangeEntry,
+} from '../utils/csvExportHelpers'
 import { getDisplayAgeForYear } from '../utils/displayAge'
 import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
@@ -261,24 +268,6 @@ export function excludeStaffAssignments(
     : campers
 }
 
-/**
- * Whether to warn that camper counts may include staff.
- *
- * When the enrolled-attendee lookup fails we degrade to unfiltered counts rather
- * than blanking a side — but a production comparison must say so instead of
- * silently re-including staff. Draft-vs-draft comparisons don't warn: their
- * staff contamination only comes from copy-from-production, and the common case
- * is a solver draft that is already clean.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- pure utility, exported for tests
-export function shouldWarnEnrollmentUnavailable(
-  isEnrolledError: boolean,
-  leftScenarioId: string,
-  rightScenarioId: string
-): boolean {
-  return isEnrolledError && (leftScenarioId === 'production' || rightScenarioId === 'production')
-}
-
 function useGroupMap(
   scenarioId: string,
   sessionPbId: string,
@@ -317,35 +306,14 @@ export default function ScenarioComparisonPage() {
     setRightScenarioId('')
   }
 
-  // Fetch all sessions for the current year to resolve the URL segment
+  // The board's own read of the year's sessions: the address resolves among the main and embedded ones, and the
+  // all-gender ones are what the campers below are also read from.
   const {
-    data: allSessions,
+    data: yearSessions,
     error: sessionsError,
     refetch: refetchSessions,
-  } = useQuery({
-    queryKey: queryKeys.sessions(currentYear),
-    queryFn: async () => {
-      const result = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
-        filter: `year = ${currentYear} && (session_type = "main" || session_type = "embedded")`,
-        sort: 'name',
-      })
-      // Convert to Session type
-      return result.map((s) => ({
-        id: s.id,
-        cm_id: s.cm_id,
-        name: s.name,
-        session_type: s.session_type,
-        start_date: s.start_date,
-        end_date: s.end_date,
-        year: s.year,
-        parent_id: s.parent_id,
-        // Carried so a reader sharing this cache key (Process Requests' picker) can hide a retired session.
-        retired_at: s.retired_at,
-      })) as Session[]
-    },
-    ...syncDataOptions,
-    enabled: !!user,
-  })
+  } = useQuery({ ...boardYearSessionsQuery(currentYear), enabled: !!user })
+  const allSessions = useMemo(() => yearSessions?.filter(isMainOrEmbedded), [yearSessions])
 
   // Resolve session from URL segment: this season's own, else through the session lineage
   const {
@@ -369,6 +337,25 @@ export default function ScenarioComparisonPage() {
   // Get session CM ID for queries
   const sessionCmId = session?.cm_id ?? 0
 
+  // The session and its all-gender part, found as the board finds it: every camper below is of one of these. The
+  // reads wait for it. When the planned cabins cannot be read, the all-gender sessions stay in, as on the board.
+  const { data: childPlanCounts, isPending: isScopePending } = useQuery({
+    ...childPlanCountsQuery(currentYear, session, yearSessions ?? []),
+    enabled: !!session,
+  })
+  const coveredCmIds =
+    session && !isScopePending
+      ? [
+          session,
+          ...getAgSessions(
+            session,
+            yearSessions ?? [],
+            childPlanCounts ?? {},
+            childPlanCounts !== undefined
+          ),
+        ].map((s) => s.cm_id)
+      : []
+
   // Fetch saved scenarios for this session
   const { data: scenarios = [] } = useQuery({
     queryKey: queryKeys.savedScenarios(sessionCmId, currentYear),
@@ -385,51 +372,55 @@ export default function ScenarioComparisonPage() {
   })
 
   // Fetch production assignments (bunk_assignments)
-  const { data: productionAssignments = [] } = useQuery({
-    queryKey: ['production-assignments', sessionCmId, currentYear],
+  const productionRead = useQuery({
+    queryKey: ['production-assignments', coveredCmIds, currentYear],
     queryFn: async () => {
-      const result = await pb.collection('bunk_assignments').getFullList<
-        BunkAssignmentsResponse<{
-          person: PersonsResponse
-          bunk: BunksResponse
-          bunk_plan: BunkPlansResponse
-        }>
-      >({
-        filter: pb.filter('session.cm_id = {:sessionCmId} && year = {:year}', {
-          sessionCmId,
-          year: currentYear,
-        }),
-        expand: 'person,bunk,bunk_plan',
-      })
-      return result
+      const results = await Promise.all(
+        coveredCmIds.map((cmId) =>
+          pb.collection('bunk_assignments').getFullList<
+            BunkAssignmentsResponse<{
+              person: PersonsResponse
+              bunk: BunksResponse
+              bunk_plan: BunkPlansResponse
+            }>
+          >({
+            filter: pb.filter('session.cm_id = {:sessionCmId} && year = {:year}', {
+              sessionCmId: cmId,
+              year: currentYear,
+            }),
+            expand: 'person,bunk,bunk_plan',
+          })
+        )
+      )
+      return results.flat()
     },
     ...syncDataOptions,
-    enabled: !!user && sessionCmId > 0,
+    enabled: !!user && coveredCmIds.length > 0,
   })
 
-  // Enrolled attendee cm_ids for this session. Staff hold bunk_assignments but
+  // Enrolled attendee cm_ids for this session and its all-gender part. Staff hold bunk_assignments but
   // aren't enrolled attendees, so comparison metrics built from raw assignments
   // over-count them (#1791). This set is intersected against BOTH production and
   // draft assignments (see excludeStaffAssignments) — "copy from production"
   // seeds staff into draft rows too, so drafts aren't guaranteed staff-free.
-  const {
-    data: enrolledPersonCmIds = new Set<number>(),
-    isSuccess: isEnrolledLoaded,
-    isError: isEnrolledError,
-  } = useQuery({
-    queryKey: queryKeys.enrolledAttendeeCmIds(sessionCmId, currentYear),
+  const enrolledRead = useQuery({
+    queryKey: queryKeys.enrolledAttendeeCmIds(coveredCmIds, currentYear),
     queryFn: async () => {
-      const attendees = await pb.collection<AttendeesResponse>('attendees').getFullList({
-        filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId, year: currentYear }),
-      })
-      return new Set(attendees.map((a) => a.person_id))
+      const attendees = await Promise.all(
+        coveredCmIds.map((cmId) =>
+          pb.collection<AttendeesResponse>('attendees').getFullList({
+            filter: pb.filter(ENROLLED_ATTENDEES_FILTER, { sessionCmId: cmId, year: currentYear }),
+          })
+        )
+      )
+      return new Set(attendees.flat().map((a) => a.person_id))
     },
     ...syncDataOptions,
-    enabled: !!user && sessionCmId > 0,
+    enabled: !!user && coveredCmIds.length > 0,
   })
 
   // Fetch draft assignments for selected scenario
-  const { data: leftDraftAssignments = [] } = useQuery({
+  const leftDraftRead = useQuery({
     queryKey: ['draft-assignments', leftScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (leftScenarioId === 'production') return []
@@ -452,7 +443,7 @@ export default function ScenarioComparisonPage() {
     enabled: !!user && leftScenarioId !== 'production' && leftScenarioId !== '',
   })
 
-  const { data: rightDraftAssignments = [] } = useQuery({
+  const rightDraftRead = useQuery({
     queryKey: ['draft-assignments', rightScenarioId, sessionCmId, currentYear],
     queryFn: async () => {
       if (rightScenarioId === 'production') return []
@@ -474,6 +465,24 @@ export default function ScenarioComparisonPage() {
     ...userDataOptions,
     enabled: !!user && rightScenarioId !== 'production' && rightScenarioId !== '',
   })
+
+  const { data: productionAssignments = [] } = productionRead
+  const { data: enrolledPersonCmIds = new Set<number>() } = enrolledRead
+  const { data: leftDraftAssignments = [] } = leftDraftRead
+  const { data: rightDraftAssignments = [] } = rightDraftRead
+
+  // Nothing is compared until both sides and the enrolled list are read: a side not read is empty above, so everyone
+  // would show as New or Gone, and staff would be counted without the list. A read that is in stays in when only a
+  // later refresh fails, so what was compared stays on screen.
+  const comparedReads = [
+    { what: 'cabin', read: leftScenarioId === 'production' ? productionRead : leftDraftRead },
+    { what: 'cabin', read: rightScenarioId === 'production' ? productionRead : rightDraftRead },
+    { what: 'enrollment', read: enrolledRead },
+  ]
+  const failedRead = comparedReads.find(({ read }) => read.isLoadingError)
+  const retryFailedReads = () => {
+    for (const { read } of comparedReads) if (read.isLoadingError) void read.refetch()
+  }
 
   // PocketBase session ID (needed for locked-group queries)
   const sessionPbId = session?.id ?? ''
@@ -576,12 +585,10 @@ export default function ScenarioComparisonPage() {
   // Get left and right assignments.
   // Both production and draft assignments can include staff (they hold
   // bunk_assignments but no enrolled attendee row); drop them by intersecting
-  // with the enrolled set. Only filter once the enrolled query has resolved a
-  // non-empty set, so a loading/errored/empty lookup degrades to unfiltered
-  // rather than blanking a side (#1791). On genuine error we also surface a
-  // warning (see shouldWarnEnrollmentUnavailable) instead of silently including
-  // staff.
-  const enrolledReady = isEnrolledLoaded && enrolledPersonCmIds.size > 0
+  // with the enrolled set. An empty set filters nothing rather than blanking a
+  // side (#1791); a set still loading or failed shows no comparison at all
+  // (see comparedReads).
+  const enrolledReady = enrolledPersonCmIds.size > 0
   const excludeStaff = useCallback(
     (campers: CamperAssignment[]) =>
       excludeStaffAssignments(campers, enrolledPersonCmIds, enrolledReady),
@@ -807,6 +814,31 @@ export default function ScenarioComparisonPage() {
     }
   }, [comparison, changeFilter])
 
+  // The changes on screen as file rows. A New camper has no prior cabin, a Gone one no cabin now.
+  const listedChanges = useMemo((): ChangeEntry[] => {
+    const entry = (
+      change: ChangeEntry['change'],
+      camper: CamperAssignment,
+      priorBunkName: string,
+      bunkName: string
+    ): ChangeEntry => ({
+      personCmId: camper.personCmId,
+      firstName: camper.firstName,
+      lastName: camper.lastName,
+      bunkName,
+      sessionName: session?.name ?? '',
+      age: camper.age,
+      grade: camper.grade,
+      priorBunkName,
+      change,
+    })
+    return [
+      ...filteredChanges.moved.map((c) => entry('Moved', c.camper, c.fromBunk.name, c.toBunk.name)),
+      ...filteredChanges.newlyAssigned.map((c) => entry('New', c.camper, '', c.toBunk.name)),
+      ...filteredChanges.newlyUnassigned.map((c) => entry('Gone', c.camper, c.fromBunk.name, '')),
+    ]
+  }, [filteredChanges, session?.name])
+
   const leftScenarioName =
     leftScenarioId === 'production'
       ? 'CampMinder (Production)'
@@ -968,17 +1000,6 @@ export default function ScenarioComparisonPage() {
           />
         ) : (
           <>
-            {/* Enrolled-attendee lookup failed: counts fall back to unfiltered,
-                so warn that a production side may include staff (#1791). */}
-            {shouldWarnEnrollmentUnavailable(isEnrolledError, leftScenarioId, rightScenarioId) && (
-              <div
-                role="alert"
-                className="mb-6 rounded-lg border border-amber-400 bg-amber-50/60 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
-              >
-                Couldn't verify enrollment for this session — camper counts may include staff.
-              </div>
-            )}
-
             {/* Validation Score Comparison - Detailed breakdown */}
             <ValidationSection
               isLoading={isValidationLoading}
@@ -991,219 +1012,241 @@ export default function ScenarioComparisonPage() {
               rightScenarioId={rightScenarioId}
             />
 
-            {/* Metrics Summary */}
-            <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-              <StatTile
-                variant="metric"
-                label="Total Campers"
-                value={comparison.metrics.totalCampers.right}
-                subtitle={`${comparison.metrics.totalCampers.left} before`}
-                icon={Users}
-              />
-              <StatTile
-                variant="metric"
-                label="Moved"
-                value={comparison.metrics.movedCount}
-                icon={ArrowLeftRight}
-              />
-              <StatTile
-                variant="metric"
-                label="Change Rate"
-                value={`${comparison.metrics.changePercentage}%`}
-                subtitle={`${comparison.metrics.unchangedCount} unchanged`}
-                icon={UserCheck}
-              />
-              <StatTile
-                variant="metric"
-                label="New Assignments"
-                value={comparison.metrics.newlyAssignedCount}
-                subtitle={
-                  comparison.metrics.newlyUnassignedCount > 0
-                    ? `${comparison.metrics.newlyUnassignedCount} unassigned`
-                    : undefined
-                }
-                icon={Percent}
-              />
-            </div>
-
-            {/* Area Filter (for split view) */}
-            {viewMode === 'split' && (
-              <ToolbarRow variant="scenarioFilter">
-                <Filter className="text-muted-foreground h-4 w-4" />
-                <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
-                {availableBunkAreas.map((area) => (
-                  <SwitchButton
-                    key={area}
-                    look="loose"
-                    on={effectiveBunkArea === area}
-                    onClick={() => setSelectedBunkArea(area)}
-                  >
-                    {area === 'all'
-                      ? 'All'
-                      : area === 'boys'
-                        ? 'Boys'
-                        : area === 'girls'
-                          ? 'Girls'
-                          : 'AG'}
-                  </SwitchButton>
-                ))}
-              </ToolbarRow>
-            )}
-
-            {/* Change Filter (for changes view) */}
-            {viewMode === 'changes' && (
-              <ToolbarRow variant="scenarioFilterWrap">
-                <Filter className="text-muted-foreground h-4 w-4" />
-                <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
-                {[
-                  { id: 'all' as ChangeFilter, label: 'All Changes' },
-                  {
-                    id: 'moved' as ChangeFilter,
-                    label: `Moved (${comparison.metrics.movedCount})`,
-                  },
-                  {
-                    id: 'newly-assigned' as ChangeFilter,
-                    label: `New (${comparison.metrics.newlyAssignedCount})`,
-                  },
-                  {
-                    id: 'newly-unassigned' as ChangeFilter,
-                    label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
-                  },
-                ].map((filter) => (
-                  <SwitchButton
-                    key={filter.id}
-                    look="loose"
-                    on={changeFilter === filter.id}
-                    onClick={() => setChangeFilter(filter.id)}
-                  >
-                    {filter.label}
-                  </SwitchButton>
-                ))}
-                {/* Export moved campers when on Moved filter */}
-                {(changeFilter === 'moved' || changeFilter === 'all') &&
-                  filteredChanges.moved.length > 0 && (
-                    <CsvButton
-                      className="ml-auto"
-                      label={getExportButtonLabel(changeFilter)}
-                      title={getExportButtonTitle(changeFilter)}
-                      onDownload={() => {
-                        const movedEntries = filteredChanges.moved.map((change) => ({
-                          personCmId: change.camper.personCmId,
-                          firstName: change.camper.firstName,
-                          lastName: change.camper.lastName,
-                          bunkName: change.toBunk.name,
-                          sessionName: session?.name ?? '',
-                          age: change.camper.age,
-                          grade: change.camper.grade,
-                          priorBunkName: change.fromBunk.name,
-                        }))
-                        const rows = buildMovedRows(movedEntries)
-                        const csv = buildCsvContent([...MOVED_CSV_HEADERS], rows)
-                        const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
-                        downloadCsv(
-                          csv,
-                          `scenario-moved-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
-                        )
-                      }}
+            <QueryGuard
+              isLoading={!failedRead && comparedReads.some(({ read }) => read.isPending)}
+              error={failedRead?.read.error ?? null}
+              data={comparison}
+              label={failedRead?.what ?? 'cabin'}
+              onRetry={retryFailedReads}
+            >
+              {() => (
+                <>
+                  {/* Metrics Summary */}
+                  <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+                    <StatTile
+                      variant="metric"
+                      label="Total Campers"
+                      value={comparison.metrics.totalCampers.right}
+                      subtitle={`${comparison.metrics.totalCampers.left} before`}
+                      icon={Users}
                     />
-                  )}
-              </ToolbarRow>
-            )}
+                    <StatTile
+                      variant="metric"
+                      label="Moved"
+                      value={comparison.metrics.movedCount}
+                      icon={ArrowLeftRight}
+                    />
+                    <StatTile
+                      variant="metric"
+                      label="Change Rate"
+                      value={`${comparison.metrics.changePercentage}%`}
+                      subtitle={`${comparison.metrics.unchangedCount} unchanged`}
+                      icon={UserCheck}
+                    />
+                    <StatTile
+                      variant="metric"
+                      label="New Assignments"
+                      value={comparison.metrics.newlyAssignedCount}
+                      subtitle={
+                        comparison.metrics.newlyUnassignedCount > 0
+                          ? `${comparison.metrics.newlyUnassignedCount} unassigned`
+                          : undefined
+                      }
+                      icon={Percent}
+                    />
+                  </div>
 
-            {/* Split View */}
-            {viewMode === 'split' && (
-              <div className="space-y-4">
-                {bunkComparisons.map((bunkComp) => (
-                  <BunkComparisonCard
-                    key={bunkComp.bunkId}
-                    comparison={bunkComp}
-                    leftLabel={leftScenarioName}
-                    rightLabel={rightScenarioName}
-                    leftGroupMap={leftGroupMap}
-                    rightGroupMap={rightGroupMap}
-                    leftCamperById={leftByPerson}
-                    rightCamperById={rightByPerson}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Changes Table View */}
-            {viewMode === 'changes' && (
-              <Card className="overflow-hidden">
-                <table className={LOOK.table}>
-                  <thead className={LOOK.thead}>
-                    <tr>
-                      <th className={LOOK.th}>Camper</th>
-                      <th className={LOOK.th}>Grade</th>
-                      <th className={LOOK.th}>Change</th>
-                      <th className={LOOK.th}>From</th>
-                      <th className={LOOK.th}>To</th>
-                    </tr>
-                  </thead>
-                  <tbody className={LOOK.tbody}>
-                    {filteredChanges.moved.map((change) => (
-                      <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
-                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
-                        <td className={LOOK.td}>
-                          <Chip
-                            shape="lg-2x1-xs-m+f+gap-1.5"
-                            tone="amber-100.amber-700.d-amber-900_30.amber-400"
-                          >
-                            <ArrowLeftRight className="h-3 w-3" />
-                            Moved
-                          </Chip>
-                        </td>
-                        <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                        <td className={LOOK.tdText}>{change.toBunk.name}</td>
-                      </tr>
-                    ))}
-                    {filteredChanges.newlyAssigned.map((change) => (
-                      <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
-                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
-                        <td className={LOOK.td}>
-                          <Chip
-                            shape="lg-2x1-xs-m+f+gap-1.5"
-                            tone="forest-100.forest-700.d-forest-900_30.forest-400"
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            Assigned
-                          </Chip>
-                        </td>
-                        <td className={LOOK.tdMuted}>—</td>
-                        <td className={LOOK.tdText}>{change.toBunk.name}</td>
-                      </tr>
-                    ))}
-                    {filteredChanges.newlyUnassigned.map((change) => (
-                      <tr key={`unassigned-${change.camper.personCmId}`} className={LOOK.row}>
-                        <td className={LOOK.tdLabel}>{change.camper.name}</td>
-                        <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
-                        <td className={LOOK.td}>
-                          <Chip
-                            shape="lg-2x1-xs-m+f+gap-1.5"
-                            tone="bark-100.bark-700.d-bark-800_30.bark-400"
-                          >
-                            <AlertTriangle className="h-3 w-3" />
-                            Unassigned
-                          </Chip>
-                        </td>
-                        <td className={LOOK.tdText}>{change.fromBunk.name}</td>
-                        <td className={LOOK.tdMuted}>—</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {filteredChanges.moved.length === 0 &&
-                  filteredChanges.newlyAssigned.length === 0 &&
-                  filteredChanges.newlyUnassigned.length === 0 && (
-                    <StateLine tone="muted" as="div" className="p-8 text-center">
-                      No changes to display
-                    </StateLine>
+                  {/* Area Filter (for split view) */}
+                  {viewMode === 'split' && (
+                    <ToolbarRow variant="scenarioFilter">
+                      <Filter className="text-muted-foreground h-4 w-4" />
+                      <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
+                      {availableBunkAreas.map((area) => (
+                        <SwitchButton
+                          key={area}
+                          look="loose"
+                          on={effectiveBunkArea === area}
+                          onClick={() => setSelectedBunkArea(area)}
+                        >
+                          {area === 'all'
+                            ? 'All'
+                            : area === 'boys'
+                              ? 'Boys'
+                              : area === 'girls'
+                                ? 'Girls'
+                                : 'AG'}
+                        </SwitchButton>
+                      ))}
+                    </ToolbarRow>
                   )}
-              </Card>
-            )}
+
+                  {/* Change Filter (for changes view) */}
+                  {viewMode === 'changes' && (
+                    <ToolbarRow variant="scenarioFilterWrap">
+                      <Filter className="text-muted-foreground h-4 w-4" />
+                      <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
+                      {[
+                        { id: 'all' as ChangeFilter, label: 'All Changes' },
+                        {
+                          id: 'moved' as ChangeFilter,
+                          label: `Moved (${comparison.metrics.movedCount})`,
+                        },
+                        {
+                          id: 'newly-assigned' as ChangeFilter,
+                          label: `New (${comparison.metrics.newlyAssignedCount})`,
+                        },
+                        {
+                          id: 'newly-unassigned' as ChangeFilter,
+                          label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
+                        },
+                      ].map((filter) => (
+                        <SwitchButton
+                          key={filter.id}
+                          look="loose"
+                          on={changeFilter === filter.id}
+                          onClick={() => setChangeFilter(filter.id)}
+                        >
+                          {filter.label}
+                        </SwitchButton>
+                      ))}
+                      {/* The file follows the filter: every kind of change on All Changes, the moved campers on Moved */}
+                      {(changeFilter === 'moved' || changeFilter === 'all') &&
+                        listedChanges.length > 0 && (
+                          <CsvButton
+                            className="ml-auto"
+                            label={getExportButtonLabel(changeFilter)}
+                            title={getExportButtonTitle(changeFilter)}
+                            onDownload={() => {
+                              const [kind, csv] =
+                                changeFilter === 'all'
+                                  ? ([
+                                      'changes',
+                                      buildCsvContent(
+                                        [...CHANGES_CSV_HEADERS],
+                                        buildChangeRows(listedChanges)
+                                      ),
+                                    ] as const)
+                                  : ([
+                                      'moved',
+                                      buildCsvContent(
+                                        [...MOVED_CSV_HEADERS],
+                                        buildMovedRows(listedChanges)
+                                      ),
+                                    ] as const)
+                              const sessionPart = session?.name ? `-${slugify(session.name)}` : ''
+                              downloadCsv(
+                                csv,
+                                `scenario-${kind}-${slugify(leftScenarioName)}-vs-${slugify(rightScenarioName)}${sessionPart}-${todayIso()}.csv`
+                              )
+                            }}
+                          />
+                        )}
+                    </ToolbarRow>
+                  )}
+
+                  {/* Split View */}
+                  {viewMode === 'split' && (
+                    <div className="space-y-4">
+                      {bunkComparisons.map((bunkComp) => (
+                        <BunkComparisonCard
+                          key={bunkComp.bunkId}
+                          comparison={bunkComp}
+                          leftLabel={leftScenarioName}
+                          rightLabel={rightScenarioName}
+                          leftGroupMap={leftGroupMap}
+                          rightGroupMap={rightGroupMap}
+                          leftCamperById={leftByPerson}
+                          rightCamperById={rightByPerson}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Changes Table View */}
+                  {viewMode === 'changes' && (
+                    <Card className="overflow-hidden">
+                      <table className={LOOK.table}>
+                        <thead className={LOOK.thead}>
+                          <tr>
+                            <th className={LOOK.th}>Camper</th>
+                            <th className={LOOK.th}>Grade</th>
+                            <th className={LOOK.th}>Change</th>
+                            <th className={LOOK.th}>From</th>
+                            <th className={LOOK.th}>To</th>
+                          </tr>
+                        </thead>
+                        <tbody className={LOOK.tbody}>
+                          {filteredChanges.moved.map((change) => (
+                            <tr key={`moved-${change.camper.personCmId}`} className={LOOK.row}>
+                              <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                              <td className={LOOK.tdMuted}>
+                                {formatGradeOrdinal(change.camper.grade)}
+                              </td>
+                              <td className={LOOK.td}>
+                                <Chip
+                                  shape="lg-2x1-xs-m+f+gap-1.5"
+                                  tone="amber-100.amber-700.d-amber-900_30.amber-400"
+                                >
+                                  <ArrowLeftRight className="h-3 w-3" />
+                                  Moved
+                                </Chip>
+                              </td>
+                              <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                              <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                            </tr>
+                          ))}
+                          {filteredChanges.newlyAssigned.map((change) => (
+                            <tr key={`assigned-${change.camper.personCmId}`} className={LOOK.row}>
+                              <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                              <td className={LOOK.tdMuted}>
+                                {formatGradeOrdinal(change.camper.grade)}
+                              </td>
+                              <td className={LOOK.td}>
+                                <Chip
+                                  shape="lg-2x1-xs-m+f+gap-1.5"
+                                  tone="forest-100.forest-700.d-forest-900_30.forest-400"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Assigned
+                                </Chip>
+                              </td>
+                              <td className={LOOK.tdMuted}>—</td>
+                              <td className={LOOK.tdText}>{change.toBunk.name}</td>
+                            </tr>
+                          ))}
+                          {filteredChanges.newlyUnassigned.map((change) => (
+                            <tr key={`unassigned-${change.camper.personCmId}`} className={LOOK.row}>
+                              <td className={LOOK.tdLabel}>{change.camper.name}</td>
+                              <td className={LOOK.tdMuted}>
+                                {formatGradeOrdinal(change.camper.grade)}
+                              </td>
+                              <td className={LOOK.td}>
+                                <Chip
+                                  shape="lg-2x1-xs-m+f+gap-1.5"
+                                  tone="bark-100.bark-700.d-bark-800_30.bark-400"
+                                >
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Unassigned
+                                </Chip>
+                              </td>
+                              <td className={LOOK.tdText}>{change.fromBunk.name}</td>
+                              <td className={LOOK.tdMuted}>—</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {filteredChanges.moved.length === 0 &&
+                        filteredChanges.newlyAssigned.length === 0 &&
+                        filteredChanges.newlyUnassigned.length === 0 && (
+                          <StateLine tone="muted" as="div" className="p-8 text-center">
+                            No changes to display
+                          </StateLine>
+                        )}
+                    </Card>
+                  )}
+                </>
+              )}
+            </QueryGuard>
           </>
         )}
       </main>

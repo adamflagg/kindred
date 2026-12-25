@@ -38,7 +38,23 @@ vi.mock('../../../hooks/useRegistrationDates', () => ({
   usePriorityRegDate: vi.fn(() => '2026-11-11'),
 }))
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter, DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter, drilldownModal: null })),
+}))
+vi.mock('../../../hooks/useDrilldownAttendees', () => ({
+  useDrilldownAttendees: () => ({
+    data: ['Pilar Birdsong', 'Tariq Castellanos'].map((name, i) => ({
+      person_id: 1000001 + i,
+      first_name: name.split(' ')[0],
+      last_name: name.split(' ')[1],
+      status: 'enrolled',
+      is_returning: true,
+      session_name: 'Session 2',
+      session_cm_id: 1000200,
+      enrollment_date: '2027-02-09 20:00:00.000Z',
+    })),
+    isLoading: false,
+    error: null,
+  }),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
 
@@ -1656,5 +1672,53 @@ describe('TodayPage draws this year only (PM-9 A)', () => {
       )
     expect(grow('status-Cancelled')).toBe(100)
     expect(grow('status-Waitlisted')).toBeCloseTo((64 / 131) * 100, 1)
+  })
+})
+
+describe('Today › an open camper list', () => {
+  it('keeps its search, sort and grouping when a late card brings its data', async () => {
+    const { useDrilldown: real } = await vi.importActual<
+      typeof import('../../../hooks/useDrilldown')
+    >('../../../hooks/useDrilldown')
+    const mocked = vi.mocked(useDrilldown).getMockImplementation()!
+    vi.mocked(useDrilldown).mockImplementation(real)
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        selectedSessionCmId: 1000301,
+        selectedSession: { cm_id: 1000301, name: 'Session 3 North' },
+      })
+    )
+    const answer = (data: ApiTodaySessions | undefined) =>
+      vi
+        .mocked(useTodaySessions)
+        .mockReturnValue(
+          q(data, { isLoading: !data }) as unknown as ReturnType<typeof useTodaySessions>
+        )
+    answer(undefined)
+    const page = () => (
+      <MemoryRouter>
+        <TodayPage />
+      </MemoryRouter>
+    )
+    const { rerender } = render(page())
+    fireEvent.click(within(recent()).getByText(/View all/))
+    const search = () => screen.getByPlaceholderText<HTMLInputElement>(/search/i)
+    const byName = () => screen.getByRole('columnheader', { name: /Name/ })
+    fireEvent.change(search(), { target: { value: 'pilar' } })
+    fireEvent.click(within(byName()).getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'Household' }))
+
+    // The sessions answer: the page now knows the parts the list names under its title
+    answer({ ...SESSIONS, picked_parts: ['Session 3 North', 'Session 3 South'] })
+    rerender(page())
+
+    expect(screen.getByText(/· Session 3 North and Session 3 South/)).toBeInTheDocument()
+    expect(search().value).toBe('pilar')
+    expect(byName()).toHaveAttribute('aria-sort', 'ascending')
+    expect(screen.getByRole('button', { name: 'Household' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    vi.mocked(useDrilldown).mockImplementation(mocked)
   })
 })

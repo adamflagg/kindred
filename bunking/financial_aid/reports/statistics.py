@@ -97,18 +97,20 @@ def counts_in(request: ReportRequest, rounds: tuple[int, ...], *, with_decided: 
 def outcome_kinds(request: ReportRequest) -> frozenset[OutcomeKind]:
     """RPT-23's outcomes a request is in, none when it isn't live (a cancelled family is no longer waiting): accepted
     (Round 1 posted and accepted), appealed (a Round 2 ask), waiting (Round 1 posted, not accepted, no Round 2 ask).
-    One definition for the counts and the requests behind them (slice 4 asks 1 and 8)."""
+    A Round 1 holding only the camp's match CampMinder posted (a match-only request's, or one a form took over) is not
+    waiting: the family has had no offer to answer. One definition for the counts and the requests behind them (slice 4
+    asks 1 and 8)."""
     if not request.live:
         return frozenset()
     first, second = request.round(1), request.round(2)
-    posted_round1 = first is not None and first.posted is not None
+    offered = first is not None and first.posted is not None and not (first.match_lock_only or request.match_only)
     accepted = first is not None and first.posted is not None and first.accepted
     found: set[OutcomeKind] = set()
     if accepted:
         found.add("accepted")
     if second is not None and second.ask is not None:
         found.add("appealed")
-    elif posted_round1 and not accepted:
+    elif offered and not accepted:
         found.add("waiting")
     return frozenset(found)
 

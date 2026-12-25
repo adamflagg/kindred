@@ -37,6 +37,7 @@ import { KIT_BTN2 } from '../../kit/tokens'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
+import { matchesSearch } from '../../kit/table'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { groupByHousehold, householdCountWords } from './householdGroups'
 import { GenderFallbackLine } from './genderIdentityNotes'
@@ -325,29 +326,27 @@ export function DrillDownModal({
     return all.filter((a) => enrolledDays(a).some((day) => day !== '' && day >= since))
   }, [attendees, mode, since])
 
-  // Filter rows by search term
-  const filteredAttendees = useMemo(() => {
-    if (!searchTerm.trim()) {
-      return rows
-    }
-    const term = searchTerm.toLowerCase()
-    return rows.filter(
-      (a) =>
-        a.first_name.toLowerCase().includes(term) ||
-        a.last_name.toLowerCase().includes(term) ||
-        (a.preferred_name?.toLowerCase().includes(term) ?? false) ||
-        (!isWaitlistDrilldown &&
-          !isRetentionDrilldown &&
-          !isCancellationSpecial &&
-          (a.school?.toLowerCase().includes(term) ?? false)) ||
-        (a.city?.toLowerCase().includes(term) ?? false) ||
-        (a.state?.toLowerCase().includes(term) ?? false) ||
-        getSessionDisplay(a).toLowerCase().includes(term) ||
-        (isWaitlistDrilldown && getEnrolledDisplay(a).toLowerCase().includes(term)) ||
-        (isRetentionDrilldown && getEnrolledDisplay(a).toLowerCase().includes(term)) ||
-        (isCancellationSpecial && getEnrolledDisplay(a).toLowerCase().includes(term))
-    )
-  }, [rows, searchTerm, isWaitlistDrilldown, isRetentionDrilldown, isCancellationSpecial])
+  // Filter rows by search term: every word in some field, so a full name finds its camper. School and the other sessions
+  // are searched only on the lists that show them
+  const filteredAttendees = useMemo(
+    () =>
+      rows.filter((a) =>
+        matchesSearch(
+          [
+            a.first_name,
+            a.last_name,
+            a.preferred_name ?? null,
+            isDefaultLayout ? (a.school ?? null) : null,
+            a.city ?? null,
+            a.state ?? null,
+            getSessionDisplay(a),
+            isDefaultLayout ? null : getEnrolledDisplay(a),
+          ],
+          searchTerm
+        )
+      ),
+    [rows, searchTerm, isDefaultLayout]
+  )
 
   // Sort attendees
   const sortedAttendees = useMemo(() => {

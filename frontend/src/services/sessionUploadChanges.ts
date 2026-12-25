@@ -9,6 +9,7 @@
  */
 import { pb } from '../lib/pocketbase'
 import { safeSourceFromField } from '../utils/sourceFromField'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 /** One form answer the upload read. */
 export interface UploadAnswer {
@@ -104,7 +105,7 @@ export async function fetchUploadedRequests(
   const campers = [...new Set(answers.map((a) => a.requester_cm_id))]
   const named = campers.length <= MAX_NAMED_CAMPERS ? ` && ${anyOf('requester_id', campers)}` : ''
   return pb.collection('bunk_requests').getFullList<UploadedRequest>({
-    filter: `year = ${year} && ${anyOf('session_id', sessionCmIds)} && (merged_into = "" || merged_into = null)${named}`,
+    filter: `year = ${year} && ${anyOf('session_id', sessionCmIds)} && ${NOT_MERGED_AWAY}${named}`,
     fields: REQUEST_FIELDS.join(','),
     sort: '-is_first_requested,csv_position,id',
   })
@@ -147,8 +148,8 @@ export function buildUploadChanges(
 
 /**
  * When the CSV behind a run was uploaded, or null when that is not on file. The app keeps the time
- * of the newest upload only, whatever its season, so one later than the run belongs to another
- * season's upload, one that changed nothing, or one still being read.
+ * of a season's newest upload only, so one later than the run belongs to an upload that changed
+ * nothing, or one still being read.
  */
 export function uploadTime(
   runFinishedAt: string,

@@ -457,6 +457,210 @@ class TestComputeTargetReconcileActionsBidirectionalMix:
 
 
 # ---------------------------------------------------------------------------
+# The same verdicts as disposition_rules: waitlisted campers and keep-aparts
+# ---------------------------------------------------------------------------
+
+PILAR, TARIQ = 1001, 1002  # Pilar Birdsong asks; Tariq Castellanos is the camper she names
+SESSION, OTHER_SESSION, FAMILY_WEEKEND = 100, 200, 900
+
+
+def _verdict(
+    request_type: str,
+    status: str,
+    reason: str,
+    *,
+    enrolled: set[int] | None = None,
+    waitlisted: set[int] | None = None,
+    pending_status: int = 8,
+    requester_in: set[int] | None = None,
+    confidence: float = 0.9,
+    **row: Any,
+) -> tuple[str, str] | None:
+    """The (status, reason) the sweep leaves Pilar's request for Tariq in, or None when it writes nothing."""
+    places = [
+        *((PILAR, 2, session) for session in ({SESSION} if requester_in is None else requester_in)),
+        *((TARIQ, 2, session) for session in enrolled or ()),
+        *((TARIQ, pending_status, session) for session in waitlisted or ()),
+    ]
+    attendees = [
+        _make_attendee(cm_id, status_id, session, "family" if session == FAMILY_WEEKEND else "main")
+        for cm_id, status_id, session in places
+    ]
+    fields: dict[str, Any] = {
+        "request_type": request_type,
+        "confidence_score": confidence,
+        "staff_touched": False,
+        **row,
+    }
+    br = _make_br("br1", TARIQ, SESSION, status, reason, requester_id=PILAR, **fields)
+    pb_client = MagicMock()
+    pb_client.collection.return_value.get_full_list.side_effect = [attendees, [br]]
+    run_target_reconcile_phase(pb_client, year=2026)
+    updates = pb_client.collection.return_value.update.call_args_list
+    if not updates:
+        return None
+    ((_, payload),) = [c.args for c in updates]
+    return payload["status"], payload["disposition_reason"]
+
+
+class TestWaitlistedTarget:
+    """Waitlisted is not enrolled (owner ruling, 2026-12-23): the request stays declined until the camper gets in."""
+
+    @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+    @pytest.mark.parametrize("session", [SESSION, OTHER_SESSION], ids=["this session", "another session"])
+    @pytest.mark.parametrize(
+        ("status", "reason"),
+        [("resolved", "auto_resolved"), ("resolved", "cross_session_satisfied"), ("pending", "needs_review")],
+    )
+    def test_a_live_request_is_declined(self, request_type: str, session: int, status: str, reason: str) -> None:
+        verdict = _verdict(request_type, status, reason, waitlisted={session})
+        assert verdict == ("declined", "target_not_attending")
+
+    @pytest.mark.parametrize("pending_status", [4, 8, 128], ids=["applied", "waitlisted", "inquiry"])
+    def test_staffs_approval_does_not_stand(self, pending_status: int) -> None:
+        """Approving a declined request keeps the reason it was declined for."""
+        verdict = _verdict(
+            "bunk_with",
+            "resolved",
+            "target_not_attending",
+            waitlisted={SESSION},
+            pending_status=pending_status,
+            staff_touched=True,
+        )
+        assert verdict == ("declined", "target_not_attending")
+
+    @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+    @pytest.mark.parametrize("session", [SESSION, OTHER_SESSION], ids=["this session", "another session"])
+    @pytest.mark.parametrize("reason", ["target_not_attending", "session_mismatch", "target_not_enrolled"])
+    def test_a_declined_request_stays_declined(self, request_type: str, session: int, reason: str) -> None:
+        assert _verdict(request_type, "declined", reason, waitlisted={session}) is None
+
+    @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+    @pytest.mark.parametrize("staff_touched", [False, True])
+    def test_it_comes_back_for_staff_when_the_camper_gets_in(self, request_type: str, staff_touched: bool) -> None:
+        verdict = _verdict(
+            request_type, "declined", "target_not_attending", enrolled={SESSION}, staff_touched=staff_touched
+        )
+        assert verdict == ("pending", "enrollment_change")
+
+    @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+    def test_a_family_weekend_beside_the_waitlist_changes_nothing(self, request_type: str) -> None:
+        verdict = _verdict(request_type, "resolved", "auto_resolved", enrolled={FAMILY_WEEKEND}, waitlisted={SESSION})
+        assert verdict == ("declined", "session_mismatch")
+
+    def test_a_friend_enrolled_in_another_summer_session_is_a_mismatch_even_if_waitlisted_here(self) -> None:
+        verdict = _verdict("bunk_with", "resolved", "exact_match", enrolled={OTHER_SESSION}, waitlisted={SESSION})
+        assert verdict == ("declined", "session_mismatch")
+
+    def test_a_keep_apart_still_counts_the_session_the_camper_is_enrolled_in(self) -> None:
+        verdict = _verdict(
+            "not_bunk_with", "resolved", "cross_session_satisfied", enrolled={OTHER_SESSION}, waitlisted={SESSION}
+        )
+        assert verdict is None
+
+    def test_a_friend_who_did_get_in_is_kept_beside_one_who_did_not(self) -> None:
+        """The camper must still get one friend: declining the waitlisted one leaves the other approved."""
+        jasper = 1004
+        attendees = [_make_attendee(PILAR, 2, SESSION), _make_attendee(TARIQ, 2, SESSION)]
+        attendees.append(_make_attendee(jasper, 8, SESSION))
+        ask: dict[str, Any] = {"requester_id": PILAR, "request_type": "bunk_with", "staff_touched": True}
+        brs = [
+            _make_br("in", TARIQ, SESSION, "resolved", "exact_match", **ask),
+            _make_br("waitlisted", jasper, SESSION, "resolved", "exact_match", **ask),
+        ]
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
+
+        run_target_reconcile_phase(pb_client, year=2026)
+
+        pb_client.collection.return_value.update.assert_called_once_with(
+            "waitlisted", {"status": "declined", "disposition_reason": "target_not_attending"}
+        )
+
+
+class TestKeepApartAcrossSessions:
+    """Two campers in different summer sessions are apart already, so the request is met, not declined."""
+
+    def test_a_met_keep_apart_is_left_alone(self) -> None:
+        assert _verdict("not_bunk_with", "resolved", "cross_session_satisfied", enrolled={OTHER_SESSION}) is None
+
+    def test_the_reason_follows_the_camper(self) -> None:
+        assert _verdict("not_bunk_with", "resolved", "auto_resolved", enrolled={OTHER_SESSION}) == (
+            "resolved",
+            "cross_session_satisfied",
+        )
+        assert _verdict("not_bunk_with", "resolved", "cross_session_satisfied", enrolled={SESSION}) == (
+            "resolved",
+            "auto_resolved",
+        )
+
+    def test_a_keep_apart_staff_approved_keeps_its_own_reason(self) -> None:
+        assert _verdict("not_bunk_with", "resolved", "needs_review", enrolled={OTHER_SESSION}) is None
+
+    @pytest.mark.parametrize("confidence", [0.6, 0.95])
+    def test_a_keep_apart_waiting_for_staff_still_waits(self, confidence: float) -> None:
+        verdict = _verdict("not_bunk_with", "pending", "needs_review", enrolled={OTHER_SESSION}, confidence=confidence)
+        assert verdict is None
+
+    @pytest.mark.parametrize("reason", ["session_mismatch", "target_not_attending"])
+    @pytest.mark.parametrize(
+        ("confidence", "expected"),
+        [(0.80, ("resolved", "cross_session_satisfied")), (0.79, ("pending", "needs_review"))],
+    )
+    def test_one_the_old_sweep_declined_comes_back(
+        self, reason: str, confidence: float, expected: tuple[str, str]
+    ) -> None:
+        """Below the threshold the AI may have the wrong camper, so staff see it first."""
+        verdict = _verdict("not_bunk_with", "declined", reason, enrolled={OTHER_SESSION}, confidence=confidence)
+        assert verdict == expected
+
+    def test_it_does_not_come_back_once_its_camper_has_left(self) -> None:
+        """A camper's own requests are declined as session_mismatch too, when the camper changes session."""
+        verdict = _verdict(
+            "not_bunk_with", "declined", "session_mismatch", enrolled={OTHER_SESSION}, requester_in={OTHER_SESSION}
+        )
+        assert verdict is None
+
+    def test_one_the_session_move_job_will_put_back_is_left_to_it(self) -> None:
+        verdict = _verdict(
+            "not_bunk_with",
+            "declined",
+            "session_mismatch",
+            enrolled={OTHER_SESSION},
+            metadata={"before_session_move": {"status": "pending", "disposition_reason": "needs_review"}},
+        )
+        assert verdict is None
+
+    def test_one_staff_merged_while_it_was_set_aside_comes_back_for_review(self) -> None:
+        """The note it carries may be the other request's, so nothing says it was approved."""
+        verdict = _verdict(
+            "not_bunk_with",
+            "declined",
+            "session_mismatch",
+            enrolled={OTHER_SESSION},
+            metadata={"merged_from": ["br9"], "before_session_move": {"status": "resolved", "staff_request": "br9"}},
+        )
+        assert verdict == ("pending", "needs_review")
+
+    def test_a_decline_staff_may_have_made_stays(self) -> None:
+        """Reject keeps the reason that was there, so on a request the sweep had declined it leaves no trace but
+        staff_touched."""
+        verdict = _verdict(
+            "not_bunk_with", "declined", "session_mismatch", enrolled={OTHER_SESSION}, staff_touched=True
+        )
+        assert verdict is None
+
+    @pytest.mark.parametrize("request_type", ["bunk_with", "not_bunk_with"])
+    def test_a_camper_only_at_a_family_weekend_still_declines(self, request_type: str) -> None:
+        verdict = _verdict(request_type, "resolved", "auto_resolved", enrolled={FAMILY_WEEKEND})
+        assert verdict == ("declined", "session_mismatch")
+
+    def test_a_friend_enrolled_elsewhere_still_declines(self) -> None:
+        verdict = _verdict("bunk_with", "resolved", "exact_match", enrolled={OTHER_SESSION})
+        assert verdict == ("declined", "session_mismatch")
+
+
+# ---------------------------------------------------------------------------
 # apply_target_reconcile tests
 # ---------------------------------------------------------------------------
 
@@ -559,13 +763,14 @@ class TestApplyTargetReconcile:
 # ---------------------------------------------------------------------------
 
 
-def _make_attendee(person_id: int, status_id: int, session_cm_id: int) -> MagicMock:
+def _make_attendee(person_id: int, status_id: int, session_cm_id: int, session_type: str = "main") -> MagicMock:
     """Build a MagicMock attendee record whose .expand.session.cm_id resolves."""
     a = MagicMock()
     a.person_id = person_id
     a.status_id = status_id
     session = MagicMock()
     session.cm_id = session_cm_id
+    session.session_type = session_type
     a.expand = {"session": session}
     return a
 
@@ -578,6 +783,7 @@ def _make_br(
     disposition_reason: str = "",
     requester_id: int | None = None,
     metadata: dict[str, Any] | None = None,
+    **fields: Any,
 ) -> MagicMock:
     """Build a MagicMock bunk_requests record."""
     br = MagicMock()
@@ -588,6 +794,8 @@ def _make_br(
     br.status = status
     br.disposition_reason = disposition_reason
     br.metadata = metadata
+    for name, value in fields.items():
+        setattr(br, name, value)
     return br
 
 
@@ -729,6 +937,35 @@ class TestRunTargetReconcilePhase:
 
         assert stats["reopened_count"] == int(reopened)
 
+    def test_the_runner_reads_what_the_verdicts_need(self) -> None:
+        """Request type, confidence and session type all come off the records: a met keep-apart is left where the
+        pipeline put it minutes earlier, the one the old sweep declined comes back, and a waitlisted friend's request
+        stays declined."""
+        quiana, jasper = 1003, 1004  # Quiana Voss is in the other summer session; Jasper Delacroix is waitlisted here
+        attendees = [
+            _make_attendee(PILAR, 2, SESSION, "main"),
+            _make_attendee(quiana, 2, OTHER_SESSION, "ag"),
+            _make_attendee(quiana, 32, SESSION, "main"),
+            _make_attendee(jasper, 8, SESSION, "main"),
+        ]
+        met: dict[str, Any] = {"request_type": "not_bunk_with", "confidence_score": 0.9, "staff_touched": False}
+        ask: dict[str, Any] = {"request_type": "bunk_with", "confidence_score": 0.9, "staff_touched": False}
+        brs = [
+            _make_br("met", quiana, SESSION, "resolved", "cross_session_satisfied", requester_id=PILAR, **met),
+            _make_br("met-declined", quiana, SESSION, "declined", "session_mismatch", requester_id=PILAR, **met),
+            _make_br("waits", jasper, SESSION, "declined", "target_not_attending", requester_id=PILAR, **ask),
+        ]
+        pb_client = MagicMock()
+        pb_client.collection.return_value.get_full_list.side_effect = [attendees, brs]
+
+        stats = run_target_reconcile_phase(pb_client, year=2025)
+
+        written = {c.args[0]: c.args[1] for c in pb_client.collection.return_value.update.call_args_list}
+        assert written == {
+            "met-declined": {"status": "resolved", "disposition_reason": "cross_session_satisfied"},
+        }
+        assert (stats["declined_count"], stats["reopened_count"]) == (0, 1)
+
     def test_fully_cancelled_person_gets_target_not_attending(self) -> None:
         """All status_id != 2 rows → person never enters active_sessions_by_cm_id."""
         attendees = [
@@ -832,6 +1069,78 @@ class TestRunTargetReconcilePhase:
         assert result["declined_count"] == 0
         assert result["reopened_count"] == 0
         pb_client.collection.return_value.update.assert_not_called()
+
+
+CLEAN_RUN: dict[str, Any] = {
+    "status": "success",
+    "errors_count": 0,
+    "rejected_count": 0,
+    "deleted_count": 0,
+    "started": "2026-12-23 07:00:18.517Z",
+}
+
+
+class TestDeclinesWaitForACompleteAttendeeSync:
+    """The sweep reads "no longer enrolled" off the attendees table, which a short CampMinder feed can thin out for a
+    night. Declining on that would turn an approved request into one staff approve again the next day."""
+
+    @staticmethod
+    def _sweep(newest_run: dict[str, Any] | Exception | None, retired: int = 0) -> tuple[dict[str, str], MagicMock]:
+        """Run the sweep over one request whose friend is gone and one whose friend is back. Returns what each became,
+        and the sync_runs double."""
+        attendees, requests, sync_runs = MagicMock(), MagicMock(), MagicMock()
+        attendees.get_full_list.return_value = [_make_attendee(cm_id, 2, SESSION) for cm_id in (PILAR, TARIQ)]
+        attendees.get_list.return_value.total_items = retired
+        requests.get_full_list.return_value = [
+            _make_br("gone", 1003, SESSION, "resolved", "exact_match", requester_id=PILAR),
+            _make_br("back", TARIQ, SESSION, "declined", "target_not_attending", requester_id=PILAR),
+        ]
+        if isinstance(newest_run, Exception):
+            sync_runs.get_list.side_effect = newest_run
+        else:
+            sync_runs.get_list.return_value.items = [MagicMock(**newest_run)] if newest_run else []
+        pb_client = MagicMock()
+        pb_client.collection.side_effect = {
+            "attendees": attendees,
+            "bunk_requests": requests,
+            "sync_runs": sync_runs,
+        }.__getitem__
+
+        stats = run_target_reconcile_phase(pb_client, year=2026)
+
+        written = {c.args[0]: c.args[1]["status"] for c in requests.update.call_args_list}
+        assert stats["declined_count"] == list(written.values()).count("declined")
+        return written, sync_runs
+
+    @pytest.mark.parametrize(
+        "newest_run",
+        [
+            pytest.param(CLEAN_RUN | {"status": "failed"}, id="failed"),
+            pytest.param(CLEAN_RUN | {"errors_count": 1}, id="counted errors"),
+            pytest.param(CLEAN_RUN | {"rejected_count": 1}, id="rejected records"),
+            pytest.param(CLEAN_RUN | {"deleted_count": 1}, id="removed rows"),
+            pytest.param(RuntimeError("PB down"), id="could not be read"),
+        ],
+    )
+    def test_an_incomplete_sync_holds_the_declines_only(self, newest_run: dict[str, Any] | Exception) -> None:
+        written, _ = self._sweep(newest_run)
+        assert written == {"back": "pending"}
+
+    def test_a_sync_that_retired_rows_holds_too(self) -> None:
+        """A closed season keeps the row CampMinder stopped returning and stamps it instead of deleting it."""
+        written, _ = self._sweep(CLEAN_RUN, retired=1)
+        assert written == {"back": "pending"}
+
+    @pytest.mark.parametrize("newest_run", [CLEAN_RUN, None], ids=["complete", "none on record"])
+    def test_a_complete_sync_declines(self, newest_run: dict[str, Any] | None) -> None:
+        written, _ = self._sweep(newest_run)
+        assert written == {"gone": "declined", "back": "pending"}
+
+    def test_it_judges_the_seasons_newest_real_run(self) -> None:
+        _, sync_runs = self._sweep(CLEAN_RUN)
+        query = sync_runs.get_list.call_args.kwargs["query_params"]
+        assert query["filter"] == 'service = "attendees" && year = 2026 && dry_run = false'
+        assert query["sort"] == "-started,-id"
 
 
 if __name__ == "__main__":
