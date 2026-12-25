@@ -458,12 +458,17 @@ func (m *MultiWorkbookExport) storeExportResult(
 // SyncForYears exports year-specific tables for the specified years.
 // Each year goes to its own workbook.
 // If changedCollections is non-nil, only exports collections that had changes.
+// A failure is counted in Stats.Errors, which is what marks the run failed; it returns nil.
 func (m *MultiWorkbookExport) SyncForYears(
 	ctx context.Context,
 	years []int,
 	includeGlobals bool,
 	changedCollections ...map[string]bool,
 ) error {
+	// The run's own counts: this instance is long-lived, and the caller files them on its row.
+	m.Stats = Stats{}
+	m.SyncSuccessful = false
+
 	slog.Info("Starting historical export",
 		"years", years,
 		"includeGlobals", includeGlobals,

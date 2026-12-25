@@ -229,6 +229,40 @@ describe('buildMapModel', () => {
     expect(model.offMap).toEqual([{ party: stranded, reason: 'not-on-board' }])
   })
 
+  describe('a family in a merged space', () => {
+    const merged = party({
+      display_name: 'Nguyen',
+      unit_name: 'Cedar 1 + Cedar 2',
+      unit_codes: ['cedar-1', 'cedar-2'],
+      is_merged_slot: true,
+    })
+
+    it('is listed off the map once when none of its rooms has a position', () => {
+      const model = buildMapModel(
+        [merged],
+        [
+          unit({ map_x: 0, map_y: 0 }),
+          unit({ unit_id: 'u2', code: 'cedar-2', name: 'Cedar 2', map_x: 0, map_y: 0 }),
+        ]
+      )
+      expect(model.units).toEqual([])
+      expect(model.offMap).toEqual([{ party: merged, reason: 'no-coordinates' }])
+    })
+
+    it.each([
+      ['first', { map_x: 0, map_y: 0 }, {}],
+      ['last', {}, { map_x: 0, map_y: 0 }],
+    ])('is pinned and not listed when only its %s room has no position', (_, one, two) => {
+      const model = buildMapModel(
+        [merged],
+        [unit(one), unit({ unit_id: 'u2', code: 'cedar-2', name: 'Cedar 2', ...two })]
+      )
+      expect(model.units.flatMap((entry) => entry.parties)).toEqual([merged])
+      expect(model.offMap).toEqual([])
+      expect(model.unpositionedUnits).toHaveLength(1)
+    })
+  })
+
   it('keeps a genuinely unplaced party in the unplaced queue', () => {
     const model = buildMapModel([party({ display_name: 'Silva' })], [unit()])
     expect(model.unplaced.map((p) => p.display_name)).toEqual(['Silva'])

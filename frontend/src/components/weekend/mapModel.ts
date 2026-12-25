@@ -14,6 +14,7 @@
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { buildBoard, slotOccupancy, type ConsentFlag } from './boardLayout'
 import { effectiveSleeps } from './rosterAttention'
+import { partyKey } from './partyKey'
 import { coveredCodes, indexUnitsByCode, mapBuildingChain } from './unitLevel'
 import { hasWriteIn } from './writeIn'
 
@@ -31,7 +32,7 @@ export type OffMapReason =
   | 'merged-slot'
   /** The board could not draw it either — a container, or a unit not in the payload. */
   | 'not-on-board'
-  /** The unit exists and is bookable, but nobody has positioned it. */
+  /** Every room the party is drawn in exists and is bookable, but nobody has positioned any. */
   | 'no-coordinates'
 
 export interface MapUnit {
@@ -299,17 +300,20 @@ export function buildMapModel(parties: RosterPartyRow[], units: LodgingUnitRow[]
     reason: offMapReason(party),
   }))
   const unpositionedUnits: LodgingUnitRow[] = []
+  // A merged family sits on every room it holds, so it can be met on several unpositioned rooms,
+  // and on a pinned one too. It is off the map only if no pin has it, and then once.
+  const pinned = new Set<string>()
+  const unpinned = new Map<string, RosterPartyRow>()
 
   for (const area of board.areas) {
     for (const slot of area.slots) {
       const pin = pinFor(slot.unit, units)
       if (pin === null) {
         unpositionedUnits.push(slot.unit)
-        for (const party of slot.parties) {
-          offMap.push({ party, reason: 'no-coordinates' })
-        }
+        for (const party of slot.parties) unpinned.set(partyKey(party), party)
         continue
       }
+      for (const party of slot.parties) pinned.add(partyKey(party))
       mapUnits.push({
         unit: slot.unit,
         parties: slot.parties,
@@ -337,6 +341,10 @@ export function buildMapModel(parties: RosterPartyRow[], units: LodgingUnitRow[]
         y: pin.y,
       })
     }
+  }
+
+  for (const [key, party] of unpinned) {
+    if (!pinned.has(key)) offMap.push({ party, reason: 'no-coordinates' })
   }
 
   return { units: mapUnits, unplaced: board.unplaced, offMap, unpositionedUnits }

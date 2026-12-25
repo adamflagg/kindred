@@ -2317,6 +2317,60 @@ func answerGoogleWritesRefused(e *core.RequestEvent) error {
 	return e.JSON(http.StatusBadRequest, map[string]any{"error": google.ErrWritesRefused.Error()})
 }
 
+// exportButtonTimeout bounds one press of the export button.
+const exportButtonTimeout = 10 * time.Minute
+
+// exportButtonRun is one press of the export button, as the run the orchestrator registers. It
+// sets the shared export's fields inside Sync, once the run holds the job's slot, so a refused
+// press never touches an export that is running.
+type exportButtonRun struct {
+	export         *MultiWorkbookExport
+	years          []int // empty = a full export of season
+	includeGlobals bool  // with years only
+	season         int   // the current season
+}
+
+// GetStats implements Service.
+func (r *exportButtonRun) GetStats() Stats { return r.export.GetStats() }
+
+// Sync implements Service.
+func (r *exportButtonRun) Sync(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, exportButtonTimeout)
+	defer cancel()
+
+	if len(r.years) > 0 {
+		slog.Info("Starting multi-workbook export for specific years",
+			"years", r.years,
+			"includeGlobals", r.includeGlobals,
+		)
+		return r.export.SyncForYears(ctx, r.years, r.includeGlobals)
+	}
+
+	// Default: full export (globals + current year). r.export is the orchestrator's
+	// long-lived singleton, also reachable from other call sites that mutate one of
+	// its fields and never reset it -- three generic YearSetter sites (a queued
+	// "Run Phase -> Export", a queued individual run, the synchronous phase-run
+	// handler) for year and the changed-collections filter, and RunSyncWithOptions'
+	// dry-run loop for dryRun. This standalone button is none of those runs, so it
+	// cannot assume the instance still holds what a plain click means.
+	//
+	// THE RULE, stated once so it does not have to be rediscovered a fourth time:
+	// every field Sync() reads gets set explicitly, right here, in this one block.
+	// This has been found the hard way three separate times -- year (fix round 2
+	// Critical #3, TestHandleMultiWorkbookExportDefaultBranchResetsYear), the
+	// changed-collections filter (fix round 2 Critical #3, ...ClearsFilter), and
+	// dryRun (final-review Important I2, ...ResetsDryRun) -- and each was found in a
+	// separate round because the first two fixes did not say this out loud.
+	r.export.SetYear(r.season)
+	// nil means "export everything" (ChangedCollectionsAware's doc comment) -- spec
+	// §5's one entry point that must mean it.
+	r.export.SetChangedCollections(nil)
+	// A dry-run full sync's SetDryRun(true) must not silently skip this button's write.
+	r.export.SetDryRun(false)
+	slog.Info("Starting multi-workbook export for current year", "year", r.season)
+	return r.export.Sync(ctx)
+}
+
 // handleMultiWorkbookExport handles the multi-workbook export
 // Exports globals to a dedicated workbook and year data to per-year workbooks.
 // Query parameters:
@@ -2390,15 +2444,6 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 
 	orchestrator := scheduler.GetOrchestrator()
 
-	// Check if already running
-	if orchestrator.IsRunning("multi_workbook_export") {
-		return e.JSON(http.StatusConflict, map[string]any{
-			"error":    "Multi-workbook export already in progress",
-			"status":   "running",
-			"syncType": "multi_workbook_export",
-		})
-	}
-
 	// Get the service
 	service := orchestrator.GetService("multi_workbook_export")
 	multiExport, ok := service.(*MultiWorkbookExport)
@@ -2409,48 +2454,28 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 		})
 	}
 
-	// Run in background
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
-		defer cancel()
-
-		if len(years) > 0 {
-			// Export specific years
-			slog.Info("Starting multi-workbook export for specific years",
-				"years", years,
-				"includeGlobals", includeGlobals,
-			)
-			if err := multiExport.SyncForYears(ctx, years, includeGlobals); err != nil {
-				slog.Error("Multi-workbook export failed", "error", err, "years", years)
-			}
-		} else {
-			// Default: full export (globals + current year). multiExport is the orchestrator's
-			// long-lived singleton, also reachable from other call sites that mutate one of
-			// its fields and never reset it -- three generic YearSetter sites (a queued
-			// "Run Phase -> Export", a queued individual run, the synchronous phase-run
-			// handler) for year and the changed-collections filter, and RunSyncWithOptions'
-			// dry-run loop for dryRun. This standalone button is none of those runs, so it
-			// cannot assume the instance still holds what a plain click means.
-			//
-			// THE RULE, stated once so it does not have to be rediscovered a fourth time:
-			// every field Sync() reads gets set explicitly, right here, in this one block.
-			// This has been found the hard way three separate times -- year (fix round 2
-			// Critical #3, TestHandleMultiWorkbookExportDefaultBranchResetsYear), the
-			// changed-collections filter (fix round 2 Critical #3, ...ClearsFilter), and
-			// dryRun (final-review Important I2, ...ResetsDryRun) -- and each was found in a
-			// separate round because the first two fixes did not say this out loud.
-			multiExport.SetYear(currentSeason)
-			// nil means "export everything" (ChangedCollectionsAware's doc comment) -- spec
-			// §5's one entry point that must mean it.
-			multiExport.SetChangedCollections(nil)
-			// A dry-run full sync's SetDryRun(true) must not silently skip this button's write.
-			multiExport.SetDryRun(false)
-			slog.Info("Starting multi-workbook export for current year", "year", currentSeason)
-			if err := multiExport.Sync(ctx); err != nil {
-				slog.Error("Multi-workbook export failed", "error", err)
-			}
-		}
-	}()
+	// The run is filed under the season it writes. No screen asks for several at once; such a
+	// run is filed under the primary.
+	origin := newBatch(triggerManual)
+	if len(years) == 1 {
+		origin = origin.forYear(seasonYear(years[0], currentSeason))
+	}
+	run := &exportButtonRun{
+		export: multiExport, years: years, includeGlobals: includeGlobals, season: currentSeason,
+	}
+	// The check for a running export and the start are one step in the orchestrator, so of two
+	// presses only one starts.
+	err = orchestrator.RunSingleSyncWithService(context.Background(), "multi_workbook_export", run, origin)
+	if err != nil {
+		const running = "Multi-workbook export already in progress"
+		return e.JSON(http.StatusConflict, map[string]any{
+			"error": running,
+			// What the PocketBase client shows; from `error` alone staff read "Something went wrong."
+			"message":  running,
+			"status":   "running",
+			"syncType": "multi_workbook_export",
+		})
+	}
 
 	// Build response
 	response := map[string]any{
