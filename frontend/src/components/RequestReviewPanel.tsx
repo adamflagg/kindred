@@ -504,11 +504,8 @@ export default function RequestReviewPanel({
       links.push({
         original_request_id: requestToSplit.id,
         source_field:
-          ownSourceField(
-            requestToSplit,
-            absorbedRequestsData as BunkRequestsResponse[],
-            ownSourceLinks?.[0]?.source_field
-          ) || 'Unknown',
+          ownSourceField(requestToSplit, absorbedRequestsData, ownSourceLinks?.[0]?.source_field) ||
+          'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
