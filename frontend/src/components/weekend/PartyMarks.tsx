@@ -138,9 +138,8 @@ export function NeedMarks({
  * slot flag was moved off the gate to avoid. Wording matches the slot: the
  * form has no refusal option.
  *
- * The tone spells `NeedGlyph`'s `WARN_TONE` tokens (pinned by
- * `NeedGlyph.warnTone.test.ts`): two reds for one meaning is how a palette
- * stops meaning anything.
+ * The red is `NeedGlyph`'s `WARN_TONE` (pinned by `NeedGlyph.test.tsx`):
+ * two reds for one meaning is how a palette stops meaning anything.
  *
  * ⚠️ THE ONLY WORD CHIP LEFT ON THE CARD, and five others were removed with
  * their tones and must not come back as decoration (kindred#2072 struck the
@@ -158,7 +157,7 @@ export function DeclinedShareChip({
 }) {
   if (!sharedSlot || party.share?.eligibility !== 'declined') return null
   return (
-    <Chip shape="full-1.5x0.5-xs-sb+f+nowrap" tone="red-100.red-800.d-red-950_50.red-300">
+    <Chip shape="pill" tone="red">
       {shareWordingChip(SHARE_WORDING.declined)}
     </Chip>
   )

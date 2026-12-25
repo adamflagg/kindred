@@ -115,7 +115,10 @@ describe('PinnedComparisonPanel', () => {
     const a2: SolverRun = { ...a, details: { ...(a.details ?? {}), session_attendee_count: 98 } }
     const b2: SolverRun = { ...b, details: { ...(b.details ?? {}), session_attendee_count: 92 } }
     render(<PinnedComparisonPanel runA={a2} runB={b2} onClear={vi.fn()} />)
-    expect(screen.getByText(/attendee count differs/i)).toBeInTheDocument()
+    const warning = screen.getByText(/attendee count differs/i)
+    expect(warning).toBeInTheDocument()
+    // The warning is a one-line pill: on a narrow window the buttons take the next line, not the card's edge.
+    expect(warning.parentElement).toHaveClass('flex-wrap')
   })
 
   it('renders all comparable metric rows even when one side has null values', () => {

@@ -76,7 +76,7 @@ export function UnitAreaGroup({
             {/* The roster's area headings, exactly: the unit name is what staff
                 scan for, so the zone above it stays quieter than its rows. */}
             <span className={TEXT_LOOK.groupHeading}>{group.areaName}</span>
-            <Chip shape="full-2x0.5-xs-m+tnum" tone="muted.muted-foreground.nodark">
+            <Chip shape="pill" tone="stone">
               {rows.length}
             </Chip>
           </button>

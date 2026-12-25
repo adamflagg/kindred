@@ -307,11 +307,7 @@ export function HouseholdRosterRow({
           {party.is_merged_slot === true && (
             // Outside the row button, so this one CAN be a real trigger
             // (kindred#2177).
-            <ChipTip
-              content="Two rooms combined into one slot"
-              shape="full-2x0.5-xs-sb"
-              tone="muted.muted-foreground.nodark"
-            >
+            <ChipTip content="Two rooms combined into one slot" shape="pill" tone="stone">
               Merged
             </ChipTip>
           )}

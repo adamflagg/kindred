@@ -67,11 +67,7 @@ export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
             <Hash className="text-forest-500 mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
             <div className="flex flex-wrap gap-1.5">
               {intent.keywords_found.map((keyword, i) => (
-                <Chip
-                  key={i}
-                  shape="md-2x0.5-xs-m+f+border"
-                  tone="white_80.foreground.b-bark-200.d-bark-700_50.noink"
-                >
+                <Chip key={i} shape="pill" tone="line">
                   {keyword}
                 </Chip>
               ))}

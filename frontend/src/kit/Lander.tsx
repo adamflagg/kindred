@@ -145,7 +145,7 @@ const FIGURE: Record<LanderFigureColumn, string> = {
   badges: 'hidden w-[140px] items-center justify-end gap-2 sm:flex',
   placed: 'hidden w-[150px] flex-shrink-0 items-center justify-end gap-1.5 text-sm sm:flex',
   spaces: 'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
-  needCabin: 'hidden w-[110px] items-center justify-end sm:flex',
+  needCabin: 'hidden w-[130px] items-center justify-end sm:flex',
 }
 
 /** One desktop figure column in a lander row's `figures` slot. */

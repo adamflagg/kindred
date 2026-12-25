@@ -120,10 +120,7 @@ export function DecisionPanel({
               </td>
               <td className={HH_PANEL_TD}>
                 <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <Chip
-                    shape="full-9xpx-11.5-sb+f+leading-1.5+nowrap"
-                    tone={HH_ROUND_TONE[line.stateTone]}
-                  >
+                  <Chip shape="pill" tone={HH_ROUND_TONE[line.stateTone]}>
                     {line.words}
                   </Chip>
                   {line.ask !== null && (

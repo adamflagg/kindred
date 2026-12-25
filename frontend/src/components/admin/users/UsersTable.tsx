@@ -253,7 +253,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                             <span className="text-foreground font-semibold">{name}</span>
                           )}
                           {isSelf && (
-                            <Chip shape="md-1.5x0-xs" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               you
                             </Chip>
                           )}
@@ -265,18 +265,15 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       <td className={LOOK.td}>
                         <div className="flex flex-nowrap gap-1">
                           {isAdminUser ? (
-                            <Chip
-                              shape="md-2x0.5-12.5-m+leading-18+nowrap"
-                              tone="purple-100.purple-700.d-purple-900_30.purple-400"
-                            >
+                            <Chip shape="role" tone="purple">
                               Admin · everything
                             </Chip>
                           ) : mine.length > 0 ? (
                             mine.map((role) => (
                               <ChipButton
                                 key={role.id}
-                                shape="md-2x0.5-12.5-m+leading-18+nowrap"
-                                tone="primary_12.primary.nodark.hov"
+                                shape="role"
+                                tone="ok"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   url.setRole(role.id)

@@ -374,11 +374,7 @@ export default function CancellationVelocityPage() {
               // with no records has no sessions to match, so its rows read '—' (ruling 6).
               if (!priorSession && comparisonYear != null && !summaryCards?.noHistory) {
                 return (
-                  <Chip
-                    shape="full-2x0.5-xs-m"
-                    tone="muted.muted-foreground.nodark"
-                    className="ml-1.5"
-                  >
+                  <Chip shape="pill" tone="stone" className="ml-1.5">
                     new
                   </Chip>
                 )
@@ -521,11 +517,7 @@ export default function CancellationVelocityPage() {
                 <>
                   {formatCount(summaryCards.priorFinal)}
                   {summaryCards.noHistory && (
-                    <Chip
-                      shape="full-2x0.5-xs-m"
-                      tone="muted.muted-foreground.nodark"
-                      className="ml-1.5 align-middle"
-                    >
+                    <Chip shape="pill" tone="stone" className="ml-1.5">
                       no history
                     </Chip>
                   )}

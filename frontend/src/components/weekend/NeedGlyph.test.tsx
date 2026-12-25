@@ -28,6 +28,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
+import { CHIP_TONES } from '../../kit/chipLooks'
 import { FamilyCard } from './FamilyCard'
 
 const isAdmin = { value: false }
@@ -115,6 +116,17 @@ function confirmedUnit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow 
 const BATHROOM_EXPLAIN = 'Riley uses a walker and cannot manage the path to the bathhouse.'
 const CPAP_EXPLAIN = 'Samuel uses a CPAP and needs an outlet by the bed.'
 const ACCOMMODATION_EXPLAIN = 'A ground-floor room, please — no steps at the door.'
+
+it('draws an unmet need in the same red as the warn word pill beside it', () => {
+  render(
+    <FamilyCard
+      party={party({ flags: { needs_fridge: true } })}
+      unit={confirmedUnit({ fridge_coverage: 'none' })}
+      onOpen={vi.fn()}
+    />
+  )
+  expect(screen.getByTestId('need-glyph-fridge')).toHaveClass(...CHIP_TONES.red.split(' '))
+})
 
 describe('the manage user’s glyph tooltip', () => {
   beforeEach(() => {

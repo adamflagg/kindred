@@ -171,10 +171,7 @@ interface JotformLine {
  */
 function JotformSays({ line }: { line: JotformLine }) {
   // The yes/no tones are the weekend panels' pill grammar, first drawn by `SharePreferenceChip` (kindred#2759).
-  const tone: ChipTone =
-    line.answer === 'Yes'
-      ? 'emerald-100.emerald-800.d-emerald-950_40.emerald-300'
-      : 'red-100.red-800.d-red-950_40.red-300'
+  const tone: ChipTone = line.answer === 'Yes' ? 'ok' : 'red'
   return (
     <>
       <p
@@ -185,7 +182,7 @@ function JotformSays({ line }: { line: JotformLine }) {
             keep the line's copied text and textContent readable. */}
         <ProvenanceTag>{`Jotform · ${shortDate(line.submittedAt)}`}</ProvenanceTag>{' '}
         {line.answer.length > 0 && (
-          <Chip shape="full-2x0.5-xs-sb+f" tone={tone} data-testid={`jotform-answer-${line.need}`}>
+          <Chip shape="pill" tone={tone} data-testid={`jotform-answer-${line.need}`}>
             {line.answer}
           </Chip>
         )}{' '}
@@ -501,11 +498,7 @@ export function HousingNeedDetails({
             </span>
             {sourceTag !== undefined && <ProvenanceTag>{sourceTag}</ProvenanceTag>}
             {row.isBlocker && (
-              <Chip
-                shape="r-1.5x0.5-10-b+tracking-wider+upper"
-                tone="red-200.red-900.d-red-500_30.red-100"
-                className="ml-auto"
-              >
+              <Chip shape="mark" tone="red" className="ml-auto">
                 Blocker
               </Chip>
             )}

@@ -66,7 +66,7 @@ function Sentence({ parts }: { parts: SentencePart[] }) {
             return <b key={key}>{part.text}</b>
           case 'chip':
             return (
-              <Chip key={key} shape="md-1.5xpx-xs-m" tone="primary_12.primary.nodark">
+              <Chip key={key} shape="pill" tone="ok">
                 {part.text}
               </Chip>
             )
@@ -102,7 +102,7 @@ function Value({
   if (value === null) return <span className="text-muted-foreground">—</span>
   if (!isLongValue(value))
     return (
-      <Chip shape="r-1.5xpx-inherit" tone={tone} className={TEXT_LOOK.valueWrap}>
+      <Chip shape="value" tone={tone} className={TEXT_LOOK.valueWrap}>
         {value}
       </Chip>
     )
@@ -110,11 +110,7 @@ function Value({
     <div>
       {/* No `block` here: it overrides the display: -webkit-box that line-clamp needs, and the value
           then renders at full height. */}
-      <Chip
-        shape="r-1.5xpx-inherit"
-        tone={tone}
-        className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}
-      >
+      <Chip shape="value" tone={tone} className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}>
         {value}
       </Chip>
       <button type="button" onClick={onShowFull} className={BUTTON_LOOK.linkXs}>
@@ -157,11 +153,7 @@ function BeforeAfterCells({
         {labelled && <span className={`${TEXT_LOOK.monoNote} mr-1`}>{change.field}</span>}
         <Value
           value={change[which]}
-          tone={
-            which === 'before'
-              ? 'red-100.noink.d-red-900_35.noink'
-              : 'emerald-100.noink.d-emerald-900_35.noink'
-          }
+          tone={which === 'before' ? 'value-before' : 'value-after'}
           onShowFull={() => onShowFull(change.field)}
         />
       </div>
@@ -204,7 +196,7 @@ function AuditRow({
         </span>
       </td>
       <td className={LOOK.td}>
-        <Chip shape="full-2x0.5-xs-m+f+nowrap" tone={TYPE_TONE[entry.type]}>
+        <Chip shape="pill" tone={TYPE_TONE[entry.type]}>
           {TYPE_LABEL[entry.type]}
         </Chip>
       </td>

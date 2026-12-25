@@ -17,11 +17,7 @@ export function PairedSessionName({ row, year }: { row: PairedSessionRow<unknown
         // The space lets a long name wrap before the pill, not inside "Session 7"
         <>
           {' '}
-          <Chip
-            shape="full-2x0.5-xs-m"
-            tone="muted.muted-foreground.nodark"
-            className="ml-0.5 whitespace-nowrap"
-          >
+          <Chip shape="pill" tone="stone" className="ml-0.5">
             {unmatchedLabel(row.otherLength, year)}
           </Chip>
         </>

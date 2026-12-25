@@ -2,6 +2,7 @@ import { fireEvent, render } from '@testing-library/react'
 import { Globe } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 import { DisclosureButton, DisclosureDetails, DisclosureSection } from './Disclosure'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
@@ -57,10 +58,7 @@ describe('Disclosure', () => {
     )
     const badge = container.querySelector('span.rounded-full')!
     expect(badge.textContent).toBe('0')
-    expectClasses(
-      badge,
-      'rounded-full bg-white/60 px-1.5 py-0.5 text-[10px] font-bold dark:bg-black/20'
-    )
+    expectClasses(badge, `${CHIP_SHAPES.pill} ${CHIP_TONES['on-tint']}`)
     const caret = container.querySelector('svg:last-child')!
     expectClasses(caret, 'lucide lucide-chevron-down h-4 w-4 transition-transform duration-200')
     rerender(
@@ -163,13 +161,13 @@ describe('Disclosure', () => {
       'danger',
       'rounded-lg border border-red-200 bg-red-50 p-3',
       'flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden',
-      'rounded-full bg-red-400 px-2 py-0.5 text-xs font-bold text-white',
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.red}`,
     ],
     [
       'warn',
       'rounded-lg border border-amber-200 bg-amber-50 p-3',
       'flex items-center justify-between font-semibold text-amber-900 cursor-pointer list-none [&::-webkit-details-marker]:hidden',
-      'rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-white',
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.amber}`,
     ],
   ] as const)(
     '%s details: open, bare span summary, count pill',

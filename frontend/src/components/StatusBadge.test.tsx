@@ -18,11 +18,11 @@ describe('StatusBadge', () => {
     { status: 'cancelled', label: 'Cancelled', color: 'bg-red-100' },
     { status: 'dismissed', label: 'Dismissed', color: 'bg-red-100' },
     { status: 'left_early', label: 'Left Early', color: 'bg-orange-100' },
-    { status: 'applied', label: 'Applied', color: 'bg-blue-100' },
-    { status: 'withdrawn', label: 'Withdrawn', color: 'bg-stone-100' },
-    { status: 'incomplete', label: 'Incomplete', color: 'bg-stone-100' },
-    { status: 'none', label: 'No Status', color: 'bg-stone-100' },
-    { status: 'unknown', label: 'Unknown', color: 'bg-stone-100' },
+    { status: 'applied', label: 'Applied', color: 'bg-sky-100' },
+    { status: 'withdrawn', label: 'Withdrawn', color: 'bg-stone-200' },
+    { status: 'incomplete', label: 'Incomplete', color: 'bg-stone-200' },
+    { status: 'none', label: 'No Status', color: 'bg-stone-200' },
+    { status: 'unknown', label: 'Unknown', color: 'bg-stone-200' },
   ])('renders $status as "$label" with $color', ({ status, label, color }) => {
     render(<StatusBadge status={status} />)
     const badge = screen.getByText(label)

@@ -334,10 +334,7 @@ function SessionRow({
           {/* Badges - Fixed width container for alignment */}
           <LanderFigure column="badges">
             {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
-              <Chip
-                shape="lg-2x1-xs-sb+f+gap-1"
-                tone="amber-100.amber-700.d-amber-900_50.amber-300"
-              >
+              <Chip shape="pill" tone="amber">
                 <AlertCircle className="h-3 w-3" />
                 {stats.unassignedCampers}
               </Chip>
@@ -345,8 +342,8 @@ function SessionRow({
             {stats && session.pendingRequests !== undefined && session.pendingRequests > 0 && (
               // A button, not a link: the whole row is one, and a link can't sit in a link.
               <ChipButton
-                shape="lg-2x1-xs-sb+f"
-                tone="purple-100.purple-700.d-purple-900_50.purple-300"
+                shape="pill"
+                tone="purple"
                 onClick={(e) => {
                   e.preventDefault()
                   void navigate(keepSeason(`${address}/requests?status=pending`, search))
@@ -370,10 +367,7 @@ function SessionRow({
             {getFormattedSessionName(session, allSessions)}
           </h3>
           {status === 'in-progress' && !isEmbedded && (
-            <Chip
-              shape="full-1.5x0.5-10-sb+sm-px-2+sm-text-xs"
-              tone="green-100.green-700.d-green-900_50.green-300"
-            >
+            <Chip shape="pill" tone="ok">
               LIVE
             </Chip>
           )}

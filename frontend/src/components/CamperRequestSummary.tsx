@@ -166,11 +166,7 @@ export function CamperRequestSummary({
               isCurrent={isCurrent}
               badge={
                 isCurrent ? (
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="primary_15.primary.nodark"
-                    className="flex-shrink-0"
-                  >
+                  <Chip shape="pill" tone="ok">
                     Current request
                   </Chip>
                 ) : undefined

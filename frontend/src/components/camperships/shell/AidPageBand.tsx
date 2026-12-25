@@ -31,11 +31,7 @@ function AsOfPill({ asOf, title }: { asOf: AidAsOf; title?: string | undefined }
       ? `As of ${formatLongDate(asOf.date)}${asOf.axis === 'recorded' ? ' · as recorded' : ''}`
       : `Not a past date: ${asOf.raw} · showing live`
   return (
-    <Chip
-      shape="full-2x0.5-xs-m+font-sans"
-      tone="amber-100.amber-700.d-amber-900_50.amber-300"
-      title={title}
-    >
+    <Chip shape="pill" tone="amber" title={title}>
       {text}
     </Chip>
   )

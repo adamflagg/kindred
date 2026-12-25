@@ -235,8 +235,8 @@ function CohortField({
             onClick={onOpenCohort}
             data-testid={`cohort-badge-${cohortKind}`}
             data-cohort-kind={cohortKind}
-            shape="full-2x0.5-xs-m+f+gap-1+transition-colors"
-            tone="muted_40.muted-foreground.nodark.hov"
+            shape="pill"
+            tone="stone"
             className="mt-1.5"
           >
             <Users className="h-3 w-3" />

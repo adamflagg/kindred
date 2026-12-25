@@ -95,14 +95,14 @@ function getPreferredName(camper: Camper): string | null {
 // Session colors - hash-based for stability across renames/additions
 // 8 visually distinct colors (no red/pink overlap) with dark mode support
 const SESSION_CHIP_TONES: readonly ChipTone[] = [
-  'emerald-100.emerald-800.b-emerald-200.d-emerald-900_40.emerald-300', // Green
-  'sky-100.sky-800.b-sky-200.d-sky-900_40.sky-300', // Blue
-  'violet-100.violet-800.b-violet-200.d-violet-900_40.violet-300', // Purple
-  'amber-100.amber-800.b-amber-200.d-amber-900_40.amber-300', // Orange
-  'rose-100.rose-800.b-rose-200.d-rose-900_40.rose-300', // Pink
-  'teal-100.teal-800.b-teal-200.d-teal-900_40.teal-300', // Teal
-  'slate-100.slate-700.b-slate-200.d-slate-800_60.slate-300', // Gray
-  'indigo-100.indigo-800.b-indigo-200.d-indigo-900_40.indigo-300', // Deep blue
+  'ok', // Green
+  'sky', // Blue
+  'purple', // Purple
+  'amber', // Orange
+  'pink', // Pink
+  'teal', // Teal
+  'stone', // Gray
+  'indigo', // Deep blue
 ]
 
 function sessionChipTone(sessionName: string): ChipTone {
@@ -113,17 +113,16 @@ function sessionChipTone(sessionName: string): ChipTone {
     hash = hash & hash // Convert to 32-bit integer
   }
   const index = Math.abs(hash) % SESSION_CHIP_TONES.length
-  return SESSION_CHIP_TONES[index] ?? 'stone-100.stone-700.b-stone-200.nodark'
+  return SESSION_CHIP_TONES[index] ?? 'stone'
 }
 
 // Bunk area color with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
   if (!bunkName) return undefined
-  if (bunkName.startsWith('B-')) return 'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300'
-  if (bunkName.startsWith('G-')) return 'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300'
-  if (bunkName.startsWith('AG-'))
-    return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
-  return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
+  if (bunkName.startsWith('B-')) return 'sky'
+  if (bunkName.startsWith('G-')) return 'pink'
+  if (bunkName.startsWith('AG-')) return 'purple'
+  return 'stone'
 }
 
 /**
@@ -722,7 +721,7 @@ export default function AllCampersView() {
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
                             <Chip
-                              shape="full-1.5x0.5-xs"
+                              shape="soft"
                               tone={genderChipTone(getGenderCategory(genderIdentity))}
                             >
                               {genderIdentity}
@@ -734,11 +733,7 @@ export default function AllCampersView() {
 
                       {/* Session Badge(s) */}
                       <div className="hidden flex-shrink-0 items-center gap-1 sm:flex">
-                        <Chip
-                          as="div"
-                          shape="lg-3x1.5-sm-m+border"
-                          tone={sessionChipTone(sessionDisplayName)}
-                        >
+                        <Chip as="div" shape="list" tone={sessionChipTone(sessionDisplayName)}>
                           {sessionDisplayName}
                         </Chip>
                         {camper.additionalSessions?.map((as) => {
@@ -749,7 +744,7 @@ export default function AllCampersView() {
                             <Chip
                               as="div"
                               key={as.session_cm_id}
-                              shape="lg-3x1.5-sm-m+border"
+                              shape="list"
                               tone={sessionChipTone(addSessionName)}
                             >
                               {addSessionName}
@@ -763,7 +758,7 @@ export default function AllCampersView() {
                         {bunkName ? (
                           <ChipLink
                             to={keepSeason(`/summer/session/${sessionUrl}/board`, search)}
-                            shape="lg-3x1.5-sm-sb+f+border+duration-150+gap-1.5+hover-shadow-md+transition-all"
+                            shape="list"
                             tone={bunkAreaTone(bunkName)}
                             title="View on bunk board"
                           >

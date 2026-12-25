@@ -12,10 +12,10 @@ export const CONFIDENCE_RESOLVED = 0.85
 export const CONFIDENCE_WARNING = 0.7
 
 export const BADGE_TONE = {
-  success: 'emerald-100.emerald-700.d-emerald-900_40.emerald-400',
-  warning: 'amber-100.amber-700.d-amber-900_40.amber-400',
-  danger: 'rose-100.rose-700.d-rose-900_40.rose-400',
-  neutral: 'bark-100.bark-600.d-bark-700.bark-300',
+  success: 'ok',
+  warning: 'amber',
+  danger: 'red',
+  neutral: 'stone',
 } as const satisfies Record<'success' | 'warning' | 'danger' | 'neutral', ChipTone>
 
 export const RESOLVED_REASONS = new Set([

@@ -206,8 +206,8 @@ export default function SessionHeader({
             {showPulse && (
               <Chip
                 as="div"
-                shape="full-0x0-inherit+animate-pulse+h-2.5+w-2.5"
-                tone="primary.noink.nodark"
+                shape="dot-pulse-lg"
+                tone="dot-solver"
                 className="absolute -top-1.5 -right-1.5"
               />
             )}

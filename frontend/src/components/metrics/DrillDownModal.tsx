@@ -607,7 +607,7 @@ export function DrillDownModal({
           {`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
         </Link>
         {attendee.is_returning && (
-          <Chip shape="r-1x0.5-xs" tone="primary_10.primary.nodark" className="ml-1.5">
+          <Chip shape="pill" tone="ok" className="ml-1.5">
             R
           </Chip>
         )}
@@ -657,11 +657,7 @@ export function DrillDownModal({
         <td className={LOOK.td}>
           {getEnrolledDisplay(attendee) !== '—' ? getEnrolledDisplay(attendee) : '—'}
           {!attendee.is_returning && (
-            <Chip
-              shape="r-1x0.5-xs"
-              tone="amber-100.amber-800.d-amber-900_30.amber-400"
-              className="ml-1.5"
-            >
+            <Chip shape="pill" tone="amber" className="ml-1.5">
               DNR
             </Chip>
           )}

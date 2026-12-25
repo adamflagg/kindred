@@ -224,7 +224,7 @@ describe('Lander', () => {
       'spaces',
       'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
     ],
-    ['needCabin', 'hidden w-[110px] items-center justify-end sm:flex'],
+    ['needCabin', 'hidden w-[130px] items-center justify-end sm:flex'],
   ]
   it.each(COLUMNS)('figure column %s keeps its class string', (column, classes) => {
     const { container } = render(<LanderFigure column={column} />)

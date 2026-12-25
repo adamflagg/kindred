@@ -467,11 +467,11 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
   const badgeTone = (): ChipTone => {
     switch (parsed.badgeColor) {
       case 'red':
-        return 'red-500_15.red-600.nodark'
+        return 'red'
       case 'amber':
-        return 'amber-500_15.amber-600.nodark'
+        return 'amber'
       default:
-        return 'muted.muted-foreground.nodark'
+        return 'stone'
     }
   }
 
@@ -497,7 +497,7 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
         )}
       </div>
       {parsed.badge && (
-        <Chip shape="r-1.5x0.5-10-m+nowrap" tone={badgeTone()}>
+        <Chip shape="mark" tone={badgeTone()}>
           {parsed.badge}
         </Chip>
       )}
@@ -524,21 +524,21 @@ function IssueGroup({
           bg: 'bg-red-500/8',
           border: 'border-red-500/20',
           icon: 'text-red-500',
-          badgeTone: 'red-500_15.red-600.nodark' as ChipTone,
+          badgeTone: 'red' as ChipTone,
         }
       case 'warning':
         return {
           bg: 'bg-amber-500/8',
           border: 'border-amber-500/20',
           icon: 'text-amber-500',
-          badgeTone: 'amber-500_15.amber-600.nodark' as ChipTone,
+          badgeTone: 'amber' as ChipTone,
         }
       default:
         return {
           bg: 'bg-forest-500/8',
           border: 'border-forest-500/20',
           icon: 'text-forest-500',
-          badgeTone: 'forest-500_15.forest-600.nodark' as ChipTone,
+          badgeTone: 'ok' as ChipTone,
         }
     }
   }
@@ -560,7 +560,7 @@ function IssueGroup({
         <div className="flex items-center gap-2">
           <Icon className={`h-4 w-4 ${styles.icon}`} />
           <span className="text-foreground text-sm font-medium">{getIssueTypeLabel(type)}</span>
-          <Chip shape="full-1.5x0.5-xs" tone={styles.badgeTone}>
+          <Chip shape="pill" tone={styles.badgeTone}>
             {issues.length}
           </Chip>
         </div>
@@ -588,11 +588,11 @@ function IssueGroup({
 }
 
 const COHORT_TONE = {
-  got_nothing: 'red-100.red-800.nodark',
-  violated: 'amber-100.amber-800.nodark',
-  priority_unmet: 'pink-100.pink-800.nodark',
-  sacrificed_mp: 'orange-100.orange-800.nodark',
-  impossible_request: 'purple-100.purple-800.nodark',
+  got_nothing: 'red',
+  violated: 'amber',
+  priority_unmet: 'pink',
+  sacrificed_mp: 'orange',
+  impossible_request: 'purple',
 } as const satisfies Record<string, ChipTone>
 
 const COHORT_LABELS = {
@@ -605,7 +605,7 @@ const COHORT_LABELS = {
 
 function CohortPill({ cohort }: { cohort: FamilyCohort }) {
   return (
-    <Chip shape="full-2x0.5-xs-m" tone={COHORT_TONE[cohort]} className="shrink-0">
+    <Chip shape="pill" tone={COHORT_TONE[cohort]}>
       {COHORT_LABELS[cohort]}
     </Chip>
   )
@@ -1058,7 +1058,7 @@ export function PostCheckContents({
                       {familyCount} follow-up call{familyCount === 1 ? '' : 's'} recommended
                     </p>
                   </div>
-                  <Chip shape="full-2.5x1-xs-m" tone="red-200_80.red-900.nodark">
+                  <Chip shape="pill" tone="red">
                     {familyCount}
                   </Chip>
                 </div>
@@ -1197,7 +1197,7 @@ export function PostCheckContents({
                       {cabinCount} {cabinCount === 1 ? 'cabin' : 'cabins'} with warnings
                     </p>
                   </div>
-                  <Chip shape="full-2.5x1-xs-m" tone="orange-200_80.orange-900.nodark">
+                  <Chip shape="pill" tone="orange">
                     {cabinCount}
                   </Chip>
                 </div>
@@ -1218,12 +1218,8 @@ export function PostCheckContents({
                           return (
                             <Chip
                               key={idx}
-                              shape="full-2x0.5-xs"
-                              tone={
-                                issueSev === 'red'
-                                  ? 'red-200.red-900.nodark'
-                                  : 'amber-200.amber-900.nodark'
-                              }
+                              shape="pill"
+                              tone={issueSev === 'red' ? 'red' : 'amber'}
                             >
                               {getIssueTypeLabel(iss.type)}
                             </Chip>
@@ -1271,7 +1267,7 @@ export function PostCheckContents({
                       Items not covered by Families to contact or Cabins to review
                     </p>
                   </div>
-                  <Chip shape="full-2.5x1-xs-m" tone="stone-200.stone-700.nodark">
+                  <Chip shape="pill" tone="stone">
                     {groupedOtherIssues.reduce((sum, [, g]) => sum + g.issues.length, 0)}
                   </Chip>
                 </div>
@@ -1335,13 +1331,13 @@ export function PostCheckContents({
                           </span>
                         </div>
                         <Chip
-                          shape="full-2.5x1-xs-m"
+                          shape="pill"
                           tone={
                             stats.satisfaction_rate >= 0.8
-                              ? 'forest-500_15.forest-600.nodark'
+                              ? 'ok'
                               : stats.satisfaction_rate >= 0.5
-                                ? 'amber-500_15.amber-600.nodark'
-                                : 'red-500_15.red-600.nodark'
+                                ? 'amber'
+                                : 'red'
                           }
                         >
                           {Math.round(stats.satisfaction_rate * 100)}%

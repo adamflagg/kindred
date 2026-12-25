@@ -164,7 +164,7 @@ function ReadView({
           className="flex w-full min-w-0 flex-col gap-0.5 rounded-lg border border-dashed border-yellow-400 bg-yellow-50 px-2 py-1.5 text-left hover:bg-yellow-100"
         >
           <span className="flex">
-            <PlanNotePill name={displayScenarioName(scenarioName)} small />
+            <PlanNotePill name={displayScenarioName(scenarioName)} />
           </span>
           <span className="text-sm break-words whitespace-pre-wrap text-stone-900">
             {layers.plan.body}

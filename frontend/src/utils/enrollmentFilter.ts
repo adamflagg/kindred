@@ -30,43 +30,43 @@ interface StatusIndicator {
 const STATUS_INDICATORS: Record<string, StatusIndicator> = {
   waitlisted: {
     letter: 'W',
-    tone: 'amber-100.amber-800.d-amber-900_30.amber-300',
+    tone: 'amber',
   },
   applied: {
     letter: 'A',
-    tone: 'blue-100.blue-800.d-blue-900_30.blue-300',
+    tone: 'sky',
   },
   cancelled: {
     letter: 'C',
-    tone: 'red-100.red-800.d-red-900_30.red-300',
+    tone: 'red',
   },
   withdrawn: {
     letter: 'X',
-    tone: 'stone-100.stone-700.d-stone-900_30.stone-400',
+    tone: 'stone',
   },
   dismissed: {
     letter: 'D',
-    tone: 'red-100.red-800.d-red-900_30.red-300',
+    tone: 'red',
   },
   left_early: {
     letter: 'L',
-    tone: 'orange-100.orange-800.d-orange-900_30.orange-300',
+    tone: 'orange',
   },
   incomplete: {
     letter: 'I',
-    tone: 'stone-100.stone-700.d-stone-900_30.stone-400',
+    tone: 'stone',
   },
   inquiry: {
     letter: '?',
-    tone: 'stone-100.stone-700.d-stone-900_30.stone-400',
+    tone: 'stone',
   },
   unknown: {
     letter: '?',
-    tone: 'stone-100.stone-700.d-stone-900_30.stone-400',
+    tone: 'stone',
   },
   none: {
     letter: '-',
-    tone: 'stone-100.stone-700.d-stone-900_30.stone-400',
+    tone: 'stone',
   },
 }
 

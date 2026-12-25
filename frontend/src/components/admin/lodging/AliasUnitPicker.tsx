@@ -132,18 +132,21 @@ export function AliasUnitPicker({
             return (
               <Chip
                 key={id}
-                shape="full-2x0.5-xs-m+f+border+gap-0.5+pl-2.5+pr-1"
-                tone="primary_10.primary.b-primary_30.nodark"
+                shape="pill"
+                tone="ok"
+                title={building ? `${building} › ${name}` : name}
               >
-                {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
-                {name}
+                <span className="min-w-0 truncate">
+                  {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
+                  {name}
+                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${name}`}
                   onClick={() => {
                     toggle(id)
                   }}
-                  className="hover:bg-primary/15 rounded-full p-0.5"
+                  className="hover:bg-primary/15 shrink-0 rounded-full p-0.5"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -225,7 +228,7 @@ export function AliasUnitPicker({
         )}
       </div>
       {selected.length > 0 && (
-        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark" className="w-fit">
+        <Chip shape="pill" tone="stone" className="w-fit">
           {selected.length > 1 ? `Merge of ${String(selected.length)} units` : 'Single unit'}
         </Chip>
       )}

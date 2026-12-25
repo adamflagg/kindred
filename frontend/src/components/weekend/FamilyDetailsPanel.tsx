@@ -308,8 +308,8 @@ export function FamilyDetailsPanel({
               {party.is_merged_slot === true && (
                 <ChipTip
                   content="Two rooms combined into one slot"
-                  shape="full-2x0.5-xs-sb"
-                  tone="white_20.noink.nodark"
+                  shape="pill"
+                  tone="on-dark"
                   className="ml-1.5"
                 >
                   Merged

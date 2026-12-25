@@ -405,14 +405,7 @@ export function NewTraceModal({
                           {req.original_text || <em className="text-bark-400">empty</em>}
                         </td>
                         <td className={LOOK.tdTight}>
-                          <Chip
-                            shape="full-2x0.5-xs-m+inline-block"
-                            tone={
-                              req.processed
-                                ? 'green-100.green-700.d-green-900_30.green-400'
-                                : 'amber-100.amber-700.d-amber-900_30.amber-400'
-                            }
-                          >
+                          <Chip shape="pill" tone={req.processed ? 'ok' : 'amber'}>
                             {req.processed ? 'Processed' : 'Unprocessed'}
                           </Chip>
                         </td>

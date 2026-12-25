@@ -152,7 +152,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               >
                 <NavMenuCheck on={viewAs === null} />
                 <span className="font-semibold">Admin</span>
-                <Chip shape="md-1.5x0.5-10-xb+upper" tone="primary_15.primary.nodark">
+                <Chip shape="mark" tone="ok">
                   you
                 </Chip>
                 {viewAs !== null && (

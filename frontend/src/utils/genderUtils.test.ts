@@ -76,9 +76,9 @@ describe('getGenderColorClasses', () => {
 
 describe('genderChipTone', () => {
   it.each<[GenderCategory, string]>([
-    ['boys', 'blue-100.blue-800.d-blue-900_30.blue-300'],
-    ['girls', 'pink-100.pink-800.d-pink-900_30.pink-300'],
-    ['other', 'purple-100.purple-800.d-purple-900_30.purple-300'],
+    ['boys', 'sky'],
+    ['girls', 'pink'],
+    ['other', 'purple'],
   ])('returns correct badge classes for %s', (category, expected) => {
     expect(genderChipTone(category)).toBe(expected)
   })
@@ -243,9 +243,9 @@ describe('formatGenderShort', () => {
 })
 
 describe('genderChipTone colours', () => {
-  it('draws the classes it always drew', () => {
+  it('draws the pill colours', () => {
     expect(CHIP_TONES[genderChipTone('girls')]).toBe(
-      'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300'
+      'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
     )
   })
 })
