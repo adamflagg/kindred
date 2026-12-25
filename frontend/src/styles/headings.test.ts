@@ -171,10 +171,29 @@ describe('heading styles', () => {
     expect(tabled).toBeGreaterThan(10)
   })
 
+  it('and every heading whose classes are worked out in place', () => {
+    const wrong: string[] = []
+    let worked = 0
+    for (const [path, text] of Object.entries(SOURCES))
+      // `<h3 className={`text-sm ${tone}`}>` and `<h1 className={on ? 'text-lg' : 'text-xl'}>`: every string in it at once
+      for (const [, tag = '', expression = ''] of text.matchAll(
+        /<(h[1-3])\b[^>]*?className=\{([^A-Z][\s\S]*?)\}\s*(?:>|[a-z][\w-]*=)/g
+      )) {
+        if (/^`\$\{[A-Z][\w.]*\}[^`$]*`$/.test(expression.trim())) continue // a named look, checked above
+        const className = expression.replace(/[`'"${}?:()]/g, (c) => (c === ':' ? c : ' '))
+        worked += 1
+        if (isSmall(tag, className) !== wantsSmall(className))
+          wrong.push(`${path}: ${className.replace(/\s+/g, ' ')}`)
+      }
+    expect(wrong).toEqual([])
+    expect(worked).toBeGreaterThan(6)
+  })
+
   it("the kit's small headings need no important modifier, and its larger sans title says so itself", () => {
     expect(isSmall('h2', KIT_CARD_HEADING)).toBe(true)
     expect(isSmall('h3', KIT_FORM_SECTION)).toBe(true)
-    for (const look of [KIT_CARD_HEADING, KIT_HERO_TITLE]) expect(look).not.toContain('!')
+    for (const look of [KIT_CARD_HEADING, KIT_HERO_TITLE, TEXT_LOOK.drawerSectionHead])
+      expect(look).not.toContain('!')
     expect(KIT_HERO_TITLE.split(' ')).toContain('font-sans')
   })
 })
