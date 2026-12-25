@@ -621,7 +621,7 @@ export default function RequestReviewPanel({
   }, [])
 
   // Optimistic validation for conflict detection
-  const { validateChange, conflicts, clearConflicts } = useOptimisticValidation(requests)
+  const { validateChange, clearConflicts } = useOptimisticValidation(requests)
   const [conflictingRequest, setConflictingRequest] = useState<BunkRequestsResponse | null>(null)
   const [pendingUpdate, setPendingUpdate] = useState<{
     id: string
@@ -898,29 +898,24 @@ export default function RequestReviewPanel({
           updates.requestee_id !== undefined ? updates.requestee_id : request.requestee_id
         const newType = updates.request_type ?? request.request_type
 
-        validateChange({
+        const conflict = validateChange({
           requestId: request.id,
           requesterId: request.requester_id,
           newRequesteeId,
           newType,
           sessionId: request.session_id,
-        })
-
-        // Check if validation found conflicts
-        if (conflicts.length > 0) {
-          const conflict = conflicts[0]
-          if (conflict) {
-            setConflictingRequest(conflict.conflictingRequest)
-            setPendingUpdate({ id: request.id, updates, request })
-            return // Don't proceed with update, show conflict dialog instead
-          }
+        })[0]
+        if (conflict) {
+          setConflictingRequest(conflict.conflictingRequest)
+          setPendingUpdate({ id: request.id, updates, request })
+          return // Don't proceed with update, show conflict dialog instead
         }
       }
 
       // No conflict, proceed with update
       updateRequestMutation.mutate({ id: request.id, updates })
     },
-    [validateChange, conflicts, updateRequestMutation]
+    [validateChange, updateRequestMutation]
   )
 
   // Handle conflict resolution - proceed with update despite conflict

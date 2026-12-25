@@ -78,6 +78,24 @@ describe('useOptimisticValidation', () => {
       expect(result.current.conflicts[0]?.conflictingRequestId).toBe('existing_1')
     })
 
+    it('answers at once with what this change repeats, for the caller to act on', () => {
+      const existingRequests = [createMockRequest({ id: 'existing_1', requestee_id: 99999 })]
+      const { result } = renderHook(() => useOptimisticValidation(existingRequests))
+      const change = {
+        requestId: 'req_being_edited',
+        requesterId: 12345,
+        newType: BunkRequestsRequestTypeOptions.bunk_with,
+        sessionId: 1000001,
+      }
+      let first: unknown, second: unknown
+      act(() => {
+        first = result.current.validateChange({ ...change, newRequesteeId: 99999 })
+        second = result.current.validateChange({ ...change, newRequesteeId: 88888 })
+      })
+      expect(first).toEqual([expect.objectContaining({ conflictingRequestId: 'existing_1' })])
+      expect(second).toEqual([])
+    })
+
     it('does not report conflict for same request being edited', () => {
       const existingRequests = [
         createMockRequest({
