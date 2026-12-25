@@ -799,6 +799,9 @@ type Stats struct {
 	// filled the season's notes from. sync_runs.sub_stats is where it is read back
 	// (bunk_upload_guard.go).
 	Upload *UploadStamp `json:"upload,omitempty"`
+	// Refused is set there instead when the run refused the file as older. Upload stays unset, so
+	// the refused file never becomes the one on record.
+	Refused *RefusedUpload `json:"refused,omitempty"`
 	// SubStats for combined syncs (e.g., persons includes households)
 	SubStats map[string]Stats `json:"sub_stats,omitempty"`
 }

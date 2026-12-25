@@ -24,6 +24,9 @@ export interface SubStats {
   // "N skipped" read as N dropped records when it was really N dropped answers across
   // some smaller, partly-overlapping set of rows.
   skipped_values?: number
+  // Set only on the bunk_requests run's `csv` entry, when it refused the uploaded file as older than the
+  // upload the season's notes came from (`RefusedUpload`, pocketbase/sync/bunk_upload_guard.go).
+  refused?: { file_uploaded_at: string; kept_uploaded_at: string }
 }
 
 // Queued sync item from the sync queue

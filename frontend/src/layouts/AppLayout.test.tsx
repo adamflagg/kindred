@@ -289,6 +289,38 @@ describe('Weekend › Setup link (#3511)', () => {
   })
 })
 
+describe('Summer › Setup link (#3511)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockPerms = { hasPermission: () => true, isAdmin: true }
+    syncStatusSpy.mockImplementation(() => ({ data: null }))
+  })
+  const setup = () => screen.queryByRole('link', { name: 'Setup' })
+
+  it('sits between Campers and Debug, keeps the season, and is not lit elsewhere', () => {
+    renderAppLayout('/summer/sessions?year=2025')
+    expect(setup()).toHaveAttribute('href', '/summer/setup?year=2025')
+    expect(setup()).not.toHaveClass('active')
+    const names = screen.getAllByRole('link').map((link) => link.textContent)
+    expect(names.slice(names.indexOf('Campers'), names.indexOf('Debug') + 1)).toEqual([
+      'Campers',
+      'Setup',
+      'Debug',
+    ])
+  })
+
+  it('is lit on either Setup tab', () => {
+    renderAppLayout('/summer/setup/requests')
+    expect(setup()).toHaveClass('active')
+  })
+
+  it('is hidden from everyone but administrators, Bunking Staff included', () => {
+    mockPerms = { hasPermission: () => true, isAdmin: false }
+    renderAppLayout('/summer/sessions')
+    expect(setup()).toBeNull()
+  })
+})
+
 describe('View as switcher', () => {
   beforeEach(() => {
     vi.clearAllMocks()

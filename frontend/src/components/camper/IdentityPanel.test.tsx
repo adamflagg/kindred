@@ -246,4 +246,19 @@ describe('IdentityPanel birthday and age', () => {
     )
     expect(screen.getByText('Mar 15, 2013')).toBeInTheDocument()
   })
+
+  it('says No birthdate once, with no age under it, when CampMinder has none', () => {
+    render(
+      <IdentityPanel
+        camper={{ ...olivia, age: 0, birthdate: '' }}
+        location={null}
+        congregation={null}
+        pronouns="she/her"
+        defaultExpanded
+      />,
+      { wrapper }
+    )
+    expect(screen.getByText('No birthdate')).toBeInTheDocument()
+    expect(screen.queryByText(/\d+ years/)).toBeNull()
+  })
 })

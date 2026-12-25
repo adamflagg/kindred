@@ -14,7 +14,7 @@ import { UnitAreaGroup } from '../../components/admin/lodging/UnitAreaGroup'
 import { makeProps } from '../../components/admin/users/testFixtures'
 import { PermissionsTab } from '../../components/admin/users/PermissionsTab'
 import { RoleDrawer } from '../../components/admin/users/RoleDrawer'
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import ProcessRequestOptions from '../../components/admin/ProcessRequestOptions'
 import { SyncTab } from '../../components/admin/SyncTab'
 import { useAllCanonicals, useCanonicalSources } from '../../hooks/useGeoData'
@@ -199,9 +199,9 @@ describe('button faces, admin (12d3, unmigrated)', () => {
   it('config-tab:180 renders as captured', () => {
     render(
       wrap(
-        <MemoryRouter initialEntries={['/manage/config/solver']}>
+        <MemoryRouter initialEntries={['/summer/setup/optimizer']}>
           <Routes>
-            <Route path="/manage/config/:category" element={<ConfigTab />} />
+            <Route path="/summer/setup/:tab" element={<SummerSetupPage />} />
           </Routes>
         </MemoryRouter>
       )

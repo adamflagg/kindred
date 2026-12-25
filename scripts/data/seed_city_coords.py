@@ -3,9 +3,10 @@
 
 Reads the SimpleMaps uscities.csv and generates:
 1. frontend/src/data/cityGeo.ts — US_CITY_COORDS and US_CITY_STATES lookups
-2. bunking/geo_normalizer/data/us_cities.json — lookup + location metadata
+2. bunking/geo_normalizer/data/us_cities.json — lookup + location metadata + the same coordinates
 
-All city+state variants are emitted (no dedup). Canonical format is "City, ST".
+All city+state variants are emitted. Canonical format is "City, ST". Where one state has two places of a name,
+the larger keeps it.
 
 Usage:
     uv run python scripts/data/seed_city_coords.py --source path/to/uscities.csv
@@ -14,6 +15,7 @@ Usage:
 import argparse
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -21,6 +23,41 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 CSV_PATH = REPO_ROOT / "uscities.csv"
 OUTPUT_PATH = REPO_ROOT / "frontend" / "src" / "data" / "cityGeo.ts"
 JSON_OUTPUT_PATH = REPO_ROOT / "bunking" / "geo_normalizer" / "data" / "us_cities.json"
+
+# Towns the source file lacks, where it lists only a namesake elsewhere in the state. Ours is the one in the Bay Area
+# (the spot is californiaGeo.ts's own); the file has the one in Riverside County.
+CORRECTED_COORDS = {"El Sobrante, CA": (37.9724, -122.2952)}
+
+# The end of cityGeo.ts: the lookups the app imports.
+MAP_HELPERS = """\
+/** Lazy-initialized lowercase lookup Maps for O(1) case-insensitive access. */
+let _lowerCoordsMap: Map<string, LatLng> | null = null
+let _lowerStatesMap: Map<string, string> | null = null
+let _bareCityCoordsMap: Map<string, LatLng> | null = null
+
+export function getLowerCoordsMap(): Map<string, LatLng> {
+  _lowerCoordsMap ??= new Map(Object.entries(US_CITY_COORDS).map(([k, v]) => [k.toLowerCase(), v]))
+  return _lowerCoordsMap
+}
+
+export function getLowerStatesMap(): Map<string, string> {
+  _lowerStatesMap ??= new Map(Object.entries(US_CITY_STATES).map(([k, v]) => [k.toLowerCase(), v]))
+  return _lowerStatesMap
+}
+
+export function getBareCityCoordsMap(): Map<string, LatLng> {
+  if (!_bareCityCoordsMap) {
+    _bareCityCoordsMap = new Map<string, LatLng>()
+    for (const [key, coords] of Object.entries(US_CITY_COORDS)) {
+      const bare = (key.split(',')[0] ?? key).toLowerCase()
+      if (!_bareCityCoordsMap.has(bare)) {
+        _bareCityCoordsMap.set(bare, coords)
+      }
+    }
+  }
+  return _bareCityCoordsMap
+}
+"""
 
 
 def load_csv(csv_path: Path) -> list[dict[str, str]]:
@@ -41,6 +78,7 @@ def generate(csv_path: Path) -> None:
     states_map: dict[str, str] = {}  # "City, ST" -> "ST"
     lookup_multi: dict[str, list[str]] = {}  # lowercase_name -> ["City, ST", ...]
     location: dict[str, dict[str, str]] = {}  # "City, ST" -> {"state": "ST"}
+    populations: dict[str, int] = {}  # "City, ST" -> of the place whose coords we kept
 
     for row in rows:
         name = row["city"].strip()
@@ -52,7 +90,10 @@ def generate(csv_path: Path) -> None:
             continue
 
         canonical = f"{name}, {state}"
-        coords[canonical] = (lat, lng)
+        population = int(float(row["population"] or 0))
+        if population >= populations.get(canonical, 0):
+            populations[canonical] = population
+            coords[canonical] = (lat, lng)
         states_map[canonical] = state
         location[canonical] = {"state": state}
 
@@ -61,6 +102,8 @@ def generate(csv_path: Path) -> None:
             lookup_multi[name_lower] = []
         if canonical not in lookup_multi[name_lower]:
             lookup_multi[name_lower].append(canonical)
+
+    coords.update({name: spot for name, spot in CORRECTED_COORDS.items() if name in coords})
 
     print(f"  {len(coords)} city+state variants from {len(lookup_multi)} unique names", file=sys.stderr)
 
@@ -96,6 +139,7 @@ def generate(csv_path: Path) -> None:
 
     lines.append("}")
     lines.append("")
+    lines.append(MAP_HELPERS)
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PATH.write_text("\n".join(lines), encoding="utf-8")
@@ -106,11 +150,13 @@ def generate(csv_path: Path) -> None:
     json_data = {
         "lookup": dict(sorted(lookup_multi.items())),
         "location": dict(sorted(location.items())),
+        "coords": dict(sorted(coords.items())),
     }
+    # One line per pair: a line per number would double the file.
+    text = re.sub(r"\[\s+(-?[\d.]+),\s+(-?[\d.]+)\s+\]", r"[\1, \2]", json.dumps(json_data, indent=2))
 
     JSON_OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(JSON_OUTPUT_PATH, "w") as f:
-        json.dump(json_data, f, indent=2)
+    JSON_OUTPUT_PATH.write_text(text, encoding="utf-8")
 
     json_size_kb = JSON_OUTPUT_PATH.stat().st_size / 1024
     print(f"  Generated {JSON_OUTPUT_PATH.name} ({json_size_kb:.0f} KB)", file=sys.stderr)

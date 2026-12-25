@@ -60,6 +60,11 @@ describe('SiblingsPanel', () => {
     expect(screen.getByText(/• 5th$/)).toBeInTheDocument()
   })
 
+  it('says No birthdate for a sibling CampMinder has none for', () => {
+    renderPanel({ siblings: [{ ...partner, grade: 5, grade_name: '5th', age: 0, birthdate: '' }] })
+    expect(screen.getByText('No birthdate • 5th')).toBeInTheDocument()
+  })
+
   it('lists additional programs', () => {
     renderPanel({
       siblings: [

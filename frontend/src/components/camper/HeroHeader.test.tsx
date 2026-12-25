@@ -88,6 +88,13 @@ describe('HeroHeader "Goes by" line', () => {
   })
 })
 
+describe('HeroHeader age', () => {
+  it('says No birthdate, never 0 years, when CampMinder has none', () => {
+    renderHero({ camper: { ...camper, age: 0, birthdate: '', grade: 5, grade_name: '5th' } })
+    expect(screen.getByText(/• No birthdate • 5th Grade$/)).toBeInTheDocument()
+  })
+})
+
 describe('HeroHeader adult branch', () => {
   it('drops the grade for an adult-program person', () => {
     renderHero({ isAdultProgram: true })
