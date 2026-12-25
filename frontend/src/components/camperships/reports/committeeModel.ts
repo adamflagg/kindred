@@ -395,7 +395,15 @@ export function budgetRows(committee: ApiAidCommitteeReport, pools: PoolsView): 
     kind: total ? 'total' : 'body',
     cells: [
       season(committee, row.year, row.basis),
-      poolCell(row.pool_label, row.kind, indent),
+      poolCell(
+        row.pool_label,
+        row.kind,
+        indent,
+        // A past season's awards are settled: its no-pool money is not a request still waiting for a pool.
+        row.kind === 'no_pool' && row.basis === 'r'
+          ? 'Awards that season outside every pool'
+          : undefined
+      ),
       moneyValue(row.budget),
       ...ROUNDS.flatMap((_, index) => [roundValue(row, index), pctValue(row.rounds_pct?.[index])]),
       moneyValue(row.awarded),

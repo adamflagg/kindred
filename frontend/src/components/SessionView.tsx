@@ -91,15 +91,8 @@ export default function SessionView() {
   }, [canManage, activeTab, sessionId, search, navigate])
 
   // Session hierarchy hook - handles session lookups, sub-sessions, AG sessions
-  const {
-    session,
-    allSessionsForLookup,
-    subSessions,
-    agSessions,
-    showAgArea,
-    selectedSession,
-    missing,
-  } = useSessionHierarchy({ sessionId, tabPath: tabPath ?? '' })
+  const { session, allSessionsForLookup, agSessions, showAgArea, selectedSession, missing } =
+    useSessionHierarchy({ sessionId, tabPath: tabPath ?? '' })
 
   // The provider hears which session this is after the first draw, so what it has open may still belong to the
   // last one. That reads as CampMinder here, as on a weekend: never passed through (`scenarioForWeekend`).
@@ -350,7 +343,6 @@ export default function SessionView() {
     selectedSession,
     sessionCmId: session?.cm_id,
     currentYear,
-    subSessions,
     agSessions,
   })
 

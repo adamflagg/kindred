@@ -1527,6 +1527,71 @@ async def test_the_last_point_is_the_budget_reads_own_posted() -> None:
     assert today.posted_by_week[-1].posted == budget.total.total.posted == 3000.0
 
 
+# --- A converted Round 1's match lock is Posted money (big push 128) -------------------------------------------
+
+
+@pytest.mark.parametrize("status", ["needs_offer", "held", "not_decided", "pending_approval"])
+def test_a_match_lock_counts_in_its_campminder_week_whatever_its_round_waits_on(status: str) -> None:
+    """The budget counts the lock as Posted on any round not posted, so the line does too, dated by the match's own
+    CampMinder day, never the current week."""
+    lock = _round(1, status, match_posted=400.0, match_posted_on=date(2031, 3, 25))
+    rows = [_row("a", 1, lock), _row("b", 2, _posted(1, 1000.0, date(2031, 4, 9)))]
+    assert _series(rows) == {
+        date(2031, 3, 24): 400.0,
+        date(2031, 3, 31): 400.0,
+        date(2031, 4, 7): 1400.0,
+        date(2031, 4, 14): 1400.0,
+    }
+
+
+def test_a_match_lock_below_the_line_is_not_in_committed_by_week() -> None:
+    """A type that doesn't count puts its whole round below the line, the match with it (budget.counted_part)."""
+    lock = _round(1, "needs_offer", match_posted=400.0, match_posted_on=date(2031, 3, 25), counts_toward_budget=False)
+    assert _series([_row("a", 1, lock)]) == {}
+
+
+@pytest.mark.asyncio
+async def test_the_last_point_is_the_budgets_posted_with_a_converted_round_1() -> None:
+    """The family's form took over a match-only request: Round 1 needs its offer again, holding the match CampMinder
+    posted. The budget counts that match as Posted, so the week line and Posted in CM do too."""
+    store = FakeDecisionsStore()
+    seed_request(store, "reqemma00000001")
+    snapshot = {"round": 1, "match": "400", "match_fund": "riverbend_match", "regular_open": True}
+    store.events += [
+        DecisionEvent(
+            id="ev0000000000001",
+            request_id="reqemma00000001",
+            round=1,
+            kind="match",
+            amount=Decimal(400),
+            created=T0,
+            snapshot={"fund": "riverbend_match", "source": "campminder"},
+        ),
+        DecisionEvent(
+            id="ev0000000000002",
+            request_id="reqemma00000001",
+            round=1,
+            kind="post",
+            amount=Decimal(400),
+            created=T0,
+            effective_on=date(2027, 3, 2),
+            lock_source="campminder_added",
+            snapshot=snapshot,
+        ),
+    ]
+    grants = _Grants(_grants(year=YEAR))
+    today = await _service(store, grants, _Drafts(None), _Ledger()).read(YEAR, casework=True, finance=True)
+
+    async def no_register(year: int) -> list[RegisterRow]:
+        return []
+
+    decisions = FinancialAidDecisionsService(store, FakeRules(approved()), no_register, clock=lambda: T0)
+    assert today.posted_by_week
+    assert today.posted_by_week[0].week_of == date(2027, 3, 1)
+    assert today.posted_by_week[-1].posted == (await decisions.budget(YEAR)).total.total.posted == 400.0
+    assert today.posts_undated is False
+
+
 # --- Final review: each line's overdue threshold comes from the server -----------------------------------------
 
 

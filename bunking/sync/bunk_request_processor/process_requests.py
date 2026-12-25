@@ -31,6 +31,7 @@ from .debug.trace_collector import NoOpTraceCollector, TraceCollector
 from .integration.openai_provider import OpenAIProvider
 from .orchestrator import RequestOrchestrator
 from .orchestrator.orchestrator import EnrollmentLoadError
+from .orchestrator.target_enrollment_reconcile import reconcile_targets
 from .shared.constants import ALL_PROCESSING_FIELDS, validate_source_fields
 from .shared.own_thread import on_own_thread
 
@@ -41,6 +42,8 @@ logger = get_logger(__name__)
 # PocketBase select field (see pb_migrations/1500000111). Kept here as the
 # single source of truth so the API boundary and the processor agree.
 TriggerType = Literal["upload", "scheduled", "manual"]
+
+FORCE_WITH_DRY_RUN = "--force cannot be combined with --dry-run: it clears the answers' 'processed' flags, a write"
 
 
 def load_configuration() -> dict[str, Any]:
@@ -113,7 +116,8 @@ async def process_bunk_requests(
         session_cm_ids: List of Session CM IDs to process (including related sessions)
         test_limit: Optional limit for testing
         clear_existing: Whether to clear existing requests
-        dry_run: If True, don't save to database
+        dry_run: If True, write no request and mark no answer read. The AI is still called, and paid for.
+            Traces (`collect_traces`) are debug records and are still saved.
         source_fields: Optional list of source fields to filter by
         force: If True, clear processed flags before fetching (enables reprocessing)
         debug: If True, enable verbose AI parse logging
@@ -122,7 +126,14 @@ async def process_bunk_requests(
 
     Returns:
         Processing results
+
+    Raises:
+        ValueError: On `force` with `dry_run`. Forcing means clearing the answers' `processed` flags, and
+            without that a dry run would find nothing to read.
     """
+    if force and dry_run:
+        raise ValueError(FORCE_WITH_DRY_RUN)
+
     # Create trace collector based on flag
     trace_collector: TraceCollector
     if collect_traces:
@@ -170,9 +181,11 @@ async def process_bunk_requests(
         # Nothing to process: return before the model check, so an empty run never calls OpenAI
         if not raw_requests or (len(raw_requests) == 1 and raw_requests[0].get("_empty")):
             logger.info("No new requests to process (all already processed)")
+            # Campers cancel, move and get in between uploads too, so their friends' requests are still checked.
+            target_counts = {} if dry_run else reconcile_targets(pb, year)
             return {
                 "success": True,
-                "statistics": {"requests_created": 0},
+                "statistics": {"requests_created": 0, **target_counts},
                 "already_processed": already_processed_count,
             }
 
@@ -207,6 +220,7 @@ async def process_bunk_requests(
             clear_existing=clear_existing,
             progress_callback=lambda current, total, message: logger.info(f"Progress: {current}/{total} - {message}"),
             before_ai_parse=check_model_before_ai,
+            dry_run=dry_run,
         )
 
         # Every AI call failed: the model went away mid-run. Fail the run (the job reports it) and
@@ -396,7 +410,12 @@ def main() -> None:
     parser.add_argument("--source", default="database", help="Data source (database or file path)")
     parser.add_argument("--test-limit", type=int, help="Limit processing for testing")
     parser.add_argument("--clear-existing", action="store_true", help="Clear existing requests first")
-    parser.add_argument("--dry-run", action="store_true", help="Process without saving")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Write nothing: no request saved, cleared or updated, no answer marked read. Still calls the paid AI. "
+        "Reads only answers not processed yet, so it cannot be combined with --force",
+    )
     parser.add_argument("--stats-output", type=str, help="Write JSON stats to this file (for Go integration)")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
     parser.add_argument("--trace", action="store_true", help="Enable trace logging (very verbose)")
@@ -410,6 +429,8 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+    if args.force and args.dry_run:
+        parser.error(FORCE_WITH_DRY_RUN)
 
     # Setup logging - import TRACE level for trace mode
     if args.trace:

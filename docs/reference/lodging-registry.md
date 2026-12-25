@@ -235,6 +235,10 @@ Everything references everything else by **code**, never by PocketBase id. That
 is what lets the file survive a database rebuild, and it matches the
 CampMinder-id discipline used across the rest of the schema.
 
+`has_space_heater` is recorded but not shown on the board, on purpose (owner
+ruling, 2026-08-31, kindred#2649): a portable heater moves between cabins, so it
+is not a fact about the cabin the way built-in `has_heat` is.
+
 ### Fields the loader sets itself
 
 - `is_active` — always `true` on create.

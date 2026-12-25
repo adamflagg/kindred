@@ -58,6 +58,7 @@ class OriginalRequest:
     processed: datetime | None  # Last processed timestamp
     created: datetime
     updated: datetime
+    school: str | None = None
 
     @property
     def source_field(self) -> str:
@@ -117,12 +118,16 @@ class OriginalRequestsLoader:
         self.session_cm_ids = session_cm_ids  # Target sessions to process
         self._person_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (current year)
         self._person_previous_year_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (previous year)
+        self._session_names: dict[int, str] = {}  # session CM ID -> name (current year: CampMinder reuses IDs)
 
         # Session repository for DB-based session queries
         self._session_repo = SessionRepository(pb)
-        # Cache valid bunking session IDs to avoid repeated DB calls. A failed read raises, as a failed
-        # attendee read below does: an empty set would drop every requester as not enrolled.
-        self._valid_session_ids = self._session_repo.get_valid_bunking_session_ids(year, raise_on_error=True)
+
+    def for_year(self, year: int) -> OriginalRequestsLoader:
+        """A loader for another season, with that season's enrollments loaded."""
+        loader = OriginalRequestsLoader(self.pb, year)
+        loader.load_persons_cache()
+        return loader
 
     def load_persons_cache(self) -> None:
         """Pre-load session data for the year.
@@ -135,6 +140,9 @@ class OriginalRequestsLoader:
         session year after year.
         """
         logger.info(f"Loading session data for year {self.year} (with previous year sessions)")
+        # A failed read raises, as a failed attendee read below does: an empty set would drop every
+        # requester as not enrolled.
+        valid_session_ids = self._session_repo.get_valid_bunking_session_ids(self.year, raise_on_error=True)
 
         try:
             # Get attendees for current AND previous year
@@ -159,9 +167,10 @@ class OriginalRequestsLoader:
                     # Track sessions per person - only valid bunking sessions (from DB)
                     if session:
                         session_cm_id = session.cm_id
-                        if session_cm_id in self._valid_session_ids:
+                        if session_cm_id in valid_session_ids:
                             if attendee_year == self.year:
                                 # Current year sessions
+                                self._session_names[session_cm_id] = getattr(session, "name", "")
                                 if cm_id not in self._person_sessions:
                                     self._person_sessions[cm_id] = []
                                 if session_cm_id not in self._person_sessions[cm_id]:
@@ -349,6 +358,7 @@ class OriginalRequestsLoader:
                     "last_name": person.last_name,
                     "preferred_name": getattr(person, "preferred_name", None),
                     "grade": getattr(person, "grade", None),
+                    "school": getattr(person, "school", None),
                 }
             else:
                 # expand: requester is always included - if missing, something is wrong
@@ -399,6 +409,7 @@ class OriginalRequestsLoader:
                 processed=processed,
                 created=created,
                 updated=updated,
+                school=person_data["school"] or None,
             )
 
         except Exception as e:
@@ -467,26 +478,7 @@ class OriginalRequestsLoader:
             else:
                 session_cm_id = person_sessions[0]
 
-            # Build base row from first request
-            first_req = person_requests[0]
-            row: dict[str, Any] = {
-                "requester_cm_id": cm_id,
-                "first_name": first_req.first_name,
-                "last_name": first_req.last_name,
-                "preferred_name": first_req.preferred_name,
-                "Grade": first_req.grade or 0,
-                "year": first_req.year,
-                "session_cm_id": session_cm_id,
-                # Track original request IDs for marking processed
-                "_original_request_ids": {},
-            }
-
-            # Add each field's content
-            for req in person_requests:
-                row[req.field] = req.content
-                row["_original_request_ids"][req.field] = req.id
-
-            result.append(row)
+            result.append(self.build_row(person_requests, session_cm_id))
 
         if skipped_wrong_session > 0:
             logger.info(f"Skipped {skipped_wrong_session} persons not in target sessions {self.session_cm_ids}")
@@ -497,6 +489,33 @@ class OriginalRequestsLoader:
             f"Converted {included_request_count} requests to {len(result)} orchestrator rows (from {len(requests)} total)"
         )
         return result
+
+    def build_row(self, person_requests: list[OriginalRequest], session_cm_id: int) -> dict[str, Any]:
+        """One camper's orchestrator row. The debug screens build theirs here too, so both send the AI the same."""
+        first_req = person_requests[0]
+        row: dict[str, Any] = {
+            "requester_cm_id": first_req.requester_cm_id,
+            "first_name": first_req.first_name,
+            "last_name": first_req.last_name,
+            "preferred_name": first_req.preferred_name,
+            "Grade": first_req.grade or 0,
+            "year": first_req.year,
+            "session_cm_id": session_cm_id,
+            # For the matching step (Phase 3) alone. "school" and "Session" are not used for these: Phase 1
+            # reads those keys, and its prompt would change with them. By id, because the orchestrator picks
+            # its own session for a camper in two.
+            "requester_school": first_req.school,
+            "session_names": self._session_names,
+            # Track original request IDs for marking processed
+            "_original_request_ids": {},
+        }
+
+        # Add each field's content
+        for req in person_requests:
+            row[req.field] = req.content
+            row["_original_request_ids"][req.field] = req.id
+
+        return row
 
     def mark_as_processed(self, request_ids: list[str]) -> int:
         """Mark original_bunk_requests as processed.

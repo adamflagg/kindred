@@ -3,6 +3,7 @@ package sync
 import (
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/pocketbase/dbx"
@@ -212,6 +213,20 @@ func (o *Orchestrator) pruneSyncRuns() {
 		slog.Warn("Failed to scan sync_runs for pruning", "cutoff", cutoff, "error", err)
 		return
 	}
+	if len(stale) == 0 {
+		return
+	}
+
+	// The run that says which upload a season's bunk notes came from is kept however old it is:
+	// without it an old file on disk would be imported over them (bunk_upload_guard.go).
+	uploads, err := uploadRuns(o.app, 0)
+	if err != nil {
+		slog.Warn("Failed to scan sync_runs for pruning", "cutoff", cutoff, "error", err)
+		return
+	}
+	stale = slices.DeleteFunc(stale, func(rec *core.Record) bool {
+		return slices.ContainsFunc(uploads, func(run uploadRun) bool { return run.ID == rec.Id })
+	})
 	if len(stale) == 0 {
 		return
 	}
