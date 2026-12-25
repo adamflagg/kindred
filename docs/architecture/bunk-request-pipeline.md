@@ -157,6 +157,7 @@ For each CSV row:
         │  CampMinder's own field was read and is blank):
         │   └─ In one transaction, DELETE the original_bunk_requests record and the
         │      bunk_requests made from it (staff's edits too; hand-made ones stay)
+        │      Once the camper's last bunking session has ended: delete neither
         │
         └─ IF content exists:
             ├─ Calculate MD5 hash: md5(content) → hex string
@@ -586,6 +587,8 @@ The system has **two layers of delta detection**:
 6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one
 
 **Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
+
+**A cleared answer deletes nothing once the camper's summer is over** (owner, 2026-12-24; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. The answer stays too. This covers a blank cell only: a changed answer still replaces its requests, and a camper missing from the file still loses theirs.
 
 **Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 

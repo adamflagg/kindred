@@ -264,7 +264,7 @@ An upload that lands while another import or processing run is going is saved an
 - Flags low-confidence matches for manual review
 
 ### 3. Re-uploading
-Re-upload is safe: unchanged rows are detected and left alone, so only new or edited text is reprocessed. An answer that changed replaces the requests made from the old one, and a cell that is now blank removes them, staff's edits of those requests included. Requests staff made by hand stay. A column the file does not have changes nothing.
+Re-upload is safe: unchanged rows are detected and left alone, so only new or edited text is reprocessed. An answer that changed replaces the requests made from the old one, and a cell that is now blank removes them, staff's edits of those requests included, until the camper's last summer session has ended; after that a blank cell removes nothing. Requests staff made by hand stay. A column the file does not have changes nothing.
 
 ### 4. Review Import Results
 The pipeline indicator and the sync status page report:

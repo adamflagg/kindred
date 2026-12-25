@@ -46,6 +46,7 @@ type uploadFixture struct {
 	app core.App
 	o   *Orchestrator
 	dir string
+	now time.Time // when the imports run; zero for the real time
 }
 
 func newUploadFixture(t *testing.T) *uploadFixture {
@@ -112,6 +113,9 @@ func (f *uploadFixture) removeFiles(t *testing.T) {
 func (f *uploadFixture) night(t *testing.T, year int) *BunkRequestsSync {
 	t.Helper()
 	s := NewBunkRequestsSync(f.app, newParallelTestCampMinderClient(t, year))
+	if !f.now.IsZero() {
+		s.now = func() time.Time { return f.now }
+	}
 	err := f.o.RunSingleSyncWithService(context.Background(), "bunk_requests", s, newBatch(triggerDaily).forYear(year))
 	if err != nil {
 		t.Fatalf("start bunk_requests: %v", err)

@@ -70,6 +70,9 @@ type BunkRequestsSync struct {
 	answersWithRequests map[answerKey]bool
 	// enrollmentHold is enrollmentDeleteHold as it stood before the enrolled list was read.
 	enrollmentHold string
+	// summerOver is the campers whose requests a cleared answer no longer deletes.
+	summerOver map[int]bool
+	now        func() time.Time
 }
 
 // answerKey is one camper's answer to one question.
@@ -84,6 +87,7 @@ func NewBunkRequestsSync(app core.App, client *campminder.Client) *BunkRequestsS
 		BaseSyncService: NewBaseSyncService(app, client),
 		validPersonIDs:  make(map[int]string),
 		csvPersonIDs:    make(map[int]bool),
+		now:             time.Now,
 	}
 }
 
@@ -141,6 +145,9 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 	}
 
 	if s.answeredBefore, err = enrolledCampersWithAnswers(s.App, currentYear); err != nil {
+		return err
+	}
+	if s.summerOver, err = campersWhoseSummerIsOver(s.App, currentYear, s.now()); err != nil {
 		return err
 	}
 
@@ -501,6 +508,10 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 //
 // It also runs with no answer row left, for the requests of an answer cleared before this rule, or
 // cleared while the processor was still reading it.
+//
+// Once the camper's summer is over it deletes nothing, the answer included (owner, 2026-12-24): the
+// requests are then the record of that summer, and the answer often goes blank only because the
+// family signed up for something else.
 func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey, year int) error {
 	if s.answersWithRequests == nil {
 		if err := s.loadAnswersWithRequests(year); err != nil {
@@ -508,6 +519,10 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 		}
 	}
 	if len(answers) == 0 && !s.answersWithRequests[key] {
+		return nil
+	}
+	if s.summerOver[key.personCMID] {
+		s.Stats.Skipped += len(answers)
 		return nil
 	}
 	deleted := 0
@@ -539,6 +554,32 @@ func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey,
 	}
 	s.Stats.Deleted += deleted
 	return nil
+}
+
+// campersWhoseSummerIsOver is every camper whose last session of the year ended before today, camp
+// time. An answer names no session and the processor may file its requests under any the camper is
+// enrolled in, so all of them have to be over. Only session types with bunk requests count
+// (VALID_BUNKING_SESSION_TYPES in Python): a fall weekend does not reopen the summer. A session with
+// no end date is not over.
+func campersWhoseSummerIsOver(app core.App, year int, now time.Time) (map[int]bool, error) {
+	var ids []int
+	err := app.DB().NewQuery(`
+		SELECT a.person_id
+		FROM attendees a
+		JOIN camp_sessions s ON s.id = a.session
+		WHERE a.year = {:year} AND a.status_id = 2 AND a.` + retiredAtField + ` = ''
+		  AND s.session_type IN ('` + sessionTypeMain + `', '` + sessionTypeEmbedded + `', 'ag')
+		GROUP BY a.person_id
+		HAVING MIN(s.end_date) != '' AND MAX(substr(s.end_date, 1, 10)) < {:today}`).
+		Bind(dbx.Params{"year": year, "today": now.In(campLocation()).Format("2006-01-02")}).Column(&ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading whose summer is over: %w", err)
+	}
+	over := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		over[id] = true
+	}
+	return over, nil
 }
 
 func (s *BunkRequestsSync) loadAnswersWithRequests(year int) error {
