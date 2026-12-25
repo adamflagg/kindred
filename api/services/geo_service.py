@@ -147,13 +147,19 @@ def _is_in(hit: dict[str, Any], state: str, country: str) -> bool:
     return in_state and country.lower() in ("", address.get("country_code"))
 
 
-def _town(name: str, city: str, state: str) -> tuple[str, str]:
-    """The town and state to look a city up by. "City, ST" says both, and the state in it is the one it's filed under."""
+def _town(name: str, state: str) -> tuple[str, str]:
+    """The town and state to look a city up by. Its name says which town it is.
+
+    In "City, ST" the state is the one it's filed under. Another ending ("London, UK") only stands in for a state
+    nobody gave.
+    """
     town, _, suffix = name.partition(", ")
-    return (town, suffix) if suffix else (city or name, state)
+    return town, suffix if _is_us_state(suffix) or not state else state
 
 
-async def geocode_location(name: str, city: str, state: str, country: str = "") -> tuple[float, float] | None:
+async def geocode_location(
+    name: str, city: str, state: str, country: str = "", *, raise_errors: bool = False
+) -> tuple[float, float] | None:
     """Geocode a location using Nominatim (OpenStreetMap).
 
     The first hit inside the state and country wins. Any other is refused: "Cambridge" alone is in England.
@@ -163,6 +169,7 @@ async def geocode_location(name: str, city: str, state: str, country: str = "") 
         city: City name
         state: State abbreviation
         country: Two-letter country code. Empty means the US when the state is one of its states.
+        raise_errors: Raise when no answer came, instead of returning None as for a place that wasn't found.
 
     Returns:
         (lat, lng) tuple if successful, None otherwise.
@@ -191,6 +198,8 @@ async def geocode_location(name: str, city: str, state: str, country: str = "") 
             return (float(hit["lat"]), float(hit["lon"])) if hit else None
     except Exception:
         logger.warning("Geocoding failed for %s", place, exc_info=True)
+        if raise_errors:
+            raise
         return None
 
 
@@ -862,7 +871,7 @@ class GeoService:
         # Attempt geocoding for canonical overrides with city+state
         if data.override_type == "canonical" and data.city and data.state:
             if data.category == "city":
-                coords = await geocode_location("", *_town(data.canonical_name, data.city, data.state))
+                coords = await geocode_location("", *_town(data.canonical_name, data.state))
             else:
                 coords = await geocode_location(data.canonical_name, data.city, data.state)
             if coords:
@@ -1100,11 +1109,17 @@ class GeoService:
             state = location.get("state") or (row.state if row else "")
             country = (getattr(row, "address_country", "") or "") if row else ""
 
+            asked_name = name
             if category == "city":
-                city, state = _town(name, city, state)
-                coords = await geocode_location("", city, state, country)
-            else:
-                coords = await geocode_location(name, city, state, country)
+                asked_name = ""
+                city, state = _town(name, state)
+            try:
+                coords = await geocode_location(asked_name, city, state, country, raise_errors=True)
+            except Exception:  # logged there; no row is saved, so the next run asks again
+                skipped += 1
+                skipped_names.append(name)
+                await asyncio.sleep(1.0)
+                continue
 
             if coords:
                 lat, lng = coords

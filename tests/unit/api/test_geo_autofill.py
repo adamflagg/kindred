@@ -125,6 +125,27 @@ class TestAutofillFindsAnApprovedPlaceThatIsNotListed:
         saved = pb.overrides.create.call_args.args[0]
         assert (saved["lat"], saved["lng"]) == (52.2, 0.12)
 
+    async def test_a_lookup_that_got_no_answer_is_tried_again_next_time(self, geocoder: AsyncMock) -> None:
+        """A place marked as looked up is never asked for again, so only an answer may mark it."""
+        pb = FakePB(
+            [override("canonical", "Oakdale Springs, CA", category="city")], [city_in_use("Oakdale Springs, CA")]
+        )
+        geocoder.side_effect = TimeoutError
+
+        result = await service(pb).batch_resolve_coords("city", 2026)
+
+        assert result["skipped_names"] == ["Oakdale Springs, CA"]
+        pb.overrides.create.assert_not_called()
+
+    async def test_a_place_the_geocoder_does_not_know_is_asked_for_once(self, geocoder: AsyncMock) -> None:
+        pb = FakePB(
+            [override("canonical", "Oakdale Springs, CA", category="city")], [city_in_use("Oakdale Springs, CA")]
+        )
+
+        await service(pb).batch_resolve_coords("city", 2026)
+
+        assert pb.overrides.create.call_args.args[0]["nominatim_status"] == "no_result"
+
     @pytest.mark.parametrize("decision", ["merge", "rejected"])
     async def test_a_name_staff_gave_up_since_is_not_looked_up(self, geocoder: AsyncMock, decision: str) -> None:
         rows = [
@@ -193,15 +214,16 @@ class TestAnAnswerFromElsewhereIsRefused:
         assert (saved.lat, saved.lng) == (42.37, -71.1)
         assert "q" not in asked(geocoder)
 
+    @pytest.mark.parametrize("name", ["Oakdale Springs, CA", "Oakdale Springs"])
     async def test_a_town_created_by_hand_is_looked_up_by_its_name_not_its_neighbours(
-        self, geocoder: AsyncMock
+        self, geocoder: AsyncMock, name: str
     ) -> None:
         """The City box may hold the larger town next door. The name says which town it is, as in Auto-fill All."""
         answers(geocoder, hit(37.9, -122.3, "US-CA"))
         typed = OverrideCreate(
             category="city",
             override_type="canonical",
-            canonical_name="Oakdale Springs, CA",
+            canonical_name=name,
             city="Riverside",
             state="CA",
             year=2026,
@@ -210,6 +232,21 @@ class TestAnAnswerFromElsewhereIsRefused:
         await service(FakePB()).create_override(typed)
 
         assert (asked(geocoder)["city"], asked(geocoder)["state"]) == ("Oakdale Springs", "CA")
+
+    async def test_a_country_after_the_name_does_not_replace_the_state(self, geocoder: AsyncMock) -> None:
+        answers(geocoder, IN_ENGLAND)
+        typed = OverrideCreate(
+            category="city",
+            override_type="canonical",
+            canonical_name="Cambridge, UK",
+            city="Cambridge",
+            state="England",
+            year=2026,
+        )
+
+        saved = await service(FakePB()).create_override(typed)
+
+        assert (saved.lat, saved.lng) == (52.2, 0.12)
 
     @pytest.mark.parametrize(("state", "country", "codes"), [("MA", "", "us"), ("", "GB", "gb")])
     async def test_only_that_country_is_searched(
