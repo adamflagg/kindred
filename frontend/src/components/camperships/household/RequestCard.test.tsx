@@ -752,16 +752,13 @@ describe('a C1 round on the decision panel', () => {
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent('Set by Registrar, Oct 7:')
   })
 
-  describe('an added or rule-made request (PR 3; design rule 9)', () => {
+  describe('an added or match request (PR 3; design rule 9)', () => {
     const added = {
       addition_id: 'addemmatwr0001',
       origin: 'added' as const,
       added_by: 'registrar@example.com',
       added_at: '2027-03-03 18:00:00.000Z',
       added_reason: 'Asked at TWR registration; the form names one program',
-      reviewed: null,
-      reviewed_by: '',
-      reviewed_at: '',
       posted_rounds: [],
       live: true,
     }
@@ -778,57 +775,18 @@ describe('a C1 round on the decision panel', () => {
       )
     })
 
-    const fromRegistration = {
-      ...added,
-      origin: 'registration_ask' as const,
-      added_by: 'system:registration_ask',
-      added_reason: '',
-      reviewed: false,
-      asked: 640,
-      asked_on: '2026-10-01',
-      form_elsewhere: true,
-    }
-
-    it('marks a request from registration "check" until it is reviewed, its reason a line of its own', () => {
-      renderCard(householdRequest(ROW_EMMA, { addition: fromRegistration }))
-      const words = `Made from the $640 typed when signing up for ${ROW_EMMA.session_name}, Oct 1. The aid form names another session.`
-      expect(screen.getByText('check')).toHaveAttribute('title', words)
-      expect(screen.getByTestId('origin-reason')).toHaveTextContent(words)
-      expect(screen.queryByTestId('added-by')).toBeNull()
-    })
-
-    it("names the session in the reason as Camperships does, never CampMinder's raw name", () => {
-      const scit = { ...ROW_EMMA, session_name: 'Counselor In-Training', session_type: 'scit' }
-      renderCard(householdRequest(scit, { addition: fromRegistration }))
-      expect(screen.getByTestId('origin-reason')).toHaveTextContent(
-        'Made from the $640 typed when signing up for SCIT, Oct 1. The aid form names another session.'
-      )
-    })
-
-    it('draws no mark once it is reviewed, and says who reviewed it', () => {
+    it('marks one the retired registration rule left stored "added", in the words it was made with', () => {
+      const reason =
+        "CampMinder registration ask $290, typed 2027-09-30 at this session's registration"
       renderCard(
         householdRequest(ROW_EMMA, {
-          addition: {
-            ...fromRegistration,
-            reviewed: true,
-            reviewed_by: 'registrar@example.com',
-            reviewed_at: '2027-02-02 18:00:00.000Z',
-          },
+          addition: { ...added, added_by: 'system:registration_ask', added_reason: reason },
         })
       )
-      expect(screen.queryByText('check')).toBeNull()
-      expect(screen.getByTestId('origin-reason')).toHaveTextContent(
-        `Made from the $640 typed when signing up for ${ROW_EMMA.session_name}, Oct 1. Reviewed by Registrar, Feb 2.`
+      expect(screen.getByText('added')).toBeInTheDocument()
+      expect(screen.getByTestId('added-by')).toHaveTextContent(
+        `Added by Registration ask, Mar 3: “${reason}”`
       )
-    })
-
-    it.each([
-      ['withdrawn', { request_status: 'withdrawn' }],
-      ['in a closed season', { closed: true }],
-    ])('draws no "check" on one that is %s', (_, over) => {
-      renderCard(householdRequest({ ...ROW_EMMA, ...over }, { addition: fromRegistration }))
-      expect(screen.queryByText('check')).toBeNull()
-      expect(screen.getByTestId('origin-reason')).toBeInTheDocument()
     })
 
     it('says a request made for a match was, in one line', () => {
@@ -839,32 +797,6 @@ describe('a C1 round on the decision panel', () => {
       expect(screen.getByTestId('origin-reason')).toHaveTextContent(
         'Made Mar 3 for a match CampMinder posted. Change the match in CampMinder, not here.'
       )
-    })
-
-    it("says the family's ask changed since a rule-made request was made (OD-19 ruling 3)", () => {
-      renderCard(
-        householdRequest(ROW_EMMA, {
-          addition: {
-            ...added,
-            origin: 'registration_ask',
-            added_reason: '',
-            reviewed: true,
-            ask_changed: { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false },
-          },
-        })
-      )
-      expect(screen.getByTestId('ask-changed')).toHaveTextContent(
-        'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
-      )
-    })
-
-    it('says nothing of the ask when it has not changed', () => {
-      renderCard(
-        householdRequest(ROW_EMMA, {
-          addition: { ...added, origin: 'registration_ask', added_reason: '', reviewed: true },
-        })
-      )
-      expect(screen.queryByTestId('ask-changed')).toBeNull()
     })
 
     it('says who removed an added request, when and why, and that its decisions are kept (mock step 17)', () => {

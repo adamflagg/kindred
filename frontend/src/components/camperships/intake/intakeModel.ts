@@ -72,7 +72,7 @@ export const SEGMENTS: ReadonlyArray<{
     value: 'look',
     label: 'Needs a look',
     title:
-      'Needs a look: CampMinder aid on no request, an enrollment no request holds, a session that is unclear, or a request made from a registration ask that no one has reviewed yet.',
+      'Needs a look: CampMinder aid on no request, an enrollment no request holds, or a session that is unclear.',
   },
   {
     value: 'reg',
@@ -359,11 +359,10 @@ export function whyWords(
             long: `No request for ${full}. The camper is enrolled, but ${(row.answers ?? []).length > 0 ? 'their' : "the household's"} aid form names no program for it.`,
           }
     }
-    // The registration-ask rule (2027 on) makes a request from an ask typed at one registration; these say why not.
+    // From 2027: the amount typed at registration can't be tied to this session. It is a signal, never a request.
     case 'registration_ask_ambiguous': {
       const tiny = gap.map((g) => tinyName(g.session_cm_id, names)).join(', ')
       const full = gap.map((g) => fullName(g.session_cm_id, names)).join(', ')
-      // OD-19: a Family Camp family request is made only when its campers asked one amount.
       if (row.why_not_detail === 'family_asks_differ')
         return {
           short: `None for ${tiny}: the family's asks differ`,
@@ -419,41 +418,14 @@ export function footerWords(rows: readonly FormIntakeRowOut[]): string {
 /** What an origin mark reads: Form intake's Became and the household page's `addition` share these fields. */
 export interface OriginFacts {
   readonly origin: BecameOut['origin']
-  readonly reviewed?: boolean | null | undefined
   readonly added_by?: string | undefined
   readonly added_at?: string | undefined
   readonly added_reason?: string | undefined
-  readonly reviewed_by?: string | undefined
-  readonly reviewed_at?: string | undefined
-  /** From registration only: the amount typed there, the plain day at camp (never shifted), and whether the aid form is on another session. */
-  readonly asked?: number | null | undefined
-  readonly asked_on?: string | undefined
-  readonly form_elsewhere?: boolean | undefined
 }
 
-/** What the mark reads of the request itself: whether anything is left to review (the grid row's own fields). */
-export interface OriginRequest {
-  readonly request_status: string | null
-  readonly cancellation?: unknown
-  readonly closed?: boolean | undefined
-}
-
-/** The statuses Form intake still asks for a review in (`waiting` in financial_aid_form_intake.py). */
-const REVIEWABLE: readonly string[] = ['active', 'unmatched_session', 'duplicate_pending']
-
-/**
- * A request's origin mark, or none. "check" only while there is something to check: a request from registration that is
- * reviewed, cancelled, withdrawn or in a closed season has no mark.
- */
-export function originOf(b: OriginFacts, request: OriginRequest): MarkOrigin | null {
-  if (b.origin === 'added' || b.origin === 'match') return b.origin
-  if (b.origin !== 'registration_ask' || b.reviewed === true) return null
-  const open =
-    REVIEWABLE.includes(request.request_status ?? '') &&
-    (request.cancellation ?? null) === null &&
-    request.closed !== true
-  return open ? 'check' : null
-}
+/** A request's origin mark, or none for one the aid form made. */
+export const originOf = (b: OriginFacts): MarkOrigin | null =>
+  b.origin === 'added' || b.origin === 'match' ? b.origin : null
 
 /** Who and when, in the page's words: the household page names staff from their email and reads the day at camp. */
 export interface OriginWords {
@@ -486,50 +458,11 @@ export function addedByWords(b: OriginFacts, words: OriginWords = PLAIN_WORDS): 
  * Why a request is here though the aid form did not make it, in one plain line (owner 2026-12-24): the opened row's and
  * the household card's line, and the mark's title. '' for a request the form made.
  */
-export function originReason(
-  b: OriginFacts,
-  session: string,
-  words: OriginWords = PLAIN_WORDS
-): string {
+export function originReason(b: OriginFacts, words: OriginWords = PLAIN_WORDS): string {
   if (b.origin === 'added') return addedByWords(b, words)
   if (b.origin === 'match')
     return `Made${b.added_at ? ` ${words.day(b.added_at)}` : ''} for a match CampMinder posted. Change the match in CampMinder, not here.`
-  if (b.origin !== 'registration_ask') return ''
-  const amount = b.asked == null ? 'amount' : formatMoney(b.asked)
-  const made = `Made from the ${amount} typed when signing up for ${session}${b.asked_on ? `, ${formatShortDate(b.asked_on)}` : ''}.`
-  if (b.reviewed === true) {
-    const by = wordsOr(b.reviewed_by, '')
-    return `${made} Reviewed by ${by === '' ? 'staff' : words.who(by)}${b.reviewed_at ? `, ${words.day(b.reviewed_at)}` : ''}.`
-  }
-  return b.form_elsewhere === true ? `${made} The aid form names another session.` : made
-}
-
-/**
- * A rule-made request no one has reviewed, or whose family changed its ask since it was reviewed (OD-19): the row's
- * Mark Reviewed (casework).
- */
-export const unreviewed = (row: FormIntakeRowOut): BecameOut | undefined =>
-  (row.became ?? []).find(
-    (b) =>
-      b.origin === 'registration_ask' &&
-      (b.reviewed !== true || b.ask_changed?.reviewed === false) &&
-      (b.addition_id ?? '') !== '' &&
-      b.status !== 'withdrawn' &&
-      b.status !== 'cancelled'
-  )
-
-/**
- * OD-19 ruling 3, in B3's plain words (owner 2026-12-08): the amount the family entered now, the day it changed, and
- * what the request is. The household card's note and Mark Reviewed's title.
- */
-export function askChangedWords(change: {
-  readonly amount: number
-  readonly changed_on: string
-  readonly made_at: number
-  /** Ruling 7: the request's amount now, a correction included; the amount it was made at when not read. */
-  readonly request_ask?: number | null | undefined
-}): string {
-  return `The family changed the amount entered at registration to ${formatMoney(change.amount)} (${campDayOf(change.changed_on)}). This request is ${formatMoney(change.request_ask ?? change.made_at)}.`
+  return ''
 }
 
 // ── Remove… (the household card) ───────────────────────────────────────────────────────────────

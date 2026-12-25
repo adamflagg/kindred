@@ -16,15 +16,8 @@ import { ConfirmationState, OriginMark } from '../marks/RequestMarks'
 import { StatusPill } from '../../../kit/Pills'
 import { RetiredMark } from '../../../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
-import {
-  addedByWords,
-  askChangedWords,
-  originOf,
-  originReason,
-  type OriginWords,
-} from '../intake/intakeModel'
+import { addedByWords, originOf, originReason, type OriginWords } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
-import { aidSessionName } from '../sessions/sessionShort'
 import { TO_PLACE_STEP, TODO_LOWER_AWARD, TODO_REFUND_GRANT } from '../requests/attention'
 import { requestStage } from '../requests/stage'
 import { DecisionPanel } from './DecisionPanel'
@@ -245,19 +238,12 @@ export function RequestCard({
   const [costDetail, setCostDetail] = useState(false)
   const override = row.cost_override ?? null
   const names = staffNames(page)
-  // PR 3 (design rule 9): an added or rule-made request carries its origin mark and its reason; staff read by name,
+  // PR 3 (design rule 9): an added or match request carries its origin mark and its reason; staff read by name,
   // the day at camp.
   const addition = request.addition ?? null
-  const origin = addition === null ? null : originOf(addition, row)
+  const origin = addition === null ? null : originOf(addition)
   const originWords: OriginWords = { who: (actor) => whoWords(actor, names), day: costDay }
-  const reason =
-    addition === null
-      ? ''
-      : originReason(
-          addition,
-          aidSessionName(row.session_name, row.session_type ?? ''),
-          originWords
-        )
+  const reason = addition === null ? '' : originReason(addition, originWords)
   return (
     <div id={`request-${row.request_id}`} className={`${HH_CARD} space-y-1.5`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -339,12 +325,6 @@ export function RequestCard({
             {addition.added_by ? whoWords(addition.added_by, names) : 'staff'}
           </b>
           {addition.added_at ? `, ${costDay(addition.added_at)}` : ''}: “{addition.added_reason}”
-        </p>
-      )}
-      {addition?.ask_changed && addition.live !== false && (
-        // OD-19 ruling 3: shown, never applied. Staff decide; Mark Reviewed on Form intake clears its look.
-        <p data-testid="ask-changed" className={HH_AMBER_NOTE}>
-          {askChangedWords(addition.ask_changed)}
         </p>
       )}
       {row.cancellation && (

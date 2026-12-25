@@ -1,15 +1,13 @@
 /**
  * Where a request came from (design-language rule 9), one short word each so no list column grows for it: staff made it
- * with Add a Request… ("added"), the dashboard made it for a match CampMinder posted ("match", never a fund's name), or
- * made it from registration and it is still to be reviewed ("check", amber). One from registration with nothing left to
- * review has no mark. The reason is a line of its own (`originReason`). `OriginMark` draws them.
+ * with Add a Request… ("added"), or the dashboard made it for a match CampMinder posted ("match", never a fund's name).
+ * The reason is a line of its own (`originReason`). `OriginMark` draws them.
  */
-export type MarkOrigin = 'added' | 'match' | 'check'
+export type MarkOrigin = 'added' | 'match'
 
 export const ORIGIN_WORDS: Readonly<Record<MarkOrigin, string>> = {
   added: 'added',
   match: 'match',
-  check: 'check',
 }
 
 /**

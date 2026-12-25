@@ -92,8 +92,6 @@ export interface SessionLine {
   readonly request: 'request' | 'none' | 'unclear' | 'family' | 'cancelled'
   /** The request standing on the session (or the unclear one that could be it), '' for none (B4's chips open it). */
   readonly requestId: string
-  /** A request made from the registration amount: its amount now (a correction included), else as made. */
-  readonly amount: number | null
   /** A request status that is not active, in words ("duplicate pending"); never "active". */
   readonly note: string | null
   /** Amber for a note that needs staff ("no fee yet"), else muted. */
@@ -141,10 +139,6 @@ const unclearOn = (row: FormIntakeRowOut, sid: number): BecameOut | undefined =>
       (b.candidate_session_cm_ids ?? []).includes(sid)
   )
 
-// Its amount now (B4 mock: after Update Amount… the line reads the new amount), else the amount it was made from.
-const fromRegistration = (b: BecameOut): number | null =>
-  b.origin === 'registration_ask' ? (b.current_ask ?? b.ask) : null
-
 /**
  * One line per session: every enrolled session, then a session the row left that a request still stands on (B3: a
  * cancelled session shows only when there is something to do about it; B4: a waitlisted one never does, its request
@@ -176,7 +170,6 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
             : family
               ? 'family'
               : 'none'
-    const amount = b === undefined ? null : fromRegistration(b)
     const priceless = b?.price_missing === true && b.status === 'active'
     const note =
       b !== undefined
@@ -203,11 +196,9 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
               ? 'No request.'
               : gone !== undefined
                 ? 'A request is still open on it.'
-                : amount !== null
-                  ? `A request, from the ${formatMoney(amount)} entered at registration.`
-                  : b?.origin === 'added'
-                    ? `${addedByWords(b, INTAKE_WORDS)}.`
-                    : `A request${note === null ? '' : `, ${note}`}.`
+                : b?.origin === 'added'
+                  ? `${addedByWords(b, INTAKE_WORDS)}.`
+                  : `A request${note === null ? '' : `, ${note}`}.`
     const price = priceless
       ? ' No fee yet: the program has no rates or tuition entered for the season, so the request waits for them.'
       : ''
@@ -217,7 +208,6 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
       mark,
       name: tinyName(namedSession(row, sid), names),
       request,
-      amount,
       note,
       noteAmber: priceless,
       title: `${fullName(namedSession(row, sid), names)}: ${where}. ${what}${price}`,
@@ -244,10 +234,6 @@ export const JARGON: readonly string[] = ['reg. ask', 'became', 'covers', 'bucke
  * camper, sessions and amounts (`todoParts`).
  */
 export const REASON_TODO: Readonly<Record<string, string>> = {
-  registration_ask_unreviewed:
-    'New request from the amount entered at registration. Check it. (Two or more sessions: "New TWR request from …". A Family Camp family: "New FC6 request: both kids entered $1,200 at registration. Check it.")',
-  registration_ask_changed:
-    'The family has since changed that to $X (date). Update the request if needed. (Already reviewed: "The family changed the amount entered at registration to $X (date). This request is $Y: update it if needed.")',
   enrolled_no_request:
     "<Camper> is in S4, but the aid form doesn't list it. Add a request if the family wants aid for it.",
   registration_ask_ambiguous:
@@ -300,12 +286,6 @@ const LEFT_VERB: Readonly<Record<string, string>> = {
 }
 /** What CampMinder recorded, for a request it cancelled (B4 ruling 5). */
 const CAMPMINDER_VERB: Readonly<Record<string, string>> = { withdrawn: 'withdrew from' }
-
-const LIVE: ReadonlySet<BecameOut['status']> = new Set([
-  'active',
-  'session_unclear',
-  'duplicate_pending',
-])
 
 /**
  * The sessions the adult's other requests hold: settling a request there would be refused. A cancelled one still holds
@@ -374,49 +354,6 @@ export function todoParts(
           ? `${who(row, true)} is no longer enrolled in ${tiny(l.session_cm_id)}${when}, but its request is still open: cancel it.`
           : `${who(row, true)} ${verb} ${tiny(l.session_cm_id)}${when} but its request is still open: cancel it.`
     )
-  }
-
-  // New requests made from the amount entered at registration, and amounts changed since.
-  const ruleMade = (row.became ?? []).filter(
-    (b) => b.origin === 'registration_ask' && LIVE.has(b.status) && (b.addition_id ?? '') !== ''
-  )
-  for (const b of ruleMade) {
-    const fresh = b.reviewed !== true && reasons.has('registration_ask_unreviewed')
-    const change = b.ask_changed && !b.ask_changed.reviewed ? b.ask_changed : null
-    if (!fresh && (change === null || !reasons.has('registration_ask_changed'))) continue
-    const named = lines.length > 1 ? `${tiny(b.session_cm_id)} ` : ''
-    // A new request on a session the camper has since left: the "cancel it" sentence above already covers it.
-    if (fresh && left.some((l) => l.session_cm_id === b.session_cm_id)) continue
-    if (fresh) {
-      const kids = isFamily(row)
-        ? (
-            (row.family_asks ?? []).find((f) => f.session_cm_id === b.session_cm_id)?.amounts ?? []
-          ).filter((a) => a === b.ask).length
-        : 0
-      if (left.length > 0 && !isFamily(row))
-        say(
-          `${tiny(b.session_cm_id)} has its own new request, from the ${money(b.ask)} entered at registration.`
-        )
-      else if (kids >= 2)
-        say(
-          `New ${named}request: ${kids === 2 ? 'both kids' : `all ${String(kids)} kids`} entered ${money(b.ask)} at registration.`
-        )
-      else say(`New ${named}request from the ${money(b.ask)} entered at registration.`)
-      if (change !== null)
-        say(
-          'The family has since changed that to ',
-          { bold: money(change.amount) },
-          ` (${campDayOf(change.changed_on)}). Update the request if needed.`
-        )
-      else if (left.length === 0 || isFamily(row)) out.push(' Check it.')
-    } else if (change !== null) {
-      say(
-        'The family changed the amount entered at registration to ',
-        { bold: money(change.amount) },
-        // Ruling 7: the request's amount now, a correction included.
-        ` (${campDayOf(change.changed_on)}). This ${named}request is ${money(change.request_ask ?? b.ask)}: update it if needed.`
-      )
-    }
   }
 
   // A request with no session, whose choices staff pick from.

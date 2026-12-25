@@ -16,7 +16,6 @@ import { Money } from '../../../kit/MoneyText'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { INTAKE_WORDS, originOf, originReason } from '../intake/intakeModel'
 import { OriginMark } from '../marks/RequestMarks'
-import { aidSessionName } from '../sessions/sessionShort'
 import { NeedsAttentionCell } from './NeedsAttentionCell'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
@@ -267,7 +266,7 @@ function renderFor(
       return (row) => {
         const { text } = sessionCell(row, sessionOf)
         const from = row.came_from ?? null
-        const origin = from === null ? null : originOf(from, row)
+        const origin = from === null ? null : originOf(from)
         // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
         if (from === null || origin === null) return <span className={KIT_CUT}>{text}</span>
         // Where it came from, the household card's own mark (design-language §6). `w-max`: the line is as wide as its
@@ -277,11 +276,7 @@ function renderFor(
             <span className="min-w-0 truncate">{text}</span>
             <OriginMark
               origin={origin}
-              title={originReason(
-                from,
-                aidSessionName(row.session_name, row.session_type ?? ''),
-                INTAKE_WORDS
-              )}
+              title={originReason(from, INTAKE_WORDS)}
               className="flex-none"
             />
           </span>

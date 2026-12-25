@@ -7,9 +7,8 @@ import { FORM_SOURCE_WORDS, ORIGIN_WORDS, type FormSource, type MarkOrigin } fro
 import { StatusPill } from '../../../kit/Pills'
 
 /**
- * Where a request came from (design-language rule 9): "added" and "match" are outlined (`line`); "check", a request made
- * from registration that is still to be reviewed, is amber. Requests and the household card both draw it here, and both
- * say its reason on a line of their own; the title repeats that line.
+ * Where a request came from (design-language rule 9): "added" or "match", outlined (`line`). Requests and the household card
+ * both draw it here, and both say its reason on a line of their own; the title repeats that line.
  */
 export function OriginMark({
   origin,
@@ -22,7 +21,7 @@ export function OriginMark({
   className?: string | undefined
 }) {
   return (
-    <StatusPill tone={origin === 'check' ? 'amber' : 'line'} title={title} className={className}>
+    <StatusPill tone="line" title={title} className={className}>
       {ORIGIN_WORDS[origin]}
     </StatusPill>
   )

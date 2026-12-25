@@ -1023,9 +1023,6 @@ describe('WorkingRequestCard: a duplicate pair (item 11)', () => {
       added_by: 'registrar@example.com',
       added_at: '2027-03-03 18:00:00.000Z',
       added_reason: 'Asked at TWR registration',
-      reviewed: null,
-      reviewed_by: '',
-      reviewed_at: '',
       posted_rounds: [],
       live: true,
       ...over,
@@ -1037,39 +1034,12 @@ describe('WorkingRequestCard: a duplicate pair (item 11)', () => {
       expect(screen.getAllByRole('button', { name: 'Remove…' })).toHaveLength(1)
     })
 
-    it('offers Remove… on a live rule-made request too, saying it is never made again (PR 4b, owner 8a)', () => {
-      // Owner ruling 8a (2026-10-16), design 96 §8.4: a wrong rule-made request is Removed, not Cancelled, and Remove
-      // is permanent (the rule never re-makes a slot that has had an addition). This supersedes PR 3's Cancel-only.
-      additionFor = {
-        [ROW_EMMA.request_id]: added({ origin: 'registration_ask', reviewed: false }),
-      }
-      renderCards([ROW_EMMA])
-      expect(screen.getByRole('button', { name: 'Remove…' })).toHaveAttribute(
-        'title',
-        'The dashboard made this from a registration ask. Remove it if that was wrong: it is withdrawn, its decisions kept, and never made again'
-      )
-    })
-
-    it('says on the Remove form itself that removing a rule-made request is permanent (owner #83)', async () => {
-      additionFor = {
-        [ROW_EMMA.request_id]: added({ origin: 'registration_ask', reviewed: false }),
-      }
-      renderCards([ROW_EMMA])
-      await userEvent.click(screen.getByRole('button', { name: 'Remove…' }))
-      expect(screen.getByText('Remove this request the dashboard made')).toBeInTheDocument()
-      expect(screen.getByText('Permanent')).toBeInTheDocument()
-      expect(
-        screen.getByText(/the dashboard never makes this request again from the registration ask/)
-      ).toBeInTheDocument()
-      expect(screen.getByText(/use Cancel Request… instead/)).toBeInTheDocument()
-    })
-
-    it('keeps a staff-added request’s Remove form free of the rule-made permanence line', async () => {
+    it('says on the form what removing does, and what to use when a family declined (owner #83)', async () => {
       additionFor = { [ROW_EMMA.request_id]: added() }
       renderCards([ROW_EMMA])
       await userEvent.click(screen.getByRole('button', { name: 'Remove…' }))
       expect(screen.getByText('Remove this added request')).toBeInTheDocument()
-      expect(screen.queryByText('Permanent')).toBeNull()
+      expect(screen.getByText(/use Cancel Request… instead/)).toBeInTheDocument()
     })
 
     it('offers no Remove… on a removed request, or without casework', () => {

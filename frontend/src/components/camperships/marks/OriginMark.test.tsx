@@ -1,6 +1,6 @@
 /**
- * Where a request came from (design-language rule 9; owner 2026-12-24): "added" (staff made it with Add a Request…),
- * "match" (made for a match CampMinder posted) and the amber "check" (made from registration, and still to be reviewed).
+ * Where a request came from (design-language rule 9; owner 2026-12-24): "added" (staff made it with Add a Request…) and
+ * "match" (made for a match CampMinder posted).
  * One short word each, so a list column never grows for it; the reason is a line of its own.
  */
 import { render, screen } from '@testing-library/react'
@@ -14,7 +14,6 @@ describe('OriginMark', () => {
   it.each([
     ['added', 'added', PILL.line],
     ['match', 'match', PILL.line],
-    ['check', 'check', PILL.amber],
   ] as const)('%s reads "%s" on the StatusPill tone it is given', (origin, words, tone) => {
     render(<OriginMark origin={origin} title="Why it is here" />)
     const pill = screen.getByText(words)
@@ -28,7 +27,6 @@ describe('OriginMark', () => {
     expect(ORIGIN_WORDS).toEqual({
       added: 'added',
       match: 'match',
-      check: 'check',
     })
   })
 })

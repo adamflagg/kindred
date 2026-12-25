@@ -126,7 +126,7 @@ class BecameOut(BaseModel):
     status: BecameStatus
     origin: RequestOrigin
     ask: float  # the amount the request was made with
-    # Ruling 7 / B4 review: the request's ask now, its latest ask correction included (Update Amount…); None when blank.
+    # Ruling 7 / B4 review: the request's ask now, its latest ask correction included; None when blank.
     current_ask: float | None = None
     why: BecameWhy | None = None
     addition_id: str = ""  # the aid_request_additions row behind an added request (Remove…)
