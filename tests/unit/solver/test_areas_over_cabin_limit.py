@@ -82,6 +82,18 @@ CASES = {
     ),
     # With one cabin left to fill the solver ignores which session it is in.
     "the only cabin takes every session": (_campers((5, "F", MAIN), (5, "F", AG_ONE)), [SHARED], {}, set()),
+    "the only cabin has one set of seats for everyone": (
+        _campers((10, "F", MAIN), (10, "F", AG_ONE)),
+        [SHARED],
+        {},
+        {"girls", "ag"},
+    ),
+    "all-gender boys can't go in the only cabin, a girls' one": (
+        _campers((12, "F", MAIN), (3, "M", AG_ONE)),
+        [GIRLS],
+        {},
+        {"ag"},
+    ),
 }
 
 

@@ -77,6 +77,17 @@ def cabin_area(person: DirectPerson, ag_session_ids: set[int]) -> CabinArea | No
     return {"M": "boys", "F": "girls"}.get(person.gender or "")  # type: ignore[return-value]
 
 
+def _areas_the_only_cabin_stops(
+    persons: list[DirectPerson], bunk: DirectBunk, ag_session_ids: set[int]
+) -> set[CabinArea]:
+    """With one cabin left to fill the solver ignores sessions and puts everyone in it. It fails on a camper the cabin
+    can't take, or on more campers than it has seats for."""
+    shut_out = [p for p in persons if p.gender and bunk.gender not in ("Mixed", "AG", p.gender)]
+    too_many = len(persons) - len(shut_out) > cabin_limit(bunk, overflow=True)
+    stopped = persons if too_many else shut_out
+    return {area for p in stopped if (area := cabin_area(p, ag_session_ids))}
+
+
 def areas_over_cabin_limit(inp: DirectSolverInput, ag_session_ids: set[int]) -> set[CabinArea]:
     """The areas with more campers than the solver can seat, each of which makes its run fail.
 
@@ -85,8 +96,8 @@ def areas_over_cabin_limit(inp: DirectSolverInput, ag_session_ids: set[int]) -> 
     session in its own cabins, and a cabin planned under two sessions once for each.
     """
     working = reduce_to_working_set(inp).reduced_input
-    # With one cabin left to fill, the solver's single-cabin path ignores sessions.
-    any_session = len(working.bunks) == 1
+    if len(working.bunks) == 1:
+        return _areas_the_only_cabin_stops(working.persons, working.bunks[0], ag_session_ids)
     groups: Counter[tuple[int, CabinArea, str | None]] = Counter()
     for person in working.persons:
         area = cabin_area(person, ag_session_ids)
@@ -99,8 +110,7 @@ def areas_over_cabin_limit(inp: DirectSolverInput, ag_session_ids: set[int]) -> 
         > sum(
             cabin_limit(bunk, overflow=True)
             for bunk in working.bunks
-            if (any_session or bunk.session_cm_id == session)
-            and (sex is None or not bunk.gender or bunk.gender in ("Mixed", "AG", sex))
+            if bunk.session_cm_id == session and (sex is None or not bunk.gender or bunk.gender in ("Mixed", "AG", sex))
         )
     }
 
