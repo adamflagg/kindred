@@ -37,6 +37,7 @@ from api.schemas.lodging import (
     ComingWithToken,
     JotformAccommodationAnswer,
     JotformNeedAnswer,
+    JotformWriteInPerson,
 )
 from api.services.adult_need_answers import (
     ADULT_CPAP_FIELD_CM_ID,
@@ -409,7 +410,12 @@ ROSTER_ROLES: tuple[str, ...] = (
     ROLE_CPAP,
     ROLE_DIRECTOR_NOTES,
 )
+# Identity roles, read for write-in filings alone (`JotformBunkingRows.names`).
+ROLE_FIRST_NAME = "first_name"
+ROLE_LAST_NAME = "last_name"
+NAME_ROLES: tuple[str, ...] = (ROLE_FIRST_NAME, ROLE_LAST_NAME)
 _LIVE_MATCHES = frozenset({"auto", "staff"})
+_WRITE_IN_MATCH = "write_in"
 
 
 class JotformBunkingRows(NamedTuple):
@@ -418,6 +424,9 @@ class JotformBunkingRows(NamedTuple):
     forms: list[Any]
     submissions: list[Any]
     answers: list[Any]
+    # Filers' first- and last-name answers, read only for write-in filings and
+    # only when some write-in has several (`write_ins_share_filings`).
+    names: Sequence[Any] = ()
 
 
 @dataclass(frozen=True)
@@ -433,6 +442,8 @@ class JotformFiling:
     cpap: str = ""
     director_notes: str = ""
     staff_linked: bool = False
+    first_name: str = ""
+    last_name: str = ""
 
 
 def _role_answer(by_question: Mapping[str, Any], field_map: Mapping[str, Any], role: str) -> Any | None:
@@ -443,6 +454,30 @@ def _role_answer(by_question: Mapping[str, Any], field_map: Mapping[str, Any], r
 def _role_text(by_question: Mapping[str, Any], field_map: Mapping[str, Any], role: str) -> str:
     answer = _role_answer(by_question, field_map, role)
     return str(getattr(answer, "answer_text", "") or "").strip() if answer is not None else ""
+
+
+def answer_part(answer: Any, part: str) -> str:
+    """One part ("first", "last") of a name answer: Jotform's full-name question
+    holds both in one answer, any other question is that part alone."""
+    if answer is None:
+        return ""
+    data = getattr(answer, "answer_json", None)
+    if getattr(answer, "question_type", "") == "control_fullname" and isinstance(data, dict):
+        return str(data.get(part, "") or "").strip()
+    return str(getattr(answer, "answer_text", "") or "").strip()
+
+
+def _write_in_key(sub: Any) -> str:
+    """The board write-in a filing is linked to, or "" for any other filing."""
+    linked = str(getattr(sub, "match_status", "") or "") == _WRITE_IN_MATCH
+    return str(getattr(sub, "write_in_key", "") or "") if linked else ""
+
+
+def write_ins_share_filings(submissions: Sequence[Any]) -> bool:
+    """Whether any write-in has more than one linked filing on its weekend: only
+    then does the board need the filers' names, to say whose answer is whose."""
+    keys = [(int(getattr(sub, "session_cm_id", 0) or 0), key) for sub in submissions if (key := _write_in_key(sub))]
+    return len(set(keys)) < len(keys)
 
 
 def filings_by_person(rows: JotformBunkingRows, *, session_cm_id: int) -> dict[int, list[JotformFiling]]:
@@ -469,8 +504,7 @@ def filings_by_write_in(rows: JotformBunkingRows, *, session_cm_id: int) -> dict
     several may carry several people's filings."""
     out: dict[str, list[JotformFiling]] = defaultdict(list)
     for sub, filing in _filings(rows, session_cm_id=session_cm_id):
-        key = str(getattr(sub, "write_in_key", "") or "")
-        if str(getattr(sub, "match_status", "") or "") == "write_in" and key:
+        if key := _write_in_key(sub):
             out[key].append(filing)
     for filings in out.values():
         filings.sort(key=lambda filing: filing.submitted_at)
@@ -484,6 +518,9 @@ def _filings(rows: JotformBunkingRows, *, session_cm_id: int) -> list[tuple[Any,
     answers: dict[str, dict[str, Any]] = defaultdict(dict)
     for answer in rows.answers:
         answers[str(answer.submission)][str(answer.question_id)] = answer
+    names: dict[str, dict[str, Any]] = defaultdict(dict)
+    for name in rows.names:
+        names[str(name.submission)][str(name.question_id)] = name
 
     out: list[tuple[Any, JotformFiling]] = []
     for sub in rows.submissions:
@@ -494,6 +531,7 @@ def _filings(rows: JotformBunkingRows, *, session_cm_id: int) -> list[tuple[Any,
         status = str(getattr(sub, "match_status", "") or "")
         field_map = field_maps.get(str(sub.form), {})
         by_question = answers.get(str(sub.id), {})
+        by_name_question = names.get(str(sub.id), {})
         coming = _role_answer(by_question, field_map, ROLE_COMING_WITH)
         out.append(
             (
@@ -512,11 +550,18 @@ def _filings(rows: JotformBunkingRows, *, session_cm_id: int) -> list[tuple[Any,
                     accommodation_details=_role_text(by_question, field_map, ROLE_ACCOMMODATION_DETAILS),
                     cpap=_role_text(by_question, field_map, ROLE_CPAP),
                     director_notes=_role_text(by_question, field_map, ROLE_DIRECTOR_NOTES),
-                    staff_linked=status in ("staff", "write_in"),
+                    staff_linked=status in ("staff", _WRITE_IN_MATCH),
+                    first_name=answer_part(_role_answer(by_name_question, field_map, ROLE_FIRST_NAME), "first"),
+                    last_name=answer_part(_role_answer(by_name_question, field_map, ROLE_LAST_NAME), "last"),
                 ),
             )
         )
     return out
+
+
+def _yes_no(answer: str) -> str:
+    """A Yes/No answer as the panel says it: "Yes", "No", or "" when unanswered."""
+    return ("Yes" if parse_bool_field_value(answer) else "No") if answer else ""
 
 
 def _registration_label(raw: str | None, yes: bool) -> str:
@@ -564,9 +609,8 @@ def jotform_accommodation(latest: JotformFiling, registration: Mapping[int, str]
     """The latest filing's accommodation answer and comment, unconditionally:
     unlike `jotform_need_disagreements`, agreement drops nothing."""
     raw = registration.get(HOUSING_ACCOMODATION_FIELD_CM_ID)
-    answer = latest.housing_accommodation
     return JotformAccommodationAnswer(
-        answer=("Yes" if parse_bool_field_value(answer) else "No") if answer else "",
+        answer=_yes_no(latest.housing_accommodation),
         registration=_registration_label(raw, parse_bool_field_value(raw or "")),
         details=latest.accommodation_details,
         submitted_at=latest.submitted_at,
@@ -598,3 +642,35 @@ def build_bunking_request(
         accommodation=jotform_accommodation(latest, registration or {}),
         director_notes=latest.director_notes,
     )
+
+
+def filer_key(first: str, last: str) -> tuple[str, str] | None:
+    """Who filed, by folded first AND last name; None when either is missing, so
+    such a filing is nobody else's. Deliberately exact: a likeness is never one person."""
+    key = (fold(first), fold(last))
+    return key if all(key) else None
+
+
+def _people(filings: Sequence[JotformFiling]) -> list[JotformWriteInPerson]:
+    """Each person's housing answers from their own latest filing, in the order
+    they first filed; [] when one person filed them all. `filings` oldest first."""
+    latest: dict[object, JotformFiling] = {}
+    for index, filing in enumerate(filings):
+        latest[filer_key(filing.first_name, filing.last_name) or index] = filing
+    if len(latest) < 2:
+        return []
+    return [
+        JotformWriteInPerson(
+            name=f"{filing.first_name} {filing.last_name}".strip(),
+            submitted_at=filing.submitted_at,
+            accommodation=jotform_accommodation(filing, {}),
+            cpap=_yes_no(filing.cpap),
+        )
+        for filing in latest.values()
+    ]
+
+
+def build_write_in_request(filings: Sequence[JotformFiling]) -> BunkingRequestSummary:
+    """A board write-in's `bunking_request` block. It can stand for several
+    people with a form each, so everybody's housing answers travel, by name."""
+    return build_bunking_request(filings).model_copy(update={"people": _people(filings)})

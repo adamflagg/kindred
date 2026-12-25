@@ -68,7 +68,7 @@ from api.schemas.lodging import (
     UnpushResponse,
     WriteInDeleteRequest,
 )
-from api.services.jotform_bunking import build_bunking_request, filings_by_write_in
+from api.services.jotform_bunking import build_write_in_request, filings_by_write_in
 from api.services.lodging_repository import ADULT_SESSION_TYPE
 from api.services.lodging_roster_service import (
     SessionNotFoundError,
@@ -1706,7 +1706,7 @@ class LodgingWriteService:
             return
         rows = await self.repository.fetch_jotform_bunking_rows(year)
         requests = {
-            key: build_bunking_request(filings)
+            key: build_write_in_request(filings)
             for key, filings in filings_by_write_in(rows, session_cm_id=session_cm_id).items()
         }
         for b in reports:

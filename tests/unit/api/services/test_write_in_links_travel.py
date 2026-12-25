@@ -239,3 +239,27 @@ class TestPreviewShowsTheLinkedRequest:
         preview = await LodgingWriteService(repo).preview_push(2026, 1309001, "scn_1")
         assert preview.buildings[0].draft[0].bunking_request is None
         repo.fetch_jotform_bunking_rows.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_a_write_in_for_several_people_names_each_as_the_board_does(self) -> None:
+        rows = _linked_rows("k1")
+        rows.forms[0].field_map.update({"cpap": "29", "first_name": "4", "last_name": "5"})
+        rows.submissions.append(SimpleNamespace(**{**vars(rows.submissions[0]), "id": "sub_x"}))
+
+        def answer(submission: str, question_id: str, text: str) -> SimpleNamespace:
+            return SimpleNamespace(submission=submission, question_id=question_id, answer_text=text, answer_json=None)
+
+        rows.answers.append(answer("sub_w", "29", "Yes"))
+        named = rows._replace(
+            names=[
+                answer("sub_w", "4", "Naomi"),
+                answer("sub_w", "5", "Trujillo"),
+                answer("sub_x", "4", "Bruno"),
+                answer("sub_x", "5", "Rook"),
+            ]
+        )
+        repo = _repo(fetch_draft_write_ins=[_wi("Kitchen crew", key="k1", id="d1")], fetch_jotform_bunking_rows=named)
+        preview = await LodgingWriteService(repo).preview_push(2026, 1309001, "scn_1")
+        request = preview.buildings[0].draft[0].bunking_request
+        assert request is not None
+        assert [(p.name, p.cpap) for p in request.people] == [("Naomi Trujillo", "Yes"), ("Bruno Rook", "")]

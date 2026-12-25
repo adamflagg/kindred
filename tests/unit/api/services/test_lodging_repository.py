@@ -1510,6 +1510,64 @@ class TestFetchJotformBunkingRows:
 
         assert "question_id = '2\\'1'" in self._query(tables["jotform_answers"])["filter"]
 
+    @staticmethod
+    def _linked(record_id: str, key: str, session_cm_id: int = 1000002) -> Any:
+        return _record(id=record_id, session_cm_id=session_cm_id, match_status="write_in", write_in_key=key)
+
+    @pytest.mark.asyncio
+    async def test_names_are_read_only_for_write_ins_sharing_several_filings(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        # Whose answer is whose needs the filers' names, so they are read for
+        # write-in filings alone -- never a guest's, and never a contact detail.
+        field_map = {"first_name": "4", "last_name": "5", "respondent_email": "6", "bunking_request": "21"}
+        tables = self._collections(
+            pb,
+            forms=[
+                _record(id="form_ww", session_cm_id=1000002, field_map=field_map),
+                _record(id="form_mw", session_cm_id=1000003, field_map={"first_name": "3", "last_name": "3"}),
+            ],
+            submissions=[self._linked("sub_1", "k1"), self._linked("sub_2", "k1")],
+            answers=[],
+        )
+        tables["jotform_answers"].get_full_list.side_effect = [["an answer"], ["a name"]]
+
+        rows = await repo.fetch_jotform_bunking_rows(2026)
+
+        assert (rows.answers, rows.names) == (["an answer"], ["a name"])
+        names = self._query(tables["jotform_answers"])
+        assert names["filter"] == (
+            "submission.year = 2026 && submission.jotform_status != 'DELETED' "
+            "&& submission.match_status = 'write_in' "
+            "&& ((submission.form = 'form_ww' && (question_id = '4' || question_id = '5')) "
+            "|| (submission.form = 'form_mw' && (question_id = '3')))"
+        )
+        assert "question_type" in names["fields"]
+        assert names.get("sort"), "paginated read must pin a stable sort key"
+
+    @pytest.mark.asyncio
+    async def test_write_ins_with_a_filing_each_read_no_names(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        tables = self._collections(
+            pb,
+            forms=[
+                _record(id="form_ww", session_cm_id=1000002, field_map={"first_name": "4", "bunking_request": "21"})
+            ],
+            submissions=[
+                self._linked("sub_1", "k1"),
+                self._linked("sub_2", "k2"),
+                # The same key on another weekend is not the same write-in.
+                self._linked("sub_3", "k1", session_cm_id=1000003),
+                _record(id="sub_4", session_cm_id=1000002, match_status="auto", write_in_key=""),
+                _record(id="sub_5", session_cm_id=1000002, match_status="auto", write_in_key=""),
+            ],
+            answers=[],
+        )
+
+        rows = await repo.fetch_jotform_bunking_rows(2026)
+
+        assert list(rows.names) == []
+        assert tables["jotform_answers"].get_full_list.call_count == 1
+
     @pytest.mark.asyncio
     async def test_a_second_call_for_the_year_is_a_cache_hit(self, repo: LodgingRepository, pb: MagicMock) -> None:
         tables = self._collections(pb, forms=[], submissions=[], answers=[])
