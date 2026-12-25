@@ -1265,7 +1265,14 @@ def form_responses_out(season: _Season) -> list[FormResponseOut]:
     for row in season.form_responses:
         if row.match_status == MATCH_SUPERSEDED and row.superseded_by:
             replaced[row.superseded_by].append(row)
-    unlinked = if_unlinked(season.form_responses, season.requests, decided_request_ids(season.events))
+    unlinked = if_unlinked(
+        season.year,
+        season.form_responses,
+        season.requests,
+        decided_request_ids(season.events),
+        season.sessions,
+        season.attendees,
+    )
     out: list[FormResponseOut] = []
     for row in sorted(season.form_responses, key=lambda r: (r.last_submitted_at, r.response_id), reverse=True):
         reasons: list[LookReason] = []
@@ -1319,6 +1326,8 @@ def form_responses_out(season: _Season) -> list[FormResponseOut]:
                         replaced_at=row.last_submitted_at,
                     )
                     for r in sorted(replaced.get(row.response_id, []), key=lambda r: r.last_submitted_at)
+                    # Linked to someone else, it still replaces the first person's until the job reads the form again.
+                    if r.person_cm_id == row.person_cm_id
                 ],
                 linked_by=row.linked_by,
                 linked_at=row.linked_at,

@@ -68,13 +68,15 @@ def _response(out: FormIntakeResponse, response_id: str) -> FormResponseOut:
 
 
 async def _take_off(store: FakeAidStore, response_id: str, how: str) -> None:
-    """The write, then what the job does next: the earlier form this one had replaced is the person's again."""
+    """The write and its rebuild, then what the job does next: the earlier form this one had replaced is the person's again."""
     service = FormResponseCaseworkService(store)
     record = next(r for r in store.form_responses if r.response_id == response_id)
     if how == "ignore":
         await service.ignore(2027, record.id, "duplicate", "", ACTOR)
     else:
         await service.link(2027, record.id, DANA, "", ACTOR)
+    # The route rebuilds before the job's re-pick lands, so a request with nothing to stand on is withdrawn in between.
+    await FinancialAidIntakeService(store).build(2027)
     store.form_responses = [
         replace(r, match_status="auto", superseded_by="") if r.superseded_by == response_id else r
         for r in store.form_responses
@@ -155,6 +157,75 @@ async def test_with_an_earlier_form_the_request_goes_back_to_it(how: str) -> Non
     await _forms(store)
     after = store.request_for(person=RACHEL, program="adult_weekend")
     assert (after.id, after.status, after.form_response_id, after.ask) == (request.request_id, "active", FIRST, 250.0)
+
+
+@HOW
+@pytest.mark.asyncio
+async def test_an_adult_no_longer_enrolled_loses_the_request_even_with_an_earlier_form(how: str) -> None:
+    # The rebuild after the write withdraws it, and once the earlier form is linked again only an enrolled adult gets a
+    # request: the read must not promise it goes back.
+    store = _store(
+        form_response(FIRST, match_status="superseded", superseded_by=SECOND, ask=250.0),
+        form_response(SECOND, submitted=LATER, ask=900.0),
+    )
+    await _forms(store)
+    store.attendees = [a for a in store.attendees if a.person_cm_id != RACHEL]
+    request = _response(await _forms(store), SECOND).request
+    assert request is not None
+    assert request.if_unlinked == "withdrawn"
+    await _take_off(store, SECOND, how)
+    await _forms(store)
+    assert next(r for r in store.requests.values() if r.id == request.request_id).status == "withdrawn"
+
+
+@HOW
+@pytest.mark.asyncio
+async def test_an_earlier_form_staff_linked_keeps_the_request_without_an_enrolment(how: str) -> None:
+    # Never superseded, so it takes the request over in that same rebuild, enrolled or not.
+    store = _store(
+        form_response(FIRST, match_status="staff", ask=250.0), form_response(SECOND, submitted=LATER, ask=900.0)
+    )
+    await _forms(store)
+    store.attendees = [a for a in store.attendees if a.person_cm_id != RACHEL]
+    request = _response(await _forms(store), SECOND).request
+    assert request is not None
+    assert request.if_unlinked == "repriced"
+    await _take_off(store, SECOND, how)
+    await _forms(store)
+    after = store.requests[request.request_id]
+    # Session unclear with no enrolment, but still there and on the earlier form.
+    assert (after.status, after.form_response_id, after.ask) == ("unmatched_session", FIRST, 250.0)
+
+
+@pytest.mark.asyncio
+async def test_an_earlier_form_staff_link_after_the_decided_one_left_is_flagged() -> None:
+    # The decided form was Dana's, and staff reviewed that. Rachel's own, sent earlier, is new to the request: staff
+    # linked it, the job did not bring it back.
+    store = _store(form_response(FIRST, match_status="suggested", ask=250.0), form_response(SECOND, submitted=LATER))
+    await _forms(store)
+    _award(store)
+    await _take_off(store, SECOND, "link")
+    await _forms(store)
+    request = next(r for r in store.requests.values() if r.person_cm_id == RACHEL)
+    service = FormResponseCaseworkService(store)
+    await service.review_form_change(2027, request.id, ACTOR)
+    record = next(r for r in store.form_responses if r.response_id == FIRST)
+    await service.link(2027, record.id, RACHEL, "", ACTOR)
+    row = next(r for r in (await _forms(store)).rows if r.person_cm_id == RACHEL)
+    assert row.look_reasons == ["form_changed_after_decision"]
+
+
+@pytest.mark.asyncio
+async def test_a_moved_form_does_not_show_the_other_persons_earlier_form() -> None:
+    # Until the job reads the form again, Rachel's earlier form still names the moved one as what replaced it.
+    store = _store(
+        form_response(FIRST, match_status="superseded", superseded_by=SECOND, ask=250.0),
+        form_response(SECOND, submitted=LATER, ask=900.0),
+    )
+    assert [r.response_id for r in _response(await _forms(store), SECOND).superseded] == [FIRST]
+    record = next(r for r in store.form_responses if r.response_id == SECOND)
+    await FormResponseCaseworkService(store).link(2027, record.id, DANA, "", ACTOR)
+    assert _response(await _forms(store), SECOND).superseded == []
 
 
 @HOW

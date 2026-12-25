@@ -106,8 +106,6 @@ MATCH_STAFF: Final = "staff"
 MATCH_IGNORED: Final = "ignored"
 MATCH_SUPERSEDED: Final = "superseded"
 LINKED_STATUSES: Final = frozenset({MATCH_AUTO, MATCH_STAFF})
-# A person's own responses: the linked ones, and those a newer one of theirs replaced.
-_THEIRS: Final = LINKED_STATUSES | {MATCH_SUPERSEDED}
 # Form intake's "Responses to link": what staff Link… or Ignore….
 TO_LINK_STATUSES: Final = frozenset({"suggested", "registered_elsewhere", "not_registered", "unmatched"})
 FORM_LIVE: Final = "live"
@@ -338,12 +336,14 @@ def form_response_specs(
             request.form_submitted_at,
         ):
             continue  # the response it was decided on, unchanged: built as usual
-        elif current is not None and (current.last_submitted_at, current.response_id) < (
-            request.form_submitted_at,
-            request.form_response_id,
+        elif (
+            current is not None
+            and current.match_status != MATCH_STAFF
+            and (current.last_submitted_at, current.response_id) < (request.form_submitted_at, request.form_response_id)
         ):
-            # Sent before the one it was decided on, which had replaced it: linked again because that one was ignored,
-            # re-linked or deleted. Not a second response, so the flag is what happened to the decided one.
+            # Sent before the one it was decided on, which had replaced it: the job linked it again because that one was
+            # ignored, re-linked or deleted. Not a second response, so the flag is what happened to the decided one. One
+            # staff linked themselves was never replaced: it is news to the request, and flagged as any other is.
             current = None
         # Its own response, only while it is still this person's: staff may have linked it to someone else, whose
         # request it then makes.
@@ -511,14 +511,19 @@ IfUnlinked = Literal["withdrawn", "repriced", "kept", "unchanged"]
 
 
 def if_unlinked(
-    responses: Sequence[FormResponseRow], requests: Iterable[RequestRecord], decided: Collection[str]
+    year: int,
+    responses: Sequence[FormResponseRow],
+    requests: Iterable[RequestRecord],
+    decided: Collection[str],
+    sessions: Sequence[SessionRow],
+    attendees: Iterable[AttendeeRow],
 ) -> dict[str, tuple[RequestRecord, IfUnlinked]]:
     """Per linked response (by response id), its person's request and what taking the response off them does to it,
     by form_response_specs' own rules, so Form intake can say it before staff do it:
 
-      - "withdrawn": no decision yet, and no other form of theirs for the weekend;
-      - "repriced": no decision yet, and an older form of theirs for the weekend makes it again (the job un-supersedes
-        one the response had replaced);
+      - "withdrawn": no decision yet, and no other form of theirs for the weekend can make it again;
+      - "repriced": no decision yet, and an older form of theirs for the weekend makes it again. One the response had
+        replaced is linked again only after the write's own rebuild withdrew the request, so it needs them enrolled;
       - "kept": it was decided on this response, so it stays as decided and is flagged (GF-4);
       - "unchanged": it is priced on another form of theirs (the one it was decided on, or a newer one).
 
@@ -527,6 +532,10 @@ def if_unlinked(
     for request in requests:
         if is_form_request(request) and request.status != STATUS_WITHDRAWN:
             theirs[request.person_cm_id].append(request)
+    enrolled: dict[int, set[int]] = defaultdict(set)
+    for a in attendees:
+        if a.status_id == ACTIVE_ENROLLED_STATUS_ID:
+            enrolled[a.person_cm_id].add(a.session_cm_id)
     out: dict[str, tuple[RequestRecord, IfUnlinked]] = {}
     for row in responses:
         if row.match_status not in LINKED_STATUSES or row.person_cm_id <= 0:
@@ -546,8 +555,14 @@ def if_unlinked(
                 r.response_id != row.response_id
                 and r.person_cm_id == row.person_cm_id
                 and r.form_status == FORM_LIVE
-                and r.match_status in _THEIRS
                 and (r.program_key, r.option_key) == (priced.program_key, priced.program_option_key)
+                and (
+                    r.match_status in LINKED_STATUSES
+                    or (
+                        r.match_status == MATCH_SUPERSEDED
+                        and _enrolled_in_bucket(year, r, sessions, frozenset(enrolled.get(r.person_cm_id, set())))
+                    )
+                )
                 for r in responses
             )
             out[row.response_id] = (priced, "repriced" if spare else "withdrawn")
