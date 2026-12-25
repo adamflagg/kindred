@@ -391,6 +391,7 @@ jobs:
             - 'tests/fixtures/session_order_cases.json'
             - 'tests/fixtures/unit_mapping_cases.json'
             - 'tests/fixtures/jotform_filer_match_cases.json'
+            - 'tests/fixtures/audit_log_lines.json'
             - 'bunking/satisfaction/test_fixtures/predicate_cases.json'
             - 'bunking/gender_identity.py'
             - 'bunking/financial_aid/definitions.py'
