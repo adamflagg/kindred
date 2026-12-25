@@ -186,6 +186,26 @@ describe('Segmented', () => {
       expect(button.querySelector('span')).not.toHaveClass('opacity-75')
     })
 
+    // Three icon filters beside Youngest and Oldest: with counts of 10 and up the row must still fit the
+    // 292px Unplaced list.
+    it('holds an icon and its count closer than a worded choice', () => {
+      render(
+        <Segmented
+          label="Need"
+          value={null}
+          options={[
+            { value: 'power', label: 'Needs power', icon: Info, iconOnly: true, count: 24 },
+            { value: 'reg', label: 'Adult Reg', icon: Info, count: 24 },
+          ]}
+          onChange={vi.fn()}
+        />
+      )
+      const icon = screen.getByRole('button', { name: 'Needs power' })
+      expect(icon).toHaveClass('px-1.5', 'h-5')
+      expect(icon).not.toHaveClass('px-2.5')
+      expect(screen.getByRole('button', { name: 'Adult Reg' })).toHaveClass('px-2.5')
+    })
+
     it('draws a choice of several parts as a bold name, then its details', () => {
       render(
         <Segmented

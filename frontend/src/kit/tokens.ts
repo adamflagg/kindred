@@ -269,6 +269,9 @@ export const KIT_SEG_WELL_WRAP =
 export const KIT_SEG_PHONE = 'max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap'
 export const KIT_SEG_BUTTON =
   'inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap'
+/** A choice that is only an icon and its count: closer sides, so a row of them fits a narrow list. */
+export const KIT_SEG_BUTTON_ICON =
+  'inline-flex h-5 cursor-pointer items-center rounded-md px-1.5 text-xs leading-4 font-medium whitespace-nowrap'
 export const KIT_SEG_ON = 'bg-primary text-primary-foreground'
 export const KIT_SEG_OFF = 'text-muted-foreground hover:text-foreground bg-transparent'
 /** A choice's count, inside its segment, 3px off its label (a flex button drops the space; mock `.ct`). */

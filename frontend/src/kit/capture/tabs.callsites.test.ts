@@ -276,8 +276,8 @@ describe('a switch that picks one thing', () => {
   it('leaves SwitchButton to the filters where several can be ticked, and to Velocity', () => {
     const drawn = Object.entries(SOURCES).flatMap(([path, source]) =>
       path.startsWith('../../components/') || path.startsWith('../../pages/')
-        ? [...source.matchAll(/<SwitchButton\b[^>]*?\blook="([^"]+)"/g)].map(
-            (m) => `${path.replace('../../', '')} ${m[1]}`
+        ? [...source.matchAll(/<SwitchButton\b[\s\S]*?\blook=("[^"]*"|\{[^}]*\})/g)].map(
+            (m) => `${path.replace('../../', '')} ${(m[1] ?? '').replaceAll('"', '')}`
           )
         : []
     )
