@@ -62,7 +62,6 @@ vi.mock('../hooks/camper', async (importOriginal) => {
     },
     useOriginalBunkData: () => ({ originalBunkData: null, isLoading: false, error: null }),
     useAllBunkRequests: () => ({ allBunkRequests: [], isLoading: false, error: null }),
-    useTypedCongregation: () => null,
   }
 })
 

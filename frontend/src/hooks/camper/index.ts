@@ -15,7 +15,6 @@ export {
   useCamperJourneyWithCurrentYear,
   type UseCamperJourneyWithCurrentYearResult,
 } from './useCamperJourneyWithCurrentYear'
-export { useTypedCongregation } from './useTypedCongregation'
 export { useSiblings, type UseSiblingsResult } from './useSiblings'
 export { useOriginalBunkData, type UseOriginalBunkDataResult } from './useOriginalBunkData'
 export {

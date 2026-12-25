@@ -1,8 +1,7 @@
-"""Camper router -- the camper journey's one server read (kindred#2776), and
-the synagogue answer the camper page prints under the tidied name.
+"""Camper router -- the camper journey's one server read (kindred#2776).
 
-Thin by design: parse input, call the service, return the model. The journey's
-merge lives in `api/services/camper_journey_service.py` (see api/CLAUDE.md).
+Thin by design: parse input, call the service, return the model. The merge
+lives in `api/services/camper_journey_service.py` (see api/CLAUDE.md).
 
 Caddy needs no configuration change: its inverse routing sends everything
 under /api/* that is not an explicit PocketBase path to FastAPI.
@@ -10,9 +9,7 @@ under /api/* that is not an explicit PocketBase path to FastAPI.
 
 from fastapi import APIRouter, Depends, Query
 
-from api.schemas.camper_congregation import TypedCongregationResponse
 from api.schemas.camper_journey import CamperJourneyResponse
-from api.services.camper_congregation_service import typed_congregation
 from api.services.camper_journey_service import CamperJourneyService
 from api.services.lodging_repository import LodgingRepository
 from bunking.auth_middleware import AuthUser, get_current_user
@@ -44,18 +41,3 @@ async def get_camper_journey(
     in PocketBase, and so does this.
     """
     return await CamperJourneyService(LodgingRepository(pb)).build_camper_journey(person_cm_id, year)
-
-
-@router.get("/{person_cm_id}/congregation", response_model=TypedCongregationResponse)
-async def get_typed_congregation(
-    person_cm_id: int,
-    year: int = Query(..., description="The viewed year. A family can answer differently each year."),
-    user: AuthUser = Depends(get_current_user),
-) -> TypedCongregationResponse:
-    """What the family typed for their synagogue.
-
-    Open to any authenticated user, like the camper page that shows it: the
-    answer was already on `persons` for everyone wherever no listed name was
-    found in it. The table it is read from needs `metrics.geo`, hence this read.
-    """
-    return TypedCongregationResponse(typed=await typed_congregation(pb, person_cm_id, year))

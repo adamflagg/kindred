@@ -34,8 +34,6 @@ interface IdentityPanelProps {
   camper: Camper
   location: string | null
   congregation: string | null
-  /** What the family typed: a tidied name keeps one synagogue of several. */
-  typedCongregation?: string | null
   pronouns: string
   defaultExpanded?: boolean
   cohortContext?: CohortContext | undefined
@@ -53,19 +51,12 @@ interface IdentityPanelProps {
   ageSessionStart?: string | undefined
 }
 
-/** Capitals and spacing are all that tidying changed: nothing more to show. */
-function sameWords(a: string, b: string): boolean {
-  const words = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase()
-  return words(a) === words(b)
-}
-
 const KINDS: CohortKind[] = ['school', 'congregation', 'city']
 
 export function IdentityPanel({
   camper,
   location,
   congregation,
-  typedCongregation = null,
   pronouns,
   defaultExpanded = false,
   cohortContext,
@@ -184,11 +175,6 @@ export function IdentityPanel({
               icon={Building2}
               label="Congregation"
               value={congregation ?? 'Not provided'}
-              subValue={
-                congregation && typedCongregation && !sameWords(congregation, typedCongregation)
-                  ? `Family wrote: ${typedCongregation}`
-                  : null
-              }
               cohortKind="congregation"
               cohortCount={cohortContext ? (cohorts?.congregation?.count ?? 0) : 0}
               onOpenCohort={() => drill.open('congregation')}
@@ -243,7 +229,7 @@ function CohortField({
           {label}
         </div>
         <div className="mt-0.5 truncate text-sm font-medium">{value}</div>
-        {subValue && <div className="text-muted-foreground text-xs break-words">{subValue}</div>}
+        {subValue && <div className="text-muted-foreground text-xs">{subValue}</div>}
         {cohortCount > 0 && (
           <ChipButton
             onClick={onOpenCohort}

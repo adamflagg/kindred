@@ -725,9 +725,6 @@ export const queryKeys = {
   // The invalidation prefix. `invalidateLodgingRegistryQueries` knows neither
   // the person nor the year, and the real key carries both.
   camperJourneyPrefix: () => ['camper-journey'] as const,
-  /** What the family typed for their synagogue that year (useTypedCongregation). */
-  typedCongregation: (personCmId: number, year: number) =>
-    ['typed-congregation', personCmId, year] as const,
   /**
    * The camper record's CURRENT-year rows (useCamperHistory). Keyed on the
    * ids, statuses and bunk ids of the resolved current-year attendees —

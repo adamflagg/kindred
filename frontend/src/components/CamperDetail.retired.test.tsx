@@ -41,7 +41,6 @@ vi.mock('../hooks/camper', () => ({
   useSiblings: () => ({ siblings: [], isLoading: false, error: null }),
   useOriginalBunkData: () => ({ originalBunkData: null, isLoading: false, error: null }),
   useAllBunkRequests: () => ({ allBunkRequests: [], isLoading: false, error: null }),
-  useTypedCongregation: () => null,
 }))
 vi.mock('../hooks/useCamperCohorts', () => ({
   useCamperCohorts: () => ({ cohorts: null, isLoading: false }),

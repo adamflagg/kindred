@@ -188,7 +188,6 @@ import type {
   StartFromLastYearIn,
   TrailPageOut,
   TrailRowOut,
-  TypedCongregationResponse,
   UnpostIn,
   UntickedMoneyOut,
   UseFormIn,
@@ -306,9 +305,6 @@ export type ApiBunkGraphResponse = BunkGraphResponse
 
 /** A person's journey as of one viewed year. Mirrors Python `CamperJourneyResponse`. */
 export type ApiCamperJourneyResponse = CamperJourneyResponse
-
-/** The synagogue answer as the family typed it. Mirrors Python `TypedCongregationResponse`. */
-export type ApiTypedCongregationResponse = TypedCongregationResponse
 
 /** One prior-year row, snake_case on the wire. Mirrors Python `CamperJourneyRow`. */
 export type ApiCamperJourneyRow = CamperJourneyRow
