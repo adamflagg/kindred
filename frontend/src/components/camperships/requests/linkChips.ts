@@ -1,6 +1,7 @@
 /**
- * The filters a link carries, as removable toolbar chips (design-language §6; answers 1a R3–R6). A chip
- * is a word or two and its count (owner 2026-12-24); the old sentence is its title. Pure: the page reads the URL and the id reads, this words them.
+ * The filters a link carries, as removable toolbar chips (design-language §6; answers 1a R3–R6). A chip is a word or
+ * two and its count (owner 2026-12-24); the old sentence is its title. Pure: the page reads the URL and the id reads,
+ * this words them.
  */
 import { OP_MISSING } from './opFilter'
 import { missingWords, REPORT_CHIPS, reportWords } from './reportFilter'

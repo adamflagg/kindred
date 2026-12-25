@@ -21,8 +21,8 @@ RequestOrigin = Literal["form", "added", "registration_ask", "match"]
 
 class RequestOriginOut(BaseModel):
     """What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why, and
-    whether a rule-made one is reviewed, with the facts of its one-line reason. The Requests grid's `came_from`, and the facts the household card's and Form
-    intake's `addition` start from, so the mark reads the same on every page."""
+    whether a rule-made one is reviewed, with the facts of its one-line reason. The Requests grid's `came_from`, and the
+    facts the household card's and Form intake's `addition` start from, so the mark reads the same on every page."""
 
     origin: RequestOrigin
     added_by: str
