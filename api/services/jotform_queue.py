@@ -29,7 +29,14 @@ from api.schemas.jotform import (
     SuggestionKind,
 )
 from api.schemas.lodging import BunkingRequestVersion
-from api.services.jotform_bunking import fold, normalize_request, request_changed, resolve_change
+from api.services.jotform_bunking import (
+    answer_part,
+    filer_key,
+    fold,
+    normalize_request,
+    request_changed,
+    resolve_change,
+)
 from bunking.sync.bunk_request_processor.shared.nickname_groups import names_match_via_nicknames
 
 # Mirrored by Go's `jotform.Roles` (pocketbase/jotform/mapping.go), which resolves them.
@@ -127,15 +134,6 @@ class QueueGuest:
         return {f for f in (fold(self.first), fold(self.preferred)) if f}
 
 
-def _answer_part(answer: Any, part: str) -> str:
-    if answer is None:
-        return ""
-    data = getattr(answer, "answer_json", None)
-    if getattr(answer, "question_type", "") == "control_fullname" and isinstance(data, dict):
-        return str(data.get(part, "") or "").strip()
-    return str(getattr(answer, "answer_text", "") or "").strip()
-
-
 def identity_from_answers(by_question: Mapping[str, Any], field_map: Mapping[str, str]) -> dict[str, str]:
     """What a submission says it is, read through the form's field map. Mirrors
     Go's `jotform.ExtractIdentity`; the emergency fields are read here ONLY for
@@ -150,8 +148,8 @@ def identity_from_answers(by_question: Mapping[str, Any], field_map: Mapping[str
         return str(getattr(found, "answer_text", "") or "").strip() if found is not None else ""
 
     return {
-        "first": _answer_part(answer("first_name"), "first"),
-        "last": _answer_part(answer("last_name"), "last"),
+        "first": answer_part(answer("first_name"), "first"),
+        "last": answer_part(answer("last_name"), "last"),
         "nametag": text("nametag_name"),
         "email": text("respondent_email"),
         "emergency_phone": text("emergency_phone"),
@@ -220,20 +218,19 @@ def same_filer(a: QueueSubmission, b: QueueSubmission) -> bool:
     """Two filings of one weekend by an identical submitter: the same folded
     first AND last name from the form. Deliberately narrower than
     `same_person`: a decision is copied on this alone, never on a likeness."""
-    first, last = fold(a.first), fold(a.last)
+    filer = filer_key(a.first, a.last)
     return (
         a.record_id != b.record_id
         and a.session_cm_id == b.session_cm_id
-        and first != ""
-        and last != ""
-        and (first, last) == (fold(b.first), fold(b.last))
+        and filer is not None
+        and filer == filer_key(b.first, b.last)
     )
 
 
 def _filer_key(sub: QueueSubmission) -> tuple[object, ...]:
     """Who filed `sub`, as `same_filer` groups filings: a nameless filing is its own."""
-    first, last = fold(sub.first), fold(sub.last)
-    return (sub.session_cm_id, first, last) if first and last else ("filing", sub.record_id)
+    filer = filer_key(sub.first, sub.last)
+    return (sub.session_cm_id, *filer) if filer else ("filing", sub.record_id)
 
 
 def waiting_siblings(sub: QueueSubmission, subs: Sequence[QueueSubmission]) -> list[QueueSubmission]:

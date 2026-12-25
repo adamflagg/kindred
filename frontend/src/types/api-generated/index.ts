@@ -948,6 +948,7 @@ export type {
   JotformWriteInLinkRequest,
   JotformWriteInLinkSuggestion,
   JotformWriteInOption,
+  JotformWriteInPerson,
   JumpIndexHousehold,
   JumpIndexPerson,
   JumpIndexResponse,

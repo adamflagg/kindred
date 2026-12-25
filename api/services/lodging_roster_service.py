@@ -66,6 +66,7 @@ from api.services.adult_need_answers import adult_need_flags_by_person, adult_ne
 from api.services.jotform_bunking import (
     JotformBunkingRows,
     build_bunking_request,
+    build_write_in_request,
     filings_by_person,
     filings_by_write_in,
 )
@@ -2901,7 +2902,7 @@ class LodgingRosterService:
             # kindred#2759 follow-up: a board write-in linked to a filing
             # carries that filing's request, drawn with the adult card's mark.
             write_in_requests = {
-                key: build_bunking_request(linked)
+                key: build_write_in_request(linked)
                 for key, linked in filings_by_write_in(jotform_task.result(), session_cm_id=session_cm_id).items()
             }
             for unit_summary in unit_summaries:
