@@ -57,7 +57,7 @@ const fromRegistration = (over: Partial<CameFrom> = {}): CameFrom =>
   cameFrom({
     origin: 'registration_ask',
     reviewed: false,
-    asked: 585,
+    asked: 640,
     asked_on: '2026-10-01',
     form_elsewhere: true,
     ...over,
@@ -111,7 +111,7 @@ describe('the reason in the opened row', () => {
   it.each([
     [
       fromRegistration(),
-      'Made from the $585 typed when signing up for Session 2, Oct 1. The aid form names another session.',
+      'Made from the $640 typed when signing up for Session 2, Oct 1. The aid form names another session.',
     ],
     [
       fromRegistration({
@@ -119,7 +119,7 @@ describe('the reason in the opened row', () => {
         reviewed_by: 'quiana.voss@example.com',
         reviewed_at: '2027-02-02 18:00:00.000Z',
       }),
-      'Made from the $585 typed when signing up for Session 2, Oct 1. Reviewed by Quiana, Feb 2.',
+      'Made from the $640 typed when signing up for Session 2, Oct 1. Reviewed by Quiana, Feb 2.',
     ],
     [cameFrom({}), 'Added by Quiana, Jan 22: “Called in before the form opened”'],
     [

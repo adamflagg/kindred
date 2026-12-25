@@ -135,15 +135,15 @@ def test_a_past_date_reads_an_addition_removed_since_as_still_live() -> None:
     assert (standing.id, standing.live, standing.retired_by) == (kept.id, True, "")
 
 
-# The one-line reason's facts (owner, 2026-12-24: "Made from the $585 typed when signing up for <session>, Oct 1. The aid
+# The one-line reason's facts (owner, 2026-12-24: "Made from the $640 typed when signing up for <session>, Oct 1. The aid
 # form names another session.").
 
 
 def test_the_day_the_amount_was_typed_reads_back_from_the_reason_the_rule_wrote() -> None:
     """Typed 2026-10-02 02:30 UTC, still October 1 at camp; sent in two days later, it is the typed day that is named."""
     typed = datetime(2026, 10, 2, 2, 30, tzinfo=UTC)
-    assert asked_day(ask_reason(585.0, typed)) == "2026-10-01"
-    assert asked_day(ask_reason(1585.5, typed, date(2026, 10, 3))) == "2026-10-01"
+    assert asked_day(ask_reason(640.0, typed)) == "2026-10-01"
+    assert asked_day(ask_reason(1640.5, typed, date(2026, 10, 3))) == "2026-10-01"
 
 
 @pytest.mark.parametrize("reason", ["", "Typed at registration on the day they enrolled", "typed 2026-10-1"])
@@ -155,10 +155,10 @@ def test_a_reason_the_rule_did_not_write_names_no_day(reason: str) -> None:
 async def test_a_rule_made_row_says_the_amount_typed_and_the_day() -> None:
     store = FakeDecisionsStore()
     made = _added(store, REGISTRATION)
-    store.additions[:] = [replace(made, ask=585.0, reason=ask_reason(585.0, datetime(2026, 10, 1, 18, 0, tzinfo=UTC)))]
+    store.additions[:] = [replace(made, ask=640.0, reason=ask_reason(640.0, datetime(2026, 10, 1, 18, 0, tzinfo=UTC)))]
     (row,) = (await _service(store).grid(YEAR)).rows
     assert row.came_from is not None
-    assert (row.came_from.asked, row.came_from.asked_on) == (585.0, "2026-10-01")
+    assert (row.came_from.asked, row.came_from.asked_on) == (640.0, "2026-10-01")
 
 
 @pytest.mark.asyncio

@@ -784,14 +784,14 @@ describe('a C1 round on the decision panel', () => {
       added_by: 'system:registration_ask',
       added_reason: '',
       reviewed: false,
-      asked: 585,
+      asked: 640,
       asked_on: '2026-10-01',
       form_elsewhere: true,
     }
 
     it('marks a request from registration "check" until it is reviewed, its reason a line of its own', () => {
       renderCard(householdRequest(ROW_EMMA, { addition: fromRegistration }))
-      const words = `Made from the $585 typed when signing up for ${ROW_EMMA.session_name}, Oct 1. The aid form names another session.`
+      const words = `Made from the $640 typed when signing up for ${ROW_EMMA.session_name}, Oct 1. The aid form names another session.`
       expect(screen.getByText('check')).toHaveAttribute('title', words)
       expect(screen.getByTestId('origin-reason')).toHaveTextContent(words)
       expect(screen.queryByTestId('added-by')).toBeNull()
@@ -810,7 +810,7 @@ describe('a C1 round on the decision panel', () => {
       )
       expect(screen.queryByText('check')).toBeNull()
       expect(screen.getByTestId('origin-reason')).toHaveTextContent(
-        `Made from the $585 typed when signing up for ${ROW_EMMA.session_name}, Oct 1. Reviewed by Registrar, Feb 2.`
+        `Made from the $640 typed when signing up for ${ROW_EMMA.session_name}, Oct 1. Reviewed by Registrar, Feb 2.`
       )
     })
 

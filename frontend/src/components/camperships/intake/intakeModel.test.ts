@@ -190,7 +190,7 @@ describe('origin marks (owner Q2-A; 2026-12-24)', () => {
   const fromRegistration = {
     origin: 'registration_ask',
     reviewed: false,
-    asked: 585,
+    asked: 640,
     asked_on: '2026-10-01',
     form_elsewhere: true,
   } as const
@@ -227,10 +227,10 @@ describe('origin marks (owner Q2-A; 2026-12-24)', () => {
 
   it('says in one line what a request from registration was made from', () => {
     expect(originReason(fromRegistration, 'Session 3')).toBe(
-      'Made from the $585 typed when signing up for Session 3, Oct 1. The aid form names another session.'
+      'Made from the $640 typed when signing up for Session 3, Oct 1. The aid form names another session.'
     )
     expect(originReason({ ...fromRegistration, form_elsewhere: false }, 'Session 3')).toBe(
-      'Made from the $585 typed when signing up for Session 3, Oct 1.'
+      'Made from the $640 typed when signing up for Session 3, Oct 1.'
     )
   })
 
@@ -246,7 +246,7 @@ describe('origin marks (owner Q2-A; 2026-12-24)', () => {
         'Session 3'
       )
     ).toBe(
-      'Made from the $585 typed when signing up for Session 3, Oct 1. Reviewed by Pat Garcia, Mar 3.'
+      'Made from the $640 typed when signing up for Session 3, Oct 1. Reviewed by Pat Garcia, Mar 3.'
     )
   })
 
