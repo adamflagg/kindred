@@ -45,8 +45,8 @@ type attendeeSyncRunSeed struct {
 	Year                      int
 	Started                   string
 	Status                    string
-	Trigger                   string // empty: the nightly
 	DryRun                    bool
+	Hourly                    bool // else the nightly
 	Errors, Rejected, Deleted int
 }
 
@@ -56,9 +56,9 @@ func addAttendeeSyncRun(t *testing.T, app core.App, seed attendeeSyncRunSeed) {
 	if status == "" {
 		status = statusSuccess
 	}
-	trigger := seed.Trigger
-	if trigger == "" {
-		trigger = triggerDaily
+	trigger := triggerDaily
+	if seed.Hourly {
+		trigger = triggerHourly
 	}
 	saveRec(t, app, syncRunsCollection, map[string]any{
 		"service": serviceNameAttendees, "year": seed.Year, "status": status, "trigger": trigger,

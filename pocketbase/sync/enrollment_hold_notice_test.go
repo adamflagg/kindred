@@ -28,7 +28,7 @@ func TestEnrollmentHoldNights(t *testing.T) {
 	dry.DryRun = true
 	hourly := func(day int) attendeeSyncRunSeed { // 7 AM Pacific, after the nightly jobs were held
 		run := clean(day)
-		run.Started, run.Trigger = fmt.Sprintf("2026-12-%02d 15:00:00.000Z", day), triggerHourly
+		run.Started, run.Hourly = fmt.Sprintf("2026-12-%02d 15:00:00.000Z", day), true
 		return run
 	}
 	badHour := hourly(12)
