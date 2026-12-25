@@ -127,15 +127,12 @@ export function SheetsTab() {
     return b.year - a.year
   })
 
-  if (error) {
-    return (
-      <ErrorPanel
-        variant="sheets"
-        title={
-          <>Failed to load workbooks: {error instanceof Error ? error.message : 'Unknown error'}</>
-        }
-      />
-    )
+  const errorText = error instanceof Error ? error.message : 'Unknown error'
+
+  // Only a first load that failed has nothing to show. The list refreshes every 30 seconds, and a
+  // failed refresh keeps the workbooks already loaded (below).
+  if (error && !workbooks) {
+    return <ErrorPanel variant="sheets" title={<>Failed to load workbooks: {errorText}</>} />
   }
 
   return (
@@ -166,6 +163,13 @@ export function SheetsTab() {
           </button>
         </div>
       </div>
+
+      {error && (
+        <ErrorPanel
+          variant="sheets"
+          title={<>Failed to refresh workbooks: {errorText}. This list may be out of date.</>}
+        />
+      )}
 
       {/* Loading State */}
       {isLoading && (
