@@ -66,7 +66,7 @@ def test_the_late_grant_flag_is_information_only() -> None:
     # flag must not invite finance to recalculate one.
     request = req(r1_decided_at=DECIDED, grants_applicable=[_grant("600", recorded_at=LATE)])
     (issue,) = grants_offset(request, fictional_rules())[1]
-    assert (issue.code, issue.severity) == ("late_grant", "warn")
+    assert (issue.code, issue.severity, issue.step) == ("late_grant", "warn", "grants")
     assert "recalculate" not in issue.message
     assert "not taken off Round 1" in issue.message  # the owner's words since 2026-12-24 (answer 138)
 
