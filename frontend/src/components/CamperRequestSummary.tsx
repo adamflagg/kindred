@@ -9,7 +9,7 @@ import { queryKeys } from '../utils/queryKeys'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
+import { StateLine } from '../kit/States'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 interface CamperRequestSummaryProps {
@@ -110,7 +110,9 @@ export function CamperRequestSummary({
   if (isLoading) {
     return (
       <>
-        <LoadingBlock variant="summary">Loading requests...</LoadingBlock>
+        <StateLine loading as="div" className="py-2">
+          Loading requests...
+        </StateLine>
         {modalNode}
       </>
     )
@@ -119,7 +121,9 @@ export function CamperRequestSummary({
   if (isErrorRequests) {
     return (
       <>
-        <ErrorPanel variant="summary" title="Failed to load requests" />
+        <StateLine tone="error" as="div" className="py-2">
+          Failed to load requests
+        </StateLine>
         {modalNode}
       </>
     )
@@ -128,7 +132,7 @@ export function CamperRequestSummary({
   if (isEmpty) {
     return (
       <>
-        <StateLine tone="mutedSmItalic" as="div" className="py-2">
+        <StateLine as="div" className="py-2">
           No other requests
         </StateLine>
         {modalNode}

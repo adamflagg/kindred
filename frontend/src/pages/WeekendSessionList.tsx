@@ -359,7 +359,6 @@ export default function WeekendSessionList() {
         {() =>
           sessions.length === 0 ? (
             <EmptyPanel
-              variant="weekends"
               icon={Home}
               title="No weekends found"
               detail="Family and adult weekends appear here once sessions sync from CampMinder."

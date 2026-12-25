@@ -13,7 +13,7 @@ import { Phase1Detail } from '../../components/pipeline-debug/panels/Phase1Detai
 import { Phase2Detail } from '../../components/pipeline-debug/panels/Phase2Detail'
 import { Phase3Detail } from '../../components/pipeline-debug/panels/Phase3Detail'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -70,7 +70,7 @@ describe('state capture: parse analysis lines', () => {
     expectFixture(
       'state',
       'parse-analysis-list-empty',
-      normalisedOuterHtml(screen.getByText('No results found').closest('.card-lodge') as Element)
+      stateOuterHtml(screen.getByText('No results found'))
     )
   })
   it('ParseAnalysisGroupedList empty', () => {
@@ -90,7 +90,7 @@ describe('state capture: parse analysis lines', () => {
     expectFixture(
       'state',
       'parse-analysis-grouped-list-empty',
-      normalisedOuterHtml(screen.getByText('No results found').closest('.card-lodge') as Element)
+      stateOuterHtml(screen.getByText('No results found'))
     )
   })
 })
@@ -127,7 +127,7 @@ describe('state capture: parse analysis filtered lines', () => {
     expectFixture(
       'state',
       'parse-analysis-grouped-list-no-match',
-      normalisedOuterHtml(screen.getByText('No results found').closest('.card-lodge') as Element)
+      stateOuterHtml(screen.getByText('No results found'))
     )
   })
 })
@@ -147,7 +147,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'pipeline-batch-list-failed',
-      normalisedOuterHtml(screen.getByText('Failed to load pipeline data').parentElement as Element)
+      stateOuterHtml(screen.getByText('Failed to load pipeline data').parentElement as Element)
     )
   })
   it('PipelineBatchList empty', () => {
@@ -163,9 +163,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'pipeline-batch-list-empty',
-      normalisedOuterHtml(
-        screen.getByText(/No results found\. Try adjusting filters\./).parentElement as Element
-      )
+      stateOuterHtml(screen.getByText('No results found.'))
     )
   })
   it('NewTraceModal search failed', async () => {
@@ -174,7 +172,7 @@ describe('state capture: pipeline debug lines', () => {
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
     const el = await screen.findByText('Search failed. Please try again.', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'new-trace-modal-search-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-search-failed', stateOuterHtml(el))
   })
   it('NewTraceModal browse failed', async () => {
     browse.mode = 'error'
@@ -187,7 +185,7 @@ describe('state capture: pipeline debug lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'new-trace-modal-browse-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-browse-failed', stateOuterHtml(el))
   })
   it('NewTraceModal browse none', async () => {
     browse.mode = 'empty'
@@ -200,7 +198,7 @@ describe('state capture: pipeline debug lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'new-trace-modal-browse-none', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-browse-none', stateOuterHtml(el))
   })
   it('NewTraceModal pasted none', async () => {
     traceHooks.requests = { data: { items: [] }, isLoading: false, isError: false }
@@ -217,7 +215,7 @@ describe('state capture: pipeline debug lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'new-trace-modal-pasted-none', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-pasted-none', stateOuterHtml(el))
   })
   // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
   it('NewTraceModal pasted failed', async () => {
@@ -235,7 +233,7 @@ describe('state capture: pipeline debug lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'new-trace-modal-pasted-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-pasted-failed', stateOuterHtml(el))
   })
   it('NewTraceModal run error', () => {
     renderCapture(
@@ -251,7 +249,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'new-trace-modal-run-error',
-      normalisedOuterHtml(screen.getByText('Trace failed to start.'))
+      stateOuterHtml(screen.getByText('Trace failed to start.'))
     )
   })
   it('DispositionDetail none', () => {
@@ -265,7 +263,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'disposition-detail-none',
-      normalisedOuterHtml(screen.getByText('No bunk requests generated'))
+      stateOuterHtml(screen.getByText('No bunk requests generated'))
     )
   })
   it('Phase1Detail none', () => {
@@ -286,7 +284,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'phase1-detail-none',
-      normalisedOuterHtml(screen.getByText('No intents parsed'))
+      stateOuterHtml(screen.getByText('No intents parsed'))
     )
   })
   it('Phase2Detail none', () => {
@@ -294,7 +292,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'phase2-detail-none',
-      normalisedOuterHtml(screen.getByText('No resolution data available.'))
+      stateOuterHtml(screen.getByText('No resolution data available.'))
     )
   })
   it('Phase2Detail empty intent', () => {
@@ -336,12 +334,12 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'phase2-detail-no-strategies',
-      normalisedOuterHtml(screen.getByText('No strategies ran'))
+      stateOuterHtml(screen.getByText('No strategies ran'))
     )
     expectFixture(
       'state',
       'phase2-detail-none-tried',
-      normalisedOuterHtml(screen.getByText('none tried'))
+      stateOuterHtml(screen.getByText('none tried'))
     )
   })
   it('Phase3Detail none', () => {
@@ -349,7 +347,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'phase3-detail-none',
-      normalisedOuterHtml(screen.getByText('No disambiguation data.'))
+      stateOuterHtml(screen.getByText('No disambiguation data.'))
     )
   })
   it('Phase3Detail no candidates', () => {
@@ -378,7 +376,7 @@ describe('state capture: pipeline debug lines', () => {
     expectFixture(
       'state',
       'phase3-detail-no-candidates',
-      normalisedOuterHtml(screen.getByText('No candidates'))
+      stateOuterHtml(screen.getByText('No candidates'))
     )
   })
 })

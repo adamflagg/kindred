@@ -19,6 +19,7 @@ import {
 import { KIT_BAND, KIT_CARD_HEADING } from './tokens'
 import { KIT_RULE_GROUP } from './kitStyles'
 import { ReportTable } from './ReportTable'
+import { EmptyPanel } from './States'
 import { useReportExport } from './useReportExport'
 
 const downloadCsv = vi.fn<(content: string, name: string) => void>()
@@ -1039,7 +1040,7 @@ describe('an empty body in place of the grid (approved final mock reports-yoy.ht
           rows={[]}
           csvFilename="x.csv"
           link="/l"
-          emptyBody="Nothing to count at Dec 1, 2026."
+          emptyBody={<EmptyPanel title="Nothing to count at Dec 1, 2026." />}
         />
       </MemoryRouter>
     )
@@ -1053,11 +1054,10 @@ describe('an empty body in place of the grid (approved final mock reports-yoy.ht
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it("draws the body as the mock's dashed empty box", () => {
+  it("draws the page's own empty panel where the grid was", () => {
     table()
     const body = screen.getByText('Nothing to count at Dec 1, 2026.')
-    expect(body.className).toContain('border-dashed')
-    expect(body.className).toContain('text-muted-foreground')
+    expect(body.parentElement).toHaveAttribute('data-kit-state', 'empty')
   })
 })
 

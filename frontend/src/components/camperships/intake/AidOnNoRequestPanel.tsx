@@ -218,6 +218,7 @@ export function AidOnNoRequestPanel({ pool }: { readonly pool: string | null }) 
         error={read.data ? null : read.error}
         data={read.data}
         label="CampMinder aid on no request"
+        frame={false}
       >
         {(data) => <Lines read={data} rows={rows} view={view} pool={pool} />}
       </QueryGuard>

@@ -684,12 +684,6 @@
     @apply transition-all duration-500 ease-out;
   }
 
-  /* Spinner */
-  .spinner-lodge {
-    @apply h-6 w-6 animate-spin;
-    @apply border-muted border-t-primary rounded-full border-2;
-  }
-
   /* Satisfaction indicators - compact status icons */
   .sat-icon {
     @apply h-4 w-4 rounded-full text-[10px] font-bold;
@@ -716,13 +710,6 @@
   }
   .dark .sat-icon-unknown {
     @apply bg-bark-600 text-bark-200;
-  }
-  .sat-spinner {
-    @apply h-3.5 w-3.5 animate-spin rounded-full;
-    @apply border-forest-200 border-t-forest-600 border-2;
-  }
-  .dark .sat-spinner {
-    @apply border-forest-700 border-t-forest-400;
   }
 
   /* Divider with pine needle motif */

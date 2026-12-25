@@ -269,6 +269,7 @@ export function PastSeasonsPanel({
       error={query.data ? null : query.error}
       data={query.data}
       label="past seasons"
+      frame={false}
       onRetry={() => void query.refetch()}
     >
       {(read) => <Seasons read={read} names={programNames} />}

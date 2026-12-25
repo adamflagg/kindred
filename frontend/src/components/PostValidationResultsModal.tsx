@@ -42,7 +42,7 @@ import type { ImpossibilityReport, ValidationStatistics } from '../services/solv
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { useAuth } from '../contexts/AuthContext'
 import { getLogoPath } from '../config/branding'
-import { EmptyPanel, ErrorPanel, LoadingBlock } from '../kit/States'
+import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -973,9 +973,9 @@ export function PostCheckContents({
               {scenarioId && <span className="ml-1 opacity-70">(Draft)</span>}
             </p>
             {isRefreshing && (
-              <LoadingBlock variant="xs" testId="postcheck-refreshing">
+              <StateLine loading small as="div" testId="postcheck-refreshing">
                 Updating…
-              </LoadingBlock>
+              </StateLine>
             )}
           </div>
           {!isPopoutRoute && (
@@ -1292,7 +1292,7 @@ export function PostCheckContents({
           {/* Success state message */}
           {issues.length === 0 && (
             <EmptyPanel
-              variant="allClear"
+              frame={false}
               icon={Sparkles}
               title="No issues detected. All bunking assignments look great!"
             />
@@ -1423,7 +1423,7 @@ export function PostCheckContents({
           <ErrorBoundary
             fallback={(error, reset) => (
               <ErrorPanel
-                variant="camperDetailDocked"
+                docked
                 title={<>Couldn&apos;t load camper details: {error.message}</>}
                 action={
                   <button
@@ -1432,7 +1432,7 @@ export function PostCheckContents({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={BUTTON_LOOK.retryRed}
                   >
                     Close
                   </button>

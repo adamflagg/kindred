@@ -58,7 +58,8 @@ describe('SheetsTab', () => {
     getFullList.mockRejectedValue(new Error('offline'))
     await act(() => client.refetchQueries({ queryKey: queryKeys.sheetsWorkbooks() }))
 
-    expect(await screen.findByText(/Failed to refresh workbooks: offline/)).toBeInTheDocument()
+    const note = await screen.findByText(/Failed to refresh workbooks: offline/)
+    expect(note.closest('[data-kit-state]')).toBeNull() // one line over the table, not the large failed note
     expect(screen.getByRole('table')).toHaveTextContent('1,234')
     expect(screen.getByRole('button', { name: 'Full Export' })).toBeInTheDocument()
 

@@ -251,7 +251,7 @@ export function PromptEditorTab() {
               {selectedPrompt ? formatPromptName(selectedPrompt) : 'Select a prompt...'}
             </span>
             {isLoadingList ? (
-              <Spinner size="4" tone="muted" />
+              <Spinner size="4" tone="primary" />
             ) : (
               <ChevronDown
                 className={`text-muted-foreground h-4 w-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
@@ -368,7 +368,7 @@ export function PromptEditorTab() {
         {/* CodeMirror editor */}
         <div className="relative" style={{ height: '500px' }}>
           {isLoading ? (
-            <LoadingBlock variant="debugOverlay">Loading prompt...</LoadingBlock>
+            <LoadingBlock cover>Loading prompt...</LoadingBlock>
           ) : (
             <div ref={editorRef} className="h-full overflow-hidden" />
           )}

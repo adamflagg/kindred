@@ -227,7 +227,8 @@ describe('LineageExplorer: tabs', () => {
   it('says a season with no sessions of the tab is empty', () => {
     page('/x?type=quest&book=2025', 2027)
     expect(older().getByText('No Quests sessions in 2024.')).toBeInTheDocument()
-    expect(newer().getByText('No Quests sessions in 2025.')).toBeInTheDocument()
+    const note = newer().getByText('No Quests sessions in 2025.')
+    expect(note.closest('[data-kit-state="empty"]')).not.toHaveClass('border') // the book's card is the box
   })
 })
 

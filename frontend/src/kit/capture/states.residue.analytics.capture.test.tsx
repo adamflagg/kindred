@@ -9,7 +9,7 @@ import { describe, it, vi } from 'vitest'
 import { YEAR_CONTEXT } from '../../test/captureStateHarness'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 vi.mock('../../hooks/useMetrics', () => ({
   useRetentionMetrics: () => ({ data: {}, isLoading: false, error: null }),
@@ -40,7 +40,7 @@ describe('state capture (07b residue): analytics lines', () => {
     expectFixture(
       'state',
       'bunk-retention-page-no-bunk-data',
-      normalisedOuterHtml(screen.getByText('No bunk retention data available'))
+      stateOuterHtml(screen.getByText('No bunk retention data available'))
     )
   })
 })

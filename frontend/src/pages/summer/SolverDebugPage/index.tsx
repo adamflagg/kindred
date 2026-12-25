@@ -254,9 +254,9 @@ export default function SolverDebugPage() {
 
       {sessions.isError || scenarios.isError ? (
         <ErrorPanel
-          variant="alert"
           role="alert"
-          title="Could not load sweep options. Refresh the page to retry."
+          title="Could not load sweep options."
+          detail="Refresh the page to retry."
         />
       ) : null}
 
@@ -308,16 +308,13 @@ export default function SolverDebugPage() {
       ) : null}
 
       {runs.isLoading ? (
-        <LoadingBlock variant="solverRuns">Loading solver runs…</LoadingBlock>
+        <LoadingBlock>Loading solver runs…</LoadingBlock>
       ) : runs.isError ? (
-        <ErrorPanel
-          variant="solverRuns"
-          title={<>Failed to load solver runs: {runs.error.message}</>}
-        />
+        <ErrorPanel title={<>Failed to load solver runs: {runs.error.message}</>} />
       ) : hasNoRuns ? (
         <EmptyPanel
-          variant="solverRuns"
-          title="No solver runs yet — trigger one above, or any solver run from the main page will appear here."
+          title="No solver runs yet"
+          detail="Trigger one above, or any solver run from the main page will appear here."
         />
       ) : (
         <SolverRunsTable

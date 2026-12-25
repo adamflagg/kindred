@@ -1575,6 +1575,8 @@ describe('Today › the embedded add (PR 8b)', () => {
     renderPage()
     const pace = screen.getByTestId('today-pace')
     expect(pace).toHaveTextContent(/Failed to load pace data: boom/)
+    // The Pace card draws the box, so the failed panel inside it has none of its own.
+    expect(pace.querySelector('[data-kit-state="error"]')).not.toHaveClass('border')
     fireEvent.click(within(pace).getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalled()
   })

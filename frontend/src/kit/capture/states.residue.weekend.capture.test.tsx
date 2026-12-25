@@ -12,7 +12,7 @@ import { LodgingBoard } from '../../components/weekend/LodgingBoard'
 import { PushWriteInsModal } from '../../components/weekend/PushWriteInsModal'
 import type { PushPreview } from '../../services/lodgingApi'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
 
 const api = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), executeWriteInPush: vi.fn() }))
@@ -89,14 +89,14 @@ describe('state capture (07b residue): Family Camp board lines', () => {
     expectFixture(
       'state',
       'lodging-board-empty-registry',
-      normalisedOuterHtml(screen.getByText(/No lodging units in the registry yet/))
+      stateOuterHtml(screen.getByText(/No lodging units in the registry yet/))
     )
   })
 
   it('PushWriteInsModal nothing to push report is unchanged', async () => {
     renderModal(PREVIEW)
     const el = await screen.findByText(/already match CampMinder/, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'push-write-ins-modal-nothing-to-push', normalisedOuterHtml(el))
+    expectFixture('state', 'push-write-ins-modal-nothing-to-push', stateOuterHtml(el))
   })
 
   it('PushWriteInsModal no-op result is unchanged', async () => {
@@ -138,6 +138,6 @@ describe('state capture (07b residue): Family Camp board lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'push-write-ins-modal-no-op', normalisedOuterHtml(el))
+    expectFixture('state', 'push-write-ins-modal-no-op', stateOuterHtml(el))
   })
 })

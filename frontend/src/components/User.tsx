@@ -2,7 +2,7 @@ import { formatDateLook } from '../kit/dateFormats'
 import { useAuth } from '../contexts/AuthContext'
 import { User as UserIcon, Mail, Activity, AlertTriangle, LogOut, Clock } from 'lucide-react'
 import { Card } from '../kit/CardSurface'
-import { SpinnerRing } from '../kit/States'
+import { ErrorPanel, LoadingBlock } from '../kit/States'
 import { pb } from '../lib/pocketbase'
 import { PageTitle } from '../kit/PageTitle'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -45,22 +45,13 @@ export default function User() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <SpinnerRing variant="bottom" size="12" />
-      </div>
-    )
+    return <LoadingBlock className="min-h-[60vh]" />
   }
 
   if (error || !user) {
     return (
       <div className="mx-auto max-w-2xl p-6">
-        <div className="bg-destructive/10 border-destructive/30 rounded-xl border p-6 text-center">
-          <h2 className="font-display text-destructive mb-2 text-xl font-bold">
-            Authentication Error
-          </h2>
-          <p className="text-muted-foreground">{error ?? 'Not authenticated'}</p>
-        </div>
+        <ErrorPanel title="Authentication Error" detail={error ?? 'Not authenticated'} />
       </div>
     )
   }

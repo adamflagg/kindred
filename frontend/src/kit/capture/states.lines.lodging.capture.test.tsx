@@ -9,7 +9,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 const crud = vi.hoisted(
   (): {
@@ -119,26 +119,22 @@ const QUEUE_ROW = {
 describe('state capture: lodging admin lines', () => {
   it('UnresolvedAliasQueue empty', async () => {
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
-    const el = await screen.findByText(
-      /No unresolved cabin names\. Other kinds/,
-      undefined,
-      CAPTURE_WAIT
-    )
-    expectFixture('state', 'unresolved-alias-queue-empty', normalisedOuterHtml(el))
+    const el = await screen.findByText('No unresolved cabin names.', undefined, CAPTURE_WAIT)
+    expectFixture('state', 'unresolved-alias-queue-empty', stateOuterHtml(el))
   })
   it('UnresolvedAliasQueue units loading', async () => {
     crud.issues = [QUEUE_ROW]
     crud.units = 'never'
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
     const el = await screen.findByText('Loading units…', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'unresolved-alias-queue-units-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'unresolved-alias-queue-units-loading', stateOuterHtml(el))
   })
   it('UnresolvedAliasQueue units failed', async () => {
     crud.issues = [QUEUE_ROW]
     crud.units = 'error'
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
     const el = await screen.findByText(/The units could not be loaded/, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'unresolved-alias-queue-units-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'unresolved-alias-queue-units-failed', stateOuterHtml(el))
   })
   it('UnresolvedAliasQueue aliases failed', async () => {
     crud.issues = [QUEUE_ROW]
@@ -149,12 +145,12 @@ describe('state capture: lodging admin lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'unresolved-alias-queue-aliases-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'unresolved-alias-queue-aliases-failed', stateOuterHtml(el))
   })
   it('LodgingAliasesPanel empty', async () => {
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
     const el = await screen.findByText('No aliases yet.', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'lodging-aliases-panel-empty', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-aliases-panel-empty', stateOuterHtml(el))
   })
   it('LodgingAliasesPanel units loading', async () => {
     crud.units = 'never'
@@ -162,7 +158,7 @@ describe('state capture: lodging admin lines', () => {
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
     await user.click(await screen.findByRole('button', { name: /new alias/i }, CAPTURE_WAIT))
     const el = await screen.findByText(/Loading units/, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'lodging-aliases-panel-units-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-aliases-panel-units-loading', stateOuterHtml(el))
   })
   it('LodgingAliasesPanel units failed', async () => {
     crud.units = 'error'
@@ -170,7 +166,7 @@ describe('state capture: lodging admin lines', () => {
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
     await user.click(await screen.findByRole('button', { name: /new alias/i }, CAPTURE_WAIT))
     const el = await screen.findByText(/units could not be loaded/i, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'lodging-aliases-panel-units-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-aliases-panel-units-failed', stateOuterHtml(el))
   })
   it('LodgingAliasesPanel aliases failed', async () => {
     crud.aliases = 'error'
@@ -178,17 +174,17 @@ describe('state capture: lodging admin lines', () => {
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
     await user.click(await screen.findByRole('button', { name: /new alias/i }, CAPTURE_WAIT))
     const el = await screen.findByText(/aliases could not be loaded/i, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'lodging-aliases-panel-aliases-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-aliases-panel-aliases-failed', stateOuterHtml(el))
   })
   it('CabinConflictQueue empty', async () => {
     render(<CabinConflictQueue />, { wrapper: withYear(2026) })
     await waitFor(() => {
-      if (!document.querySelector('p.py-12')) throw new Error('not empty yet')
+      if (!document.querySelector('[data-kit-state="empty"]')) throw new Error('not empty yet')
     }, CAPTURE_WAIT)
     expectFixture(
       'state',
       'cabin-conflict-queue-empty',
-      normalisedOuterHtml(document.querySelector('p.py-12') as Element)
+      stateOuterHtml(document.querySelector('[data-kit-state="empty"]') as Element)
     )
   })
   it('SeasonRollForwardPanel season loading', () => {
@@ -196,7 +192,7 @@ describe('state capture: lodging admin lines', () => {
     expectFixture(
       'state',
       'season-roll-forward-panel-loading',
-      normalisedOuterHtml(screen.getByText('Loading the season…'))
+      stateOuterHtml(screen.getByText('Loading the season…'))
     )
   })
   it('JotformPanel filings loading', () => {
@@ -221,7 +217,7 @@ describe('state capture: lodging admin lines', () => {
     expectFixture(
       'state',
       'jotform-panel-filings-loading',
-      normalisedOuterHtml(screen.getByText('Loading filings…'))
+      stateOuterHtml(screen.getByText('Loading filings…'))
     )
   })
   // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
@@ -231,7 +227,7 @@ describe('state capture: lodging admin lines', () => {
     expectFixture(
       'state',
       'jotform-panel-no-weekends',
-      normalisedOuterHtml(screen.getByText(/No adult weekends or Adult Reg sessions in 2027/))
+      stateOuterHtml(screen.getByText(/No adult weekends or Adult Reg sessions in 2027/))
     )
   })
   it('JotformQueue nothing to show', () => {
@@ -248,18 +244,18 @@ describe('state capture: lodging admin lines', () => {
       'jotform-queue-none-yet',
       screen
         .getAllByText('None yet')
-        .map((e) => normalisedOuterHtml(e))
+        .map((e) => stateOuterHtml(e))
         .join('\n')
     )
     expectFixture(
       'state',
       'jotform-queue-all-matched',
-      normalisedOuterHtml(screen.getByText('Every submission is matched to a guest.'))
+      stateOuterHtml(screen.getByText('Every submission is matched to a guest.'))
     )
     expectFixture(
       'state',
       'jotform-queue-nobody-twice',
-      normalisedOuterHtml(screen.getByText('Nobody has filed twice.'))
+      stateOuterHtml(screen.getByText('Nobody has filed twice.'))
     )
   })
 })

@@ -450,7 +450,7 @@ export function HousingNeedDetails({
 
   if (rows.length === 0 && orphans.length === 0 && error === null && canRead && isLoading) {
     return framed(
-      <StateLine tone="mutedSm" testId="housing-need-loading">
+      <StateLine loading testId="housing-need-loading">
         Loading housing needs…
       </StateLine>
     )

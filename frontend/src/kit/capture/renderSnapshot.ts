@@ -146,3 +146,8 @@ export function normalisedOuterHtml(el: Element, options?: NormaliseOptions): st
   }
   return serialiseElement(el, ctxFor(options), inherited)
 }
+
+/** The whole loading, empty or failed panel around `el`; `el` itself where the state is a line (#3801). */
+export function stateOuterHtml(el: Element): string {
+  return normalisedOuterHtml(el.closest('[data-kit-state]') ?? el)
+}

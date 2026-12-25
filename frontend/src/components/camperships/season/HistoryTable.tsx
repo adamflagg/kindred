@@ -75,9 +75,7 @@ export function HistoryTable({
         {operations.length === 0 && (
           <tr>
             <td colSpan={5} className={`${KIT_PANEL} px-2 py-1.5`}>
-              <StateLine tone="muted" as="span">
-                No operations match these filters.
-              </StateLine>
+              <StateLine as="span">No operations match these filters.</StateLine>
               {onClearFilters !== undefined && (
                 <>
                   {' '}

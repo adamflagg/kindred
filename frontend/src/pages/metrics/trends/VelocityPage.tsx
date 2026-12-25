@@ -98,7 +98,7 @@ import { changeArrow } from '../../../utils/retentionCompare'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
@@ -249,7 +249,7 @@ export default function VelocityPage() {
   }, [data, comparisonYear, controls.selectedPriorYears, count])
 
   if (isLoading) {
-    return <LoadingBlock variant="page">Loading velocity data...</LoadingBlock>
+    return <LoadingBlock>Loading velocity data...</LoadingBlock>
   }
 
   if (error) {
@@ -258,9 +258,10 @@ export default function VelocityPage() {
 
   if (!data || data.combined.weekly.length === 0) {
     return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No velocity data available. Nobody has applied yet, or this season has no registration date.
-      </StateLine>
+      <EmptyPanel
+        title="No velocity data available."
+        detail="Nobody has applied yet, or this season has no registration date."
+      />
     )
   }
 

@@ -39,7 +39,7 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { formatDayRange } from '../../../kit/dateFormats'
 import { sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { Spinner, StateLine } from '../../../kit/States'
+import { EmptyPanel, Spinner } from '../../../kit/States'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
@@ -106,9 +106,7 @@ export function WeekendStatusPanel() {
           const sessions = sortWeekendsByDate(data.sessions ?? [])
           if (sessions.length === 0) {
             return (
-              <StateLine tone="mutedSm">
-                No family or adult weekends in {currentYear} yet.
-              </StateLine>
+              <EmptyPanel title={`No family or adult weekends in ${String(currentYear)} yet.`} />
             )
           }
           return (

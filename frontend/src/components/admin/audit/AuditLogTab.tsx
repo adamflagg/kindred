@@ -27,7 +27,7 @@ import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { Card } from '../../../kit/CardSurface'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
@@ -380,9 +380,7 @@ export function AuditLogTab() {
             </ToolbarRow>
             <div className={LOOK.wrap}>
               {page.items.length === 0 ? (
-                <StateLine tone="muted" as="div" className="p-10 text-center">
-                  No events match.
-                </StateLine>
+                <EmptyPanel frame={false} title="No events match." />
               ) : (
                 <div className="overflow-x-auto">
                   {/* `table-fixed` pins every column to its `w-*`, including Before/After

@@ -194,7 +194,7 @@ export const COMPONENT_MAP: Record<string, React.FC<any>> = {
 export function StatusIcon({ status }: { status: SyncStatus['status'] | 'pending' }) {
   switch (status) {
     case 'running':
-      return <Spinner size="4" tone="sky" />
+      return <Spinner size="4" tone="primary" />
     case 'pending':
       return <Clock className="h-4 w-4 text-amber-600" />
     case 'success':

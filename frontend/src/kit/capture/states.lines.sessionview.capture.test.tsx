@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 interface Hierarchy {
@@ -93,7 +93,7 @@ describe('state capture: session view lines', () => {
     expectFixture(
       'state',
       'session-view-invalid-url',
-      normalisedOuterHtml(screen.getByText('Invalid session URL'))
+      stateOuterHtml(screen.getByText('Invalid session URL'))
     )
   })
   it('SessionView loading sessions', () => {
@@ -101,7 +101,7 @@ describe('state capture: session view lines', () => {
     expectFixture(
       'state',
       'session-view-loading-sessions',
-      normalisedOuterHtml(screen.getByText('Loading sessions...'))
+      stateOuterHtml(screen.getByText('Loading sessions...'))
     )
   })
   it('SessionView session not found', () => {
@@ -114,7 +114,7 @@ describe('state capture: session view lines', () => {
     expectFixture(
       'state',
       'session-view-not-found',
-      normalisedOuterHtml(screen.getByText('Session not found'))
+      stateOuterHtml(screen.getByText('Session not found'))
     )
   })
   it('SessionView session data loading', () => {
@@ -128,7 +128,7 @@ describe('state capture: session view lines', () => {
     expectFixture(
       'state',
       'session-view-session-data-loading',
-      lines.map((l) => normalisedOuterHtml(l)).join('\n')
+      lines.map((l) => stateOuterHtml(l)).join('\n')
     )
   })
 })

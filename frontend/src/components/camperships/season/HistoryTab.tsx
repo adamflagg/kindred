@@ -218,6 +218,7 @@ export function HistoryTab() {
           error={read.data ? null : read.error}
           data={read.data}
           label="History"
+          frame={false}
         >
           {() =>
             first === undefined ? null : (

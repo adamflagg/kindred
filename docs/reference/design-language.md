@@ -377,7 +377,14 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 **Every spinning mark, loading block, query guard, and every line or panel that stands in for a region that is loading, failed or empty, comes from the kit:** `kit/States.tsx` and `kit/QueryGuard.tsx`. The `rawSpinner` ratchet holds raw spinning marks at zero outside them.
 
-- Captured, provisional (C1): `Spinner`, `SpinnerRing`, `LoadingBlock`, `FullPageSpinner`, `PageSkeleton`, `QueryGuard`, `LoadError`, `Busy`, `StateLine` (one `tone` per line look), `EmptyPanel` and `ErrorPanel` (one `variant` per panel look; the module passes the icon, words and any button); each keeps today's look until C2 settles one, so new code uses these exports rather than drawing its own.
+- **Loading, empty and failed are each ONE look, large and centred, in every module** (owner, 2026-12-23, #3801). The page brings its own icon, words and button.
+  - `LoadingBlock`: a 28px mark with the words under it. `cover` lays it over what is still on the page.
+  - `EmptyPanel`: icon, title, detail, note, button. A long sentence is split into a title and a detail.
+  - `ErrorPanel`: the same panel in red. A failed read uses `LoadError` ("Try again" when the page can refetch), and `QueryGuard` draws all three for a query.
+  - `frame={false}` drops the panel's own border where a card or dialog already draws the box. Nothing else changes.
+- **A one-line note inside a card, a picker, a row or a fold stays a line: `StateLine`** (muted, or `tone="error"`; `small` for 12px; `loading` puts a small mark before the words). A region on its own (a page, a tab, a dialog's body, a table) is a panel.
+- `Spinner` is the one turning mark: `inherit` inside a button, `primary` on its own.
+- Provisional still: `Busy`, `FullPageSpinner` and `PageSkeleton`.
 
 ## Overlays (dialogs, popovers, toasts, drawers)
 
@@ -426,7 +433,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `rawKbd` | each `<kbd>` | `Keycap` |
 | `rawDl` | each `<dl>` | `KeyValueList` |
 | `chartColor` | a string literal that opens with a colour (hex, `hsl(`, `rgb(`) in a file that imports Recharts or `kit/charts/` | `kit/charts/chartLook.ts` |
-| `rawSpinner` | each `animate-spin` / `spinner-lodge` | `Spinner`, `SpinnerRing`, `LoadingBlock` |
+| `rawSpinner` | each `animate-spin` | `Spinner`, `LoadingBlock` |
 | `rawCard` | each `card-lodge` class token | `Card` (popovers, dialogs and states use their own pieces) |
 | `handStyledButton` | each `<button>`, `<a>`, `Link`, `NavLink` or Headless UI button whose `className` paints (a face, edge, corner or type class), read through the file's own consts, maps and functions, or whose class comes from a module file; placement, layout and padding are free | a kit button, link or tab look with placement classes only |
 | `handStyledBox` | each class string outside `kit/` that rounds, pads and paints a box (a hand-made tile, chip, pill, card or panel) | `Card`, the kit tiles, `Chip` and the pills, `PopoverCard`, the `kit/States` panels |

@@ -859,9 +859,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
               />
 
               {/* Layout Computing Overlay */}
-              {isComputingLayout && (
-                <LoadingBlock variant="overlay">Computing layout...</LoadingBlock>
-              )}
+              {isComputingLayout && <LoadingBlock cover>Computing layout...</LoadingBlock>}
 
               <GraphFilterStatus
                 unitCount={resolved.units.length}

@@ -13,7 +13,7 @@ import { GRANTS } from '../../components/camperships/grants/grantsFixtures'
 import { SOURCES } from '../../components/camperships/money/sourcesFixtures'
 import { TO_PLACE_SKIPPED } from '../../components/camperships/money/toPlaceFixtures'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -64,7 +64,7 @@ describe('state capture: camperships report lines', () => {
   it('ToPlaceTab nothing to place', async () => {
     tree(<ToPlaceTab view={VIEW} />)
     const el = await screen.findByText(/Nothing to place:/, undefined, CAPTURE_WAIT)
-    expectFixture('state', 'to-place-tab-nothing-to-place', normalisedOuterHtml(el))
+    expectFixture('state', 'to-place-tab-nothing-to-place', stateOuterHtml(el))
   })
   it('DevelopmentReport definitions failed', async () => {
     tree(<DevelopmentReport view={VIEW} />)
@@ -73,6 +73,6 @@ describe('state capture: camperships report lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'development-report-definitions-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'development-report-definitions-failed', stateOuterHtml(el))
   })
 })

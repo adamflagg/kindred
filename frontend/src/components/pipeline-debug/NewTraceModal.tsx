@@ -23,7 +23,7 @@ import { PHASE_ORDER } from './types'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
-import { LoadingBlock, Spinner, StateLine } from '../../kit/States'
+import { Spinner, StateLine } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
@@ -238,11 +238,13 @@ export function NewTraceModal({
             </div>
 
             {/* Search results */}
-            {isSearching && <LoadingBlock variant="amber">Searching...</LoadingBlock>}
-
-            {isSearchError && (
-              <StateLine tone="red600SmPaired">Search failed. Please try again.</StateLine>
+            {isSearching && (
+              <StateLine loading as="div">
+                Searching...
+              </StateLine>
             )}
+
+            {isSearchError && <StateLine tone="error">Search failed. Please try again.</StateLine>}
 
             {searchResults?.items && !selectedPerson && (
               <ul className="divide-bark-200 dark:divide-bark-700 divide-y rounded-lg border">
@@ -352,16 +354,18 @@ export function NewTraceModal({
             </div>
 
             {/* Loading / Error / Empty states */}
-            {isBrowseLoading && <LoadingBlock variant="amber">Loading requests...</LoadingBlock>}
-
-            {isBrowseError && (
-              <StateLine tone="red600SmPaired">
-                Failed to load requests. Please try again.
+            {isBrowseLoading && (
+              <StateLine loading as="div">
+                Loading requests...
               </StateLine>
             )}
 
+            {isBrowseError && (
+              <StateLine tone="error">Failed to load requests. Please try again.</StateLine>
+            )}
+
             {!isBrowseLoading && !isBrowseError && filteredBrowseItems.length === 0 && (
-              <StateLine tone="barkSm" className="py-4 text-center">
+              <StateLine className="py-4 text-center">
                 No requests found matching the current filters.
               </StateLine>
             )}
@@ -474,7 +478,7 @@ export function NewTraceModal({
         </div>
 
         <div className="flex items-center gap-2">
-          {error && <StateLine tone="red600SmPaired">{error}</StateLine>}
+          {error && <StateLine tone="error">{error}</StateLine>}
           <button onClick={onClose} className={BUTTON_LOOK.barkTextSm}>
             Cancel
           </button>
@@ -494,19 +498,19 @@ export function NewTraceModal({
   /** Shared renderer for the requests list with checkboxes, grouped by source. */
   function renderRequestsList() {
     if (isLoadingRequests) {
-      return <LoadingBlock variant="amber">Loading requests...</LoadingBlock>
+      return (
+        <StateLine loading as="div">
+          Loading requests...
+        </StateLine>
+      )
     }
 
     if (isRequestsError) {
-      return <StateLine tone="red600SmPaired">Failed to load requests. Please try again.</StateLine>
+      return <StateLine tone="error">Failed to load requests. Please try again.</StateLine>
     }
 
     if (!requestsData?.items || requestsData.items.length === 0) {
-      return (
-        <StateLine tone="barkSm" className="py-2">
-          No original requests found for this camper.
-        </StateLine>
-      )
+      return <StateLine className="py-2">No original requests found for this camper.</StateLine>
     }
 
     return (

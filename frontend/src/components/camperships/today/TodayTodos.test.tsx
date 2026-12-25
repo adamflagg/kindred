@@ -92,7 +92,7 @@ describe('TodayTodos', () => {
   it('says nothing is waiting when the list is empty', () => {
     wrap(<TodayTodos lines={[]} rest={[]} view={VIEW} empty="Every casework queue is empty." />)
     expect(screen.getByText('Nothing is waiting on you.').parentElement).toHaveTextContent(
-      'Nothing is waiting on you. Every casework queue is empty.'
+      'Every casework queue is empty.'
     )
   })
   it('development lines chip their names and open Funders', () => {

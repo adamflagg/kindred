@@ -105,7 +105,7 @@ export function Phase1Detail({ data, onRerunPhase, onRunFromHere, isRunning }: P
       {/* OUTPUT */}
       <KeyValueGroup label="Output">
         {data.parsed_intents.length === 0 ? (
-          <StateLine tone="mutedSmItalic">No intents parsed</StateLine>
+          <StateLine>No intents parsed</StateLine>
         ) : (
           data.parsed_intents.map((intent, idx) => (
             <div key={idx} className="border-border rounded-lg border p-3">

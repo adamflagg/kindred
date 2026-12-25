@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { stubWindowReportError } from '../../test/test-helpers'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { makeImpossibilityReport } from '../../test/impossibilityReport'
 
 vi.mock('../../providers/BunkRequestProvider', () => ({
@@ -74,7 +74,7 @@ describe('state capture: solver modals', () => {
     expectFixture(
       'state',
       'solver-diagnostics-modal-camper-fallback',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('SolverDebugImpossibilityModal camper fallback', async () => {
@@ -94,7 +94,7 @@ describe('state capture: solver modals', () => {
     expectFixture(
       'state',
       'solver-debug-impossibility-modal-camper-fallback',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
 })

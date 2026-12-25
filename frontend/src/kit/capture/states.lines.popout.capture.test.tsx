@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { stubWindowReportError } from '../../test/test-helpers'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 const { mockGetFullList, results } = vi.hoisted(() => ({
   mockGetFullList: vi.fn(),
@@ -125,7 +125,7 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'post-check-popout-session-required',
-      normalisedOuterHtml(screen.getByText('Session required').parentElement as Element)
+      stateOuterHtml(screen.getByText('Session required').parentElement as Element)
     )
   })
   it('PostCheckPopout sessions loading', () => {
@@ -134,7 +134,7 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'post-check-popout-sessions-loading',
-      normalisedOuterHtml(screen.getByText('Loading session…'))
+      stateOuterHtml(screen.getByText('Loading session…'))
     )
   })
   it('PostCheckPopout sessions failed', async () => {
@@ -144,7 +144,7 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'post-check-popout-sessions-failed',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('PostCheckPopout session not found', async () => {
@@ -154,13 +154,13 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'post-check-popout-not-found',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('PostCheckPopout results loading', async () => {
     postCheck('/session/2/post-check')
     const el = await screen.findByText('Loading post-check results…', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'post-check-popout-results-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'post-check-popout-results-loading', stateOuterHtml(el))
   })
   it('PostCheckPopout results failed', async () => {
     results.mode = 'error'
@@ -169,7 +169,7 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'post-check-popout-results-failed',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('CamperPopout camper id required', () => {
@@ -177,7 +177,7 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'camper-popout-id-required',
-      normalisedOuterHtml(screen.getByText('Camper id required').parentElement as Element)
+      stateOuterHtml(screen.getByText('Camper id required').parentElement as Element)
     )
   })
   it('CamperPopout session required', () => {
@@ -185,7 +185,7 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'camper-popout-session-required',
-      normalisedOuterHtml(screen.getByText('Session required').parentElement as Element)
+      stateOuterHtml(screen.getByText('Session required').parentElement as Element)
     )
   })
   it('CamperPopout invalid session', () => {
@@ -193,16 +193,12 @@ describe('state capture: popout pages', () => {
     expectFixture(
       'state',
       'camper-popout-invalid-session',
-      normalisedOuterHtml(screen.getByText('Invalid session id').parentElement as Element)
+      stateOuterHtml(screen.getByText('Invalid session id').parentElement as Element)
     )
   })
   it('CamperPopout fallback', async () => {
     camper('/camper/1000002?session=1000001')
     const el = await screen.findByText(/Couldn.t load camper details/, undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'camper-popout-fallback',
-      normalisedOuterHtml(el.parentElement as Element)
-    )
+    expectFixture('state', 'camper-popout-fallback', stateOuterHtml(el.parentElement as Element))
   })
 })

@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { Checkbox } from '../../../kit/Checkbox'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { LoadError } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { LoadingBlock } from '../../../kit/States'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import {
   KIT_AMBER_NOTE,
@@ -115,9 +115,10 @@ export function CopyPanel({
     return (
       <EditorForm onWhite title={title} actions={<EditorActions>{cancel}</EditorActions>}>
         {failure === null ? (
-          <StateLine tone="mutedSm">Loading last year&apos;s values...</StateLine>
+          <LoadingBlock>Loading last year&apos;s values...</LoadingBlock>
         ) : (
           <LoadError
+            frame={false}
             label={failure.label}
             error={failure.error}
             onRetry={() => void failure.retry()}

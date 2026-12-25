@@ -551,7 +551,7 @@ export default function PreValidationResultsModal({
       {/* Success state message */}
       {!hasIssues && (
         <EmptyPanel
-          variant="allClear"
+          frame={false}
           icon={Sparkles}
           title="No conflicts found. The optimizer should find a solution."
         />
@@ -759,7 +759,7 @@ export default function PreValidationResultsModal({
           <ErrorBoundary
             fallback={(error, reset) => (
               <ErrorPanel
-                variant="camperDetailDocked"
+                docked
                 title={<>Couldn&apos;t load camper details: {error.message}</>}
                 action={
                   <button
@@ -768,7 +768,7 @@ export default function PreValidationResultsModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                    className={BUTTON_LOOK.retryRed}
                   >
                     Close
                   </button>

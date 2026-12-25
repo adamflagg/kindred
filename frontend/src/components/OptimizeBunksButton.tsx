@@ -10,7 +10,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { Wand2, ChevronDown, Zap, Flame, TreePine, Mountain } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { PopoverCard } from '../kit/PopoverCard'
-import { SpinnerRing } from '../kit/States'
+import { Spinner } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
 import { Checkbox } from '../kit/Checkbox'
@@ -288,7 +288,7 @@ export default function OptimizeBunksButton({
           className={BUTTON_LOOK.lodgeSplitMain}
           aria-label={`Optimize bunks using ${selectedLevel.name} mode (${formatTime(selectedLevel.timeLimit)})`}
         >
-          {isSolving ? <SpinnerRing variant="onPrimary" size="4" /> : <Wand2 className="h-4 w-4" />}
+          {isSolving ? <Spinner size="4" /> : <Wand2 className="h-4 w-4" />}
           <span className="hidden sm:inline">{getButtonText()}</span>
           <span className="sm:hidden">{isSolving || isApplyingResults ? '...' : 'Go'}</span>
         </button>

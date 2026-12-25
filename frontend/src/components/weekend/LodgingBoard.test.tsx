@@ -723,9 +723,8 @@ describe('LodgingBoard — the card gets the registry its sharing chip needs', (
 describe('LodgingBoard — an empty registry', () => {
   it('explains an empty board instead of rendering nothing', () => {
     render(<LodgingBoard parties={[]} units={[]} year={2026} />, { wrapper })
-    expect(
-      screen.getByText('No lodging units in the registry yet. Add them in Weekend → Setup.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('No lodging units in the registry yet.')).toBeInTheDocument()
+    expect(screen.getByText('Add them in Weekend → Setup.')).toBeInTheDocument()
   })
 })
 

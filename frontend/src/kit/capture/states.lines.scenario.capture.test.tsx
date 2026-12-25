@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
 
 function assignment(id: string, cmId: number, first: string, last: string, bunk: string) {
@@ -135,13 +135,13 @@ describe('state lines: scenario comparison bunk card Empty', () => {
   it('draft side empty', async () => {
     const card = await bunkCard('G-4')
     expect(card.textContent).toContain('Empty')
-    expectFixture('state', 'scenario-comparison-page-right-empty', normalisedOuterHtml(card))
+    expectFixture('state', 'scenario-comparison-page-right-empty', stateOuterHtml(card))
   })
 
   it('production side empty', async () => {
     const card = await bunkCard('G-3')
     expect(card.textContent).toContain('Empty')
-    expectFixture('state', 'scenario-comparison-page-left-empty', normalisedOuterHtml(card))
+    expectFixture('state', 'scenario-comparison-page-left-empty', stateOuterHtml(card))
   })
 })
 
@@ -162,9 +162,9 @@ describe('state: scenario comparison page empty states', () => {
       undefined,
       CAPTURE_WAIT
     )
-    const box = title.closest('.card-lodge')
+    const box = title.closest('[data-kit-state]')
     if (!box) throw new Error('empty box not found')
-    expectFixture('state', 'scenario-comparison-page-not-ready', normalisedOuterHtml(box))
+    expectFixture('state', 'scenario-comparison-page-not-ready', stateOuterHtml(box))
   })
 
   it('ScenarioComparisonPage no changes', async () => {
@@ -173,7 +173,7 @@ describe('state: scenario comparison page empty states', () => {
     try {
       await renderWithDraft()
       const el = await screen.findByText('No changes to display', undefined, CAPTURE_WAIT)
-      expectFixture('state', 'scenario-comparison-page-no-changes', normalisedOuterHtml(el))
+      expectFixture('state', 'scenario-comparison-page-no-changes', stateOuterHtml(el))
     } finally {
       COLLECTIONS['bunk_assignments_draft'] = draft ?? []
     }

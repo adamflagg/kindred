@@ -539,7 +539,9 @@ describe('Compare (§S5 H) and the URL (§S5 L)', () => {
 
   it('says what to do first when no applications are held, in the kit’s dashed box (scenarios-12)', () => {
     renderAt('?panel=compare', { snapshot: null })
-    expect(screen.getByText(/No applications are held yet:/)).toHaveClass('border-dashed')
+    expect(screen.getByText('No applications are held yet').parentElement).toHaveClass(
+      'border-dashed'
+    )
     expect(screen.queryByTestId('compare-table')).toBeNull()
   })
 
@@ -563,6 +565,10 @@ describe('states (§S5 M)', () => {
       </MemoryRouter>
     )
     expect(screen.getByText('No aid rules for 2028')).toBeInTheDocument()
+    // The whole tab is empty, so it says so in the kit's large centred panel.
+    expect(
+      screen.getByText('No aid rules for 2028').closest('[data-kit-state="empty"]')
+    ).not.toBeNull()
   })
 
   it('says nothing is held yet before the first update, Spend says to update, and Fit and Keep… are off', () => {

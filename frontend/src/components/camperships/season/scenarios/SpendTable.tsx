@@ -25,6 +25,7 @@ import {
   type SpendRow,
 } from './spendModel'
 import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
+import { EmptyPanel, ErrorPanel } from '../../../../kit/States'
 
 /** The copy and CSV buttons are off on these tables (`showHeading={false}`), so the heading only names the table. */
 const heading = (title: string): ReportHeading => ({
@@ -38,10 +39,14 @@ const heading = (title: string): ReportHeading => ({
 const NO_CHANGE = <span className="text-muted-foreground">—</span>
 /** The empty box's lead-in, as the mock's `.cf-empty b`: the bold words in the foreground ink. */
 const EMPTY_BOX = (
-  <>
-    No applications are held yet. <b className="text-foreground">Update Applications</b> to price
-    the applications held.
-  </>
+  <EmptyPanel
+    title="No applications are held yet."
+    detail={
+      <>
+        <b className="text-foreground">Update Applications</b> to price the applications held.
+      </>
+    }
+  />
 )
 
 function ChangeMark({ change }: { change: Change | null }) {
@@ -300,7 +305,7 @@ export function SpendTable({
           link=""
           emptyBody={
             // Held but nothing priced: a failed read says why, never "nothing held" (scan of #3124).
-            held && error !== null ? <p className={KIT_AMBER_NOTE}>{error}</p> : EMPTY_BOX
+            held && error !== null ? <ErrorPanel title={error} /> : EMPTY_BOX
           }
         />
       </div>

@@ -8,7 +8,7 @@ import { RefreshHousingButton } from '../../components/weekend/RefreshHousingBut
 import type { SyncStatusResponse } from '../../hooks/useSyncStatusAPI'
 import { queryKeys } from '../../utils/queryKeys'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 const NOW = new Date('2026-04-22T09:10:00.000Z')
 
@@ -70,7 +70,7 @@ describe('state capture: housing refresh', () => {
     expectFixture(
       'state',
       'refresh-housing-button-running',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
 })

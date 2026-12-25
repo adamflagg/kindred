@@ -58,7 +58,7 @@ import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip, ChipLink } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
-import { EmptyPanel, LoadingBlock, SpinnerRing } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
@@ -630,15 +630,11 @@ export default function AllCampersView() {
         </div>
 
         {/* Results List */}
-        {isLoading || waitingFor !== null ? (
-          <LoadingBlock variant="campers">Loading campers...</LoadingBlock>
-        ) : !isTableVisible ? (
-          <div className="flex h-64 items-center justify-center">
-            <SpinnerRing variant="stoneLight" size="6" />
-          </div>
+        {isLoading || waitingFor !== null || !isTableVisible ? (
+          <LoadingBlock>Loading campers...</LoadingBlock>
         ) : filteredCampers.length === 0 ? (
           <EmptyPanel
-            variant="campers"
+            frame={false}
             icon={Search}
             title="No campers found"
             detail="Try adjusting your search or filters"

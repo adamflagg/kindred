@@ -161,11 +161,11 @@ export function PipelineBatchList({
   })
 
   if (isLoading) {
-    return <LoadingBlock variant="debug">Loading summary data...</LoadingBlock>
+    return <LoadingBlock>Loading summary data...</LoadingBlock>
   }
 
   if (error) {
-    return <ErrorPanel variant="debug" title="Failed to load pipeline data" />
+    return <ErrorPanel title="Failed to load pipeline data" />
   }
 
   return (
@@ -324,11 +324,7 @@ export function PipelineBatchList({
       {/* Grid-based virtualized list (not HTML table — avoids table/tbody
           display-mode foot-guns when combined with absolute-positioned rows). */}
       {visibleItems.length === 0 ? (
-        <EmptyPanel
-          variant="debugList"
-          icon={Search}
-          title="No results found. Try adjusting filters."
-        />
+        <EmptyPanel icon={Search} title="No results found." detail="Try adjusting filters." />
       ) : (
         <Card className="overflow-hidden">
           <div

@@ -151,7 +151,6 @@ export function HouseholdRosterTable({
   if (parties.length === 0) {
     return (
       <EmptyPanel
-        variant="roster"
         title="No one is enrolled for this weekend."
         detail="Parties appear here once registrations sync from CampMinder."
       />
@@ -226,7 +225,6 @@ export function HouseholdRosterTable({
 
       {filteredParties.length === 0 ? (
         <EmptyPanel
-          variant="roster"
           title={
             pickedFilters.some((filter) => filter.key === 'open_to_share')
               ? 'No one matches the selected filters.'

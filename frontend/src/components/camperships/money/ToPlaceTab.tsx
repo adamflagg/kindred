@@ -8,7 +8,7 @@ import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import type { AidView } from '../view/asOf'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FilterChip, Toolbar, ToolbarLead, ToolbarStatus } from '../../../kit/Toolbar'
@@ -285,8 +285,8 @@ function ToPlaceBody({
 
 /**
  * A season that predates To place (ux3 to-place-11; the mock's empty answer): the one-row toolbar stays, saying
- * "0 lines open" with Download CSV (nothing to download, so it is off), and the reason is the kit's plain
- * under-line, not a shadowed card.
+ * "0 lines open" with Download CSV (nothing to download, so it is off), and the reason is the kit's empty
+ * panel (#3801).
  */
 function ToPlaceSkipped({ words }: { words: string }) {
   return (
@@ -295,9 +295,7 @@ function ToPlaceSkipped({ words }: { words: string }) {
         lead={<span className="text-muted-foreground font-normal">0 lines open</span>}
         right={<CsvButton onDownload={() => undefined} disabled title="Nothing to download" />}
       />
-      <StateLine tone="mutedXs" className="mt-1.5 ml-0.5">
-        Nothing to place: {words}.
-      </StateLine>
+      <EmptyPanel title={`Nothing to place: ${words}.`} />
     </>
   )
 }

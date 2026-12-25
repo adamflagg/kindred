@@ -51,7 +51,7 @@ import type {
   OriginalBunkData,
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
-import { SpinnerRing, StateLine } from '../kit/States'
+import { ErrorPanel, LoadingBlock } from '../kit/States'
 import { Card } from '../kit/CardSurface'
 
 /**
@@ -384,22 +384,16 @@ export default function CamperDetail() {
 
   // Loading state
   if (camperLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <SpinnerRing variant="mutedHeavy" size="8" />
-      </div>
-    )
+    return <LoadingBlock />
   }
 
   // Error state
   if (camperError) {
     return (
-      <div className="py-12 text-center">
-        <StateLine tone="muted">Error loading person details</StateLine>
-        <StateLine tone="mutedSm" className="mt-2">
-          {camperError.message || 'Unable to load person information.'}
-        </StateLine>
-      </div>
+      <ErrorPanel
+        title="Error loading person details"
+        detail={camperError.message || 'Unable to load person information.'}
+      />
     )
   }
 
@@ -446,11 +440,7 @@ export default function CamperDetail() {
   }
 
   if (!camper) {
-    return (
-      <div className="py-12 text-center">
-        <StateLine tone="muted">Unable to load camper details</StateLine>
-      </div>
-    )
+    return <ErrorPanel title="Unable to load camper details" />
   }
 
   // camper is guaranteed non-null past this point.

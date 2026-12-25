@@ -55,6 +55,17 @@ function axisTicks(container: HTMLElement): number[] {
     .map((t) => Number(t.textContent.replace(/,/g, '')))
 }
 
+describe('PaceCard with nothing to draw', () => {
+  it('says so with no border of its own: the Pace card draws the box', () => {
+    const data = velocity(951, 280)
+    const none = { ...data, combined: { ...data.combined, daily: [] } }
+    const { getByText } = render(<PaceCard data={none} year={2027} />)
+    const panel = getByText('No sign-ups to draw yet.').closest('[data-kit-state="empty"]')
+    expect(panel).not.toBeNull()
+    expect(panel).not.toHaveClass('border')
+  })
+})
+
 describe('PaceCard axis', () => {
   it('covers the count it draws, who is enrolled', () => {
     const { container, getByText } = render(<PaceCard data={velocity(951, 280)} year={2027} />)

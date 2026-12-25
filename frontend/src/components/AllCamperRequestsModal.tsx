@@ -12,7 +12,7 @@ import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
@@ -127,11 +127,7 @@ function RequestCard({
           {(() => {
             const body = request.original_text || request.source_detail || request.source_fragment
             if (!body) {
-              return (
-                <StateLine tone="mutedSmItalic" as="div">
-                  No source text captured.
-                </StateLine>
-              )
+              return <StateLine as="div">No source text captured.</StateLine>
             }
             return (
               <blockquote className="border-forest-400 bg-bark-50 text-bark-800 dark:bg-bark-900/30 dark:text-bark-200 rounded-r-lg border-l-[3px] p-3 text-sm leading-relaxed whitespace-pre-wrap">
@@ -339,17 +335,9 @@ export function AllCamperRequestsModal({
       ariaLabelledBy={headingId}
     >
       <div className="px-7 pt-5 pb-6">
-        {isLoading && <LoadingBlock variant="modal">Loading requests…</LoadingBlock>}
-        {isError && (
-          <StateLine tone="destructive" as="div" className="py-8 text-center">
-            Failed to load requests.
-          </StateLine>
-        )}
-        {isEmpty && (
-          <StateLine tone="muted" as="div" className="py-12 text-center">
-            No other requests from this camper.
-          </StateLine>
-        )}
+        {isLoading && <LoadingBlock>Loading requests…</LoadingBlock>}
+        {isError && <ErrorPanel frame={false} title="Failed to load requests." />}
+        {isEmpty && <EmptyPanel frame={false} title="No other requests from this camper." />}
         {!isLoading && !isError && (nonAge.length > 0 || agePref) && (
           <div className="space-y-3">
             {nonAge.map((req) => (

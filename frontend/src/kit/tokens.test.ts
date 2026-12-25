@@ -120,14 +120,6 @@ describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
  * strings above that slice 1 owned and the kit now overrides (KIT_BTN_TOOL, KIT_BTN/KIT_BTN2, KIT_SEG*,
  * KIT_FLABEL, KIT_LINK) are pinned here instead, by what the kit requires.
  */
-describe('KIT_EMPTY (chrome-8)', () => {
-  it("is the kit's dashed .cf-empty card", () => {
-    expect(cs.KIT_EMPTY).toContain('border-dashed')
-    expect(cs.KIT_EMPTY).toContain('bg-card')
-    expect(cs.KIT_EMPTY).not.toContain('card-lodge')
-  })
-})
-
 describe('tokens.ts carries the final design language (design-language.md)', () => {
   const classes = (value: string) => value.split(/\s+/)
 

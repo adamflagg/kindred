@@ -397,7 +397,9 @@ describe('HistoryTab', () => {
   it('says so when the first read fails', () => {
     pages = { ...pages, data: undefined, error: new Error('down') }
     renderAt()
-    expect(screen.getByText(/Failed to load History data/)).toBeInTheDocument()
+    const words = screen.getByText(/Failed to load History data/)
+    // The scroll box draws the box, so the failed panel inside it has none of its own.
+    expect(words.closest('[data-kit-state="error"]')).not.toHaveClass('border')
     expect(document.querySelectorAll('[data-operation]')).toHaveLength(0)
   })
 

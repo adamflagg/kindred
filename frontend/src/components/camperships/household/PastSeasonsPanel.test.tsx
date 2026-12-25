@@ -33,7 +33,9 @@ describe('PastSeasonsPanel', () => {
     const refetch = vi.fn()
     answer({ error: new Error('busy'), refetch })
     draw()
-    expect(screen.getByText(/Failed to load past seasons/)).toBeInTheDocument()
+    const failed = screen.getByText(/Failed to load past seasons/)
+    // The household's tab card draws the box, so the failed panel inside it has none of its own.
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })

@@ -51,7 +51,7 @@ import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
 import { LoadError } from '../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 import type { Bunk, Camper } from '../types/app-types'
 
 const NO_BUNKS: Bunk[] = []
@@ -382,11 +382,7 @@ export default function SessionView() {
   }
 
   if (!sessionId) {
-    return (
-      <StateLine tone="bare" as="div">
-        Invalid session URL
-      </StateLine>
-    )
+    return <EmptyPanel title="Invalid session URL" />
   }
 
   // No session, or its record arrives on the next render: never "not found" while it is unknown.
@@ -469,7 +465,7 @@ export default function SessionView() {
           <LoadError label="board" error={boardError} onRetry={retryBoard} />
         )}
         {boardLoading && (activeTab === 'bunks' || activeTab === 'campers') && (
-          <LoadingBlock variant="sessions">Loading the board...</LoadingBlock>
+          <LoadingBlock>Loading the board...</LoadingBlock>
         )}
 
         {/* Bunks Tab - preserves drag state and complex board state */}
@@ -554,9 +550,7 @@ export default function SessionView() {
                 />
               </BunkRequestProvider>
             ) : (
-              <StateLine tone="muted" as="div" className="text-center">
-                Loading session data...
-              </StateLine>
+              <LoadingBlock>Loading session data...</LoadingBlock>
             )}
           </Activity>
         )}
@@ -568,9 +562,7 @@ export default function SessionView() {
               <FriendGroupsView sessionCmId={selectedSessionCmId} />
             </BunkRequestProvider>
           ) : (
-            <StateLine tone="muted" as="div" className="text-center">
-              Loading session data...
-            </StateLine>
+            <LoadingBlock>Loading session data...</LoadingBlock>
           )}
         </Activity>
       </div>

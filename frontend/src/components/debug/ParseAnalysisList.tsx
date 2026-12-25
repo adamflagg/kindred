@@ -42,18 +42,11 @@ export function ParseAnalysisList({
   isLoading,
 }: ParseAnalysisListProps) {
   if (isLoading) {
-    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
+    return <LoadingBlock>Loading requests...</LoadingBlock>
   }
 
   if (items.length === 0) {
-    return (
-      <EmptyPanel
-        variant="debug"
-        icon={User}
-        title="No results found"
-        detail="Try adjusting your filters"
-      />
-    )
+    return <EmptyPanel icon={User} title="No results found" detail="Try adjusting your filters" />
   }
 
   return (
@@ -137,7 +130,7 @@ export function ParseAnalysisList({
                 title="Reparse this request"
               >
                 {isReparsing ? (
-                  <Spinner size="4" tone="forest" />
+                  <Spinner size="4" tone="primary" />
                 ) : (
                   <RefreshCw className="text-forest-600 h-4 w-4" />
                 )}

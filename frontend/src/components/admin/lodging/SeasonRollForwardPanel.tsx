@@ -28,7 +28,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { ApiError } from '../../../services/apiError'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { Spinner, StateLine } from '../../../kit/States'
+import { LoadingBlock, Spinner } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
@@ -152,7 +152,7 @@ export function SeasonRollForwardPanel() {
   // Before the season resolves there is no honest sentence to write: every
   // line below names fromYear and toYear.
   if (!yearReady) {
-    return <StateLine tone="mutedSm">Loading the season…</StateLine>
+    return <LoadingBlock>Loading the season…</LoadingBlock>
   }
 
   return (

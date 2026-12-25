@@ -11,7 +11,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { YEAR_CONTEXT } from '../../test/captureStateHarness'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 const state = vi.hoisted(() => ({
   queue: [] as unknown[],
@@ -100,7 +100,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
     expectFixture(
       'state',
       'cabin-weekends-queue-nothing-waiting',
-      normalisedOuterHtml(screen.getByText('No cabins are waiting on a weekend.'))
+      stateOuterHtml(screen.getByText('No cabins are waiting on a weekend.'))
     )
   })
 
@@ -111,7 +111,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
     expectFixture(
       'state',
       'cabin-weekends-queue-only-outdated',
-      normalisedOuterHtml(screen.getByText('No cabins are waiting on a weekend.'))
+      stateOuterHtml(screen.getByText('No cabins are waiting on a weekend.'))
     )
   })
 
@@ -123,7 +123,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
     expectFixture(
       'state',
       'cabin-weekend-modal-nothing-waiting',
-      normalisedOuterHtml(screen.getByText('Nothing waiting on this weekend.'))
+      stateOuterHtml(screen.getByText('Nothing waiting on this weekend.'))
     )
   })
 
@@ -134,7 +134,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'lodging-units-panel-no-units', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-units-panel-no-units', stateOuterHtml(el))
   })
 
   it('WeekendStatusPanel no weekends is unchanged', () => {
@@ -142,7 +142,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
     expectFixture(
       'state',
       'weekend-status-panel-no-weekends',
-      normalisedOuterHtml(screen.getByText(/No family or adult weekends in 2026 yet/))
+      stateOuterHtml(screen.getByText(/No family or adult weekends in 2026 yet/))
     )
   })
 
@@ -151,7 +151,7 @@ describe('state capture (07b residue): lodging admin lines', () => {
     render(<LodgingUnitsPanel />, { wrapper })
     await userEvent.click(await screen.findByRole('button', { name: /New unit/ }, CAPTURE_WAIT))
     const el = await screen.findByText('Loading areas…', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'lodging-units-panel-areas-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-units-panel-areas-loading', stateOuterHtml(el))
   })
 
   it('LodgingUnitsPanel editor areas failed is unchanged', async () => {
@@ -163,6 +163,6 @@ describe('state capture (07b residue): lodging admin lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'lodging-units-panel-areas-failed', normalisedOuterHtml(el))
+    expectFixture('state', 'lodging-units-panel-areas-failed', stateOuterHtml(el))
   })
 })

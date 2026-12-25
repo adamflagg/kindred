@@ -303,17 +303,13 @@ export function ResolveDialog({
             searchAll &&
             searchQuery.trim().length > 0 &&
             searchQuery.trim().length < 3 && (
-              <StateLine tone="mutedSm" className="px-2">
-                Type 3+ characters to search all entries.
-              </StateLine>
+              <StateLine className="px-2">Type 3+ characters to search all entries.</StateLine>
             )}
 
           {filteredResults.length === 0 &&
             (!searchAll || searchQuery.trim().length >= 3) &&
             searchQuery.trim() && (
-              <StateLine tone="mutedSm" className="px-2">
-                No matching entries found.
-              </StateLine>
+              <StateLine className="px-2">No matching entries found.</StateLine>
             )}
 
           {/* Save selected + Create new */}

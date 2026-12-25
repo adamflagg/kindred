@@ -14,7 +14,7 @@ import { PipelineRunSelector } from '../../components/pipeline-debug/PipelineRun
 import { RequestContext } from '../../components/pipeline-debug/sidebar/RequestContext'
 import type { TraceData } from '../../components/pipeline-debug/types'
 import { expectFixture } from './fixture'
-import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { normalisedHtml, stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -334,7 +334,7 @@ describe('state capture: pipeline debug', () => {
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
     const el = await screen.findByText('Searching...', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'new-trace-modal-searching', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-searching', stateOuterHtml(el))
   })
   it('NewTraceModal loading pasted requests', async () => {
     traceHooks.requests = { data: undefined, isLoading: true, isError: false }
@@ -347,7 +347,7 @@ describe('state capture: pipeline debug', () => {
     })
     await userEvent.click(screen.getByText('Load'))
     const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'new-trace-modal-loading-requests', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-loading-requests', stateOuterHtml(el))
   })
   it('NewTraceModal browse loading', async () => {
     renderCapture(
@@ -355,12 +355,12 @@ describe('state capture: pipeline debug', () => {
     )
     await userEvent.click(screen.getByText('Browse'))
     const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'new-trace-modal-browse-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'new-trace-modal-browse-loading', stateOuterHtml(el))
   })
   it('NewTraceModal running', () => {
     renderCapture(<NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning year={2026} />)
     const btn = screen.getByRole('button', { name: /run trace/i })
-    expectFixture('state', 'new-trace-modal-running', normalisedOuterHtml(btn))
+    expectFixture('state', 'new-trace-modal-running', stateOuterHtml(btn))
   })
   it('PipelineBatchList loading', () => {
     const { container } = render(

@@ -109,8 +109,6 @@ export const KIT_HERO_FIG =
 export const KIT_HERO_CARD = 'rounded-xl border border-border bg-card px-[18px] pt-3.5 pb-3'
 /** cs-body 13.5/20.25, for a block outside a card. */
 export const KIT_BODY = 'text-[13.5px] leading-normal'
-/** The mock's `.cf-empty`: a dashed card in muted body type, standing where a table or grid would. */
-export const KIT_EMPTY = `bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 ${KIT_BODY}`
 /** cs-label 13.5/600: a fold line's or a row's label. */
 export const KIT_LABEL = 'text-foreground text-[13.5px] leading-normal font-semibold'
 /** A card's sub-head, 12.5/18.75 600 (spec §6.2 D: "Which years count", "Applications and Round 1"). */

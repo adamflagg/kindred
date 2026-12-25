@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../../hooks/useSyncStatusAPI'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 // Mock all heavy dependencies before importing AppLayout
 vi.mock('../../contexts/AuthContext', () => ({
@@ -175,7 +175,7 @@ describe('state capture: app layout', () => {
     expectFixture(
       'state',
       'app-layout-refresh-bunking-pending',
-      normalisedOuterHtml(screen.getByRole('button', { name: /Refresh Bunking/i }))
+      stateOuterHtml(screen.getByRole('button', { name: /Refresh Bunking/i }))
     )
   })
 })

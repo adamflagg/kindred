@@ -308,7 +308,7 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="12345" onClose={mockOnClose} />)
 
       // Should show spinner during loading
-      expect(document.querySelector('.spinner-lodge')).toBeInTheDocument()
+      expect(document.querySelector('[data-kit-state="loading"]')).toBeInTheDocument()
     })
 
     it('shows "Camper not found" when camper data is missing', async () => {
@@ -1005,7 +1005,8 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
       await screen.findByRole('heading', { name: /Emma/i })
-      expect(screen.getByText('Loading...')).toBeInTheDocument()
+      // One line in the fold, as its empty note is: a large note would push the sections below down and back.
+      expect(screen.getByText('Loading...').closest('[data-kit-state]')).toBeNull()
       expect(screen.queryByTestId('journey-rows')).not.toBeInTheDocument()
     })
 
@@ -1046,7 +1047,8 @@ describe('CamperDetailsPanel', () => {
 
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
-      expect(await screen.findByText("Couldn't load past years")).toBeInTheDocument()
+      const note = await screen.findByText("Couldn't load past years")
+      expect(note.closest('[data-kit-state]')).toBeNull() // one line in the fold, not the large note
       expect(screen.queryByTestId('journey-rows')).not.toBeInTheDocument()
     })
   })
@@ -1705,6 +1707,8 @@ describe('CamperDetailsPanel', () => {
       await waitFor(() => {
         expect(screen.getByText('Camper not found')).toBeInTheDocument()
       })
+      // The popout has no card round it, so the note is a box like the popout's other notes.
+      expect(screen.getByText('Camper not found').closest('[data-kit-state]')).toHaveClass('border')
 
       // Escape should not trigger close in embedded mode
       fireEvent.keyDown(document, { key: 'Escape' })
