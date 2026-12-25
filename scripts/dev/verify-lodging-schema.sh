@@ -532,16 +532,27 @@ for c in lodging_assignments lodging_assignment_history lodging_field_mappings; 
   done
 done
 
-# Reads stay open on every lodging collection, drafts included. A staff member
-# without bunking.manage must still SEE a scenario board (read-only), the same
-# way summer renders production mode for everyone; gating the drafts' reads
-# would blank the board rather than freeze it.
+# Reads stay open on the placement and registry collections, drafts included. A
+# staff member without bunking.manage must still SEE a scenario board
+# (read-only), the same way summer renders production mode for everyone; gating
+# the drafts' reads would blank the board rather than freeze it.
 for c in lodging_assignments_draft lodging_assignments \
-         lodging_availability lodging_areas lodging_units lodging_unit_aliases \
+         lodging_areas lodging_units lodging_unit_aliases \
          lodging_ingest_issues lodging_assignment_history lodging_session_status; do
   for r in listRule viewRule; do
     got=$(rule_of "$c" "$r" || true)
     [[ "$got" == "$AUTHED_READ_RULE" ]] || note "$c.$r is '$got', want $AUTHED_READ_RULE"
+  done
+done
+
+# The three tables staff type notes into need bunking.manage to read, as
+# summer's private camper notes do (1500000290). The board gets its names and
+# cabins from the API, never from these.
+for c in lodging_availability lodging_write_ins lodging_write_ins_draft; do
+  for r in listRule viewRule; do
+    got=$(rule_of "$c" "$r" || true)
+    [[ "$got" == "$BUNKING_MANAGE_RULE" ]] \
+      || note "$c.$r is '$got', want the canonical bunking.manage rule"
   done
 done
 

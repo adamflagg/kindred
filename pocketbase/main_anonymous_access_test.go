@@ -440,16 +440,19 @@ func TestBunkingStaffReadTheWeekendNoteTables(t *testing.T) {
 	}
 
 	noteTables := []string{"lodging_availability", "lodging_write_ins", "lodging_write_ins_draft", "subject_notes"}
+	var probed []string
 	for _, c := range p.collections {
 		if !slices.Contains(noteTables, c.Name) {
 			continue
 		}
+		probed = append(probed, c.Name)
 		for _, a := range []probeAction{probeList, probeView} {
 			if in, ok := p.controlled(t, c, a, token, userID); ok && !in {
 				t.Errorf("%s: bunking.manage was refused a %s by %s", c.Name, a.name, p.liveRule(c, a))
 			}
 		}
 	}
+	requireProbed(t, probed, noteTables...)
 }
 
 // plainUser seeds a second users record -- distinct from the probed row, so a

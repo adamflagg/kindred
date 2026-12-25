@@ -12,6 +12,7 @@ payload with no mark in it, so a note that starts to travel by a new field, or
 from a new GET, fails without anyone listing it.
 """
 
+import re
 from collections.abc import Generator
 from types import SimpleNamespace
 from typing import Any
@@ -30,6 +31,7 @@ FAMILY_WEEKEND = 1000001
 ADULT_WEEKEND = 1000002
 HOUSEHOLD = 2000001
 PERSON = 1000011
+WRITE_IN_KEY = "write-in-1"
 
 # In every sentence below, and in nothing else.
 MARK = "PRIVATE-NOTE"
@@ -43,8 +45,8 @@ def _child() -> SimpleNamespace:
     return SimpleNamespace(
         id="person_1",
         cm_id=PERSON,
-        first_name="Noah",
-        last_name="Smith",
+        first_name="Pilar",
+        last_name="Birdsong",
         age=9,
         grade=4,
         household="hh_1",
@@ -73,37 +75,79 @@ def _write_in(record_id: str) -> SimpleNamespace:
     return SimpleNamespace(
         id=record_id,
         unit="unit_1",
-        occupant_name="Olivia Chen",
+        occupant_name="Tariq Castellanos",
         note=_note("write-in"),
         party_size=2,
         session_cm_id=FAMILY_WEEKEND,
         year=YEAR,
-        write_in_key="",
+        write_in_key=WRITE_IN_KEY,
     )
 
 
+def _session(session_cm_id: int, name: str, session_type: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=f"sess_{session_cm_id}",
+        cm_id=session_cm_id,
+        name=name,
+        session_type=session_type,
+        start_date="2026-09-04",
+        end_date="2026-09-07",
+        year=YEAR,
+    )
+
+
+def _filing(record_id: str, **link: Any) -> SimpleNamespace:
+    """A Jotform submission on the adult weekend: a guest's, or a write-in's."""
+    return SimpleNamespace(
+        **{"person_cm_id": 0, "write_in_key": "", **link},
+        id=record_id,
+        submission_id=record_id,
+        form="form_1",
+        session_cm_id=ADULT_WEEKEND,
+        submitted_at="2026-08-31 09:00:00",
+        jotform_status="ACTIVE",
+    )
+
+
+# The Jotform questions a guest answers in their own words.
+JOTFORM_WORDS = {"bunking_request": "21", "accommodation_details": "22", "director_notes": "23"}
+
+
 def _tables() -> dict[str, list[Any]]:
-    """One family on one Family Camp weekend, one written-in room."""
+    """One written-in room on two weekends: a family's, and an adult guest's."""
     from api.services.lodging_rules import FAMILY_CAMP_REQUEST_TEXT_CM_IDS
 
     return {
-        "camp_sessions": [
+        "jotform_forms": [SimpleNamespace(id="form_1", session_cm_id=ADULT_WEEKEND, field_map=JOTFORM_WORDS)],
+        "jotform_submissions": [
+            _filing("sub_guest", match_status="auto", person_cm_id=PERSON),
+            _filing("sub_write_in", match_status="write_in", write_in_key=WRITE_IN_KEY),
+        ],
+        "jotform_answers": [
             SimpleNamespace(
-                id="sess_1",
-                cm_id=FAMILY_WEEKEND,
-                name="Family Camp 1",
-                session_type="family",
-                start_date="2026-09-04",
-                end_date="2026-09-07",
-                year=YEAR,
+                submission=submission,
+                question_id=question_id,
+                answer_text=_note(f"{submission} {role}"),
+                answer_json=None,
             )
+            for submission in ("sub_guest", "sub_write_in")
+            for role, question_id in JOTFORM_WORDS.items()
+        ],
+        "camp_sessions": [
+            _session(FAMILY_WEEKEND, "Family Camp 1", "family"),
+            _session(ADULT_WEEKEND, "Adult Weekend 1", "adult"),
         ],
         "households": [
-            SimpleNamespace(id="hh_1", cm_id=HOUSEHOLD, mailing_title="The Smith Family", greeting="", year=YEAR)
+            SimpleNamespace(id="hh_1", cm_id=HOUSEHOLD, mailing_title="The Birdsong Family", greeting="", year=YEAR)
         ],
         "attendees": [
             SimpleNamespace(
-                id="att_1", person_id=PERSON, status_id=2, year=YEAR, session="sess_1", expand={"person": _child()}
+                id="att_1",
+                person_id=PERSON,
+                status_id=2,
+                year=YEAR,
+                session=f"sess_{FAMILY_WEEKEND}",
+                expand={"person": _child()},
             )
         ],
         "family_camp_registrations": [
@@ -165,9 +209,18 @@ def _tables() -> dict[str, list[Any]]:
 
 
 def _pb(tables: dict[str, list[Any]]) -> MagicMock:
+    """Every read gets the whole table, except that one session's read gets that session."""
+
     def collection(name: str) -> MagicMock:
+        def rows(*_: Any, query_params: dict[str, Any] | None = None, **__: Any) -> list[Any]:
+            found = tables.get(name, [])
+            asked = re.search(r"\bcm_id = (\d+)", (query_params or {}).get("filter", ""))
+            if name == "camp_sessions" and asked:
+                return [row for row in found if row.cm_id == int(asked[1])]
+            return found
+
         handle = MagicMock()
-        handle.get_full_list.return_value = tables.get(name, [])
+        handle.get_full_list.side_effect = rows
         return handle
 
     client = MagicMock()
@@ -248,15 +301,17 @@ def _marked(value: Any) -> set[str]:
 
 WITHOUT = [pytest.param(NO_ROLE, id="no role"), pytest.param(EVERY_OTHER_PERMISSION, id="every other permission")]
 WITH = [pytest.param(BUNKING, id="bunking.manage"), pytest.param(ADMIN, id="admin")]
+WEEKENDS = [pytest.param(FAMILY_WEEKEND, id="family"), pytest.param(ADULT_WEEKEND, id="adult")]
 BOARDS = [pytest.param({}, id="live"), pytest.param({"scenario": "scn_1"}, id="scenario")]
 
 
+@pytest.mark.parametrize("weekend", WEEKENDS)
 @pytest.mark.parametrize("board", BOARDS)
 @pytest.mark.parametrize("user", WITHOUT)
 def test_the_roster_leaves_every_note_out_without_the_permission(
-    client_for: Any, user: AuthUser, board: dict[str, str]
+    client_for: Any, user: AuthUser, board: dict[str, str], weekend: int
 ) -> None:
-    assert _marked(_roster(client_for(user), **board)) == set()
+    assert _marked(_roster(client_for(user), session_cm_id=weekend, **board)) == set()
 
 
 @pytest.mark.parametrize("board", BOARDS)
@@ -275,6 +330,21 @@ def test_the_roster_carries_every_note_with_it(client_for: Any, user: AuthUser, 
     assert {block["authorship"] for block in share["request_blocks"]} == {"family", "staff"}
     assert unit["reason"] == _note("write-in")
     assert [write_in["note"] for write_in in unit["write_ins"]] == [_note("write-in")]
+
+
+@pytest.mark.parametrize("board", BOARDS)
+@pytest.mark.parametrize("user", WITH)
+def test_an_adult_weekend_carries_every_jotform_answer_with_it(
+    client_for: Any, user: AuthUser, board: dict[str, str]
+) -> None:
+    """The guest's and the linked write-in's: the adult half of the control above."""
+    body = _roster(client_for(user), session_cm_id=ADULT_WEEKEND, **board)
+
+    assert _marked(body["parties"]) == {_note(f"sub_guest {role}") for role in JOTFORM_WORDS}
+    assert _marked(body["units"][0]["write_ins"]) == {
+        _note("write-in"),
+        *(_note(f"sub_write_in {role}") for role in JOTFORM_WORDS),
+    }
 
 
 def test_the_roster_itself_reads_the_same_without_the_permission(client_for: Any) -> None:
@@ -306,15 +376,16 @@ def _get_paths() -> list[str]:
     )
 
 
+@pytest.mark.parametrize("weekend", WEEKENDS)
 @pytest.mark.parametrize("path", _get_paths())
-def test_no_weekend_read_hands_a_note_to_a_person_with_no_role(client_for: Any, path: str) -> None:
+def test_no_weekend_read_hands_a_note_to_a_person_with_no_role(client_for: Any, path: str, weekend: int) -> None:
     """Every GET, found from the routers, so a new one is covered on arrival."""
     url = path.format(household_cm_id=HOUSEHOLD, person_cm_id=PERSON)
     response = client_for(NO_ROLE).get(
         url,
         params={
             "year": YEAR,
-            "session_cm_id": FAMILY_WEEKEND,
+            "session_cm_id": weekend,
             "scenario": "scn_1",
             "subject_kind": "household",
         },
