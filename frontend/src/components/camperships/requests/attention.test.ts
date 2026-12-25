@@ -404,6 +404,16 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     expect(first?.item).toEqual({ level: 'note', pill: 'Ask above cost', fact: '' })
     expect(second?.item.fact).toBe('Adjusted income is above $150,000')
   })
+
+  it("does not say the pill's words again when the server's text opens with them", () => {
+    const message = 'Late grant: not taken off Round 1'
+    const row = gridRow({ notes: [{ code: 'late_grant', severity: 'warn', message }] })
+    expect(attentionItems(row, TODAY)[0]?.item).toEqual({
+      level: 'note',
+      pill: 'Late grant',
+      fact: 'not taken off Round 1',
+    })
+  })
 })
 
 // Batch 4: each reason's next step for the opened row's detail line. The labels are the round 6
@@ -576,7 +586,7 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
 })
 
 // #2996 direction (b): money CampMinder holds for a round the overnight tick refused. The server sends
-// why (`unticked`): the pill (`label`) and a whole sentence (`message`), both drawn as sent.
+// why (`unticked`): the pill (`label`) and the words beside it (`message`), both drawn as sent.
 describe('Not reconciled: money with no Posted tick (#2996)', () => {
   const SENTENCE =
     'CampMinder shows $1,300 posted for Round 1, but the offer is $1,500. Check the posting in CampMinder, then click Mark Posted.'

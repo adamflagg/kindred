@@ -14,6 +14,7 @@ import { needsCamperOnPage } from '../../components/camperships/grants/placeMode
 import { IncomeCorrection } from '../../components/camperships/household/CaseworkForms'
 import { GrantHoldFix } from '../../components/camperships/household/GrantHoldFix'
 import { FormsHoldActions, HoldActions } from '../../components/camperships/household/HoldActions'
+import { FamilyNotes } from '../../components/camperships/household/FamilyNotes'
 import { HoldBanners } from '../../components/camperships/household/HoldBanners'
 import { RetiredNote } from '../../components/camperships/household/RetiredNote'
 import { WithdrawnRequestLink } from '../../components/camperships/household/OtherRequestLink'
@@ -109,6 +110,7 @@ function HouseholdBody({
             : undefined
         }
       />
+      <FamilyNotes page={page} />
       {page.requests.map((request) => (
         <WorkingRequestCard
           key={request.row.request_id}

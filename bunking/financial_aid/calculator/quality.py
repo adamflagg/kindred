@@ -124,7 +124,7 @@ def run_quality_checks(
         # Silent when the confirmed figure cannot be priced (a needed figure is absent):
         # there is no tier to compare, and the missing figure is reported elsewhere.
         if confirmed_income is not None and tier_of(confirmed_income, rules) != income_tier:
-            fire("py_confirm_tier_change", check, "The confirmed prior-year income would change the tier")
+            fire("py_confirm_tier_change", check, "Last year's income would change the tier")
     return issues
 
 

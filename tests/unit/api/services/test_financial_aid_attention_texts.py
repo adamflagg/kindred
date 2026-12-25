@@ -1,7 +1,7 @@
 """The owner-approved wording of the Needs-attention texts the server writes (2026-10-02 review).
 
-Each text is a complete sentence that reads on its own: the household page prints a note's message
-with no pill, and a hold release stores the message as its fact. Money prints as money ("$150,000").
+Each text reads on its own: the household page prints a note's message with no pill, and a hold release
+stores the message as its fact. Money prints as money ("$150,000").
 Codes, severities and triggers are pinned elsewhere; this file pins the WORDS, one per review id.
 """
 
@@ -231,7 +231,12 @@ def test_q9_round_1_note_gives_the_same_family_camp_cause() -> None:
 def test_n1_late_grant_keeps_its_subject() -> None:
     request = req(r1_decided_at=DECIDED, grants_applicable=[_grant("600", recorded_at=LATE)])
     (issue,) = grants_offset(request, fictional_rules())[1]
-    assert issue.message == "A grant recorded after Round 1 was left out of it; the offer stands"
+    assert issue.message == "Late grant: not taken off Round 1"  # owner answer 138 (2026-12-24)
+
+
+def test_n2_the_confirmed_income_says_last_year() -> None:
+    result = _calc(application=app(prior_year_confirmed="90000"))
+    assert _messages(result)["py_confirm_tier_change"] == "Last year's income would change the tier"
 
 
 # --- money formatter ----------------------------------------------------------------------------

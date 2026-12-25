@@ -446,13 +446,15 @@ async def test_each_payer_share_confirms_against_its_own_household() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_family_level_line_notes_both_requests() -> None:
+async def test_a_family_level_line_is_money_to_place_on_both_requests() -> None:
+    """Once per card (owner answer 138, 2026-12-24): "Money to place" says it, and the Note about the same $3,000 goes."""
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     seed_request(store, LIAM, person=1000012)
     seed_line(store, 9001, "3000", person=0)
     rows = (await _service(store).grid(YEAR)).rows
-    assert [_notes(r) for r in rows] == [["CampMinder shows $3,000 for this family; not yet marked posted"]] * 2
+    assert [[u.message for u in r.unticked or []] for r in rows] == [["$3,000 in CampMinder, not on a request yet"]] * 2
+    assert [_notes(r) for r in rows] == [[], []]
     assert all(r.confirmation is None for r in rows)
 
 
