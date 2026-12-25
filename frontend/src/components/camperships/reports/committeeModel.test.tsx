@@ -425,6 +425,30 @@ describe('the budget table (RPT-7, RPT-24; #3542)', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
+  it("draws a past season's money outside every pool as its own row, saying so on hover", () => {
+    const [headline] = COMMITTEE.budget.filter((r) => r.year === 2026 && r.kind === 'headline')
+    if (headline === undefined) throw new Error('the fixture has a 2026 headline')
+    const outside = { ...headline, kind: 'no_pool' as const, pool_label: 'No pool', budget: null }
+    const typed = { ...COMMITTEE, budget: [{ ...outside, awarded: 1000 }, headline] }
+    const [noPool, total] = budgetRows(typed, 'pool')
+    expect(texts(noPool).slice(0, 3)).toEqual(['2026 · r', 'No pool', '—'])
+    expect(noPool?.cells[1]?.title).toBe('Awards that season outside every pool')
+    expect(total?.kind).toBe('total')
+    // the dashboard's own no-pool row is requests still waiting for a pool, so it keeps its words
+    const priced = { ...typed, budget: [{ ...outside, basis: 'P' as const, year: 2027 }] }
+    expect(budgetRows(priced, 'pool')[0]?.cells[1]?.title).toBe(
+      'Requests whose program prices from no pool yet'
+    )
+  })
+
+  it('says where an r season is typed from: the decks or that season’s sheet', () => {
+    const cell = budgetRows(COMMITTEE, 'all')[0]?.cells[0]
+    const pill = render(<>{cell?.display}</>).container.querySelector('[title]')
+    expect(pill?.getAttribute('title')).toBe(
+      "r = as reported: typed once from finance's committee decks or that season's Campership sheet"
+    )
+  })
+
   it('has no note about a season, on screen, in Copy or in the CSV', () => {
     const heading = committeeHeading(SPLIT, 'Budget against actuals by pool')
     const columns = budgetColumns(noteOf)

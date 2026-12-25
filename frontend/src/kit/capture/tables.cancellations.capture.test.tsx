@@ -114,7 +114,7 @@ vi.mock('../../hooks/useDrilldown', () => ({
     filter: null,
     setFilter: vi.fn(),
     clearFilter: vi.fn(),
-    DrilldownModal: () => null,
+    drilldownModal: null,
   })),
 }))
 vi.mock('../../hooks/useMetricsSession', () => ({

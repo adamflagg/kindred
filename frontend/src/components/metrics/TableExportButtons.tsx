@@ -18,12 +18,16 @@ export function TableExportButtons({
   filename,
   headers,
   rows,
+  waitingFor,
 }: {
   readonly filename: string
   readonly headers: readonly string[]
   readonly rows: ReadonlyArray<readonly ExportCell[]>
+  /** Part of the table not loaded, or failed, in words: both wait for it, so no file is missing it. */
+  readonly waitingFor?: string | null
 }) {
   const [copied, setCopied] = useState(false)
+  const waiting = waitingFor ? `Waiting for ${waitingFor}` : undefined
   const body = rows.map((row) => row.map(cellText))
 
   const copy = async () => {
@@ -44,9 +48,13 @@ export function TableExportButtons({
       <CopyButton
         copied={copied}
         onCopy={() => void copy()}
-        title="Copy this table for a spreadsheet"
+        title={waiting ?? 'Copy this table for a spreadsheet'}
+        disabled={waiting !== undefined}
       />
-      <CsvButton onDownload={() => downloadCsv(buildCsvContent([...headers], body), filename)} />
+      <CsvButton
+        onDownload={() => downloadCsv(buildCsvContent([...headers], body), filename)}
+        {...(waiting === undefined ? {} : { title: waiting, disabled: true })}
+      />
     </div>
   )
 }

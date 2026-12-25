@@ -4,7 +4,39 @@
  * This hook fetches all geo_overrides across city, school, and congregation
  * categories and builds a Map<string, LatLng> for coordinate lookups.
  */
-import { describe, it, expect } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { createWrapper } from '../test/testUtils'
+import { useGeoOverrideCoords } from './useGeoOverrideCoords'
+
+const fetchWithAuth = vi.fn<(url: string) => Promise<Response>>()
+
+vi.mock('./useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth, isAuthenticated: true, isAuthLoading: false }),
+}))
+
+it('draws every saved spot for someone who may not open Geographic Data', async () => {
+  // What the server answers a viewer without metrics.geo.
+  fetchWithAuth.mockImplementation((url) =>
+    Promise.resolve(
+      url === '/api/geo/place-coords?year=2027'
+        ? Response.json([
+            { category: 'school', name: 'Oakwood Academy', lat: 37.5, lng: -122 },
+            { category: 'city', name: 'Riverbank, CA', lat: 37.7, lng: -120.9 },
+          ])
+        : Response.json({ detail: 'Permission required: metrics.geo' }, { status: 403 })
+    )
+  )
+
+  const { result } = renderHook(() => useGeoOverrideCoords(2027), { wrapper: createWrapper() })
+
+  await waitFor(() =>
+    expect([...(result.current.data ?? [])]).toEqual([
+      ['school:Oakwood Academy', [37.5, -122]],
+      ['city:Riverbank, CA', [37.7, -120.9]],
+    ])
+  )
+})
 
 describe('useGeoOverrideCoords', () => {
   describe('data transformation logic', () => {

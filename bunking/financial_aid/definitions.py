@@ -402,8 +402,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="as_reported",
         term="P and r",
         text=(
-            "P and r: P = the dashboard's Posted; r = as reported, finance's own figures typed once from the "
-            "committee decks. The dashboard computes every %."
+            "P and r: P = the dashboard's Posted; r = as reported, typed once from finance's committee decks or that "
+            "season's Campership sheet. The dashboard computes every %."
         ),
         spec="§5.6",
         rulings=("D132", "D133"),
@@ -423,8 +423,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="committee_awarded",
         term="Awarded",
         text=(
-            "Awarded: Posted, net of clawbacks, on live requests. The camp's own aid only, never Total Awards "
-            "Granted: outside grants are left out."
+            "Awarded: Posted, net of clawbacks, on live requests; through 2025, that season's Campership sheet. The "
+            "camp's own aid only, never Total Awards Granted: outside grants are left out."
         ),
         spec="§5.6",
         rulings=("D80", "D106", "D129", "D131"),
@@ -449,6 +449,69 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         ),
         spec="§9.7",
         rulings=("D131",),
+    ),
+    # Year over year's prices table (approved mock 2026-12-23): what each figure counts is worked out in
+    # bunking/financial_aid/reports/prices.py.
+    Definition(
+        key="prices_per_day",
+        term="Average a day",
+        text=(
+            "Average a day: the full camp session prices of everyone enrolled, divided by the days they were enrolled"
+            " for. Session lengths change between seasons, so a day compares better than a session."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_fees",
+        term="Fees",
+        text=(
+            "Fees: full session prices of every enrolled camper in summer programs, before aid or any discount. "
+            "Before 2026 a session's price is what most of its campers were billed."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_aid",
+        term="Aid",
+        text=(
+            "Aid: the camp's own awards and every outside grant, on campers enrolled in summer programs, as on "
+            "Development. Family Camp, B*Mitzvah and weekends are left out."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_cover",
+        term="How much aid covers",
+        text=(
+            "How much aid covers: % of all fees is aid ÷ the fees of every enrolled camper. % of recipients' fees is "
+            "aid ÷ the fees of only the campers who got some. % of campers is campers with aid ÷ everyone enrolled. A"
+            " season stays blank until its Round 1 is posted."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_who",
+        term="Who is counted",
+        text=(
+            "Who is counted: every summer program (camp sessions, Quests and the teen programs), each camper once. "
+            "Average a day is camp sessions only."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
+    ),
+    Definition(
+        key="prices_waitlist",
+        term="Waitlisted",
+        text=(
+            "Waitlisted: as CampMinder holds it now, each camper once. It can't show how long the waitlist was during"
+            " the season. No spot at all: waitlisted, and enrolled in no other summer session."
+        ),
+        spec="§9.7",
+        rulings=("kindred#3668",),
     ),
     Definition(
         key="appeals",
@@ -1007,6 +1070,15 @@ SURFACES: Final[Mapping[str, tuple[str, ...]]] = {
         "as_reported",
         "round1_phases",
         "committee_appeals",
+    ),
+    # Year over year's prices table, numbered on from the page's own six and folded under them.
+    "reports-prices": (
+        "prices_per_day",
+        "prices_fees",
+        "prices_aid",
+        "prices_cover",
+        "prices_who",
+        "prices_waitlist",
     ),
     "reports-development-zip": ("zip_who_counts", "zip_dollars", "zip_zip", "zip_families", "zip_geography"),
     "reports-funding-sources": ("source_facts",),

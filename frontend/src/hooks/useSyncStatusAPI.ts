@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useAuth } from '../contexts/AuthContext'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
+import { isRefusal } from '../utils/queryRetry'
 
 // Sub-entity stats for combined syncs (e.g., persons includes households)
 export interface SubStats {
@@ -166,6 +167,12 @@ export function totalRejected(summary: SyncStatus['summary']): number {
 
 // Note: "persons" is a combined sync that populates persons and households tables
 // from a single API call (tags are stored as multi-select relation on persons)
+/** One season's newest bunk-request CSV upload. */
+export interface SeasonUpload {
+  filename: string
+  uploaded_at: string
+}
+
 export interface SyncStatusResponse {
   session_groups: SyncStatus
   sessions: SyncStatus
@@ -238,13 +245,13 @@ export interface SyncStatusResponse {
   _queue_length?: number
   // Current run progress (remaining jobs in active sequence)
   _current_run?: CurrentRunProgress
-  // Most recent bunk_requests CSV upload (filename + RFC3339 timestamp).
-  // Absent if no CSV has been uploaded for the current data dir.
-  _bunk_requests_upload?: {
-    filename: string
-    uploaded_at: string
-  }
+  // Each season's newest bunk_requests CSV upload (filename + RFC3339 timestamp), by season year.
+  // A season that never had one is absent; so is the whole field when none has.
+  _bunk_requests_uploads?: Record<number, SeasonUpload | undefined>
 }
+
+/** How long after a failed season read the next one goes out. */
+const SEASON_AGAIN_MS = 2000
 
 // On 401 the hook returns null instead of a fake `{}` cast to SyncStatusResponse.
 // The previous empty-object sentinel lied to TypeScript — every field looked
@@ -339,6 +346,19 @@ export function useSyncStatusAPI(
       if (forcePolling) return 3000
 
       const data = query.state.data
+
+      // The one read that goes on asking after the app's retry rule (utils/queryRetry.ts) gives up. It carries the
+      // season, and every page waits for the season, so a page opened while the server restarts would otherwise stay
+      // empty until a reload. Any other read fails inside a page that has its own error and Try again.
+      // - Only until the first answer, and never after a refusal. `null` (a 401) is no answer either: the server can go
+      //   away just after a sign-in.
+      // - Every other failure counts. An outer proxy can answer 404 while a container is down.
+      // - A poll, not `retry`: useCsvPipelineStatus fills this same cache entry with retries off, and its failure would
+      //   end the asking.
+      if (!data && year === undefined) {
+        const { error } = query.state
+        return error && !isRefusal(error) ? SEASON_AGAIN_MS : false
+      }
       if (!data) return false // Don't poll if no data yet
 
       // Check if daily sync is running

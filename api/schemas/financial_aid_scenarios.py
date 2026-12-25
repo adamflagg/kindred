@@ -133,7 +133,7 @@ class OptionOut(BaseModel):
     kept_by: str
     kept_at: datetime
     results: ResultsOut
-    stale: bool  # its figures are from an older snapshot
+    stale: bool  # its figures are from an older snapshot, or from other session fees than the season has now
     name: str = ""  # the staff-given name, else the label (§S11.1)
     promotable: bool = False  # Make it the Rules Draft would copy something (Task 57 fills it)
     blocked: str | None = None  # why it can't, in staff words (Task 57)
@@ -371,7 +371,7 @@ class TrailRowOut(BaseModel):
     round1: float | None
     round1_remaining: float | None
     at_minimum: int | None
-    stale: bool  # its figures are from an older snapshot than the newest
+    stale: bool  # its figures are from an older snapshot than the newest, or from other session fees
 
 
 class TrailPageOut(BaseModel):

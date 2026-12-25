@@ -515,6 +515,8 @@ var serialGroups = []struct {
 			"TestDetermineUploadYearRejectsAnInvalidYear",
 			"TestDetermineUploadYearKeepsThePriorSeason",
 			"TestBunkRequestsUploadForThePriorSeasonSyncsThatSeason",
+			"TestSyncStatusNamesEachSeasonsUpload",
+			"TestStatusAndImportGuardReadTheSameUploads",
 			"TestBunkRequestsSync_AnOlderExportStaffUploadAgainRuns",
 			"TestUploadMetadataKeepsEachSeasonsUploadTime",
 			"TestBunkRequestsUpload_FailsWhenItsTimeCannotBeRecorded",

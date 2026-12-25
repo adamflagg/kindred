@@ -198,7 +198,17 @@ describe('AllCampersView, a camper in two sessions', () => {
       'G-1',
     ])
     fireEvent.click(screen.getByRole('button', { name: /csv/i }))
-    expect(state.csv).toContain('1,Pilar,Birdsong,G-1,Session 2a,')
+    expect(state.csv).toContain('1,Pilar,Birdsong,G-1; no cabin,Session 2a; Session 3a,')
+  })
+
+  it('exports both sessions and both cabins on one row, also when the list is filtered to one of them', async () => {
+    await open(inBoth)
+    await pick(/All Summer/, 'Session 3a')
+    fireEvent.click(screen.getByRole('button', { name: /csv/i }))
+    const rows = state.csv.trim().split('\n').slice(1)
+    expect(rows).toHaveLength(1)
+    // In the order of the session chips on her row.
+    expect(rows[0]).toContain('1,Pilar,Birdsong,G-2; G-1,Session 3a; Session 2a,')
   })
 
   it('still counts as unassigned when the cabin plans fail to load', async () => {

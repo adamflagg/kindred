@@ -8,6 +8,7 @@ import { CurrentYearProvider } from './contexts/CurrentYearContext'
 import { ScenarioProvider } from './contexts/ScenarioContext'
 import { LockGroupProvider } from './contexts/LockGroupContext'
 import { ProgramProvider } from './contexts/ProgramContext'
+import { SeasonGate } from './components/SeasonGate'
 import { SeasonRedirect } from './components/SeasonRedirect'
 import { LodgingMovedRedirect, ManageRedirect } from './components/ManageRedirects'
 import { RootRedirect } from './components/RootRedirect'
@@ -772,9 +773,11 @@ function App() {
                             element={
                               <ErrorBoundary>
                                 <ViewAsPreviewNote />
-                                <Suspense fallback={<PageSkeleton />}>
-                                  <PostCheckPopout />
-                                </Suspense>
+                                <SeasonGate>
+                                  <Suspense fallback={<PageSkeleton />}>
+                                    <PostCheckPopout />
+                                  </Suspense>
+                                </SeasonGate>
                               </ErrorBoundary>
                             }
                           />
@@ -788,9 +791,11 @@ function App() {
                             element={
                               <ErrorBoundary>
                                 <ViewAsPreviewNote />
-                                <Suspense fallback={<PageSkeleton />}>
-                                  <CamperPopout />
-                                </Suspense>
+                                <SeasonGate>
+                                  <Suspense fallback={<PageSkeleton />}>
+                                    <CamperPopout />
+                                  </Suspense>
+                                </SeasonGate>
                               </ErrorBoundary>
                             }
                           />

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
 import { queryKeys } from '../utils/queryKeys'
@@ -52,8 +52,10 @@ vi.mock('../hooks/useSyncStatusAPI', async (importActual) => ({
   useSyncStatusAPI: (...args: unknown[]) => syncStatusSpy(...args),
 }))
 
+// 0 is the year before the season is known
+let mockYear = 2026
 vi.mock('../hooks/useCurrentYear', () => ({
-  useYear: () => 2026,
+  useYear: () => mockYear,
 }))
 
 vi.mock('../hooks/useTheme', () => ({
@@ -90,7 +92,7 @@ vi.mock('../components/YearSelector', () => ({
 }))
 
 vi.mock('../components/CacheStatus', () => ({
-  default: () => null,
+  default: () => <div data-testid="loading-pill" />,
 }))
 
 vi.mock('../components/BunkRequestsUpload', () => ({
@@ -205,6 +207,45 @@ describe('Program Switcher', () => {
     fireEvent.click(programButton)
 
     expect(screen.getByText('Switch Programs')).toBeInTheDocument()
+  })
+})
+
+describe('the page body waits for the season', () => {
+  const renderPage = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/weekend/sessions']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/weekend/sessions" element={<p>0 family weekends</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+  beforeEach(() => {
+    mockPerms = { hasPermission: () => false, isAdmin: false }
+    syncStatusSpy.mockImplementation(() => ({ data: null }))
+  })
+  afterEach(() => void (mockYear = 2026))
+
+  it('keeps the page out until the season is known, with the header in place', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByText('0 family weekends')).toBeNull()
+    expect(screen.getByTestId('year-selector')).toBeInTheDocument()
+  })
+
+  it('leaves the floating "Loading..." pill out: it would blink with every ask', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByTestId('loading-pill')).toBeNull()
+  })
+
+  it('shows the page once it is known', () => {
+    renderPage()
+    expect(screen.getByTestId('loading-pill')).toBeInTheDocument()
+    expect(screen.getByText('0 family weekends')).toBeInTheDocument()
   })
 })
 
@@ -454,11 +495,10 @@ describe('AppLayout sync-status labels', () => {
         // a `bunk_requests` run on its own renders no line at all (see the
         // no-fallback test below). The sync summary above still reaches the
         // TOOLTIP, which is what the hover test asserts on.
-        _bunk_requests_upload: {
-          uploaded_at: iso,
-          filename: 'BunkRequests_2026-04-22.csv',
+        _bunk_requests_uploads: {
+          2026: { uploaded_at: iso, filename: 'BunkRequests_2026-04-22.csv' },
         },
-      } as SyncStatusResponse,
+      } as unknown as SyncStatusResponse,
     }))
   })
 
@@ -527,8 +567,8 @@ describe('AppLayout requests upload label', () => {
           start_time: syncIso,
           summary: { created: 3, updated: 4, skipped: 1, errors: 0 },
         },
-        _bunk_requests_upload: { filename, uploaded_at: uploadedAt },
-      } as SyncStatusResponse,
+        _bunk_requests_uploads: { 2026: { filename, uploaded_at: uploadedAt } },
+      } as unknown as SyncStatusResponse,
     }))
   }
 
@@ -586,6 +626,37 @@ describe('AppLayout requests upload label', () => {
     renderAppLayout()
     expect(screen.queryByText(/Requests synced/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Requests uploaded/)).not.toBeInTheDocument()
+  })
+
+  // One file used to date every season: upload for one, view another, and the bar still said
+  // "Requests uploaded". The viewed season here is 2026.
+  it('renders no request-text line for a season that never had an upload, whatever another season has', () => {
+    syncStatusSpy.mockImplementation(() => ({
+      data: {
+        bunk_assignments: { status: 'success', end_time: syncIso, start_time: syncIso },
+        _bunk_requests_uploads: { 2025: { filename: 'last-season.csv', uploaded_at: uploadedAt } },
+      } as unknown as SyncStatusResponse,
+    }))
+    renderAppLayout()
+    expect(screen.getByText(/Assignments synced/)).toBeInTheDocument()
+    expect(screen.queryByText(/Requests uploaded/)).not.toBeInTheDocument()
+  })
+
+  it("dates the line by the viewed season's own upload, not a newer one for another season", () => {
+    syncStatusSpy.mockImplementation(() => ({
+      data: {
+        _bunk_requests_uploads: {
+          2026: { filename: 'this-season.csv', uploaded_at: uploadedAt },
+          2027: { filename: 'next-season.csv', uploaded_at: syncIso },
+        },
+      } as unknown as SyncStatusResponse,
+    }))
+    renderAppLayout()
+    const title = screen
+      .getByText(/Requests uploaded/)
+      .closest('[title]')
+      ?.getAttribute('title')
+    expect(title).toContain('this-season.csv')
   })
 
   // The other half of the same rule: the ASSIGNMENTS line is unaffected and must
@@ -769,12 +840,11 @@ describe('AppLayout weekend freshness stack', () => {
           end_time: housingIso,
           start_time: housingIso,
         },
-        _bunk_requests_upload: {
-          filename: 'BunkRequests_2026-04-04.csv',
-          uploaded_at: uploadedAt,
+        _bunk_requests_uploads: {
+          2026: { filename: 'BunkRequests_2026-04-04.csv', uploaded_at: uploadedAt },
         },
         ...overrides,
-      } as SyncStatusResponse,
+      } as unknown as SyncStatusResponse,
     }))
   }
 
@@ -899,6 +969,15 @@ describe('AppLayout weekend freshness stack', () => {
     expect(label.textContent).not.toMatch(/Apr 4/)
   })
 
+  it('leaves "Bunk notes uploaded" out for a season that never had an upload', () => {
+    mockWeekendSyncStatus({
+      _bunk_requests_uploads: { 2025: { filename: 'last-season.csv', uploaded_at: uploadedAt } },
+    })
+    renderAppLayout('/weekend/fc4')
+    expect(screen.getByText(/Housing synced/)).toBeInTheDocument()
+    expect(screen.queryByText(/Bunk notes uploaded/)).not.toBeInTheDocument()
+  })
+
   it('puts Housing synced BEFORE Bunk notes uploaded, mirroring summer', () => {
     renderAppLayout('/weekend/fc4')
     const housing = screen.getByText(/Housing synced/)
@@ -989,11 +1068,13 @@ describe('AppLayout adult weekend', () => {
     syncStatusSpy.mockImplementation(() => ({
       data: {
         lodging_assignments: { status: 'success', end_time: '2026-04-22T12:00:00.000Z' },
-        _bunk_requests_upload: {
-          filename: 'BunkRequests_2026-04-04.csv',
-          uploaded_at: '2026-04-04T14:13:00.000Z',
+        _bunk_requests_uploads: {
+          2026: {
+            filename: 'BunkRequests_2026-04-04.csv',
+            uploaded_at: '2026-04-04T14:13:00.000Z',
+          },
         },
-      } as SyncStatusResponse,
+      } as unknown as SyncStatusResponse,
     }))
   })
 
@@ -1394,5 +1475,33 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Refresh Bunking/i })).not.toBeDisabled()
     )
+  })
+})
+
+// A CSV is uploaded from this bar on any page, so the bar is what notices when its requests have been read.
+describe('when an uploaded CSV has been read', () => {
+  it('counts the pending requests again, whatever page is open', () => {
+    mockPerms = { hasPermission: () => true, isAdmin: false }
+    const processing = (status: string) =>
+      syncStatusSpy.mockImplementation(() => ({
+        data: { process_requests: { status } } as unknown as SyncStatusResponse,
+      }))
+    const client = new QueryClient()
+    const count = queryKeys.bunkRequestsCount('1000002', 2026, 'pending', [1000002])
+    client.setQueryData(count, 3)
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/summer/sessions']}>
+          <AppLayout />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    processing('running')
+    const { rerender } = render(page())
+    expect(client.getQueryState(count)?.isInvalidated).toBe(false)
+
+    processing('success')
+    rerender(page())
+    expect(client.getQueryState(count)?.isInvalidated).toBe(true)
   })
 })

@@ -155,6 +155,9 @@ class ScenarioResults(_Result):
     round2_allocated: Decimal | None = None
     round2_remaining: Decimal | None = None
     committee_rows: bool = False
+    # The session fees these figures were priced at (rules.season_facts.fees_used): stored figures are shown again only
+    # while the season still has those fees. "" on results stored before it was recorded: priced again.
+    fees_used: str = ""
 
 
 @dataclass
