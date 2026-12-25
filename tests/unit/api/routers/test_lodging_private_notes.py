@@ -302,7 +302,7 @@ def _get_paths() -> list[str]:
         route.path
         for router in _weekend_routers()
         for route in router.routes
-        if isinstance(route, APIRoute) and "GET" in route.methods
+        if isinstance(route, APIRoute) and "GET" in (route.methods or ())
     )
 
 

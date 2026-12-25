@@ -351,8 +351,8 @@ void _exhaustiveBunkingRequestChange
  * `source_field` is the CampMinder field name VERBATIM — renaming it here
  * would be a data change, not a refactor, however the panel chooses to spell
  * it for staff (`DISPLAY_LABELS`). `authorship` paints nothing since the
- * 2026-08-17 review standardised every block on the amber rail, but it draws
- * the panel's Staff tag and keeps staff's words out of the family's marks — a
+ * 2026-08-17 review standardised every block on the amber rail, but it is what
+ * draws the Staff tag and keeps staff's words out of the family's marks — a
  * regen dropping it would lose both.
  */
 const _exhaustiveRequestTextBlock: Required<RequestTextBlockRow> = {
