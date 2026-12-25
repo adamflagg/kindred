@@ -277,6 +277,26 @@ async def test_a_cancelled_adult_reg_guest_still_reads_adults() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_left_weekend_reads_as_the_registration_its_status_came_from() -> None:
+    """The line's status and day are the registration that changed last, so its name is that registration's too: an
+    adult who moved to Adult Reg and then cancelled it still reads Adults, and one who moved the other way does not."""
+    store = _grace_store()
+    register(store, GRACE, GRACE_HOUSEHOLD, FAMILY_CAMP_6, day="2026-11-01", status=32)
+    await _build(store)
+    assert (await _row(store)).adult_reg_session_cm_ids == {FAMILY_CAMP_6: ADULT_REG_6}
+    _dated_status(store, GRACE, ADULT_REG_6, 32, "2027-03-02")
+    await _build(store)
+    row = await _row(store)
+    assert [(s.session_cm_id, s.on) for s in row.left_sessions] == [(FAMILY_CAMP_6, "2027-03-02")]
+    assert row.adult_reg_session_cm_ids == {FAMILY_CAMP_6: ADULT_REG_6}
+    _dated_status(store, GRACE, FAMILY_CAMP_6, 32, "2027-03-05")
+    await _build(store)
+    row = await _row(store)
+    assert [(s.session_cm_id, s.on) for s in row.left_sessions] == [(FAMILY_CAMP_6, "2027-03-05")]
+    assert row.adult_reg_session_cm_ids == {}
+
+
+@pytest.mark.asyncio
 async def test_find_a_camper_says_adults_too() -> None:
     store = _grace_store()
     register(store, OLIVIA, GRACE_HOUSEHOLD, ADULT_REG_6, day="2026-11-04")

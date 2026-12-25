@@ -454,28 +454,22 @@ class _Explainer:
     def adult_reg_sessions(
         self, subject: Subject, enrolled: Sequence[int], left: Sequence[LeftSessionOut]
     ) -> dict[int, int]:
-        """The row's Family Camp weekends this adult is registered for only through an Adult Reg session: weekend ->
-        that session. A household row, and anyone on the weekend itself: none."""
+        """The row's Family Camp weekends whose line stands on this adult's Adult Reg registration: weekend -> that
+        session. A household row, and anyone on the weekend itself: none."""
         _, person = subject
         if not person:
             return {}
         out: dict[int, int] = {}
-        for sid in (*enrolled, *(s.session_cm_id for s in left)):
-            weekend = weekend_set(sid, self.s.sessions)
-            if len(weekend) == 1:
-                continue
-            if sid in enrolled:
-                through = self.enrolled_by_person.get(person, set())
-            else:
-                # Any status: they left it. Adult Reg starts in 2027, when the season's registrations carry dates.
-                through = {
-                    counted
-                    for counted in weekend
-                    if any(d.person_cm_id == person for d in self.dated_by_session.get(counted, []))
-                }
-            held = weekend & through
+        for sid in enrolled:
+            held = weekend_set(sid, self.s.sessions) & self.enrolled_by_person.get(person, set())
             if held and sid not in held:
                 out[sid] = min(held)
+        for sid in (s.session_cm_id for s in left):
+            # The registration the line's status and day came from (_left), which has dates from 2027, Adult Reg's first
+            # season: an adult who moved here from the weekend, then cancelled, still reads Adults.
+            last = self._last_registration(subject, sid)
+            if last is not None and last.session_cm_id != sid:
+                out[sid] = last.session_cm_id
         return out
 
     def answers(self, subject: Subject) -> list[FormAnswerOut]:
@@ -1059,19 +1053,22 @@ class _Explainer:
         held = self.family_request_sessions.get(household, set())
         return [sid for sid in enrolled if sid in held]
 
-    def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
+    def _last_registration(self, subject: Subject, sid: int) -> AttendeeDates | None:
+        """The row's registration on the session whose status changed last: what CampMinder says now. A Family Camp
+        weekend's registrations include those in its Adult Reg session. None before 2027, which has no dates."""
         household, person = subject
-        # A Family Camp weekend's registrations include those in its Adult Reg session.
-        counting = weekend_set(sid, self.s.sessions)
         mine = [
             d
-            for counted in sorted(counting)
+            for counted in sorted(weekend_set(sid, self.s.sessions))
             for d in self.dated_by_session.get(counted, [])
             if (d.person_cm_id == person if person else d.household_cm_id == household)
         ]
-        if mine:
-            # The registration whose status changed last: what CampMinder says now.
-            last = max(mine, key=lambda d: (parse_instant(d.enrollment_date) is not None, d.enrollment_date))
+        return max(mine, key=lambda d: (parse_instant(d.enrollment_date) is not None, d.enrollment_date), default=None)
+
+    def _left(self, subject: Subject, sid: int) -> LeftSessionOut:
+        household, person = subject
+        last = self._last_registration(subject, sid)
+        if last is not None:
             at = parse_instant(last.enrollment_date)
             return LeftSessionOut(
                 session_cm_id=sid,
@@ -1079,6 +1076,7 @@ class _Explainer:
                 on=at.astimezone(CAMP_TZ).date().isoformat() if at is not None else None,
             )
         # Before 2027 the season reads only registered statuses, with no dates.
+        counting = weekend_set(sid, self.s.sessions)
         registered = [
             a.status_id
             for a in self.s.attendees
