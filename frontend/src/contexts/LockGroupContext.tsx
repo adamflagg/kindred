@@ -18,6 +18,7 @@ import {
   groupProblems,
   MAX_GROUP_SIZE,
   memberAsMate,
+  needsBed,
 } from '../utils/friendGroupRules'
 import { queryKeys } from '../utils/queryKeys'
 
@@ -349,7 +350,7 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
         return true
       }
 
-      if (members.length >= MAX_GROUP_SIZE) {
+      if (members.filter(needsBed).length >= MAX_GROUP_SIZE) {
         toast.error(
           `Can't add ${resolveCamperName(camper)} to ${groupName} (max ${MAX_GROUP_SIZE})`
         )

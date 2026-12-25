@@ -29,6 +29,7 @@ import {
   groupProblems,
   MAX_GROUP_SIZE,
   memberAsMate,
+  needsBed,
 } from '../utils/friendGroupRules'
 import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
@@ -137,7 +138,7 @@ function AddMemberPicker({
       ),
     [sessionCampers, getCamperLockGroup, filter]
   )
-  const isFull = members.length >= MAX_GROUP_SIZE
+  const isFull = members.filter(needsBed).length >= MAX_GROUP_SIZE
   const eligible = useMemo(() => {
     if (isFull) return []
     const mates = members.map(memberAsMate)

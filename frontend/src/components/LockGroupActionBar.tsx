@@ -14,6 +14,7 @@ import {
   groupProblems,
   MAX_GROUP_SIZE,
   memberAsMate,
+  needsBed,
 } from '../utils/friendGroupRules'
 import { newRecordId } from '../utils/recordId'
 import { queryKeys } from '../utils/queryKeys'
@@ -96,7 +97,7 @@ function LockGroupActionBar({
   const { problems, isOverLimit } = useMemo(() => {
     const members = selectedGroup ? (membersByGroup[selectedGroup.id] ?? []) : []
     const attendees = new Set([
-      ...members.map((member) => member.attendee),
+      ...members.filter(needsBed).map((member) => member.attendee),
       ...pendingCampers.map((camper) => camper.attendee_id ?? camper.id),
     ])
     return {

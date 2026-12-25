@@ -176,3 +176,12 @@ it('adds a twelfth camper', async () => {
   expect(await add(GRETA)).toBe(true)
   expect(create).toHaveBeenCalledOnce()
 })
+
+it('gives the place of a camper who cancelled to somebody else', async () => {
+  const [first, ...rest] = girls(12)
+  const cancelled = { ...first, expand: { attendee: { ...first?.expand.attendee, status_id: 32 } } }
+  read.members = [cancelled, ...rest]
+
+  expect(await add(GRETA)).toBe(true)
+  expect(create).toHaveBeenCalledOnce()
+})

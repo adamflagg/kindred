@@ -216,9 +216,14 @@ describe('LockGroupActionBar — a group nobody can bunk', () => {
 })
 
 describe('LockGroupActionBar — no more than twelve in a group', () => {
-  const show = (attendees: string[]) => {
+  const show = (attendees: string[], cancelled: string[] = []) => {
     mockSelectedGroupId = 'group-abc'
-    mockMembersByGroup = { 'group-abc': attendees.map((attendee) => ({ attendee })) }
+    mockMembersByGroup = {
+      'group-abc': [
+        ...attendees.map((attendee) => ({ attendee })),
+        ...cancelled.map((attendee) => ({ attendee, expand: { attendee: { status_id: 32 } } })),
+      ],
+    }
     render(
       <LockGroupActionBar
         pendingCampers={pendingList as unknown as Camper[]}
@@ -245,6 +250,10 @@ describe('LockGroupActionBar — no more than twelve in a group', () => {
 
   it('counts a picked camper who is already in the group once', () => {
     expect(show([...saved(10), 'att-1'])).toBeEnabled()
+  })
+
+  it('leaves out a member who cancelled', () => {
+    expect(show(saved(10), ['gone'])).toBeEnabled()
   })
 })
 

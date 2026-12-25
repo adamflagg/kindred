@@ -268,6 +268,28 @@ describe('LockGroupPanel — ＋ Add member picker', () => {
     expect(screen.getByText('This group is full (max 12).')).toBeInTheDocument()
   })
 
+  it('offers campers again when one of the twelve has cancelled', () => {
+    mockGroups = [testGroup]
+    mockMembers = Array.from({ length: 12 }, (_, i) => ({
+      id: `mem-${i}`,
+      group: 'group-abc',
+      attendee: `att-${i}`,
+      expand: { attendee: { status_id: i === 0 ? 32 : 2 } },
+    }))
+    render(
+      <LockGroupPanel
+        isOpen={true}
+        onClose={() => {}}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        selectedGroupId="group-abc"
+        sessionCampers={[{ id: 'pb-2', person_cm_id: 1000002, name: 'Liam Garcia' } as never]}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /add member/i }))
+    expect(screen.getByRole('option')).toBeInTheDocument()
+  })
+
   it('closes the picker when clicking outside', () => {
     mockQueryData = [testGroup]
     mockContext.groups = [testGroup] as never
