@@ -321,3 +321,19 @@ describe('MergeDialog when the entries are not here', () => {
     expect(screen.queryByText('No matching entries found.')).not.toBeInTheDocument()
   })
 })
+
+describe('MergeDialog — a refused merge', () => {
+  it('keeps the picked target, so Merge can be pressed again', async () => {
+    mockMutateAsync.mockRejectedValueOnce(new Error('Internal server error'))
+    const user = userEvent.setup()
+    render(<MergeDialog {...defaultProps} />)
+    await user.click(screen.getByText('Oak Valley Middle'))
+
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+    expect(defaultProps.onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
+
+    expect(mockMutateAsync).toHaveBeenCalledTimes(2)
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
+  })
+})

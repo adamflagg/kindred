@@ -15,7 +15,8 @@ import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { formatAge } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { earliestSessionStart, getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText, earliestSessionStart } from '../../utils/displayAge'
+import { distinctNickname } from '../../utils/nickname'
 import { keepSeason } from '../../utils/programUrls'
 import { sessionNameToUrl } from '../../utils/sessionUtils'
 import { journeyCountLabel } from '../../utils/journeyCountLabel'
@@ -63,6 +64,7 @@ export function HeroHeader({
   // computes this per enrolled camper).
   const isSingleQuest = isQuestSessionType(camper.expand?.session?.session_type)
   const gradeLabel = formatGradeName(camper.grade_name, 'long')
+  const nickname = distinctNickname(camper.first_name, camper.preferred_name)
   return (
     <RecordHero
       back={{ to: keepSeason('/campers', search), label: 'Back to All Campers' }}
@@ -148,22 +150,16 @@ export function HeroHeader({
         </>
       }
     >
-      {camper.preferred_name &&
-        camper.preferred_name.replace(/^["']|["']$/g, '') !== camper.first_name && (
-          <RecordHeroLine variant="alias">
-            Goes by "{camper.preferred_name.replace(/^["']|["']$/g, '')}"
-          </RecordHeroLine>
-        )}
+      {nickname && <RecordHeroLine variant="alias">Goes by "{nickname}"</RecordHeroLine>}
       <RecordHeroLine variant="info">
         {formatGenderFull(camper.gender)} • {pronouns} •{' '}
-        {formatAge(
-          getDisplayAgeForYear(
-            camper,
-            currentYear,
-            // No board session in context: a past year reads the age at
-            // the earliest enrolled session start (ruling 2026-09-24).
-            earliestSessionStart((enrolledCampers ?? []).map((c) => c.expand?.session))
-          ) ?? 0
+        {ageText(
+          camper,
+          currentYear,
+          // No board session in context: a past year reads the age at
+          // the earliest enrolled session start (ruling 2026-09-24).
+          earliestSessionStart((enrolledCampers ?? []).map((c) => c.expand?.session)),
+          formatAge
         )}
         {/* Adults have no grade. */}
         {isAdultProgram || !gradeLabel ? null : ` • ${gradeLabel}`}

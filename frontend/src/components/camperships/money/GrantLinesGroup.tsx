@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useAidGrants } from '../../../hooks/camperships/useAidGrants'
-import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionNames'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { BulkGrantDialog } from '../grants/BulkGrantDialog'
 import { NeedsCamperPanel } from '../grants/NeedsCamperPanel'
@@ -55,7 +55,7 @@ function GrantLinesBody({
   onDone: (words: string) => void
   onRefused: ((words: string) => void) | undefined
 }) {
-  const sessions = useAidSessionNames(year)
+  const sessions = useAidSessionRecords(year)
   const [folded, setFolded] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   // The keys ticked at the click while the dialog is open; the plan is derived from the read below.

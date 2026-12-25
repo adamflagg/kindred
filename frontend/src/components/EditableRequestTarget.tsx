@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react'
 import { ChevronDown, ChevronUp, Search, User, ExternalLink, Quote } from 'lucide-react'
 import type { PersonsResponse } from '../types/pocketbase-types'
-import { getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText } from '../utils/displayAge'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
@@ -398,9 +398,11 @@ export default function EditableRequestTarget({
                   >
                     <div className="font-medium">{formatCamperName(camper)}</div>
                     <div className="text-muted-foreground text-xs">
-                      Age{' '}
-                      {displayCampMinderAge(
-                        getDisplayAgeForYear(camper, year, camper.session_start_date) ?? 0
+                      {ageText(
+                        camper,
+                        year,
+                        camper.session_start_date,
+                        (age) => `Age ${displayCampMinderAge(age)}`
                       )}
                       {camper.grade > 0 && ` • ${formatGradeOrdinal(camper.grade)}`}
                     </div>

@@ -5,13 +5,18 @@
  * - filter state management
  * - setFilter callback to open modal
  * - clearFilter callback to close modal
- * - DrilldownModal component that renders conditionally
+ * - drilldownModal, the open list, or null while it is closed
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { DrilldownFilter } from '../types/metrics'
+
+vi.mock('./useDrilldownAttendees', () => ({
+  useDrilldownAttendees: () => ({ data: [], isLoading: false, error: null }),
+}))
 
 // Test wrapper with query client
 function createWrapper() {
@@ -34,7 +39,7 @@ describe('useDrilldown', () => {
   })
 
   describe('return value', () => {
-    it('should return filter, setFilter, clearFilter, and DrilldownModal', async () => {
+    it('should return filter, setFilter, clearFilter, and drilldownModal', async () => {
       const { useDrilldown } = await import('./useDrilldown')
       const { result } = renderHook(
         () =>
@@ -49,7 +54,7 @@ describe('useDrilldown', () => {
       expect(result.current).toHaveProperty('filter')
       expect(result.current).toHaveProperty('setFilter')
       expect(result.current).toHaveProperty('clearFilter')
-      expect(result.current).toHaveProperty('DrilldownModal')
+      expect(result.current).toHaveProperty('drilldownModal')
     })
 
     it('filter should initially be null', async () => {
@@ -95,21 +100,6 @@ describe('useDrilldown', () => {
       )
 
       expect(typeof result.current.clearFilter).toBe('function')
-    })
-
-    it('DrilldownModal should be a function component', async () => {
-      const { useDrilldown } = await import('./useDrilldown')
-      const { result } = renderHook(
-        () =>
-          useDrilldown({
-            year: 2026,
-            sessionTypes: ['main', 'embedded', 'ag'],
-            statusFilter: ['enrolled'],
-          }),
-        { wrapper: createWrapper() }
-      )
-
-      expect(typeof result.current.DrilldownModal).toBe('function')
     })
   })
 
@@ -171,72 +161,54 @@ describe('useDrilldown', () => {
     })
   })
 
-  describe('DrilldownModal component', () => {
-    it('should render null when filter is null', async () => {
+  describe('drilldownModal', () => {
+    it('is null until a list opens', async () => {
       const { useDrilldown } = await import('./useDrilldown')
+      const { result } = renderHook(
+        () => useDrilldown({ year: 2026, sessionTypes: ['main'], statusFilter: ['enrolled'] }),
+        { wrapper: createWrapper() }
+      )
+      expect(result.current.drilldownModal).toBeNull()
 
-      function TestComponent() {
-        const { DrilldownModal } = useDrilldown({
+      act(() => {
+        result.current.setFilter({ type: 'gender', value: 'F', label: 'Female' })
+      })
+      expect(result.current.drilldownModal).not.toBeNull()
+    })
+
+    it('holds still while the page draws again, and starts over once closed', async () => {
+      const { useDrilldown } = await import('./useDrilldown')
+      // As every page does: new arrays each time it draws
+      function Page({ parts }: { parts?: string }) {
+        const { setFilter, drilldownModal } = useDrilldown({
           year: 2026,
-          sessionTypes: ['main', 'embedded', 'ag'],
+          sessionTypes: [...['main', 'embedded', 'ag']],
           statusFilter: ['enrolled'],
+          countedTogether: parts,
         })
         return (
-          <div data-testid="container">
-            <DrilldownModal />
-          </div>
+          <MemoryRouter>
+            <button onClick={() => setFilter({ type: 'gender', value: 'F', label: 'Female' })}>
+              Open
+            </button>
+            {drilldownModal}
+          </MemoryRouter>
         )
       }
+      const search = () => screen.getByPlaceholderText<HTMLInputElement>(/search/i)
+      const { rerender } = render(<Page />)
+      fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+      const box = search()
+      fireEvent.change(box, { target: { value: 'pilar' } })
 
-      render(<TestComponent />, { wrapper: createWrapper() })
+      rerender(<Page parts="Session 3 North and Session 3 South" />)
+      expect(search()).toBe(box)
+      expect(box.value).toBe('pilar')
 
-      const container = screen.getByTestId('container')
-      // Should be empty when no filter is set
-      expect(container.children.length).toBe(0)
-    })
-
-    it('DrilldownModal should be callable and return null when filter is null', async () => {
-      const { useDrilldown } = await import('./useDrilldown')
-      const { result } = renderHook(
-        () =>
-          useDrilldown({
-            year: 2026,
-            sessionTypes: ['main', 'embedded', 'ag'],
-            statusFilter: ['enrolled'],
-          }),
-        { wrapper: createWrapper() }
-      )
-
-      // When filter is null, DrilldownModal() should return null
-      const modalResult = result.current.DrilldownModal()
-      expect(modalResult).toBeNull()
-    })
-
-    it('DrilldownModal should return JSX element when filter is set', async () => {
-      const { useDrilldown } = await import('./useDrilldown')
-      const { result } = renderHook(
-        () =>
-          useDrilldown({
-            year: 2026,
-            sessionTypes: ['main', 'embedded', 'ag'],
-            statusFilter: ['enrolled'],
-          }),
-        { wrapper: createWrapper() }
-      )
-
-      // Set a filter
-      act(() => {
-        result.current.setFilter({
-          type: 'gender',
-          value: 'F',
-          label: 'Female',
-        })
-      })
-
-      // When filter is set, DrilldownModal() should return a JSX element (not null)
-      const modalResult = result.current.DrilldownModal()
-      expect(modalResult).not.toBeNull()
-      expect(typeof modalResult).toBe('object')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByPlaceholderText(/search/i)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+      expect(search().value).toBe('')
     })
   })
 

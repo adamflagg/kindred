@@ -999,7 +999,7 @@ export function LodgingBoard({
                   Placed outside the board
                 </h3>
                 <p className="text-muted-foreground mb-2 text-xs">
-                  Assigned to a merged slot or to a room the board does not draw a card for.
+                  Assigned to a room the board does not draw a card for.
                 </p>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
                   {board.offBoard.map((party) => (

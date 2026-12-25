@@ -1,88 +1,51 @@
 /**
- * A session's name, at a stated granularity (kindred#2763).
+ * A session's name, in one of THREE forms (owner, 2026-12-23, kindred#2790).
  *
  *   sessionName(name, sessionType, form)
  *
- * THE ONE ENTRY POINT for rendering a session's name. Before it, fifteen
- * exported functions across `sessionDisplay.ts` and `weekendNames.ts` each
- * shortened a name their own way, and nothing said which one a surface should
- * use: one AG session rendered five ways, one family weekend three. The form
- * is now a closed set, named for its grain, and every rendering call site says
- * which one it prints.
+ * THE ONE ENTRY POINT for printing a session's name. Every call says which form it wants and what type the session
+ * is; the type decides the rule, never the words in the name.
  *
- * ⚠️ #2763 WAS CONSOLIDATION ONLY (owner ruling 2026-09-23): every form
- * reproduced, character for character, what its call sites printed before the
- * move — see `sessionName.pins.test.ts`. #2790's owner vocabulary ruling
- * (2026-10-09) is the first deliberate change on top of that: it sets the
- * `tiny` and `short` vocabularies (S2, AG 2, WW, NW Canada, BM1 EB, "Hebrew 1
- * · Wed 4pm", ...). `full`, `identity`, `title`, `matrix` and `chart` are
- * untouched. The disparities that remain (the five AG renderings; the per-form
- * AG detection below; `identity` keeping an adult weekend's "(3 nights)" while
- * `title` drops it) are still #2790's open items. Do not "tidy" a rule here
- * without the owner: each one is a rendered string on some surface.
+ * | form    | camp            | all-gender cabin                                | weekend                                    |
+ * |---------|-----------------|-------------------------------------------------|--------------------------------------------|
+ * | `full`  | "Session 2"     | "All-Gender Cabin-Session 2 (7th & 8th grades)" | "Family Camp 1: Memorial Day Weekend"      |
+ * | `short` | "Session 2"     | "AG 2 (7-8)"                                    | "Family Camp 1", "Women's Weekend"         |
+ * | `tiny`  | "S2", "Taste 2" | "AG 2"                                          | "FC1", "WW", "WFC"                         |
  *
- * The forms, longest first:
+ * `full` is that season's own CampMinder name, untouched. `short` drops what a reader does not need: a weekend's theme
+ * (it moves between numbers from year to year), an adult weekend's nights or fee, a class's long wording. `tiny` is for
+ * a cell with no room.
  *
- * | form       | example (AG / family / adult)                                              | used by |
- * |------------|----------------------------------------------------------------------------|---------|
- * | `full`     | as CampMinder stores it                                                    | session lists and headers (via the record adapters) |
- * | `identity` | the part before a colon: "Family Camp 5", "Women's Weekend (3 nights)"     | weekend board: title switcher, session list, attribution pills |
- * | `title`    | "Session 2" / "Family Camp 5" / "Women's Weekend"                          | camper journey, siblings |
- * | `short`    | "AG 2 (7-8)" / "Family Camp 5" (no subtitle) / "Women's Weekend"; "B*Mitzvah Y1 East Bay", "Hebrew 1 · Wed 4pm", "Family School EB" | camper header chips, metrics drill-downs, forecast |
- * | `matrix`   | "AG Session 2 (7th & 8th)"                                                 | registration availability matrix |
- * | `chart`    | "All-Gender 2 (6-8)", truncated at 25                                      | registration charts and tables |
- * | `tiny`     | "S2", "S2a", "Taste 2", "AG 2", "NW Canada" / "FC5" / "WW", "MW"           | bunking card and graph last-year line, household journey |
+ * `tiny` ABBREVIATES ONLY WHAT CAMPMINDER NUMBERED OR THE OWNER MAPPED (kindred#2393, and his 2026-10-09 list on
+ * #2790). A name neither covers, such as a new weekend, prints whole. Never invent one: an invented abbreviation is how
+ * a page starts disagreeing with CampMinder about what a session is called.
  *
- * `matrix` and `chart` are two forms, not one, because their outputs differ
- * today and the owner ruled to keep both (#2790 decides whether to merge).
- * `identity` is its own form for the same reason: the weekend board's
- * colon-split differs from both the chip (`short`, which leaves a family name
- * whole) and the journey (`title`, which renumbers the 2017-2019 weekends).
+ * Two sessions of one season that would print the same both use the next longer form: `seasonSessionNames`. A page that
+ * lists several sessions of a season goes through it.
  *
- * `tiny` ABBREVIATES ONLY WHAT CAMPMINDER NUMBERED OR THE OWNER MAPPED — the
- * rule `weekendLabel` was built on (kindred#2393), carried to the whole form.
- * The owner's 2026-10-09 ruling (#2790) is the mapping: the named quests, WW
- * and MW, BM1 EB, Heb 1, TFS EB, CIT, SIT, TLI, TWR, Staff Kids, Board and Gold
- * Rush. A name no mapping covers — an unmapped quest, any other adult program,
- * a B*Mitzvah region the ruling did not name — reads as its identity whole
- * (the part before a colon), never an abbreviation of it.
+ * What needs the session's RECORD stays out of here, in `sessionDisplay.ts`: what a missing name reads as, and an
+ * all-gender cabin that reads as its parent session.
  *
- * Record-level concerns stay OUT of this function: a missing name's fallback
- * ('AG', 'Quest', `null`) and the AG -> parent-session lookup live in the
- * record adapters in `sessionDisplay.ts`, which call this for the name.
+ * `bunking/session_name.py` prints the tiny form on solver runs; both run `tests/fixtures/session_name_cases.json`.
  */
 
+import { namesApart } from './namesApart'
 import {
   adultWeekendLabel,
   adultWeekendTitle,
-  familyShortName,
   shortWeekendName,
   weekendLabel,
   weekendTitle,
 } from '../components/weekend/weekendNames'
 
 /** Every form, longest first. A closed set: add one only with an owner ruling. */
-export const SESSION_NAME_FORMS = [
-  'full',
-  'identity',
-  'title',
-  'short',
-  'matrix',
-  'chart',
-  'tiny',
-] as const
+export const SESSION_NAME_FORMS = ['full', 'short', 'tiny'] as const
 
 export type SessionNameForm = (typeof SESSION_NAME_FORMS)[number]
 
-/**
- * The programs the rules tables are written per. `taste` is not a
- * session_type — Taste of Camp is a main or embedded session — but two forms
- * have always recognised it by name, so it gets its own row.
- */
+/** The programs that have a rule of their own. Any other type (main, embedded) reads as a camp session. */
 type Program =
-  | 'main'
-  | 'embedded'
-  | 'taste'
+  | 'camp'
   | 'ag'
   | 'quest'
   | 'teen'
@@ -96,140 +59,22 @@ type Program =
 
 type Render = (name: string) => string
 
-/** What an empty name renders as, per form. Checked before any rule. */
-const EMPTY: Readonly<Record<SessionNameForm, string>> = {
-  full: '',
-  identity: '',
-  title: 'Unknown Session',
-  short: '',
-  matrix: '',
-  chart: 'Unknown',
-  tiny: '',
-}
-
-// ---------------------------------------------------------------------------
-// Rule helpers — each the body of one old function's branch, unchanged.
-// ---------------------------------------------------------------------------
-
 const raw: Render = (name) => name
-
-/** The chart form's cap: past 25 characters, 22 and an ellipsis. */
-function truncated(name: string): string {
-  return name.length > 25 ? name.slice(0, 22) + '...' : name
-}
-
-/** A chart label's grade range — "(Grades 6-8)" or "(6-8)" → " (6-8)". */
-function chartGradeRange(name: string): string {
-  const gradeMatch = name.match(/\((?:Grades?\s*)?(\d+)[-–](\d+)\)/i)
-  return gradeMatch ? ` (${gradeMatch[1]}-${gradeMatch[2]})` : ''
-}
-
-/**
- * The name shape the `short` and `matrix` forms read as AG: "gender" anywhere,
- * or a standalone "AG".
- */
-function looksAgLoose(name: string): boolean {
-  return name.toLowerCase().includes('gender') || /\bag[\s-]/i.test(name)
-}
-
-/** The name shape the `title` and `chart` forms read as AG. */
-function looksAgStrict(name: string): boolean {
-  const lower = name.toLowerCase()
-  return lower.includes('all-gender') || lower.includes('ag session')
-}
-
-function looksQuest(name: string, sessionType: string | undefined): boolean {
-  return sessionType === 'quest' || name.toLowerCase().includes('quest')
-}
 
 function looksTaste(name: string): boolean {
   return name.toLowerCase().includes('taste')
 }
 
 /**
- * `short` for AG — "AG 2 (7-9)", "AG 4 (6-7)", "AG B". Self-guarding: a name
- * that does not look AG comes back whole, which is what a record typed 'ag'
- * with an unexpected name has always printed.
+ * `short` for AG — "AG 2 (7-9)", "AG 4 (6-7)", "AG B". A name that does not look AG comes back whole: a cabin named as
+ * its parent session is "Session 2".
  */
 const agShort: Render = (name) => {
-  if (!looksAgLoose(name)) return name
+  if (!/gender|\bag[\s-]/i.test(name)) return name
   const sessionId = name.match(/session\s*(\w+)/i)?.[1] ?? ''
   const grades = name.match(/(\d+)\w*\s*[-–&]\s*(\d+)\w*\s*grades?\b/i)
   const gradeRange = grades ? ` (${grades[1]}-${grades[2]})` : ''
   return sessionId ? `AG ${sessionId}${gradeRange}` : `AG${gradeRange}`
-}
-
-/**
- * `matrix` for AG — "AG Session 2 (7th & 8th)". Keeps "Session N" and the
- * ordinal grade range, dropping the "All-Gender Cabin-" wrapper and the word
- * "grades": the availability table has the room and staff prefer the explicit
- * form there. Self-guarding like `agShort`.
- */
-const agMatrix: Render = (name) => {
-  if (!looksAgLoose(name)) return name
-  const sessionMatch = name.match(/session\s*(\w+)/i)
-  const sessionPart = sessionMatch?.[1] ? `Session ${sessionMatch[1]}` : ''
-  const gradeText = name.match(
-    /(\d+(?:st|nd|rd|th)?\s*[-–&]\s*\d+(?:st|nd|rd|th)?)\s*grades?/i
-  )?.[1]
-  const gradeRange = gradeText ? ` (${gradeText.replace(/\s+/g, ' ').trim()})` : ''
-  return `AG${sessionPart ? ` ${sessionPart}` : ''}${gradeRange}`
-}
-
-const AG_SESSION_NUMBER = [
-  /ag\s*session\s*(\d+)/i,
-  /all-gender.*session\s*(\d+)/i,
-  /session\s*(\d+).*all-gender/i,
-]
-
-/** `title` for AG — the parent session it rides on, "Session 2"; else whole. */
-const agTitle: Render = (name) => {
-  for (const pattern of AG_SESSION_NUMBER) {
-    const match = name.match(pattern)
-    if (match) return `Session ${match[1]}`
-  }
-  return name
-}
-
-/** `chart` for AG — "All-Gender 2 (6-8)", or "All-Gender" with no number. */
-const agChart: Render = (name) => {
-  const gradeRange = chartGradeRange(name)
-  for (const pattern of [...AG_SESSION_NUMBER, /all-gender.*?(\d+)/i]) {
-    const match = name.match(pattern)
-    if (match?.[1]) return `All-Gender ${match[1]}${gradeRange}`
-  }
-  return `All-Gender${gradeRange}`
-}
-
-/** `chart` for a summer session — "Session 2", "Session 2a"; else truncated. */
-const sessionChart: Render = (name) => {
-  const sessionMatch = name.match(/session\s*(\d+[a-z]?)/i)
-  if (sessionMatch?.[1]) return `Session ${sessionMatch[1]}${chartGradeRange(name)}`
-  return truncated(name)
-}
-
-/**
- * `chart` for embedded — the first lettered session number ("Session 2a"),
- * else the summer rule. Kept apart from `sessionChart` because the two
- * regexes pick different matches when a name holds more than one session.
- */
-const embeddedChart: Render = (name) => {
-  const embeddedMatch = name.match(/session\s*(\d+[a-z])/i)
-  if (embeddedMatch?.[1]) return `Session ${embeddedMatch[1]}${chartGradeRange(name)}`
-  return sessionChart(name)
-}
-
-/**
- * `tiny` for a summer session — "S2", "S2a" (#2790; was the bare "2"); then
- * any number; then the first word. The "S" goes only on a "Session N" match:
- * a bare number pulled out of some other name is not a session number.
- */
-const sessionNumber: Render = (name) => {
-  const sessionMatch = name.match(/Session\s*(\d+[a-z]?)/i)?.[1]
-  if (sessionMatch) return `S${sessionMatch}`
-  const numberMatch = name.match(/(\d+[a-z]?)/)?.[1]
-  if (numberMatch) return numberMatch
-  return name.split(' ')[0] ?? name
 }
 
 /**
@@ -243,13 +88,22 @@ const tasteTiny: Render = (name) => {
 }
 
 /**
- * `short` for a quest — the name with CampMinder's quirks read as the camp means them: the digit
- * zero in "H20" is the letter O, and the backticks round "n" in "Surf `n` Turf" are dropped.
+ * `tiny` for a camp session — "Taste 2", "S2", "S2a" (#2790); then any number; then the first word. The "S" goes only
+ * on a "Session N" match: a bare number pulled out of some other name is not a session number.
  */
-const questShort: Render = (name) => name.replace(/\bH20\b/g, 'H2O').replace(/`n`/g, 'n')
+const campTiny: Render = (name) => {
+  if (looksTaste(name)) return tasteTiny(name)
+  const sessionMatch = name.match(/Session\s*(\d+[a-z]?)/i)?.[1]
+  if (sessionMatch) return `S${sessionMatch}`
+  return name.match(/(\d+[a-z]?)/)?.[1] ?? name.split(' ')[0] ?? name
+}
 
-/** `tiny` for AG (#2790) — "AG 2", "AG B": the AG session's own number. */
+/** `short` for a quest — the backticks CampMinder has round "n" in "Surf `n` Turf" are dropped. "H20" keeps its zero. */
+const questShort: Render = (name) => name.replace(/`n`/g, 'n')
+
+/** `tiny` for AG (#2790) — "AG 2", "AG B": the AG session's own number. Taste of Camp's cabin is "Taste". */
 const agTiny: Render = (name) => {
+  if (looksTaste(name)) return tasteTiny(name)
   const sessionId = name.match(/session\s*(\w+)/i)?.[1]
   return sessionId ? `AG ${sessionId}` : 'AG'
 }
@@ -276,7 +130,7 @@ function mapped(map: Readonly<Record<string, string>>): Render {
 /** The quests the owner named (2026-10-09, #2790). An unmapped quest reads whole. */
 const questTiny = mapped({
   northwestcanadaquest: 'NW Canada',
-  questh20: 'H2O',
+  questh20: 'H20',
   rockandriverquest: 'Rock & River',
   sierraslamquest: 'Sierra Slam',
   surfnturfquest: 'Surf n Turf',
@@ -374,19 +228,8 @@ const otherTiny: Render = (name) => {
 }
 
 // ---------------------------------------------------------------------------
-// The rules tables — one per program.
+// The rules, one row per program. `full` has none: it is the name.
 // ---------------------------------------------------------------------------
-
-/** What every summer program prints unless its own table says otherwise. */
-const SUMMER_MAIN: Readonly<Record<SessionNameForm, Render>> = {
-  full: raw,
-  identity: shortWeekendName,
-  title: raw,
-  short: raw,
-  matrix: raw,
-  chart: sessionChart,
-  tiny: sessionNumber,
-}
 
 /**
  * An Adult Reg session's weekend, spelled the way the weekend itself is
@@ -405,139 +248,103 @@ function adultRegForm(rule: Render): Render {
   return (name) => `${rule(adultRegWeekend(name))} Adults`
 }
 
-const RULES: Readonly<Record<Program, Readonly<Record<SessionNameForm, Render>>>> = {
-  main: SUMMER_MAIN,
-  embedded: { ...SUMMER_MAIN, chart: embeddedChart },
-  taste: { ...SUMMER_MAIN, chart: raw, tiny: tasteTiny },
-  ag: {
-    ...SUMMER_MAIN,
-    title: agTitle,
-    short: agShort,
-    matrix: agMatrix,
-    chart: agChart,
-    tiny: agTiny,
-  },
-  quest: { ...SUMMER_MAIN, chart: truncated, short: questShort, tiny: questTiny },
-  // SCIT, TLI and Teen Winter Retreat: only `tiny` has a rule (#2790).
-  teen: { ...SUMMER_MAIN, tiny: teenTiny },
-  bmitzvah: { ...SUMMER_MAIN, short: bmitzvahShort, tiny: bmitzvahTiny },
-  hebrew: { ...SUMMER_MAIN, short: hebrewShort, tiny: hebrewTiny },
-  school: { ...SUMMER_MAIN, short: schoolShort, tiny: schoolTiny },
-  other: { ...SUMMER_MAIN, tiny: otherTiny },
-  // The weekend rules live in `weekendNames.ts`, beside the slug the tiny
-  // label is built from. `short` is the number without its theme (#2790): a
-  // weekend's theme moves between numbers year to year.
-  family: { ...SUMMER_MAIN, title: weekendTitle, short: familyShortName, tiny: weekendLabel },
-  // Adult Reg (kindred#3213): adult-only guests of a Family Camp weekend read as
-  // that weekend plus "Adults" — "Family Camp 4 Adults", tiny "FC4 Adults".
-  family_adult: {
-    ...SUMMER_MAIN,
-    identity: adultRegForm(shortWeekendName),
-    title: adultRegForm(weekendTitle),
-    short: adultRegForm(familyShortName),
-    tiny: adultRegForm(weekendLabel),
-  },
-  // Adult tiny: only Women's / Men's Weekend are mapped (WW / MW, #2790); any
-  // other adult program reads as its identity, never an abbreviation.
-  adult: {
-    ...SUMMER_MAIN,
-    title: adultWeekendTitle,
-    short: adultWeekendTitle,
-    tiny: adultWeekendLabel,
-  },
+const RULES: Readonly<Record<Program, Readonly<{ short: Render; tiny: Render }>>> = {
+  camp: { short: raw, tiny: campTiny },
+  ag: { short: agShort, tiny: agTiny },
+  quest: { short: questShort, tiny: questTiny },
+  // SCIT, TLI and Teen Winter Retreat
+  teen: { short: raw, tiny: teenTiny },
+  bmitzvah: { short: bmitzvahShort, tiny: bmitzvahTiny },
+  hebrew: { short: hebrewShort, tiny: hebrewTiny },
+  school: { short: schoolShort, tiny: schoolTiny },
+  other: { short: raw, tiny: otherTiny },
+  // The weekend rules live in `weekendNames.ts`, beside the slug the tiny label is built from.
+  family: { short: weekendTitle, tiny: weekendLabel },
+  // Adult Reg (kindred#3213): adult-only guests of a Family Camp weekend read as that weekend plus "Adults".
+  family_adult: { short: adultRegForm(weekendTitle), tiny: adultRegForm(weekendLabel) },
+  adult: { short: adultWeekendTitle, tiny: adultWeekendLabel },
 }
 
-/** The program a session_type names, before any form reads the name. */
-function programOfType(sessionType: string | undefined): Program {
-  switch (sessionType) {
-    case 'embedded':
-    case 'ag':
-    case 'quest':
-    case 'family':
-    case 'family_adult':
-    case 'adult':
-    case 'bmitzvah':
-    case 'hebrew':
-    case 'school':
-    case 'other':
-    case 'teen':
-      return sessionType
-    case 'scit':
-    case 'tli':
-      return 'teen'
-    default:
-      return 'main'
-  }
+/** The program a session_type names. */
+function programOf(sessionType: string): Program {
+  if (sessionType === 'scit' || sessionType === 'tli') return 'teen'
+  return Object.hasOwn(RULES, sessionType) ? (sessionType as Program) : 'camp'
 }
 
 /**
- * Which program's rule a form applies.
+ * A session's name in one form.
  *
- * ⚠️ PER FORM, because the old functions each detected AG, Quest and Taste of
- * Camp their own way, and in their own order — and the output depends on it.
- * Unifying these is #2790's to decide, not a refactor's.
+ * @param name The session's name as CampMinder stores it. An empty one stays empty.
+ * @param sessionType Its `session_type`. A row whose read carries none has to be given one, not guessed from the name.
+ * @param form Which of the three; see the table at the top of this file.
  */
-const PROGRAM_FOR: Readonly<
-  Record<SessionNameForm, (name: string, sessionType: string | undefined) => Program>
-> = {
-  full: (_name, sessionType) => programOfType(sessionType),
-  identity: (_name, sessionType) => programOfType(sessionType),
-  title: (name, sessionType) => {
-    if (sessionType === 'family' || sessionType === 'family_adult' || sessionType === 'adult') {
-      return sessionType
-    }
-    if (sessionType === 'ag' || looksAgStrict(name)) return 'ag'
-    return programOfType(sessionType)
-  },
-  // Infers AG from the name ONLY when no type was given at all: the metrics
-  // rows carry none and always have, while a session record is taken at its
-  // word.
-  short: (name, sessionType) => {
-    if (sessionType === 'ag' || (sessionType === undefined && looksAgLoose(name))) return 'ag'
-    return programOfType(sessionType)
-  },
-  matrix: (name, sessionType) => (looksAgLoose(name) ? 'ag' : programOfType(sessionType)),
-  chart: (name, sessionType) => {
-    if (looksQuest(name, sessionType)) return 'quest'
-    if (looksTaste(name)) return 'taste'
-    if (sessionType === 'ag' || looksAgStrict(name)) return 'ag'
-    return sessionType === 'embedded' ? 'embedded' : 'main'
-  },
-  tiny: (name, sessionType) => {
-    if (sessionType === 'family' || sessionType === 'family_adult' || sessionType === 'adult') {
-      return sessionType
-    }
-    if (
-      sessionType === 'bmitzvah' ||
-      sessionType === 'hebrew' ||
-      sessionType === 'school' ||
-      sessionType === 'other'
-    ) {
-      return sessionType
-    }
-    if (sessionType === 'scit' || sessionType === 'tli' || sessionType === 'teen') return 'teen'
-    if (looksQuest(name, sessionType)) return 'quest'
-    if (looksTaste(name)) return 'taste'
-    // The bunking graph passes no type; its AG names read AG like `short`'s do.
-    if (sessionType === 'ag' || (sessionType === undefined && looksAgStrict(name))) return 'ag'
-    return 'main'
-  },
+export function sessionName(name: string, sessionType: string, form: SessionNameForm): string {
+  if (!name) return ''
+  return form === 'full' ? name : RULES[programOf(sessionType)][form](name)
 }
 
+/** What the clash rule reads: any session's name and type. */
+export interface TypedSessionName {
+  readonly name: string
+  readonly session_type: string
+}
+
+/** An Analytics row's session, as the functions here read one. */
+export const namedRow = (row: {
+  session_name: string
+  session_type?: string | null | undefined
+}): TypedSessionName => ({ name: row.session_name, session_type: row.session_type ?? '' })
+
 /**
- * A session's name at the given granularity.
- *
- * @param name The session's name as CampMinder stores it.
- * @param sessionType Its `session_type`, or `undefined` when the caller has
- *   none at all (the metrics rows) — which the `short` form reads as "infer
- *   AG from the name". A record with no type should pass `''`, not undefined.
- * @param form Which granularity; see the table at the top of this file.
+ * A session's names from `form` up, shortest first: what `namesApart` climbs. A step shorter than the first is no longer
+ * name and is left out: the all-gender cabin of Taste of Camp is "Taste", but only "AG" in the short form.
  */
-export function sessionName(
-  name: string,
-  sessionType: string | undefined,
+export function sessionNameLadder(
+  { name, session_type }: TypedSessionName,
   form: SessionNameForm
-): string {
-  if (!name) return EMPTY[form]
-  return RULES[PROGRAM_FOR[form](name, sessionType)][form](name)
+): string[] {
+  const first = sessionName(name, session_type, form)
+  return SESSION_NAME_FORMS.slice(0, SESSION_NAME_FORMS.indexOf(form) + 1)
+    .toReversed()
+    .filter((f) => f === 'full' || sessionName(name, session_type, f).length >= first.length)
+    .map((f) => sessionName(name, session_type, f))
+}
+
+/**
+ * One season's sessions, each in `form`, except that two that would print the same both use the next longer form:
+ * tiny, then short, then full (owner, 2026-12-23, #2790). In the order given.
+ */
+export function seasonSessionNames(
+  sessions: readonly TypedSessionName[],
+  form: SessionNameForm
+): string[] {
+  return namesApart(sessions.map((s) => sessionNameLadder(s, form)))
+}
+
+/** Names a season's sessions one at a time. */
+export type SessionNamer = (session: TypedSessionName) => string
+
+/** The clash rule over a season, for a page with words of its own: `ladder` is a session's names, shortest first. */
+export function namerBy(
+  season: readonly TypedSessionName[],
+  ladder: (session: TypedSessionName) => readonly string[]
+): SessionNamer {
+  const names = namesApart(season.map(ladder))
+  const byName = new Map(season.map((s, i) => [s.name, names[i]]))
+  return (s) => byName.get(s.name) ?? ladder(s)[0] ?? ''
+}
+
+/** `seasonSessionNames` for a page that prints a season's sessions one at a time. One not in `season` prints in `form`. */
+export const seasonNamer = (
+  season: readonly TypedSessionName[],
+  form: SessionNameForm
+): SessionNamer => namerBy(season, (s) => sessionNameLadder(s, form))
+
+/**
+ * The short form of a session that a read lists by its name alone, by the types the same read gives (`session_types`).
+ * A line that is no session ("in more than one") has no type, and stays as it is.
+ */
+export function listedSessionName(name: string, types: Readonly<Record<string, string>>): string {
+  const type = types[name]
+  return type === undefined ? name : sessionName(name, type, 'short')
 }

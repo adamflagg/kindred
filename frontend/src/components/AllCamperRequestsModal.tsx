@@ -17,6 +17,7 @@ import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 export interface AllCamperRequestsModalProps {
   isOpen: boolean
@@ -214,7 +215,7 @@ export function AllCamperRequestsModal({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () =>
       pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
-        filter: `requester_id = ${requesterCmId} && year = ${year} && (merged_into = "" || merged_into = null)`,
+        filter: `requester_id = ${requesterCmId} && year = ${year} && ${NOT_MERGED_AWAY}`,
         sort: '-is_first_requested,request_type',
       }),
     enabled: isOpen && !isAuthLoading && !!user && requesterCmId > 0,

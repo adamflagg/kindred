@@ -83,6 +83,14 @@ describe('DayInput', () => {
     expect(onDay).not.toHaveBeenCalled()
   })
 
+  it('shows the last date again when the rule for an emptied box keeps it', () => {
+    const { onEmpty } = setup({ empties: true })
+    type('')
+    fireEvent.blur(box())
+    expect(onEmpty).toHaveBeenCalledOnce()
+    expect(box()).toHaveValue('2027-02-01')
+  })
+
   it('refuses a day in no season (a year left half typed)', () => {
     const { onDay } = setup()
     type('0202-03-15')

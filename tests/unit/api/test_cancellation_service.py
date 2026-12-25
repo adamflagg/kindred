@@ -882,6 +882,7 @@ class TestOneRowPerProgram:
         assert result.total_cancelled == 2
         rows = [(s.session_cm_id, s.session_name, s.total_cancelled, s.no_other_sessions) for s in result.by_session]
         assert rows == [(9100021, "Quest", 2, 2)]
+        assert [s.session_type for s in result.by_session] == ["tli"]
 
     @pytest.mark.asyncio
     async def test_a_person_cancelled_from_an_ag_cabin_and_its_parent_counts_once(

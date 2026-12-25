@@ -2866,6 +2866,12 @@ export type CancellationSessionBreakdown = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Total Cancelled
    *
    * Total cancelled in this session
@@ -3587,7 +3593,7 @@ export type ConfirmationOut = {
  * ConfirmationStateOut
  *
  * How many requests (or payer shares, on a household card) are in one confirmation state, and their
- * summed gap (in CampMinder minus posted: negative is short). "posted · 1 short $210" (D77, D59).
+ * summed gap (in CampMinder minus what the server expects there: negative is short). "posted · 1 short $210" (D77, D59).
  */
 export type ConfirmationStateOut = {
   /**
@@ -4786,6 +4792,12 @@ export type DrilldownAttendee = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * Session CampMinder ID
@@ -4853,6 +4865,12 @@ export type DrilldownSession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Session Cm Id
    *
@@ -5846,6 +5864,14 @@ export type ForecastResponse = {
    */
   year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Sessions
    *
    * Per-session forecast data
@@ -6189,6 +6215,12 @@ export type FormIntakeRowOut = {
    * Enrolled Session Cm Ids
    */
   enrolled_session_cm_ids?: Array<number>
+  /**
+   * Adult Reg Session Cm Ids
+   */
+  adult_reg_session_cm_ids?: {
+    [key: string]: number
+  }
   /**
    * Became
    */
@@ -6573,6 +6605,30 @@ export type FormResponseOut = {
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  request?: FormResponseRequestOut | null
+}
+
+/**
+ * FormResponseRequestOut
+ *
+ * The request of a linked response's person that it makes (or would, had another form of theirs not made it), and
+ * what becomes of it if staff Ignore… the response or link it to someone else (financial_aid_google_form.if_unlinked):
+ * withdrawn or repriced on an older form of theirs before a decision, kept and flagged after one, unchanged when it
+ * is priced on another form.
+ */
+export type FormResponseRequestOut = {
+  /**
+   * Request Id
+   */
+  request_id: string
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * If Unlinked
+   */
+  if_unlinked: 'withdrawn' | 'repriced' | 'kept' | 'unchanged'
 }
 
 /**
@@ -7263,7 +7319,7 @@ export type GapsResponse = {
   /**
    * Canonical No Coords
    *
-   * Known canonical entries (in static lookup) missing coordinates
+   * Known entries (in the static lookup, or approved by staff) missing coordinates
    */
   canonical_no_coords: Array<GapItem>
   /**
@@ -14458,6 +14514,36 @@ export type PipelineTracesByCamperResponse = {
 }
 
 /**
+ * PlaceCoords
+ *
+ * A place staff located by hand: its name and its spot, and nothing about who saved it or why.
+ */
+export type PlaceCoords = {
+  /**
+   * Category: city, school, or congregation
+   */
+  category: GeoCategory
+  /**
+   * Name
+   *
+   * The canonical name the map looks up
+   */
+  name: string
+  /**
+   * Lat
+   *
+   * Latitude coordinate
+   */
+  lat: number
+  /**
+   * Lng
+   *
+   * Longitude coordinate
+   */
+  lng: number
+}
+
+/**
  * PlaceGrantsIn
  *
  * Confirms the camper (and optionally the session) of grant lines: one, or a class in bulk
@@ -15484,6 +15570,12 @@ export type ProgramNotOffered = {
    * Name
    */
   name: string
+  /**
+   * Program Type
+   *
+   * As on the rows, so the page names it as it names them
+   */
+  program_type: string
   /**
    * Prior
    */
@@ -17668,6 +17760,12 @@ export type RetentionByPriorSession = {
    */
   prior_session: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * The session's CampMinder ID (AG folded into its parent), for lineage pairing
@@ -17749,6 +17847,12 @@ export type RetentionBySession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Base Count
    *
@@ -20453,6 +20557,10 @@ export type ShareLineOut = {
    * Status
    */
   status: 'awaiting_sync' | 'confirmed' | 'short' | 'over' | 'not_in_campminder' | 'reversed' | null
+  /**
+   * Expected
+   */
+  expected?: number | null
 }
 
 /**
@@ -20709,6 +20817,10 @@ export type SocialGraphNode = {
    * Last Year Session
    */
   last_year_session?: string | null
+  /**
+   * Last Year Session Type
+   */
+  last_year_session_type?: string | null
   /**
    * Last Year Bunk
    */
@@ -21019,14 +21131,6 @@ export type SplitSourceConfig = {
    * Original Request Id
    */
   original_request_id: string
-  /**
-   * New Type
-   */
-  new_type: string
-  /**
-   * New Target Id
-   */
-  new_target_id?: number | null
 }
 
 /**
@@ -22683,6 +22787,14 @@ export type TodaySessionsResponse = {
    */
   prior_year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Rows
    *
    * This year's sessions in session order (ruling #14)
@@ -23746,6 +23858,12 @@ export type WaitlistEnrolledSessionCount = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Count
    *
    * Number of waitlisted persons enrolled in this session
@@ -23894,6 +24012,12 @@ export type WaitlistSessionBreakdown = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Waitlisted
    *
@@ -33810,6 +33934,42 @@ export type CreateOverrideApiGeoOverridesPostResponses = {
 
 export type CreateOverrideApiGeoOverridesPostResponse =
   CreateOverrideApiGeoOverridesPostResponses[keyof CreateOverrideApiGeoOverridesPostResponses]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Season; spots saved in earlier seasons carry over
+     */
+    year: number
+  }
+  url: '/api/geo/place-coords'
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetError =
+  GetPlaceCoordsApiGeoPlaceCoordsGetErrors[keyof GetPlaceCoordsApiGeoPlaceCoordsGetErrors]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponses = {
+  /**
+   * Response Get Place Coords Api Geo Place Coords Get
+   *
+   * Successful Response
+   */
+  200: Array<PlaceCoords>
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponse =
+  GetPlaceCoordsApiGeoPlaceCoordsGetResponses[keyof GetPlaceCoordsApiGeoPlaceCoordsGetResponses]
 
 export type DeleteOverrideApiGeoOverridesOverrideIdDeleteData = {
   body?: never

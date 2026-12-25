@@ -138,7 +138,6 @@ describe('SessionDetailsTable', () => {
           currentYear={2026}
           compareYear={null}
           lineages={LINEAGES}
-          fullNames
         />
       )
       const header = screen.getByRole('button', { name: /^Session/ })

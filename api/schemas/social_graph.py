@@ -31,6 +31,7 @@ class SocialGraphNode(BaseModel):
     staff_satisfaction_status: str | None = None
     first_year: bool = False  # True if camper has no historical attendance
     last_year_session: str | None = None  # Previous year's session name
+    last_year_session_type: str | None = None  # Its session_type, by which the page prints the name
     last_year_bunk: str | None = None  # Previous year's bunk name
 
 

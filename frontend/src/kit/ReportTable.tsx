@@ -99,6 +99,10 @@ export interface ReportTableProps {
   readonly notes?: readonly DefinitionNote[] | undefined
   /** The table's own choice words, after a count link's title ("All award tables · Round 1"; statistics-m1). */
   readonly countWords?: string | undefined
+  /** The rows stand in for a choice still loading: Copy and Download CSV wait for its own (`useReportExport`). */
+  readonly waiting?: boolean | undefined
+  /** The choice was refused: a Copy or Download CSV clicked while it loaded is dropped. */
+  readonly refused?: boolean | undefined
 }
 
 const BODY_KINDS = new Set(['body', 'end'])
@@ -252,6 +256,8 @@ export function ReportTable({
   bounded = false,
   notes,
   countWords,
+  waiting,
+  refused,
 }: ReportTableProps) {
   const columnKeys = useMemo(() => columns.map((c) => c.key), [columns])
   const noteWords = (n: number) => notes?.find((note) => note.n === n)?.text
@@ -323,6 +329,8 @@ export function ReportTable({
     rows: ordered,
     csvFilename,
     link,
+    waiting,
+    refused,
   })
 
   const header = (column: ReportColumn, index: number, rowSpan?: number) => {

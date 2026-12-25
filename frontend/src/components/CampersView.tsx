@@ -17,7 +17,7 @@ import {
 } from '../utils/genderUtils'
 import { useVirtualTable } from '../hooks/useVirtualTable'
 import { useYear } from '../hooks/useCurrentYear'
-import { getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { formatGradeName } from '../utils/gradeUtils'
 import type { Camper, Bunk, Session } from '../types/app-types'
@@ -197,13 +197,8 @@ export default function CampersView({
     return getVisibleBunks(bunks, filterSex)
   }, [bunks, filterSex])
 
-  // The age a row shows, and the CSV writes
-  const ageOf = (camper: Camper) =>
-    getDisplayAgeForYear(
-      camper,
-      currentYear,
-      camper.expand?.session?.start_date ?? _session?.start_date
-    )
+  // The day a past year's age is read at, on the row and in the CSV
+  const ageDayOf = (camper: Camper) => camper.expand?.session?.start_date ?? _session?.start_date
 
   // Use the centralized virtual table hook
   const { parentRef, rowVirtualizer } = useVirtualTable({
@@ -314,7 +309,9 @@ export default function CampersView({
               <CsvButton
                 onDownload={() => {
                   const sessions = _session ? [_session] : []
-                  const rows = buildCamperRows(filteredCampers, sessions, { ageOf })
+                  const rows = buildCamperRows(filteredCampers, sessions, {
+                    ageOf: (camper) => getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
+                  })
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                   const sessionSlug = _session ? slugify(_session.name) : 'session'
                   const genderPart = filterSexCsvSegment(filterSex)
@@ -392,7 +389,13 @@ export default function CampersView({
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="dark:text-muted-foreground text-sm text-stone-500">
                             {gradeLabel && `${gradeLabel} · `}
-                            {displayCampMinderAge(ageOf(camper) ?? 0)} yrs ·{' '}
+                            {ageText(
+                              camper,
+                              currentYear,
+                              ageDayOf(camper),
+                              (age) => `${displayCampMinderAge(age)} yrs`
+                            )}{' '}
+                            ·{' '}
                             {camper.gender === 'M'
                               ? 'Boy'
                               : camper.gender === 'F'

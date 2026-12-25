@@ -171,6 +171,13 @@ describe('CamperCard — age line', () => {
     )
     expect(screen.getByText(/^Age 11\.06 •/)).toBeInTheDocument()
   })
+
+  it('says No birthdate, never age 0, when CampMinder has none', () => {
+    render(
+      <CamperCard camper={mockCamper({ person_cm_id: 9006, age: 0, birthdate: '', grade: 6 })} />
+    )
+    expect(screen.getByText('No birthdate • 6th')).toBeInTheDocument()
+  })
 })
 
 // Owner ruling 2026-09-24: on a board for a PRIOR year the card shows the age

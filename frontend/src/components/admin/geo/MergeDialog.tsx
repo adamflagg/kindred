@@ -76,10 +76,14 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
 
   const handleMerge = useCallback(async () => {
     if (!selectedEntry) return
-    await mergeMutation.mutateAsync({
-      canonicalName: sourceCanonical,
-      target: selectedEntry.canonical_name,
-    })
+    try {
+      await mergeMutation.mutateAsync({
+        canonicalName: sourceCanonical,
+        target: selectedEntry.canonical_name,
+      })
+    } catch {
+      return // `useMergeCanonical` said so; the box stays open with the target picked.
+    }
     handleClose()
   }, [sourceCanonical, selectedEntry, mergeMutation, handleClose])
 

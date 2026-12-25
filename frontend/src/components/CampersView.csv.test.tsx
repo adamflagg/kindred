@@ -44,7 +44,7 @@ it('writes the shown age and the all-gender session', () => {
   )
   fireEvent.click(screen.getByRole('button', { name: /csv/i }))
   expect(state.csv.trim().split('\n').slice(1)).toEqual([
-    '1,Pilar,Birdsong,,Session 2,11.08,5',
-    '2,Shiloh,Birdsong,,All-Gender Session 2,11.08,5',
+    '1,Pilar,Birdsong,,Session 2,11,8,5',
+    '2,Shiloh,Birdsong,,All-Gender Session 2,11,8,5',
   ])
 })

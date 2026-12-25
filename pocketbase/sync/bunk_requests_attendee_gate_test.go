@@ -48,6 +48,12 @@ func newRequestImportTestApp(t *testing.T) core.App {
 	}
 	attendees.Fields.Add(&core.TextField{Name: "status"})
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
+	sessions := core.NewBaseCollection("camp_sessions")
+	sessions.Fields.Add(&core.TextField{Name: "session_type"}, &core.DateField{Name: "end_date"})
+	if err := app.Save(sessions); err != nil {
+		t.Fatalf("save camp_sessions: %v", err)
+	}
+	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
 	if err := app.Save(attendees); err != nil {
 		t.Fatalf("save attendees: %v", err)
 	}
@@ -62,9 +68,11 @@ func newRequestGateFixture(t *testing.T) *requestGateFixture {
 	saveRec(t, app, "persons", map[string]any{"cm_id": gateStayingCM})
 	saveRec(t, app, "persons", map[string]any{"cm_id": gateZombieCM})
 	seedOBR(t, app, gateMissingCM, gateYear)
-	for _, cmID := range []int{gateMissingCM, gateZombieCM} {
+	// The zombie's is from a question this file has no column for: a blank cell would withdraw it
+	// whatever the attendee sync says (withdrawAnswer).
+	for cmID, field := range map[int]string{gateMissingCM: "bunk_request_form", gateZombieCM: "internal_notes"} {
 		seedZombieBR(t, app, cmID, gateYear, "manual", []string{"manual"})
-		seedZombieBR(t, app, cmID, gateYear, "bunk_request_form", []string{"bunk_request_form"})
+		seedZombieBR(t, app, cmID, gateYear, field, []string{field})
 	}
 	f.enroll(t, gateStayingCM)
 

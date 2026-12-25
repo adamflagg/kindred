@@ -65,7 +65,7 @@ export default function GeoAnalysis() {
   const pickedParts = usePickedParts()
 
   // Drilldown hook for modal functionality
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -449,7 +449,7 @@ export default function GeoAnalysis() {
       </QueryGuard>
 
       {/* Drilldown Modal */}
-      <DrilldownModal />
+      {drilldownModal}
     </div>
   )
 }

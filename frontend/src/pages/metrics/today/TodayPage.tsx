@@ -352,7 +352,7 @@ export default function TodayPage() {
   const fill = sessions.data ? fillBasisOf(askedFill, sessions.data) : askedFill
 
   const pickedParts = selectedSession ? sessions.data?.picked_parts?.join(' and ') : undefined
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...scopeTypes],
@@ -569,7 +569,7 @@ export default function TodayPage() {
       </div>
 
       <DefinitionNotes notes={notes} boldTerm />
-      <DrilldownModal />
+      {drilldownModal}
     </WaitingScope>
   )
 }

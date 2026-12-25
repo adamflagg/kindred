@@ -83,7 +83,7 @@ export function ResolveDialog({
     error,
     refetch,
   } = useAllCanonicals(category, year, !searchAll)
-  const createOverride = useCreateOverride(category, year)
+  const createOverride = useCreateOverride()
 
   // Client-side filtering of prefetched canonicals
   const filteredResults = useMemo(() => {
@@ -123,6 +123,19 @@ export function ResolveDialog({
     setSelectedEntry(entry)
   }, [])
 
+  /** The box closes only on a save. A refused one was reported by `useCreateOverride`, and keeps what was typed. */
+  const save = useCallback(
+    async (data: OverrideCreateData) => {
+      try {
+        await createOverride.mutateAsync(data)
+      } catch {
+        return
+      }
+      handleClose()
+    },
+    [createOverride, handleClose]
+  )
+
   const handleSaveMapping = useCallback(async () => {
     if (!selectedEntry) return
     const data: OverrideCreateData = {
@@ -132,9 +145,8 @@ export function ResolveDialog({
       canonical_name: selectedEntry.canonical_name,
       year,
     }
-    await createOverride.mutateAsync(data)
-    handleClose()
-  }, [category, gapName, year, selectedEntry, createOverride, handleClose])
+    await save(data)
+  }, [category, gapName, year, selectedEntry, save])
 
   const handleCreateNew = useCallback(async () => {
     if (!newCanonicalName.trim()) return
@@ -147,9 +159,8 @@ export function ResolveDialog({
       ...(newState.trim() ? { state: newState.trim() } : {}),
       year,
     }
-    await createOverride.mutateAsync(data)
-    handleClose()
-  }, [category, gapName, year, newCanonicalName, newCity, newState, createOverride, handleClose])
+    await save(data)
+  }, [category, gapName, year, newCanonicalName, newCity, newState, save])
 
   const handleSaveCoords = useCallback(async () => {
     const latNum = parseFloat(lat)
@@ -163,9 +174,8 @@ export function ResolveDialog({
       lng: lngNum,
       year,
     }
-    await createOverride.mutateAsync(data)
-    handleClose()
-  }, [category, gapName, year, lat, lng, createOverride, handleClose])
+    await save(data)
+  }, [category, gapName, year, lat, lng, save])
 
   const title = isCoordMode ? `Add Coordinates: ${gapName}` : `Resolve: ${gapName}`
 

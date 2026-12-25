@@ -199,6 +199,7 @@ describe('Grants › Register (§8.2)', () => {
       camper_name: '',
       camper_basis: 'household',
       session_name: 'Family Camp 1: Fall Weekend',
+      session_type: 'family',
       program_family: 'family',
       program_label: 'Family Camp',
       label: 'Pat Garcia',
