@@ -328,7 +328,7 @@ def _shell(program: _Program, season: _Season, lineages: SessionLineages | None)
             return True
         if lineages is None or season.sessions[sid].session_type not in SCOPE_TYPES:
             return False
-        # None: CampMinder no longer returns it. The SQL read of a season's sessions doesn't say so; the lineages' does
+        # None, for a type that has lineages: CampMinder no longer returns it
         lineage = lineages.lineage_of(season.year, sid)
         return lineage is None or lineage.role not in TARGET_ROLES
 
