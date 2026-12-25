@@ -5,7 +5,7 @@
  * Handles gap analysis, canonical search, source inspection, and override CRUD.
  */
 
-import type { PlaceCoords } from '../types/api-generated'
+import type { PlaceCoords, SavedNameItem } from '../types/api-generated'
 import { ApiError } from './apiError'
 
 const API_BASE = '/api/geo'
@@ -261,6 +261,41 @@ export async function deleteOverride(
 
   if (!response.ok) {
     throw new Error('Failed to delete override')
+  }
+}
+
+/**
+ * The merges, mappings and renames staff saved up to this season, and what undoing each changes.
+ */
+export async function fetchSavedNames(
+  category: string,
+  year: number,
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+): Promise<SavedNameItem[]> {
+  const params = new URLSearchParams({ category, year: String(year) })
+  const response = await fetchWithAuth(`${API_BASE}/saved-names?${params}`)
+
+  if (!response.ok) {
+    throw new ApiError('Failed to fetch saved names', response.status)
+  }
+  return response.json()
+}
+
+/**
+ * Undo one of them. `becomes` is the name staff saw it give: a choice made again since is refused (409).
+ */
+export async function undoSavedName(
+  { id, becomes }: Pick<SavedNameItem, 'id' | 'becomes'>,
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+): Promise<void> {
+  const response = await fetchWithAuth(`${API_BASE}/saved-names/${encodeURIComponent(id)}/undo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ becomes }),
+  })
+
+  if (!response.ok) {
+    throw new ApiError('Failed to undo the saved name', response.status)
   }
 }
 

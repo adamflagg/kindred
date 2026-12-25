@@ -80,6 +80,51 @@ const rates = (standard: number | null, infant: number | null): Side => ({
   family_rate_standard: standard,
 })
 
+/** An undone merge, mapping or rename as pocketbase/geonames logs it. */
+function geoUndo(kind: string, category: string, extra: Side = {}): AuditEntry {
+  const before = { becomes: 'Oakwood Day School', ...extra }
+  return entry({
+    action: 'geo_undo',
+    collection: 'geo_overrides',
+    record_id: 'geooverride0001',
+    target_label: 'Oakwood Academy',
+    fields: Object.keys(before),
+    before,
+    after: Object.fromEntries(Object.keys(before).map((key) => [key, null])),
+    detail: { kind, category, year: 2026 },
+  })
+}
+
+describe('an undone name on Geo Data', () => {
+  it.each([
+    [
+      'merge',
+      'school',
+      'undid the school merge of *Oakwood Academy* into *Oakwood Day School* (2026)',
+    ],
+    [
+      'mapping',
+      'city',
+      'undid the city mapping of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+    [
+      'rename',
+      'congregation',
+      'undid the congregation rename of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+  ])('says which %s and what it had become', (kind, category, sentence) => {
+    expect(said(geoUndo(kind, category))).toBe(sentence)
+  })
+
+  it('shows all the row held, now gone', () => {
+    expect(fieldChanges(geoUndo('rename', 'school', { city: 'Riverbank', lat: 37.5 }))).toEqual([
+      { field: 'becomes', before: 'Oakwood Day School', after: null },
+      { field: 'city', before: 'Riverbank', after: null },
+      { field: 'lat', before: '37.5', after: null },
+    ])
+  })
+})
+
 describe('describeEntry', () => {
   it.each<[string, AuditEntry, string]>([
     [

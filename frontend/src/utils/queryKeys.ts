@@ -502,6 +502,8 @@ export const queryKeys = {
   geoSources: (category: string, canonicalName: string, year: number) =>
     ['geo', 'sources', category, canonicalName, year] as const,
   geoOverrides: (category: string, year: number) => ['geo', 'overrides', category, year] as const,
+  geoSavedNames: (category: string, year: number) =>
+    ['geo', 'saved-names', category, year] as const,
   geoOverrideCoords: (year: number) => ['geo', 'override-coords', year] as const,
 
   // Day 1 Registration (Tier 1 - sync data, historical analysis)

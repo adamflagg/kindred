@@ -6,12 +6,13 @@ This router provides endpoints for:
 - Searching canonical entries with source metadata
 - Inspecting raw value sources for a canonical name
 - Managing geo overrides (CRUD)
+- Listing the merges, mappings and renames staff saved, and undoing one
 - The hand-saved spots the Geographic map draws
 """
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from starlette.responses import Response
 
 from api.constants.geo import GeoCategory
@@ -35,9 +36,13 @@ from ..schemas.geo import (
     PlaceCoords,
     RejectRequest,
     RejectResponse,
+    SavedNameItem,
     SourcesResponse,
+    UndoSavedNameRequest,
 )
+from ..services.geo_saved_names import SavedNameChangedError, SavedNameGoneError
 from ..services.geo_service import GeoService
+from ..services.season_facts_repository import Editor
 
 router = APIRouter(prefix="/api/geo", tags=["geo"])
 
@@ -211,6 +216,39 @@ async def delete_override(
     """Delete a geo override."""
     service = _get_service()
     await service.delete_override(override_id)
+    return Response(status_code=204)
+
+
+# ============================================================================
+# Saved Names (what staff merged, mapped or renamed, and Undo)
+# ============================================================================
+
+
+@router.get("/saved-names", response_model=list[SavedNameItem])
+async def list_saved_names(
+    category: GeoCategory = Query(..., description="Category: city, school, or congregation"),
+    year: int = Query(..., description="Season viewed; choices saved in earlier seasons still hold", ge=2000, le=2100),
+    user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
+) -> list[SavedNameItem]:
+    """The merges, mappings and renames staff saved, newest first, each with what undoing it changes."""
+    return await _get_service().list_saved_names(category, year)
+
+
+@router.post("/saved-names/{override_id}/undo", status_code=204)
+async def undo_saved_name(
+    override_id: PBRecordId,
+    body: UndoSavedNameRequest,
+    request: Request,
+    user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
+) -> Response:
+    """Undo one saved merge, mapping or rename. Campers' names follow at the next sync. Written to the Audit Log."""
+    editor = Editor(email=user.email, ip=request.client.host if request.client else "")
+    try:
+        await _get_service().undo_saved_name(override_id, body.becomes, editor)
+    except SavedNameGoneError as exc:
+        raise HTTPException(status_code=404, detail="This was already undone") from exc
+    except SavedNameChangedError as exc:
+        raise HTTPException(status_code=409, detail="This name was changed again since the list loaded") from exc
     return Response(status_code=204)
 
 

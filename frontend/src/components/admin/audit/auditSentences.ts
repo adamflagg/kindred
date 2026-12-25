@@ -238,8 +238,22 @@ function deadlineSentence(entry: AuditEntry): SentencePart[] {
   return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
 }
 
+/** "undid the school merge of Oakwood Academy into Oakwood Day School (2026)". */
+function geoUndoSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const kind = firstText(str(d['kind']), 'change')
+  return [
+    t(`undid the ${str(d['category'])} ${kind} of `),
+    b(firstText(entry.target_label, entry.record_id)),
+    t(kind === 'merge' ? ' into ' : ' to '),
+    b(firstText(str(entry.before?.['becomes']), 'another name')),
+    t(` (${str(d['year'])})`),
+  ]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
+  if (entry.action === 'geo_undo') return geoUndoSentence(entry)
   if (entry.action === 'session_fee') return feeSentence(entry)
   if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)
