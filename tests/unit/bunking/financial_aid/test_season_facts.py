@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from bunking.financial_aid.calculator import calculate
 from bunking.financial_aid.rules.schema import AidRules, FamilyRate
-from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice, with_season_facts
+from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice, fees_used, with_season_facts
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever
 
 D = Decimal
@@ -104,3 +104,22 @@ def test_a_session_with_only_one_rate_gets_no_rate_row() -> None:
         fictional_rules(), _facts(_price(1000202, standard="650"), _price(1000203, infant="325"))
     )
     assert result.cost.family_rates == []
+
+
+def test_the_fees_used_move_with_every_price_and_with_nothing_else() -> None:
+    before = _facts(_price(1000001, "1000"), _price(1000002, standard="900", infant="100"), _price(1000003))
+    same = _facts(
+        _price(1000002, standard="900.00", infant="100.0"), _price(1000001, "1000.00"), deadline=date(2027, 3, 15)
+    )
+    assert fees_used(before) == "fees 1000001:1000 1000002:900/100"
+    assert fees_used(before) == fees_used(same)  # order, trailing zeros, an unpriced session and the deadline: no move
+    moved = [
+        _facts(_price(1000001, "1001"), _price(1000002, standard="900", infant="100")),
+        _facts(_price(1000001, "1000"), _price(1000002, standard="950", infant="100")),
+        _facts(_price(1000001, "1000"), _price(1000002, standard="900", infant="150")),
+        _facts(_price(1000001, "1000"), _price(1000002, standard="900", infant="100"), _price(1000003, "500")),
+        _facts(_price(1000001, "1000")),
+        _facts(),
+    ]
+    assert len({fees_used(before), *(fees_used(facts) for facts in moved)}) == 7
+    assert fees_used(_facts()) == "fees"  # never "", which is "not recorded"
