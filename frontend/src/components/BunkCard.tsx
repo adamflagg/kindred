@@ -19,6 +19,7 @@ import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExp
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { CsvButton } from '../kit/CsvButton'
+import { ageToMonths } from '../utils/age'
 
 interface BunkCardProps {
   bunk: BunkWithCampers
@@ -217,7 +218,7 @@ function BunkCard({
         const youngest = ageOf(youngestCamper)
         const oldest = ageOf(oldestCamper)
         ageRange = { youngest, oldest }
-        ageGapWarning = oldest - youngest > 2.0 // 24 months
+        ageGapWarning = ageToMonths(oldest) - ageToMonths(youngest) > 24
       }
     }
 

@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.schemas.lodging import PlacementCopyRequest
 from api.services.lodging_repository import WEEKEND_SESSION_TYPES, LodgingRepository
@@ -374,7 +375,7 @@ async def evaluate_score(
             pb.collection(BUNK_REQUESTS).get_full_list,
             batch=PB_PAGE_SIZE,
             query_params={
-                "filter": f'({session_id_filter}) && year = {year} && status = "resolved"',
+                "filter": f'({session_id_filter}) && year = {year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}',
             },
         )
 

@@ -43,7 +43,7 @@ from ..constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
-from ..constants.filters import ACTIVE_ENROLLED_FILTER
+from ..constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
 from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
@@ -303,7 +303,9 @@ async def validate_bunking(
         requests_data = await asyncio.to_thread(
             pb.collection(BUNK_REQUESTS).get_full_list,
             batch=PB_PAGE_SIZE,
-            query_params={"filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined"'},
+            query_params={
+                "filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined" && {NOT_MERGED_AWAY_FILTER}'
+            },
         )
 
         requests = []

@@ -13,7 +13,7 @@ from typing import Any
 
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
-from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from api.utils.pb_error import pb_error_to_http
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -140,7 +140,7 @@ async def fetch_session_data_v2(
                 batch_requests = await asyncio.to_thread(
                     client.collection("bunk_requests").get_full_list,
                     query_params={
-                        "filter": f'({filter_str}) && ({session_id_filter}) && year = {ctx.year} && status = "resolved"',
+                        "filter": f'({filter_str}) && ({session_id_filter}) && year = {ctx.year} && status = "resolved" && {NOT_MERGED_AWAY_FILTER}',
                     },
                 )
                 requests.extend(batch_requests)

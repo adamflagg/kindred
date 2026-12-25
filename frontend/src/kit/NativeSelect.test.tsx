@@ -12,7 +12,6 @@ const LOOKS_TODAY: Array<[NativeSelectLook, string, string?]> = [
   ['chartZoom', 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs'],
   ['lodgeInput', 'input-lodge'],
   ['requestType', 'border-border bg-background rounded-lg border px-3 py-2'],
-  ['requestTypeSm', 'border-border bg-background rounded-lg border px-3 py-2 text-sm'],
   [
     'forecastWeek',
     'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-2 py-1 text-sm focus:ring-1 focus:outline-none',

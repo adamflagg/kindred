@@ -63,6 +63,17 @@ describe('useCohortRequestRelations', () => {
     expect(result.current.relations.get(1000003)).toEqual({ type: 'bunk_with', mutual: false })
   })
 
+  it('does not ask for requests staff merged into another', async () => {
+    mockGetFullList.mockResolvedValue([])
+
+    renderHook(() => useCohortRequestRelations(1000001, 201, 2025), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(mockGetFullList).toHaveBeenCalled())
+    expect(mockGetFullList.mock.calls[0]?.[0].filter).toContain(
+      '&& (merged_into = "" || merged_into = null)'
+    )
+  })
+
   it('captures incoming not_bunk_with requests', async () => {
     mockGetFullList.mockResolvedValue([
       // Riley said "not with self"
