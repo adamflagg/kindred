@@ -18,12 +18,10 @@ import { TimelineGrid, type TimelineRow } from '../../kit/Timeline'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { genderChipTone, getGenderCategory } from '../../utils/genderUtils'
+import { distinctNickname } from '../../utils/nickname'
 import { isRetired } from '../../utils/retired'
 import { CampMinderIcon } from '../icons'
 import { journeyDisplayState } from './journeyRowModel'
-
-/** `Anna Lise`, `anna lise` and `AnnaLise` are one name. */
-const sameNameKey = (name: string) => name.replace(/\s/g, '').toLowerCase()
 
 /**
  * `Samuel "Sam" Rivera`: the nickname in italics, only when it differs from the first name in more than
@@ -38,12 +36,11 @@ export function PersonPanelName({
   preferred: string | undefined
   last: string | undefined
 }) {
-  const nickname = (preferred ?? '').trim().replace(/^["']|["']$/g, '')
-  const isShown = nickname !== '' && sameNameKey(nickname) !== sameNameKey(first ?? '')
+  const nickname = distinctNickname(first, preferred)
   return (
     <>
       {first}
-      {isShown ? <span className="font-normal text-white/90 italic"> "{nickname}" </span> : ' '}
+      {nickname ? <span className="font-normal text-white/90 italic"> "{nickname}" </span> : ' '}
       {last}
     </>
   )

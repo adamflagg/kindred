@@ -58,6 +58,35 @@ describe('HeroHeader count line', () => {
   })
 })
 
+// Owner, 2026-12-24: the line follows the side panels' rule (`utils/nickname.ts`).
+describe('HeroHeader "Goes by" line', () => {
+  const named = (first_name: string, preferred_name: string | undefined) =>
+    renderHero({ camper: { ...camper, first_name, preferred_name } as unknown as Camper })
+
+  it.each([
+    ['plain', 'Em'],
+    ['quotes round it', '"Em"'],
+    ['a space after it', 'Em '],
+  ])('shows a nickname that differs from the first name: %s', (_label, preferred) => {
+    named('Emma', preferred)
+    expect(screen.getByText(/^Goes by/).textContent).toBe('Goes by "Em"')
+  })
+
+  it.each([
+    ['the same word', 'Emma', 'Emma'],
+    ['other capitals', 'Emma', 'emma'],
+    ['a space after it', 'Emma', 'Emma '],
+    ['a space after the first name', 'Emma ', 'Emma'],
+    ['a space inside', 'Anna Lise', 'AnnaLise'],
+    ['quotes round it', 'Emma', '"emma"'],
+    ['nothing but a space', 'Emma', ' '],
+    ['none', 'Emma', undefined],
+  ])('is left out when it only repeats the first name: %s', (_label, first, preferred) => {
+    named(first, preferred)
+    expect(screen.queryByText(/Goes by/)).toBeNull()
+  })
+})
+
 describe('HeroHeader adult branch', () => {
   it('drops the grade for an adult-program person', () => {
     renderHero({ isAdultProgram: true })
