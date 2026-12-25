@@ -164,11 +164,11 @@ describe('BunkCard ages on a past-year board', () => {
     const ages = saved.csv
       .split('\n')
       .slice(1)
-      .map((line) => [line.split(',')[1], line.split(',')[5]])
+      .map((line) => [line.split(',')[1], ...line.split(',').slice(5, 7)])
     expect(ages).toEqual([
-      ['Emma', '13.05'],
-      ['Olivia', '12.01'],
-      ['Riley', '11.04'],
+      ['Emma', '13', '5'],
+      ['Olivia', '12', '1'],
+      ['Riley', '11', '4'],
     ])
   })
 })

@@ -286,7 +286,7 @@ export function LinkResponseEditor({
           {blocked
             ? `${unreadWords(response)}, so no one was suggested.`
             : held !== null
-              ? 'No one else matches it. Search for them under Someone else.'
+              ? 'No one else is suggested. Search for them under Someone else.'
               : weekendUnread(response)
                 ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
                 : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}

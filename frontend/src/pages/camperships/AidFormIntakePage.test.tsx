@@ -54,6 +54,13 @@ let granted: string[] = []
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
+const saved: string[] = []
+vi.mock('../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../utils/csvExport')>()),
+  downloadCsv: (content: string) => {
+    saved.push(content)
+  },
+}))
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 vi.mock('../../hooks/camperships/useAidProgramNames', () => ({
   useAidProgramNames: () => ({ summer: 'At Camp', twr: 'Teen Programs', tbm: 'TBM' }),
@@ -1173,6 +1180,27 @@ describe('an adult aid form row (adult aid form mock v2: K1 a, callouts 1–3)',
     const flag = within(row).getByText('no fee yet')
     expect(flag.className).toMatch(/amber/)
     expect(flag).toHaveAttribute('title', expect.stringContaining('No fee yet'))
+  })
+
+  // As the server sends it: the request and the registration on the weekend, and the Adult Reg session beside it.
+  it('Sessions says Adults for an adult registered through Adult Reg: the line, its hover and the CSV', async () => {
+    const registered = {
+      ...grace,
+      enrolled_session_cm_ids: [FC4],
+      adult_reg_session_cm_ids: { [FC4]: FC4A },
+      became: [became({ program_key: 'family_camp', session_cm_id: FC4, ask: 700 })],
+    }
+    forms = { ...formsRead([registered]), sessions: [...SESSIONS, ...ADULT_SESSIONS] }
+    renderAt('/aid/requests/intake?year=2027&show=all')
+    await screen.findByText('Grace Chen-Whitfield')
+    const line = within(rowOf('Grace Chen-Whitfield')).getByText('FC4 Adults')
+    expect(line.closest('[data-session-line]')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Adult Reg: Family Camp 4.*: enrolled\. A request\.$/)
+    )
+    saved.length = 0
+    await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
+    expect(saved[0]).toContain('FC4 Adults request')
   })
 
   it("the opened row names the request's form", async () => {

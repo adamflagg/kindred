@@ -226,7 +226,10 @@ describe('AllCampersView, a camper in two sessions', () => {
       .trim()
       .split('\n')
       .slice(1)
-      .map((line) => line.split(',')[5])
-    expect(ages).toEqual(['11.11', '11.11'])
+      .map((line) => line.split(',').slice(5, 7))
+    expect(ages).toEqual([
+      ['11', '11'],
+      ['11', '11'],
+    ])
   })
 })

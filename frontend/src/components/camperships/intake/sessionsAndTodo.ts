@@ -16,6 +16,7 @@ import {
   campDayOf,
   fullName,
   INTAKE_WORDS,
+  namedSession,
   shortName,
   tinyName,
   wordsOr,
@@ -215,12 +216,12 @@ export function sessionLines(row: FormIntakeRowOut, names: SessionIndex): Sessio
       session_cm_id: sid,
       requestId: b?.request_id ?? unclear?.request_id ?? '',
       mark,
-      name: tinyName(sid, names),
+      name: tinyName(namedSession(row, sid), names),
       request,
       amount,
       note,
       noteAmber: priceless,
-      title: `${fullName(sid, names)}: ${where}. ${what}${price}`,
+      title: `${fullName(namedSession(row, sid), names)}: ${where}. ${what}${price}`,
     }
   })
 }
