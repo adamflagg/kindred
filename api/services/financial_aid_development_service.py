@@ -109,7 +109,7 @@ from bunking.financial_aid.reports.development import (
     gender_label,
 )
 from bunking.financial_aid.reports.facts import REPORT_ROUNDS, ReportRequest, average
-from bunking.financial_aid.reports.history import ReportedFigure
+from bunking.financial_aid.reports.history import LAST_REBUILT_SEASON, ReportedFigure
 from bunking.financial_aid.reports.prices import SummerAid
 from bunking.financial_aid.reports.recipients import (
     SUMMER_AID_FAMILIES,
@@ -126,7 +126,6 @@ from bunking.financial_aid.rules.schema import SectionName
 FIRST_DEVELOPMENT_SEASON: Final = 2019
 FIRST_REQUEST_SEASON: Final = 2026
 DEVELOPMENT_LOOKBACK_SEASONS: Final = 5  # owner 10-09 Q5: historical seasons shown, counted by season
-LAST_REBUILT_SEASON: Final = 2025  # HX-2 C (owner 2026-10-29): an r column up to here is rebuilt from its own sources
 SUMMER_TYPES: Final = frozenset({"main", "embedded", "ag", "quest", "scit", "tli", "teen"})
 TEEN_PROGRAM_TYPES: Final = frozenset({"scit", "tli"})  # §5.11: "TLI + SCIT stays a program line"
 # Not camper programs development reports (queue "Known limits": B*Mitzvah is; Family School and "other" aren't).
