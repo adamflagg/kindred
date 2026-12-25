@@ -298,11 +298,7 @@ describe('state capture: camper details panel lines', () => {
     mockUseCamperJourney.mockReturnValue({ ...journeyWith([]), error: new Error('Boom') })
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
     const el = await screen.findByText("Couldn't load past years", undefined, CAPTURE_WAIT)
-    expectFixture(
-      'state',
-      'camper-details-panel-journey-failed-no-rows',
-      stateOuterHtml(el.parentElement as Element)
-    )
+    expectFixture('state', 'camper-details-panel-journey-failed-no-rows', stateOuterHtml(el))
   })
 
   it('CamperDetailsPanel journey failed under rows', async () => {

@@ -1005,7 +1005,8 @@ describe('CamperDetailsPanel', () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
       await screen.findByRole('heading', { name: /Emma/i })
-      expect(screen.getByText('Loading...')).toBeInTheDocument()
+      // One line in the fold, as its empty note is: a large note would push the sections below down and back.
+      expect(screen.getByText('Loading...').closest('[data-kit-state]')).toBeNull()
       expect(screen.queryByTestId('journey-rows')).not.toBeInTheDocument()
     })
 
@@ -1046,7 +1047,8 @@ describe('CamperDetailsPanel', () => {
 
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
 
-      expect(await screen.findByText("Couldn't load past years")).toBeInTheDocument()
+      const note = await screen.findByText("Couldn't load past years")
+      expect(note.closest('[data-kit-state]')).toBeNull() // one line in the fold, not the large note
       expect(screen.queryByTestId('journey-rows')).not.toBeInTheDocument()
     })
   })

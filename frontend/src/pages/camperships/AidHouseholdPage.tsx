@@ -6,7 +6,6 @@ import { QueryGuard } from '../../kit/QueryGuard'
 import { type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'
 import { EmptyPanel } from '../../kit/States'
-
 import {
   HouseholdAddCommitment,
   HouseholdPlaceOnCamper,

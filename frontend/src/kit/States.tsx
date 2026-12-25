@@ -154,7 +154,9 @@ function PanelBody({
         <p className={`text-muted-foreground mt-1 max-w-xl ${KIT_BODY}`}>{detail}</p>
       )}
       {note != null && <p className={`${KIT_SMALL} mt-1 max-w-xl`}>{note}</p>}
-      {action != null && action !== false && action !== '' && <div className="mt-3">{action}</div>}
+      {action != null && action !== false && action !== '' && (
+        <div className={`mt-3 ${KIT_BODY}`}>{action}</div>
+      )}
     </>
   )
 }

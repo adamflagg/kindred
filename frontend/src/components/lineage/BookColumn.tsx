@@ -34,7 +34,7 @@ export function BookColumn({ side, column, tabLabel, lit, ...card }: BookColumnP
     >
       <div data-column={side} className="flex flex-col gap-[5px]">
         {column.nodes.length === 0 && (
-          <EmptyPanel title={`No ${tabLabel} sessions in ${column.year}.`} />
+          <EmptyPanel frame={false} title={`No ${tabLabel} sessions in ${column.year}.`} />
         )}
         {column.nodes.map((node) => (
           <div key={node.key} data-row="">

@@ -13,7 +13,7 @@ import { Chip } from '../../kit/Chip'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../../kit/kitStyles'
 import { PanelFoot, PanelHeadSubject } from '../../kit/PanelHead'
-import { ErrorPanel, LoadingBlock, StateLine } from '../../kit/States'
+import { StateLine } from '../../kit/States'
 import { TimelineGrid, type TimelineRow } from '../../kit/Timeline'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
@@ -160,11 +160,15 @@ export function CampJourneySection({
             )}
           </div>
         ) : state === 'loading' ? (
-          <LoadingBlock>Loading...</LoadingBlock>
+          <StateLine loading className="mt-2">
+            Loading...
+          </StateLine>
         ) : state === 'empty' ? (
           <StateLine className="mt-2">{emptyText}</StateLine>
         ) : (
-          <ErrorPanel frame={false} title="Couldn't load past years" />
+          <StateLine tone="error" className="mt-2">
+            Couldn't load past years
+          </StateLine>
         ))}
     </section>
   )

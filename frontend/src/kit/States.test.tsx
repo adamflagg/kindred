@@ -73,6 +73,8 @@ describe('EmptyPanel', () => {
     expect(panel.textContent).toBe(
       'No weekends foundThey appear once sessions sync.Try another year.Go'
     )
+    // A button with no size of its own (Retry) reads at the words' size, not the page's 16px.
+    expect(classes(screen.getByText('Go').parentElement)).toContain('text-[13.5px]')
   })
 
   it('draws only the parts it is given', () => {

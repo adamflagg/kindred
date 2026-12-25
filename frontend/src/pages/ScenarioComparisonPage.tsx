@@ -1273,41 +1273,43 @@ export function ValidationSection({
   rightScenarioId,
 }: ValidationSectionProps) {
   return (
-    <QueryGuard
-      isLoading={isLoading}
-      error={error}
-      data={leftValidation ?? rightValidation}
-      label="validation"
-      emptyMessage="No validation data available"
-    >
-      {() => (
-        <Card className="mb-6 overflow-hidden">
-          {/* Tinted header band — matches SolverProgressModal pattern */}
-          <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
-            <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
-            <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
-              Validation Details
-            </h3>
-          </div>
-          <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-            {/* Left Scenario Score */}
-            <ValidationScoreCard
-              label={leftScenarioName}
-              validation={leftValidation}
-              side="left"
-              isProduction={leftScenarioId === 'production'}
-            />
-            {/* Right Scenario Score */}
-            <ValidationScoreCard
-              label={rightScenarioName}
-              validation={rightValidation}
-              side="right"
-              isProduction={rightScenarioId === 'production'}
-            />
-          </div>
-        </Card>
-      )}
-    </QueryGuard>
+    <div className="mb-6">
+      <QueryGuard
+        isLoading={isLoading}
+        error={error}
+        data={leftValidation ?? rightValidation}
+        label="validation"
+        emptyMessage="No validation data available"
+      >
+        {() => (
+          <Card className="overflow-hidden">
+            {/* Tinted header band — matches SolverProgressModal pattern */}
+            <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
+              <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
+              <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
+                Validation Details
+              </h3>
+            </div>
+            <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
+              {/* Left Scenario Score */}
+              <ValidationScoreCard
+                label={leftScenarioName}
+                validation={leftValidation}
+                side="left"
+                isProduction={leftScenarioId === 'production'}
+              />
+              {/* Right Scenario Score */}
+              <ValidationScoreCard
+                label={rightScenarioName}
+                validation={rightValidation}
+                side="right"
+                isProduction={rightScenarioId === 'production'}
+              />
+            </div>
+          </Card>
+        )}
+      </QueryGuard>
+    </div>
   )
 }
 
