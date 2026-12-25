@@ -124,6 +124,7 @@ class OriginalRequestsLoader:
         self._person_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (current year)
         self._person_previous_year_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (previous year)
         self._loaded_hashes: dict[str, str] = {}  # answer ID -> hash of the text this loader read
+        self._answer_campers: dict[str, str] = {}  # answer ID -> the camper whose answer it is (relation ref)
         self._session_names: dict[int, str] = {}  # session CM ID -> name (current year: CampMinder reuses IDs)
 
         # Session repository for DB-based session queries
@@ -403,6 +404,7 @@ class OriginalRequestsLoader:
 
             content_hash = getattr(record, "content_hash", None) or ""
             self._loaded_hashes[record.id] = content_hash
+            self._answer_campers[record.id] = requester_ref
 
             return OriginalRequest(
                 id=record.id,
@@ -534,7 +536,9 @@ class OriginalRequestsLoader:
         """Mark original_bunk_requests as processed.
 
         A run takes minutes, and an upload can store a new text meanwhile. An answer whose text is no longer
-        the one this loader read stays unprocessed, so the next run reads the new one.
+        the one this loader read stays unprocessed, so the next run reads the new one. So do the camper's other
+        answers: one that asked for the same thing shares the request this run saved, which goes when the next
+        run (or import) replaces the changed answer's requests. Read again, they keep what is already theirs.
 
         Args:
             request_ids: List of PocketBase record IDs to mark
@@ -549,19 +553,31 @@ class OriginalRequestsLoader:
         now = datetime.now(tz=UTC).isoformat()
 
         answers = self.pb.collection("original_bunk_requests")
+        unread: set[str] = set()  # campers with an answer whose new text this run did not read
+        settled: list[str] = []
         for req_id in request_ids:
+            read = self._loaded_hashes.get(req_id)
             try:
-                read = self._loaded_hashes.get(req_id)
-                if read is not None and (getattr(answers.get_one(req_id), "content_hash", None) or "") != read:
-                    logger.info(f"Answer {req_id} changed while it was being read; leaving it for the next run")
+                if read is None or (getattr(answers.get_one(req_id), "content_hash", None) or "") == read:
+                    settled.append(req_id)
                     continue
+                logger.info(f"Answer {req_id} changed while it was being read; leaving it for the next run")
+            except ClientResponseError as e:
+                if e.status != 404:
+                    logger.error(f"Failed to mark {req_id} as processed: {e}")
+                    continue
+                logger.info(f"Answer {req_id} was removed while it was being read")
+            except Exception as e:
+                logger.error(f"Failed to mark {req_id} as processed: {e}")
+                continue
+            unread.add(self._answer_campers[req_id])
+
+        for req_id in settled:
+            if self._answer_campers.get(req_id) in unread:
+                continue
+            try:
                 answers.update(req_id, {"processed": now, "content_changed": False})
                 success_count += 1
-            except ClientResponseError as e:
-                if e.status == 404:
-                    logger.info(f"Answer {req_id} was removed while it was being read")
-                else:
-                    logger.error(f"Failed to mark {req_id} as processed: {e}")
             except Exception as e:
                 logger.error(f"Failed to mark {req_id} as processed: {e}")
 

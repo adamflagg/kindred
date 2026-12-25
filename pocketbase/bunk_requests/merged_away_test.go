@@ -111,6 +111,22 @@ func TestDeletingAMergedRequestFreesTheOther(t *testing.T) {
 		}
 	})
 
+	// The same, the other way round: the first delete has moved the second behind the kept one.
+	t.Run("both that were behind it go", func(t *testing.T) {
+		app := newApp(t)
+		second, err := app.FindRecordById("bunk_requests", inner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		remove(t, app, absorbed)
+		if err := app.Delete(second); err != nil {
+			t.Fatalf("delete the inner one: %v", err)
+		}
+		if _, fields, from := read(t, app, kept); !slices.Equal(fields, []string{"bunk_request_form"}) || len(from) != 0 {
+			t.Errorf("the kept request says it came from %v and holds %v, want the form alone", fields, from)
+		}
+	})
+
 	t.Run("one nobody merged", func(t *testing.T) {
 		app := newApp(t)
 		saveMergeable(t, app, "plainrequest001", "bunking_notes", []string{"bunking_notes"}, "")

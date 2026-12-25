@@ -586,9 +586,11 @@ The system has **two layers of delta detection**:
 3. Same hash → skip (no work). Different hash → update content, clear `processed`
 4. Python only fetches records where `processed=""` — only changed/new records
 5. Python deletes the requests made from an answer marked `content_changed`, whichever run it is, then saves the new ones. An answer read again with its text unchanged (below) is not marked, so what staff did with its requests stays
-6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one
+6. After processing, Python sets `processed` to current UTC timestamp and clears `content_changed`, but only where `content_hash` is still the one it read. An answer that changed during the run waits for the next one, and so do the camper's other answers, which may share a request with it
 
 **Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
+
+**A new answer can replace requests too.** When an answer was cleared while the processor was reading it, its request is saved with no answer behind it. If the family answers again before the next import has removed that request, the new answer is stored with `content_changed` set. Not once the camper's summer is over.
 
 **A cleared answer deletes nothing once the camper's summer is over** (owner, 2026-12-24; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. The answer stays too. This covers a blank cell only: a changed answer still replaces its requests, and a camper missing from the file still loses theirs.
 

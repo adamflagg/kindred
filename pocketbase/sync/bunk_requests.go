@@ -66,7 +66,7 @@ type BunkRequestsSync struct {
 	// answeredBefore is the enrolled campers who had an answer stored when this run started.
 	answeredBefore map[int]bool
 	// answersWithRequests is every (camper, field) that has a request of this season, read once,
-	// the first time a blank cell is met.
+	// the first time a blank cell or a new answer is met.
 	answersWithRequests map[answerKey]bool
 	// enrollmentHold is enrollmentDeleteHold as it stood before the enrolled list was read.
 	enrollmentHold string
@@ -431,7 +431,18 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			record.Set("content_hash", newHash)
 			// Created and updated fields will be automatically set by PocketBase
 
-			if err := s.App.Save(record); err != nil {
+			// Requests can be left from an answer cleared while the processor was still reading it.
+			// The new answer replaces them, but for those of a finished summer (withdrawAnswer).
+			key := answerKey{personID, fieldName}
+			if err := s.loadAnswersWithRequests(year); err != nil {
+				return err
+			}
+			if s.answersWithRequests[key] && !s.summerOver[personID] {
+				record.Set("content_changed", true)
+				if err := s.saveChangedAnswer(record, key, year); err != nil {
+					return err
+				}
+			} else if err := s.App.Save(record); err != nil {
 				return fmt.Errorf("creating record for person %d field %s: %w", personID, fieldName, err)
 			}
 
@@ -516,10 +527,8 @@ func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year
 // requests are then the record of that summer, and the answer often goes blank only because the
 // family signed up for something else.
 func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey, year int) error {
-	if s.answersWithRequests == nil {
-		if err := s.loadAnswersWithRequests(year); err != nil {
-			return err
-		}
+	if err := s.loadAnswersWithRequests(year); err != nil {
+		return err
 	}
 	if len(answers) == 0 && !s.answersWithRequests[key] {
 		return nil
@@ -585,7 +594,11 @@ func campersWhoseSummerIsOver(app core.App, year int, now time.Time) (map[int]bo
 	return over, nil
 }
 
+// loadAnswersWithRequests fills answersWithRequests, once a run.
 func (s *BunkRequestsSync) loadAnswersWithRequests(year int) error {
+	if s.answersWithRequests != nil {
+		return nil
+	}
 	var rows []struct {
 		Requester int    `db:"requester_id"`
 		Field     string `db:"source_field"`

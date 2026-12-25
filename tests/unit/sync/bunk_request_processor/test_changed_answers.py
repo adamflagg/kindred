@@ -289,3 +289,39 @@ async def test_an_answer_deleted_during_the_run_is_no_error(caplog: pytest.LogCa
 
     assert result["success"] is True
     assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["changed", "cleared"])
+async def test_a_campers_other_answers_are_read_again_when_one_changed_during_the_run(change: str) -> None:
+    """Two answers that name one friend are saved as one request, and it goes with the answer that changed. The import
+    cannot mark the other to be read again, because the request was not saved yet."""
+    store = _Store()
+    tariq = SimpleNamespace(
+        id="p2", cm_id=TARIQ_CASTELLANOS, first_name="Tariq", last_name="Castellanos", grade=5, year=YEAR
+    )
+    store.tables["attendees"]["a2"] = {
+        **store.tables["attendees"]["a1"],
+        "id": "a2",
+        "person_id": TARIQ_CASTELLANOS,
+        "expand": {**store.tables["attendees"]["a1"]["expand"], "person": tariq},
+    }
+    # The unchanged one comes first, so it is not enough to stop at the changed one.
+    store.answer("bunking_notes", "Tariq Castellanos")
+    store.answer("bunk_request_form", "Tariq Castellanos")
+    store.answer("someone else's", "Pilar Birdsong")
+    store.stored_answer("someone else's").update(field="bunk_request_form", requester="p2", expand={"requester": tariq})
+
+    async def meanwhile(*_: Any, **__: Any) -> dict[str, Any]:
+        if change == "changed":
+            store.answer("bunk_request_form", "Quiana Voss", changed=True)
+        else:
+            del store.tables["original_bunk_requests"]["bunk_request_form"]
+        return {"success": True, "statistics": {}}
+
+    with patch.object(RequestOrchestrator, "_execute_pipeline", meanwhile):
+        with patch(f"{MODULE}.check_ai_model", AsyncMock(return_value=None)):
+            await _nightly(store)
+
+    assert not store.stored_answer("bunking_notes")["processed"]
+    assert store.stored_answer("someone else's")["processed"]

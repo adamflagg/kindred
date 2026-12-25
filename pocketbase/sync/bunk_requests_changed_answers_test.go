@@ -228,6 +228,35 @@ func TestBunkRequestsSync_AnAnswerThatSharedARequestIsReadAgain(t *testing.T) {
 	}
 }
 
+// An answer cleared while the processor was reading it leaves its request behind. When the family
+// answers again before the next import has cleaned that up, the new answer replaces it like a changed
+// one. After the summer it stays, whatever a later file says (owner, 2026-12-24).
+func TestBunkRequestsSync_ANewAnswerReplacesRequestsLeftFromAClearedOne(t *testing.T) {
+	t.Parallel()
+	for name, lastDay := range map[string]string{"before the session ends": "2026-08-01", "after": "2026-07-19"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newUploadFixture(t)
+			f.now = time.Date(2026, 7, 20, 9, 0, 0, 0, campLocation())
+			session := saveRec(t, f.app, "camp_sessions", map[string]any{"session_type": "main", "end_date": lastDay})
+			saveRec(t, f.app, "attendees", map[string]any{
+				"person_id": uploadStaysCM, "year": uploadYear, "status_id": 2, "session": session.Id,
+			})
+			seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
+
+			f.importCSV(t, newerCSV)
+
+			want := lastDay == "2026-08-01"
+			if got := f.answer(t, uploadStaysCM, "bunking_notes").GetBool("content_changed"); got != want {
+				t.Errorf("content_changed = %v, want %v", got, want)
+			}
+			if f.answer(t, uploadStaysCM, "bunk_request_form").GetBool("content_changed") {
+				t.Error("a new answer with no request behind it was marked changed")
+			}
+		})
+	}
+}
+
 // A report exported without a column says nothing about that question.
 func TestBunkRequestsSync_AMissingColumnClearsNothing(t *testing.T) {
 	t.Parallel()

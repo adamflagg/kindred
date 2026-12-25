@@ -23,26 +23,31 @@ type EnrollmentHold struct {
 
 // enrollmentHoldNights is the season's hold when it has lasted enrollmentHoldNoticeNights nights in a
 // row, else nil. It counts back from the newest attendee sync to the last complete one, which
-// released everything. Several syncs in one Pacific day are one night.
+// released everything. Several syncs in one Pacific day are one night. An hourly sync is left out:
+// the waiting jobs run after the nightly one, and an hourly one removes nobody (hourlyKeepOrphanJobs),
+// so it would hide every hold that campers dropping out of the feed cause.
 func enrollmentHoldNights(app core.App, year int) *EnrollmentHold {
-	// The page polls this, and there are many syncs a day, so a season with no hold reads one run.
-	if app == nil || enrollmentDeleteHold(app, year) == "" {
+	if app == nil {
 		return nil
 	}
-	runs, err := app.FindRecordsByFilter(syncRunsCollection,
-		"service = {:svc} && year = {:year} && dry_run = false", "-started", enrollmentHoldRunLimit, 0,
-		dbx.Params{"svc": serviceNameAttendees, "year": year})
-	if err != nil {
-		slog.Warn("Could not read how long the enrollment jobs have waited", "year", year, "error", err)
+	newest := func(limit int) []*core.Record {
+		runs, err := app.FindRecordsByFilter(syncRunsCollection,
+			"service = {:svc} && year = {:year} && dry_run = false && trigger != {:hourly}", "-started", limit, 0,
+			dbx.Params{"svc": serviceNameAttendees, "year": year, "hourly": triggerHourly})
+		if err != nil {
+			slog.Warn("Could not read how long the enrollment jobs have waited", "year", year, "error", err)
+		}
+		return runs
+	}
+	// The page polls this, so a season with no hold reads one run.
+	if last := newest(1); len(last) == 0 || enrollmentHoldCode(runOf(last[0])) == "" {
 		return nil
 	}
+	runs := newest(enrollmentHoldRunLimit)
 	hold := &EnrollmentHold{}
 	days := map[string]bool{}
 	for _, r := range runs {
-		reason := enrollmentHoldCode(&attendeeSyncRun{
-			Status: r.GetString("status"), Errors: r.GetInt("errors_count"),
-			Rejected: r.GetInt("rejected_count"), Deleted: r.GetInt("deleted_count"),
-		})
+		reason := enrollmentHoldCode(runOf(r))
 		if reason == "" {
 			break
 		}
@@ -56,6 +61,13 @@ func enrollmentHoldNights(app core.App, year int) *EnrollmentHold {
 		return nil
 	}
 	return hold
+}
+
+func runOf(r *core.Record) *attendeeSyncRun {
+	return &attendeeSyncRun{
+		Status: r.GetString("status"), Errors: r.GetInt("errors_count"),
+		Rejected: r.GetInt("rejected_count"), Deleted: r.GetInt("deleted_count"),
+	}
 }
 
 // enrollmentHoldCode is enrollmentDeleteHoldReason as a word the page writes its sentence from. The

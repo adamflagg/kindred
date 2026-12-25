@@ -469,7 +469,8 @@ audit**: `aid_postings` and `financial_transactions` date the Camperships ledger
 - **Jobs that go by enrollment wait for a complete `attendees` sync** (`enrollmentDeleteHoldReason`):
   the draft cleanup, the bunk request cleanup and the nightly's declines of requests for campers who
   left. Once they have waited three nights in a row, the payload's `_enrollment_hold` says so and
-  Manage > Sync shows it on their cards (`enrollment_hold_notice.go`). The next complete sync clears it.
+  Manage > Sync shows it on their cards (`enrollment_hold_notice.go`). The next complete
+  nightly or manual sync clears it; the hourly ones do not count, because the jobs run after the nightly.
 - **Dry run and debug belong to the job, not to the caller** (`switchRunOptionsOn`): on once the job
   holds its slot and off inside the run, so a dry run whose caller has gone stays dry to its last row.
 - **The queue starts when the last run in flight ends** (`takeQueuedSync`), whichever run that is: a card,

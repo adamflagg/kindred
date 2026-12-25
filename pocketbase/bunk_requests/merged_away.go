@@ -23,10 +23,18 @@ func deleteFreeingMerged(e *core.RecordEvent) error {
 		if err != nil {
 			return err
 		}
+		// As stored, not as the caller read it: deleting one of a camper's requests can have moved this one.
+		gone, err := txApp.FindRecordById("bunk_requests", e.Record.Id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return e.Next() // gone already: nothing to put right
+		}
+		if err != nil {
+			return fmt.Errorf("read it again: %w", err)
+		}
 		if err := e.Next(); err != nil {
 			return err
 		}
-		return freeMerged(txApp, e.Record, behind)
+		return freeMerged(txApp, gone, behind)
 	})
 	if err != nil {
 		return fmt.Errorf("delete request %s: %w", e.Record.Id, err)

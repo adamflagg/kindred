@@ -26,6 +26,13 @@ func TestEnrollmentHoldNights(t *testing.T) {
 	}
 	dry := clean(12)
 	dry.DryRun = true
+	hourly := func(day int) attendeeSyncRunSeed { // 7 AM Pacific, after the nightly jobs were held
+		run := clean(day)
+		run.Started, run.Trigger = fmt.Sprintf("2026-12-%02d 15:00:00.000Z", day), triggerHourly
+		return run
+	}
+	badHour := hourly(12)
+	badHour.Errors = 1
 	cases := []struct {
 		name       string
 		runs       []attendeeSyncRunSeed
@@ -41,6 +48,9 @@ func TestEnrollmentHoldNights(t *testing.T) {
 			{Year: year, Started: "2026-12-13 07:00:00.000Z", Status: statusFailed}, // 11 PM on the 12th
 		}, 0},
 		{"a dry run says nothing", []attendeeSyncRunSeed{bad(10), bad(11), bad(12), dry}, 3},
+		{"clean hourly runs release nothing", []attendeeSyncRunSeed{
+			clean(9), bad(10), hourly(10), bad(11), hourly(11), bad(12), hourly(12)}, 3},
+		{"a bad hour is not a night", []attendeeSyncRunSeed{bad(10), bad(11), clean(12), badHour}, 0},
 		{"no sync on record", nil, 0},
 	}
 	for _, tc := range cases {
