@@ -122,6 +122,28 @@ describe('SplitRequestModal', () => {
       expect(container).toBeEmptyDOMElement()
     })
 
+    it('says which type the kept request stays on while there is something to split off', () => {
+      renderWithProviders(
+        <SplitRequestModal
+          isOpen={true}
+          onClose={() => {}}
+          request={createMergedMockRequest()}
+          sourceLinks={[
+            { original_request_id: 'req_merged', source_field: 'staff', is_primary: true },
+            { original_request_id: 'orig_2', source_field: 'bunking_notes' },
+          ]}
+          onSplitComplete={() => {}}
+        />
+      )
+
+      const line =
+        'The current request stays Bunk With, even if it was another type before the merge.'
+      expect(screen.getByText(line)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: /bunking notes/i }))
+      expect(screen.queryByText(line)).not.toBeInTheDocument()
+    })
+
     it('renders modal with title when open', () => {
       renderWithProviders(
         <SplitRequestModal
