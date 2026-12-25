@@ -442,7 +442,7 @@ export default function SessionView() {
           camperCount={loadedCampers?.length}
           requestCount={bunkRequestsCount}
           canManage={canManage}
-          sessionCmId={session.cm_id ?? undefined}
+          sessionCmId={session.cm_id}
           agSessionCmIds={agSessions.map((s) => s.cm_id)}
           sessionName={session.name}
           campers={campers}
