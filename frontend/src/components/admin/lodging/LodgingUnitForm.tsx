@@ -64,7 +64,8 @@ import {
   storedPeerIds,
 } from './bathroomShare'
 import { amenitiesOf } from './unitAmenities'
-import { FIELD, LABEL } from './lodgingStyles'
+import { KIT_FIELD_AREA } from '../../../kit/tokens'
+import { LABEL } from './lodgingStyles'
 import { parseSleeps } from './sleepsValue'
 import { slugify } from './unitCode'
 import { combinedAncestor, directChildren, pinAncestor } from './unitTree'
@@ -533,7 +534,7 @@ export function LodgingUnitForm({
       <label className="text-sm sm:col-span-2">
         <span className={LABEL}>Notes</span>
         <textarea
-          className={FIELD}
+          className={`${KIT_FIELD_AREA} w-full`}
           rows={2}
           value={notes}
           placeholder="Shared kitchen and living room; bathroom off the lobby…"

@@ -142,7 +142,8 @@ describe('CabinWeekendModal', () => {
     })
     renderModal()
 
-    expect(screen.getByText(/other weekend/i)).toBeInTheDocument()
+    // A caption over read-only chips stays quiet: it is not a field's label (#3799).
+    expect(screen.getByText(/other weekend/i)).toHaveClass('text-muted-foreground', 'font-medium')
     expect(screen.getByText(/River C/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /This is RSC/ })).not.toBeInTheDocument()
   })

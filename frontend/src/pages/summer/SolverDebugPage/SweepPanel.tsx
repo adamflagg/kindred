@@ -3,8 +3,7 @@ import { Chip, ChipButton } from '../../../kit/Chip'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
@@ -156,10 +155,10 @@ export function SweepPanel({
   }
 
   return (
-    <div className="shadow-lodge rounded-xl border border-gray-200 bg-white">
+    <div className="shadow-lodge dark:border-border dark:bg-card rounded-xl border border-gray-200 bg-white">
       {/* Header row — always visible */}
-      <div className="flex items-center justify-between border-b border-gray-200 px-4 py-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+      <div className="dark:border-border flex items-center justify-between border-b border-gray-200 px-4 py-2">
+        <h3 className="dark:text-foreground flex items-center gap-2 text-sm font-semibold text-gray-700">
           <Zap className="h-4 w-4 text-amber-500" />
           Run benchmark sweep
         </h3>
@@ -226,24 +225,24 @@ export function SweepPanel({
 
       {/* In-flight banner — always visible (status info, not config) */}
       {inFlightSweep ? (
-        <div className="bg-forest-50 border-forest-200 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
+        <div className="bg-forest-50 border-forest-200 dark:border-forest-800 dark:bg-forest-900/40 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
           <Chip
             as="div"
             shape="full-0x0-inherit+animate-pulse+h-2+w-2"
             tone="amber-500.noink.nodark"
           />
-          <span className="text-forest-700 font-medium">
+          <span className="text-forest-700 dark:text-forest-300 font-medium">
             Sweep {inFlightSweep.sweep_id} in progress
           </span>
           {inFlightSweep.total > 0 ? (
-            <span className="text-gray-600">
+            <span className="dark:text-muted-foreground text-gray-600">
               — {inFlightSweep.completed} of {inFlightSweep.total} complete
             </span>
           ) : (
-            <span className="text-gray-600">— spinning up…</span>
+            <span className="dark:text-muted-foreground text-gray-600">— spinning up…</span>
           )}
           {inFlightSweep.budgets && inFlightSweep.budgets.length > 0 ? (
-            <span className="text-xs text-gray-500">
+            <span className="dark:text-muted-foreground text-xs text-gray-500">
               ({inFlightSweep.budgets.map(formatBudget).join(', ')})
             </span>
           ) : null}
@@ -259,17 +258,17 @@ export function SweepPanel({
       {/* Collapsible body */}
       {expanded && (
         <div className="p-5">
-          <p className="mb-4 text-xs text-gray-500">
+          <p className="dark:text-muted-foreground mb-4 text-xs text-gray-500">
             Sequential runs at each time budget. Inputs frozen at kickoff.
           </p>
 
           <div className="mb-4 grid grid-cols-12 items-end gap-4">
             <div className="col-span-3">
-              <label htmlFor={sessionId} className={KIT_CAPTION_LOOKS.upper}>
+              <label htmlFor={sessionId} className={KIT_FIELD_LABEL}>
                 Session
               </label>
               <NativeSelect
-                look="solverField"
+                look="field"
                 id={sessionId}
                 className="mt-1.5 w-full"
                 value={sessionCmId}
@@ -284,11 +283,11 @@ export function SweepPanel({
               </NativeSelect>
             </div>
             <div className="col-span-4">
-              <label htmlFor={sourceId} className={KIT_CAPTION_LOOKS.upper}>
+              <label htmlFor={sourceId} className={KIT_FIELD_LABEL}>
                 Source
               </label>
               <NativeSelect
-                look="solverField"
+                look="field"
                 id={sourceId}
                 className="mt-1.5 w-full"
                 value={sourceValue}
@@ -309,9 +308,7 @@ export function SweepPanel({
               </NativeSelect>
             </div>
             <div className="col-span-3">
-              <span className="text-xs font-medium tracking-wide text-gray-600 uppercase">
-                Time budgets
-              </span>
+              <span className={KIT_FIELD_LABEL}>Time budgets</span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {budgets.map((b) => (
                   <button
@@ -336,7 +333,7 @@ export function SweepPanel({
                     }
                   }}
                   placeholder="90"
-                  className={`${KIT_FIELD_LOOKS.sweep} w-16`}
+                  className={`${KIT_FIELD} w-16`}
                 />
                 <button type="button" onClick={addBudget} className={BUTTON_LOOK.grayOutlineSm}>
                   + add
@@ -353,12 +350,12 @@ export function SweepPanel({
               </button>
             </div>
             <div className="col-span-12">
-              <label htmlFor={labelId} className={KIT_CAPTION_LOOKS.upper}>
+              <label htmlFor={labelId} className={KIT_FIELD_LABEL}>
                 Label (optional)
               </label>
               <input
                 id={labelId}
-                className={`${KIT_FIELD_LOOKS.sweepWide} mt-1.5 w-full`}
+                className={`${KIT_FIELD} mt-1.5 w-full`}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. post-grade-spread-cleanup"

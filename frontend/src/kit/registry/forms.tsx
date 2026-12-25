@@ -1,15 +1,23 @@
 import { createElement } from 'react'
+import { Search } from 'lucide-react'
 import { Checkbox, ColorSwatchRadio, Radio, type CheckboxLook, type RadioLook } from '../Checkbox'
 import { KIT_CAPTION_LOOKS, KIT_FORM_SECTION, type CaptionLook } from '../captionLooks'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS, type FieldLook, type FieldMark } from '../fieldLooks'
 import { RangeField } from '../RangeField'
 import { TickCheck, TickMark } from '../Tick'
 import { Toggle } from '../Toggle'
+import {
+  KIT_FIELD,
+  KIT_FIELD_AREA,
+  KIT_FIELD_GLYPH,
+  KIT_FIELD_LABEL,
+  KIT_FIELD_SEARCH,
+} from '../tokens'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
 // Forms families (C1). Checkbox family first (09a); field and editor follow in 09b and 09c.
-// Every entry is provisional. Specimens pass no className and use fictional words.
+// Every entry is provisional but the one field and its label (#3799). Specimens pass no className and use fictional words.
 
 const C = 'frontend/src/components/'
 const CAMP = `${C}camperships/`
@@ -183,215 +191,60 @@ const RADIOS: ReadonlyArray<readonly [RadioLook, readonly string[], readonly str
   ['accent', [`${CAMP}intake/LinkResponseEditor.tsx`], ['checkbox.accent'], 'accent-primary radio'],
 ]
 
-const TEXTAREAS: ReadonlySet<FieldLook> = new Set([
-  'lodgeArea',
-  'notePlan',
-  'noteSaved',
-  'permissionNote',
-  'scenarioArea',
-  'traceArea',
-])
+const TEXTAREAS: ReadonlySet<FieldLook> = new Set(['notePlan', 'noteSaved'])
 
 // A token specimen is built through createElement with the kit constant and no literal classes.
-function fieldSpecimen(look: FieldLook, mark?: FieldMark): KitEntry['specimen'] {
+function fieldSpecimen(look: FieldLook): KitEntry['specimen'] {
   return () =>
     createElement(TEXTAREAS.has(look) ? 'textarea' : 'input', {
-      className: mark ? `${KIT_FIELD_LOOKS[look]} ${KIT_FIELD_MARKS[mark]}` : KIT_FIELD_LOOKS[look],
+      className: KIT_FIELD_LOOKS[look],
       ...(look === 'file' ? { type: 'file' } : { defaultValue: 'Riverside Elementary' }),
     })
 }
 
+/** The app's one field (owner 2026-12-23, #3799), with a state add-on or as a text area when asked. */
+function kitField(face: string, tag: 'input' | 'textarea' = 'input'): KitEntry['specimen'] {
+  return () => createElement(tag, { className: face, defaultValue: 'Riverside Elementary' })
+}
+
+function settled(
+  family: KitFamily,
+  id: string,
+  exportName: string,
+  nearest: string[],
+  note: string,
+  specimen: KitEntry['specimen']
+): KitEntry {
+  return {
+    ...make(family, id, exportName, undefined, [], nearest, note, specimen),
+    status: 'final',
+  }
+}
+
 const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly string[], string]> = [
-  [
-    'configText',
-    ['frontend/src/components/admin/ConfigInputs.tsx'],
-    ['field.config-number'],
-    'mono config text input',
-  ],
-  [
-    'configNumber',
-    ['frontend/src/components/admin/ConfigInputs.tsx'],
-    ['field.config-text'],
-    'mono centred config number input',
-  ],
-  [
-    'geoDialog',
-    ['frontend/src/components/admin/geo/ResolveDialog.tsx'],
-    ['field.geo-dialog-search'],
-    'geo dialog field',
-  ],
-  [
-    'geoDialogSearch',
-    [
-      'frontend/src/components/admin/geo/MergeDialog.tsx',
-      'frontend/src/components/admin/geo/ResolveDialog.tsx',
-    ],
-    ['field.geo-dialog', 'field.target-search'],
-    'geo dialog search, left room for the glyph',
-  ],
   [
     'bare',
     ['frontend/src/components/admin/lodging/AliasUnitPicker.tsx'],
-    ['field.stepper', 'field.lodging'],
+    ['field.stepper', 'field.field'],
     'borderless input inside a picker frame',
   ],
   [
     'stepper',
     ['frontend/src/components/admin/lodging/BedInventoryEditor.tsx'],
-    ['field.bare', 'field.config-number'],
+    ['field.bare', 'field.field'],
     'bed-count stepper number, no spinner',
-  ],
-  [
-    'lodging',
-    [
-      'frontend/src/components/admin/lodging/JotformFormCard.tsx',
-      'frontend/src/components/admin/lodging/LodgingAliasForm.tsx',
-      'frontend/src/components/admin/lodging/LodgingAreasDrawer.tsx',
-      'frontend/src/components/admin/lodging/LodgingUnitForm.tsx',
-      'frontend/src/components/admin/lodging/UnitAmenityFieldset.tsx',
-      'frontend/src/components/admin/lodging/UnitCapacityFields.tsx',
-      'frontend/src/components/admin/lodging/UnitIdentityFields.tsx',
-      'frontend/src/components/admin/lodging/UnresolvedAliasQueue.tsx',
-    ],
-    ['field.group-name', 'field.weekend-inline'],
-    'lodging admin field (the FIELD_INLINE look)',
-  ],
-  [
-    'process',
-    ['frontend/src/components/admin/ProcessRequestOptions.tsx'],
-    ['field.feedback', 'field.geo-dialog'],
-    'process-options field, focus ring /30',
-  ],
-  [
-    'permissionNote',
-    ['frontend/src/components/admin/users/PermissionsTab.tsx'],
-    ['field.drawer', 'field.lodging'],
-    'permission note textarea, primary border',
-  ],
-  [
-    'drawer',
-    ['frontend/src/components/admin/users/RoleDrawer.tsx'],
-    ['field.permission-note', 'field.lodging'],
-    'role drawer field',
-  ],
-  [
-    'lodgeIcon',
-    ['frontend/src/components/CreateRequestModal.tsx'],
-    ['field.lodge-area', 'field.jump'],
-    '.input-lodge with room for a leading glyph',
-  ],
-  [
-    'lodgeArea',
-    ['frontend/src/components/CreateRequestModal.tsx'],
-    ['field.lodge-icon', 'field.trace-area'],
-    '.input-lodge textarea',
-  ],
-  [
-    'targetSearch',
-    ['frontend/src/components/EditableRequestTarget.tsx'],
-    ['field.jump', 'field.geo-dialog-search'],
-    'request-target search, glyph at left',
-  ],
-  [
-    'feedback',
-    ['frontend/src/components/FeedbackModal.tsx'],
-    ['field.process', 'field.geo-dialog'],
-    'feedback modal field',
   ],
   [
     'file',
     ['frontend/src/components/FeedbackModal.tsx'],
-    ['field.feedback', 'field.process'],
+    ['field.field'],
     'native file input with styled button',
-  ],
-  [
-    'graphSearch',
-    ['frontend/src/components/graph/filter/GraphFilterTree.tsx'],
-    ['field.target-search', 'field.jump'],
-    'graph filter search',
-  ],
-  [
-    'groupName',
-    [
-      'frontend/src/components/LockGroupActionBar.tsx',
-      'frontend/src/components/LockGroupPanel.tsx',
-      'frontend/src/components/weekend/FriendGroupActionBar.tsx',
-      'frontend/src/components/weekend/WeekendFriendGroups.tsx',
-    ],
-    ['field.lodging', 'field.weekend-inline'],
-    'friend and lock group name field',
-  ],
-  [
-    'scenario',
-    [
-      'frontend/src/components/NewScenarioModal.tsx',
-      'frontend/src/components/ScenarioEditModal.tsx',
-    ],
-    ['field.scenario-area', 'field.feedback'],
-    'scenario modal field',
   ],
   [
     'notePlan',
     ['frontend/src/components/notes/SubjectNoteEditor.tsx'],
-    ['field.note-saved', 'field.permission-note'],
+    ['field.note-saved', 'field.area'],
     'plan note textarea (dashed yellow)',
-  ],
-  [
-    'traceSearch',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx'],
-    ['field.trace-number', 'field.trace-area'],
-    'trace modal search',
-  ],
-  [
-    'traceArea',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx'],
-    ['field.trace-search', 'field.trace-number'],
-    'trace modal textarea',
-  ],
-  [
-    'traceNumber',
-    ['frontend/src/components/pipeline-debug/NewTraceModal.tsx'],
-    ['field.batch-number', 'field.trace-search'],
-    'trace modal number',
-  ],
-  [
-    'batchNumber',
-    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['field.trace-number', 'field.trace-search'],
-    'pipeline batch number',
-  ],
-  [
-    'sweep',
-    ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    ['field.sweep-wide'],
-    'solver sweep small field',
-  ],
-  [
-    'sweepWide',
-    ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    ['field.sweep', 'field.group-name'],
-    'solver sweep wide field',
-  ],
-  [
-    'weekendInline',
-    [
-      'frontend/src/components/weekend/AssignFamilyModal.tsx',
-      'frontend/src/components/weekend/WriteInCard.tsx',
-    ],
-    ['field.lodging', 'field.weekend-inline-normal'],
-    'weekend inline field',
-  ],
-  [
-    'reason',
-    ['frontend/src/components/camperships/household/UseFormControls.tsx'],
-    ['field.sandbox', 'field.feedback'],
-    'household reason field',
-  ],
-  [
-    'jump',
-    ['frontend/src/components/camperships/shell/JumpBox.tsx'],
-    ['field.target-search', 'field.geo-dialog-search'],
-    'camperships jump box',
   ],
   [
     'splitUnderline',
@@ -400,48 +253,15 @@ const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly str
     'dashed-underline split amount',
   ],
   [
-    'lodgingMono',
-    ['frontend/src/components/admin/lodging/LodgingAliasForm.tsx'],
-    ['field.lodging', 'field.drawer-mono'],
-    'lodging look + font-mono',
-  ],
-  [
-    'drawerMono',
-    ['frontend/src/components/admin/users/RoleDrawer.tsx'],
-    ['field.drawer', 'field.lodging-mono'],
-    'drawer look, disabled mono',
-  ],
-  [
-    'scenarioArea',
-    [
-      'frontend/src/components/NewScenarioModal.tsx',
-      'frontend/src/components/ScenarioEditModal.tsx',
-    ],
-    ['field.scenario', 'field.feedback'],
-    'scenario look + resize-none',
-  ],
-  [
     'noteSaved',
     ['frontend/src/components/notes/SubjectNoteEditor.tsx'],
-    ['field.note-plan', 'field.permission-note'],
+    ['field.note-plan', 'field.area'],
     'saved note textarea (yellow)',
-  ],
-  [
-    'weekendInlineNormal',
-    ['frontend/src/components/weekend/AssignFamilyModal.tsx'],
-    ['field.weekend-inline', 'field.weekend-inline-flag'],
-    'weekend inline + font-normal',
-  ],
-  [
-    'weekendInlineFlag',
-    ['frontend/src/components/weekend/WriteInCard.tsx'],
-    ['field.weekend-inline', 'field.weekend-inline-normal'],
-    'weekend inline + amber on aria-invalid',
   ],
   [
     'sandbox',
     ['frontend/src/components/camperships/season/scenarios/SandboxBox.tsx'],
-    ['field.split-underline', 'field.reason'],
+    ['field.split-underline', 'field.field'],
     'sandbox box, the whole face',
   ],
 ]
@@ -481,81 +301,15 @@ const CAPTIONS: ReadonlyArray<
   readonly [CaptionLook, readonly string[], readonly string[], string]
 > = [
   [
-    'stack',
-    [`${ADM}geo/ResolveDialog.tsx`, `${C}FeedbackModal.tsx`],
-    ['editor.caption-stack-plain'],
-    'block caption, foreground ink (resolve dialog, feedback)',
-  ],
-  [
-    'stackPlain',
-    [
-      `${C}LockGroupPanel.tsx`,
-      `${C}MergeRequestsModal.tsx`,
-      `${C}NewScenarioModal.tsx`,
-      `${C}ScenarioEditModal.tsx`,
-      `${ADM}ProcessRequestOptions.tsx`,
-    ],
-    ['editor.caption-stack'],
-    'block caption, no ink class (inherits)',
-  ],
-  [
-    'stackBold',
-    [`${C}CreateRequestModal.tsx`],
-    ['editor.caption-stack-plain'],
-    'block caption, semibold (create request)',
-  ],
-  [
-    'stackIcon',
-    [`${C}FeedbackModal.tsx`],
-    ['editor.caption-stack'],
-    'caption with a leading icon (feedback)',
-  ],
-  [
-    'inline',
-    [`${C}pipeline-debug/NewTraceModal.tsx`],
-    ['editor.caption-compact'],
-    'inline caption, sm medium',
-  ],
-  [
-    'compact',
-    [`${ADM}users/RoleDrawer.tsx`],
-    ['editor.caption-inline'],
-    'xs medium caption (role drawer)',
-  ],
-  [
-    'upper',
-    [`${PG}summer/SolverDebugPage/SweepPanel.tsx`],
-    ['editor.caption-compact'],
-    'uppercase tracked caption (solver sweep)',
-  ],
-  [
     'column',
     [`${C}weekend/AssignFamilyModal.tsx`],
-    ['editor.caption-compact'],
+    ['editor.label'],
     'caption that stacks its field in a column',
-  ],
-  [
-    'lodging',
-    [`${ADM}lodging/lodgingStyles.ts`],
-    ['editor.caption-compact'],
-    'muted block caption, the lodging forms LABEL; toolbar.text-control-label-xs is the same face without block',
-  ],
-  [
-    'reason',
-    [`${CAMP}household/UseFormControls.tsx`],
-    ['editor.caption-set'],
-    'inline reason caption (household forms)',
-  ],
-  [
-    'set',
-    [`${CAMP}season/scenarios/SandboxTierCard.tsx`],
-    ['editor.caption-reason'],
-    'inline set caption (sandbox tiers)',
   ],
   [
     'kv',
     [`${CAMP}season/scenarios/SandboxIncomeCard.tsx`],
-    ['editor.caption-set'],
+    ['editor.label'],
     'key-value row caption with its rule (sandbox income)',
   ],
 ]
@@ -664,6 +418,35 @@ export const entries: KitEntry[] = [
     () => <Toggle checked onToggle={noop} />
   ),
 
+  settled(
+    'field',
+    'field.field',
+    'KIT_FIELD',
+    ['field.search', 'field.area'],
+    'the one text or number field: 30px, 13.5px, card white',
+    kitField(KIT_FIELD)
+  ),
+  settled(
+    'field',
+    'field.search',
+    'KIT_FIELD_SEARCH',
+    ['field.field'],
+    'the field with a KIT_FIELD_GLYPH in front',
+    () => (
+      <span style={{ position: 'relative', display: 'inline-block' }}>
+        {createElement(Search, { className: KIT_FIELD_GLYPH })}
+        {createElement('input', { className: KIT_FIELD_SEARCH, defaultValue: 'Oak Valley' })}
+      </span>
+    )
+  ),
+  settled(
+    'field',
+    'field.area',
+    'KIT_FIELD_AREA',
+    ['field.field'],
+    'the field over several lines',
+    kitField(KIT_FIELD_AREA, 'textarea')
+  ),
   ...FIELDS.map(([look, origin, nearest, note]) =>
     make(
       'field',
@@ -685,7 +468,7 @@ export const entries: KitEntry[] = [
       [...origin],
       [...nearest],
       note,
-      fieldSpecimen('lodging', mark)
+      kitField(`${KIT_FIELD} ${KIT_FIELD_MARKS[mark]}`)
     )
   ),
   make(
@@ -709,6 +492,14 @@ export const entries: KitEntry[] = [
     )
   ),
 
+  settled(
+    'editor',
+    'editor.label',
+    'KIT_FIELD_LABEL',
+    ['editor.caption-column'],
+    "a field's label: 12.5px, dark and semibold",
+    () => createElement('label', { className: KIT_FIELD_LABEL }, 'Session name')
+  ),
   ...CAPTIONS.map(([look, origin, nearest, note]) =>
     make(
       'editor',
@@ -727,7 +518,7 @@ export const entries: KitEntry[] = [
     'KIT_FORM_SECTION',
     undefined,
     [`${ADM}lodging/UnitMapPositionField.tsx`, `${ADM}lodging/JotformFormCard.tsx`],
-    ['editor.caption-upper'],
+    ['editor.label'],
     'form section heading; first: ties the margin to the rule',
     () => createElement('h3', { className: KIT_FORM_SECTION }, 'Map position')
   ),

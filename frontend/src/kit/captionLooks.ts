@@ -1,35 +1,13 @@
 /**
- * Every field caption face in the app, captured as data (C1, provisional). One key per distinct look; each is the
- * class string its call sites write, copied verbatim minus placement (margins, w-*, col-span-*: those stay at the
- * call site, appended after the look). Missing dark: partners are kept. Do not tidy; C2 merges the looks.
+ * The two label arrangements C1 captured that are not the app's label yet (provisional): a caption that stacks its field
+ * in a column, and the Sandbox's ruled key and value row. Every other label is KIT_FIELD_LABEL (`tokens.ts`; owner
+ * 2026-12-23, #3799). Placement stays at the call site, appended after the look.
  */
 
-export type CaptionLook =
-  | 'stack'
-  | 'stackPlain'
-  | 'stackBold'
-  | 'stackIcon'
-  | 'inline'
-  | 'compact'
-  | 'upper'
-  | 'column'
-  | 'lodging'
-  | 'reason'
-  | 'set'
-  | 'kv'
+export type CaptionLook = 'column' | 'kv'
 
 export const KIT_CAPTION_LOOKS: Readonly<Record<CaptionLook, string>> = {
-  stack: 'text-foreground block text-sm font-medium',
-  stackPlain: 'block text-sm font-medium',
-  stackBold: 'block text-sm font-semibold',
-  stackIcon: 'text-foreground flex items-center gap-2 text-sm font-medium',
-  inline: 'text-sm font-medium',
-  compact: 'text-xs font-medium',
-  upper: 'text-xs font-medium tracking-wide text-gray-600 uppercase',
   column: 'flex flex-col gap-[3px] text-xs font-medium',
-  lodging: 'text-muted-foreground block text-xs font-medium',
-  reason: 'inline-flex items-center gap-2 text-[12.5px] font-semibold whitespace-nowrap',
-  set: 'text-foreground inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap',
   kv: 'flex min-h-7 items-center gap-2.5 border-b border-b-[color-mix(in_oklab,var(--color-border)_75%,var(--color-card))] py-0.5 text-[13px] last:border-b-0 dark:border-b-[color-mix(in_oklab,var(--color-border)_80%,var(--color-card))]',
 }
 

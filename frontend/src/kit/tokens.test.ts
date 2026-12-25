@@ -165,6 +165,53 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     }
   )
 
+  // Owner, 2026-12-23: one field and one label, everywhere (#3799).
+  it.each(['KIT_FIELD', 'KIT_FIELD_SEARCH', 'KIT_FIELD_AREA', 'KIT_FIELD_SELECT'])(
+    'one field: %s has the one face, focus and disabled state',
+    (name) => {
+      const value = classes((cs as unknown as Record<string, string>)[name] ?? '')
+      expect(value).toEqual(
+        expect.arrayContaining([
+          'bg-card',
+          'border-border',
+          'rounded-lg',
+          'text-[13.5px]',
+          'focus-visible:ring-2',
+          'disabled:opacity-45',
+          'disabled:cursor-not-allowed',
+        ])
+      )
+    }
+  )
+
+  it('one field: typed text is never bold, even inside a bold label', () => {
+    for (const face of [cs.KIT_FIELD, cs.KIT_FIELD_SEARCH, cs.KIT_FIELD_AREA])
+      expect(classes(face)).toContain('font-normal')
+  })
+
+  it('one field: a text area grows in height, the others are 30px', () => {
+    for (const face of [cs.KIT_FIELD, cs.KIT_FIELD_SEARCH, cs.KIT_FIELD_SELECT])
+      expect(classes(face)).toContain('h-[30px]')
+    expect(classes(cs.KIT_FIELD_AREA)).not.toContain('h-[30px]')
+    expect(classes(cs.KIT_FIELD_AREA)).toEqual(expect.arrayContaining(['min-h-16', 'resize-y']))
+  })
+
+  it('one field: a search box keeps room for its glyph, which sits 10px in', () => {
+    expect(classes(cs.KIT_FIELD_SEARCH)).toContain('pl-[34px]')
+    expect(classes(cs.KIT_FIELD_SEARCH)).not.toContain('px-2')
+    expect(classes(cs.KIT_FIELD_GLYPH)).toEqual(
+      expect.arrayContaining(['absolute', 'top-1/2', 'left-2.5', 'h-4', 'w-4'])
+    )
+  })
+
+  it('one label: 12.5px, semibold, in the text colour, no capitals and no tracking', () => {
+    const label = classes(cs.KIT_FIELD_LABEL)
+    expect(label).toEqual(
+      expect.arrayContaining(['text-foreground', 'text-[12.5px]', 'font-semibold'])
+    )
+    expect(cs.KIT_FIELD_LABEL).not.toMatch(/uppercase|tracking|muted/)
+  })
+
   it('keeps the retired names as aliases until the screens move off them', () => {
     expect(cs.KIT_BTN_TOOL).toBe(cs.KIT_BTN_CSV)
   })

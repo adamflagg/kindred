@@ -12,7 +12,7 @@ import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
 
 const MAX_SCREENSHOT_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -145,7 +145,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           is a group label (span + aria-labelledby) rather than a <label>,
           which would need a control to associate with. */}
       <div className="mb-4">
-        <span id="feedback-category-label" className={`${KIT_CAPTION_LOOKS.stack} mb-2`}>
+        <span id="feedback-category-label" className={`${KIT_FIELD_LABEL} mb-2`}>
           Category
         </span>
         <div role="group" aria-labelledby="feedback-category-label" className={SWITCH_WELL.grid}>
@@ -165,7 +165,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
 
       {/* Description */}
       <div className="mb-4">
-        <label htmlFor="feedback-description" className={`${KIT_CAPTION_LOOKS.stack} mb-2`}>
+        <label htmlFor="feedback-description" className={`${KIT_FIELD_LABEL} mb-2`}>
           Description
         </label>
         <textarea
@@ -175,13 +175,16 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           onPaste={handlePaste}
           placeholder="What happened? What did you expect?"
           rows={4}
-          className={`${KIT_FIELD_LOOKS.feedback} w-full`}
+          className={`${KIT_FIELD_AREA} w-full`}
         />
       </div>
 
       {/* Screenshot */}
       <div className="mb-6">
-        <label htmlFor="feedback-screenshot" className={`${KIT_CAPTION_LOOKS.stackIcon} mb-2`}>
+        <label
+          htmlFor="feedback-screenshot"
+          className={`${KIT_FIELD_LABEL} mb-2 flex items-center gap-2`}
+        >
           <Camera className="h-4 w-4" />
           Screenshot (optional)
         </label>

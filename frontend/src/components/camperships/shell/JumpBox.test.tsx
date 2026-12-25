@@ -231,13 +231,12 @@ describe('JumpBox (§3.5; D13)', () => {
     expect(box()).not.toHaveFocus()
   })
 
-  // chrome-9: the mock's .cf-jump is a 210px white box with no shadow.
-  it('is the mock 210px white control', () => {
+  // chrome-9's 210px white box, now in the app's one field face (owner 2026-12-23, #3799).
+  it('is a 210px kit field with room for its glyph', () => {
     renderBox()
     const input = screen.getByLabelText('Jump to a family')
     expect(input.parentElement).toHaveClass('w-[210px]')
-    expect(input).toHaveClass('bg-card')
+    expect(input).toHaveClass('bg-card', 'h-[30px]', 'text-[13.5px]', 'pl-[34px]')
     expect(input).not.toHaveClass('bg-background')
-    expect(input.className).not.toMatch(/shadow/)
   })
 })

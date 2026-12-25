@@ -27,8 +27,13 @@ import { LoadingBlock, Spinner, StateLine } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import {
+  KIT_FIELD,
+  KIT_FIELD_AREA,
+  KIT_FIELD_GLYPH,
+  KIT_FIELD_LABEL,
+  KIT_FIELD_SEARCH,
+} from '../../kit/tokens'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.trace
@@ -227,13 +232,13 @@ export function NewTraceModal({
         {activeTab === 0 && (
           <div className="space-y-3">
             <div className="relative">
-              <Search className="text-bark-400 absolute top-2.5 left-3 h-4 w-4" />
+              <Search className={KIT_FIELD_GLYPH} />
               <input
                 type="text"
                 placeholder="Search camper name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.traceSearch} w-full`}
+                className={`${KIT_FIELD_SEARCH} w-full`}
               />
             </div>
 
@@ -298,7 +303,7 @@ export function NewTraceModal({
                 value={pastedCmIds}
                 onChange={(e) => setPastedCmIds(e.target.value)}
                 rows={2}
-                className={`${KIT_FIELD_LOOKS.traceArea} flex-1`}
+                className={`${KIT_FIELD_AREA} flex-1`}
               />
               <button
                 onClick={handleLoadPastedIds}
@@ -324,10 +329,10 @@ export function NewTraceModal({
                   setBrowseSessionFilter(e.target.value ? Number(e.target.value) : null)
                 }
                 aria-label="Session filter"
-                className={`${KIT_FIELD_LOOKS.traceNumber} w-32`}
+                className={`${KIT_FIELD} w-32`}
               />
               <NativeSelect
-                look="traceFilter"
+                look="field"
                 value={browseFieldFilter}
                 onChange={(e) => setBrowseFieldFilter(e.target.value)}
                 aria-label="Source field filter"
@@ -340,7 +345,7 @@ export function NewTraceModal({
                 <option value="socialize_with">socialize_with</option>
               </NativeSelect>
               <NativeSelect
-                look="traceFilter"
+                look="field"
                 value={browseProcessedFilter}
                 onChange={(e) => setBrowseProcessedFilter(e.target.value)}
                 aria-label="Processed status filter"
@@ -436,11 +441,11 @@ export function NewTraceModal({
       <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-t px-6 py-4">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <label htmlFor="session-select" className={KIT_CAPTION_LOOKS.inline}>
+            <label htmlFor="session-select" className={KIT_FIELD_LABEL}>
               Session
             </label>
             <NativeSelect
-              look="traceFilter"
+              look="field"
               id="session-select"
               value={selectedSession ?? ''}
               onChange={(e) => setSelectedSession(e.target.value ? Number(e.target.value) : null)}
@@ -454,11 +459,11 @@ export function NewTraceModal({
             </NativeSelect>
           </div>
           <div className="flex items-center gap-2">
-            <label htmlFor="stop-after-phase" className={KIT_CAPTION_LOOKS.inline}>
+            <label htmlFor="stop-after-phase" className={KIT_FIELD_LABEL}>
               Stop after
             </label>
             <NativeSelect
-              look="traceFilter"
+              look="field"
               id="stop-after-phase"
               value={stopAtPhase ?? ''}
               onChange={(e) => setStopAtPhase(e.target.value || null)}

@@ -51,6 +51,16 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText(/2000001/)).toBeInTheDocument()
   })
 
+  // These head read-only text, not a field, so they stay quiet and are not the field label (#3799).
+  it('keeps its captions muted, not drawn as field labels', () => {
+    render(<SessionAttributionRow item={itemFixture()} onConfirm={vi.fn()} isConfirming={false} />)
+    for (const caption of ['CampMinder says', 'Cabin', /^Which weekend could this be/]) {
+      const line = screen.getByText(caption)
+      expect(line).toHaveClass('text-muted-foreground', 'text-xs', 'font-medium')
+      expect(line).not.toHaveClass('font-semibold')
+    }
+  })
+
   it('says when it was last checked in camp time, not UTC', () => {
     // 5 PM on Aug 23 in California: the stored UTC day is already Aug 24.
     render(

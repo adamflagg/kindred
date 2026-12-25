@@ -134,7 +134,7 @@ export function DisclosureButton({
     <button
       type="button"
       onClick={onToggle}
-      className="text-gray-500 hover:text-gray-700"
+      className="dark:text-muted-foreground dark:hover:text-foreground text-gray-500 hover:text-gray-700"
       aria-expanded={open}
       aria-label={open ? 'Collapse' : 'Expand'}
     >

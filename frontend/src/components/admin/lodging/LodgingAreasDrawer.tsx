@@ -31,7 +31,8 @@ import {
   updateLodgingArea,
 } from '../../../services/lodgingCrud'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
-import { FIELD_INLINE as FIELD, LABEL } from './lodgingStyles'
+import { KIT_FIELD } from '../../../kit/tokens'
+import { LABEL } from './lodgingStyles'
 import { askConfirm } from '../../../kit/confirm'
 
 function slugify(name: string): string {
@@ -135,7 +136,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
             className="border-border hover:border-primary/50 flex items-center gap-2 rounded-lg border p-3 transition-colors"
           >
             <input
-              className={`${FIELD} flex-1`}
+              className={`${KIT_FIELD} flex-1`}
               defaultValue={area.name}
               aria-label={`${area.name} name`}
               onBlur={(e) => {
@@ -208,7 +209,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
         <label className="flex-1 text-sm">
           <span className={LABEL}>New area</span>
           <input
-            className={`${FIELD} w-full`}
+            className={`${KIT_FIELD} w-full`}
             value={draftName}
             onChange={(e) => {
               setDraftName(e.target.value)

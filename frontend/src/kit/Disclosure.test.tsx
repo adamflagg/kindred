@@ -136,7 +136,11 @@ describe('Disclosure', () => {
       <DisclosureButton variant="iconOnly" open={false} onToggle={onToggle} />
     )
     const button = container.querySelector('button')!
-    expectClasses(button, 'text-gray-500 hover:text-gray-700')
+    // The sweep panel's card turns dark (#3799), so the arrow has dark partners.
+    expectClasses(
+      button,
+      'text-gray-500 hover:text-gray-700 dark:text-muted-foreground dark:hover:text-foreground'
+    )
     expect(button.getAttribute('type')).toBe('button')
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(button.getAttribute('aria-label')).toBe('Expand')

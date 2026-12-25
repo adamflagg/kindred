@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
-import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_AREA } from '../../../kit/tokens'
 import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from '../requests/statusTone'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'
@@ -252,8 +251,6 @@ function Framed({
 
 /** A reason limit above this is a statement, not a line: it gets a text area. */
 const LONG_TEXT = 2000
-/** 'panel': the mock's 4px-padded fields, so the one line stays as low as the detail text beside it. */
-const FIELD_PANEL = FIELD_INLINE.replace('py-1.5', 'py-1')
 
 interface Baseline {
   amount: number | null
@@ -435,11 +432,7 @@ export function RequestEditor(props: RequestEditorProps) {
         props.onAmountChange(next.kind === 'ok' ? next.amount : null)
       }}
       onKeyDown={onKeyDown}
-      className={
-        frame
-          ? frame.amount
-          : `${props.layout === 'panel' ? FIELD_PANEL : FIELD_INLINE} w-28 text-right tabular-nums`
-      }
+      className={frame ? frame.amount : `${KIT_FIELD} w-28 text-right tabular-nums`}
     />
   )
   const amountField = grid ? (
@@ -464,7 +457,7 @@ export function RequestEditor(props: RequestEditorProps) {
           setReason(event.target.value)
         }}
         onKeyDown={onKeyDown}
-        className={frame ? frame.area : `${FIELD} field-sizing-content max-h-48 min-h-[3.25rem]`}
+        className={frame ? frame.area : `${KIT_FIELD_AREA} field-sizing-content max-h-48 w-full`}
       />
     ) : (
       <input
@@ -477,9 +470,7 @@ export function RequestEditor(props: RequestEditorProps) {
           setReason(event.target.value)
         }}
         onKeyDown={onKeyDown}
-        className={
-          frame ? frame.text : props.layout === 'panel' ? `${FIELD_PANEL} w-full min-w-0` : FIELD
-        }
+        className={frame ? frame.text : `${KIT_FIELD} w-full min-w-0`}
       />
     )
   const noteField =
