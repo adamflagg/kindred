@@ -477,7 +477,11 @@ The result has the target of `keep_target_from` and the type `final_type`. It is
 - **504**: the save may or may not have gone through
 
 #### POST /api/requests/split
-Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge.
+Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge. The request that stays then names only the sources it still has: its own, and those of the requests still merged into it. If the source that counted leaves, the strongest one left counts.
+
+- **400**: the request that stays has a type its remaining source can't have (staff changed the type after the merge)
+- **409**: it would become the same as another request of this camper (same target, type and source), or someone else changed one of them first
+- **504**: the save may or may not have gone through
 
 ---
 

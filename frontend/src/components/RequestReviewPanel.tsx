@@ -1,6 +1,7 @@
 import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
+import { ownSourceField } from '../utils/ownSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { liveRequestsFilter } from '../hooks/session/pendingRequests'
@@ -469,6 +470,18 @@ export default function RequestReviewPanel({
     enabled: !isAuthLoading && !!user && !!requestToSplit,
   })
 
+  // Which source was the kept request's own: the merge wrote over it with the strongest one.
+  const { data: ownSourceLinks, isLoading: isLoadingOwnSourceLink } = useQuery({
+    queryKey: queryKeys.ownSourceLink(requestToSplit?.id),
+    queryFn: async () => {
+      if (!requestToSplit) return []
+      return pb.collection('bunk_request_sources').getFullList<{ source_field: string }>({
+        filter: `bunk_request = "${requestToSplit.id}" && is_primary = true`,
+      })
+    },
+    enabled: !isAuthLoading && !!user && !!requestToSplit,
+  })
+
   // Transform absorbed requests + kept request into source links format for SplitRequestModal
   // The "primary" entry is the kept request itself, absorbed requests are non-primary
   const sourceLinks = useMemo(() => {
@@ -490,7 +503,9 @@ export default function RequestReviewPanel({
       const metadata = requestToSplit.metadata as Record<string, unknown> | null
       links.push({
         original_request_id: requestToSplit.id,
-        source_field: requestToSplit.source_field || 'Unknown',
+        source_field:
+          ownSourceField(requestToSplit, absorbedRequestsData, ownSourceLinks?.[0]?.source_field) ||
+          'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
@@ -516,10 +531,10 @@ export default function RequestReviewPanel({
     }
 
     return links
-  }, [requestToSplit, absorbedRequestsData])
+  }, [requestToSplit, absorbedRequestsData, ownSourceLinks])
 
   // Loading state includes both the request itself and absorbed requests
-  const isLoadingSourceLinks = isLoadingAbsorbedRequests
+  const isLoadingSourceLinks = isLoadingAbsorbedRequests || isLoadingOwnSourceLink
 
   // Track which merged request rows need source links loaded (lazy loading)
   const [expandedMergedRequestId, setExpandedMergedRequestId] = useState<string | null>(null)
@@ -1285,6 +1300,12 @@ export default function RequestReviewPanel({
                       request.requestee_id > 0 ? personMap.get(request.requestee_id) : undefined
                     const isExpanded = expandedRows.has(request.id)
                     const rowHasMultipleSources = hasMultipleSources(request)
+                    // After a split the links stay on this request, so its source list says which still count.
+                    const contributingSources = expandedSourceLinks.filter(
+                      (link) =>
+                        !Array.isArray(request.source_fields) ||
+                        request.source_fields.includes(link.source_field)
+                    )
 
                     return (
                       <div
@@ -1331,9 +1352,9 @@ export default function RequestReviewPanel({
                                         <LoadingBlock variant="inline">
                                           Loading source details...
                                         </LoadingBlock>
-                                      ) : expandedSourceLinks.length > 0 ? (
+                                      ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
-                                          {expandedSourceLinks.map((source, idx) => {
+                                          {contributingSources.map((source, idx) => {
                                             return (
                                               <div
                                                 key={source.original_request_id || idx}
