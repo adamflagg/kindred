@@ -354,7 +354,7 @@ export const entries: KitEntry[] = [
     'row',
     ['components/admin/lodging/JotformQueue.tsx'],
     ['picker.native-field'],
-    'row: the lodging inline field dress as a button.',
+    'row: the one field (KIT_FIELD_SELECT) as a button.',
     listSpecimen({ face: 'row' })
   ),
   list(

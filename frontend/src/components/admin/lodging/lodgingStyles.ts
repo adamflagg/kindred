@@ -14,10 +14,13 @@
  * `text-xs` is the floor — nothing smaller.
  */
 
-import { KIT_FIELD, KIT_FIELD_LABEL } from '../../../kit/tokens'
+import { KIT_FIELD, KIT_FIELD_LABEL, KIT_SMALL } from '../../../kit/tokens'
 
 /** One text or number control across its cell. One with its own width takes `KIT_FIELD` itself. */
 export const FIELD = `${KIT_FIELD} w-full`
 
 /** The caption above a control. */
 export const LABEL = `${KIT_FIELD_LABEL} mb-1`
+
+/** A quiet caption over read-only text. Not a field's label, so it stays muted. */
+export const CAPTION = `${KIT_SMALL} mb-1 block font-medium`

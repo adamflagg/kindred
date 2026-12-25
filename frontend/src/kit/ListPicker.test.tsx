@@ -13,7 +13,13 @@ import {
   type ListPickerFace,
   type ListPickerOptionLook,
 } from './ListPicker'
-import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from './tokens'
+import {
+  KIT_FIELD_SELECT,
+  KIT_PICKER,
+  KIT_PICKER_CHECK,
+  KIT_PICKER_OPTION,
+  KIT_PICKER_OPTIONS,
+} from './tokens'
 
 const sorted = (s: string) => s.split(/\s+/).filter(Boolean).sort()
 
@@ -40,8 +46,9 @@ const FACES_TODAY: Array<[ListPickerFace, string, string | undefined, string]> =
     'text-muted-foreground h-5 w-5 flex-shrink-0',
   ],
   [
+    // Beside the write-in name field, so it is drawn as one (owner 2026-12-23, #3799).
     'row',
-    'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none flex cursor-pointer items-center gap-2 text-left',
+    `${KIT_FIELD_SELECT} flex items-center gap-2 text-left`,
     'min-w-0 flex-1 truncate',
     'text-muted-foreground h-4 w-4 flex-shrink-0',
   ],

@@ -3,8 +3,9 @@
  * and its `className` carries PLACEMENT ONLY (margins, width, flex and grid placement, alignment),
  * appended after the look. A face class passed through `className` would be a look the registry never
  * sees. The same holds for a field: a `KIT_FIELD_LOOKS` look composed in a template literal is followed
- * by placement only, and so is a `KIT_CAPTION_LOOKS` caption look. Source-level, like the other
- * *.guard tests.
+ * by placement only, and so is a `KIT_CAPTION_LOOKS` caption look. The app's one field and one label (#3799)
+ * are held to the same: placement, plus alignment for figures and a row layout for a label. Source-level,
+ * like the other *.guard tests.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -37,6 +38,16 @@ const FIELD_COMPOSITION = /\$\{[^`{}]*?\bKIT_FIELD_LOOKS\.(\w+)\}\s+([^`$]*)/g
 /** The same reading for a caption look (09c). */
 const CAPTION_COMPOSITION = /\$\{[^`{}]*?\bKIT_CAPTION_LOOKS\.(\w+)\}\s+([^`$]*)/g
 
+/** The one field and its label (`KIT_FIELD`, `KIT_FIELD_SEARCH`, `KIT_FIELD_AREA`, `KIT_FIELD_LABEL`), read the same way. */
+const KIT_FIELD_COMPOSITION = /\$\{(KIT_FIELD(?:_SEARCH|_AREA|_LABEL)?)\}\s+([^`$]*)/g
+
+/** What a site may add besides placement: aligned figures, a text area that grows to a cap, a label in a row. */
+const FIELD_EXTRAS: Readonly<Record<string, RegExp>> = {
+  KIT_FIELD: /^(?:text-right|text-center|tabular-nums)$/,
+  KIT_FIELD_AREA: /^(?:field-sizing-content|max-h-\S+)$/,
+  KIT_FIELD_LABEL: /^(?:flex|items-center|gap-\S+|whitespace-nowrap)$/,
+}
+
 const PLACEMENT =
   /^(?:sm:)?(?:-?m[trblxy]?-\S+|w-\S+|min-w-\S+|max-w-\S+|flex-1|flex-none|shrink-0|grow|self-\S+|col-span-\S+|align-\S+)$/
 
@@ -67,6 +78,16 @@ function captionOffenders(sources: Readonly<Record<string, string>>): string[] {
       for (const token of (match[2] ?? '').split(/\s+/).filter(Boolean))
         if (!PLACEMENT.test(token))
           found.push(`${path}: KIT_CAPTION_LOOKS.${String(match[1])} + "${token}"`)
+  return found
+}
+
+function kitFieldOffenders(sources: Readonly<Record<string, string>>): string[] {
+  const found: string[] = []
+  for (const [path, source] of Object.entries(sources))
+    for (const match of source.matchAll(KIT_FIELD_COMPOSITION))
+      for (const token of (match[2] ?? '').split(/\s+/).filter(Boolean))
+        if (!PLACEMENT.test(token) && !FIELD_EXTRAS[String(match[1])]?.test(token))
+          found.push(`${path}: ${String(match[1])} + "${token}"`)
   return found
 }
 
@@ -129,5 +150,19 @@ describe('forms placement', () => {
 
   it('caption-look compositions append only placement', () => {
     expect(captionOffenders(FIELD_SOURCES)).toEqual([])
+  })
+  it('the one field and its label take only placement, aligned figures and a row (#3799)', () => {
+    const read = Object.values(FIELD_SOURCES).flatMap((source) =>
+      [...source.matchAll(KIT_FIELD_COMPOSITION)].map((match) => String(match[1]))
+    )
+    expect(read.length).toBeGreaterThan(50)
+    expect(new Set(read)).toEqual(
+      new Set(['KIT_FIELD', 'KIT_FIELD_SEARCH', 'KIT_FIELD_AREA', 'KIT_FIELD_LABEL'])
+    )
+    expect(kitFieldOffenders(FIELD_SOURCES)).toEqual([])
+    expect(kitFieldOffenders({ 'a.tsx': '`${KIT_FIELD} bg-muted w-full font-mono`' })).toEqual([
+      'a.tsx: KIT_FIELD + "bg-muted"',
+      'a.tsx: KIT_FIELD + "font-mono"',
+    ])
   })
 })
