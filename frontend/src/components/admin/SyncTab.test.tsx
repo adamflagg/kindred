@@ -795,6 +795,30 @@ describe('SyncTab clears a current-year-only service on year change (kindred#259
     }
   })
 
+  // The nav bar already hid the pick, so the header read All Services; a later season change must not bring it back.
+  it('forgets a pick the nav bar had hidden once the header picks a past season', async () => {
+    unifiedSyncMutate.mockClear()
+    seasonStatusFields = { _configured_year: 2027, _synced_years: [2027, 2026] }
+    const { rerenderSyncTab } = renderSyncTab()
+    await pickService(nameOfJob('bunk_requests'))
+
+    try {
+      currentYearMock = 2025
+      rerenderSyncTab()
+      await pickSeason('2024')
+      await pickSeason('2027')
+
+      expect(aidPicked('Service')).toBe('All Services')
+      fireEvent.click(screen.getByRole('button', { name: /run sync/i }))
+      expect(unifiedSyncMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ year: 2027, service: 'all' })
+      )
+    } finally {
+      currentYearMock = 2027
+      seasonStatusFields = {}
+    }
+  })
+
   it('keeps a service that is valid for historical years', async () => {
     unifiedSyncMutate.mockClear()
     renderSyncTab()
@@ -1138,6 +1162,15 @@ describe('SyncTab header', () => {
     expect(within(header()).getAllByRole('checkbox')).toHaveLength(2)
     expect(header().closest('.bg-card')).toBeNull()
     expect(header().querySelector('select')).toBeNull()
+  })
+
+  // Measured at 375px: the longest job name put the three controls 72px past the header's right edge.
+  it('lets the switch and the pickers wrap on a phone', () => {
+    renderSyncTab()
+
+    const pickers = screen.getByRole('group', { name: 'Mode' }).parentElement
+    expect(pickers).toContainElement(screen.getByRole('button', { name: 'Season: 2027' }))
+    expect(pickers).toHaveClass('flex-wrap')
   })
 
   it('makes the one main button the only solid green one', () => {

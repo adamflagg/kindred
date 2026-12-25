@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { ToolbarLabel, ToolbarLead, ToolbarStatus } from '../Toolbar'
 import {
   FilterPill,
@@ -8,10 +9,11 @@ import {
   type ToolbarTextVariant,
 } from '../ToolbarParts'
 import { ToolbarSearch, type ToolbarSearchVariant } from '../ToolbarSearch'
+import { KIT_TOOLBAR_PAGE } from '../tokens'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
-// Toolbar family (C1). Final: the split-out status and lead and the plain label. Provisional: the rest.
+// Toolbar family (C1). Final: the split-out status and lead, a page's own header row and the plain label. Provisional: the rest.
 // Specimens pass no className and use fictional words.
 
 const STATUS_SLOT = 'frontend/src/components/camperships/requests/StatusSlot.tsx'
@@ -607,6 +609,16 @@ export const entries: KitEntry[] = [
     ['toolbar.status-warn'],
     'why the page is held: amber, two short lines, never cut (owner, 2026-12-24)',
     () => <ToolbarStatus tone="hold">Save or cancel the edit first.</ToolbarStatus>
+  ),
+  make(
+    'toolbar.page',
+    'KIT_TOOLBAR_PAGE',
+    undefined,
+    'final',
+    [],
+    ['toolbar.row-kit-bare'],
+    "a page's own header row on the page itself, no card, wrapping (Sync; owner, 2026-12-23)",
+    () => createElement('div', { className: KIT_TOOLBAR_PAGE }, 'Season 2027 · All Services')
   ),
   make(
     'toolbar.lead',

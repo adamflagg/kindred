@@ -318,8 +318,8 @@ export function SyncTab() {
     [availableSyncTypes]
   )
 
-  // The nav bar's season picker moves this tab without passing through handleYearChange, so a pick the
-  // season on screen doesn't offer reads, and runs, as All Services.
+  // Until a season is picked here, the nav bar's season picker moves this tab too, without passing through
+  // handleYearChange, so a pick the season on screen doesn't offer reads, and runs, as All Services.
   const syncService = runnableSyncServices.some((type) => type.id === pickedService)
     ? pickedService
     : 'all'
@@ -330,13 +330,13 @@ export function SyncTab() {
     setSyncYearOverride(year === currentYear ? null : year)
     // Reset a current-year-only selection when switching to a historical year. Derived from the
     // flag rather than a hand-written list of ids: the literal pair this used to name was
-    // already two short of the five entries carrying syncedSeasonsOnly, and a stale selection is
-    // not merely cosmetic -- the option vanishes from the picker while the pick still holds
-    // it, so Run Sync submits a current-year-only service against a historical year.
+    // already two short of the five entries carrying syncedSeasonsOnly. The pick itself is what is
+    // read, not `syncService`: that already says All Services once the nav bar has hidden the pick,
+    // and a pick left behind would come back by itself with the season that offers it.
     // Looked up in the unfiltered list, not `availableSyncTypes`: that memo is still keyed to
     // the year being navigated away from, and the question here is only "is the selected
     // service current-year-only", which does not depend on the year at all.
-    const selected = CURRENT_YEAR_SYNC_TYPES.find((t) => t.id === syncService)
+    const selected = CURRENT_YEAR_SYNC_TYPES.find((t) => t.id === pickedService)
     if (!syncedYears.includes(year) && selected && isSyncedSeasonsOnly(selected)) {
       setPickedService('all')
     }
@@ -636,7 +636,7 @@ export function SyncTab() {
       <div className="-mt-2 space-y-2">
         {/* The header: one line on the page itself, no card (owner, 2026-12-23, #3805) */}
         <div data-testid="sync-header" className={KIT_TOOLBAR_PAGE}>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Segmented
               label="Mode"
               value={syncMode}
