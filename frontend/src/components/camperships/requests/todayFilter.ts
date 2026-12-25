@@ -17,6 +17,15 @@ export const LISTED_LINES = [
 ] as const satisfies readonly TodayKey[]
 export type ListedLine = (typeof LISTED_LINES)[number]
 
+/** Each line in a word or two, for its toolbar chip (owner 2026-12-24); the line's own words are the chip's title. */
+export const LISTED_CHIPS: Readonly<Record<ListedLine, string>> = {
+  late_outside_grant: 'Late grant',
+  lower_award: 'Over cost',
+  refund_grant: 'Refund due',
+  ohc_both: 'Grant + match',
+  intake: 'Intake',
+}
+
 /** The line a link names; null for none, or for a key that lists no requests here (the grid then shows every row). */
 export function parseTodayLine(raw: string | null): ListedLine | null {
   return LISTED_LINES.find((key) => key === raw) ?? null

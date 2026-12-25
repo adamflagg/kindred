@@ -76,6 +76,7 @@ a why-not."""
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -382,6 +383,15 @@ def ask_reason(amount: float, typed_at: datetime, submitted: date | None = None)
     if submitted is not None:
         return f"{typed} and submitted {submitted.isoformat()} with this session's registration"
     return f"{typed} at this session's registration"
+
+
+_TYPED_ON: Final = re.compile(r"CampMinder registration ask \$[\d,.]+, typed (\d{4}-\d{2}-\d{2})\b")
+
+
+def asked_day(reason: str) -> str:
+    """The day the amount was typed (YYYY-MM-DD), read back from the rule's own `ask_reason`; "" from any other text."""
+    found = _TYPED_ON.match(reason)
+    return found.group(1) if found is not None else ""
 
 
 @dataclass(frozen=True)

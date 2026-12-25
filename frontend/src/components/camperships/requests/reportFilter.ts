@@ -98,6 +98,12 @@ export const REPORT_WORDS: Readonly<Record<ReportKind, string>> = {
   programs: 'Statistics by session',
 }
 
+/** The toolbar chip's word for each report. */
+export const REPORT_CHIPS: Readonly<Record<ReportKind, string>> = {
+  statistics: 'Statistics',
+  programs: 'By session',
+}
+
 /** "The 12 requests behind one Statistics count". */
 export function reportWords(n: number, report: ReportKind): string {
   return `The ${String(n)} ${n === 1 ? 'request' : 'requests'} behind one ${REPORT_WORDS[report]} count`

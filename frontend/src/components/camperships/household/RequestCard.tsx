@@ -20,7 +20,7 @@ import {
   addedByWords,
   askChangedWords,
   originOf,
-  originTitle,
+  originReason,
   type OriginWords,
 } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
@@ -244,10 +244,12 @@ export function RequestCard({
   const [costDetail, setCostDetail] = useState(false)
   const override = row.cost_override ?? null
   const names = staffNames(page)
-  // PR 3 (design rule 9): an added or rule-made request carries its origin mark; staff read by name, the day at camp.
+  // PR 3 (design rule 9): an added or rule-made request carries its origin mark and its reason; staff read by name,
+  // the day at camp.
   const addition = request.addition ?? null
-  const origin = addition === null ? null : originOf(addition)
+  const origin = addition === null ? null : originOf(addition, row)
   const originWords: OriginWords = { who: (actor) => whoWords(actor, names), day: costDay }
+  const reason = addition === null ? '' : originReason(addition, row.session_name, originWords)
   return (
     <div id={`request-${row.request_id}`} className={`${HH_CARD} space-y-1.5`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -272,9 +274,7 @@ export function RequestCard({
             <StatusPill tone="sky">{row.award_type.label}</StatusPill>
           </span>
         )}
-        {addition !== null && origin !== null && (
-          <OriginMark origin={origin} title={originTitle(addition, originWords)} />
-        )}
+        {addition !== null && origin !== null && <OriginMark origin={origin} title={reason} />}
         {applied && (
           <>
             <span className={HH_NOTE}>applied by</span>
@@ -315,6 +315,12 @@ export function RequestCard({
           </b>
           {addition.retired_at ? `, ${costDay(addition.retired_at)}` : ''}: “
           {addition.retire_reason ?? ''}” · its decisions are kept
+        </p>
+      )}
+      {addition !== null && addition.origin !== 'added' && reason !== '' && (
+        // The same line the request's opened row on Requests says.
+        <p data-testid="origin-reason" className={HH_NOTE}>
+          {reason}
         </p>
       )}
       {addition !== null && origin === 'added' && (

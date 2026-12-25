@@ -17121,6 +17121,18 @@ export type RequestAdditionOut = {
    */
   reviewed_at?: string
   /**
+   * Asked
+   */
+  asked?: number | null
+  /**
+   * Asked On
+   */
+  asked_on?: string
+  /**
+   * Form Elsewhere
+   */
+  form_elsewhere?: boolean
+  /**
    * Addition Id
    */
   addition_id: string
@@ -17162,7 +17174,7 @@ export type RequestBucket = 'material_parent' | 'immaterial_parent' | 'staff'
  * RequestOriginOut
  *
  * What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why, and
- * whether a rule-made one is reviewed. The Requests grid's `came_from`, and the facts the household card's and Form
+ * whether a rule-made one is reviewed, with the facts of its one-line reason. The Requests grid's `came_from`, and the facts the household card's and Form
  * intake's `addition` start from, so the mark reads the same on every page.
  */
 export type RequestOriginOut = {
@@ -17194,6 +17206,18 @@ export type RequestOriginOut = {
    * Reviewed At
    */
   reviewed_at?: string
+  /**
+   * Asked
+   */
+  asked?: number | null
+  /**
+   * Asked On
+   */
+  asked_on?: string
+  /**
+   * Form Elsewhere
+   */
+  form_elsewhere?: boolean
 }
 
 /**

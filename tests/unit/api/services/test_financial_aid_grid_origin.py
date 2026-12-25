@@ -10,9 +10,10 @@ import pytest
 
 from api.services.financial_aid_addition_view import addition_view, additions_by_request_key, additions_on
 from api.services.financial_aid_intake_types import AdditionRecord, addition_option_key
+from api.services.financial_aid_registration_ask import ask_reason, asked_day
 from tests.unit.api.services.decisions_fakes import FakeDecisionsStore, log_seeded, seed_request
 from tests.unit.api.services.financial_aid_fakes import YEAR
-from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, _service
+from tests.unit.api.services.test_financial_aid_decisions_service import EMMA, LIAM, _service
 
 SESSION = 1000101
 STAFF, REGISTRATION, MATCH = "staff", "registration_ask", "campminder_match"
@@ -132,3 +133,75 @@ def test_a_past_date_reads_an_addition_removed_since_as_still_live() -> None:
     )
     (standing,) = additions_by_request_key(additions_on([removed_later, removed_before], date(2027, 3, 1))).values()
     assert (standing.id, standing.live, standing.retired_by) == (kept.id, True, "")
+
+
+# The one-line reason's facts (owner, 2026-12-24: "Made from the $585 typed when signing up for <session>, Oct 1. The aid
+# form names another session.").
+
+
+def test_the_day_the_amount_was_typed_reads_back_from_the_reason_the_rule_wrote() -> None:
+    """Typed 2026-10-02 02:30 UTC, still October 1 at camp; sent in two days later, it is the typed day that is named."""
+    typed = datetime(2026, 10, 2, 2, 30, tzinfo=UTC)
+    assert asked_day(ask_reason(585.0, typed)) == "2026-10-01"
+    assert asked_day(ask_reason(1585.5, typed, date(2026, 10, 3))) == "2026-10-01"
+
+
+@pytest.mark.parametrize("reason", ["", "Typed at registration on the day they enrolled", "typed 2026-10-1"])
+def test_a_reason_the_rule_did_not_write_names_no_day(reason: str) -> None:
+    assert asked_day(reason) == ""
+
+
+@pytest.mark.asyncio
+async def test_a_rule_made_row_says_the_amount_typed_and_the_day() -> None:
+    store = FakeDecisionsStore()
+    made = _added(store, REGISTRATION)
+    store.additions[:] = [replace(made, ask=585.0, reason=ask_reason(585.0, datetime(2026, 10, 1, 18, 0, tzinfo=UTC)))]
+    (row,) = (await _service(store).grid(YEAR)).rows
+    assert row.came_from is not None
+    assert (row.came_from.asked, row.came_from.asked_on) == (585.0, "2026-10-01")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", [STAFF, MATCH])
+async def test_a_request_not_made_from_registration_names_no_typed_amount(source: str) -> None:
+    store = FakeDecisionsStore()
+    _added(store, source)
+    seed_request(store, LIAM, session=1000102)  # the same camper's own form request, on another session
+    rows = {r.request_id: r for r in (await _service(store).grid(YEAR)).rows}
+    found = rows[EMMA].came_from
+    assert found is not None
+    assert (found.asked, found.asked_on, found.form_elsewhere) == (None, "", False)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("form_request", "elsewhere"),
+    [
+        ({"session": 1000102}, True),
+        ({"session": 1000102, "person": 1000012}, False),  # a sibling's form
+        ({"session": 1000102, "household": 1000009}, False),  # the camper's other household's
+        ({"session": 0}, False),  # the form's session is unclear
+        ({"session": 1000102, "status": "withdrawn"}, False),
+    ],
+)
+async def test_a_rule_made_row_says_whether_the_aid_form_names_another_session(
+    form_request: dict[str, int | str], elsewhere: bool
+) -> None:
+    store = FakeDecisionsStore()
+    _added(store, REGISTRATION)
+    seed_request(store, LIAM, **form_request)  # type: ignore[arg-type]
+    rows = {r.request_id: r for r in (await _service(store).grid(YEAR)).rows}
+    found = rows[EMMA].came_from
+    assert found is not None
+    assert found.form_elsewhere is elsewhere
+
+
+@pytest.mark.asyncio
+async def test_another_programs_form_answer_is_not_another_session_of_this_one() -> None:
+    store = FakeDecisionsStore()
+    _added(store, REGISTRATION)
+    store.requests[LIAM] = replace(seed_request(store, LIAM, session=1000102), program_key="bmitzvah")
+    rows = {r.request_id: r for r in (await _service(store).grid(YEAR)).rows}
+    found = rows[EMMA].came_from
+    assert found is not None
+    assert found.form_elsewhere is False

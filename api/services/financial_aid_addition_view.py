@@ -17,12 +17,13 @@ from api.services.financial_aid_intake_types import (
     STATUS_ACTIVE,
     STATUS_DUPLICATE_PENDING,
     STATUS_UNMATCHED,
+    STATUS_WITHDRAWN,
     AdditionRecord,
     RequestKey,
     RequestRecord,
     request_origin,
 )
-from api.services.financial_aid_registration_ask import AskChange
+from api.services.financial_aid_registration_ask import AskChange, asked_day
 from bunking.camp_time import pacific_day
 from bunking.financial_aid.decisions.rounds import RoundState
 
@@ -65,22 +66,40 @@ def _addition_of(request: RequestRecord, by_key: Mapping[RequestKey, AdditionRec
     return by_key.get(request.key) if request_origin(request.program_option_key) != ORIGIN_FORM else None
 
 
-def _origin(request: RequestRecord, addition: AdditionRecord) -> RequestOriginOut:
+def _form_elsewhere(request: RequestRecord, requests: Iterable[RequestRecord]) -> bool:
+    """Whether the aid form's own request of the same subject and program stands on another session."""
+    return any(
+        r.key[:3] == request.key[:3]
+        and r.session_cm_id not in (0, request.session_cm_id)
+        and r.status != STATUS_WITHDRAWN
+        and request_origin(r.program_option_key) == ORIGIN_FORM
+        for r in requests
+    )
+
+
+def _origin(request: RequestRecord, addition: AdditionRecord, requests: Iterable[RequestRecord]) -> RequestOriginOut:
+    rule_made = addition.source == ADDITION_SOURCE_REGISTRATION_ASK
     return RequestOriginOut(
         origin=request_origin(request.program_option_key),
         added_by=addition.actor,
         added_at=addition.created,
         added_reason=addition.reason,
-        reviewed=addition.reviewed if addition.source == ADDITION_SOURCE_REGISTRATION_ASK else None,
+        reviewed=addition.reviewed if rule_made else None,
         reviewed_by=addition.reviewed_by,
         reviewed_at=addition.reviewed_at,
+        asked=float(addition.ask) if rule_made else None,
+        asked_on=asked_day(addition.reason) if rule_made else "",
+        form_elsewhere=rule_made and _form_elsewhere(request, requests),
     )
 
 
-def origin_view(request: RequestRecord, by_key: Mapping[RequestKey, AdditionRecord]) -> RequestOriginOut | None:
-    """What the request's origin mark says on the Requests grid, as the household card says it (addition_view)."""
+def origin_view(
+    request: RequestRecord, by_key: Mapping[RequestKey, AdditionRecord], requests: Iterable[RequestRecord] = ()
+) -> RequestOriginOut | None:
+    """What the request's origin mark and its one-line reason say on the Requests grid, as the household card says them
+    (addition_view). `requests`: the season's, for whether the aid form names another session."""
     addition = _addition_of(request, by_key)
-    return None if addition is None else _origin(request, addition)
+    return None if addition is None else _origin(request, addition, requests)
 
 
 def addition_view(
@@ -92,18 +111,20 @@ def addition_view(
     out_of_play: bool = False,
     ask_changes: Mapping[str, AskChange] | None = None,
     current_ask: float | None = None,
+    requests: Iterable[RequestRecord] = (),
 ) -> RequestAdditionOut | None:
     """The request's addition, or None for a request the aid form made (or one whose addition is not read).
     `cancelled`: the request is cancelled in Kindred, so Remove… is refused until Reopen… (casework's retire).
     `out_of_play`: cancelled by anyone, CampMinder included; with `cancelled` it hides the changed-ask note.
     `ask_changes`: the season's (financial_aid_registration_ask.ask_changes), by addition id (OD-19 ruling 3).
     `current_ask`: the request's ask now, a correction included (ruling 7), shown beside the change; a request that
-    already holds the changed amount has nothing left to decide, so it carries no changed ask."""
+    already holds the changed amount has nothing left to decide, so it carries no changed ask.
+    `requests`: as origin_view's."""
     addition = _addition_of(request, by_key)
     if addition is None:
         return None
     return RequestAdditionOut(
-        **_origin(request, addition).model_dump(),
+        **_origin(request, addition, requests).model_dump(),
         addition_id=addition.id,
         posted_rounds=posted_rounds(rounds),
         cancelled=cancelled,

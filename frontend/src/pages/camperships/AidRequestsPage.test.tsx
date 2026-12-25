@@ -499,7 +499,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it('has no Counting toward the budget checkbox, and an old link’s counted=1 changes nothing', async () => {
     renderAt('/aid/requests?posted=1&counted=1')
     expect(screen.queryByLabelText('Counting toward the budget')).toBeNull()
-    expect(await screen.findByText('Posted in Round 1')).toBeInTheDocument()
+    expect(await screen.findByText('Posted R1')).toBeInTheDocument()
     expect(screen.queryByText(/counting toward the budget/)).toBeNull()
   })
 
@@ -538,7 +538,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   // param. A toolbar chip says what the list is (§6), like Live only, and its ✕ clears it.
   it('narrows to a Season figure, says so on a chip, and its ✕ clears it (owner 10-06)', async () => {
     renderAt('/aid/requests?accepted=1')
-    expect(within(toolbar()).getByText('Accepted in Round 1')).toBeInTheDocument()
+    expect(within(toolbar()).getByText('Accepted R1')).toBeInTheDocument()
     // Olivia Chen was accepted in Round 1 and is in Round 2 now: the figure still counts her, so the list
     // shows her, tagged with where she is now (owner 12-09, CSTATE-CSS-G9, A).
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
@@ -549,15 +549,15 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     expect(screen.queryByText('Samuel Johnson')).toBeNull()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
     expect(screen.queryByText(/tick/i)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear Accepted in Round 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear Accepted R1' }))
     expect(screen.getByTestId('where')).not.toHaveTextContent('accepted=')
-    expect(screen.queryByText(/Accepted in Round 1/)).toBeNull()
+    expect(screen.queryByText(/Accepted R1/)).toBeNull()
     expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
   })
 
   it('words the figure line for any round', async () => {
     renderAt('/aid/requests?posted=all')
-    const chip = screen.getByText('Posted in any round')
+    const chip = within(toolbar()).getByText('Posted')
     expect(chip.closest('[title]')).toHaveAttribute(
       'title',
       'Posted in any round: the requests behind one Season figure. ✕ shows all.'
@@ -579,12 +579,12 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       isLoading: false,
     }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}`)
-    expect(screen.getByText('History operation · 1')).toBeInTheDocument()
+    expect(screen.getByText('History · 1')).toBeInTheDocument()
     expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
     for (const other of ['Samuel Johnson', 'Liam Garcia', 'Olivia Chen', 'Riley Sam']) {
       expect(screen.queryByText(other)).toBeNull()
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Clear History operation · 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear History · 1' }))
     expect(screen.getByTestId('where')).not.toHaveTextContent('op=')
     expect(screen.getByText('Liam Garcia')).toBeInTheDocument()
   })
@@ -597,7 +597,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       isLoading: false,
     }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}`)
-    const chip = screen.getByText('History operation not found')
+    const chip = screen.getByText('Not found')
     expect(chip.closest('[title]')).toHaveAttribute(
       'title',
       expect.stringContaining("That History operation isn't in the log you can read")
@@ -607,7 +607,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it('says the operation is still being read rather than "0 requests" while it loads', () => {
     operation = { data: undefined, error: null, isLoading: true }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}`)
-    expect(screen.getByText('Reading History operation…')).toBeInTheDocument()
+    expect(screen.getByText('Reading…')).toBeInTheDocument()
     expect(screen.queryByText(/The 0 requests/)).toBeNull()
   })
 
@@ -658,19 +658,19 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     it('shows exactly the requests the count counts, with its chip and ✕', async () => {
       reportIdsRead = { data: ids([GRID_ROWS[0]!.request_id]), error: null }
       renderAt(COUNT)
-      expect(screen.getByText('Statistics count · 1')).toBeInTheDocument()
+      expect(screen.getByText('Statistics · 1')).toBeInTheDocument()
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       for (const other of ['Samuel Johnson', 'Liam Garcia', 'Olivia Chen', 'Riley Sam']) {
         expect(screen.queryByText(other)).toBeNull()
       }
-      await userEvent.click(screen.getByRole('button', { name: 'Clear Statistics count · 1' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Clear Statistics · 1' }))
       expect(screen.getByTestId('where')).not.toHaveTextContent('report=')
       expect(screen.getByText('Liam Garcia')).toBeInTheDocument()
     })
 
     it('shows none of the rows while the ids are out, and says so', () => {
       renderAt(COUNT)
-      expect(screen.getByText('Reading Reports count…')).toBeInTheDocument()
+      expect(screen.getByText('Reading…')).toBeInTheDocument()
       expect(screen.queryByText('Emma Johnson')).toBeNull()
     })
 
@@ -731,7 +731,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       todayRead = { data: counted('Samuel Johnson', 'Olivia Chen'), error: null }
       renderAt(LOWER)
       expect(shown()).toEqual(['Samuel Johnson', 'Olivia Chen'])
-      const chip = 'Over the cost: lower the award · 2'
+      const chip = 'Over cost · 2'
       expect(screen.getByText(chip)).toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: `Clear ${chip}` }))
       expect(screen.getByTestId('where')).not.toHaveTextContent('today=')
@@ -757,7 +757,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
 
     it('shows none of the rows while Today is being read, never all of them', () => {
       renderAt(LOWER)
-      expect(screen.getByText('Reading Today…')).toBeInTheDocument()
+      expect(screen.getByText('Reading…')).toBeInTheDocument()
       expect(shown()).toEqual([])
     })
 
@@ -773,7 +773,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     it('shows none of the rows when this Today has no such line', () => {
       todayRead = { data: { ...REGISTRAR_TODAY, casework: null }, error: null }
       renderAt(LOWER)
-      expect(screen.getByText('Not on your Today')).toBeInTheDocument()
+      expect(screen.getByText('Not on Today')).toBeInTheDocument()
       expect(shown()).toEqual([])
     })
 

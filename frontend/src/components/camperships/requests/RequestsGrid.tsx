@@ -13,9 +13,8 @@ import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { INTAKE_WORDS, originOf, originTitle } from '../intake/intakeModel'
+import { INTAKE_WORDS, originOf, originReason } from '../intake/intakeModel'
 import { OriginMark } from '../marks/RequestMarks'
-import type { MarkOrigin } from '../marks/words'
 import { NeedsAttentionCell } from './NeedsAttentionCell'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
@@ -170,26 +169,9 @@ const OUTSIDE_OF: Partial<Record<GridColumnKey, (row: ApiAidGridRow) => CellOuts
   posted: outsideOfPosted,
 }
 
-/**
- * How wide Session may grow for each origin mark: the mark whole (53, 109 or 151px drawn), 4px, its name (cut at 72px)
- * and the column's 18px. A mark is never cut, and it is wider beside a name than the 136px a name alone may take.
- */
-const SESSION_MAX_WITH: Readonly<Record<MarkOrigin, number>> = {
-  added: 148,
-  match: 148,
-  reg_ask: 204,
-  reg_ask_review: 246,
-}
-
-const rowOrigin = (row: ApiAidGridRow): MarkOrigin | null =>
-  row.came_from ? originOf(row.came_from) : null
-
-/** Session's cap for the widest mark on the list; 0 with none, which leaves the column its own fit. */
-const sessionMax = (rows: readonly ApiAidGridRow[]): number =>
-  rows.reduce((max, row) => {
-    const origin = rowOrigin(row)
-    return origin === null ? max : Math.max(max, SESSION_MAX_WITH[origin])
-  }, 0)
+/** A Session line with a mark takes no more than the column's own cap (views.ts), so a mark never widens the column. */
+const SESSION_FIT = GRID_COLUMNS.session.fitContent
+const SESSION_LINE = { maxWidth: (SESSION_FIT?.max ?? 0) - (SESSION_FIT?.pad ?? 0) }
 
 const NAME_LINK = 'text-primary font-medium hover:underline'
 
@@ -280,15 +262,19 @@ function renderFor(
       return (row) => {
         const { text } = sessionCell(row)
         const from = row.came_from ?? null
-        const origin = rowOrigin(row)
+        const origin = from === null ? null : originOf(from, row)
         // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
         if (from === null || origin === null) return <span className={KIT_CUT}>{text}</span>
-        // Where it came from, the household card's own mark (design-language §6). The line keeps its natural width, so
-        // the column fits the mark whole (SESSION_MAX_WITH); only a long name cuts.
+        // Where it came from, the household card's own mark (design-language §6). `w-max`: the line is as wide as its
+        // words whatever the column is now, so DataTable measures it whole; at the cap the name cuts, never the mark.
         return (
-          <span className="inline-flex items-center gap-1 align-bottom">
-            <span className="max-w-[72px] truncate">{text}</span>
-            <OriginMark origin={origin} title={originTitle(from, INTAKE_WORDS)} />
+          <span className="inline-flex w-max items-center gap-1 align-bottom" style={SESSION_LINE}>
+            <span className="min-w-0 truncate">{text}</span>
+            <OriginMark
+              origin={origin}
+              title={originReason(from, row.session_name, INTAKE_WORDS)}
+              className="flex-none"
+            />
           </span>
         )
       }
@@ -444,8 +430,7 @@ function buildColumns(
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
   figure: SeasonFigure | null,
-  round: RoundFilter | null,
-  sessionCap: number
+  round: RoundFilter | null
 ): Array<DataColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today, round)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
@@ -460,10 +445,7 @@ function buildColumns(
       flex: spec.flex,
       pinned: spec.pinned,
       pinnedRight: spec.pinnedRight,
-      fitContent:
-        key === 'session' && sessionCap > 0 && spec.fitContent
-          ? { ...spec.fitContent, max: sessionCap }
-          : spec.fitContent,
+      fitContent: spec.fitContent,
       inCsv: spec.inCsv,
       csv: spec.csv ? (row: ApiAidGridRow) => spec.csv?.(row, ctx) ?? '' : undefined,
       searchable: key === 'requestedBy' || key === 'camper',
@@ -531,7 +513,6 @@ export function RequestsGrid({
   figure,
   round = null,
 }: RequestsGridProps) {
-  const sessionCap = sessionMax(rows)
   const columns = useMemo(
     () =>
       buildColumns(
@@ -544,22 +525,9 @@ export function RequestsGrid({
         noteMarks,
         outsideMark,
         figure ?? null,
-        round,
-        sessionCap
+        round
       ),
-    [
-      view,
-      showIds,
-      tickedSeason,
-      today,
-      links,
-      onTick,
-      noteMarks,
-      outsideMark,
-      figure,
-      round,
-      sessionCap,
-    ]
+    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure, round]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: TableRowNav) => (

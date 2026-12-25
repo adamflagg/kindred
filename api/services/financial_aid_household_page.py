@@ -1070,6 +1070,7 @@ class HouseholdPageService:
                     ask_changes=changes,
                     # Ruling 7: "This request is $X" is the card's own effective ask, a correction included.
                     current_ask=_effective_money(own.ask) if own is not None else None,
+                    requests=season.requests.values(),
                 ),
             )
 

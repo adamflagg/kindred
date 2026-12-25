@@ -35,7 +35,7 @@ import {
   type TickResult,
 } from '../../components/camperships/requests/requestsStatus'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
-import { todayRequestIds } from '../../components/camperships/requests/todayFilter'
+import { LISTED_CHIPS, todayRequestIds } from '../../components/camperships/requests/todayFilter'
 import { RequestViewNav } from '../../components/camperships/requests/RequestViewNav'
 import { FIGURE_PARAMS, figureParam } from '../../components/camperships/requests/seasonFigure'
 import {
@@ -548,6 +548,7 @@ export default function AidRequestsPage() {
       todayLine === null
         ? null
         : {
+            chip: LISTED_CHIPS[todayLine],
             label: LINE_WORDS[todayLine],
             state:
               todayListed !== null

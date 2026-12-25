@@ -36,7 +36,7 @@ import {
   footerWords,
   inSegment,
   originOf,
-  originTitle,
+  originReason,
   readSegment,
   defaultSegment,
   removeBlock,
@@ -185,27 +185,75 @@ describe('cells', () => {
   })
 })
 
-describe('origin marks (owner Q2-A)', () => {
+describe('origin marks (owner Q2-A; 2026-12-24)', () => {
+  const live = { request_status: 'active' }
+  const fromRegistration = {
+    origin: 'registration_ask',
+    reviewed: false,
+    asked: 585,
+    asked_on: '2026-10-01',
+    form_elsewhere: true,
+  } as const
+
   it('maps a request to its mark, or none for a form request', () => {
-    expect(originOf(became({}))).toBeNull()
-    expect(originOf(CHEN_HH.became![0]!)).toBe('added')
-    expect(originOf(AVA.became![1]!)).toBe('reg_ask_review')
-    expect(originOf({ ...AVA.became![1]!, reviewed: true })).toBe('reg_ask')
+    expect(originOf(became({}), live)).toBeNull()
+    expect(originOf(CHEN_HH.became![0]!, live)).toBe('added')
+    expect(originOf(fromRegistration, live)).toBe('check')
   })
 
-  it('titles an added request with who, when and why', () => {
-    expect(originTitle(CHEN_HH.became![0]!)).toBe(
+  it.each([
+    ['reviewed', { ...fromRegistration, reviewed: true }, live],
+    ['cancelled', fromRegistration, { ...live, cancellation: { by: 'staff' } }],
+    ['withdrawn', fromRegistration, { request_status: 'withdrawn' }],
+    ['a duplicate', fromRegistration, { request_status: 'duplicate' }],
+    ["a closed season's", fromRegistration, { ...live, closed: true }],
+    ['of unknown status on a past date', fromRegistration, { request_status: null }],
+  ])('draws no "check" on one that is %s: nothing is left to review', (_, from, row) => {
+    expect(originOf(from, row)).toBeNull()
+  })
+
+  it.each(['active', 'unmatched_session', 'duplicate_pending'])(
+    'draws "check" while an unreviewed one is still open (%s)',
+    (request_status) => {
+      expect(originOf(fromRegistration, { request_status })).toBe('check')
+    }
+  )
+
+  it('says in one line who added a request, when and why', () => {
+    expect(originReason(CHEN_HH.became![0]!, 'Session 2')).toBe(
       'Added by Jordan Chen, Jan 22: “Called in before the form opened”'
     )
+  })
+
+  it('says in one line what a request from registration was made from', () => {
+    expect(originReason(fromRegistration, 'Session 3')).toBe(
+      'Made from the $585 typed when signing up for Session 3, Oct 1. The aid form names another session.'
+    )
+    expect(originReason({ ...fromRegistration, form_elsewhere: false }, 'Session 3')).toBe(
+      'Made from the $585 typed when signing up for Session 3, Oct 1.'
+    )
+  })
+
+  it('says who reviewed it in place of what there was to check', () => {
     expect(
-      originTitle({
-        ...AVA.became![1]!,
-        reviewed: true,
-        reviewed_by: 'Pat Garcia',
-        reviewed_at: '2027-03-03',
-      })
-    ).toContain('Reviewed by Pat Garcia, Mar 3')
-    expect(originTitle(AVA.became![1]!)).toContain('Mark Reviewed if it is right')
+      originReason(
+        {
+          ...fromRegistration,
+          reviewed: true,
+          reviewed_by: 'Pat Garcia',
+          reviewed_at: '2027-03-03',
+        },
+        'Session 3'
+      )
+    ).toBe(
+      'Made from the $585 typed when signing up for Session 3, Oct 1. Reviewed by Pat Garcia, Mar 3.'
+    )
+  })
+
+  it('leaves out a day or an amount nobody knows', () => {
+    expect(
+      originReason({ origin: 'registration_ask', reviewed: false, asked: null }, 'Session 3')
+    ).toBe('Made from the amount typed when signing up for Session 3.')
   })
 })
 
@@ -400,7 +448,9 @@ describe('the visual audit (2026-10-15)', () => {
       added_at: '2027-03-04 02:00:00.000Z',
       added_reason: 'Assessed by phone',
     })
-    expect(originTitle(added, INTAKE_WORDS)).toBe('Added by Pat, Mar 3: “Assessed by phone”')
+    expect(originReason(added, 'Session 2', INTAKE_WORDS)).toBe(
+      'Added by Pat, Mar 3: “Assessed by phone”'
+    )
   })
 
   it('draws "No aid form: a blank application is made" as a plain line, not a bold lead', () => {

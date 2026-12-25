@@ -1,7 +1,7 @@
 /**
- * Where a request came from (design-language rule 9, amended): "added" (staff made it with Add a Request…), "reg.
- * ask" (the dashboard made it from a registration ask) and the amber "reg. ask · review" (made from one, not yet
- * reviewed). One helper, so Requests, the household card and Form intake say them the same way.
+ * Where a request came from (design-language rule 9; owner 2026-12-24): "added" (staff made it with Add a Request…),
+ * "match" (made for a match CampMinder posted) and the amber "check" (made from registration, and still to be reviewed).
+ * One short word each, so a list column never grows for it; the reason is a line of its own.
  */
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -13,8 +13,8 @@ import { ORIGIN_WORDS } from './words'
 describe('OriginMark', () => {
   it.each([
     ['added', 'added', PILL.line],
-    ['reg_ask', 'from registration', PILL.line],
-    ['reg_ask_review', 'from registration · review', PILL.amber],
+    ['match', 'match', PILL.line],
+    ['check', 'check', PILL.amber],
   ] as const)('%s reads "%s" on the StatusPill tone it is given', (origin, words, tone) => {
     render(<OriginMark origin={origin} title="Why it is here" />)
     const pill = screen.getByText(words)
@@ -24,11 +24,11 @@ describe('OriginMark', () => {
     expect(pill).toHaveAttribute('title', 'Why it is here')
   })
 
-  it('has the words a CSV or a sentence reuses, in sentence case', () => {
+  it('has one short word for each', () => {
     expect(ORIGIN_WORDS).toEqual({
       added: 'added',
-      reg_ask: 'from registration',
-      reg_ask_review: 'from registration · review',
+      match: 'match',
+      check: 'check',
     })
   })
 })

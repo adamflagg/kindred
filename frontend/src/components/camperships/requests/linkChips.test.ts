@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { linkChips } from './linkChips'
+import type { SeasonFigure } from './seasonFigure'
 
 const base = {
   live: false,
@@ -40,11 +41,12 @@ describe('linkChips', () => {
     })
     expect(linkChips(op('ready'))[0]).toMatchObject({
       key: 'op',
-      label: 'History operation · 3',
+      label: 'History · 3',
       title: 'The 3 requests in one History operation (from Season › History). ✕ shows all.',
       warn: false,
     })
-    expect(linkChips(op('reading'))[0]?.label).toBe('Reading History operation…')
+    expect(linkChips(op('reading'))[0]?.label).toBe('Reading…')
+    expect(linkChips(op('missing'))[0]?.label).toBe('Not found')
     expect(linkChips(op('missing'))[0]?.title).toBe(
       "That History operation isn't in the log you can read. ✕ shows all."
     )
@@ -68,7 +70,7 @@ describe('linkChips', () => {
     })
     expect(chip).toMatchObject({
       key: 'report',
-      label: 'Statistics count · 8',
+      label: 'Statistics · 8',
       title:
         "The 8 requests behind one Statistics count · 2 of them aren't in this list. ✕ shows all.",
     })
@@ -76,7 +78,7 @@ describe('linkChips', () => {
       ...base,
       report: { on: true, state: 'ready', kind: 'programs', count: 1, missing: 0 },
     })
-    expect(by?.label).toBe('Statistics by session count · 1')
+    expect(by?.label).toBe('By session · 1')
     expect(by?.title).toBe('The 1 request behind one Statistics by session count. ✕ shows all.')
   })
 
@@ -92,11 +94,18 @@ describe('linkChips', () => {
     const [chip] = linkChips({ ...base, figure: { measure: 'posted', round: 1 } })
     expect(chip).toEqual({
       key: 'figure',
-      label: 'Posted in Round 1',
+      label: 'Posted R1',
       title: 'Posted in Round 1: the requests behind one Season figure. ✕ shows all.',
       warn: false,
       retry: false,
     })
+  })
+
+  it('names each Season figure in a word and its round', () => {
+    const label = (figure: SeasonFigure) => linkChips({ ...base, figure })[0]?.label
+    expect(label({ measure: 'accepted', round: 2 })).toBe('Accepted R2')
+    expect(label({ measure: 'posted', round: 'all' })).toBe('Posted')
+    expect(label({ measure: 'accepted', round: 'all' })).toBe('Accepted')
   })
 
   it('keeps them in order when several are on', () => {
@@ -109,13 +118,13 @@ describe('linkChips', () => {
   })
 
   describe("a Today line's requests", () => {
-    const line = { label: 'Over the cost: lower the award', count: 3 }
+    const line = { chip: 'Over cost', label: 'Over the cost: lower the award', count: 3 }
 
     it('names the line and how many it counted', () => {
       expect(linkChips({ ...base, today: { ...line, state: 'ready' } })).toEqual([
         {
           key: 'today',
-          label: 'Over the cost: lower the award · 3',
+          label: 'Over cost · 3',
           title: 'The 3 requests Today counts under “Over the cost: lower the award”. ✕ shows all.',
           warn: false,
           retry: false,
@@ -128,13 +137,13 @@ describe('linkChips', () => {
     it('says it is reading, that the read failed (Try Again), or that this Today has no such line', () => {
       const chipIn = (state: 'reading' | 'failed' | 'missing') =>
         linkChips({ ...base, today: { ...line, count: 0, state } })[0]
-      expect(chipIn('reading')).toMatchObject({ label: 'Reading Today…', warn: false })
+      expect(chipIn('reading')).toMatchObject({ label: 'Reading…', warn: false })
       expect(chipIn('failed')).toMatchObject({
         label: "Couldn't read · Try Again",
         warn: true,
         retry: true,
       })
-      expect(chipIn('missing')).toMatchObject({ label: 'Not on your Today', warn: false })
+      expect(chipIn('missing')).toMatchObject({ label: 'Not on Today', warn: false })
     })
   })
 })
