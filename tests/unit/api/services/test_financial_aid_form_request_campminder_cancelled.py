@@ -69,7 +69,7 @@ async def test_a_form_request_on_the_only_session_campminder_cancelled_keeps_its
 
 
 @pytest.mark.asyncio
-async def test_form_intake_asks_for_the_reason_as_it_does_for_a_rule_made_request() -> None:
+async def test_form_intake_asks_for_the_reason_as_it_does_for_an_added_request() -> None:
     store = await _emma_session_2_then_cancelled()
     request = _form_request(store)
     emma = await _row(store, EMMA)

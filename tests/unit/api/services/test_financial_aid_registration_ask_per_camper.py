@@ -8,13 +8,13 @@ It sharpens IN-FORM-ONLY (#3318: a registration amount is only a signal, never a
   - summer and B*Mitzvah are filed per CAMPER: a camper counts as filed for the bucket only when their OWN aid-form row
     answers it. A sibling's form files nothing for them. Family Camp stays per HOUSEHOLD (the family's request), and
     the adult aid Google Form per adult, as before;
-  - the registration-ask rule makes a request only in a bucket filed for that camper (Family Camp: that household), and
-    its "two or more open registrations" ambiguity counts only registrations in those filed buckets;
+  - what Form intake tells about an amount typed at registration (financial_aid_registration_ask) is about sessions in a
+    bucket filed for that camper (Family Camp: that household), and its "two or more open registrations" ambiguity
+    counts only registrations in those filed buckets;
   - Form intake: a camper whose own row does not answer a bucket gets no Needs a look for that bucket; their amount is a
     signal on Registration ask only, for every bucket alike; "Not on the form" is per bucket.
 
-Rule-made requests the old sibling reading already made are left alone (none in prod as of the 12-08 snapshot): they
-still show, and staff can cancel them. Fictional families only (tests/CLAUDE.md)."""
+Fictional families only (tests/CLAUDE.md)."""
 
 from __future__ import annotations
 
@@ -25,13 +25,12 @@ import pytest
 from api.schemas.financial_aid_form_intake import FormIntakeRowOut
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_intake_gap_reviews import IntakeGapReviewService
-from api.services.financial_aid_intake_types import ADDITION_SOURCE_REGISTRATION_ASK, AdditionRecord, FaRow
+from api.services.financial_aid_intake_types import FaRow
 from api.services.financial_aid_registration_ask import (
-    REGISTRATION_ASK_ACTOR,
     AskHistoryRow,
     AttendeeDates,
-    RegistrationAskResult,
-    registration_ask_additions,
+    RegistrationAskFacts,
+    registration_ask_facts,
 )
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_row
 from tests.unit.api.services.test_financial_aid_registration_ask import (
@@ -46,16 +45,17 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     TWR,
     ask,
     build,
-    made,
     make_store,
     register,
     summer,
+    words,
 )
 from tests.unit.api.services.test_financial_aid_registration_ask_od19 import FC3, FC6, request
 
 ASK_DAY = "2026-11-12"
 ASK_AT = "2026-11-12T18:00:00.000+00:00"
 OTHER_DAY = "2027-03-01"
+ELSEWHERE = "2026-10-20T18:00:00.000+00:00"  # typed at no registration of theirs
 
 
 def dated(person: int, session: int, day: str = ASK_DAY, status: int = 2) -> AttendeeDates:
@@ -64,14 +64,13 @@ def dated(person: int, session: int, day: str = ASK_DAY, status: int = 2) -> Att
 
 def run(
     fa_rows: list[FaRow], attendees: list[AttendeeDates], history: list[AskHistoryRow], **kw: Any
-) -> RegistrationAskResult:
-    return registration_ask_additions(
+) -> RegistrationAskFacts:
+    return registration_ask_facts(
         YEAR,
         fa_rows=fa_rows,
         sessions=SEASON_SESSIONS,
         attendees=attendees,
         history=history,
-        additions=kw.get("additions", []),
         requests=kw.get("requests", []),
     )
 
@@ -91,11 +90,11 @@ def camper_asker(person: int, amount: float = 1500.0, **form: Any) -> FaRow:
     )
 
 
-def nothing(result: RegistrationAskResult) -> bool:
-    return result == RegistrationAskResult()
+def nothing(result: RegistrationAskFacts) -> bool:
+    return result == RegistrationAskFacts()
 
 
-# == The rule: a sibling's form files nothing for a camper ================================================================
+# == The facts: a sibling's form files nothing for a camper ================================================================
 
 
 @pytest.mark.parametrize(
@@ -106,13 +105,12 @@ def nothing(result: RegistrationAskResult) -> bool:
         pytest.param(TASTE_1, id="taste-1"),
     ],
 )
-def test_a_siblings_summer_form_makes_no_request_from_a_campers_own_amount(session: int) -> None:
-    """Two preview cases: a camper's own registration amount plus a SIBLING's summer form made a request. Now
-    the camper has no summer form of their own, so the amount is only a signal: no request, and nothing to explain."""
+def test_a_siblings_summer_form_opens_no_fact_about_a_campers_own_amount(session: int) -> None:
+    """The camper has no summer form of their own, so the amount is Registration ask only: nothing to explain."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, session)],
-        [AskHistoryRow(NOAH, 900.0, ASK_AT)],
+        [AskHistoryRow(NOAH, 900.0, ELSEWHERE)],
         requests=[request(EMMA, SESSION_2)],
     )
     assert nothing(result)
@@ -120,7 +118,7 @@ def test_a_siblings_summer_form_makes_no_request_from_a_campers_own_amount(sessi
 
 def test_noahs_amount_beside_his_sisters_summer_form_and_an_unfiled_family_camp_makes_nothing() -> None:
     """Noah's preview case: his sister filed summer, he entered $1,500 at Starter Camp 1's registration and is also in
-    Family Camp 3, which nobody filed. No request (and not a silent $1,500 Starter Camp 1 one), nothing unclear."""
+    Family Camp 3, which nobody filed. Nothing is unclear: it is Registration ask only."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, TASTE_1), dated(NOAH, FC3, OTHER_DAY)],
@@ -130,99 +128,65 @@ def test_noahs_amount_beside_his_sisters_summer_form_and_an_unfiled_family_camp_
     assert nothing(result)
 
 
-def test_a_siblings_bmitzvah_form_makes_no_bmitzvah_request() -> None:
+def test_a_siblings_bmitzvah_form_opens_no_bmitzvah_fact() -> None:
     result = run(
         [bmitzvah_form(EMMA)],
         [dated(EMMA, BMITZVAH, OTHER_DAY), dated(NOAH, BMITZVAH)],
-        [AskHistoryRow(NOAH, 5000.0, ASK_AT)],
+        [AskHistoryRow(NOAH, 5000.0, ELSEWHERE)],
     )
     assert nothing(result)
 
 
 def test_the_campers_own_summer_row_files_summer_for_them() -> None:
-    """The same shape as the preview's Quest case, with Noah's own row answering the summer question: his amount makes the request."""
+    """The same shape with Noah's own row answering the summer question: his Quest is a session his form doesn't list,
+    and the amount, typed before it, can't be tied to it."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), summer(NOAH, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, SESSION_2, OTHER_DAY), dated(NOAH, QUEST)],
-        [AskHistoryRow(NOAH, 900.0, ASK_AT)],
+        [AskHistoryRow(NOAH, 900.0, ELSEWHERE)],
         requests=[request(EMMA, SESSION_2), request(NOAH, SESSION_2)],
     )
-    assert [(a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
-        (NOAH, QUEST, "summer", 900.0)
-    ]
+    assert words(result) == ([], [(NOAH, QUEST, True)])
 
 
 def test_family_camp_stays_filed_per_household() -> None:
-    """The Family Camp answer sits on Emma's row; Noah's amount typed at Family Camp 6's registration still makes the
-    FAMILY's request there (person 0), as before: Family Camp is the household's request."""
+    """The Family Camp answer sits on Emma's row; Noah's amount, typed at no registration of theirs, is
+    still told about on the FAMILY's row (person 0): Family Camp is the household's."""
     result = run(
         [fc_form(EMMA)],
         [dated(EMMA, FC3, OTHER_DAY), dated(NOAH, FC3, OTHER_DAY), dated(NOAH, FC6)],
-        [AskHistoryRow(NOAH, 1200.0, ASK_AT)],
+        [AskHistoryRow(NOAH, 1200.0, ELSEWHERE)],
         requests=[request(0, FC3, program="family_camp")],
     )
-    assert [(a.household_cm_id, a.person_cm_id, a.session_cm_id, a.program_key, a.ask) for a in result.additions] == [
-        (JOHNSON, 0, FC6, "family_camp", 1200.0)
-    ]
+    assert words(result) == ([], [(0, FC6, True)])
 
 
-# == The rule: the "two or more open registrations" check counts only filed buckets ======================================
+# == The facts: the "two or more open registrations" check counts only filed buckets ======================================
 
 
 def test_an_unfiled_family_camp_registration_no_longer_makes_a_summer_ask_ambiguous() -> None:
     """Emma's own summer form is on Session 2 (its request holds it). She is also in Starter Camp 1 (open) and in
     Family Camp 3, which nobody filed. Only her filed summer bucket counts: one open registration, so her amount, typed
-    at Starter Camp 1's registration, makes that request."""
+    at Starter Camp 1's registration, is tied to it."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, TASTE_1), dated(EMMA, FC3, OTHER_DAY)],
         [AskHistoryRow(EMMA, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
-    assert [(a.person_cm_id, a.session_cm_id, a.ask) for a in result.additions] == [(EMMA, TASTE_1, 1500.0)]
-    assert (result.ambiguous, result.unattributed) == ((), ())
+    assert nothing(result)
 
 
 def test_an_unfiled_registration_the_same_day_still_leaves_the_ask_unclear() -> None:
     """Conservative, as for a held registration the same day: the amount was typed the day she registered for both
-    Starter Camp 1 and the unfiled Family Camp 3, so which one it was for is a guess. No request; it is unclear."""
+    Starter Camp 1 and the unfiled Family Camp 3, so which one it was for is a guess."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, TASTE_1), dated(EMMA, FC3)],
         [AskHistoryRow(EMMA, 1500.0, ASK_AT)],
         requests=[request(EMMA, SESSION_2)],
     )
-    assert result.additions == ()
     assert [(f.person_cm_id, f.session_cm_id) for f in result.ambiguous] == [(EMMA, TASTE_1)]
-
-
-# == Intake's build ==========================================================================================================
-
-
-@pytest.mark.asyncio
-async def test_a_campers_own_summer_form_still_makes_the_request_from_registration_on_another_summer_session() -> None:
-    """A preview case: the camper's own form names Session 2, and the amount entered at Starter Camp 1's registration
-    makes that session's request "from registration"."""
-    store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
-    register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
-    register(store, EMMA, JOHNSON, TASTE_1, day=ASK_DAY)
-    ask(store, EMMA, 1500.0, ASK_AT)
-    await build(store)
-    assert made(store) == [(EMMA, TASTE_1, "summer", 1500.0)]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("session", [pytest.param(QUEST, id="quest"), pytest.param(TWR, id="twr")])
-async def test_intake_makes_no_request_from_a_campers_amount_beside_a_siblings_form(session: int) -> None:
-    store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH, 900.0)]
-    register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY)
-    register(store, NOAH, JOHNSON, session, day=ASK_DAY)
-    ask(store, NOAH, 900.0, ASK_AT)
-    report = await build(store)
-    assert made(store) == []
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
 
 
 # == Form intake ===============================================================================================================
@@ -271,30 +235,17 @@ async def test_noah_is_counted_on_registration_ask_only_and_not_on_today_or_the_
 
 
 @pytest.mark.asyncio
-async def test_a_camper_with_no_own_form_gets_no_needs_a_look_for_the_bucket_even_without_an_amount() -> None:
-    """A rule-made request the old sibling reading made (Quest) still shows and still asks to be checked; staff can
-    cancel it. Noah's other summer session, Starter Camp 1, is a session no form of his asked about: no look."""
+async def test_a_camper_with_no_own_form_gets_no_needs_a_look_for_any_session_of_the_bucket() -> None:
+    """Neither of Noah's summer sessions is one a form of his asked about."""
     store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
+    store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH, 900.0)]
     register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY)
     register(store, NOAH, JOHNSON, QUEST, day=ASK_DAY)
     register(store, NOAH, JOHNSON, TASTE_1, day=OTHER_DAY)
-    store.additions["recoldsibling01"] = AdditionRecord(
-        id="recoldsibling01",
-        year=YEAR,
-        household_cm_id=JOHNSON,
-        person_cm_id=NOAH,
-        program_key="summer",
-        session_cm_id=QUEST,
-        ask=900.0,
-        source=ADDITION_SOURCE_REGISTRATION_ASK,
-        reason="CampMinder registration ask $900, typed 2026-11-12 at this session's registration",
-        actor=REGISTRATION_ASK_ACTOR,
-    )
+    ask(store, NOAH, 900.0, ASK_AT)
     noah = (await rows_of(store))[NOAH]
-    assert [(b.session_cm_id, b.origin, b.status) for b in noah.became] == [(QUEST, "registration_ask", "active")]
-    assert noah.look_reasons == ["registration_ask_unreviewed"]
-    assert [g.session_cm_id for g in noah.gap_sessions] == [TASTE_1]
+    assert (noah.became, noah.look_reasons) == ([], [])
+    assert sorted(g.session_cm_id for g in noah.gap_sessions) == [TASTE_1, QUEST]
 
 
 @pytest.mark.asyncio

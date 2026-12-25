@@ -3543,7 +3543,7 @@ class FinancialAidDecisionsService:
                 "payer_shares": grid_shares(row, paying, families),
                 "campminder_description": description,
                 "requested_by": (requesters or {}).get(request_id),
-                "came_from": origin_view(request, additions or {}, season.requests.values()),
+                "came_from": origin_view(request, additions or {}),
                 "cost_override": (
                     CostOverrideOut(
                         amount=money(parsed.amount),

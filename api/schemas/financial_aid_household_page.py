@@ -202,7 +202,7 @@ class HouseholdRequestOut(BaseModel):
     # Every duplicate_pending request in the season, on any household, whose duplicate_of is this request, by household
     # then request id. Defaulted only so older fixtures still type-check; the page always fills it.
     duplicates_waiting: list[DuplicateWaitingOut] = Field(default_factory=list)
-    # PR 3: the addition behind an added or rule-made request (who added it, why, Mark Reviewed, the posted rounds
+    # PR 3: the addition behind an added request (who added it, why, the posted rounds
     # Remove… pre-checks); None for a request the aid form made. Built as Form intake's Became builds it.
     addition: RequestAdditionOut | None = None
     # Adult aid form PR 3 (GF-2 = B): a request priced by its own adult aid form response carries that answer set, so

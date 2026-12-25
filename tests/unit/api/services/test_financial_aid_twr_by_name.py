@@ -3,10 +3,10 @@
 TWR is session_type `teen`, its own session group, in December. The summer aid form lists it as an option ("Teen Winter
 Retreat") and covers SCIT, TLI and TWR, so the resolver counts `teen` as summer. A camper in SCIT and TWR whose answer
 is the in-training option ("Specialist and Counselor In-Training") was therefore left unmatched between the two. From
-REGISTRATION_ASK_RULE_FIRST_SEASON, a TWR session is a candidate for an answer only when the answer's text names it
+TWR_BY_NAME_FIRST_SEASON, a TWR session is a candidate for an answer only when the answer's text names it
 (the resolver's exact or contains tier); otherwise it is not one of the answer's candidates. TWR stays in the summer
-filing bucket, so a summer filing still opens it for the registration-ask rule, and its request comes from the ask by
-date. 2026 does not move.
+filing bucket, and an answer that doesn't name it leaves it with no request: an amount typed at its registration is a
+signal on Form intake, never a request (owner 2026-12-25). 2026 does not move.
 
 Fictional families and session ids only (tests/CLAUDE.md)."""
 
@@ -16,8 +16,7 @@ import pytest
 
 from api.services.financial_aid_household import build_request_specs
 from api.services.financial_aid_intake_types import AttendeeRow, SessionResolution
-from api.services.financial_aid_registration_ask import REGISTRATION_ASK_RULE_FIRST_SEASON
-from api.services.financial_aid_session_resolver import resolve_session
+from api.services.financial_aid_session_resolver import TWR_BY_NAME_FIRST_SEASON, resolve_session
 from tests.unit.api.services.financial_aid_fakes import YEAR
 from tests.unit.api.services.test_financial_aid_registration_ask import (
     EMMA,
@@ -27,7 +26,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
     TWR,
     ask,
     build,
-    made,
+    form_intake_row,
     make_store,
     register,
     request_on,
@@ -36,7 +35,7 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
 
 SIT = 1000108  # "Specialist In-Training" (scit)
 IN_TRAINING = "Specialist and Counselor In-Training"
-BEFORE = REGISTRATION_ASK_RULE_FIRST_SEASON - 1
+BEFORE = TWR_BY_NAME_FIRST_SEASON - 1
 
 
 def resolve(text: str, enrolled: set[int], year: int) -> SessionResolution:
@@ -56,8 +55,8 @@ def test_2027_an_answer_that_names_teen_winter_retreat_keeps_twr_as_a_candidate(
 
 
 def test_2027_twr_alone_is_no_candidate_for_an_answer_that_does_not_name_it() -> None:
-    """Before, the one enrolled summer-typed session decided whatever the text said. TWR's request now comes from the
-    registration ask, so a form answer for another program never lands on it."""
+    """Before, the one enrolled summer-typed session decided whatever the text said. A form answer
+    for another program never lands on TWR."""
     assert resolve(IN_TRAINING, {TWR}, YEAR) == SessionResolution(0, "unmatched", ())
 
 
@@ -87,33 +86,34 @@ def test_the_household_builder_passes_its_season_to_the_resolver(year: int, expe
     assert spec.resolution == expected
 
 
-# -- end to end: the form resolves SCIT, TWR's request comes from the ask by date ---------------------------------------
+# -- end to end: the form resolves SCIT, and TWR has no request ----------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_2027_scit_and_twr_the_form_takes_scit_and_the_ask_dated_at_twr_makes_twrs_request() -> None:
+@pytest.mark.parametrize(
+    ("typed", "why"),
+    [
+        pytest.param(
+            (585.0, "2027-10-01T17:02:11.000+00:00"), ("enrolled_no_request", None), id="typed-at-twrs-registration"
+        ),
+        pytest.param(
+            (4000.0, "2026-11-12T18:00:00.000+00:00"),
+            ("registration_ask_unattributed", "ask_predates_registration"),
+            id="typed-at-scits-registration",
+        ),
+    ],
+)
+async def test_2027_scit_and_twr_the_form_takes_scit_and_the_typed_amount_is_a_signal_on_twr(
+    typed: tuple[float, str], why: tuple[str, str | None]
+) -> None:
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, IN_TRAINING, 4000.0)]
     register(store, EMMA, JOHNSON, SIT, day="2026-11-12")
     register(store, EMMA, JOHNSON, TWR, day="2027-10-01")
-    ask(store, EMMA, 585.0, "2027-10-01T17:02:11.000+00:00")
-    report = await build(store)
+    ask(store, EMMA, *typed)
+    await build(store)
     assert request_on(store, EMMA, SIT) == ["specialist and counselor in-training"]
-    assert made(store) == [(EMMA, TWR, "summer", 585.0)]
-    assert request_on(store, EMMA, TWR) == [f"registration_ask:{TWR}"]
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
-
-
-@pytest.mark.asyncio
-async def test_2027_an_ask_dated_at_the_scit_registration_makes_no_twr_request() -> None:
-    """The existing conservative rule: the ask was typed at SCIT's registration, which the form's request holds, so
-    TWR has no ask of its own. Unattributed, and every ask predates TWR's registration."""
-    store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, IN_TRAINING, 4000.0)]
-    register(store, EMMA, JOHNSON, SIT, day="2026-11-12")
-    register(store, EMMA, JOHNSON, TWR, day="2027-10-01")
-    ask(store, EMMA, 4000.0, "2026-11-12T18:00:00.000+00:00")
-    report = await build(store)
-    assert request_on(store, EMMA, SIT) == ["specialist and counselor in-training"]
-    assert made(store) == []
-    assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 1)
+    assert request_on(store, EMMA, TWR) == []
+    emma = await form_intake_row(store, EMMA)
+    assert [g.session_cm_id for g in emma.gap_sessions] == [TWR]
+    assert (emma.why_not, emma.why_not_detail) == why

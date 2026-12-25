@@ -583,8 +583,6 @@ class FakeAidStore:
                 retired_at=body.get("retired_at", ""),
                 retired_by=body.get("retired_by", ""),
                 retire_reason=body.get("retire_reason", ""),
-                reviewed_at=body.get("reviewed_at", ""),
-                reviewed_by=body.get("reviewed_by", ""),
             )
         elif collection == AID_REQUEST_ADDITIONS and method == "PATCH":
             self.additions[rid] = replace(self.additions[rid], **body)
