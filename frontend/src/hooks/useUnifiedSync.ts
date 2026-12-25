@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
 import toast from '../kit/toast'
+import { syncServiceName } from '../utils/syncRefusal'
 import { extractErrorMessage } from './createSyncMutation'
 
 interface UnifiedSyncParams {
@@ -46,7 +47,7 @@ export function useUnifiedSync() {
       })
     },
     onMutate: (variables) => {
-      const serviceDisplay = variables.service === 'all' ? 'all services' : variables.service
+      const serviceDisplay = syncServiceName(variables.service)
       toast(`Starting sync for ${variables.year} - ${serviceDisplay}...`, {
         icon: '🚀',
         duration: 3000,
@@ -57,7 +58,7 @@ export function useUnifiedSync() {
 
       // Check if sync was queued (202 response)
       if (data.status === 'queued') {
-        const serviceDisplay = variables.service === 'all' ? 'all services' : variables.service
+        const serviceDisplay = syncServiceName(variables.service)
         toast.success(
           `Sync for ${variables.year} - ${serviceDisplay} queued (position ${data.position})`,
           { duration: 5000 }
@@ -71,7 +72,7 @@ export function useUnifiedSync() {
       )
     },
     onError: (error, variables) => {
-      const serviceDisplay = variables.service === 'all' ? 'all services' : variables.service
+      const serviceDisplay = syncServiceName(variables.service)
 
       let errorMessage = extractErrorMessage(error)
 

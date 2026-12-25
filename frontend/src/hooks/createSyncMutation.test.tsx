@@ -60,7 +60,7 @@ describe('createSyncMutation', () => {
 
   it('extracts PocketBase error messages', async () => {
     const pbError = Object.assign(new Error('fail'), {
-      response: { data: { error: 'Rate limit exceeded' } },
+      response: { error: 'Rate limit exceeded' },
     })
     ;(pb.send as Mock).mockRejectedValue(pbError)
     const useHook = createSyncMutation<undefined>({
