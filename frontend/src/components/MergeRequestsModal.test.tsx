@@ -145,8 +145,8 @@ describe('MergeRequestsModal', () => {
       )
 
       // Use getAllByText since source fields may appear in multiple places
-      expect(screen.getAllByText(/share_bunk_with/i).length).toBeGreaterThan(0)
-      expect(screen.getAllByText(/bunking_notes/i).length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Bunk Request Form').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Bunking Notes').length).toBeGreaterThan(0)
     })
   })
 
@@ -267,6 +267,29 @@ describe('MergeRequestsModal', () => {
 
       // Should show merged source fields preview
       expect(screen.getByText(/source.*fields/i)).toBeInTheDocument()
+    })
+
+    it('names the types and the sources the way the Requests tab does', () => {
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={[
+            createMockRequest({
+              id: 'req_1',
+              source_field: 'staff_not_bunk_with',
+              request_type: BunkRequestsRequestTypeOptions.not_bunk_with,
+            }),
+            createMockRequest({ id: 'req_2', source_field: 'bunk_request_form' }),
+          ]}
+          onMergeComplete={() => {}}
+        />
+      )
+
+      const text = screen.getByRole('dialog').textContent
+      expect(text).toContain('Type: Not Bunk With')
+      expect(text).toContain('Combined Source Fields:Do NOT Share Bunk WithBunk Request Form')
+      expect(text).not.toMatch(/[a-z]_[a-z]/)
     })
   })
 

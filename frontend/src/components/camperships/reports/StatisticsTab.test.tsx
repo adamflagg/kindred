@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 import { KIT_RULE_GROUP } from '../../../kit/kitStyles'
 import { retryRead } from '../../../utils/queryRetry'
+import { typeDay } from '../../../test/dayBox'
 import { PROGRAMS_TWO_POOLS } from './programsFixtures'
 import {
   STATISTICS,
@@ -49,8 +50,9 @@ const NOTES = {
   ],
 }
 
-let statistics: (url: string) => Response
+let statistics: (url: string) => Response | Promise<Response>
 let programs: unknown
+let programsFor: (() => Response | Promise<Response>) | null
 let fetchSpy: MockInstance<typeof fetch>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const statisticsCalls = () =>
@@ -66,6 +68,7 @@ beforeEach(() => {
   granted = ['financial_aid.view']
   statistics = () => json(STATISTICS)
   programs = PROGRAMS_TWO_POOLS
+  programsFor = null
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2027-04-10T18:00:00Z'))
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
@@ -82,7 +85,7 @@ beforeEach(() => {
         )
       )
     }
-    if (text.includes('/programs')) return Promise.resolve(json(programs))
+    if (text.includes('/programs')) return Promise.resolve(programsFor?.() ?? json(programs))
     return Promise.resolve(statistics(text))
   })
 })
@@ -457,6 +460,41 @@ describe('StatisticsTab: the Requests picker and Include not yet offered (D129, 
     fireEvent.change(screen.getByLabelText('Received through'), { target: { value: '' } })
     expect(screen.getByTestId('where')).not.toHaveTextContent('through')
   })
+
+  it.each([
+    ['tier', '', 'statistics', () => STATISTICS],
+    ['session', '&rows=session', 'programs', () => PROGRAMS_TWO_POOLS],
+  ])(
+    'a Download CSV clicked straight after a date is typed, on %s rows, gives the new date’s figures',
+    async (_rows, query, _read, figures) => {
+      let answer: (response: Response) => void = () => undefined
+      renderTab(`/aid/reports/statistics?through=2027-02-01${query}`)
+      const button = await within(toolbar()).findByRole('button', { name: /download csv/i })
+      await waitFor(() => expect(button).toBeEnabled())
+      const held = new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+      statistics = () => (query === '' ? held : json(STATISTICS))
+      programsFor = () => (query === '' ? json(PROGRAMS_TWO_POOLS) : held)
+      await userEvent.click(picker())
+      const date = screen.getByLabelText('Received through')
+      typeDay(date, '2027-03-15')
+      fireEvent.mouseDown(button)
+      fireEvent.blur(date)
+      await waitFor(() =>
+        expect(screen.getByTestId('where')).toHaveTextContent('through=2027-03-15')
+      )
+      expect(button).toBeEnabled()
+      expect(document.querySelector('[data-stale]')).toHaveClass('opacity-60')
+      fireEvent.click(button)
+      expect(downloadCsv).not.toHaveBeenCalled()
+      answer(json({ ...figures(), figures_on: '2027-04-12' }))
+      await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
+      expect(downloadCsv.mock.calls[0]?.[0]).toContain('Apr 12, 2027')
+      expect(downloadCsv.mock.calls[0]?.[0]).toContain('through=2027-03-15')
+      expect(document.querySelector('[data-stale]')).toBeNull()
+    }
+  )
 
   it('titles Include not yet offered with its note, and tints it amber while on', async () => {
     renderTab('/aid/reports/statistics?decided=1')

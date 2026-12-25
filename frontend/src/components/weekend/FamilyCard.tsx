@@ -102,7 +102,7 @@ import {
   type DraggableSyntheticListeners,
 } from '@dnd-kit/core'
 import { Users } from 'lucide-react'
-import { Fragment, memo } from 'react'
+import { Fragment, memo, useRef, type MouseEvent, type PointerEvent } from 'react'
 
 import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/lodging'
 import type { CardNoteSlots } from '../../types/noteSlots'
@@ -295,6 +295,8 @@ function FamilyCardIdentity({
         <span className="flex items-baseline gap-1">
           <span
             data-testid="family-card-name"
+            // The rest of a name too long for the card. Native, as the cabin's below is and why.
+            title={party.display_name}
             className="text-foreground min-w-0 truncate text-sm leading-tight font-semibold"
           >
             {party.display_name}
@@ -609,6 +611,28 @@ const FamilyCardInner = memo(function FamilyCardInner({
   // a spurious diff. A plain local `const` sits outside the plugin's
   // className-detection and is left alone.
   const relativeClass = noteSlots === undefined ? '' : ' relative'
+
+  // The WHOLE card opens the party, except what has a click of its own: the
+  // icons, the note corner, and the inner button (which opens it itself).
+  // `contains`, because React passes up clicks from a tooltip's bubble and the
+  // note popover too, though both are drawn outside the card. A drop never
+  // gets here: dnd-kit swallows the click that ends one. A drag backed out of
+  // with Escape can, if the button is let go over the card, as on `CamperCard`.
+  //
+  // Where the press BEGAN counts too: pressed on an icon or the note corner and
+  // slid off, the click lands on this frame. The inner button is not one of
+  // those (it is the frame's own child): name and padding are one target.
+  const pressedOwnControl = useRef(false)
+  const notePress = (event: PointerEvent<HTMLDivElement>) => {
+    const control = (event.target as Element).closest('button, a')
+    pressedOwnControl.current = control !== null && control.parentElement !== event.currentTarget
+  }
+  const openFromCard = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element
+    if (!event.currentTarget.contains(target) || target.closest('button, a') !== null) return
+    if (pressedOwnControl.current) return
+    onOpen(party)
+  }
   return (
     // NOT a `<button>` (kindred#2222) — a `<div>` frame, so the chip row
     // below can host a real interactive trigger (kindred#2250) as a SIBLING
@@ -630,6 +654,8 @@ const FamilyCardInner = memo(function FamilyCardInner({
       data-family-card
       ref={setNodeRef}
       {...(isDraggable ? listeners : {})}
+      onPointerDownCapture={notePress}
+      onClick={openFromCard}
       className={`${CARD_FRAME}${relativeClass} hover:border-primary/50 transition-colors ${
         inQueue ? 'bg-card' : 'bg-background'
       } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''} ${
@@ -639,10 +665,10 @@ const FamilyCardInner = memo(function FamilyCardInner({
         isDragging ? 'opacity-40' : ''
       }`}
     >
-      {/* THE EXPLICIT INNER CONTROL (kindred#2222). Carries click, keyboard
-          activation (native `<button>` semantics) and the focus ring — the
-          same three the old single `<button>` carried, just narrowed to the
-          identity lines rather than the whole card. `attributes` lands here,
+      {/* THE EXPLICIT INNER CONTROL (kindred#2222). Carries keyboard activation
+          (native `<button>` semantics) and the focus ring, on the identity
+          lines alone; a click anywhere else on the card is the frame's
+          `openFromCard`. `attributes` lands here,
           not on the frame above: a native `<button>` is already
           `role="button"` and already `tabIndex 0`, so dnd-kit's values are
           redundant-but-harmless here, where on the frame they would be the

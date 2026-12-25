@@ -29,6 +29,9 @@ const POOL = 'inline-flex items-center gap-1 whitespace-nowrap'
 
 const CONFLICT =
   'Someone else changed the rules draft. Nothing was saved: Cancel, then Edit Plan… again to see their change.'
+/** The refused save named an older version, and the budget in the new one is as it was opened: saving again works. */
+const SAVE_AGAIN =
+  'Not saved yet: someone else changed another section first. Your typing is kept: press Save again.'
 const LOCKED =
   'Locked: the first approved budget total stands all season. The program shares still edit.'
 
@@ -49,6 +52,7 @@ export function EditPlan({
   typed,
   shareNote,
   inEffectTotal,
+  budgetMoved = false,
   onType,
   onClose,
 }: {
@@ -61,6 +65,8 @@ export function EditPlan({
   shareNote: number | null
   /** The budget total in effect (the version posted rounds read), when the rules have one. */
   inEffectTotal: number | null
+  /** Someone else changed the budget itself since the editor opened: this typing can't be saved over theirs. */
+  budgetMoved?: boolean
   onType: (plan: TypedPlan) => void
   onClose: () => void
 }) {
@@ -72,6 +78,8 @@ export function EditPlan({
     return () => setEditing(false)
   }, [setEditing])
   const [error, setError] = useState<string | null>(null)
+  // The version a refused save named. The words come from the draft the write's own refetch then reads.
+  const [refusedVersion, setRefusedVersion] = useState<number | null>(null)
   useOverlayEscape(true, () => {
     if (!save.isPending) onClose()
   })
@@ -90,6 +98,7 @@ export function EditPlan({
   const totalLocked = draft.budget_total_locked === true
   const onSave = () => {
     setError(null)
+    setRefusedVersion(null)
     let fingerprint: string
     try {
       fingerprint = savePrecondition(draft, 'budget').expected_fingerprint
@@ -111,11 +120,20 @@ export function EditPlan({
           // No "Saved to the rules draft" line to dismiss (owner 10-08): the Rules switch names the draft.
           onClose()
         },
-        onError: (caught) => setError(hasStatus(caught, 409) ? CONFLICT : caught.message),
+        onError: (caught) => {
+          if (hasStatus(caught, 409)) setRefusedVersion(draft.version)
+          else setError(caught.message)
+        },
       }
     )
   }
-  const reason = [...issues, ...(error !== null ? [error] : [])].join(' · ')
+  const conflict =
+    refusedVersion === null
+      ? null
+      : !budgetMoved && draft.version !== refusedVersion
+        ? SAVE_AGAIN
+        : CONFLICT
+  const reason = [...issues, conflict, error].filter((words) => words !== null).join(' · ')
   return (
     <EditorForm
       title="Edit Plan · the rules draft's budget section"

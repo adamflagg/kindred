@@ -35,7 +35,8 @@ import { genderNote, shownFallbackSeasons } from '../../../components/metrics/ge
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems, uncomparedRows } from '../../../utils/sessionPairing'
+import { PairedSessionName } from '../../../components/metrics/PairedSessionName'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -62,6 +63,9 @@ function waitLine(average: number | null | undefined, median: number | null | un
     </span>
   )
 }
+
+/** A session that runs with no waitlist: the server has no row for it. */
+const NO_WAITLIST = { waitlisted: 0, no_enrollment: 0, has_enrollment: 0, accepted: 0, declined: 0 }
 
 const SESSION_COLORS = [
   CHART_HUE.green,
@@ -102,7 +106,7 @@ export function transformWaitlistSessionData(
       // The shared short form (board 6), not CampMinder's raw name.
       enrolledSessions.set(
         enrolled.session_cm_id,
-        sessionName(enrolled.session_name, sessionTypeLookup[enrolled.session_name], 'short')
+        sessionName(enrolled.session_name, enrolled.session_type, 'short')
       )
     }
   }
@@ -117,7 +121,7 @@ export function transformWaitlistSessionData(
   ]
   const data: StackedBarDataItem[] = sorted.map((item) => {
     const point: StackedBarDataItem = {
-      name: sessionName(item.session_name, sessionTypeLookup[item.session_name], 'short'),
+      name: sessionName(item.session_name, item.session_type, 'short'),
       total: item.no_enrollment + item.has_enrollment,
       no_enrollment: item.no_enrollment,
     }
@@ -253,6 +257,8 @@ export default function WaitlistAnalysis() {
         : null,
     [seasons, primarySession, compSession, sessionsRun]
   )
+  // Session Details lists the sessions of the comparison table above it
+  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
 
   const primaryGrade = useMemo(
     () => (data ? transformWaitlistGradeData(data.by_grade) : []),
@@ -377,39 +383,41 @@ export default function WaitlistAnalysis() {
             </div>
 
             {/* Session Chart */}
-            {data.by_session.length > 0 && primarySession && (
+            {detailRows.length > 0 && primarySession && (
               <div data-tour="reg-waitlist-sessions">
-                <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <StackedHorizontalBarChart
-                    data={primarySession.data}
-                    segments={primarySession.segments}
-                    title={
-                      isComparing ? `${currentYear} Waitlist by Session` : 'Waitlist by Session'
-                    }
-                    labelWidth={SESSION_LABEL_WIDTH}
-                    height={waitlistSessionChartHeight(primarySession.data.length)}
-                    onBarClick={(item) =>
-                      setFilter({
-                        type: 'waitlist_total',
-                        // Bars carry the short name; find the row by position, not by name.
-                        value: String(
-                          primarySession.sorted[primarySession.data.indexOf(item)]?.session_cm_id ??
-                            ''
-                        ),
-                        label: item.name,
-                      })
-                    }
-                  />
-                  {isComparing && compSession && (
+                {data.by_session.length > 0 && (
+                  <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
                     <StackedHorizontalBarChart
-                      data={compSession.data}
-                      segments={compSession.segments}
-                      title={`${compareYear} Waitlist by Session`}
+                      data={primarySession.data}
+                      segments={primarySession.segments}
+                      title={
+                        isComparing ? `${currentYear} Waitlist by Session` : 'Waitlist by Session'
+                      }
                       labelWidth={SESSION_LABEL_WIDTH}
-                      height={waitlistSessionChartHeight(compSession.data.length)}
+                      height={waitlistSessionChartHeight(primarySession.data.length)}
+                      onBarClick={(item) =>
+                        setFilter({
+                          type: 'waitlist_total',
+                          // Bars carry the short name; find the row by position, not by name.
+                          value: String(
+                            primarySession.sorted[primarySession.data.indexOf(item)]
+                              ?.session_cm_id ?? ''
+                          ),
+                          label: item.name,
+                        })
+                      }
                     />
-                  )}
-                </div>
+                    {isComparing && compSession && (
+                      <StackedHorizontalBarChart
+                        data={compSession.data}
+                        segments={compSession.segments}
+                        title={`${compareYear} Waitlist by Session`}
+                        labelWidth={SESSION_LABEL_WIDTH}
+                        height={waitlistSessionChartHeight(compSession.data.length)}
+                      />
+                    )}
+                  </div>
+                )}
                 {compareYear !== null && sessionSummary && (
                   <ComparisonSummaryTable
                     title="Waitlist by Session Comparison"
@@ -548,7 +556,7 @@ export default function WaitlistAnalysis() {
             )}
 
             {/* Session Details Table */}
-            {data.by_session.length > 0 && (
+            {detailRows.length > 0 && (
               <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
@@ -592,66 +600,50 @@ export default function WaitlistAnalysis() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortSessionDataByCampThenQuest(
-                        data.by_session,
-                        sessionDateLookup,
-                        sessionTypeLookup
-                      ).map((session: WaitlistSessionBreakdown) => (
-                        <tr key={session.session_cm_id} className={LOOK.row}>
-                          <td className={LOOK.tdLabel}>
-                            {session.session_name}
-                            {isComparing &&
-                              compData &&
-                              (() => {
-                                // "was" when the one match is named differently.
-                                const matched = sessionSummary?.priorOf.get(session)
-                                return matched && matched.session_name !== session.session_name ? (
-                                  <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {matched.session_name})
-                                  </span>
-                                ) : null
-                              })()}
-                          </td>
-                          <td className={LOOK.tdNum}>
-                            <span
-                              className={
-                                session.no_enrollment > 0
-                                  ? 'font-semibold text-red-600 dark:text-red-400'
-                                  : ''
-                              }
+                      {detailRows.map((row) => {
+                        const session = row.current ?? (row.offered ? NO_WAITLIST : null)
+                        const compTotal = row.prior?.value ?? null
+                        const delta =
+                          compTotal !== null ? (session?.waitlisted ?? 0) - compTotal : null
+                        return (
+                          <tr key={row.key} className={LOOK.row}>
+                            <td className={LOOK.tdLabel}>
+                              <PairedSessionName row={row} year={currentYear} />
+                            </td>
+                            <td className={LOOK.tdNum}>
+                              <span
+                                className={
+                                  session && session.no_enrollment > 0
+                                    ? 'font-semibold text-red-600 dark:text-red-400'
+                                    : ''
+                                }
+                              >
+                                {formatCount(session?.no_enrollment)}
+                              </span>
+                            </td>
+                            <td className={LOOK.tdNum}>{formatCount(session?.has_enrollment)}</td>
+                            <td
+                              className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
                             >
-                              {formatCount(session.no_enrollment)}
-                            </span>
-                          </td>
-                          <td className={LOOK.tdNum}>{formatCount(session.has_enrollment)}</td>
-                          <td
-                            className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
-                          >
-                            {formatCount(session.accepted)}
-                          </td>
-                          <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
-                            {formatCount(session.declined)}
-                          </td>
-                          <td className={LOOK.tdStrongRuled}>{formatCount(session.waitlisted)}</td>
-                          {isComparing &&
-                            compData &&
-                            (() => {
-                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
-                              const delta =
-                                compTotal !== null ? session.waitlisted - compTotal : null
-                              return (
-                                <>
-                                  <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
-                                  <td
-                                    className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}
-                                  >
-                                    {delta !== null ? formatSignedCount(delta) : '\u2014'}
-                                  </td>
-                                </>
-                              )
-                            })()}
-                        </tr>
-                      ))}
+                              {formatCount(session?.accepted)}
+                            </td>
+                            <td className={`${LOOK.tdNum} text-red-600 dark:text-red-400`}>
+                              {formatCount(session?.declined)}
+                            </td>
+                            <td className={LOOK.tdStrongRuled}>
+                              {formatCount(session?.waitlisted)}
+                            </td>
+                            {isComparing && compData && (
+                              <>
+                                <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
+                                <td className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}>
+                                  {delta !== null ? formatSignedCount(delta) : '\u2014'}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>

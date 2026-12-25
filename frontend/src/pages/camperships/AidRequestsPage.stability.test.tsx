@@ -22,6 +22,9 @@ vi.mock('../../components/camperships/requests/RequestsGrid', () => ({
 vi.mock('../../hooks/camperships/useAidIntake', () => ({
   useAidIntakeSummary: () => ({ data: undefined }),
 }))
+vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
+  useAidSessionRecords: () => undefined,
+}))
 vi.mock('../../hooks/camperships/useAidGrid', () => ({
   useAidGrid: () => ({
     data: { year: 2027, rules_version: 1, rows: [...GRID_ROWS] },

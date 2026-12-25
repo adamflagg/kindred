@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, it, vi } from 'vitest'
 
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import { StatusIcon } from '../../components/admin/ConfigInputs'
 import ProcessRequestOptions from '../../components/admin/ProcessRequestOptions'
 import { SyncTab } from '../../components/admin/SyncTab'
@@ -17,7 +17,7 @@ import { CAPTURE_WAIT } from './wait'
 const noop = () => {}
 const never = () => new Promise<never>(() => {})
 
-// ---- ConfigTab
+// ---- SummerSetupPage
 interface SolverQuery {
   data: unknown
   isLoading: boolean
@@ -164,21 +164,23 @@ beforeEach(() => {
   syncPending.map = {}
 })
 
-describe('state capture: ConfigTab', () => {
-  it('ConfigTab loading', () => {
+describe('state capture: SummerSetupPage', () => {
+  it('SummerSetupPage loading', () => {
     solver.query = { data: undefined, isLoading: true, error: null }
-    const { container } = renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
-    expectFixture('state', 'config-tab-loading', normalisedHtml(container))
+    const { container } = renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
+    // The page keeps its heading and tabs while it loads: the state is the last block.
+    const loading = container.querySelector('.py-20') as Element
+    expectFixture('state', 'config-tab-loading', normalisedOuterHtml(loading))
   })
-  it('ConfigTab reset pending', () => {
+  it('SummerSetupPage reset pending', () => {
     solver.reset = { isPending: true }
-    renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
+    renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
     const btn = screen.getByTitle('Reset all settings to factory defaults')
     expectFixture('state', 'config-tab-reset-pending', normalisedOuterHtml(btn))
   })
-  it('ConfigTab saving', () => {
+  it('SummerSetupPage saving', () => {
     solver.update = { isPending: true }
-    renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
+    renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '12' } })
     const btn = screen.getByRole('button', { name: /saving/i })
     expectFixture('state', 'config-tab-saving', normalisedOuterHtml(btn))

@@ -24,13 +24,16 @@ export interface SubStats {
   // "N skipped" read as N dropped records when it was really N dropped answers across
   // some smaller, partly-overlapping set of rows.
   skipped_values?: number
+  // Set only on the bunk_requests run's `csv` entry, when it refused the uploaded file as older than the
+  // upload the season's notes came from (`RefusedUpload`, pocketbase/sync/bunk_upload_guard.go).
+  refused?: { file_uploaded_at: string; kept_uploaded_at: string }
 }
 
 // Queued sync item from the sync queue
 export interface QueuedSyncItem {
   id: string
   year: number
-  type: 'unified' | 'phase' | 'individual' // Type of queued sync
+  type: 'unified' | 'phase' | 'individual' | 'csv_upload' // Type of queued sync
   service: string
   include_custom_values?: boolean
   position: number
@@ -56,6 +59,16 @@ export interface StoppedRun {
   /** Job ids, in the order they would have run. */
   never_ran: string[]
   stopped_at: string
+}
+
+/**
+ * How long the jobs that go by enrollment have waited for a complete attendee sync, once it is three
+ * nights in a row (`EnrollmentHold`, pocketbase/sync/enrollment_hold_notice.go).
+ */
+export interface EnrollmentHold {
+  nights: number
+  /** What was wrong with the latest attendee sync. */
+  reason: 'failed' | 'errors' | 'rejected' | 'removed'
 }
 
 export interface SyncStatus {
@@ -235,6 +248,8 @@ export interface SyncStatusResponse {
   _cancelable?: boolean
   // Seasons whose last full run stopped early, newest season first
   _stopped_runs?: StoppedRun[]
+  // Absent until the hold has lasted long enough to tell staff
+  _enrollment_hold?: EnrollmentHold
   // Configured year from backend (CAMPMINDER_SEASON_ID)
   _configured_year?: number
   // Seasons the scheduled runs cover, primary first, and what picked the primary (older backends omit both)

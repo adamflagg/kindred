@@ -519,6 +519,31 @@ async def test_after_a_decision_a_deleted_response_is_flagged_and_the_request_st
 
 
 @pytest.mark.asyncio
+async def test_after_a_decision_deleting_its_response_does_not_flag_the_older_one_as_a_second() -> None:
+    # As before a decision: the older response the deleted one had superseded is auto-linked again. It was sent before
+    # the decision, so the request is flagged for the delete, not for a second response.
+    store = gform_store(
+        form_response(match_status="superseded", superseded_by="resp-rachel-2"),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0),
+        attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A),
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    _decide(store, request.id)
+    store.form_responses = [
+        form_response(),
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0, form_status="deleted"),
+    ]
+    await service.build(2027)
+    assert len(store.requests) == 1
+    after = store.requests[request.id]
+    assert (after.status, after.ask, after.form_response_id) == ("active", 450.0, "resp-rachel-2")
+    assert "form_response_deleted" in _flag_codes(after)
+    assert "form_changed_after_decision" not in _flag_codes(after)
+
+
+@pytest.mark.asyncio
 async def test_a_family_ask_event_alone_is_not_a_decision() -> None:
     store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
     service = FinancialAidIntakeService(store)

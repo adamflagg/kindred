@@ -2866,6 +2866,12 @@ export type CancellationSessionBreakdown = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Total Cancelled
    *
    * Total cancelled in this session
@@ -4786,6 +4792,12 @@ export type DrilldownAttendee = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * Session CampMinder ID
@@ -4853,6 +4865,12 @@ export type DrilldownSession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Session Cm Id
    *
@@ -5846,6 +5864,14 @@ export type ForecastResponse = {
    */
   year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Sessions
    *
    * Per-session forecast data
@@ -6189,6 +6215,12 @@ export type FormIntakeRowOut = {
    * Enrolled Session Cm Ids
    */
   enrolled_session_cm_ids?: Array<number>
+  /**
+   * Adult Reg Session Cm Ids
+   */
+  adult_reg_session_cm_ids?: {
+    [key: string]: number
+  }
   /**
    * Became
    */
@@ -6573,6 +6605,30 @@ export type FormResponseOut = {
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  request?: FormResponseRequestOut | null
+}
+
+/**
+ * FormResponseRequestOut
+ *
+ * The request of a linked response's person that it makes (or would, had another form of theirs not made it), and
+ * what becomes of it if staff Ignore… the response or link it to someone else (financial_aid_google_form.if_unlinked):
+ * withdrawn or repriced on an older form of theirs before a decision, kept and flagged after one, unchanged when it
+ * is priced on another form.
+ */
+export type FormResponseRequestOut = {
+  /**
+   * Request Id
+   */
+  request_id: string
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * If Unlinked
+   */
+  if_unlinked: 'withdrawn' | 'repriced' | 'kept' | 'unchanged'
 }
 
 /**
@@ -17767,6 +17823,12 @@ export type RetentionByPriorSession = {
    */
   prior_session: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * The session's CampMinder ID (AG folded into its parent), for lineage pairing
@@ -17848,6 +17910,12 @@ export type RetentionBySession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Base Count
    *
@@ -20813,6 +20881,10 @@ export type SocialGraphNode = {
    */
   last_year_session?: string | null
   /**
+   * Last Year Session Type
+   */
+  last_year_session_type?: string | null
+  /**
    * Last Year Bunk
    */
   last_year_bunk?: string | null
@@ -21122,14 +21194,6 @@ export type SplitSourceConfig = {
    * Original Request Id
    */
   original_request_id: string
-  /**
-   * New Type
-   */
-  new_type: string
-  /**
-   * New Target Id
-   */
-  new_target_id?: number | null
 }
 
 /**
@@ -22786,6 +22850,14 @@ export type TodaySessionsResponse = {
    */
   prior_year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Rows
    *
    * This year's sessions in session order (ruling #14)
@@ -23849,6 +23921,12 @@ export type WaitlistEnrolledSessionCount = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Count
    *
    * Number of waitlisted persons enrolled in this session
@@ -23997,6 +24075,12 @@ export type WaitlistSessionBreakdown = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Waitlisted
    *

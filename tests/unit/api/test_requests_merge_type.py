@@ -109,6 +109,14 @@ class TestAnotherRequestAlreadySaysExactlyThis:
         assert store.everything() == before
 
 
+# Owner, 2026-12-23: this pair is the solver's to settle (parent paramount), and staff who picked "not bunk with" are
+# not weakening anything.
+BOTH_KEPT = (
+    "Nothing was changed. Staff want these two kept apart and the camper's family asked for them together, so both "
+    "requests are kept and the solver decides between them. If you don't want one of them, reject it."
+)
+
+
 class TestAStaffKeepApartIsNeverWeakened:
     @pytest.mark.parametrize("staff_source", ["staff_not_bunk_with", "manual"])
     @pytest.mark.parametrize("keep", ["parent", "staff"])
@@ -124,7 +132,7 @@ class TestAStaffKeepApartIsNeverWeakened:
         response = merge(client, *ids.values(), keep=ids[keep], final_type="bunk_with")
 
         assert response.status_code == 400
-        assert "weaken a staff" in response.json()["detail"]
+        assert response.json()["detail"] == BOTH_KEPT
         assert store.everything() == before
 
     def test_leaving_it_as_a_parents_not_bunk_with_is_refused(
@@ -139,7 +147,51 @@ class TestAStaffKeepApartIsNeverWeakened:
         response = merge(client, staff, parent, final_type="not_bunk_with")
 
         assert response.status_code == 400
-        assert "weaken a staff" in response.json()["detail"]
+        assert response.json()["detail"] == BOTH_KEPT
+        assert store.everything() == before
+
+    @pytest.mark.parametrize(
+        ("other", "keep"),
+        [
+            pytest.param({"source_field": "bunking_notes"}, "staff", id="a staff note asks for the child"),
+            pytest.param(
+                {"source_field": "bunk_request_form", "requestee_id": OTHER_TARGET}, "other", id="another child"
+            ),
+        ],
+    )
+    def test_any_other_pair_says_what_it_would_weaken(
+        self, store: FakeRequestStore, client: TestClient, other: dict[str, object], keep: str
+    ) -> None:
+        """The solver has no choice to make here: only the family's own form can outweigh a staff keep-apart, and only
+        for the same child."""
+        ids = {
+            "staff": store.request("staff", "staff_not_bunk_with", "not_bunk_with"),
+            "other": store.request("other", **other),  # type: ignore[arg-type]
+        }
+
+        detail = merge(client, *ids.values(), keep=ids[keep], final_type="bunk_with").json()["detail"]
+
+        assert detail == (
+            "This merge would weaken a staff 'do not bunk with', so nothing was changed. "
+            "Leave that request on its own and reject the one you don't want."
+        )
+
+    @pytest.mark.parametrize("status", ["pending", "declined"])
+    @pytest.mark.parametrize("not_approved", ["parent", "staff"])
+    def test_it_does_not_say_the_solver_decides_when_one_is_not_approved(
+        self, store: FakeRequestStore, client: TestClient, not_approved: str, status: str
+    ) -> None:
+        """The solver reads approved requests only, so it would never weigh the two against each other."""
+        statuses = {"parent": "resolved", "staff": "resolved", not_approved: status}
+        parent = store.request("parent", "bunk_request_form", status=statuses["parent"])
+        staff = store.request("staff", "staff_not_bunk_with", "not_bunk_with", status=statuses["staff"])
+        before = store.everything()
+
+        response = merge(client, parent, staff, final_type="bunk_with")
+
+        assert response.status_code == 400
+        assert "This merge would weaken a staff" in response.json()["detail"]
+        assert "solver" not in response.json()["detail"]
         assert store.everything() == before
 
     def test_two_staff_ones_cannot_become_bunk_with(self, store: FakeRequestStore, client: TestClient) -> None:

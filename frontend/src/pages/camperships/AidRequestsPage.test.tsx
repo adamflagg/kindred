@@ -12,6 +12,7 @@ import {
   ROW_AVERY,
   ROW_SAMUEL,
 } from '../../components/camperships/requests/gridFixtures'
+import type { SessionRecords } from '../../hooks/camperships/useAidSessionNames'
 import { DETAIL_POSTED } from '../../components/camperships/season/historyFixtures'
 import { line, REGISTRAR_TODAY } from '../../components/camperships/today/todayFixtures'
 import type {
@@ -32,6 +33,10 @@ interface GridResult {
 }
 let grid: GridResult
 // A refetch landing while the page is open: set `grid`, then `await refetch()`.
+let seasonSessions: SessionRecords | undefined
+vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
+  useAidSessionRecords: () => seasonSessions,
+}))
 let bumpGrid: (() => void) | undefined
 vi.mock('../../hooks/camperships/useAidGrid', async () => {
   const { useEffect, useState } = await import('react')
@@ -219,6 +224,7 @@ beforeEach(() => {
   approved = { data: APPROVED_RULES_2026 }
   keyAsk.mockClear()
   grid = { data: LIVE, isLoading: false, error: null }
+  seasonSessions = undefined
   operation = { data: undefined, error: null, isLoading: false }
   reportIdsRead = { data: undefined, error: null }
   todayRead = { data: undefined, error: null }
@@ -259,6 +265,21 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     expect(viewLink('All')).toHaveAttribute('href', '/aid/requests?year=2027')
     expect(viewLink('On hold')).toHaveTextContent('On hold 1')
     expect(viewLink('On hold')).toHaveAttribute('href', '/aid/requests?view=holds&year=2027')
+  })
+
+  // Owner, 2026-12-23 (#2790): the season decides, so the one row that is here still says which cabin it means.
+  it("says which of the season's two all-gender cabins a row is in, once the sessions are read", () => {
+    const [name, other] = ['7th & 8th', '5th & 6th'].map(
+      (grades) => `All-Gender Cabin-Session 2 (${grades} grades)`
+    ) as [string, string]
+    const row = gridRow({ request_id: 'reqagcabin00001', session_name: name, session_type: 'ag' })
+    grid = { data: { ...LIVE, rows: [row] }, isLoading: false, error: null }
+    const { unmount } = renderAt('/aid/requests')
+    expect(screen.getByText('AG 2')).toBeInTheDocument()
+    unmount()
+    seasonSessions = new Map([name, other].map((n, i) => [i, { name: n, session_type: 'ag' }]))
+    renderAt('/aid/requests')
+    expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
   })
 
   // Spec §12.2: footnote 5 only when the rows shown hold outside money.

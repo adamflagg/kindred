@@ -8,8 +8,8 @@ import type { CardNoteSlots } from '../types/noteSlots'
 import CamperCard from './CamperCard'
 import { useBunkRequestsFromContext } from '../hooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
-import { getDisplayAgeForYear } from '../utils/displayAge'
-import { displayCampMinderAge } from '../utils/age'
+import { getDisplayAgeForYear, shownAge } from '../utils/displayAge'
+import { ageToMonths, displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { BunkUtilizationBar } from './BunkUtilizationBar'
@@ -110,9 +110,9 @@ function BunkCard({
           ? 'text-yellow-600 dark:text-yellow-400'
           : 'text-green-600 dark:text-green-400'
 
-  // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the order, the range, the gap
-  // warning and the CSV all read it, so none of them can disagree with the ages printed. Never the
-  // stored snapshot, which drifts with each row's sync date.
+  // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the order, the range and the gap
+  // warning (these two through `shownAge`) and the CSV all read it, so none of them can disagree with
+  // the ages printed. Never the stored snapshot, which drifts with each row's sync date.
   const displayAgeOf = (c: Camper) =>
     getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date)
 
@@ -204,21 +204,18 @@ function BunkCard({
       gradeRatioWarning = gradesWithPercentages.some((g) => g.percentage > 67)
     }
 
-    // Calculate age range (24 months = 2 years)
+    // Calculate age range (24 months = 2 years). A camper with no birthdate has no age, so it leaves them out;
+    // Check Bunking lists them (owner ruling 2026-12-23).
     let ageRange = null
     let ageGapWarning = false
-    if (sorted.length > 0) {
-      const youngestCamper = sorted[0]
-      const oldestCamper = sorted.at(-1)
-      if (!youngestCamper || !oldestCamper) {
-        ageRange = null
-        ageGapWarning = false
-      } else {
-        const youngest = ageOf(youngestCamper)
-        const oldest = ageOf(oldestCamper)
-        ageRange = { youngest, oldest }
-        ageGapWarning = oldest - youngest > 2.0 // 24 months
-      }
+    const ages = sorted
+      .map((c) => shownAge(c, viewingYear, c.expand?.session?.start_date))
+      .filter((age) => age !== null)
+    const youngest = ages[0]
+    const oldest = ages.at(-1)
+    if (youngest !== undefined && oldest !== undefined) {
+      ageRange = { youngest, oldest }
+      ageGapWarning = ageToMonths(oldest) - ageToMonths(youngest) > 24
     }
 
     return {

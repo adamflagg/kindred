@@ -253,7 +253,11 @@ export function RequestCard({
   const reason =
     addition === null
       ? ''
-      : originReason(addition, aidSessionName(row.session_name, row.session_type), originWords)
+      : originReason(
+          addition,
+          aidSessionName(row.session_name, row.session_type ?? ''),
+          originWords
+        )
   return (
     <div id={`request-${row.request_id}`} className={`${HH_CARD} space-y-1.5`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

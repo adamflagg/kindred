@@ -6,12 +6,18 @@
  * A sentence is a list of parts; AuditLogTab renders `strong` in bold, `chip`
  * as the role/persona chip and `mono` in small monospace (mockup v8).
  *
+ * The page's search runs on the server, which keeps its own copy of these words
+ * (api/services/admin_audit_log_words.py). Change a sentence here, there and in
+ * tests/fixtures/audit_log_lines.json together.
+ *
  * Controller ruling (2026-09-26): `user_roles` grants, removals and updates
  * are type `access` (the Go writer classifies them so) — `roles` is reserved
  * for role *definitions* (the `roles` collection). `accessSentence` handles
  * `user_roles` first, ahead of the `_superusers` check.
  */
 import { formatDateLook } from '../../../kit/dateFormats'
+import { formatLongDate } from '../../../kit/dates'
+import { formatMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -174,8 +180,72 @@ function lineageSentence(entry: AuditEntry): SentencePart[] {
   return [t(undid + did), b(session), ...(rest ? [t(rest)] : [])]
 }
 
+/** A session's fee fields in the order and words Manage > Registration shows them. */
+const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
+  ['price', 'fee'],
+  ['family_rate_standard', 'fee'],
+  ['family_rate_infant', 'infant fee'],
+]
+
+/** "2027-03-15" → "Mar 15, 2027". */
+const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
+const feeWords = (value: unknown): string | null =>
+  typeof value === 'number' ? formatMoney(value) : null
+
+/** What a season fact held before and after, in staff words. The server logs a blank as null. */
+function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
+  const before = entry.before ?? {}
+  const after = entry.after ?? {}
+  if (entry.action === 'aid_deadline')
+    return [
+      {
+        field: 'aid deadline',
+        before: dayWords(before['value']),
+        after: dayWords(after['value']),
+      },
+    ]
+  if (entry.action !== 'session_fee') return null
+  return FEE_WORD.filter(([field]) => entry.fields?.includes(field)).map(([field, word]) => ({
+    field: word,
+    before: feeWords(before[field]),
+    after: feeWords(after[field]),
+  }))
+}
+
+/** The verb for a change, and the words that follow the thing it changed. */
+function changeWords({ before, after }: FieldChange, moved: string): [did: string, how: string] {
+  if (before === null) return ['set', ` to ${after ?? 'blank'}`]
+  if (after === null) return ['cleared', `, which was ${before}`]
+  return [moved, ` from ${before} to ${after}`]
+}
+
+/** "changed Family Camp 1's fee from $500 to $550 and infant fee from $100 to $120 (2027)". */
+function feeSentence(entry: AuditEntry): SentencePart[] {
+  const changes = (seasonFactChanges(entry) ?? []).map((change) => {
+    const [did, how] = changeWords(change, 'changed')
+    return { did, what: change.field + how }
+  })
+  const did = changes[0]?.did ?? 'changed'
+  const what = changes.map((c) => (c.did === did ? c.what : `${c.did} its ${c.what}`))
+  return [
+    t(`${did} `),
+    b(firstText(entry.target_label, entry.record_id)),
+    t(`'s ${what.join(did === 'cleared' ? ', and ' : ' and ')} (${str(detailOf(entry)['year'])})`),
+  ]
+}
+
+/** "moved the 2027 aid deadline from Mar 1 to Mar 15". A day outside the season's year keeps its own year. */
+function deadlineSentence(entry: AuditEntry): SentencePart[] {
+  const year = str(detailOf(entry)['year'])
+  const change = seasonFactChanges(entry)?.[0]
+  const [did, how] = change ? changeWords(change, 'moved') : ['changed', '']
+  return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
+  if (entry.action === 'session_fee') return feeSentence(entry)
+  if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)
   if (entry.action === 'session_lineage') return lineageSentence(entry)
   if (entry.action === 'roll_forward') {
@@ -316,6 +386,8 @@ export function fieldChanges(entry: AuditEntry): FieldChange[] {
         : { field: 'role', before: null, after: role },
     ]
   }
+  const seasonFacts = seasonFactChanges(entry)
+  if (seasonFacts) return seasonFacts
   const before = entry.before ?? {}
   const after = entry.after ?? {}
   const isUserRoleUpdate = entry.collection === 'user_roles' && entry.action === 'update'

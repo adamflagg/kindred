@@ -92,3 +92,12 @@ def test_message_names_the_age_limit_concretely() -> None:
     assert "cabin-buddies" in message
     assert "24" in message
     assert "month" in message.lower()
+
+
+def test_a_member_with_no_birthdate_does_not_widen_the_group() -> None:
+    """They have no age, not age 0, so the group's spread is the other members' (owner, 2026-12-23)."""
+    from bunking.solver.feasibility import _explain_age_spread_infeasibility
+
+    input_data = _input_with_lock_group(group_id="g1", member_birthdates=["2014-01-01", "2015-09-01", ""])
+
+    assert _explain_age_spread_infeasibility(input_data) is None

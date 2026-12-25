@@ -1,6 +1,7 @@
 import { Home, ListFilter } from 'lucide-react'
 import { useCallback, useMemo, type ReactNode } from 'react'
 
+import type { SessionNamer } from '../../../utils/sessionName'
 import type { ApiAidGridRow } from '../../../types/api-types'
 import {
   DataTable,
@@ -124,6 +125,8 @@ interface RequestsGridProps {
   readonly figure?: SeasonFigure | null | undefined
   /** The Round filter the rows are narrowed to (ColumnContext.round). */
   readonly round?: RoundFilter | null | undefined
+  /** Names the season's sessions (`aidTinyNamer`), so two that share a tiny name read apart. Stable (useMemo). */
+  readonly sessionOf?: SessionNamer | undefined
 }
 
 const requestKey = (row: ApiAidGridRow) => row.request_id
@@ -184,7 +187,8 @@ function renderFor(
   ctx: ColumnContext,
   links: HouseholdLinks,
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
-  figure: SeasonFigure | null
+  figure: SeasonFigure | null,
+  sessionOf: SessionNamer | undefined
 ): DataColumn<ApiAidGridRow>['render'] {
   switch (key) {
     case 'requestedBy':
@@ -261,7 +265,7 @@ function renderFor(
       }
     case 'session':
       return (row) => {
-        const { text } = sessionCell(row)
+        const { text } = sessionCell(row, sessionOf)
         const from = row.came_from ?? null
         const origin = from === null ? null : originOf(from, row)
         // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
@@ -275,7 +279,7 @@ function renderFor(
               origin={origin}
               title={originReason(
                 from,
-                aidSessionName(row.session_name, row.session_type),
+                aidSessionName(row.session_name, row.session_type ?? ''),
                 INTAKE_WORDS
               )}
               className="flex-none"
@@ -435,7 +439,8 @@ function buildColumns(
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
   figure: SeasonFigure | null,
-  round: RoundFilter | null
+  round: RoundFilter | null,
+  sessionOf: SessionNamer | undefined
 ): Array<DataColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today, round)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
@@ -456,7 +461,7 @@ function buildColumns(
       searchable: key === 'requestedBy' || key === 'camper',
       value: (row: ApiAidGridRow) => spec.value(row, ctx),
       sortValue: spec.sortValue,
-      render: renderFor(key, ctx, links, onTick, figure),
+      render: renderFor(key, ctx, links, onTick, figure, sessionOf),
       mark: spec.noteKey !== undefined ? noteMarks?.[spec.noteKey] : undefined,
       // A money cell is cut in a narrow column ($6,866.41 in 74px): its title is the full figure.
       title:
@@ -517,6 +522,7 @@ export function RequestsGrid({
   onMarkPosted,
   figure,
   round = null,
+  sessionOf,
 }: RequestsGridProps) {
   const columns = useMemo(
     () =>
@@ -530,9 +536,22 @@ export function RequestsGrid({
         noteMarks,
         outsideMark,
         figure ?? null,
-        round
+        round,
+        sessionOf
       ),
-    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure, round]
+    [
+      view,
+      showIds,
+      tickedSeason,
+      today,
+      links,
+      onTick,
+      noteMarks,
+      outsideMark,
+      figure,
+      round,
+      sessionOf,
+    ]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: TableRowNav) => (

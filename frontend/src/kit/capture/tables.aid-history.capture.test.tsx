@@ -39,14 +39,14 @@ vi.mock('../../hooks/camperships/useAidHistory', () => ({
     reads[id] ?? { data: undefined, isLoading: true, error: null, refetch },
 }))
 
-// The season's session names (useAidSessionNames), asked for the page's own season.
+// The season's session names (useAidSessionRecords), asked for the page's own season.
 const sessionNames = new Map([
-  [9300101, 'Session 1'],
-  [9300102, 'Session 2'],
-  [1000102, 'Session 2'],
+  [9300101, { name: 'Session 1', session_type: 'main' }],
+  [9300102, { name: 'Session 2', session_type: 'main' }],
+  [1000102, { name: 'Session 2', session_type: 'main' }],
 ])
 vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
-  useAidSessionNames: (year: number) => (year === 2027 ? sessionNames : undefined),
+  useAidSessionRecords: (year: number) => (year === 2027 ? sessionNames : undefined),
 }))
 
 const VIEW: AidView = { year: 2027, asOf: { kind: 'live' } }

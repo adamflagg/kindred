@@ -693,6 +693,21 @@ describe('BunkPlanReport (PDF) — cabin rosters', () => {
     expect(pages[1]).toContain('Keep-apart requests are left off this page.')
   }, 30000)
 
+  it('prints No birthdate whole in the narrow Age column', async () => {
+    const cabin = roster('G-1')
+    if (cabin.campers[1]) cabin.campers[1].age = 'No birthdate'
+    const pages = await pagesOf(report([cabin]))
+    expect((pages[1] ?? '').replace(/\s+/g, ' ')).toContain('No birthdate')
+  }, 30000)
+
+  it('keeps a crowded cabin on one page when some campers have no birthdate', async () => {
+    const cabin = crowded([0, 0, 0, 0, 0, 0, 7, 7, 7, 7, 7, 7])
+    for (const c of cabin.campers.slice(0, 6)) c.age = 'No birthdate'
+    const pages = await pagesOf(report([cabin]))
+    expect(pages).toHaveLength(2)
+    expect(pages[1]).toContain('Keep-apart requests are left off this page.')
+  }, 30000)
+
   it('repeats the cabin name when even that cannot fit', async () => {
     const pages = await pagesOf(report([crowded(Array.from({ length: 13 }, () => 8))]))
     expect(pages.length).toBeGreaterThan(2)

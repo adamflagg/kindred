@@ -253,6 +253,10 @@ Before importing your CSV file:
 ### 1. Upload
 Staff with the bunking-manage permission use the **Upload Requests** button in the summer header (`BunkRequestsUpload`). It posts the file to `/api/custom/sync/bunk_requests_upload` for the selected year, which must be one of the two synced seasons (the current season or the one before it), then runs the CSV sync and request processing. The indicator beside the button shows when the pipeline has finished. There is no `drive/` directory and no import script any more.
 
+A file is refused, and nothing changes, when it covers fewer than half the enrolled campers whose answers are already stored for that season. That is what a report filtered to one session, or a file cut short, looks like, and importing it would delete everyone else's requests. Export the report for the whole season.
+
+An upload that lands while another import or processing run is going is saved and queued, and starts when that run ends. The page says so.
+
 ### 2. What the upload does
 - Saves the file as `pb_data/bunk_requests/<year>_latest.csv`, backing up the previous one
 - Syncs each row into `original_bunk_requests`, skipping rows whose text has not changed
@@ -260,7 +264,7 @@ Staff with the bunking-manage permission use the **Upload Requests** button in t
 - Flags low-confidence matches for manual review
 
 ### 3. Re-uploading
-Re-upload is safe: unchanged rows are detected and left alone, so only new or edited text is reprocessed.
+Re-upload is safe: unchanged rows are detected and left alone, so only new or edited text is reprocessed. An answer that changed replaces the requests made from the old one, and a cell that is now blank removes them, staff's edits of those requests included, until the camper's last summer session has ended; after that a blank cell removes nothing. Requests staff made by hand stay. A column the file does not have changes nothing.
 
 ### 4. Review Import Results
 The pipeline indicator and the sync status page report:

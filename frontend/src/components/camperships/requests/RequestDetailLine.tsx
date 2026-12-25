@@ -217,7 +217,11 @@ export function RequestDetailLine({
   const step = stepOf(next, row, links, onTick, onMarkPosted)
   // Why it is here though the aid form did not make it: one plain line, the household card's.
   const reason = row.came_from
-    ? originReason(row.came_from, aidSessionName(row.session_name, row.session_type), INTAKE_WORDS)
+    ? originReason(
+        row.came_from,
+        aidSessionName(row.session_name, row.session_type ?? ''),
+        INTAKE_WORDS
+      )
     : ''
   const left = (
     <div data-detail-left="" className="flex min-w-0 flex-col gap-1">

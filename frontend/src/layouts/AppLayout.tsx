@@ -1,5 +1,4 @@
 import { formatDateLook } from '../kit/dateFormats'
-import { formatCampDateTime } from '../kit/dates'
 import { Spinner } from '../kit/States'
 import { useState, useEffect, useRef } from 'react'
 import { Avatar } from '../kit/Avatar'
@@ -64,6 +63,7 @@ import { VersionMenuRow } from '../components/VersionInfo'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
+import { SUMMER_SETUP_ACCESS, SUMMER_SETUP_PATH } from '../config/summerSetup'
 import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../config/weekendSetup'
 import { AidNavLinks } from '../components/camperships/shell/AidNavLinks'
 import { PROGRAM_BUTTONS } from '../config/programButtons'
@@ -140,7 +140,10 @@ function WeekendFreshness({
           // The hover names the SAME run as the relative time beside it
           // (kindred#2760). `lodging_assignments` is a different, year-wide
           // job, so its time and counts could contradict the "N ago".
-          title={`Last housing sync • ${formatCampDateTime(housingSyncedAt)}`}
+          // 12-hour, like the "Bunk notes uploaded" note beside it (owner,
+          // 2026-12-24). Summer's sync hover (`buildSyncTooltip`) is still
+          // 24-hour: he was asked about this one only.
+          title={`Last housing sync • ${formatDateLook(new Date(housingSyncedAt), 'usMonthDayTime')}`}
         />
       )}
       {/*
@@ -333,7 +336,7 @@ export const AppLayout = () => {
   }
 
   return (
-    <div className={`min-h-screen ${activeProgram === 'aid' ? '' : 'bg-background'}`}>
+    <div className="bg-background min-h-screen">
       {/* One sticky block: the admin preview strip (only while previewing) sits
           above the nav and never scrolls away or overlaps it. */}
       <div data-app-chrome className="sticky top-0 z-50">
@@ -451,6 +454,15 @@ export const AppLayout = () => {
                     <NavLinkItem
                       to={keepSeason(WEEKEND_SETUP_PATH, location.search)}
                       active={isActiveRoute(WEEKEND_SETUP_PATH)}
+                    >
+                      Setup
+                    </NavLinkItem>
+                  )}
+                {activeProgram === 'summer' &&
+                  canSeeTab(SUMMER_SETUP_ACCESS, { hasPermission, isAdmin }) && (
+                    <NavLinkItem
+                      to={keepSeason(SUMMER_SETUP_PATH, location.search)}
+                      active={isActiveRoute(SUMMER_SETUP_PATH)}
                     >
                       Setup
                     </NavLinkItem>

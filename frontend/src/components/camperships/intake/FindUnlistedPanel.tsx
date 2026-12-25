@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { UNLISTED_MIN, useAidIntakeUnlisted } from '../../../hooks/camperships/useAidIntake'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { KIT_BODY, KIT_BTN2, KIT_POPEN_META, KIT_SMALL } from '../../../kit/tokens'
 import { EditorForm } from '../../../kit/EditorLayout'
 import { RowAction } from '../../../kit/RowAction'
@@ -15,16 +16,22 @@ import type { FormIntakeRowOut } from './intakeTypes'
  * registration ask), and opens Add a Request… on one. A camper CampMinder links to no household cannot be added.
  */
 export function FindUnlistedPanel({
+  season,
   onAdded,
   onClose,
 }: {
+  /** The season's sessions (useAidSessionRecords), which decide the names that would read the same. */
+  season?: SessionRecords | undefined
   onAdded: (row: FormIntakeRowOut, status: string) => void
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<FormIntakeRowOut | null>(null)
   const read = useAidIntakeUnlisted(query)
-  const names = useMemo(() => sessionIndex(read.data?.sessions ?? []), [read.data])
+  const names = useMemo(
+    () => sessionIndex(read.data?.sessions ?? [], season?.values()),
+    [read.data, season]
+  )
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => box.current?.focus(), [])
   const searching = query.trim().length >= UNLISTED_MIN
