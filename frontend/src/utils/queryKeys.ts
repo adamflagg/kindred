@@ -610,6 +610,9 @@ export const queryKeys = {
   expandedSourceLinksPrefix: () => ['expanded-source-links'] as const,
   /** What is merged into one request: the Split window's list. */
   absorbedRequests: (requestId: string | undefined) => ['absorbed-requests', requestId] as const,
+  /** The link to its own answer. Under the same prefix: a merge or a split changes both. */
+  ownSourceLink: (requestId: string | undefined) =>
+    ['absorbed-requests', requestId, 'own-source-link'] as const,
   absorbedRequestsPrefix: () => ['absorbed-requests'] as const,
 
   // Solver runs (debug view) — see frontend/src/hooks/useSolverRuns.ts
