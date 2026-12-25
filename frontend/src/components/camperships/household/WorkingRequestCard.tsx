@@ -295,7 +295,7 @@ export function WorkingRequestCard({
     )
   // `caseworkOffers` offers neither on a loaded request: this says why, where they would be.
   const loadedNote = isLoadedRequest(row) ? (
-    <span className={HH_NOTE}>· Loaded from past records, read-only</span>
+    <span className={HH_NOTE}>· Loaded from past records: amounts are read-only</span>
   ) : undefined
 
   const close = closeIfStill(open)

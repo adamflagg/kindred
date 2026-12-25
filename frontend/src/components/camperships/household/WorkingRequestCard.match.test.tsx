@@ -100,7 +100,7 @@ describe('Set Match… on the request card', () => {
 })
 
 describe('a request loaded from past records', () => {
-  const NOTE = 'Loaded from past records, read-only'
+  const NOTE = 'Loaded from past records: amounts are read-only'
 
   // The server refuses a cost and a match on any request with a loaded round (`_live`, `_reproduced_refusal`).
   it.each(['reproduced', 'campminder_only'])(
