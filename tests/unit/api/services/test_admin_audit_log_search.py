@@ -1,0 +1,258 @@
+"""The Audit Log's search finds the words on screen (Manage > Audit Log).
+
+tests/fixtures/audit_log_lines.json holds one stored row per kind of line with
+the sentence the screen shows for it; auditSentences.test.ts holds the screen
+to the same file. PocketBase is faked by a table that evaluates the filter and
+sends back only the columns asked for."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from api.schemas.admin_audit_log import AuditLogPage
+from api.services.admin_audit_log_service import AdminAuditLogService
+from tests.fixtures.pb_projection import project
+
+SHARED = json.loads((Path(__file__).parents[3] / "fixtures" / "audit_log_lines.json").read_text())
+LINES: list[dict[str, Any]] = SHARED["lines"]
+
+_BLANK: dict[str, Any] = {
+    "collection": "",
+    "record_id": "",
+    "target_label": "",
+    "before": None,
+    "after": None,
+    "fields": "",
+    "session_id": "",
+    "detail": None,
+    "ip": "10.0.20.5",
+}
+_CLAUSE = re.compile(r"""([\w.]+) (!=|=|~) (\d+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""")
+
+
+def _holds(row: dict[str, Any], clause: re.Match[str]) -> str:
+    field, op, literal = clause.groups()
+    want = re.sub(r"\\(.)", r"\1", literal[1:-1]) if literal[0] in "\"'" else literal
+    have = str(row[field])
+    return str(want.lower() in have.lower() if op == "~" else (have == want) is (op == "="))
+
+
+class FakeTable:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+        self.calls: list[dict[str, Any]] = []
+
+    def _read(self, query: dict[str, Any]) -> list[SimpleNamespace]:
+        self.calls.append(query)
+        kept = []
+        for row in self.rows:
+            said = _CLAUSE.sub(lambda clause, row=row: _holds(row, clause), query["filter"])  # type: ignore[misc]
+            assert re.fullmatch(r"(True|False|&&|\|\||[ ()])+", said), said
+            if eval(said.replace("&&", "and").replace("||", "or")):  # noqa: S307
+                kept.append(row)
+        for key in reversed(query.get("sort", "").split(",")):
+            if key:
+                kept.sort(key=lambda row, key=key: row[key.lstrip("-")], reverse=key.startswith("-"))  # type: ignore[misc]
+        return [SimpleNamespace(**project(row, query.get("fields"))) for row in kept]
+
+    def get_list(self, page: int, per_page: int, query_params: dict[str, Any]) -> SimpleNamespace:
+        rows = self._read(query_params)
+        return SimpleNamespace(items=rows[(page - 1) * per_page : page * per_page], total_items=len(rows))
+
+    def get_full_list(self, batch: int, query_params: dict[str, Any]) -> list[SimpleNamespace]:
+        return self._read(query_params)
+
+
+class FakePB:
+    def __init__(self, rows: list[dict[str, Any]], sessions: list[dict[str, Any]] | None = None) -> None:
+        self.tables = {"admin_audit_log": FakeTable(rows), "camp_sessions": FakeTable(sessions or [])}
+
+    def collection(self, name: str) -> FakeTable:
+        return self.tables[name]
+
+
+def _stored(line: dict[str, Any], row_id: str) -> list[dict[str, Any]]:
+    row = _BLANK | SHARED["base"] | line["row"] | {"id": row_id}
+    row["created"] = datetime.fromisoformat(row["created"]).replace(tzinfo=None)
+    if "ended" not in line:
+        return [row]
+    stop = row | {"id": f"{row_id}-stop", "action": "view_as_stop", "detail": None}
+    stop["created"] = datetime.fromisoformat(line["ended"]).replace(tzinfo=None)
+    return [row, stop]
+
+
+def _whole_log() -> FakePB:
+    """Every kind of line in one log, each under its name in the shared file."""
+    sessions = {
+        (subject["year"], subject["cm_id"]): line["session_name"]
+        for line in LINES
+        if "session_name" in line
+        for subject in [line["row"]["detail"]["subject"]]
+    }
+    return FakePB(
+        [row for line in LINES for row in _stored(line, line["name"])],
+        [{"year": year, "cm_id": cm_id, "name": name} for (year, cm_id), name in sessions.items()],
+    )
+
+
+async def _page(pb: FakePB, q: str | None, **asked: Any) -> AuditLogPage:
+    state: dict[str, Any] = {"types": [], "actor": None, "sign_ins": True, "page": 1, "per_page": 25} | asked
+    return await AdminAuditLogService(pb).list_page(q=q, **state)
+
+
+async def _found(q: str, pb: FakePB | None = None, **asked: Any) -> list[str]:
+    """The names of every line `q` finds, all pages together."""
+    pb = pb or _whole_log()
+    names: list[str] = []
+    for page in range(1, 100):
+        got = await _page(pb, q, page=page, **asked)
+        names += [item.id for item in got.items]
+        if len(names) >= got.total:
+            assert len(names) == got.total == len(set(names))
+            return names
+    raise AssertionError("the pages never reached the total")
+
+
+def _words_on_screen(line: dict[str, Any]) -> list[str]:
+    sentence = line["sentence"]
+    for value in line.get("values", []):
+        sentence = sentence.replace(value, " ")
+    return [word for word in sentence.split() if re.search(r"\w", word)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("line", LINES, ids=[line["name"] for line in LINES])
+async def test_every_word_of_a_line_finds_it(line: dict[str, Any]) -> None:
+    pb = _whole_log()
+    words = _words_on_screen(line)
+    for typed in [*words, " ".join(words), SHARED["type_labels"][line["row"]["type"]]]:
+        assert line["name"] in await _found(typed, pb), typed
+
+
+@pytest.mark.asyncio
+async def test_fee_finds_the_fee_lines_and_nothing_else() -> None:
+    wanted = {line["name"] for line in LINES if line["row"]["action"] == "session_fee"}
+    assert set(await _found("fee")) == wanted
+    assert set(await _found("infant fee")) == {line["name"] for line in LINES if "infant fee" in line["sentence"]}
+
+
+@pytest.mark.asyncio
+async def test_words_match_in_any_order_and_across_who_and_what() -> None:
+    assert await _found("Fee Session 2 cleared") == ["fee cleared"]
+    assert await _found("alex rivera cleared session 2's fee") == ["fee cleared"]
+
+
+@pytest.mark.asyncio
+async def test_a_number_matches_only_itself() -> None:
+    """ "2" is on a Session 2 line, and is not "2027"."""
+    assert await _found("weekend status 2") == []
+    assert "both weekend fees changed" not in await _found("fee 2")
+
+
+@pytest.mark.asyncio
+async def test_the_words_follow_what_the_line_says_happened() -> None:
+    assert set(await _found("cleared fee")) == {"fee cleared", "both weekend fees cleared"}
+    assert set(await _found("no end recorded")) == {"an open preview", "a preview with no name"}
+    assert set(await _found("made admin", types=["access"])) == {"made an admin"}
+
+
+@pytest.mark.asyncio
+async def test_a_role_name_finds_who_was_given_it_and_who_previewed_it() -> None:
+    found = set(await _found("Registrar"))
+    assert found == {"role given", "role changed", "a whole preview", "an open preview"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["3,200", "3200", "$550", "Mar 15", "2027-03-15", "Robin Vale", "false"])
+async def test_before_and_after_values_are_never_searched(value: str) -> None:
+    pb = _whole_log()
+    assert await _found(value, pb) == []
+    for query in pb.collection("admin_audit_log").calls:
+        assert not {"before", "after"} & set(query.get("fields", "before").split(",")), query
+
+
+@pytest.mark.asyncio
+async def test_what_a_preview_was_allowed_to_do_is_not_searched() -> None:
+    """The rest of `detail` is not on screen."""
+    detail = {"persona": "Finance", "permissions": ["bunking.manage"]}
+    line = {"row": {"type": "view_as", "action": "view_as_start", "session_id": "preview-0009", "detail": detail}}
+    assert await _found("bunking.manage", FakePB(_stored(line, "preview"))) == []
+
+
+@pytest.mark.asyncio
+async def test_what_search_found_before_it_still_finds() -> None:
+    """The stored names, though the screen shows other words for them."""
+    assert "fee changed" in await _found("sessiontwo00001")
+    assert "fee changed" in await _found("camp_sessions")
+    assert "infant fee changed" in await _found("family_rate_infant")
+    assert "deadline moved" in await _found("registration.2027.aid_application_deadline")
+    assert len(await _found("alex.rivera@example.com")) == len(LINES)
+
+
+@pytest.mark.asyncio
+async def test_search_keeps_to_the_other_filters() -> None:
+    assert await _found("PocketBase", sign_ins=False) == ["server settings"]
+    assert set(await _found("PocketBase", types=["access"], sign_ins=True)) == {"signed in behind the app"}
+    assert await _found("fee", actor="somebody.else@example.com") == []
+
+
+@pytest.mark.asyncio
+async def test_search_covers_every_page_newest_first() -> None:
+    """The counts are the whole log's, and a page past the end is empty."""
+    fee = next(line for line in LINES if line["name"] == "fee changed")
+    alias = next(line for line in LINES if line["name"] == "cabin alias removed")
+    rows = []
+    for n in range(80):
+        [row] = _stored(fee if n % 2 else alias, f"row{n:03}")
+        rows.append(row | {"created": datetime(2026, 9, 1) + timedelta(hours=n)})
+    pb = FakePB(rows)
+    first, last, past = [await _page(pb, "fee", page=page, per_page=15) for page in (1, 3, 4)]
+    assert [first.total, last.total, past.total] == [40, 40, 40]
+    assert [item.id for item in first.items] == [f"row{n:03}" for n in range(79, 49, -2)]
+    assert [item.id for item in last.items] == [f"row{n:03}" for n in range(19, 0, -2)]
+    assert past.items == []
+
+
+@pytest.mark.asyncio
+async def test_a_found_line_comes_back_whole() -> None:
+    """Search reads a few columns; the page still shows them all."""
+    pb = _whole_log()
+    [item] = (await _page(pb, "session 2 changed fee")).items
+    assert (item.before, item.after, item.ip) == ({"price": 3000}, {"price": 3200}, "10.0.20.5")
+    [preview] = (await _page(pb, "previewed 14 min")).items
+    assert preview.ended == "2026-09-25T16:34:07Z"
+    [link] = (await _page(pb, "undid session b")).items
+    assert link.target_label == "Session B (2027)"
+
+
+@pytest.mark.asyncio
+async def test_many_linked_sessions_stay_inside_pocketbases_filter_limits() -> None:
+    """PocketBase refuses a filter past 200 clauses or 3,500 characters."""
+    line = next(line for line in LINES if line["name"] == "session link: link")
+    rows, sessions = [], []
+    for n in range(250):
+        [row] = _stored(line, f"row{n:03}")
+        rows.append(row | {"detail": {"edit": "link", "subject": {"year": 2027, "cm_id": 9100000 + n}}})
+        sessions.append({"year": 2027, "cm_id": 9100000 + n, "name": f"Weekend {n}"})
+    pb = FakePB(rows, sessions)
+    assert await _found("linked weekend 249", pb) == ["row249"]
+    for table in pb.tables.values():
+        for query in table.calls:
+            assert len(query["filter"]) <= 3500
+            assert len(_CLAUSE.findall(query["filter"])) <= 200
+
+
+@pytest.mark.asyncio
+async def test_without_a_search_the_log_is_read_a_page_at_a_time() -> None:
+    pb = _whole_log()
+    page = await _page(pb, "  ")
+    assert (len(page.items), page.total) == (25, len(LINES))
+    listed = pb.collection("admin_audit_log").calls[0]
+    assert "fields" not in listed

@@ -256,6 +256,7 @@ tmp/
 !scripts/guide/facts.json
 !tests/fixtures/session_order_cases.json
 !tests/fixtures/session_lineage_cases.json
+!tests/fixtures/audit_log_lines.json
 !tests/unit/bunking/satisfaction/baselines/*.json
 !bunking/satisfaction/test_fixtures/*.json
 !pocketbase/rbac/testdata/*.json
