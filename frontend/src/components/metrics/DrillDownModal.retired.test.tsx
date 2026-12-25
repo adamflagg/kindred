@@ -43,6 +43,7 @@ function camper(over: Partial<DrilldownAttendee>): DrilldownAttendee {
     grade: 6,
     gender: 'F',
     session_name: 'Session 2',
+    session_type: 'main',
     session_cm_id: 1001,
     status: 'enrolled',
     is_returning: false,
@@ -68,8 +69,9 @@ beforeEach(() => {
       person_id: 1000002,
       first_name: 'Liam',
       last_name: 'Garcia',
-      sessions: [{ session_name: 'Session 3', session_cm_id: 1002 }],
+      sessions: [{ session_name: 'Session 3', session_type: 'main', session_cm_id: 1002 }],
       session_name: 'Session 3',
+      session_type: 'main',
       session_cm_id: 1002,
     }),
   ]

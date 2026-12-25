@@ -248,9 +248,11 @@ class MetricsSQLRepository:
         year: int,
         session_types: list[str] | None = None,
     ) -> dict[int, Any]:
-        """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'."""
+        """Fetch sessions as dict keyed by cm_id (int). Includes PB 'id'.
+
+        `retired_at` is '' while live: a session CampMinder no longer returns, with nobody in it, did not run."""
         sql = """SELECT id, cm_id, name, session_type, parent_id,
-                        start_date, end_date
+                        start_date, end_date, retired_at
                  FROM camp_sessions WHERE year = ?"""
         params: list[Any] = [year]
 
@@ -269,6 +271,7 @@ class MetricsSQLRepository:
                 parent_id=r["parent_id"],
                 start_date=r["start_date"],
                 end_date=r["end_date"],
+                retired_at=r["retired_at"] or "",
             )
             for r in rows
         }

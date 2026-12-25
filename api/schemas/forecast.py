@@ -174,6 +174,13 @@ class ForecastLengthTable(BaseModel):
 
 class ForecastResponse(BaseModel):
     year: int
+    session_types: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Each session's session_type by its name, for this season and each one it is compared with. The answer lists "
+            "sessions by name alone in places, and the page prints a name by its type"
+        ),
+    )
     sessions: list[SessionForecast] = Field(description="Per-session forecast data")
     grand_total: SessionForecast = Field(description="Summed totals across sessions")
     week_number: int | None = Field(None, description="Week number relative to registration anchor")
@@ -309,6 +316,7 @@ class ProgramForecast(BaseModel):
 
 class ProgramNotOffered(BaseModel):
     name: str
+    program_type: str = Field(description="As on the rows, so the page names it as it names them")
     prior: int
 
 

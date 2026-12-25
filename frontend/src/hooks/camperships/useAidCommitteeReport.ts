@@ -9,6 +9,7 @@ import { queryKeys } from '../../utils/queryKeys'
 import { useApiWithAuth } from '../useApiWithAuth'
 import { useYear } from '../useCurrentYear'
 import { usePermissions } from '../usePermissions'
+import { standInForDate } from './reportStandIn'
 
 /**
  * The committee's year-over-year tables (spec §9.7; S4-2): one read, seasons 2022 to this one, P rows
@@ -22,9 +23,11 @@ export function useAidCommitteeReport(requestSet: AidRequestSet, enabled = true)
   const { isLoading: authLoading } = useAuth()
   const { hasPermission } = usePermissions()
   const params = useMemo(() => committeeQuery(requestSet), [requestSet])
+  const queryKey = queryKeys.aidReport(year, 'committee', params)
   return useQuery({
-    queryKey: queryKeys.aidReport(year, 'committee', params),
+    queryKey,
     queryFn: () => fetchAidCommitteeReport(fetchWithAuth, year, params),
     enabled: enabled && year > 0 && !authLoading && hasPermission(Permission.FINANCIAL_AID_VIEW),
+    placeholderData: standInForDate(queryKey),
   })
 }

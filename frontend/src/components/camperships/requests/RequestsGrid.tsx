@@ -1,6 +1,7 @@
 import { Home, ListFilter } from 'lucide-react'
 import { useCallback, useMemo, type ReactNode } from 'react'
 
+import type { SessionNamer } from '../../../utils/sessionName'
 import type { ApiAidGridRow } from '../../../types/api-types'
 import {
   DataTable,
@@ -118,6 +119,8 @@ interface RequestsGridProps {
   readonly onMarkPosted?: MarkPosted | undefined
   /** The Season figure the rows are narrowed to: a row that has moved past its round is tagged (owner 12-09). */
   readonly figure?: SeasonFigure | null | undefined
+  /** Names the season's sessions (`aidTinyNamer`), so two that share a tiny name read apart. Stable (useMemo). */
+  readonly sessionOf?: SessionNamer | undefined
 }
 
 const requestKey = (row: ApiAidGridRow) => row.request_id
@@ -174,7 +177,8 @@ function renderFor(
   ctx: ColumnContext,
   links: HouseholdLinks,
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
-  figure: SeasonFigure | null
+  figure: SeasonFigure | null,
+  sessionOf: SessionNamer | undefined
 ): DataColumn<ApiAidGridRow>['render'] {
   switch (key) {
     case 'requestedBy':
@@ -251,7 +255,7 @@ function renderFor(
       }
     case 'session':
       // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
-      return (row) => <span className={KIT_CUT}>{sessionCell(row).text}</span>
+      return (row) => <span className={KIT_CUT}>{sessionCell(row, sessionOf).text}</span>
     case 'stage':
       return (row) => {
         const stage = requestStage(row)
@@ -403,7 +407,8 @@ function buildColumns(
   onTick: ((row: ApiAidGridRow, action: TickAction) => void) | undefined,
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
-  figure: SeasonFigure | null
+  figure: SeasonFigure | null,
+  sessionOf: SessionNamer | undefined
 ): Array<DataColumn<ApiAidGridRow>> {
   const ctx: ColumnContext = columnContext(view, today)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
@@ -424,7 +429,7 @@ function buildColumns(
       searchable: key === 'requestedBy' || key === 'camper',
       value: (row: ApiAidGridRow) => spec.value(row, ctx),
       sortValue: spec.sortValue,
-      render: renderFor(key, ctx, links, onTick, figure),
+      render: renderFor(key, ctx, links, onTick, figure, sessionOf),
       mark: spec.noteKey !== undefined ? noteMarks?.[spec.noteKey] : undefined,
       // A money cell is cut in a narrow column ($6,866.41 in 74px): its title is the full figure.
       title:
@@ -484,6 +489,7 @@ export function RequestsGrid({
   onTick,
   onMarkPosted,
   figure,
+  sessionOf,
 }: RequestsGridProps) {
   const columns = useMemo(
     () =>
@@ -496,9 +502,10 @@ export function RequestsGrid({
         onTick,
         noteMarks,
         outsideMark,
-        figure ?? null
+        figure ?? null,
+        sessionOf
       ),
-    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure]
+    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure, sessionOf]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: TableRowNav) => (

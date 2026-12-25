@@ -11,6 +11,8 @@ export interface UploadResponse {
   header_count: number
   sync_started: boolean
   process_requests_started?: boolean
+  /** Another import or processing run was going: this file is saved and starts when it ends. */
+  queued?: boolean
 }
 
 export interface UploadError {

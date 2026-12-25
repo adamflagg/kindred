@@ -29,7 +29,7 @@ import { coveringWriteIns, writeInDemand, writeInEntries, writeInOccupantLabel }
 export interface PrintableLodgingBoardProps {
   parties: RosterPartyRow[]
   units: LodgingUnitRow[]
-  /** The weekend's identity name, e.g. "Family Camp 2" (`sessionName(..., 'identity')`). */
+  /** The weekend's identity name, e.g. "Family Camp 2" (`sessionName(..., 'short')`). */
   weekendName: string
   year: number
   /** As `LodgingBoard` takes it: decides the write-in arithmetic, as on the card. */

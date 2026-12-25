@@ -66,12 +66,14 @@ import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefini
 import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { Permission } from '../../constants/permissions'
+import { aidTinyNamer } from '../../components/camperships/sessions/sessionShort'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useAidGrid } from '../../hooks/camperships/useAidGrid'
 import { useAidHistoryOperation } from '../../hooks/camperships/useAidHistory'
 import { useAidReportRequests } from '../../hooks/camperships/useAidReportRequests'
 import { useAidDefinitions } from '../../hooks/camperships/useAidDefinitions'
 import { useAidApprovedRules } from '../../hooks/camperships/useAidRules'
+import { useAidSessionRecords } from '../../hooks/camperships/useAidSessionNames'
 import { useAidKeyAsk, useAidTickPosted } from '../../hooks/camperships/useAidWrites'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
@@ -106,6 +108,12 @@ export default function AidRequestsPage() {
     setParams,
   } = useGridParams()
   const grid = useAidGrid()
+  // Until the season's sessions are read, each row still prints its tiny name; only a shared one waits.
+  const seasonSessions = useAidSessionRecords(year)
+  const sessionOf = useMemo(
+    () => aidTinyNamer([...(seasonSessions?.values() ?? [])]),
+    [seasonSessions]
+  )
   const opRead = useAidHistoryOperation(op ?? '', { enabled: op !== null })
   // While the operation loads (or failed), an empty set: the grid shows none of its rows rather than all of them.
   const opIds = useMemo(
@@ -334,7 +342,8 @@ export default function AidRequestsPage() {
       tickPlan(
         (rows ?? []).filter((r) => asked.has(r.request_id)),
         tickRequest.action,
-        new Set([...asked].filter((k) => hiddenKeys.has(k)))
+        new Set([...asked].filter((k) => hiddenKeys.has(k))),
+        sessionOf
       )
     )
   }
@@ -665,6 +674,7 @@ export default function AidRequestsPage() {
               tickedSeason={data.ticked_season}
               today={today}
               figure={figure}
+              sessionOf={sessionOf}
               csvFilename={csvFilename}
               highlighted={highlighted}
               onHighlight={canWork ? walk.onHighlight : onHighlight}

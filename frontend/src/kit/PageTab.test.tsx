@@ -44,20 +44,8 @@ const LOOKS: readonly LookRow[] = [
   {
     look: 'jump',
     base: 'inline-flex h-5 items-center gap-1 rounded-md px-2 text-xs leading-4 whitespace-nowrap no-underline',
-    on: 'bg-primary text-primary-foreground font-semibold',
-    off: 'text-muted-foreground hover:text-foreground font-medium',
-  },
-  {
-    look: 'tint-strip',
-    base: 'flex flex-shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors',
-    on: 'bg-forest-100 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200',
-    off: 'bg-muted/50 dark:bg-muted text-muted-foreground hover:bg-muted',
-  },
-  {
-    look: 'tint-side',
-    base: 'block w-full rounded-lg px-4 py-3.5 text-left transition-colors',
-    on: 'bg-forest-100 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200',
-    off: 'text-muted-foreground hover:bg-muted/50 dark:hover:bg-muted',
+    on: 'bg-primary text-primary-foreground font-bold',
+    off: 'text-muted-foreground hover:text-foreground font-normal',
   },
 ]
 
@@ -72,7 +60,7 @@ function button(look: PageTabLook, active: boolean) {
 describe('PageTab', () => {
   it('covers every look', () => {
     expect(LOOKS.map((l) => l.look).sort()).toEqual(
-      ['pill', 'sub', 'on-band', 'fold', 'jump', 'tint-strip', 'tint-side'].sort()
+      ['pill', 'sub', 'on-band', 'fold', 'jump'].sort()
     )
   })
 
@@ -244,15 +232,6 @@ describe('PageTab', () => {
     expect(band.container.querySelector('button')?.innerHTML).toBe(
       'People<span class="font-medium tabular-nums opacity-75">5</span>'
     )
-    band.unmount()
-    const strip = render(
-      <PageTab look="tint-strip" active onClick={noop} count={3}>
-        Rules
-      </PageTab>
-    )
-    expect(strip.container.querySelector('button')?.innerHTML).toBe(
-      'Rules<span class="text-sm opacity-60">(3)</span>'
-    )
   })
 
   it('fold draws its caret', () => {
@@ -273,24 +252,6 @@ describe('PageTab', () => {
     expect(off.container.querySelector('span')?.textContent).toBe('▸')
   })
 
-  it('tint-side draws icon, label and meta', () => {
-    const { container } = render(
-      <PageTab look="tint-side" active onClick={noop} icon={Info} meta="3 rules">
-        Awards
-      </PageTab>
-    )
-    const root = container.querySelector('button')
-    const wrap = root?.firstElementChild
-    expect(wrap?.getAttribute('class')).toBe('flex items-center gap-3')
-    expect(wrap?.children[0]?.getAttribute('class')).toContain('h-5 w-5')
-    const col = wrap?.children[1]
-    expect(col?.getAttribute('class')).toBe('flex-1')
-    expect(col?.children[0]?.getAttribute('class')).toBe('text-base font-semibold')
-    expect(col?.children[0]?.textContent).toBe('Awards')
-    expect(col?.children[1]?.getAttribute('class')).toBe('text-muted-foreground mt-0.5 text-sm')
-    expect(col?.children[1]?.textContent).toBe('3 rules')
-  })
-
   it("bars and parts hold today's strings", () => {
     expect(PAGE_TAB_BAR).toEqual({
       row: 'flex flex-wrap items-center gap-1.5',
@@ -303,8 +264,6 @@ describe('PageTab', () => {
       'jump-bar':
         'bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]',
       jump: 'border-border flex h-[26px] shrink-0 items-center gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 whitespace-nowrap',
-      'tint-strip': '-mx-1 flex scrollbar-none gap-2 overflow-x-auto px-1 pb-2',
-      'tint-side': 'sticky top-4 space-y-1.5',
     })
     expect(PAGE_TAB_PART).toEqual({
       foldMeta: 'text-muted-foreground text-xs font-normal',

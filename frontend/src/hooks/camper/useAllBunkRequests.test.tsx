@@ -6,18 +6,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAllBunkRequests } from './useAllBunkRequests'
 
 const down = vi.hoisted(() => ({ collection: '' }))
+const asked = vi.hoisted(() => ({ filter: '' }))
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: (name: string) => ({
-      getFullList: () =>
-        name === down.collection
+      getFullList: ({ filter }: { filter: string }) => {
+        if (name === 'bunk_requests') asked.filter = filter
+        return name === down.collection
           ? Promise.reject(new Error('read timed out'))
           : Promise.resolve(
               name === 'persons'
                 ? [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia' }]
                 : [{ id: 'r1', requestee_id: 1000002 }]
-            ),
+            )
+      },
     }),
   },
 }))
@@ -37,6 +40,15 @@ describe('useAllBunkRequests', () => {
     await waitFor(() => {
       expect(result.current.allBunkRequests[0]?.requestedPersonName).toBe('Liam Garcia')
     })
+  })
+
+  it('leaves out a request staff merged into another, but not a pending or declined one', async () => {
+    const { result } = renderHook(() => useAllBunkRequests(1000001, 2026), { wrapper })
+    await waitFor(() => {
+      expect(result.current.allBunkRequests).toHaveLength(1)
+    })
+    expect(asked.filter).toContain('(merged_into = "" || merged_into = null)')
+    expect(asked.filter).not.toContain('status')
   })
 
   it.each(['bunk_requests', 'persons'])('reports a failed %s read', async (collection) => {

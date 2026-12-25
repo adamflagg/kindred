@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from datetime import date
-from decimal import Decimal
 from typing import Any, Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
-from api.services.season_facts_repository import inherited_prices, paired_adult_regs
+from api.services.season_facts_repository import dollars, inherited_prices, paired_adult_regs
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef, with_ag_children_of
 from bunking.session_fees import AG_SESSION_TYPE
@@ -22,10 +21,6 @@ class SeasonLockedError(Exception):
 
 class PriceValidationError(ValueError):
     """The price rows are refused (the router answers 422); nothing was written."""
-
-
-def _dollars(value: Decimal | None) -> float | None:
-    return None if value is None else float(value)
 
 
 def _holds_a_price(row: SessionPrice | None) -> bool:
@@ -133,9 +128,9 @@ class SeasonFactsService:
             prices=[
                 SessionPriceOut(
                     cm_id=p.cm_id,
-                    price=_dollars(p.price),
-                    family_rate_standard=_dollars(p.family_rate_standard),
-                    family_rate_infant=_dollars(p.family_rate_infant),
+                    price=dollars(p.price),
+                    family_rate_standard=dollars(p.family_rate_standard),
+                    family_rate_infant=dollars(p.family_rate_infant),
                     not_running=p.cm_id in not_running,
                     placeholder=p.cm_id in holders,
                     cancelled=p.cm_id in cancelled,
@@ -166,8 +161,8 @@ class SeasonFactsService:
         try:
             await self._repo.write_prices(year, prices)
         finally:
-            # One PATCH per row: a failure partway (or a session vanishing mid-write) may leave earlier rows written,
-            # so the caches that read camp_sessions clear whenever a write was attempted.
+            # A write that failed here may still have been saved (PocketBase answered too late, say), so the caches that
+            # read camp_sessions clear whenever one was attempted.
             if self._invalidate is not None:
                 self._invalidate()
         return await self.read(year)

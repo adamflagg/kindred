@@ -35,6 +35,10 @@ describe('resolveHelpKey', () => {
     expect(resolveHelpKey('/weekend/setup/units', '')).toBe('weekend.setup')
     expect(resolveHelpKey('/weekend/setup/jotform', '?session=1000002')).toBe('weekend.setup')
   })
+  it('maps Summer › Setup to its own key, not to the Summer area (#3511)', () => {
+    expect(resolveHelpKey('/summer/setup', '')).toBe('summer.setup')
+    expect(resolveHelpKey('/summer/setup/requests', '')).toBe('summer.setup')
+  })
   it('maps Analytics › Today to its own key (#3207 PR 8)', () => {
     expect(resolveHelpKey('/analytics/today', '')).toBe('analytics.today')
   })

@@ -407,6 +407,58 @@ def test_a_lone_payer_whose_share_is_not_100_shows_no_gap() -> None:
     assert (line.in_campminder, line.status) == (None, None)
 
 
+def _pending_round_2(held: float, expected: float, status: str, shares: list[ShareConfirmationOut]) -> GridRowOut:
+    """Round 1's $1,500 is posted; Round 2's $300 is in CampMinder and waits for tonight's tick, so the server
+    expects both rounds there while Posted counts Round 1 alone."""
+    return _row(
+        EMMA,
+        JOHNSON,
+        rounds=[
+            _round(1, "posted", decided=1500.0, posted=1500.0, posted_on=date(2031, 3, 9)),
+            _round(2, "needs_offer", decided=300.0, cm_pending=True),
+        ],
+        total_decided=1800.0,
+        total_posted=1500.0,
+        confirmation=_confirmation(status, expected, held, shares),
+    )
+
+
+def test_a_cards_gap_is_the_servers_while_a_later_round_waits_for_tonights_tick() -> None:
+    """Split 60/40: the money is all there but not divided by the shares. The cards say what the band says, never
+    CampMinder's figure less Posted (over 200 and "short" +100 here)."""
+    held = [
+        ShareConfirmationOut(household_cm_id=JOHNSON, expected=1080.0, in_campminder=1100.0, status="over"),
+        ShareConfirmationOut(household_cm_id=GARCIA, expected=720.0, in_campminder=700.0, status="short"),
+    ]
+    row = _pending_round_2(1800.0, 1800.0, "confirmed", held)
+    shares = {EMMA: (share_row(EMMA, JOHNSON, "60"), share_row(EMMA, GARCIA, "40"))}
+    chips = {JOHNSON: 1, GARCIA: 2}
+    johnson = household_money(JOHNSON, [row], shares, chips)
+    garcia = household_money(GARCIA, [row], shares, chips)
+    assert [(s.status, s.gap) for s in johnson.states] == [("over", 20.0)]
+    assert [(s.status, s.gap) for s in garcia.states] == [("short", -20.0)]
+    assert (johnson.posted, garcia.posted) == (900.0, 600.0)  # Posted stays Posted
+    band = totals([row], {})
+    assert [(s.status, s.gap) for s in band.states] == [("over", 20.0), ("short", -20.0)]
+    assert [x.expected for x in share_lines(row, shares[EMMA], chips)] == [1080.0, 720.0]
+
+
+def test_a_single_payers_gap_is_the_requests_own_while_a_later_round_waits_for_tonights_tick() -> None:
+    row = _pending_round_2(1850.0, 1800.0, "over", [])
+    card = household_money(JOHNSON, [row], {}, {JOHNSON: 1})
+    assert [(s.status, s.gap) for s in card.states] == [("over", 50.0)]
+    assert [(s.status, s.gap) for s in totals([row], {}).states] == [("over", 50.0)]
+    [line] = share_lines(row, (), {JOHNSON: 1})
+    assert (line.expected, line.posted) == (1800.0, 1500.0)
+
+
+def test_a_share_expects_nothing_while_the_shares_do_not_add_up_or_nothing_is_posted() -> None:
+    rows, shares = _split_request("60", "30", _confirmation("short", 1800.0, 1590.0, []))
+    chips = {JOHNSON: 1, GARCIA: 2}
+    assert [x.expected for x in share_lines(rows[0], shares[EMMA], chips)] == [None, None]
+    assert [x.expected for x in share_lines(_row(EMMA, JOHNSON), (), chips)] == [None]
+
+
 def test_a_reversed_split_request_reads_reversed_for_every_payer() -> None:
     """A clawed-back request's confirmation carries no per-share lines even when its shares add up: nothing is left
     in CampMinder for any payer, so each line reads $0 and reversed."""
@@ -549,6 +601,11 @@ class _Ledger:
         self.household_reads: list[frozenset[int]] = []
         self.member_reads: list[frozenset[int]] = []
         self.adults_reads: list[bool] = []
+        # Grant commitments (aid_grants) by household, whatever their status.
+        self.commitments: dict[int, list[str]] = {}
+
+    async def fetch_commitment_ids(self, year: int, household_ids: Collection[int]) -> set[str]:
+        return {c for h in household_ids for c in self.commitments.get(h, ())}
 
     async def fetch_postings(
         self, year: int, household_ids: Collection[int] | None = None, *, include_reversed: bool = False
@@ -1691,6 +1748,31 @@ def test_an_owed_late_match_comes_out_of_the_family_share_like_any_decided_aid()
     assert t.family_share == 700.0  # 2000 - 800 - 500
 
 
+def test_an_owed_late_match_is_in_the_cards_decided_as_it_is_in_the_bands() -> None:
+    """The cards' Decided figures add up to the band's, split shares included; Posted does not move."""
+    rows = [_late_row(_OWED), _row(LIAM, GARCIA)]
+    shares = {EMMA: (share_row(EMMA, JOHNSON, "50"), share_row(EMMA, GARCIA, "50"))}
+    chips = {JOHNSON: 1, GARCIA: 2}
+    johnson, garcia = (household_money(h, rows, shares, chips) for h in (JOHNSON, GARCIA))
+    assert (johnson.decided, garcia.decided) == (650.0, 2150.0)
+    assert totals(rows, {}).decided == 650.0 + 2150.0
+    assert (johnson.posted, garcia.posted) == (400.0, 400.0)
+    assert [x.decided for x in share_lines(rows[0], shares[EMMA], chips)] == [650.0, 650.0]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"request_status": "withdrawn"},
+        {"cancellation": CancellationOut(by="kindred", reason=None, on=date(2031, 3, 1), note="")},
+    ],
+)
+def test_a_share_of_a_request_out_of_the_band_leaves_an_owed_late_match_out(over: dict[str, Any]) -> None:
+    """As the request card's own Decided does (cardDecided): a request no longer live owes no match."""
+    [line] = share_lines(_late_row(_OWED, **over), (), {JOHNSON: 1})
+    assert line.decided == 800.0
+
+
 def test_a_round_that_carries_its_match_inside_is_counted_once() -> None:
     """A converted Round 1 or a match-only request holds its match in `decided`; no late match is owed."""
     inside = _round(1, "posted", decided=1550.0, posted=1550.0, match=350.0, match_posted=350.0)
@@ -2728,3 +2810,42 @@ def test_a_typed_award_past_the_cost_counts_its_extra_once_as_aid_over_cost() ->
         p if p is not None else pytest.fail("a band figure is missing") for p in parts
     )
     assert cost - decided - applied + over + extra == out.family_share
+
+
+# --- a grant commitment's trail outlives the commitment ------------------------------------------------------------
+
+COMMITMENT = "grt000000000001"
+
+
+def _commitment_history() -> _History:
+    history = _History()
+    history.rows += [
+        _log("log000000000020", "aid_grants", COMMITMENT, "create", ACTOR, "2027-02-01 17:00:00.000Z"),
+        _log("log000000000021", "aid_grants", COMMITMENT, "withdraw", ACTOR, "2027-02-02 17:00:00.000Z"),
+        _log("log000000000022", "aid_grants", "grt000000000009", "create", ACTOR, "2027-02-01 17:00:00.000Z"),
+    ]
+    return history
+
+
+@pytest.mark.asyncio
+async def test_a_withdrawn_commitment_keeps_its_history_lines() -> None:
+    """The grants register drops a withdrawn commitment, so its id is on no grant row: the page reads the scope
+    households' commitments whatever their status. Another household's stay off the page."""
+    ledger = _Ledger()
+    ledger.commitments = {JOHNSON: [COMMITMENT], OTHER: ["grt000000000009"]}
+    page = await _page_service(_family(), ledger=ledger, history=_commitment_history()).read(YEAR, JOHNSON)
+    assert [(h.entity_id, h.action) for h in page.history if h.entity == "aid_grants"] == [
+        (COMMITMENT, "create"),
+        (COMMITMENT, "withdraw"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_commitment_campminder_posted_keeps_its_history_lines() -> None:
+    """Once CampMinder posts it the grant row is the ledger line, naming the commitment only as the one it fulfils:
+    here one recorded for a household off the page, on a request in scope."""
+    grants = _Grants()
+    row = _grant_out(OTHER, EMMA, 200.0, 9003).model_copy(update={"fulfils_commitment_id": COMMITMENT})
+    grants.read_out = grants.read_out.model_copy(update={"grants": [*grants.read_out.grants, row]})
+    page = await _page_service(_family(), grants, history=_commitment_history()).read(YEAR, JOHNSON)
+    assert "create" in [h.action for h in page.history if h.entity_id == COMMITMENT]

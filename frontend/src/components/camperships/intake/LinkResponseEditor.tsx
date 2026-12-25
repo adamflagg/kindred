@@ -30,6 +30,7 @@ import type {
   MatchSignal,
 } from './intakeTypes'
 import { tinyName, wordsOr, type SessionIndex } from './intakeModel'
+import { sentWords, type Holder } from './linkedForm'
 
 const KEYS = 'Enter saves · Esc cancels'
 /** A search starts by itself this long after typing stops, from this many characters. Enter never waits. */
@@ -47,15 +48,20 @@ function Clue({ hit, children }: { hit: boolean; children: string }) {
 }
 const hit = (c: LinkCandidateOut, s: MatchSignal) => (c.signals ?? []).includes(s)
 
-function heading(r: FormResponseOut, n: number, year: number): string {
+function heading(r: FormResponseOut, n: number, year: number, held: boolean): string {
   // No one suggested: everyone listed came from the search, whatever they are registered for.
   if (n === 0) return `Found in ${String(year)} registrations`
   const where =
     r.match_status === 'registered_elsewhere' || weekendUnread(r)
       ? 'another weekend'
       : 'the weekend chosen'
-  const who =
-    r.match_status === 'ignored' ? 'Who it matches' : n === 1 ? 'The suggestion' : 'The suggestions'
+  const who = held
+    ? 'Who else it matches'
+    : r.match_status === 'ignored'
+      ? 'Who it matches'
+      : n === 1
+        ? 'The suggestion'
+        : 'The suggestions'
   return `${who}, registered for ${where}`
 }
 
@@ -64,6 +70,9 @@ function heading(r: FormResponseOut, n: number, year: number): string {
  * the dashboard could not tie it to one person, so the people it may be come first, each with their evidence (or a
  * line saying no one matches), then a search for someone else (a typo, someone not yet registered). The typed line is the one place the respondent
  * email shows. On an ignored response, linking undoes the ignore. The kit's white EditorForm in the opened row.
+ *
+ * Link to Someone Else… (`held`, owner 2026-12-23) is the same editor on a form already linked: the person it is on now
+ * is left out of the people offered and found, and it says what becomes of the request the form made for them.
  */
 export function LinkResponseEditor({
   response,
@@ -73,6 +82,7 @@ export function LinkResponseEditor({
   onLink,
   onCancel,
   search,
+  held = null,
 }: {
   response: FormResponseOut
   /** Link…'s own read: the typed answers and the candidates with their birthdate and email. */
@@ -85,6 +95,8 @@ export function LinkResponseEditor({
   onCancel: () => void
   /** Someone else: a name, birthdate or CampMinder id among this season's registrations. */
   search: (query: string) => Promise<readonly LinkCandidateOut[]>
+  /** On a form already linked: the person it comes off. */
+  held?: Holder | null
 }) {
   const [found, setFound] = useState<readonly LinkCandidateOut[]>([])
   /** The search that found no one, until the words change. */
@@ -101,10 +113,16 @@ export function LinkResponseEditor({
     },
     []
   )
-  const offered = useMemo(() => link.candidates ?? [], [link.candidates])
+  /** The person it is on now: linking it to them again would change nothing. */
+  const now = held === null ? 0 : (response.person_cm_id ?? 0)
+  const offered = useMemo(
+    () => (link.candidates ?? []).filter((c) => c.person_cm_id !== now),
+    [link.candidates, now]
+  )
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
   // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
-  const auto = useMemo(() => preselected(offered), [offered])
+  // On a form already linked, whoever else it matches it matched worse than that person, so staff always choose.
+  const auto = useMemo(() => (held === null ? preselected(offered) : null), [offered, held])
   const [chosen, setChosen] = useState<LinkCandidateOut | null>(null)
   const pick = chosen?.person_cm_id ?? auto
   const [error, setError] = useState<string | null>(null)
@@ -148,7 +166,7 @@ export function LinkResponseEditor({
     setNobody(null)
     const mine = ++latest.current
     try {
-      const people = await search(q)
+      const people = (await search(q)).filter((c) => c.person_cm_id !== now)
       if (mine !== latest.current) return
       setFound(people)
       if (people.length === 0) setNobody(q)
@@ -240,7 +258,7 @@ export function LinkResponseEditor({
   )
 
   const tied = offered.length > 1 && auto === null
-  const effects = linkEffects(response, picked, names, tied).map((e) => ({
+  const effects = linkEffects(response, picked, names, tied, held).map((e) => ({
     sym: e.sym,
     text: (
       <>
@@ -267,14 +285,16 @@ export function LinkResponseEditor({
         >
           {blocked
             ? `${unreadWords(response)}, so no one was suggested.`
-            : weekendUnread(response)
-              ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
-              : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
+            : held !== null
+              ? 'No one else is suggested. Search for them under Someone else.'
+              : weekendUnread(response)
+                ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
+                : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
         </div>
       ) : (
         <>
           <span className={`${KIT_PHEAD} mt-0.5 mb-[3px] block`}>
-            {heading(response, offered.length, year)}
+            {heading(response, offered.length, year, held !== null)}
           </span>
           <DataTable<LinkCandidateOut>
             rows={people}
@@ -313,7 +333,11 @@ export function LinkResponseEditor({
     >
       <EditorForm
         heading="phead"
-        title={`Link a Response · “${link.name_typed ?? ''}”${response.match_status === 'ignored' ? ' · undoes the ignore' : ''}`}
+        title={
+          held === null
+            ? `Link a Response · “${link.name_typed ?? ''}”${response.match_status === 'ignored' ? ' · undoes the ignore' : ''}`
+            : `Link to Someone Else · “${link.name_typed ?? ''}”${sentWords(response)}`
+        }
         lead={lead}
         side={<Effects items={effects} />}
         actions={
@@ -360,7 +384,7 @@ export function LinkResponseEditor({
         {searching && <p className={`${KIT_POPEN_META} mt-1`}>Searching…</p>}
         {nobody !== null && (
           <p className={`${KIT_AMBER_NOTE} mt-1`}>
-            {`No one with a ${String(year)} registration matches “${nobody}”`}
+            {`No one ${held === null ? '' : 'else '}with a ${String(year)} registration matches “${nobody}”`}
           </p>
         )}
       </EditorForm>

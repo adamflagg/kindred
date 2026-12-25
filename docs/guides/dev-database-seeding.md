@@ -88,7 +88,7 @@ Every nightly sync reads `<year>_latest.csv` again and treats it as the season's
 Two things now prevent that:
 
 - **The seed script** moves this machine's `*_latest.csv` and `upload_metadata.json` into `bunk_requests/set-aside-<date>/` after seeding and says so. With no file, the sync leaves the notes alone. With `--prod-bunk-requests`, prod's files then take their place.
-- **The sync** records in the database which upload it filled each season from, and refuses a file that was uploaded earlier. It changes nothing and logs one warning with both upload times; the scheduled request processing after it stands down too. This also covers a database copied by hand and a server whose disk was restored from an older backup. The record is written by the first sync after this shipped, so a copy of a database that has never recorded one is not protected.
+- **The sync** records in the database which upload it filled each season from, and refuses a file that was uploaded earlier. It changes nothing, logs one warning with both upload times and shows them on the Intake Requests card (Manage > Sync); the scheduled request processing after it stands down too. This also covers a database copied by hand and a server whose disk was restored from an older backup. The record is written by the first sync after this shipped, so a copy of a database that has never recorded one is not protected.
 
 If the sync refuses your file, upload the current one again, or copy the folder from the server the database came from. To go back to an older export on purpose, upload it again: what counts is when it was uploaded, not how old its contents are.
 

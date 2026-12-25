@@ -9,7 +9,17 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LinkCandidatesOut } from './intakeTypes'
-import { ADULT_SESSIONS, CASEY, DANA, DANA_LINK, FC4A, LIN, RILEY } from './adultFormFixtures'
+import {
+  ADULT_SESSIONS,
+  CASEY,
+  DANA,
+  DANA_LINK,
+  FC4A,
+  LIN,
+  response,
+  RILEY,
+  WW,
+} from './adultFormFixtures'
 import { sessionIndex } from './intakeModel'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
@@ -475,5 +485,68 @@ describe('Link…', () => {
     expect(await screen.findByText('Already linked')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Someone else'), '{Escape}')
     expect(onCancel).toHaveBeenCalled()
+  })
+})
+
+describe('Link to Someone Else… (a form already linked, owner 2026-12-23)', () => {
+  const held = { name: 'Dana Okafor', names }
+  const DANA_ROW = DANA_LINK.candidates![0]!
+  /** Staff linked it to the first Dana; the second is who it may really be from. */
+  const LINKED = response({
+    ...DANA,
+    match_status: 'staff',
+    to_link: false,
+    person_cm_id: DANA_ROW.person_cm_id,
+    request: { request_id: 'reqdana00000001', session_cm_id: WW, if_unlinked: 'kept' },
+  })
+
+  it('names the day it was sent, and leaves out the person it is on now', () => {
+    renderEditor({ response: LINKED, held })
+    expect(screen.getByText('Link to Someone Else · “Dana Okafor”, sent Nov 8')).toBeInTheDocument()
+    expect(rowOf(1000121)).toBeNull()
+    expect(rowOf(1000131)).not.toBeNull()
+    expect(
+      screen.getByText('Who else it matches, registered for the weekend chosen')
+    ).toBeInTheDocument()
+  })
+
+  it('picks no one for staff: whoever else it matches, it matched worse than the person it is on', async () => {
+    renderEditor({ response: LINKED, held })
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+    expect(
+      screen.getByText("Pick who it belongs to: until then it stays Dana Okafor's")
+    ).toBeInTheDocument()
+    await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeEnabled()
+  })
+
+  it('says what becomes of the request it made', async () => {
+    renderEditor({ response: LINKED, held })
+    await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
+    expect(screen.getByText("Keeps Dana Okafor's WW request as decided")).toBeInTheDocument()
+  })
+
+  // The hourly match keeps only the person it chose, so the page can't say that nobody else would match.
+  it('no one else to offer: says no one is suggested, and to search', () => {
+    renderEditor({ response: LINKED, held, link: { ...DANA_LINK, candidates: [DANA_ROW] } })
+    expect(
+      screen.getByText('No one else is suggested. Search for them under Someone else.')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Checked every hour/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+  })
+
+  it('a search that finds only the person it is on now finds no one else', async () => {
+    renderEditor({
+      response: LINKED,
+      held,
+      link: { ...DANA_LINK, candidates: [] },
+      search: vi.fn(() => Promise.resolve([DANA_ROW])),
+    })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Dana{Enter}')
+    expect(
+      await screen.findByText('No one else with a 2027 registration matches “Dana”')
+    ).toBeInTheDocument()
+    expect(rowOf(1000121)).toBeNull()
   })
 })

@@ -48,12 +48,12 @@ The parent-paramount constraint (every camper with a possible Material-Parent re
 
 ## Accessing Configuration
 
-### Manage > Config (`/manage/config/<category>`)
-Admin only. The page reads the `config` and `config_sections` collections straight from PocketBase and groups values by the `business_category` in each row's metadata: Solver, Processing, History and General.
-1. Pick a category tab (the bare `/manage/config` redirects to `/manage/config/solver`)
+### Summer > Setup (`/summer/setup/<tab>`)
+Admin only. The page reads the `config` and `config_sections` collections straight from PocketBase and groups values by the `business_category` in each row's metadata: `solver` rows (and rows with no category) are on Bunk Optimizer, `processing` rows on Request Processing. The tabs are `frontend/src/config/summerSetup.ts`.
+1. Pick a tab: `optimizer` or `requests` (the bare `/summer/setup` opens `optimizer`; the old `/manage/config` addresses redirect)
 2. Search or scroll the section cards
 3. Edit a value and save it (writes the `config` row's `value`)
-4. "Reset to Defaults" writes each row's `metadata.default_value` back
+4. "Reset to Defaults" writes each row's `metadata.default_value` back, on both tabs at once
 
 There is no separate Settings page for the bunking team.
 
@@ -105,7 +105,7 @@ Walk all four surfaces together; the `solver-config-it` skill does exactly this 
 
 1. Declare it in `CONFIG_SCHEMA` (`bunking/config/schema.py`)
 2. Seed it with a PocketBase migration (`docs/reference/pocketbase-migrations.md`); to remove a key, a migration drops the row
-3. Make sure the GUI shows it (Manage > Config picks up rows by `business_category`)
+3. Make sure the GUI shows it (Summer > Setup picks up rows by `business_category`; a row in any other category shows nowhere)
 4. Read it in code with `ConfigLoader.get_*`
 
 If a number is never going to be tuned, prefer a constant in `bunking/solver/constants.py` over a key.

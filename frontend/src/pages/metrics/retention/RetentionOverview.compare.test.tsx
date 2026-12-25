@@ -44,6 +44,7 @@ const current: RetentionMetrics = {
     {
       session_cm_id: 9100012,
       session_name: 'Session B',
+      session_type: 'main',
       base_count: 100,
       returned_count: 70,
       retention_rate: 0.7,
@@ -52,11 +53,16 @@ const current: RetentionMetrics = {
   by_prior_session: [
     {
       prior_session: 'Session B',
+      session_type: 'main',
       session_cm_id: 9100022,
       base_count: 80,
       returned_count: 60,
       retention_rate: 0.75,
     },
+  ],
+  by_summer_years: [
+    { summer_years: 1, base_count: 40, returned_count: 20, retention_rate: 0.5 },
+    { summer_years: 2, base_count: 60, returned_count: 45, retention_rate: 0.75 },
   ],
   by_first_summer_year: [
     { first_summer_year: 2025, base_count: 300, returned_count: 150, retention_rate: 0.5 },
@@ -86,6 +92,7 @@ const priorLive: RetentionMetrics = {
     {
       session_cm_id: 9100022,
       session_name: 'Session A',
+      session_type: 'main',
       base_count: 90,
       returned_count: 45,
       retention_rate: 0.5,
@@ -94,6 +101,7 @@ const priorLive: RetentionMetrics = {
   by_prior_session: [
     {
       prior_session: 'Session A',
+      session_type: 'main',
       session_cm_id: 9100031,
       base_count: 70,
       returned_count: 42,
@@ -153,13 +161,14 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 const setFilterMock = vi.fn()
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter: setFilterMock, DrilldownModal: () => null }),
+  useDrilldown: () => ({ setFilter: setFilterMock, drilldownModal: null }),
 }))
 vi.mock('../../../components/metrics/BreakdownChart', () => ({ BreakdownChart: () => null }))
 
 interface ChartProps {
   title: string
   data: RetentionRateBarItem[]
+  onDotClick?: (item: RetentionRateBarItem) => void
   compare?: { live: boolean }
 }
 const charts = new Map<string, ChartProps>()
@@ -233,6 +242,40 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     fireEvent.click(card(/^Not yet returned$/))
     expect(setFilterMock).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'retention_not_returned', label: 'Not yet returned to 2026' })
+    )
+  })
+
+  // The list reads "60 campers in 2 summers": a bare "2" or "2025" says nothing
+  it.each([
+    ['Retention by Grade', 0, { type: 'grade', value: '5', label: 'Grade 5' }],
+    ['Retention by Summers at Camp', 0, { type: 'summer_years', value: '1', label: '1 summer' }],
+    ['Retention by Summers at Camp', 1, { type: 'summer_years', value: '2', label: '2 summers' }],
+    [
+      'Retention by First Summer Year',
+      0,
+      { type: 'first_summer_year', value: '2025', label: 'First Summer 2025' },
+    ],
+  ])('%s, point %i, opens a list named as Registration names it', (title, i, filter) => {
+    render(<RetentionOverview />)
+    const chart = charts.get(title)
+    chart?.onDotClick?.(chart.data[i]!)
+    expect(setFilterMock).toHaveBeenCalledExactlyOnceWith({
+      ...filter,
+      retentionContext: { baseYear: 2025, compareYear: 2026 },
+    })
+  })
+
+  it('names the list of campers with no grade "Unknown", as Registration does', () => {
+    render(<RetentionOverview />)
+    charts.get('Retention by Grade')?.onDotClick?.({
+      name: 'Unknown',
+      retentionRate: 0.5,
+      baseCount: 4,
+      returnedCount: 2,
+      id: 'null',
+    })
+    expect(setFilterMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'grade', value: 'null', label: 'Unknown' })
     )
   })
 
