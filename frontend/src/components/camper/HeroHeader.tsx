@@ -16,6 +16,7 @@ import { formatAge } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { ageText, earliestSessionStart } from '../../utils/displayAge'
+import { distinctNickname } from '../../utils/nickname'
 import { keepSeason } from '../../utils/programUrls'
 import { sessionNameToUrl } from '../../utils/sessionUtils'
 import { journeyCountLabel } from '../../utils/journeyCountLabel'
@@ -63,6 +64,7 @@ export function HeroHeader({
   // computes this per enrolled camper).
   const isSingleQuest = isQuestSessionType(camper.expand?.session?.session_type)
   const gradeLabel = formatGradeName(camper.grade_name, 'long')
+  const nickname = distinctNickname(camper.first_name, camper.preferred_name)
   return (
     <RecordHero
       back={{ to: keepSeason('/campers', search), label: 'Back to All Campers' }}
@@ -148,12 +150,7 @@ export function HeroHeader({
         </>
       }
     >
-      {camper.preferred_name &&
-        camper.preferred_name.replace(/^["']|["']$/g, '') !== camper.first_name && (
-          <RecordHeroLine variant="alias">
-            Goes by "{camper.preferred_name.replace(/^["']|["']$/g, '')}"
-          </RecordHeroLine>
-        )}
+      {nickname && <RecordHeroLine variant="alias">Goes by "{nickname}"</RecordHeroLine>}
       <RecordHeroLine variant="info">
         {formatGenderFull(camper.gender)} • {pronouns} •{' '}
         {ageText(
