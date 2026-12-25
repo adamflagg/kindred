@@ -87,6 +87,7 @@ import {
 } from '../../hooks/camperships/useAidIntakeWrites'
 import { useAidCancellation } from '../../hooks/camperships/useAidWrites'
 import { useAidProgramNames } from '../../hooks/camperships/useAidProgramNames'
+import { useAidSessionRecords } from '../../hooks/camperships/useAidSessionNames'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
 
@@ -174,7 +175,12 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
   const { hasPermission } = usePermissions()
   const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && !closed
   const programs = useAidProgramNames()
-  const names = useMemo(() => sessionIndex(data.sessions), [data.sessions])
+  // Until the season's sessions are read, only the sessions on this list decide the names that would read the same.
+  const season = useAidSessionRecords(view.year)
+  const names = useMemo(
+    () => sessionIndex(data.sessions, season?.values()),
+    [data.sessions, season]
+  )
   const definitions = useAidDefinitions(SURFACE)
   const { entries, numberOf } = definitions
   const marks = useMemo((): IntakeMarks => {
@@ -729,7 +735,11 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         }
         belowToolbar={
           finding && canWork ? (
-            <FindUnlistedPanel onAdded={onAdded} onClose={() => setFinding(false)} />
+            <FindUnlistedPanel
+              season={season}
+              onAdded={onAdded}
+              onClose={() => setFinding(false)}
+            />
           ) : undefined
         }
       />

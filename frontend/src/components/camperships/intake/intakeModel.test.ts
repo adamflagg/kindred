@@ -41,7 +41,10 @@ import {
   defaultSegment,
   removeBlock,
   segmentCounts,
+  cellName,
   sessionIndex,
+  shortName,
+  tinyName,
   sessionOptions,
   startDraft,
   targetFromLine,
@@ -89,6 +92,70 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
     expect(segmentCounts(ROWS_2027, false)).toEqual({ look: 5, reg: 2, all: 8 })
     // The chip from Season's line keeps only rows with CampMinder aid on no request (Riley).
     expect(segmentCounts(ROWS_2027, true)).toEqual({ look: 1, reg: 1, all: 1 })
+  })
+})
+
+// Ruling 98: a session reads here as on every other page, so the clash is the season's, not this list's.
+describe('sessionIndex over the season', () => {
+  const FIFTHS = {
+    session_cm_id: 9300201,
+    name: 'All-Gender Cabin-Session 2 (5th & 6th grades)',
+    session_type: 'ag',
+    program_key: 'summer',
+  }
+  const TWO_NIGHTS = {
+    session_cm_id: 9300202,
+    name: "Women's Weekend (2 nights)",
+    session_type: 'adult',
+    program_key: 'adult_weekend',
+  }
+  const list = [FIFTHS, TWO_NIGHTS]
+  const season = [
+    ...list,
+    { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', session_type: 'ag' },
+    { name: "Women's Weekend (3 nights)", session_type: 'adult' },
+  ]
+  const words = (index: ReturnType<typeof sessionIndex>) =>
+    list.map(({ session_cm_id: id }) => [
+      tinyName(id, index),
+      shortName(id, index),
+      cellName(id, index),
+    ])
+
+  it('takes the longer name when only the season holds the session it clashes with', () => {
+    expect(words(sessionIndex(list, season))).toEqual([
+      ['AG 2 (5-6)', 'AG 2 (5-6)', 'AG 2 (5-6)'],
+      ["Women's Weekend (2 nights)", "Women's Weekend (2 nights)", "Women's Weekend (2 nights)"],
+    ])
+  })
+
+  it('names from its own list until the season is read', () => {
+    expect(words(sessionIndex(list))).toEqual([
+      ['AG 2', 'AG 2 (5-6)', 'AG 2 (5-6)'],
+      ['WW', "Women's Weekend", "Women's Weekend"],
+    ])
+  })
+
+  it('still names a session the season read leaves out', () => {
+    expect(tinyName(9300201, sessionIndex(list, season.slice(2)))).toBe('AG 2 (5-6)')
+  })
+
+  it('keeps both in-training sessions the one SCIT', () => {
+    const cit = {
+      session_cm_id: 9300203,
+      name: 'Counselor In-Training',
+      session_type: 'scit',
+      program_key: 'summer',
+    }
+    const index = sessionIndex(
+      [cit],
+      [cit, { name: 'Specialist In-Training', session_type: 'scit' }]
+    )
+    expect([tinyName, shortName, cellName].map((name) => name(9300203, index))).toEqual([
+      'SCIT',
+      'SCIT',
+      'SCIT',
+    ])
   })
 })
 

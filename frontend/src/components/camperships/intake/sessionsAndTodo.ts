@@ -5,7 +5,6 @@
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
  */
 import { formatMoney } from '../../../kit/money'
-import { aidCellShortName } from '../sessions/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'
@@ -60,7 +59,7 @@ export function onFormLines(
     // The adult aid form's weekend in its cell form, no subtitle ("Family Camp 4"), as adult aid form mock v2 drew it.
     const what =
       a.form_source === 'google_form' && session !== undefined
-        ? aidCellShortName(session.name, session.session_type)
+        ? session.cell
         : named > 0
           ? shortName(named, names)
           : a.option_text
