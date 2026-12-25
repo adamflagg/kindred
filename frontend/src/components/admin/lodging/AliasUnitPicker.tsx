@@ -130,16 +130,23 @@ export function AliasUnitPicker({
             const name = unit ? label(unit) : id
             const building = unit?.expand?.parent_unit?.name
             return (
-              <Chip key={id} shape="pill" tone="ok">
-                {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
-                {name}
+              <Chip
+                key={id}
+                shape="pill"
+                tone="ok"
+                title={building ? `${building} › ${name}` : name}
+              >
+                <span className="min-w-0 truncate">
+                  {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
+                  {name}
+                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${name}`}
                   onClick={() => {
                     toggle(id)
                   }}
-                  className="hover:bg-primary/15 rounded-full p-0.5"
+                  className="hover:bg-primary/15 shrink-0 rounded-full p-0.5"
                 >
                   <X className="h-3 w-3" />
                 </button>

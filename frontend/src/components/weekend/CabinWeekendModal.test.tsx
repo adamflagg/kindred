@@ -143,7 +143,8 @@ describe('CabinWeekendModal', () => {
     renderModal()
 
     expect(screen.getByText(/other weekend/i)).toBeInTheDocument()
-    expect(screen.getByText(/River C/)).toBeInTheDocument()
+    // One line, so a long one is cut: the hover text keeps every weekend it could be.
+    expect(screen.getByText(/River C/)).toHaveAttribute('title', 'River C · RSC')
     expect(screen.queryByRole('button', { name: /This is RSC/ })).not.toBeInTheDocument()
   })
 

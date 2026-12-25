@@ -121,7 +121,7 @@
     "components/debug/ParseIntentCard.tsx": 3,
     "components/debug/PromptEditorTab.tsx": 2,
     "components/FeedbackModal.tsx": 1,
-    "components/graph/filter/GraphFilterTree.tsx": 3,
+    "components/graph/filter/GraphFilterTree.tsx": 1,
     "components/graph/GraphLegend.tsx": 6,
     "components/MergeRequestsModal.tsx": 2,
     "components/metrics/DrillDownModal.tsx": 1,

@@ -161,12 +161,12 @@ export default function GraphFilterTree({
               <Chip key={`b-${code}`} shape="pill" tone="ok">
                 <span className="inline-block h-1.5 w-1.5 rounded-sm bg-emerald-500" />
                 {display}
-                {parentUnit && <span className="text-[10px] text-emerald-400">· {parentUnit}</span>}
+                {parentUnit && <span className="text-[10px] opacity-75">· {parentUnit}</span>}
                 <button
                   type="button"
                   aria-label={`Remove ${display}`}
                   onClick={() => onRemoveBunk(code.toLowerCase())}
-                  className="ml-0.5 rounded p-0.5 hover:bg-emerald-100"
+                  className="hover:bg-primary/20 ml-0.5 rounded p-0.5"
                 >
                   <X className="h-3 w-3" />
                 </button>
