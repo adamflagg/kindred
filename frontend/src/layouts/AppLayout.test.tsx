@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { MemoryRouter, useLocation } from 'react-router'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
 import { queryKeys } from '../utils/queryKeys'
@@ -52,8 +52,10 @@ vi.mock('../hooks/useSyncStatusAPI', async (importActual) => ({
   useSyncStatusAPI: (...args: unknown[]) => syncStatusSpy(...args),
 }))
 
+// 0 is the year before the season is known
+let mockYear = 2026
 vi.mock('../hooks/useCurrentYear', () => ({
-  useYear: () => 2026,
+  useYear: () => mockYear,
 }))
 
 vi.mock('../hooks/useTheme', () => ({
@@ -90,7 +92,7 @@ vi.mock('../components/YearSelector', () => ({
 }))
 
 vi.mock('../components/CacheStatus', () => ({
-  default: () => null,
+  default: () => <div data-testid="loading-pill" />,
 }))
 
 vi.mock('../components/BunkRequestsUpload', () => ({
@@ -205,6 +207,45 @@ describe('Program Switcher', () => {
     fireEvent.click(programButton)
 
     expect(screen.getByText('Switch Programs')).toBeInTheDocument()
+  })
+})
+
+describe('the page body waits for the season', () => {
+  const renderPage = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/weekend/sessions']}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/weekend/sessions" element={<p>0 family weekends</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+  beforeEach(() => {
+    mockPerms = { hasPermission: () => false, isAdmin: false }
+    syncStatusSpy.mockImplementation(() => ({ data: null }))
+  })
+  afterEach(() => void (mockYear = 2026))
+
+  it('keeps the page out until the season is known, with the header in place', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByText('0 family weekends')).toBeNull()
+    expect(screen.getByTestId('year-selector')).toBeInTheDocument()
+  })
+
+  it('leaves the floating "Loading..." pill out: it would blink with every ask', () => {
+    mockYear = 0
+    renderPage()
+    expect(screen.queryByTestId('loading-pill')).toBeNull()
+  })
+
+  it('shows the page once it is known', () => {
+    renderPage()
+    expect(screen.getByTestId('loading-pill')).toBeInTheDocument()
+    expect(screen.getByText('0 family weekends')).toBeInTheDocument()
   })
 })
 
