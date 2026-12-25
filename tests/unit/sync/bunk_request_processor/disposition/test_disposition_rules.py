@@ -30,10 +30,11 @@ class TestBunkWithBusinessGates:
         assert d.status == RequestStatus.DECLINED
         assert d.reason == "target_not_enrolled"
 
-    def test_waitlisted_target_pending(self):
-        d = determine_disposition(RequestType.BUNK_WITH, target_waitlisted=True)
-        assert d.status == RequestStatus.PENDING
-        assert d.reason == "target_waitlisted"
+    def test_waitlisted_target_declined(self):
+        """Waitlisted is not enrolled (owner ruling, 2026-12-23)."""
+        d = determine_disposition(RequestType.BUNK_WITH, target_waitlisted=True, resolution_method="exact_match")
+        assert d.status == RequestStatus.DECLINED
+        assert d.reason == "target_not_attending"
 
     def test_session_mismatch_declined(self):
         d = determine_disposition(RequestType.BUNK_WITH, session_match=False)
@@ -180,6 +181,15 @@ class TestNotBunkWith:
     def test_inactive_target_declined(self):
         d = determine_disposition(RequestType.NOT_BUNK_WITH, target_is_inactive=True)
         assert d.status == RequestStatus.DECLINED
+
+    def test_waitlisted_target_declined(self):
+        """Waitlisted for this session or another, the camper is not in it, so there is nothing to keep apart yet."""
+        for session_match in (True, False):
+            d = determine_disposition(
+                RequestType.NOT_BUNK_WITH, target_waitlisted=True, session_match=session_match, match_confidence=0.95
+            )
+            assert d.status == RequestStatus.DECLINED
+            assert d.reason == "target_not_attending"
 
     def test_cross_session_auto_resolved(self):
         d = determine_disposition(

@@ -29,7 +29,11 @@ import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
-import { buildLengthComparisonData, lengthTotalNotes } from '../../../utils/lengthComparisonData'
+import {
+  buildLengthComparisonData,
+  camperSessionsLine,
+  lengthTotalNotes,
+} from '../../../utils/lengthComparisonData'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { SessionDetailsTable } from '../../../components/metrics/SessionDetailsTable'
@@ -428,10 +432,18 @@ export default function RegistrationOverview() {
   const groupLine = (rows: ReadonlyArray<{ by_gender: Record<string, number> }> | undefined) => (
     <AnotherIdentityLine counts={(rows ?? []).map((r) => r.by_gender)} />
   )
+  const everyLength = activeSessionTypes.every((t) => hasLength(t))
   // Under each length chart while the page also counts programs that have no length
-  const lengthScopeLine = activeSessionTypes.some((t) => !hasLength(t)) && (
+  const lengthScopeLine = !everyLength && (
     <p className={CHART_LINE}>At Camp sessions only: Quests and Teens have no length here.</p>
   )
+  // Under the length bar, which counts a camper once per session on purpose (owner, 2026-12-23), as the table does. It
+  // compares with Total Enrolled only where that counts the same sessions: At Camp, or a picked length in any view
+  const lengthBarFooter = (bars: ReadonlyArray<{ total: number }>, campers: number) => {
+    if (!everyLength) return lengthScopeLine
+    const line = camperSessionsLine([{ places: bars.reduce((n, b) => n + b.total, 0), campers }])
+    return line && <p className={CHART_LINE}>{line}</p>
+  }
   const pageNotes = [
     ...OVERVIEW_NOTES,
     ...(genderNoteN !== undefined
@@ -759,7 +771,7 @@ export default function RegistrationOverview() {
                       title="Enrollment by Session Length"
                       showTotalLabel
                       rotateLabels={result.chartData.length > 3}
-                      footer={lengthScopeLine}
+                      footer={lengthBarFooter(result.chartData, data.total_enrolled)}
                       height={300}
                       onBarClick={(item) =>
                         setFilter({
@@ -872,7 +884,7 @@ export default function RegistrationOverview() {
                     title={`${currentYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
-                    footer={lengthScopeLine}
+                    footer={lengthBarFooter(result.chartData, data.total_enrolled)}
                     height={300}
                     onBarClick={(item) =>
                       setFilter({
@@ -898,7 +910,7 @@ export default function RegistrationOverview() {
                     title={`${compareYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
-                    footer={lengthScopeLine}
+                    footer={lengthBarFooter(result.chartData, compData.total_enrolled)}
                     height={300}
                   />
                 )

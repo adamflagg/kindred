@@ -6,8 +6,7 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useLocation } from 'react-router'
-import { pb } from '../../lib/pocketbase'
-import { boardYearSessionsQuery } from './boardYearSessions'
+import { boardYearSessionsQuery, childPlanCountsQuery } from './boardYearSessions'
 import { useAuth } from '../../contexts/AuthContext'
 import { useYear } from '../useCurrentYear'
 import { SUMMER_ADDRESSES } from '../../utils/sessionForSeason'
@@ -201,28 +200,7 @@ export function useSessionHierarchy(
 
   // Fetch bunk_plan counts for child sessions to filter out empty ones
   const { data: sessionBunkPlanCounts = {}, isSuccess: bunkPlanCountsLoaded } = useQuery({
-    queryKey: ['session-bunk-plan-counts', currentYear, resolvedSession?.cm_id],
-    queryFn: async () => {
-      if (!resolvedSession) return {}
-
-      // Get all child sessions (embedded + ag) for this parent
-      const childSessions = allSessions.filter((s) => s.parent_id === resolvedSession.cm_id)
-
-      if (childSessions.length === 0) return {}
-
-      // Fetch bunk_plans for all child sessions at once
-      const sessionIds = childSessions.map((s) => s.id)
-      const filter = `(${sessionIds.map((id) => `session = "${id}"`).join(' || ')}) && year = ${currentYear}`
-      const bunkPlans = await pb.collection('bunk_plans').getFullList({ filter })
-
-      // Count bunk_plans per session (keyed by PocketBase session ID)
-      const counts: Record<string, number> = {}
-      for (const bp of bunkPlans) {
-        counts[bp.session] = (counts[bp.session] ?? 0) + 1
-      }
-
-      return counts
-    },
+    ...childPlanCountsQuery(currentYear, resolvedSession, allSessions),
     enabled: !!resolvedSession && allSessions.length > 0,
   })
 

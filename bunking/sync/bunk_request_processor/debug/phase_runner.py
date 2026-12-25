@@ -129,6 +129,7 @@ class PhaseRunner:
         parse_requests: list[ParseRequest] | None = None,
         dry_run: bool = True,
         stop_at_phase: str | None = None,
+        original_row: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Cascade from a specified phase through all remaining phases.
 
@@ -148,6 +149,8 @@ class PhaseRunner:
                 to production regardless.
             stop_at_phase: If set, stop after this phase completes. Must be at or
                 after the start phase in PHASE_ORDER. None runs all remaining phases.
+            original_row: The answer's row from OriginalRequestsLoader.build_row. A trace does not store the
+                camper's school or session name, which Phase 3 sends the AI.
 
         Returns:
             Dict with phase results and dry_run flag.
@@ -179,7 +182,7 @@ class PhaseRunner:
 
         elif phase == "phase2":
             # Reconstruct parse results from trace data for Phase 2 input
-            phase2_input = self._reconstruct_parse_results_from_trace(trace_data)
+            phase2_input = self._reconstruct_parse_results_from_trace(trace_data, original_row=original_row)
             phase2_results = await self.run_phase2(phase2_input)
             result["phase2_results"] = phase2_results
 
@@ -245,6 +248,7 @@ class PhaseRunner:
         self,
         trace_data: TraceData | None,
         original_request_id: str = "",
+        original_row: dict[str, Any] | None = None,
     ) -> list[ParseResult]:
         """Reconstruct ParseResult objects from trace data for Phase 2 input.
 
@@ -255,6 +259,7 @@ class PhaseRunner:
             trace_data: Trace data with Phase 1 results.
             original_request_id: PB record ID for the original bunk request,
                 used to build row_data so _get_trace_key can resolve back to this trace.
+            original_row: The answer's row, where the caller has it.
 
         Returns:
             List of ParseResult objects (may be empty if trace_data is None).
@@ -288,6 +293,7 @@ class PhaseRunner:
         # the original_request_id. _get_trace_key reads:
         #   parse_request.field_name -> looks up in row_data._original_request_ids
         source_field = trace_data.pre_phase1.field_path or SourceField.BUNK_REQUEST_FORM
+        row = original_row or {}
 
         parse_request = ParseRequest(
             request_text=trace_data.pre_phase1.original_text,
@@ -295,10 +301,12 @@ class PhaseRunner:
             requester_name=trace_data.pre_phase1.requester_info.name,
             requester_cm_id=trace_data.pre_phase1.requester_info.cm_id,
             requester_grade=trace_data.pre_phase1.requester_info.grade,
-            session_cm_id=trace_data.pre_phase1.session_cm_ids[0] if trace_data.pre_phase1.session_cm_ids else 0,
+            session_cm_id=trace_data.pre_phase1.session_cm_ids[0]
+            if trace_data.pre_phase1.session_cm_ids
+            else row.get("session_cm_id", 0),
             session_name="",
             year=0,
-            row_data={"_original_request_ids": {source_field: original_request_id}},
+            row_data=row | {"_original_request_ids": {source_field: original_request_id}},
         )
 
         # Create a minimal ParseResult with parse_request for trace key resolution

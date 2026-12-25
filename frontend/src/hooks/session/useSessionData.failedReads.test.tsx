@@ -94,4 +94,19 @@ describe('board reads that fail', () => {
       expect(result.current.data).toBe(8)
     })
   })
+
+  // The session's own record lands a render after its all-gender ones, so "Requests (N)" counted the
+  // main session alone and never counted again.
+  it('counts the all-gender requests when the session arrives after its all-gender part', async () => {
+    const { result, rerender } = renderHook(
+      ({ sessionCmId }: { sessionCmId: number | undefined }) =>
+        useBunkRequestsCount({ ...board, sessionCmId }),
+      { wrapper, initialProps: { sessionCmId: undefined as number | undefined } }
+    )
+    await Promise.resolve()
+    rerender({ sessionCmId: MAIN.cm_id })
+    await waitFor(() => {
+      expect(result.current.data).toBe(8)
+    })
+  })
 })

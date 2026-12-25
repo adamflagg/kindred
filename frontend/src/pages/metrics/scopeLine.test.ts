@@ -6,7 +6,7 @@
  * 8: the plan's wording plus the lead's per-page proposals), and the standing "Summer only" note.
  */
 import { describe, it, expect } from 'vitest'
-import { scopeLine, scopeWords, SUMMER_ONLY } from './scopeLine'
+import { outsideSummer, scopeLine, scopeWords } from './scopeLine'
 
 const atCamp = { label: 'At Camp', left: 'Quests and Teens not counted' }
 
@@ -212,9 +212,24 @@ describe('scopeLine — per page', () => {
     ).toBeNull()
   })
 
-  it('names what Analytics never counts', () => {
-    expect(SUMMER_ONLY).toBe(
-      "Summer only: Family Camp, B*Mitzvah and winter programs aren't in Analytics"
-    )
+  // Forecast shows them since kindred#3696, below its summer total and only with all of summer picked
+  it.each([
+    [
+      '/analytics/registration/overview',
+      'At Camp',
+      'Summer only: Family Camp, B*Mitzvah and winter programs are only on Forecast',
+    ],
+    [
+      '/analytics/registration/forecast',
+      'All Summer',
+      'Weekend and Bay Area programs are below the summer total, never in it',
+    ],
+    [
+      '/analytics/registration/forecast',
+      'At Camp',
+      'Summer only: All Summer also shows the weekend and Bay Area programs',
+    ],
+  ])('says where the programs outside summer are: %s, %s', (path, label, words) => {
+    expect(outsideSummer(path, { label, left: null })).toBe(words)
   })
 })

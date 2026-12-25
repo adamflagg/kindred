@@ -242,6 +242,8 @@ import type {
   CancelledRowOut,
   ChipOut,
   CommitteeResponse,
+  PricesResponse,
+  PricesRowOut,
   CountedOut,
   NotBuiltOut,
   NotRebuiltOut,
@@ -270,6 +272,9 @@ import type {
   RecentSignupsResponse,
   TodaySessionPart,
   TodayPriorPart,
+  ForecastProgramSection,
+  ForecastProgramsResponse,
+  ProgramForecast,
   TodayLengthComparison,
   TodayLengths,
   TodayTotal,
@@ -675,6 +680,9 @@ export type ApiAidRoundBlock = RoundBlockOut
  * `…CommitteeReport` because `ApiAidCommittee` is Scenarios' compare table (`CommitteeOut`).
  */
 export type ApiAidCommitteeReport = CommitteeResponse
+/** Year over year's prices beside aid (kindred#3668). Mirrors Python `PricesResponse`: season totals only. */
+export type ApiAidPrices = PricesResponse
+export type ApiAidPricesRow = PricesRowOut
 export type ApiAidPhaseRow = PhaseRowOut
 export type ApiAidBand = BandOut
 export type ApiAidApplicationsRow = ApplicationsRowOut
@@ -710,6 +718,11 @@ export type ApiAidZipGroup = ZipGroupOut
  * Analytics › Today (#3207 PR 8): Session fill and Recent sign-ups. Mirrors Python `api/schemas/today.py`.
  */
 export type ApiTodaySessions = TodaySessionsResponse
+
+/** Forecast's Weekend and Bay Area sections (#3696). Mirrors Python `api/schemas/forecast.py`. */
+export type ApiForecastPrograms = ForecastProgramsResponse
+export type ApiForecastProgramSection = ForecastProgramSection
+export type ApiProgramForecast = ProgramForecast
 
 /** Registration › Overview's Session Details: the sessions a split or a merge links. Mirrors `api/schemas/overview_pairs.py`. */
 export type ApiOverviewPairs = OverviewPairsResponse

@@ -147,8 +147,8 @@ export function buildUploadChanges(
 
 /**
  * When the CSV behind a run was uploaded, or null when that is not on file. The app keeps the time
- * of the newest upload only, whatever its season, so one later than the run belongs to another
- * season's upload, one that changed nothing, or one still being read.
+ * of a season's newest upload only, so one later than the run belongs to an upload that changed
+ * nothing, or one still being read.
  */
 export function uploadTime(
   runFinishedAt: string,

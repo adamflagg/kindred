@@ -35,10 +35,23 @@ cp /path/to/prod/data.db-wal pocketbase/pb_data/data-prod.db-wal
 cp /path/to/prod/data.db-shm pocketbase/pb_data/data-prod.db-shm
 ```
 
+Copy prod's `pb_data/bunk_requests/` folder too if you want the bunk requests to keep syncing here (see [The uploaded bunk notes files belong with the database](#the-uploaded-bunk-notes-files-belong-with-the-database)):
+
+```bash
+mkdir -p pocketbase/pb_data/bunk_requests-prod
+cp -rp /path/to/prod/bunk_requests/. pocketbase/pb_data/bunk_requests-prod/   # the /. replaces an earlier copy's files
+```
+
 ### 3. Run the seed script
 
 ```bash
 uv run python scripts/setup/seed_from_prod.py
+```
+
+With a copy of prod's `bunk_requests` folder:
+
+```bash
+uv run python scripts/setup/seed_from_prod.py --prod-bunk-requests pocketbase/pb_data/bunk_requests-prod
 ```
 
 Or preview first (report only, nothing modified):
@@ -60,6 +73,25 @@ sqlite3 pocketbase/pb_data/data.db "SELECT email FROM _superusers;"
 # Login at http://localhost:8090/_/ with dev credentials
 ```
 
+## The uploaded bunk notes files belong with the database
+
+When staff upload the bunk request CSV, the notes in it become rows in `data.db`, but the file itself stays on disk:
+
+| File in `pb_data/bunk_requests/` | What it is |
+|------|-----|
+| `<year>_latest.csv` | The season's last uploaded file |
+| `upload_metadata.json` | When each season's file was uploaded |
+| `<year>_backup_*.csv` | Earlier uploads; nothing reads them |
+
+Every nightly sync reads `<year>_latest.csv` again and treats it as the season's whole truth: a note the file leaves out is deleted, and so are the requests of a camper it does not name (all but the ones staff made by hand for an enrolled camper). So a copied database needs the folder it came with. With prod's rows beside this machine's older file, everything uploaded since would disappear at the next sync, not at the copy, which is why it used to happen only sometimes.
+
+Two things now prevent that:
+
+- **The seed script** moves this machine's `*_latest.csv` and `upload_metadata.json` into `bunk_requests/set-aside-<date>/` after seeding and says so. With no file, the sync leaves the notes alone. With `--prod-bunk-requests`, prod's files then take their place.
+- **The sync** records in the database which upload it filled each season from, and refuses a file that was uploaded earlier. It changes nothing and logs one warning with both upload times; the scheduled request processing after it stands down too. This also covers a database copied by hand and a server whose disk was restored from an older backup. The record is written by the first sync after this shipped, so a copy of a database that has never recorded one is not protected.
+
+If the sync refuses your file, upload the current one again, or copy the folder from the server the database came from. To go back to an older export on purpose, upload it again: what counts is when it was uploaded, not how old its contents are.
+
 ## Custom paths
 
 ```bash
@@ -67,6 +99,8 @@ uv run python scripts/setup/seed_from_prod.py \
     --dev-db path/to/data.db \
     --prod-db path/to/data-prod.db
 ```
+
+The uploaded bunk notes files are looked for in the `bunk_requests/` folder beside `--dev-db`.
 
 ## What gets copied
 

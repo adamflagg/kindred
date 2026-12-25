@@ -127,7 +127,7 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 | Velocity | Yes: Applications by `api/services/applications.py`, Enrolled by `api/services/day_enrolled.py` |
 | Today's Pace | Yes: enrolled, from Velocity's Enrolled line |
 | Forecast | Yes: enrolled, by `api/services/day_enrolled.py` |
-| Forecast's weekend and Bay Area programs (`/forecast/programs`, no page shows them yet) | Yes: enrolled, by `api/services/day_enrolled.py` |
+| Forecast's weekend and Bay Area programs (`/forecast/programs`, shown with All Summer picked) | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Today's other enrollment figures, Overview, Geographic | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Retention, Trends > Overview | Yes: enrolled, by `api/services/day_enrolled.py`. A finished season is read at its final |
 | Waitlist | Not covered. A past waitlist can't be rebuilt for a day |
@@ -146,8 +146,9 @@ Update this table in the PR that changes a page. Three tests hold it:
 
 **A figure staff can click opens a list as long as the figure**, by the figure's own rule. `tests/unit/api/test_card_equals_list.py`
 replays the clicks on Overview, Waitlist, Cancellations and Retention, under every kind of pick, and the teen waitlist numbers on
-Availability. One figure waits for a ruling, and the test names it: Overview's "Enrollment by Session Length" bar (a camper in two
-sessions of one length counts twice on the bar and is one row on the list).
+Availability. One figure is longer than its list on purpose (owner, 2026-12-23), and the test names it: Overview's "Enrollment by
+Session Length" bar counts a camper once per session, as the length table on that page does, so a camper in two sessions of one
+length counts twice on the bar and is one row on the list. On At Camp a line under the bar says so, in the table's words.
 
 ## Adding or changing a number
 
