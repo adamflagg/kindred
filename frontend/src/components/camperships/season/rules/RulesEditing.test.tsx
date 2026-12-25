@@ -952,6 +952,28 @@ describe('the notice reads the pre-send draft, not the opening one (round 2, m3)
   })
 })
 
+// The hourly sync refreshes the draft during the working day (useAidSyncInvalidation), whatever is half typed.
+describe('a sync while a section is being edited', () => {
+  it.each([
+    ['unchanged', rulesDraft],
+    ['changed by someone else', movedDraft],
+  ])('keeps what is typed when the draft comes again %s', async (_how, next) => {
+    const tree = () => (
+      <MemoryRouter initialEntries={['/aid/season/rules?section=awards']}>
+        <Page />
+      </MemoryRouter>
+    )
+    const view = render(tree())
+    await editCard('awards')
+    const box = await screen.findByRole('textbox', { name: 'Minimum award' })
+    await userEvent.clear(box)
+    await userEvent.type(box, '15')
+    draft = { data: next(), isLoading: false, error: null }
+    view.rerender(tree())
+    expect(screen.getByRole('textbox', { name: 'Minimum award' })).toHaveValue('15')
+  })
+})
+
 describe('a year change resets the editor (round 2, m1, m3c)', () => {
   const tree = () => (
     <MemoryRouter initialEntries={['/aid/season/rules?section=awards']}>

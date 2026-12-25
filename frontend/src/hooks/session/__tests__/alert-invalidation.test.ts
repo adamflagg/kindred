@@ -16,7 +16,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
-import { invalidateRequestQueries } from '../../../utils/queryKeys'
+import { invalidateRequestQueries, queryKeys } from '../../../utils/queryKeys'
 
 // NOTE: invalidateQueries({ queryKey: ['x'] }) does prefix matching by default,
 // so passing the bare prefix (no trailing args) catches every query keyed
@@ -196,6 +196,18 @@ describe('Stage 3a status mutations — must invalidate all-bunk-requests', () =
     expect(isPersonAllBunkRequestsStale(queryClient)).toBe(true)
     expect(isSatisfactionStale(queryClient)).toBe(true)
     expect(isNewSatisfactionStale(queryClient)).toBe(true)
+  })
+})
+
+describe('an expanded row on the Requests tab', () => {
+  it("re-reads the camper's request summary after an approve, a decline, an edit or an undo", () => {
+    const qc = buildQueryClient()
+    const summary = queryKeys.camperRequestSummary(1001, 2025)
+    qc.setQueryData(summary, [{ id: 'req-1', status: 'pending' }])
+
+    invalidateRequestQueries(qc)
+
+    expect(qc.getQueryState(summary)?.isInvalidated).toBe(true)
   })
 })
 

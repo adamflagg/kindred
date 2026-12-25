@@ -914,6 +914,35 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('row=reqriley0000004')
   })
 
+  // The hourly sync refreshes this list during the working day (useAidSyncInvalidation), whatever is half typed.
+  it('keeps a half-typed ask and note, and the cursor, when a sync brings the list again', async () => {
+    renderAt('/aid/requests')
+    await userEvent.click(sessionCell('Olivia Chen'))
+    await userEvent.clear(screen.getByLabelText('Round 2 ask'))
+    await userEvent.type(screen.getByLabelText('Round 2 ask'), '13')
+    await userEvent.type(screen.getByLabelText('Note'), ', and called')
+
+    // A new family is first in the list, and Olivia's own row changed too.
+    const rows = LIVE.rows.map((r) =>
+      r.request_id === 'reqolivia000003'
+        ? {
+            ...r,
+            cost: 4321,
+            rounds: r.rounds.map((round) => (round.round === 2 ? { ...round, ask: 999 } : round)),
+          }
+        : r
+    )
+    const added = gridRow({ request_id: 'reqnew000000009', camper_name: 'Aaron Adams' })
+    grid = { ...grid, data: { ...LIVE, rows: [added, ...rows] } }
+    await refetch()
+
+    expect(sessionCell('Aaron Adams')).toBeInTheDocument()
+    expect(screen.getByLabelText('Round 2 ask')).toHaveValue('13')
+    expect(screen.getByLabelText('Note')).toHaveValue('Family emailed (Apr 1), and called')
+    expect(screen.getByLabelText('Note')).toHaveFocus()
+    expect(keyAsk).not.toHaveBeenCalled()
+  })
+
   it('opens the family from a name only once what was typed is saved (Decision 4)', async () => {
     renderAt('/aid/requests')
     await userEvent.click(sessionCell('Olivia Chen'))

@@ -41,6 +41,7 @@ import {
   FILTER_QUESTS,
   FILTER_TEENS,
 } from '../utils/allCampersUtils'
+import { queryKeys } from '../utils/queryKeys'
 import { liveOnly } from '../utils/retired'
 import { enrollmentsOf, mergeMultiSessionCampers } from '../utils/mergeMultiSessionCampers'
 import type { Enrollment, MergedCamper } from '../utils/mergeMultiSessionCampers'
@@ -197,7 +198,7 @@ export default function AllCampersView() {
   // Fetch all campers (summer camp types + teen programs; off-season teen
   // sessions are filtered out downstream via the window-gated dropdownSessions)
   const { data: allCampers = [], isLoading } = useQuery({
-    queryKey: ['all-campers', currentYear],
+    queryKey: queryKeys.allCampersForYear(currentYear),
     queryFn: async () => {
       const sessionTypeFilter = createInclusionFilter('session_type', [
         ...SUMMER_CAMP_TYPES,

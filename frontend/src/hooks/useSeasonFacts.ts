@@ -5,9 +5,10 @@
  * season's Round 1 posts. Three readers share one key: that page's card, Season › Rules (read-only, with a link back), and
  * nothing else reads it directly (Camperships reads it through the approved rules and the server's report defaults).
  *
- * The read inherits the app's cache defaults. What keeps it fresh is the writer: a deadline save refreshes every read
- * of the deadline (`useSetAidDeadline`). The lock arrives when a round posts, in another part of the app; the read
- * catches up on its next mount or refetch, and the server refuses a locked save either way.
+ * The read inherits the app's cache defaults. What keeps it fresh is every writer: the two saves below, a round posted
+ * or undone (the lock) and an approval of the aid rules (the sessions not running) all go through
+ * `invalidateAidMoneyQueries`, and the lodging board's cancelled weekends through `WeekendStatusPanel`. They refresh
+ * every season's read, since Copy from last year reads two. The server refuses a locked save either way.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,10 +39,9 @@ export function useSeasonFacts(year: number) {
 
 /**
  * Save (or, with null, clear) the season's aid deadline. A 409 (Round 1 has posted) rejects with the server's own
- * sentence. On success every read of the deadline refreshes: this key; the approved rules (the milestones section's
- * deadline is filled from here); the scenario and what-if reads (their Round 1 request set cuts on it); and the
- * reports (their "received through" date defaults to it), which `invalidateAidMoneyQueries` covers together with
- * Today and the household reads.
+ * sentence. On success every read of the deadline refreshes, all through `invalidateAidMoneyQueries`: this key; the
+ * approved rules (the milestones section's deadline is filled from here); the scenario and what-if reads (their Round 1
+ * request set cuts on it); the reports (their "received through" date defaults to it); Today and the household reads.
  */
 export function useSetAidDeadline(year: number) {
   const { fetchWithAuth } = useApiWithAuth()
@@ -60,11 +60,7 @@ export function useSetAidDeadline(year: number) {
     onSuccess: (facts) => {
       queryClient.setQueryData(queryKeys.seasonFacts(year), facts)
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.seasonFacts(year) }),
-        invalidateAidMoneyQueries(queryClient),
-      ]).then(() => undefined),
+    onSettled: () => invalidateAidMoneyQueries(queryClient),
   })
 }
 
@@ -72,9 +68,9 @@ export function useSetAidDeadline(year: number) {
  * Save the rows of session prices that changed, all or nothing (Manage › Registration's Save, and its Copy from last year).
  * A 409 (Round 1 has posted) and a 422 (a lone family rate, a value of zero or less, an unknown session) reject with
  * the server's own sentence. Prices price the forecast and every aid screen, so on settle every read of one refreshes:
- * this key; the forecast and Today, which read the session price server-side (the server clears its own metrics
- * cache on the write); the aid reads, which `invalidateAidMoneyQueries` covers (the approved rules and the
- * scenario reads price from the same session rows); and the what-if sensitivity read, which that refresh skips.
+ * the forecast and Today, which read the session price server-side (the server clears its own metrics cache on the
+ * write); this key and the aid reads, which `invalidateAidMoneyQueries` covers (the approved rules and the scenario
+ * reads price from the same session rows); and the what-if sensitivity read, which that refresh skips.
  */
 export function useSetSessionPrices(year: number) {
   const { fetchWithAuth } = useApiWithAuth()
@@ -95,7 +91,6 @@ export function useSetSessionPrices(year: number) {
     },
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.seasonFacts(year) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.forecastRoot() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot() }),
         invalidateAidMoneyQueries(queryClient),

@@ -232,6 +232,21 @@ describe('invalidateRequestQueries — must also invalidate postCheck', () => {
 })
 
 // ---------------------------------------------------------------------------
+// Check Bunking's impossible-requests section reads the pre-check report
+// ---------------------------------------------------------------------------
+describe('invalidateRequestQueries — must also invalidate the pre-check report', () => {
+  it('marks it stale after a request is declined or given another camper', () => {
+    const qc = new QueryClient()
+    const report = queryKeys.preCheck(SESSION_CM_ID, YEAR)
+    qc.setQueryData(report, { impossible_requests: [] })
+
+    invalidateRequestQueries(qc)
+
+    expect(qc.getQueryState(report)?.isInvalidated).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Regression: prefix match covers all session/scenario combinations
 // ---------------------------------------------------------------------------
 describe('postCheckPrefix — prefix invalidation covers both scenarios', () => {

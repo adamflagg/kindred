@@ -32,8 +32,17 @@ const BOARD_READER_KEYS: Array<[string, readonly unknown[]]> = [
   // tables the chain rewrites. Sweeping the graph's EDGES but not the names it
   // draws them under is the half-invalidation this list exists to prevent.
   ['useBunkNames', ['bunk-names', SESSION_CM_ID, YEAR]],
-  // The camper details panel's current-year bunk (hooks/camper/useCamperEnrollment.ts).
+  // The full camper page's current-year bunk (hooks/camper/useCamperEnrollment.ts).
   ['enrolledCampers', queryKeys.enrolledCampers(9001, YEAR)],
+  // The camper side panel, its siblings' cabins, the All Campers list and Compare Scenarios' CampMinder column.
+  ['camperDetails', queryKeys.camperDetails('9001', YEAR)],
+  ['camperSiblings', queryKeys.camperSiblings(7001, 9001, YEAR, 'child')],
+  ['allCampers', queryKeys.allCampersForYear(YEAR)],
+  ['productionAssignments', queryKeys.productionAssignments(SESSION_CM_ID, YEAR)],
+  // The Summer sessions page's camper totals and unassigned chip.
+  ['sessionStats', queryKeys.sessionStats('session-1', 'main')],
+  // Check Bunking's impossible-requests section reads bunks and bunk plans.
+  ['preCheck', queryKeys.preCheck(SESSION_CM_ID, YEAR)],
   // Gates the AG tab on whether the linked AG session has bunk_plans yet — so a
   // refresh that creates them must be what makes the tab appear.
   ['linkedAgSession', queryKeys.linkedAgSession(SESSION_CM_ID, YEAR)],

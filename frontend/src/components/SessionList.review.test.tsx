@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 
 const session = (id: string, cm_id: number, name: string, session_type: string, parent_id = 0) => ({
@@ -43,6 +44,7 @@ const pending = (session_id: number): Request => ({
 
 const state = vi.hoisted(() => ({
   requests: [] as unknown[],
+  attendees: [] as unknown[],
   user: {} as Record<string, unknown>,
   countReads: 0,
 }))
@@ -67,6 +69,13 @@ vi.mock('../lib/pocketbase', () => ({
             ['s2', 's2a', 'ag']
               .filter((id) => filter.includes(`"${id}"`))
               .map((id) => ({ id: `bp-${id}`, session: id, expand: { bunk: { gender: 'F' } } }))
+          )
+        }
+        if (name === 'attendees') {
+          return Promise.resolve(
+            (state.attendees as Array<{ session: string }>).filter((a) =>
+              filter.includes(`"${a.session}"`)
+            )
           )
         }
         return Promise.resolve([])
@@ -119,6 +128,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-01T12:00:00Z') })
   state.user = { id: 'u1', cached_permissions: ['bunking.manage'] }
   state.countReads = 0
+  state.attendees = []
   state.requests = [
     pending(1000001),
     pending(1000002),
@@ -176,5 +186,20 @@ describe("SessionList's review number", () => {
     await within(await row('Session 2')).findByText('ret')
     expect(screen.queryByText(/review/)).not.toBeInTheDocument()
     expect(state.countReads).toBe(0)
+  })
+})
+
+describe("SessionList's camper counts", () => {
+  const camper = (n: number) => ({ id: `a${n}`, session: 's2', person: `p${n}`, expand: {} })
+
+  it('are read again when Refresh Bunking finishes with the page open', async () => {
+    state.attendees = [camper(1), camper(2)]
+    renderList()
+    const card = await row('Session 2')
+    expect((await within(card).findAllByText('/2')).length).toBeGreaterThan(0)
+
+    state.attendees = [camper(1), camper(2), camper(3)]
+    act(() => invalidateBunkingQueries(client))
+    await waitFor(() => expect(within(card).getAllByText('/3').length).toBeGreaterThan(0))
   })
 })

@@ -253,7 +253,7 @@ describe('SeasonSetupCard: the season line', () => {
       // The approved rules (milestones section), the what-ifs, and the reports' received-through default.
       expect(invalidated(spy)).toEqual(
         expect.arrayContaining([
-          '["season-facts",2026]',
+          '["season-facts"]',
           '["financial-aid","rules"]',
           '["financial-aid","scenarios"]',
           '["financial-aid","reports"]',
