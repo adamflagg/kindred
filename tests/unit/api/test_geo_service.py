@@ -3098,3 +3098,42 @@ class TestGeoSessionScopeUsesResolver:
 
         assert "session.cm_id" not in filters[0]
         assert "session.session_type" not in filters[0]
+
+
+# ============================================================================
+# The hand-kept school names (bunking/geo_normalizer/known_schools.py)
+# ============================================================================
+
+
+class TestSchoolsStoredUnderAnotherName:
+    """Geographic Data offers and places a listed school under the name it is stored by."""
+
+    @pytest.mark.asyncio
+    async def test_a_renamed_school_is_no_gap(self) -> None:
+        from api.services.geo_service import GeoService
+
+        pb = MagicMock()
+        pb.collection.side_effect = _route_collections(
+            {"normalized_mappings": [_make_mapping_record("SFUSD Claire Lilienthal", "Claire Lilienthal")]}
+        )
+
+        assert (await GeoService(pb).get_gaps("school", 2025)).total_gaps == 0
+
+    @pytest.mark.asyncio
+    async def test_the_search_offers_only_the_stored_name(self) -> None:
+        from api.services.geo_service import GeoService
+
+        pb = MagicMock()
+        pb.collection.side_effect = _route_collections({})
+
+        results = (await GeoService(pb).search_canonicals("school", "lilienthal", 2025)).results
+
+        assert [(r.canonical_name, r.city, r.source, r.has_coords) for r in results] == [
+            ("Claire Lilienthal", "San Francisco", "nces", True)
+        ]
+
+    def test_a_school_the_list_lacks_stays_out(self) -> None:
+        """Its town isn't known, so filling in the map would look the bare name up anywhere."""
+        from api.services.geo_service import _load_static_lookup
+
+        assert "Stafford Middle School" not in _load_static_lookup("school").values()

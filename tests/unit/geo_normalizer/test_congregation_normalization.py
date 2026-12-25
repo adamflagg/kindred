@@ -294,14 +294,121 @@ class TestSameCongregationStaysOne:
             ("Congregation Kol Shofar in Marin", "Congregation Kol Shofar"),
             ("Rodef Shalom Marin", "Congregation Rodef Sholom"),
             ("Kehillat Israel, Los Angeles", "Kehillat Israel"),
+            # Misspellings too far from the name for the word check.
+            ("Kol Shofer", "Congregation Kol Shofar"),
+            ("0r Shalom", "Or Shalom Jewish Community"),
+            ("Eman-ul", "Congregation Emanu-El"),
+            ("Temple El Emanuel", "Congregation Emanu-El"),
+            ("Shir Hadesh", "Congregation Shir Hadash"),
+            ("Rodesh Shalom in San Rafael", "Congregation Rodef Sholom"),
+            ("Kohl Emet", "Congregation Kol Emeth"),
+            ("chochmat chlaev", "Chochmat HaLev"),
+            ("Kehilla Community Synagogue in Oakland", "Kehilla Community Synagogue"),
         ],
     )
     def test_a_spelling_of_a_listed_name_finds_it(self, answer: str, stored: str) -> None:
         assert _bulk(answer) == {answer: stored}
 
-    def test_an_answer_naming_two_congregations_takes_the_first(self) -> None:
-        assert _bulk("Temple Sinai and Kehilla") == {"Temple Sinai and Kehilla": "Temple Sinai"}
-        assert _bulk("Kehilla, Temple Sinai") == {"Kehilla, Temple Sinai": "Kehilla Community Synagogue"}
+    @pytest.mark.parametrize(
+        ("answer", "stored"),
+        [
+            # What is beside the name is only about being a member, or what kind of synagogue it is.
+            ("Temple Sinai (not currently members)", "Temple Sinai"),
+            ("Beth El Berkeley (past member)", "Congregation Beth El"),
+            ("Chochmat HaLev (not a member this year)", "Chochmat HaLev"),
+            ("Kol Emeth (joined this year)", "Congregation Kol Emeth"),
+            ("Not members, but we attend Temple Sinai", "Temple Sinai"),
+            ("Kol Shofar (Conservative synagogue in Tiburon)", "Congregation Kol Shofar"),
+            ("Kehilla (Renewal)", "Kehilla Community Synagogue"),
+            ("Beth Jacob, Oakland (Orthodox)", "Beth Jacob Oakland"),
+            ("Keddem Congregation (Reconstructionist)", "Keddem Congregation"),
+            ("Temple Sinai (Reform synagogue)", "Temple Sinai"),
+            # The town, however it is set apart from the name.
+            ("Rodef Sholom (Marin)", "Congregation Rodef Sholom"),
+            ("Congregation Beth Jacob - RWC", "Congregation Beth Jacob"),
+            ("B'nai Tikvah (WC)", "Congregation B'nai Tikvah"),
+            ("Bnai Israel (of Sacramento)", "Congregation B'nai Israel Sacramento"),
+            ("Kehillat Israel, Pacific Palisades, CA", "Kehillat Israel"),
+            ("Wilshire Blvd. Temple in Los Angeles", "Wilshire Boulevard Temple"),
+            ("Stephen S. Wise", "Stephen Wise Temple"),
+            # The same place said twice.
+            ("Kehilla, Kehilla Community Synagogue", "Kehilla Community Synagogue"),
+            ("Temple Sinai / Temple Sinai Oakland", "Temple Sinai"),
+        ],
+    )
+    def test_an_answer_that_is_only_one_place_finds_it(self, answer: str, stored: str) -> None:
+        assert _bulk(answer) == {answer: stored}
+
+
+class TestAnAnswerIsNeverTurnedIntoAPlacePickedOutOfIt:
+    """An answer is given a listed name only when all of it is that name; otherwise it stays as typed."""
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            # Several synagogues, listed or not.
+            "Temple Sinai and Kehilla",
+            "Kehilla, Temple Sinai",
+            "Kehilla / Quillfeather Minyan",
+            # Read as one name, this is nearly Los Angeles' "Kehillat Israel".
+            "Kehilla & Temple Israel",
+            "Quillfeather Minyan & Temple Sinai",
+            "Temple Emanuel and Quillfeather Minyan, both in Portland OR",
+            "Quillfeather Minyan (previously Kol Shofar)",
+            "Ner Tamid in San Francisco; Or Chadash in Pleasanton (long ago)",
+            # A story with a synagogue in it.
+            "Emma sings in the choir at Kol Emeth. Her cousins go to Shir Hadash.",
+            "Or Chadash, Liam's uncle teaches at Congregation Sinai",
+            "None right now, but we tried Temple Sinai",
+            "Temple Sinai and Olivia plays the clarinet",
+            # A word or a town that says it is another place than the listed one.
+            "Temple Israel, Cape Town",
+            "Temple Israel (Dayton/ Columbus)",
+            "Pen. Temple Beth El",
+            "Cong. Beth Israel (Carmel)",
+        ],
+    )
+    def test_it_stays_as_typed(self, answer: str) -> None:
+        assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "Not Temple Sinai",
+            "Not a member of Temple Sinai",
+            "We are not members of Kol Shofar",
+            "Beth Jacob, not Oakland",
+        ],
+    )
+    def test_an_answer_that_says_not_this_one_stays_as_typed(self, answer: str) -> None:
+        assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "Beth Jacob and Beth Jacob Oakland",
+            "Emanu-El and Emanu-El San Jose",
+            "Beth Am Los Angeles, Beth Am",
+        ],
+    )
+    def test_two_synagogues_that_share_a_name_are_not_one(self, answer: str) -> None:
+        assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        ("one", "another"),
+        [
+            ("Quillfeather Minyan", "Not Quillfeather Minyan"),
+            ("Temple Quillfeather", "Quillfeather Reform Congregation"),
+            ("Temple Quillfeather", "Conservative Synagogue of Quillfeather"),
+        ],
+    )
+    def test_the_kind_of_synagogue_tells_two_unlisted_ones_apart(self, one: str, another: str) -> None:
+        assert _bulk(one, another) == {one: one, another: another}
+
+    @pytest.mark.parametrize("answer", ["Temple Isiaih", "Rodesh Shalom"])
+    def test_a_misspelling_that_fits_two_places_stays_as_typed(self, answer: str) -> None:
+        """Temple Isaiah is in Lafayette and in Los Angeles; "Rodesh" is near the Rodef and Rodeph of several cities."""
+        assert _bulk(answer) == {answer: answer}
 
 
 class TestCongregationListData:
