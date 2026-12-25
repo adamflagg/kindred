@@ -64,6 +64,7 @@ export const entries: KitEntry[] = [
       WEEKEND_LIST,
       'frontend/src/components/ManageLayout.tsx',
       'frontend/src/components/admin/lodging/WeekendSetupPage.tsx',
+      'frontend/src/components/admin/SummerSetupPage.tsx',
     ],
     nearest: ['page-head.band-aid', 'page-head.band-bar', 'page-head.page-head'],
     note: 'Sessions/Weekends/Manage band; sm:py-5, p-1.5 sm:p-2 tile; no justify row without stats',
