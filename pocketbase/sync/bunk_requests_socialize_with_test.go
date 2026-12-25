@@ -54,6 +54,14 @@ func newBunkRequestsSocializeWithTestApp(t *testing.T) core.App {
 		t.Fatalf("save original_bunk_requests: %v", saveErr)
 	}
 
+	// A blank cell also withdraws the requests made from the answer.
+	brs := core.NewBaseCollection("bunk_requests")
+	brs.Fields.Add(&core.NumberField{Name: "requester_id"}, &core.NumberField{Name: "year"},
+		&core.TextField{Name: "source_field"})
+	if saveErr := app.Save(brs); saveErr != nil {
+		t.Fatalf("save bunk_requests: %v", saveErr)
+	}
+
 	return app
 }
 

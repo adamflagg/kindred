@@ -46,6 +46,7 @@ type uploadFixture struct {
 	app core.App
 	o   *Orchestrator
 	dir string
+	now time.Time // when the imports run; zero for the real time
 }
 
 func newUploadFixture(t *testing.T) *uploadFixture {
@@ -55,9 +56,18 @@ func newUploadFixture(t *testing.T) *uploadFixture {
 	if err != nil {
 		t.Fatalf("find original_bunk_requests: %v", err)
 	}
-	answers.Fields.Add(&core.TextField{Name: "content_hash"})
-	if err := app.Save(answers); err != nil {
+	answers.Fields.Add(&core.TextField{Name: "content_hash"}, &core.TextField{Name: "processed"},
+		&core.BoolField{Name: "content_changed"})
+	if err = app.Save(answers); err != nil {
 		t.Fatalf("save original_bunk_requests: %v", err)
+	}
+	requests, err := app.FindCollectionByNameOrId("bunk_requests")
+	if err != nil {
+		t.Fatalf("find bunk_requests: %v", err)
+	}
+	requests.Fields.Add(&core.JSONField{Name: "metadata"})
+	if err = app.Save(requests); err != nil {
+		t.Fatalf("save bunk_requests: %v", err)
 	}
 	for _, cmID := range []int{uploadNewCM, uploadStaysCM, uploadZombieCM} {
 		saveRec(t, app, "persons", map[string]any{"cm_id": cmID})
@@ -103,6 +113,9 @@ func (f *uploadFixture) removeFiles(t *testing.T) {
 func (f *uploadFixture) night(t *testing.T, year int) *BunkRequestsSync {
 	t.Helper()
 	s := NewBunkRequestsSync(f.app, newParallelTestCampMinderClient(t, year))
+	if !f.now.IsZero() {
+		s.now = func() time.Time { return f.now }
+	}
 	err := f.o.RunSingleSyncWithService(context.Background(), "bunk_requests", s, newBatch(triggerDaily).forYear(year))
 	if err != nil {
 		t.Fatalf("start bunk_requests: %v", err)

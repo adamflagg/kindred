@@ -47,11 +47,13 @@ export default function BunkRequestsUpload({
       // the upload (rather than the nightly cron, which also runs that sync).
       markCsvUploadStarted()
     },
-    onSuccess: () => {
-      toast.success(
-        `Importing CSV — this may take a few minutes. The icon next to the ${label} button will update when it's done.`,
-        { duration: 6000 }
-      )
+    onSuccess: (upload) => {
+      const what = upload.queued
+        ? 'CSV saved. It will be read when the running import ends.'
+        : 'Importing CSV — this may take a few minutes.'
+      toast.success(`${what} The icon next to the ${label} button will update when it's done.`, {
+        duration: 6000,
+      })
       setShowModal(false)
       setSelectedFile(null)
       if (fileInputRef.current) {

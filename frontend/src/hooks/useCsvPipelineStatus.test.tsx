@@ -69,6 +69,76 @@ describe('useCsvPipelineStatus', () => {
     await waitFor(() => expect(result.current.data?.phase).toBe('importing'))
   })
 
+  describe('an upload waiting in the queue', () => {
+    const waiting = {
+      bunk_requests: { status: 'running', start_time: new Date(Date.now() - 60_000).toISOString() },
+      _queue: [{ id: 'q1', type: 'csv_upload', service: 'bunk_requests', year: 2026, position: 1 }],
+    }
+    const serve = (payload: unknown) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(globalThis as any).__mockFetch = vi.fn(
+        async (url: string) =>
+          ({
+            ok: true,
+            json: async () => (url.includes('sync/status') ? payload : { items: [] }),
+          }) as Response
+      )
+    }
+
+    it('reads as queued, whatever the run ahead of it is doing', async () => {
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
+      serve(waiting)
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('queued'))
+      expect(pollIntervalForPhase('queued')).toBe(2000)
+    })
+
+    it("is still this browser's when it starts long after the upload", async () => {
+      const uploadedAt = Date.now() - 45 * 60_000
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date(uploadedAt).toISOString())
+      serve(waiting)
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('queued'))
+
+      serve({ bunk_requests: { status: 'running', start_time: new Date().toISOString() } })
+      const { result: later } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(later.current.data?.phase).toBe('importing'))
+    })
+
+    it('is followed when no page was open while it waited', async () => {
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
+      serve(waiting)
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('queued'))
+
+      // The page was left then, and the upload got its turn half an hour later.
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date(Date.now() - 30 * 60_000).toISOString())
+      serve({ bunk_requests: { status: 'running', start_time: new Date().toISOString() } })
+      const { result: later } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(later.current.data?.phase).toBe('importing'))
+    })
+
+    it('is not taken for the import it waited behind', async () => {
+      const ahead = { status: 'running', start_time: new Date(Date.now() - 300_000).toISOString() }
+      localStorage.setItem(CSV_UPLOAD_STORAGE_KEY, new Date().toISOString())
+      serve({ ...waiting, bunk_requests: ahead })
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('queued'))
+
+      // Out of the queue, but its own import has not started yet.
+      serve({ bunk_requests: { ...ahead, status: 'completed' } })
+      const { result: later } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(later.current.data?.phase).toBe('idle'))
+    })
+
+    it("shows nothing for someone else's upload", async () => {
+      serve(waiting)
+      const { result } = renderHook(() => useCsvPipelineStatus(), { wrapper: makeWrapper() })
+      await waitFor(() => expect(result.current.data?.phase).toBe('idle'))
+      expect(localStorage.getItem(CSV_UPLOAD_STORAGE_KEY)).toBeNull()
+    })
+  })
+
   it('returns idle when bunk_requests is running but no CSV upload context (cron)', async () => {
     const startedAt = new Date().toISOString()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
