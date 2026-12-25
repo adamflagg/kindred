@@ -5,6 +5,7 @@ Fictional names only (tests/CLAUDE.md).
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 from typing import Any
 
@@ -745,14 +746,38 @@ class TestOversizedRequestsStayCheap:
     """A filing with more items than any real request is not name-shaped, so it is
     never diffed item by item (the diff is quadratic in the item count)."""
 
-    def test_two_huge_disjoint_lists_read_as_prose_quickly(self) -> None:
-        import time
+    @staticmethod
+    def _disjoint_filings(items: int) -> list[BunkingRequestVersion]:
+        return [
+            _v(date, ", ".join(f"{word}{i}" for i in range(items)))
+            for date, word in (("08-03", "alpha"), ("08-04", "bravo"))
+        ]
 
-        first = ", ".join(f"alpha{i}" for i in range(400))
-        second = ", ".join(f"bravo{i}" for i in range(400))
-        started = time.perf_counter()
-        change = resolve_change([_v("08-03", first), _v("08-04", second)])
-        assert time.perf_counter() - started < 0.1
+    def _calls_to_resolve(self, items: int) -> int:
+        """The function calls made resolving two disjoint lists of `items` each:
+        the work done, whatever else the machine is doing."""
+        versions = self._disjoint_filings(items)
+        calls = 0
+
+        def count(_frame: object, event: str, _arg: object) -> None:
+            nonlocal calls
+            calls += event in ("call", "c_call")
+
+        before = sys.getprofile()
+        sys.setprofile(count)
+        try:
+            resolve_change(versions)
+        finally:
+            sys.setprofile(before)
+        return calls
+
+    def test_twice_the_items_is_about_twice_the_work(self) -> None:
+        # Linear work doubles; diffing item by item at least quadruples it. Both sizes are over
+        # MAX_NAME_ITEMS, and small enough that a lost guard fails in seconds.
+        assert self._calls_to_resolve(100) < 3 * self._calls_to_resolve(50)
+
+    def test_two_oversized_disjoint_lists_read_as_prose(self) -> None:
+        change = resolve_change(self._disjoint_filings(100))
         assert change is not None
         assert change.kind == "prose"
 
