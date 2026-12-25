@@ -350,27 +350,49 @@ describe('the Requests cell', () => {
     expect(lines(requests)).toEqual([[label, note]])
   })
 
-  it('turns the staff note into an icon with its text on hover', () => {
-    const { requests } = draw(asked)
-    expect(requests).not.toHaveTextContent('ground floor')
-    expect(hoverWords(within(requests).getByRole('button', { name: 'Bunking Notes' }))).toBe(
-      'Bunking Notes (staff): Called the family, ground floor is best'
+  const OFFICE_NOTE = 'Seen by the office'
+  const PHONE_NOTE = 'Called the family, ground floor is best'
+  const staffWrote = (...request_blocks: Array<ReturnType<typeof block>>) =>
+    party({ share: { preference: 'unknown', request_text: '', request_blocks } })
+  /** The staff icon, found by its drawing so a wrong name can't hide it. */
+  const tents = (cell: HTMLElement) => [...cell.querySelectorAll('svg.lucide-tent')]
+
+  // Both of staff's notes, by the names the side panel gives them (owner, 2026-12-24).
+  it.each([
+    ['Bunking Notes', 'BunkingNotes Notes', PHONE_NOTE],
+    ['Internal Bunk Notes', 'Internal Bunk Notes', OFFICE_NOTE],
+  ])('turns %s into a tent icon with its text on hover', (label, source, text) => {
+    const { requests } = draw(staffWrote(block(source, 'staff', text)))
+    expect(requests).not.toHaveTextContent(text)
+    expect(tents(requests)).toHaveLength(1)
+    expect(hoverWords(within(requests).getByRole('button', { name: label }))).toBe(
+      `${label} (staff): ${text}`
     )
   })
 
-  it('draws no staff icon when the server withheld the note', () => {
-    const withheld = {
-      ...asked,
-      share: {
-        ...asked.share,
-        request_blocks: (asked.share?.request_blocks ?? []).filter(
-          (each) => each.authorship !== 'staff'
-        ),
-      },
-    }
+  it('keeps one tent for a family with both staff notes, each named on its own line', () => {
+    const { requests } = draw(asked)
+    expect(tents(requests)).toHaveLength(1)
+    fireEvent.focus(
+      within(requests).getByRole('button', { name: 'Bunking Notes, Internal Bunk Notes' })
+    )
     expect(
-      within(draw(withheld).requests).queryByRole('button', { name: 'Bunking Notes' })
-    ).toBeNull()
+      [...screen.getByRole('tooltip').querySelectorAll('p')].map((line) => line.textContent)
+    ).toEqual([
+      `Bunking Notes (staff): ${PHONE_NOTE}`,
+      `Internal Bunk Notes (staff): ${OFFICE_NOTE}`,
+    ])
+  })
+
+  it('draws no tent for a blank staff note, or when the server withheld both', () => {
+    expect(tents(draw(staffWrote(block('Internal Bunk Notes', 'staff', '  '))).requests)).toEqual(
+      []
+    )
+    const withheld = (asked.share?.request_blocks ?? []).filter(
+      (each) => each.authorship !== 'staff'
+    )
+    const { requests } = draw({ ...asked, share: { ...asked.share, request_blocks: withheld } })
+    expect(tents(requests)).toEqual([])
   })
 
   it('falls back to the joined text when the blocks came back empty', () => {

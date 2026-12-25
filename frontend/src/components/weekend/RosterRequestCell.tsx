@@ -1,6 +1,6 @@
 /**
  * The Roster tab's Requests cell (kindred#2532, owner's pick 2026-12-23): the
- * board card's own request marks in the board's order, the staff note's icon,
+ * board card's own request marks in the board's order, the staff notes' icon,
  * then what the party wrote, cut at the cell's edge and whole on hover. A
  * family's two form notes get a labelled line each, so a row grows by one line
  * at most. Everything else a family wrote is in the side panel, one click away.

@@ -1,6 +1,6 @@
 /**
  * What the Roster tab's Requests column says beside the board's icons
- * (kindred#2532): the party's own words, a line for each note, and the staff note.
+ * (kindred#2532): the party's own words, a line for each note, and the staff notes.
  */
 import { Tent } from 'lucide-react'
 
@@ -11,15 +11,16 @@ import {
   BUNK_FORM_SOURCE,
   BUNKING_NOTES_SOURCE,
   EARLIER_REG_SOURCE,
+  INTERNAL_NOTES_SOURCE,
   NOTE_LABELS,
+  panelNoteLabel,
 } from './noteLabels'
 import { NOTE_CHIP_CLASS } from './panelRows'
 import { NAMES_SOURCE, requestBlockText, SHARED_REQUEST_SOURCE } from './shareMarks'
 
-/** The staff-written note, as the side panel's row and the roster's icon both name it. */
+/** The staff's Bunking Notes: the side panel's row and the roster's icon draw the same tent. */
 export const BUNKING_NOTES = {
   sourceField: BUNKING_NOTES_SOURCE,
-  label: NOTE_LABELS[BUNKING_NOTES_SOURCE].panel,
   Icon: Tent,
 } as const
 
@@ -66,15 +67,21 @@ export function requestLines(
   return joined === '' ? [] : [{ text: joined }]
 }
 
+/** The notes staff wrote, in the side panel's order. */
+const STAFF_NOTES = [BUNKING_NOTES_SOURCE, INTERNAL_NOTES_SOURCE] as const
+
 /**
- * The staff note as an icon, its text on hover. No permission check here: the
- * server leaves the block out for a caller without `bunking.manage`
- * (`_may_read_staff_notes`, api/routers/lodging.py), so a note that arrived is
- * one this viewer may read.
+ * The staff notes as one icon, each note's name and text on hover. No permission
+ * check here: the server leaves both blocks out for a caller without
+ * `bunking.manage` (`_may_read_staff_notes`, api/routers/lodging.py), so a note
+ * that arrived is one this viewer may read.
  */
 export function staffNoteRuns(party: RosterPartyRow): MarkRunSpec[] {
-  const text = requestBlockText(party.share, BUNKING_NOTES.sourceField, 'staff')
-  if (text === '') return []
+  const notes = STAFF_NOTES.map((source) => ({
+    label: panelNoteLabel(source),
+    text: requestBlockText(party.share, source, 'staff'),
+  })).filter(({ text }) => text !== '')
+  if (notes.length === 0) return []
   return [
     {
       key: 'staff-note',
@@ -84,8 +91,8 @@ export function staffNoteRuns(party: RosterPartyRow): MarkRunSpec[] {
           key: 'staff-note',
           Icon: BUNKING_NOTES.Icon,
           className: NOTE_CHIP_CLASS,
-          tooltip: `${BUNKING_NOTES.label} (staff): ${text}`,
-          ariaLabel: BUNKING_NOTES.label,
+          tooltip: notes.map(({ label, text }) => `${label} (staff): ${text}`),
+          ariaLabel: notes.map(({ label }) => label).join(', '),
         },
       ],
     },

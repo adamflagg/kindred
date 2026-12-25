@@ -14,7 +14,8 @@ export interface MarkSpec {
   readonly key: string
   readonly Icon: LucideIcon
   readonly className: string
-  readonly tooltip: string
+  /** The bubble's words. A list draws one paragraph each. */
+  readonly tooltip: string | readonly string[]
   readonly ariaLabel: string
 }
 
