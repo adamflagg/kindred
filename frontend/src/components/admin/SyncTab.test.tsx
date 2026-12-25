@@ -1163,7 +1163,8 @@ describe('SyncTab header', () => {
 
     const refresh = screen.getByRole('button', { name: 'Refresh Cache' })
     expect(refresh).toHaveClass(KIT_BTN2)
-    expect(refresh.querySelector('svg')).toHaveClass('text-sky-700', 'dark:text-sky-300')
+    // The icon takes the colour around it, so it stays blue while it spins.
+    expect(refresh.querySelector('svg')?.closest('.text-sky-700')).toHaveClass('dark:text-sky-300')
   })
 
   // On the left of the group, so the other two never move from under the pointer when a sync starts.
@@ -1466,6 +1467,29 @@ describe('SyncTab Refresh Cache', () => {
     )
     expect(error).not.toHaveBeenCalled()
   })
+
+  // Owner, 2026-12-24: between the press and the answer, nothing said it was working.
+  it.each([
+    ['cleared', { ok: true }],
+    ['could not clear', { ok: false, status: 503 }],
+  ])(
+    'is off, with its icon spinning, until the server has answered that it %s',
+    async (_what, response) => {
+      let answer: (response: unknown) => void = () => undefined
+      press(new Promise((resolve) => (answer = resolve)))
+      const refresh = screen.getByRole('button', { name: 'Refresh Cache' })
+      expect(refresh).toBeDisabled()
+      expect(refresh.querySelector('svg')).toHaveClass('animate-spin')
+      expect(screen.getByRole('button', { name: 'Run Sync' })).toBeEnabled()
+
+      fireEvent.click(refresh)
+      expect(fetch).toHaveBeenCalledTimes(1)
+
+      answer(response)
+      await waitFor(() => expect(refresh).toBeEnabled())
+      expect(refresh.querySelector('svg')).not.toHaveClass('animate-spin')
+    }
+  )
 
   it('says so when the server could not clear it', async () => {
     const { success, error } = press(Promise.resolve({ ok: false, status: 503 }))

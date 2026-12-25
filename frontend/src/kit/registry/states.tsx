@@ -126,7 +126,11 @@ const spinnerEntries: KitEntry[] = [
   entry(
     'state.spinner-refresh',
     'Spinner',
-    ['components/admin/SheetsTab.tsx', 'components/admin/SummerSetupPage.tsx'],
+    [
+      'components/admin/SheetsTab.tsx',
+      'components/admin/SummerSetupPage.tsx',
+      'components/admin/SyncTab.tsx',
+    ],
     ['state.spinner', 'state.spinner-primary'],
     'The refresh arrows; turns only while busy (spinning prop). Sizes 3.5, 4 and 6.',
     () => <Spinner icon="refresh" size="4" />,

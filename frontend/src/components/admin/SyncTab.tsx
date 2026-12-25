@@ -14,7 +14,7 @@ import { Spinner, SpinnerRing } from '../../kit/States'
 import { Picker } from '../../kit/Picker'
 import { Checkbox } from '../../kit/Checkbox'
 import { useState, useMemo } from 'react'
-import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
+import { Play, Zap, Settings2, X, ChevronRight, Cog } from 'lucide-react'
 import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
@@ -170,6 +170,7 @@ export function SyncTab() {
   const [pickedService, setPickedService] = useState('all')
   const [includeCustomValues, setIncludeCustomValues] = useState(false)
   const [syncDebug, setSyncDebug] = useState(false)
+  const [refreshingCache, setRefreshingCache] = useState(false)
   const [showProcessOptions, setShowProcessOptions] = useState(false)
   // Phase-based sync mode
   const [syncMode, setSyncMode] = useState<'full' | 'phase'>('full')
@@ -745,7 +746,9 @@ export function SyncTab() {
             )}
             <button
               onClick={() => {
+                setRefreshingCache(true)
                 void clearCache().then((cleared) => {
+                  setRefreshingCache(false)
                   if (cleared) {
                     toast.success('Cache cleared - data will refresh', { duration: 3000 })
                   } else {
@@ -753,10 +756,14 @@ export function SyncTab() {
                   }
                 })
               }}
+              disabled={refreshingCache}
               className={KIT_BTN2}
               title="Clear cached data and force refresh from server"
             >
-              <RefreshCw className="text-sky-700 dark:text-sky-300" /> Refresh Cache
+              <span className="text-sky-700 dark:text-sky-300">
+                <Spinner icon="refresh" size="3.5" spinning={refreshingCache} />
+              </span>
+              Refresh Cache
             </button>
             {syncMode === 'full' ? (
               <button
