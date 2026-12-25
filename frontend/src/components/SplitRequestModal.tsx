@@ -380,6 +380,11 @@ function SplitRequestForm({
             <p className="text-muted-foreground text-sm">
               {selectedSources.size} source(s) will be restored to their original requests.
             </p>
+            {/* Always, because the type from before the merge is stored nowhere to compare with. */}
+            <p className="text-muted-foreground mt-1 text-sm">
+              The current request stays {requestTypeLabel(request.request_type)}, even if it was
+              another type before the merge.
+            </p>
             <p className="text-muted-foreground mt-1 text-sm">
               Remaining sources:{' '}
               {sourceLinks
