@@ -194,6 +194,16 @@ it('leaves the stored choice alone when the list cannot be read', async () => {
   expect(stored()).toEqual({ '2026:1001': 'alpha', '2026:1002': 'beta' })
 })
 
+it('leaves the stored choice alone when the list is empty, as it is while previewing a role that cannot see it', async () => {
+  remember({ '2026:1001': 'alpha' })
+  const board = open()
+  await board.go(A)
+  await board.arrive(A, [])
+
+  expect(board.current()).toBeNull()
+  expect(stored()).toEqual({ '2026:1001': 'alpha' })
+})
+
 it('a scenario that finishes copying after staff moved on opens in its own session only', async () => {
   const copy = Promise.withResolvers<unknown>()
   createRequest.mockReturnValue(copy.promise)

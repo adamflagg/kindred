@@ -172,7 +172,8 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
   )
 
   // When the open board's list arrives or changes, reopen the scenario last used there. Only a finished read may
-  // say one is gone: a list still loading, being refreshed or unread forgets nothing.
+  // say one is gone: a list still loading, being refreshed or unread forgets nothing. Nor does an empty one: that is
+  // what PocketBase answers a role that may not see scenarios, such as one an admin is previewing.
   const listIsFinal = !isFetching && !queryError
   const reopen = useEffectEvent((list: Scenario[]) => {
     if (!currentSessionId) return
@@ -181,7 +182,7 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
     const storedId = getStoredScenarioId(currentSessionId, currentYear)
     const lastUsed = list.find((s) => s.id === storedId)
     if (lastUsed) choose(currentSessionId, currentYear, lastUsed)
-    else if (listIsFinal) choose(currentSessionId, currentYear, null)
+    else if (listIsFinal && (held || list.length > 0)) choose(currentSessionId, currentYear, null)
   })
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the list is outside data; its arrival is what decides
