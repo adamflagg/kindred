@@ -75,7 +75,7 @@ class TestReads:
                 "camp_sessions",
                 lambda pb: SessionRepository(pb).get_valid_bunking_session_ids(YEAR, raise_on_error=True),
             ),
-            ("camp_sessions", lambda pb: OriginalRequestsLoader(pb, YEAR)),
+            ("camp_sessions", lambda pb: OriginalRequestsLoader(pb, YEAR).load_persons_cache()),
         ],
         ids=["mappings", "session_ids", "answers_loader"],
     )

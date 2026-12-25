@@ -32,6 +32,7 @@ import {
   phaseRows,
   reconciliationWords,
 } from './committeeModel'
+import { PricesBesideAid, PricesNotes } from './PricesBesideAid'
 import { useReportParam } from './useReportParam'
 
 const PATH = '/aid/reports/year-over-year'
@@ -43,9 +44,9 @@ const DATE_ON =
 /**
  * Reports › Year over year (spec §9.7; the approved final mock reports-yoy.html): ONE controls row
  * (Phases as · Pools · Through the R1 deadline · Received through), then four tables from one read,
- * each season marked P or r, then six notes. `?phases=share` shows each phase as a share of the
- * phases' sum; `?pools=pool` splits the cutoff, budget and Round 1 tables by pool; `?through=<date>`
- * moves this season's cutoff off the application deadline. Live only.
+ * each season marked P or r, then prices beside aid (kindred#3668), then the notes. `?phases=share`
+ * shows each phase as a share of the phases' sum; `?pools=pool` splits the cutoff, budget and Round 1
+ * tables by pool; `?through=<date>` moves this season's cutoff off the application deadline. Live only.
  */
 export function YearOverYear({ view }: { view: AidView }) {
   const [params] = useSearchParams()
@@ -54,7 +55,7 @@ export function YearOverYear({ view }: { view: AidView }) {
   const throughRaw = params.get('through')
   const requestSet = useMemo(() => parseRequestSet(throughRaw), [throughRaw])
   const committee = useAidCommitteeReport(requestSet)
-  const { numberOf } = useAidDefinitions('reports-committee')
+  const { notes, numberOf } = useAidDefinitions('reports-committee')
   const setParam = useReportParam()
   const refusal =
     committee.error !== null && hasStatus(committee.error, 422) ? committee.error.message : null
@@ -228,7 +229,9 @@ export function YearOverYear({ view }: { view: AidView }) {
           )
         }}
       </QueryGuard>
+      <PricesBesideAid view={view} link={link} notesBefore={notes.length} />
       <AidDefinitionNotes surface="reports-committee" />
+      <PricesNotes notesBefore={notes.length} />
     </div>
   )
 }

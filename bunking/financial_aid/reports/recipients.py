@@ -119,27 +119,21 @@ def _certain_camper(credit: OutsideCredit, summer_homes: Mapping[int, set[int]])
     return None
 
 
-def sheet_ages(
+def summer_recipients(
     recipients: Iterable[ReportedRecipient],
     stays: Iterable[tuple[int, int, date | None]],
-    persons: Mapping[int, Person],
     outside: Iterable[OutsideCredit] = (),
-) -> dict[str, int]:
-    """The summer age lines of an as-reported season: exactly the distinct summer recipients on the sheet (the camp's
-    award or an outside grant), plus (#55) the certain camper of each family whose only aid was an outside credit
-    with no row on the sheet, who have an enrolled summer stay that season (`stays`: person, household, session
-    start, enrolled summer-type registrations only). A sibling nothing names is never counted. Age is on the first
-    day of the camper's first summer session (D103), as in a dashboard column; no birthdate is age unknown."""
+) -> frozenset[int]:
+    """The enrolled summer campers a season's sheet says got aid: exactly the distinct summer recipients on it (the
+    camp's award or an outside grant), plus (#55) the certain camper of each family whose only aid was an outside
+    credit with no row on the sheet. `stays`: person, household, session start, enrolled summer-type registrations
+    only. A sibling nothing names is never counted."""
     listed = list(recipients)
-    first: dict[int, date | None] = {}
     summer_homes: dict[int, set[int]] = {}
-    for person, household, start in stays:
+    enrolled: set[int] = set()
+    for person, household, _ in stays:
         summer_homes.setdefault(household, set()).add(person)
-        if person not in first:
-            first[person] = start
-        elif start is not None:
-            known = first[person]
-            first[person] = start if known is None else min(known, start)
+        enrolled.add(person)
     on_sheet = {r.household_cm_id for r in listed}
     counted = {r.person_cm_id for r in listed if r.program == "summer"}
     for credit in outside:
@@ -147,8 +141,24 @@ def sheet_ages(
             continue  # the sheet already says who this family's aid was for
         if (camper := _certain_camper(credit, summer_homes)) is not None:
             counted.add(camper)
+    return frozenset(counted & enrolled)
+
+
+def sheet_ages(
+    recipients: Iterable[ReportedRecipient],
+    stays: Iterable[tuple[int, int, date | None]],
+    persons: Mapping[int, Person],
+    outside: Iterable[OutsideCredit] = (),
+) -> dict[str, int]:
+    """The summer age lines of an as-reported season: its `summer_recipients`. Age is on the first day of the
+    camper's first summer session (D103), as in a dashboard column; no birthdate is age unknown."""
+    stays = list(stays)
+    first: dict[int, date | None] = {}
+    for person, _, start in stays:
+        known = first.get(person)
+        first[person] = known if start is None else start if known is None else min(known, start)
     ages: dict[str, int] = {}
-    for person in counted & first.keys():
+    for person in summer_recipients(recipients, stays, outside):
         who = persons.get(person)
         band = age_band(age_on(who.birthdate if who is not None else None, first[person]))
         ages[band] = ages.get(band, 0) + 1

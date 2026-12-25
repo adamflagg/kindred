@@ -104,6 +104,17 @@ func (e yearEnrollments) has(cmID, sessionCMID int) bool {
 	return e[cmID] != nil && e[cmID].sessions[sessionCMID]
 }
 
+// friendStands reports whether Phase C (orchestrator/target_enrollment_reconcile.py) would leave
+// the request standing for where the camper it names is enrolled: in the session, or, for a request
+// to be kept apart, in another summer session. Waitlisted is not enrolled.
+func (e yearEnrollments) friendStands(br *core.Record) bool {
+	friend := br.GetInt("requestee_id")
+	if friend <= 0 || e.has(friend, br.GetInt("session_id")) { // 0 for none, negative for an unresolved name
+		return true
+	}
+	return br.GetString("request_type") == "not_bunk_with" && e[friend] != nil && e[friend].bunking
+}
+
 // requesterEnrollment is one person's enrollment for the year.
 type requesterEnrollment struct {
 	sessions map[int]bool // every session they are actively enrolled in, of any type
@@ -218,10 +229,9 @@ func reconcileRequester(app core.App, cmID, year int, enrollments yearEnrollment
 		declined := br.GetString("status") == "declined"
 		switch {
 		case here && declined:
-			// A friend who left meanwhile is waited for: Phase C, which would decline
-			// the request again, runs only when there is an answer to read.
-			friend := br.GetInt("requestee_id") // 0 for none, negative for an unresolved name
-			if friend > 0 && !enrollments.has(friend, br.GetInt("session_id")) {
+			// A friend who left meanwhile is waited for: Phase C would decline the request
+			// again, and bring it back only for staff to approve once more.
+			if !enrollments.friendStands(br) {
 				continue
 			}
 			restored, saveErr := restoreAfterReturn(app, br)

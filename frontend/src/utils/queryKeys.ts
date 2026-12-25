@@ -405,6 +405,9 @@ export const queryKeys = {
     point?: number | string,
     duration?: string
   ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
+  /** Its Weekend and Bay Area sections, read at the same `point`. */
+  forecastPrograms: (year: number, point?: number | string) =>
+    ['metrics', 'forecast', 'programs', year, point] as const,
   /** Root prefix for invalidating every forecast query at once. */
   forecastRoot: () => ['metrics', 'forecast'] as const,
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,
@@ -488,7 +491,8 @@ export const queryKeys = {
   bunkStaffPrefix: () => ['bunk-staff'] as const,
 
   // Geo Management (Tier 2 - user data)
-  geoGapsPrefix: (category: string, year: number) => ['geo', 'gaps', category, year] as const,
+  // Every geo read, the Analytics map's included: what a save on that page makes stale.
+  geoPrefix: () => ['geo'] as const,
   geoGaps: (category: string, year: number, activeOnly?: boolean) =>
     ['geo', 'gaps', category, year, activeOnly] as const,
   geoCanonicals: (category: string, query: string, year: number) =>
@@ -971,7 +975,8 @@ export const queryKeys = {
 }
 
 /** The Reports reads that are per season (slice 4). */
-export type AidReportKey = 'statistics' | 'programs' | 'committee' | 'development' | 'zip'
+export type AidReportKey =
+  'statistics' | 'programs' | 'committee' | 'prices' | 'development' | 'zip'
 
 /**
  * Invalidate every React Query key consumed by request-derived UI
@@ -1233,7 +1238,8 @@ export function invalidateAidMoneyQueries(
 /**
  * Every rules write calls this on settle (spec §10; slice 2): the Rules tab's reads, and Today, whose
  * Finance line counts the sections awaiting approval. An approval (`priced`) re-prices every request
- * not yet posted (a posted amount is history and never moves), so it refreshes every money read too.
+ * not yet posted (a posted amount is history and never moves), so it refreshes every money read too, and the
+ * sources and funds (Money › Funders groups them by the approved rules).
  * A draft save or a new season's start prices nothing: no version prices the season until approved.
  * It logs a rules row though (D49), so History refreshes too: directly here, through the money helper
  * on an approval.
@@ -1247,7 +1253,8 @@ export function invalidateAidRulesQueries(
 ): Promise<void> {
   // An approval's money refresh already covers the rules, Today and scenario reads, so it stands
   // alone: invalidating them twice would cancel and restart each active read's refetch.
-  if (options.priced === true) return invalidateAidMoneyQueries(queryClient)
+  // `registry` too: Money › Funders' groups, and its line naming whose rules they follow, are the approved rules'.
+  if (options.priced === true) return invalidateAidMoneyQueries(queryClient, { registry: true })
   // The scenario workspace names the rules draft's version and the version pricing the season.
   return Promise.all([
     ...[queryKeys.aidRulesPrefix(), queryKeys.aidTodayPrefix(), queryKeys.aidHistoryPrefix()].map(

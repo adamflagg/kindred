@@ -163,6 +163,17 @@ def _converted_lock(state: RoundState, event: DecisionEvent) -> bool:
     return state.round == 1 and bool((event.snapshot or {}).get(REGULAR_OPEN))
 
 
+def offers_nothing(event: DecisionEvent) -> bool:
+    """A Round 1 `post` that offers the family nothing: the camp's match CampMinder posted on its own, on a match-only
+    request (nothing priced it and all of it is the match, as `only_a_match` reads the round) or moved to the form's
+    request that took it over (REGULAR_OPEN). It is money the family has, and no offer staff made. A priced Round 1
+    the match covers whole is an offer, and so is a late match's own tick (`match_post`)."""
+    if event.kind != "post" or event.round != 1:
+        return False
+    snapshot, match = event.snapshot or {}, _lock_match(event.snapshot)
+    return bool(snapshot.get(REGULAR_OPEN)) or (snapshot.get("result") is None and match > 0 and event.amount == match)
+
+
 def only_a_match(state: RoundState) -> bool:
     """A posted Round 1 recorded from CampMinder's match line alone: all of it is the camp's match, and nothing priced
     it, so it is no offer to the family (owner, 2026-12-23). A round staff offered keeps its pricing result, so it is

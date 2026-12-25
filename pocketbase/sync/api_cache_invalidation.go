@@ -73,9 +73,10 @@ func InvalidateAPICaches(syncType string) error {
 // aid_form_responses mirror plus its aid_google_forms season stamp, the stamp through SubStats
 // so it never fires the intake rebuild. No hook, trigger or cascade writes behind them.
 //
-// ADDING A JOB HERE NEEDS ITS OWN WRITE AUDIT. Two jobs outside the list are known to write
+// ADDING A JOB HERE NEEDS ITS OWN WRITE AUDIT. Jobs outside the list are known to write
 // something IsNoOp cannot see: aid_postings and financial_transactions date the Camperships
-// ledger through their sync_runs rows, and the Jotform pull stamps jotform_forms uncounted.
+// ledger through their sync_runs rows, the Jotform pull stamps jotform_forms uncounted, and
+// normalize_geographic moves a merge's campers in persons.normalized_* uncounted.
 var noOpSkipNotifyJobs = []string{"sessions", "attendees", "persons", "bunk_assignments", "aid_google_form_responses"}
 
 // skipsNotifyAsNoOp reports whether a finished run may skip telling FastAPI: a successful run of

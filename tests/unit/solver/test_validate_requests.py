@@ -9,8 +9,12 @@ remain possible — session boundaries already guarantee separation.
 
 import logging
 
+import pytest
+from ortools.sat.python import cp_model
+
 from bunking.config import ConfigLoader
 from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectPerson, DirectSolverInput
+from bunking.solver.constraints.parent_paramount import add_must_satisfy_one_request_constraints
 from bunking.solver.direct_solver import DirectBunkingSolver
 
 _FICTIONAL_NAMES = [
@@ -754,3 +758,34 @@ class TestMaterialRequestIdsConsistency:
         impossible_ids = {item.request_id for item in solver.impossibility_report.flat}
         expected = compute_material_request_ids(solver.input.requests_by_person, impossible_ids)
         assert solver.material_request_ids == expected
+
+
+class TestMustGetOneWithAWaitlistedFriend:
+    """A camper with one friend enrolled and one only waitlisted must still get the enrolled one."""
+
+    @pytest.mark.parametrize(
+        ("requests", "may_split_from_the_enrolled_one"),
+        [(["enrolled", "waitlisted"], False), (["waitlisted"], True)],
+        ids=["asked for both", "asked for the waitlisted one only"],
+    )
+    def test_the_enrolled_friend_is_still_guaranteed(self, mock_config, requests, may_split_from_the_enrolled_one):
+        """The nightly run declines the waitlisted friend's request, and the solver never reads a declined one. This
+        is the hours before that, with staff's approval still standing: it must not weaken the guarantee either."""
+        camper = 1001
+        friends = {"enrolled": 1002, "waitlisted": 1003}
+        solver = DirectBunkingSolver(
+            DirectSolverInput(
+                year=2026,
+                persons=[_make_person(camper, 1000001), _make_person(friends["enrolled"], 1000001)],
+                requests=[_make_request(name, camper, friends[name], 1000001) for name in requests],
+                bunks=[_make_bunk(2001, 1000001), _make_bunk(2002, 1000001)],
+            ),
+            ConfigLoader.get_instance(),
+        )
+
+        add_must_satisfy_one_request_constraints(solver._build_solver_context())
+        for cm_id, bunk_idx in ((camper, 0), (friends["enrolled"], 1)):
+            solver.model.Add(solver.assignments[(solver.person_idx_map[cm_id], bunk_idx)] == 1)
+
+        status = cp_model.CpSolver().Solve(solver.model)
+        assert (status != cp_model.INFEASIBLE) == may_split_from_the_enrolled_one
