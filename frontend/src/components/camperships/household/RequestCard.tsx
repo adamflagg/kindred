@@ -24,6 +24,7 @@ import {
   type OriginWords,
 } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
+import { aidSessionName } from '../sessions/sessionShort'
 import { TO_PLACE_STEP, TODO_LOWER_AWARD, TODO_REFUND_GRANT } from '../requests/attention'
 import { requestStage } from '../requests/stage'
 import { DecisionPanel } from './DecisionPanel'
@@ -249,7 +250,10 @@ export function RequestCard({
   const addition = request.addition ?? null
   const origin = addition === null ? null : originOf(addition, row)
   const originWords: OriginWords = { who: (actor) => whoWords(actor, names), day: costDay }
-  const reason = addition === null ? '' : originReason(addition, row.session_name, originWords)
+  const reason =
+    addition === null
+      ? ''
+      : originReason(addition, aidSessionName(row.session_name, row.session_type), originWords)
   return (
     <div id={`request-${row.request_id}`} className={`${HH_CARD} space-y-1.5`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

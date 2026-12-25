@@ -37,6 +37,8 @@ export interface LinkChipInput {
     readonly label: string
     readonly state: ReadState
     readonly count: number
+    /** Ids the line counts that this list does not hold (a past date's, say: Today is always now's). */
+    readonly missing: number
   } | null
 }
 
@@ -118,7 +120,7 @@ export function linkChips(input: LinkChipInput): LinkChip[] {
     }
   }
   if (today !== null) {
-    const { chip: name, label, state, count } = today
+    const { chip: name, label, state, count, missing } = today
     if (state === 'failed') {
       out.push(
         chip(
@@ -133,11 +135,12 @@ export function linkChips(input: LinkChipInput): LinkChip[] {
     } else if (state === 'reading') {
       out.push(chip('today', READING_LABEL, `Reading Today's “${label}”. ${SHOW_ALL}`))
     } else {
+      const gap = missingWords(missing)
       out.push(
         chip(
           'today',
           `${name} · ${String(count)}`,
-          `The ${String(count)} ${count === 1 ? 'request' : 'requests'} Today counts under “${label}”. ${SHOW_ALL}`
+          `The ${String(count)} ${count === 1 ? 'request' : 'requests'} Today counts under “${label}”${gap === null ? '' : ` · ${gap}`}. ${SHOW_ALL}`
         )
       )
     }

@@ -797,6 +797,14 @@ describe('a C1 round on the decision panel', () => {
       expect(screen.queryByTestId('added-by')).toBeNull()
     })
 
+    it("names the session in the reason as Camperships does, never CampMinder's raw name", () => {
+      const scit = { ...ROW_EMMA, session_name: 'Counselor In-Training', session_type: 'scit' }
+      renderCard(householdRequest(scit, { addition: fromRegistration }))
+      expect(screen.getByTestId('origin-reason')).toHaveTextContent(
+        'Made from the $640 typed when signing up for SCIT, Oct 1. The aid form names another session.'
+      )
+    })
+
     it('draws no mark once it is reviewed, and says who reviewed it', () => {
       renderCard(
         householdRequest(ROW_EMMA, {

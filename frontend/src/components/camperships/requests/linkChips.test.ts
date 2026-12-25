@@ -118,7 +118,12 @@ describe('linkChips', () => {
   })
 
   describe("a Today line's requests", () => {
-    const line = { chip: 'Over cost', label: 'Over the cost: lower the award', count: 3 }
+    const line = {
+      chip: 'Over cost',
+      label: 'Over the cost: lower the award',
+      count: 3,
+      missing: 0,
+    }
 
     it('names the line and how many it counted', () => {
       expect(linkChips({ ...base, today: { ...line, state: 'ready' } })).toEqual([
@@ -132,6 +137,14 @@ describe('linkChips', () => {
       ])
       const [one] = linkChips({ ...base, today: { ...line, count: 1, state: 'ready' } })
       expect(one?.title).toMatch(/^The 1 request Today counts/)
+    })
+
+    it('says how many of them this list does not hold (a past date), as a Reports count does', () => {
+      const [chip] = linkChips({ ...base, today: { ...line, missing: 1, state: 'ready' } })
+      expect(chip?.label).toBe('Over cost · 3')
+      expect(chip?.title).toBe(
+        "The 3 requests Today counts under “Over the cost: lower the award” · 1 of them isn't in this list. ✕ shows all."
+      )
     })
 
     it('says it is reading, that the read failed (Try Again), or that this Today has no such line', () => {

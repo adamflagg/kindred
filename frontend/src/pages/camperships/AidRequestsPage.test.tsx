@@ -738,6 +738,22 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       expect(shown()).toEqual(EVERYONE)
     })
 
+    it("says on the chip how many of the line's requests the list does not hold", () => {
+      const read = counted('Samuel Johnson')
+      const [lower] = read.casework ?? []
+      const requestIds = [...(lower?.request_ids ?? []), 'reqnotlisted001']
+      todayRead = {
+        data: { ...read, casework: [line('lower_award', 2, { request_ids: requestIds })] },
+        error: null,
+      }
+      renderAt(LOWER)
+      expect(shown()).toEqual(['Samuel Johnson'])
+      expect(screen.getByText('Over cost · 2').closest('[title]')).toHaveAttribute(
+        'title',
+        expect.stringContaining("1 of them isn't in this list")
+      )
+    })
+
     it('narrows with the other id filters: only the rows in both', () => {
       todayRead = { data: counted('Samuel Johnson', 'Olivia Chen'), error: null }
       operation = {

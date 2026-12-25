@@ -15,6 +15,7 @@ import { Money } from '../../../kit/MoneyText'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { INTAKE_WORDS, originOf, originReason } from '../intake/intakeModel'
 import { OriginMark } from '../marks/RequestMarks'
+import { aidSessionName } from '../sessions/sessionShort'
 import { NeedsAttentionCell } from './NeedsAttentionCell'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
@@ -272,7 +273,11 @@ function renderFor(
             <span className="min-w-0 truncate">{text}</span>
             <OriginMark
               origin={origin}
-              title={originReason(from, row.session_name, INTAKE_WORDS)}
+              title={originReason(
+                from,
+                aidSessionName(row.session_name, row.session_type),
+                INTAKE_WORDS
+              )}
               className="flex-none"
             />
           </span>

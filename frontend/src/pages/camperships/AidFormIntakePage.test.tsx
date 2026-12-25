@@ -235,7 +235,7 @@ describe('Requests › Form intake', () => {
     expect(
       within(rowOf('Ava Chen-Okafor')).getByText(/New BM2 request|New .* request from the \$1,200/)
     ).toBeInTheDocument()
-    expect(within(rowOf('Ava Chen-Okafor')).queryByText('from registration · review')).toBeNull()
+    expect(within(rowOf('Ava Chen-Okafor')).queryByText('check')).toBeNull()
     // B3: What to do names the amount too (bold); the CampMinder aid cell's is the amber one.
     const aid = within(rowOf('Riley Sam'))
       .getAllByText('$2,258')

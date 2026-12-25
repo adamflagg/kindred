@@ -559,6 +559,10 @@ export default function AidRequestsPage() {
                     ? 'failed'
                     : 'reading',
             count: todayListed?.size ?? 0,
+            missing:
+              rows === undefined
+                ? 0
+                : [...(todayListed ?? [])].filter((id) => !rowKeys.has(id)).length,
           },
   })
   const clearChip = (key: (typeof chips)[number]['key']) => {

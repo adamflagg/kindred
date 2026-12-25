@@ -153,7 +153,7 @@ class BecameOut(BaseModel):
     added_by: str = ""
     added_at: str = ""
     added_reason: str = ""
-    reviewed: bool | None = None  # rule-made requests only: False is "from registration · review"
+    reviewed: bool | None = None  # rule-made requests only: False is still to be reviewed
     reviewed_by: str = ""
     reviewed_at: str = ""
     # The rounds posted on it (Remove… is refused while any is: "Round N is posted: undo Posted first"), and Round 1's

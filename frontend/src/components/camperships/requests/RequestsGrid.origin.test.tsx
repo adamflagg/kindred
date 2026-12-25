@@ -132,6 +132,22 @@ describe('the reason in the opened row', () => {
     expect(openedText()).toContain(words)
   })
 
+  it("names the session as Camperships does, never CampMinder's raw name", () => {
+    const row = aidRow({
+      came_from: fromRegistration(),
+      session_name: 'Counselor In-Training',
+      session_type: 'scit',
+    })
+    renderGrid([row], row.request_id)
+    const words =
+      'Made from the $640 typed when signing up for SCIT, Oct 1. The aid form names another session.'
+    expect(openedText()).toContain(words)
+    expect(within(sessionCellOf('Pilar Birdsong')).getByText('check')).toHaveAttribute(
+      'title',
+      words
+    )
+  })
+
   it('is absent for a request from the aid form', () => {
     const row = aidRow({ came_from: null })
     renderGrid([row], row.request_id)
