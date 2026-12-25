@@ -78,6 +78,16 @@ describe('classifyCity', () => {
   })
 
   // Canadian province codes must NOT be treated as US states
+  it('keeps an out-of-state town out of the Bay Area region that has its name', () => {
+    expect(classifyCity('Concord, MA')).toBe('Rest of US')
+    expect(classifyCity('Lafayette, CO')).toBe('Rest of US')
+    expect(classifyCity('Carmel, IN')).toBe('Rest of US')
+  })
+
+  it('classifies a California town no list has as Other CA', () => {
+    expect(classifyCity('Woodland Hills, CA')).toBe('Other CA')
+  })
+
   it('should classify "London, ON" as International (Ontario, not US)', () => {
     expect(classifyCity('London, ON')).toBe('International')
   })

@@ -4,6 +4,10 @@ Tests the Python-based geographic normalization using RapidFuzz for
 token-aware fuzzy matching. This replaces the weak Go implementation.
 """
 
+import pytest
+
+from bunking.geo_normalizer.normalizer import normalize_city_value
+
 
 class TestCityLookupMultiVariant:
     """Tests for multi-variant city lookup loading."""
@@ -113,12 +117,9 @@ class TestStateAwareCityNormalization:
         assert canonical == "Lafayette, CA"
         assert conf == 0.85  # fuzzy + state match
 
-    def test_fuzzy_match_wrong_state(self) -> None:
-        from bunking.geo_normalizer.normalizer import normalize_city_value
-
-        canonical, conf = normalize_city_value("Lafayete", state="NY")
-        assert canonical.startswith("Lafayette, ")
-        assert conf == 0.65  # fuzzy + state mismatch
+    def test_misspelled_town_is_not_moved_to_another_state(self) -> None:
+        """No New York town is spelled like this, so it stays as typed."""
+        assert normalize_city_value("Lafayete", state="NY") == ("Lafayete, NY", 0.5)
 
     def test_no_match_with_state(self) -> None:
         from bunking.geo_normalizer.normalizer import normalize_city_value
@@ -133,6 +134,68 @@ class TestStateAwareCityNormalization:
         canonical, conf = normalize_city_value("Xyzzyburgh")
         assert canonical == "Xyzzyburgh"
         assert conf == 0.3  # low confidence: unknown city, no state context
+
+
+class TestTownKeepsItsState:
+    """A town the list lacks in the family's state is not filed under a state that has one."""
+
+    @pytest.mark.parametrize(
+        ("city", "state", "expected"),
+        [
+            ("Woodland Hills", "CA", "Woodland Hills, CA"),
+            ("Encino", "CA", "Encino, CA"),
+            ("venice", "CA", "Venice, CA"),
+            ("Concord", "MA", "Concord, MA"),
+            ("CHERRY HILL", "nj", "Cherry Hill, NJ"),
+            # The state may sit in the city box instead
+            ("Venice, CA", "", "Venice, CA"),
+        ],
+    )
+    def test_town_listed_only_elsewhere(self, city: str, state: str, expected: str) -> None:
+        assert normalize_city_value(city, state) == (expected, 0.7)
+
+    @pytest.mark.parametrize(
+        ("city", "state"),
+        [("Valley Glen", "CA"), ("La Crescenta", "CA"), ("Dresher", "PA"), ("Brattleboro", "VT")],
+    )
+    def test_unlisted_town_is_not_taken_for_a_similar_name(self, city: str, state: str) -> None:
+        """Not elsewhere, and not in its own state either: La Crescenta is not La Cresta."""
+        assert normalize_city_value(city, state)[0] == f"{city}, {state}"
+
+    def test_town_listed_only_elsewhere_is_not_respelled(self) -> None:
+        """Bellmont is a real town in Illinois, so it is not a typo of Belmont."""
+        assert normalize_city_value("Bellmont", "CA")[0] == "Bellmont, CA"
+
+    def test_state_that_may_be_mistyped_is_kept(self) -> None:
+        """The list lacks too many towns to tell a wrong state from a missing town."""
+        assert normalize_city_value("Seattle", "CA")[0] == "Seattle, CA"
+
+    def test_blank_state_still_gets_the_best_guess(self) -> None:
+        assert normalize_city_value("Seattle", "") == ("Seattle, WA", 0.9)
+        assert normalize_city_value("Seattle", " - ") == ("Seattle, WA", 0.9)
+
+    def test_state_outside_the_us_is_kept(self) -> None:
+        assert normalize_city_value("London", "England")[0] == "London, England"
+        assert normalize_city_value("Vancouver", "BC")[0] == "Vancouver, BC"
+
+    def test_california_written_out(self) -> None:
+        assert normalize_city_value("Oakland", "California") == ("Oakland, CA", 1.0)
+
+    def test_two_kept_towns_are_not_joined(self) -> None:
+        """Belmont and Bellmont are both towns; each is listed, neither in Massachusetts."""
+        from bunking.geo_normalizer import normalize_cities
+
+        result = normalize_cities([{"value": "Belmont", "state": "MA"}, {"value": "Bellmont", "state": "MA"}])
+        assert {name: found["canonical"] for name, found in result.items()} == {
+            "Belmont": "Belmont, MA",
+            "Bellmont": "Bellmont, MA",
+        }
+
+    def test_kept_town_keeps_its_confidence_in_a_batch(self) -> None:
+        from bunking.geo_normalizer import normalize_cities
+
+        result = normalize_cities([{"value": "Venice", "state": "CA"}])
+        assert result == {"Venice": {"canonical": "Venice, CA", "confidence": 0.7}}
 
 
 class TestCityNormalization:
