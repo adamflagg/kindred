@@ -56,7 +56,7 @@ describe('SlideInPanel', () => {
       </SlideInPanel>
     )
     expect(screen.getByRole('heading').className).toBe(
-      'truncate !font-sans text-lg font-bold !tracking-normal'
+      'truncate font-sans text-lg font-bold tracking-normal'
     )
   })
 

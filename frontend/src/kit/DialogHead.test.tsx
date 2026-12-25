@@ -12,7 +12,7 @@ describe('DialogHead', () => {
     )
     const heading = screen.getByRole('heading', { name: 'Change how they link?' })
     expect(heading).toHaveAttribute('id', 't1')
-    expect(heading.className).toMatch(/!font-sans/)
+    expect(heading).toHaveClass('font-sans')
     expect(screen.getByText('Staff have read these numbers.')).toBeInTheDocument()
     expect(screen.queryByTestId('dialog-head-icon')).toBeNull()
   })

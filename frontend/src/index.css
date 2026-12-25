@@ -87,7 +87,7 @@
   --radius-pill: 9999px;
 
   /* Typography Scale - More Expressive */
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-display: 'Fraunces', 'Fraunces-fallback', Georgia, serif;
   --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -269,6 +269,53 @@
   h6 {
     font-family: var(--font-sans);
     @apply text-lg font-semibold;
+  }
+
+  /* `h1.font-display`: that class sets its own spacing above, and a heading keeps the heading's. */
+  h1,
+  h2,
+  h1.font-display,
+  h2.font-display {
+    letter-spacing: -0.025em;
+  }
+
+  h3,
+  h4,
+  h3.font-display {
+    letter-spacing: -0.015em;
+  }
+
+  h5,
+  h6 {
+    letter-spacing: -0.01em;
+  }
+
+  @media print {
+    h1,
+    h2,
+    h3 {
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+  }
+
+  /*
+   * A heading of 14px and under is set like the words around it: the serif is for page, dialog and card
+   * titles (owner, 2026-12-23, #2954). CSS cannot ask for a computed size, so this reads the size class;
+   * styles/headings.test.ts checks it against every heading in the app. A title that is 14px on a phone and
+   * larger on a desktop keeps the serif by asking for it: `font-display`.
+   */
+  :is(h1, h2, h3):not(.font-display):is(
+      .text-sm,
+      .text-xs,
+      [class*='text-[14px]'],
+      [class*='text-[13'],
+      [class*='text-[12'],
+      [class*='text-[11'],
+      [class*='text-[10']
+    ) {
+    font-family: inherit;
+    letter-spacing: inherit;
+    font-feature-settings: inherit;
   }
 
   /* Selection styling */

@@ -97,13 +97,12 @@ export const KIT_CARD = HH_CARD
 /** cs-card-title 13.5/700: inside KIT_CARD, which sets 13.5. */
 export const KIT_CARD_TITLE = 'font-bold'
 /**
- * cs-card-title on a real h3/h2: fonts.css and index.css style bare headings OUTSIDE any cascade layer, so they
- * beat Tailwind's layered utilities (Fraunces, 30px). The important modifiers win until the app-wide fix (#2954).
+ * cs-card-title on a real h2, h3 or h4. The bare heading rules sit in the base layer (index.css), so these classes win.
  */
-export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} !font-sans !text-[13.5px] !leading-normal !tracking-[inherit]`
+export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} font-sans text-[13.5px] leading-normal tracking-[inherit]`
 /** Today's hero (design-language section 13 "The hero bar"): a 16/22 bold title and a 24/28 headline figure. */
 export const KIT_HERO_TITLE =
-  '!text-[16px] !leading-[22px] !font-bold !font-sans !tracking-[inherit] text-foreground'
+  'text-[16px] leading-[22px] font-bold font-sans tracking-[inherit] text-foreground'
 export const KIT_HERO_FIG =
   'text-[24px] leading-[28px] font-bold tabular-nums tracking-[-0.01em] text-foreground'
 export const KIT_HERO_CARD = 'rounded-xl border border-border bg-card px-[18px] pt-3.5 pb-3'

@@ -10,7 +10,7 @@ const PINNED: ReadonlyArray<readonly [TextLook, string]> = [
   ['warnText', 'text-rose-700 dark:text-rose-300'],
   [
     'drawerSectionHead',
-    'text-muted-foreground mb-2 text-[11px] font-semibold !tracking-[0.06em] uppercase',
+    'text-muted-foreground mb-2 text-[11px] font-semibold tracking-[0.06em] uppercase',
   ],
   ['sectionCount', 'ml-1 font-medium opacity-70'],
   ['monoNote', 'text-muted-foreground font-mono text-xs'],

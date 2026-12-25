@@ -57,7 +57,7 @@ export function EditorForm({
     <div className={className ? `${card} ${className}` : card}>
       {title !== undefined &&
         (heading === 'phead' ? (
-          // The mock's .cf-phead inside .cf-ed (ux3 to-place-3): a span, as bare headings are styled outside the layers.
+          // The mock's .cf-phead inside .cf-ed (ux3 to-place-3), a span.
           <span className={`${KIT_PHEAD} block`}>{title}</span>
         ) : (
           <h3 className={KIT_CARD_HEADING}>{title}</h3>
