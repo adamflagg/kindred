@@ -43,7 +43,7 @@ from ..constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
-from ..constants.filters import ACTIVE_ENROLLED_FILTER
+from ..constants.filters import ACTIVE_ENROLLED_FILTER, NOT_MERGED_AWAY_FILTER
 from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
 from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
@@ -75,10 +75,10 @@ class AttendeeData:
     session_cm_id: int
 
 
-def calculate_age(birthdate_str: str) -> float:
-    """Calculate age in CampMinder format (years.months)."""
+def calculate_age(birthdate_str: str) -> float | None:
+    """Calculate age in CampMinder format (years.months); None with no readable birthdate, never 0."""
     if not birthdate_str:
-        return 0.0
+        return None
     try:
         birthdate = datetime.fromisoformat(birthdate_str).date()
         today = pacific_today()
@@ -99,8 +99,8 @@ def calculate_age(birthdate_str: str) -> float:
         return years + (months / 100)
     except Exception as e:
         # Neither the value nor str(e) (which repeats it) goes to the log: a birthdate is PII.
-        logger.error("Error calculating age from birthdate (%s); using age 0", type(e).__name__)
-        return 0.0
+        logger.error("Error calculating age from birthdate (%s); using no age", type(e).__name__)
+        return None
 
 
 def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:
@@ -303,7 +303,9 @@ async def validate_bunking(
         requests_data = await asyncio.to_thread(
             pb.collection(BUNK_REQUESTS).get_full_list,
             batch=PB_PAGE_SIZE,
-            query_params={"filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined"'},
+            query_params={
+                "filter": f'({ctx.session_id_filter}) && year = {ctx.year} && status != "declined" && {NOT_MERGED_AWAY_FILTER}'
+            },
         )
 
         requests = []

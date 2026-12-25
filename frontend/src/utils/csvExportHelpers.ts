@@ -156,7 +156,7 @@ export interface MovedEntry {
   lastName: string
   bunkName: string
   sessionName: string
-  age: number
+  age: number | null
   grade: number
   priorBunkName: string
 }
@@ -178,10 +178,8 @@ function movedRow(m: MovedEntry): string[] {
     m.bunkName,
     m.priorBunkName,
     m.sessionName,
-    // MovedEntry age/grade are already defaulted to 0 upstream (`?? 0` at the
-    // CamperAssignment build site), so they are always real numbers here
-    // — no numCell guard needed, unlike the raw-Camper path in buildCamperRows.
     ...ageCells(m.age),
+    // Already defaulted to 0 upstream (`?? 0` at the CamperAssignment build site).
     String(m.grade),
   ]
 }

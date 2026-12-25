@@ -127,7 +127,7 @@ ten characters. `effective_date` is already a calendar day: never shift it.
 | Velocity | Yes: Applications by `api/services/applications.py`, Enrolled by `api/services/day_enrolled.py` |
 | Today's Pace | Yes: enrolled, from Velocity's Enrolled line |
 | Forecast | Yes: enrolled, by `api/services/day_enrolled.py` |
-| Forecast's weekend and Bay Area programs (`/forecast/programs`, no page shows them yet) | Yes: enrolled, by `api/services/day_enrolled.py` |
+| Forecast's weekend and Bay Area programs (`/forecast/programs`, shown with All Summer picked) | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Today's other enrollment figures, Overview, Geographic | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Retention, Trends > Overview | Yes: enrolled, by `api/services/day_enrolled.py`. A finished season is read at its final |
 | Waitlist | Not covered. A past waitlist can't be rebuilt for a day |

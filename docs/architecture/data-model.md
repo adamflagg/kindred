@@ -59,6 +59,7 @@ Key Fields:
 - `is_camper`: Camper vs. other person in the household
 - `gender`, `grade`, `school`: For bunking constraints and matching
 - `household_id` and the childhood-household fields: Family linkage
+- `household_id` and the `household` relation can name different households. A lodging placement is keyed by the relation, which is the card the weekend board draws; see `pocketbase/sync/lodging_two_households.go`
 - `years_at_camp`, `last_year_attended`: Attendance history
 
 ### Sessions

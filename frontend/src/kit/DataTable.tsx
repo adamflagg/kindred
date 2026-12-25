@@ -764,12 +764,14 @@ export function DataTable<Row>({
     }
     setMargins((was) => (was.top === next.top && was.bottom === next.bottom ? was : next))
   }, [held, scrollBox])
+  const panelOpen = Boolean(belowToolbar)
   useLayoutEffect(() => {
     const element = boxRef.current
     if (!scrollBox || element === null) return
     window.addEventListener('resize', measure)
     // Whatever sits above the box (the views row, the filters, this table's own toolbar) moves it
-    // when it changes height.
+    // when it changes height. Looked up again as the panel below the toolbar opens or closes
+    // (`panelOpen`): it grows on its own, without this table rendering.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     if (observer) {
       for (let node: HTMLElement | null = element; node; node = node.parentElement) {
@@ -780,9 +782,17 @@ export function DataTable<Row>({
     return () => {
       window.removeEventListener('resize', measure)
       observer?.disconnect()
+    }
+  }, [scrollBox, measure, panelOpen])
+  // The height goes only with the screen box itself: cleared as a panel opens, a scrolled list would
+  // jump to its top.
+  useLayoutEffect(() => {
+    const element = boxRef.current
+    if (!scrollBox || element === null) return
+    return () => {
       element.style.maxHeight = ''
     }
-  }, [scrollBox, measure])
+  }, [scrollBox])
   // Every render measures too: a note inserted above the box (a view change re-renders this table)
   // resizes no element the observer was handed, and the setState above is a no-op when unchanged.
   useLayoutEffect(measure)

@@ -15,7 +15,7 @@ import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { formatAge } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { earliestSessionStart, getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText, earliestSessionStart } from '../../utils/displayAge'
 import { keepSeason } from '../../utils/programUrls'
 import { sessionNameToUrl } from '../../utils/sessionUtils'
 import { journeyCountLabel } from '../../utils/journeyCountLabel'
@@ -156,14 +156,13 @@ export function HeroHeader({
         )}
       <RecordHeroLine variant="info">
         {formatGenderFull(camper.gender)} • {pronouns} •{' '}
-        {formatAge(
-          getDisplayAgeForYear(
-            camper,
-            currentYear,
-            // No board session in context: a past year reads the age at
-            // the earliest enrolled session start (ruling 2026-09-24).
-            earliestSessionStart((enrolledCampers ?? []).map((c) => c.expand?.session))
-          ) ?? 0
+        {ageText(
+          camper,
+          currentYear,
+          // No board session in context: a past year reads the age at
+          // the earliest enrolled session start (ruling 2026-09-24).
+          earliestSessionStart((enrolledCampers ?? []).map((c) => c.expand?.session)),
+          formatAge
         )}
         {/* Adults have no grade. */}
         {isAdultProgram || !gradeLabel ? null : ` • ${gradeLabel}`}

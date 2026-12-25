@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import type { ForecastResponse, SessionForecast, WeekOption } from '../../types/forecast'
+import { NO_PROGRAMS } from '../../test/forecastPrograms'
 import { sectionTotals } from '../../test/forecastTotals'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
@@ -220,7 +221,10 @@ describe('Analytics pages (fetch)', () => {
       prior_basis: 'final',
       section_totals: sectionTotals(sessions),
     }
-    mockFetch.mockResolvedValue({ ok: true, json: async () => response })
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => (url.includes('/forecast/programs') ? NO_PROGRAMS : response),
+    }))
     const { container } = renderWithProviders(<ForecastPage />)
     await vi.waitFor(() => screen.getAllByText('Teen Quests'), { timeout: 3000 })
     expectFixture('table', 'forecast-page', tablesOf(container, 'table', 1))

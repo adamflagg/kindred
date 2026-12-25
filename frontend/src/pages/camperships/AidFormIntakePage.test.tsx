@@ -36,6 +36,7 @@ import {
   LAST_READ,
   LIN,
   REFUSED,
+  response,
   WW,
 } from '../../components/camperships/intake/adultFormFixtures'
 import type { FormIntakeRowOut } from '../../components/camperships/intake/intakeTypes'
@@ -389,21 +390,65 @@ describe('Requests › Form intake', () => {
     expect(screen.getByRole('button', { name: /Download CSV/ })).toBeInTheDocument()
   })
 
-  it('bounds a long list in a scroll box (a real season)', async () => {
-    const many = Array.from({ length: 30 }, (_, i) =>
-      intakeRow({
-        key: `${String(1000200 + i)}:${String(1000300 + i)}`,
-        household_cm_id: 1000200 + i,
-        person_cm_id: 1000300 + i,
-        camper_name: `Camper ${String(i)} Garcia`,
-        enrolled_session_cm_ids: [S1],
-        needs_look: true,
+  // Owner 2026-12-23: "we need the scrolling window to be taller". It was 420px on every screen; now it is the Requests
+  // grid's own box (design-language §23), as tall as the screen leaves room for.
+  describe('the scrolling window', () => {
+    const inner = window.innerHeight
+    const LIST_TOP = 264
+    const setInner = (px: number) =>
+      Object.defineProperty(window, 'innerHeight', { value: px, configurable: true })
+    const listBox = () => screen.getByRole('table').parentElement as HTMLElement
+    beforeEach(() => {
+      const real = HTMLElement.prototype.getBoundingClientRect
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement
+      ) {
+        return this.querySelector(':scope > table') === null
+          ? real.call(this)
+          : new DOMRect(0, LIST_TOP, 1216, 0)
       })
-    )
-    forms = formsRead([...ROWS_2027, ...many])
-    renderAt()
-    await screen.findByText('Camper 0 Garcia')
-    expect(screen.getByRole('table').parentElement).toHaveClass('max-h-[420px]')
+    })
+    afterEach(() => {
+      vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore()
+      setInner(inner)
+    })
+    const many = () =>
+      Array.from({ length: 30 }, (_, i) =>
+        intakeRow({
+          key: `${String(1000200 + i)}:${String(1000300 + i)}`,
+          household_cm_id: 1000200 + i,
+          person_cm_id: 1000300 + i,
+          camper_name: `Camper ${String(i)} Garcia`,
+          enrolled_session_cm_ids: [S1],
+          needs_look: true,
+        })
+      )
+
+    it.each([
+      [1200, '896px'],
+      [900, '596px'],
+      [800, '496px'],
+      // A short screen keeps the 420px it always had, and the page scrolls.
+      [700, '420px'],
+    ])('on a screen %ipx tall, a long list gets %s', async (screenHeight, height) => {
+      setInner(screenHeight)
+      forms = formsRead([...ROWS_2027, ...many()])
+      renderAt()
+      await screen.findByText('Camper 0 Garcia')
+      expect(listBox().style.maxHeight).toBe(height)
+      expect(listBox()).not.toHaveClass('max-h-[420px]')
+    })
+
+    // A short list has no window of its own, as before: an opened row makes the page longer. A window would cut it off,
+    // and its scrollbar would appear as the row opens and push the columns over.
+    it('a list of 14 rows or fewer keeps no window', async () => {
+      setInner(900)
+      renderAt()
+      await screen.findByText('Emma Johnson')
+      expect(names()).toHaveLength(5)
+      expect(listBox().style.maxHeight).toBe('')
+      expect(listBox()).toHaveClass('overflow-x-auto')
+    })
   })
 
   it('links the outside grants that wait for a camper to Money › To place, and drops the line at zero', async () => {
@@ -662,6 +707,56 @@ describe('B4: a button that does it, right here', () => {
       await screen.findByText("✓ Updated: Emma Garcia's TWR request is now $600")
     ).toBeInTheDocument()
     expect(rowOf('Emma Garcia')).toHaveAttribute('data-kept', 'true')
+  })
+
+  // Owner 2026-12-23: a row open low in the list, then its session: the session opened under the edge of the window, or
+  // (an editor that takes the focus) the browser centred the field and threw the list hundreds of pixels up.
+  describe('what a button opens comes into view', () => {
+    /** Each element scrolled into view, with what held the focus at that moment. */
+    const scrolled: Array<{ part: string; block: unknown; focus: string | null }> = []
+    beforeEach(() => {
+      scrolled.length = 0
+      vi.mocked(Element.prototype.scrollIntoView).mockImplementation(function (this: Element, how) {
+        scrolled.push({
+          part: this.hasAttribute('data-aid-detail')
+            ? 'opened part'
+            : this.hasAttribute('data-opened-editor')
+              ? 'editor'
+              : 'row',
+          block: (how as ScrollIntoViewOptions).block,
+          focus: document.activeElement?.getAttribute('aria-label') ?? null,
+        })
+      })
+    })
+    afterEach(() => void vi.mocked(Element.prototype.scrollIntoView).mockReset())
+
+    it('in a row already open, moving the list no further than it must, before the field takes the focus', async () => {
+      renderAt()
+      await screen.findByText('Emma Garcia')
+      await userEvent.click(within(rowOf('Emma Garcia')).getAllByRole('cell')[1]!)
+      expect(rowOf('Emma Garcia')).toHaveAttribute('data-highlighted', 'true')
+      scrolled.length = 0
+      await userEvent.click(
+        within(rowOf('Emma Garcia')).getByRole('button', { name: 'Update Amount…' })
+      )
+      expect(screen.getByLabelText('Amount')).toHaveFocus()
+      expect(scrolled).toEqual([
+        { part: 'opened part', block: 'nearest', focus: null },
+        // Last, so a row too tall for the window still shows what was just opened.
+        { part: 'editor', block: 'nearest', focus: null },
+      ])
+    })
+
+    it('again when one fix replaces another in the same row', async () => {
+      renderAt()
+      await screen.findByText('Liam Lee')
+      const row = rowOf('Liam Lee')
+      await userEvent.click(within(row).getByRole('button', { name: 'Give a Reason…' }))
+      scrolled.length = 0
+      await userEvent.click(within(row).getByRole('button', { name: 'Cancel Request…' }))
+      expect(screen.getByText('Cancelling the request')).toBeInTheDocument()
+      expect(scrolled.map((s) => s.part)).toEqual(['opened part', 'editor'])
+    })
   })
 
   it('a session chip with no request opens Add a Request… with that session picked', async () => {
@@ -1315,6 +1410,9 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     expect(screen.queryByText('sam.lee@example.com')).toBeNull()
     await userEvent.click(within(dana).getByRole('button', { name: 'Link…' }))
     expect(await screen.findByText('sam.lee@example.com')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Link Response' }).closest('[data-opened-editor]')
+    ).not.toBeNull()
     // The two people tie on name, so no one is picked for staff (owner, 12-06).
     await userEvent.click(screen.getByRole('radio', { name: 'Link to Dana Okafor' }))
     await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
@@ -1333,6 +1431,7 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     const casey = (await screen.findByText('“Casey Sam”')).closest('tr') as HTMLElement
     await userEvent.click(within(casey).getByRole('button', { name: 'Ignore…' }))
     const save = await screen.findByRole('button', { name: 'Ignore Response' })
+    expect(save.closest('[data-opened-editor]')).not.toBeNull()
     expect(save).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: /Why/ }))
     await userEvent.click(screen.getByRole('option', { name: 'A test or junk response' }))
@@ -1484,6 +1583,168 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
       await waitFor(() => expect(panelSets()).toHaveLength(2))
       expect(screen.getByText(/Adult aid form filed Nov 12/)).toBeInTheDocument()
       expect(screen.getByText(/Adult aid form filed Nov 10/)).toBeInTheDocument()
+    })
+  })
+
+  describe('a form already linked (owner 2026-12-23)', () => {
+    const rachel = intakeRow({
+      key: '1000009:1000091',
+      household_cm_id: 1000009,
+      household_label: 'Rachel Garcia',
+      person_cm_id: 1000091,
+      camper_name: 'Rachel Garcia',
+      filed: true,
+      registration_only: false,
+      needs_look: false,
+      look_reasons: [],
+      answers: [
+        {
+          program_key: 'adult_weekend',
+          option_text: "Women's Weekend (Oct 14-17)",
+          ask: 400,
+          named_session_cm_id: WW,
+          form_source: 'google_form',
+        },
+      ],
+      enrolled_session_cm_ids: [WW],
+      became: [
+        {
+          ...became({ program_key: 'adult_weekend', session_cm_id: WW, ask: 400 }),
+          request_id: 'reqrachel000001',
+          form_source: 'google_form',
+        },
+      ],
+    })
+    const RACHEL_GF = response({
+      person_cm_id: 1000091,
+      request: { request_id: 'reqrachel000001', session_cm_id: WW, if_unlinked: 'withdrawn' },
+    })
+    const RACHEL_FC4 = response({
+      ...RACHEL_GF,
+      id: 'rec000000000021',
+      response_id: 'resp-rachel-fc4',
+      program_key: 'family_camp',
+      program_choice: 'Family Camp 4: Labor Day (Sep 3-6)',
+      weekend_session_cm_id: FC4,
+      submitted_at: '2026-11-02T17:00:00Z',
+      request: { request_id: 'reqrachel000002', session_cm_id: FC4, if_unlinked: 'repriced' },
+    })
+    const openRachel = async () => {
+      renderAt('/aid/requests/intake?year=2027&show=all')
+      const [name] = await screen.findAllByText('Rachel Garcia')
+      const row = name!.closest('tr') as HTMLElement
+      await userEvent.click(within(row).getAllByRole('cell')[1]!)
+      await waitFor(() => expect(document.querySelector('[data-adult-form-panels]')).not.toBeNull())
+      return row
+    }
+    const panelSets = () => [...document.querySelectorAll<HTMLElement>('[data-adult-form-panels]')]
+    beforeEach(() => {
+      forms = {
+        ...forms,
+        rows: [...ROWS_2027.filter((r) => r.key !== rachel.key), rachel],
+        form_responses: [RACHEL_GF, DANA],
+      }
+      const answer = fetchSpy.getMockImplementation()!
+      fetchSpy.mockImplementation((url, init) =>
+        String(url).includes('/candidates')
+          ? Promise.resolve(json({ ...DANA_LINK, id: RACHEL_GF.id, name_typed: 'Rachel Garcia' }))
+          : answer(url, init)
+      )
+    })
+
+    it('Link to Someone Else… and Ignore… sit in its panel, never on the row', async () => {
+      const row = await openRachel()
+      const panel = within(panelSets()[0]!)
+      expect(panel.getByRole('button', { name: 'Link to Someone Else…' })).toBeInTheDocument()
+      expect(panel.getByRole('button', { name: 'Ignore…' })).toBeInTheDocument()
+      expect(within(row).queryByRole('button', { name: /Link|Ignore/ })).toBeNull()
+    })
+
+    it('Link to Someone Else… opens under the panel, posts the person, and says what became of the request', async () => {
+      await openRachel()
+      await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
+      expect(await screen.findByText(/^Link to Someone Else · “Rachel Garcia”/)).toBeInTheDocument()
+      expect(
+        screen.getByText("Pick who it belongs to: until then it stays Rachel Garcia's")
+      ).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('radio', { name: 'Link to Dana Okafor' }))
+      expect(screen.getByText("Withdraws Rachel Garcia's WW request")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+      expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
+      const [url, init] = posts().find(([u]) => String(u).endsWith('/link'))!
+      expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/link`)
+      expect(JSON.parse(init?.body as string)).toEqual({ person_cm_id: 1000121 })
+      // Saved: the editor is gone and the row stays in view, opened.
+      expect(screen.queryByRole('button', { name: 'Link Response' })).toBeNull()
+      expect(names()).toContain(rachel.key)
+    })
+
+    it('Ignore… posts the reason, and says what became of the request', async () => {
+      await openRachel()
+      await userEvent.click(within(panelSets()[0]!).getByRole('button', { name: 'Ignore…' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Why/ }))
+      await userEvent.click(screen.getByRole('option', { name: 'Not asking for 2027 aid' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Ignore Response' }))
+      expect(await screen.findByText(/Rachel Garcia's WW request is withdrawn/)).toBeInTheDocument()
+      const [url] = posts().find(([u]) => String(u).endsWith('/ignore'))!
+      expect(String(url)).toContain(`/intake/2027/form-responses/${RACHEL_GF.id}/ignore`)
+    })
+
+    it('off its person, the shorter row comes back into the list: it may have been scrolled off for the editor', async () => {
+      const row = await openRachel()
+      await userEvent.click(within(panelSets()[0]!).getByRole('button', { name: 'Ignore…' }))
+      await userEvent.click(await screen.findByRole('button', { name: /Why/ }))
+      await userEvent.click(screen.getByRole('option', { name: 'Not asking for 2027 aid' }))
+      const scrolled = vi.mocked(Element.prototype.scrollIntoView)
+      scrolled.mockClear()
+      forms = { ...forms, form_responses: [{ ...RACHEL_GF, match_status: 'ignored', row_key: '' }] }
+      await userEvent.click(screen.getByRole('button', { name: 'Ignore Response' }))
+      await waitFor(() => expect(panelSets()).toHaveLength(0))
+      expect(scrolled.mock.contexts).toEqual([row])
+      expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+    })
+
+    it("a refused link shows the server's own words, never the row's Ignore…", async () => {
+      const answer = fetchSpy.getMockImplementation()!
+      fetchSpy.mockImplementation((url, init) =>
+        init?.method === 'POST' && String(url).endsWith('/link')
+          ? Promise.resolve(
+              json({ detail: 'that person is not registered for a 2027 session' }, 422)
+            )
+          : answer(url, init)
+      )
+      await openRachel()
+      await userEvent.click(screen.getByRole('button', { name: 'Link to Someone Else…' }))
+      await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Okafor' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
+      expect(
+        await screen.findByText('that person is not registered for a 2027 session')
+      ).toBeInTheDocument()
+    })
+
+    it('with a form for each of two weekends, the editor opens under the one it is for', async () => {
+      forms = { ...forms, form_responses: [RACHEL_GF, RACHEL_FC4] }
+      await openRachel()
+      const [women, family] = panelSets()
+      await userEvent.click(within(women!).getByRole('button', { name: 'Ignore…' }))
+      const first = await screen.findByText(/^Ignore a Response · “Rachel Garcia”, sent Nov 5/)
+      expect(women!.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(first.compareDocumentPosition(family!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      // The other form's button moves it there, with nothing kept from the first.
+      await userEvent.click(within(family!).getByRole('button', { name: 'Ignore…' }))
+      const second = await screen.findByText(/^Ignore a Response · “Rachel Garcia”, sent Nov 2/)
+      expect(family!.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(screen.queryByText(/sent Nov 5/)).toBeNull()
+      expect(
+        screen.getByText("Puts Rachel Garcia's FC4 request back on their earlier form")
+      ).toBeInTheDocument()
+    })
+
+    it('a view-only person sees the form, and neither button nor what they would do', async () => {
+      granted = ['financial_aid.view']
+      await openRachel()
+      expect(within(panelSets()[0]!).queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/withdraws the/)).toBeNull()
     })
   })
 

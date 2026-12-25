@@ -92,8 +92,8 @@ class TrailRecord:
     snapshot: str
     kept_code: str
     created: datetime
-    # The service's trail read sets it: the row's figures are from an older snapshot than the newest. A record read
-    # straight from the store leaves it False.
+    # The service's trail read sets it: the row's figures are from an older snapshot than the newest, or from other
+    # session fees than the season has now. A record read straight from the store leaves it False.
     stale: bool = False
     # The rules version the draft was started on (A11); 0 = not recorded (a row from before the field).
     built_on_version: int = 0

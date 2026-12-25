@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useAuth } from '../contexts/AuthContext'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
+import { isRefusal } from '../utils/queryRetry'
 
 // Sub-entity stats for combined syncs (e.g., persons includes households)
 export interface SubStats {
@@ -23,6 +24,9 @@ export interface SubStats {
   // "N skipped" read as N dropped records when it was really N dropped answers across
   // some smaller, partly-overlapping set of rows.
   skipped_values?: number
+  // Set only on the bunk_requests run's `csv` entry, when it refused the uploaded file as older than the
+  // upload the season's notes came from (`RefusedUpload`, pocketbase/sync/bunk_upload_guard.go).
+  refused?: { file_uploaded_at: string; kept_uploaded_at: string }
 }
 
 // Queued sync item from the sync queue
@@ -249,6 +253,9 @@ export interface SyncStatusResponse {
   _bunk_requests_uploads?: Record<number, SeasonUpload | undefined>
 }
 
+/** How long after a failed season read the next one goes out. */
+const SEASON_AGAIN_MS = 2000
+
 // On 401 the hook returns null instead of a fake `{}` cast to SyncStatusResponse.
 // The previous empty-object sentinel lied to TypeScript — every field looked
 // populated and consumers crashed at runtime when they accessed nested data.
@@ -342,6 +349,19 @@ export function useSyncStatusAPI(
       if (forcePolling) return 3000
 
       const data = query.state.data
+
+      // The one read that goes on asking after the app's retry rule (utils/queryRetry.ts) gives up. It carries the
+      // season, and every page waits for the season, so a page opened while the server restarts would otherwise stay
+      // empty until a reload. Any other read fails inside a page that has its own error and Try again.
+      // - Only until the first answer, and never after a refusal. `null` (a 401) is no answer either: the server can go
+      //   away just after a sign-in.
+      // - Every other failure counts. An outer proxy can answer 404 while a container is down.
+      // - A poll, not `retry`: useCsvPipelineStatus fills this same cache entry with retries off, and its failure would
+      //   end the asking.
+      if (!data && year === undefined) {
+        const { error } = query.state
+        return error && !isRefusal(error) ? SEASON_AGAIN_MS : false
+      }
       if (!data) return false // Don't poll if no data yet
 
       // Check if daily sync is running

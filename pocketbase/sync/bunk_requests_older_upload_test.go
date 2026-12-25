@@ -185,6 +185,67 @@ func TestBunkRequestsSync_AnOlderFileIsRefusedWithBothUploadTimes(t *testing.T) 
 	}
 }
 
+// Manage > Sync says when the last run refused an older file, with both upload times, and stops once a
+// newer file is imported. It must survive a restart, when the page reads the recorded run instead.
+func TestSyncStatus_CarriesTheRefusalOfAnOlderFile(t *testing.T) {
+	t.Parallel()
+	f, older, newer := newCopiedDownFixture(t)
+	addEverySyncRunsColumn(t, f.app)
+	want := func(when string, refused *RefusedUpload) {
+		t.Helper()
+		for server, o := range map[string]*Orchestrator{"running": f.o, "restarted": newAppOrchestrator(t, f.app)} {
+			statuses := resolveServiceStatusesForSeason(o, []string{"bunk_requests"}, uploadYear, uploadYear)
+			status, ok := statuses["bunk_requests"].(*Status)
+			if !ok {
+				t.Fatalf("%s, %s server: no bunk_requests run in the payload: %v", when, server, statuses)
+			}
+			got := status.Summary.SubStats[csvSubStats].Refused
+			switch {
+			case refused == nil && got != nil:
+				t.Errorf("%s, %s server: still says a file was refused: %+v", when, server, got)
+			case refused != nil && got == nil:
+				t.Errorf("%s, %s server: does not say the file was refused", when, server)
+			case refused != nil && (!got.FileUploadedAt.Equal(refused.FileUploadedAt) ||
+				!got.KeptUploadedAt.Equal(refused.KeptUploadedAt)):
+				t.Errorf("%s, %s server: refused = %+v, want %+v", when, server, got, refused)
+			}
+		}
+	}
+	want("after the newer upload", nil)
+
+	refusal := &RefusedUpload{FileUploadedAt: older, KeptUploadedAt: newer}
+	f.night(t, uploadYear)
+	want("after the first refused night", refusal)
+	f.night(t, uploadYear)
+	want("after the second refused night", refusal)
+
+	f.putFile(t, uploadYear, olderCSV, newer.Add(time.Minute))
+	f.night(t, uploadYear)
+	want("after a newer upload", nil)
+}
+
+// addEverySyncRunsColumn gives a fixture's cut-down sync_runs the columns the status payload reads after a
+// restart, from the one fixture that is pinned to the migration.
+func addEverySyncRunsColumn(t *testing.T, app core.App) {
+	t.Helper()
+	full, err := newSyncRunsApp(t).FindCollectionByNameOrId(syncRunsCollection)
+	if err != nil {
+		t.Fatalf("find the full sync_runs: %v", err)
+	}
+	runs, err := app.FindCollectionByNameOrId(syncRunsCollection)
+	if err != nil {
+		t.Fatalf("find sync_runs: %v", err)
+	}
+	for _, field := range full.Fields {
+		if runs.Fields.GetByName(field.GetName()) == nil {
+			runs.Fields.Add(field)
+		}
+	}
+	if err := app.Save(runs); err != nil {
+		t.Fatalf("save sync_runs: %v", err)
+	}
+}
+
 func TestBunkRequestsSync_ANewerUploadRunsAsBefore(t *testing.T) {
 	t.Parallel()
 	f, _, newer := newCopiedDownFixture(t)
