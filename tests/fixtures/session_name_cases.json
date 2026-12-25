@@ -1,0 +1,80 @@
+{
+  "about": "The tiny name of a session campers are placed in cabins for, as bunking/session_name.py and frontend/src/utils/sessionName.ts both print it.",
+  "cases": [
+    {
+      "name": "Session 2",
+      "session_type": "main",
+      "tiny": "S2"
+    },
+    {
+      "name": "Session 2 (Grades 4-6)",
+      "session_type": "main",
+      "tiny": "S2"
+    },
+    {
+      "name": "Session 2a",
+      "session_type": "embedded",
+      "tiny": "S2a"
+    },
+    {
+      "name": "Session 10",
+      "session_type": "main",
+      "tiny": "S10"
+    },
+    {
+      "name": "Taste of Camp",
+      "session_type": "main",
+      "tiny": "Taste"
+    },
+    {
+      "name": "Taste of Camp 1",
+      "session_type": "main",
+      "tiny": "Taste 1"
+    },
+    {
+      "name": "Taste of Camp 2",
+      "session_type": "embedded",
+      "tiny": "Taste 2"
+    },
+    {
+      "name": "Taste of Camp 2025",
+      "session_type": "main",
+      "tiny": "Taste"
+    },
+    {
+      "name": "All-Gender Cabin-Session 2 (7th & 8th grades)",
+      "session_type": "ag",
+      "tiny": "AG 2"
+    },
+    {
+      "name": "Session B (All-Gender Cabins)",
+      "session_type": "ag",
+      "tiny": "AG B"
+    },
+    {
+      "name": "AG Session 4",
+      "session_type": "ag",
+      "tiny": "AG 4"
+    },
+    {
+      "name": "A Taste of Camp (All-Gender Cabin)",
+      "session_type": "ag",
+      "tiny": "Taste"
+    },
+    {
+      "name": "Camp Week 4",
+      "session_type": "main",
+      "tiny": "4"
+    },
+    {
+      "name": "Special Event",
+      "session_type": "main",
+      "tiny": "Special"
+    },
+    {
+      "name": "",
+      "session_type": "main",
+      "tiny": ""
+    }
+  ]
+}

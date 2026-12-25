@@ -61,9 +61,9 @@ describe('EditableRequestTarget', () => {
   })
 
   describe('camper list grade', () => {
-    const openWith = (grade: number) => {
+    const openWith = (grade: number, age = 12.05) => {
       camperPersons.list = [
-        { id: 'p1', cm_id: 1, first_name: 'Liam', last_name: 'Garcia', age: 12.05, grade },
+        { id: 'p1', cm_id: 1, first_name: 'Liam', last_name: 'Garcia', birthdate: '', age, grade },
       ]
       render(<EditableRequestTarget {...defaultProps} />)
       fireEvent.click(screen.getByRole('button'))
@@ -80,6 +80,10 @@ describe('EditableRequestTarget', () => {
 
     it('shows the age alone for a zero grade', () => {
       expect(openWith(0)).toMatch(/^Age \d+\.\d+$/)
+    })
+
+    it('says No birthdate, never Age 0.00, when CampMinder has none', () => {
+      expect(openWith(7, 0)).toBe('No birthdate • 7th')
     })
   })
 })

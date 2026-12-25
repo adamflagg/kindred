@@ -39,6 +39,7 @@ function camper(overrides: Partial<DrilldownAttendee>): DrilldownAttendee {
     grade: 6,
     gender: 'F',
     session_name: 'Session 2',
+    session_type: 'main',
     session_cm_id: 1001,
     status: 'enrolled',
     is_returning: false,

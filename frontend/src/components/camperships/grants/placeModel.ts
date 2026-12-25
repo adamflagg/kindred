@@ -3,8 +3,10 @@
  * words, the placement the route takes, and what it did. Pure; shared by the household page's
  * "Place on a Camper…" (part 3a) and To place's outside-grant group (part 3b).
  */
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { EffectLine } from '../money/toPlaceModel'
-import { aidSessionName } from '../sessions/sessionShort'
+import { namesApart } from '../../../utils/namesApart'
+import { aidSessionLadder, aidSessionName } from '../sessions/sessionShort'
 import { formatMoney } from '../../../kit/money'
 import type {
   ApiAidCandidateSession,
@@ -62,17 +64,16 @@ export function evidenceLines(need: ApiAidNeedsCamper): string[] {
 
 /**
  * To place's suggestion cell, short (§14; mock `grantTable`): "Liam Garcia · Session 2", with the
- * session in the one-line form (FC2 for a Family Camp, the short form for the rest). The session's
- * type is not on this read, so it is told apart by its name. The full name goes in the title.
+ * session in the one-line form (FC2 for a Family Camp, the short form for the rest). The full name goes in the title.
  */
 export function suggestionShort(
   need: ApiAidNeedsCamper,
-  sessions: ReadonlyMap<number, string> | undefined
+  sessions: SessionRecords | undefined
 ): string {
   const s = need.suggestion
   if (s === null) return 'No suggestion: pick the camper'
-  const name = s.session_cm_id > 0 ? sessions?.get(s.session_cm_id) : undefined
-  const short = name === undefined || name === '' ? '' : aidSessionName(name, undefined) || name
+  const session = s.session_cm_id > 0 ? sessions?.get(s.session_cm_id) : undefined
+  const short = session === undefined ? '' : aidSessionName(session.name, session.session_type)
   return short === '' ? s.camper_name : `${s.camper_name} · ${short}`
 }
 
@@ -83,7 +84,7 @@ export function suggestionShort(
  */
 export function grantEffects(
   need: ApiAidNeedsCamper,
-  sessions: ReadonlyMap<number, string> | undefined
+  sessions: SessionRecords | undefined
 ): EffectLine[] {
   if (need.suggestion === null) {
     const names = need.candidates.map((c) => c.name)
@@ -115,11 +116,11 @@ export function grantEffects(
  */
 export function suggestionCell(
   need: ApiAidNeedsCamper,
-  sessions: ReadonlyMap<number, string> | undefined
+  sessions: SessionRecords | undefined
 ): string {
   const s = need.suggestion
   if (s === null) return 'No suggestion: pick the camper'
-  const session = s.session_cm_id > 0 ? sessions?.get(s.session_cm_id) : undefined
+  const session = s.session_cm_id > 0 ? sessions?.get(s.session_cm_id)?.name : undefined
   return session === undefined || session === '' ? s.camper_name : `${s.camper_name} · ${session}`
 }
 
@@ -167,17 +168,17 @@ export function needsSessionPick(
 
 /**
  * The Session picker's options: each session in its Camperships short form, the full name as its title. Two that
- * would read the same (Counselor and Specialist In-Training both read "SCIT") show their full CampMinder names.
+ * would read the same (Counselor and Specialist In-Training both read "SCIT") each take their next longer name.
  */
 export function sessionOptions(
   sessions: readonly ApiAidCandidateSession[]
 ): Array<{ value: string; label: string; title: string }> {
-  const short = sessions.map((s) => aidSessionName(s.name, s.session_type) || s.name)
-  return sessions.map((s, i) => {
-    const label = short[i] ?? s.name
-    const shared = short.filter((other) => other === label).length > 1
-    return { value: String(s.session_cm_id), label: shared ? s.name : label, title: s.name }
-  })
+  const labels = namesApart(sessions.map(aidSessionLadder))
+  return sessions.map((s, i) => ({
+    value: String(s.session_cm_id),
+    label: labels[i] ?? s.name,
+    title: s.name,
+  }))
 }
 
 function suggestedSession(need: ApiAidNeedsCamper, personCmId: number): number | null {

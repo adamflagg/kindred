@@ -72,7 +72,7 @@ import {
 } from './camper/PersonPanelParts'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { useYear } from '../hooks/useCurrentYear'
-import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText, earliestSessionStart } from '../utils/displayAge'
 import { getAvatarColor, getInitial } from '../utils/avatarUtils'
 import { personLocation } from '../utils/addressUtils'
 import { sortEnrolledFirst } from '../utils/enrollmentSort'
@@ -91,6 +91,7 @@ import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
 import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -546,7 +547,7 @@ export default function CamperDetailsPanel({
 
       // Panel surfaces only resolved rows. Pending (e.g. SAME_AGE
       // staff-review) and declined rows are shown via RequestReviewPanel.
-      const filter = `requester_id = ${camper.person_cm_id} && year = ${currentYear} && status = "resolved"`
+      const filter = `requester_id = ${camper.person_cm_id} && year = ${currentYear} && status = "resolved" && ${NOT_MERGED_AWAY}`
       const requests = await pb.collection('bunk_requests').getFullList<BunkRequestsResponse>({
         filter,
         sort: '-is_first_requested,request_type',
@@ -774,9 +775,11 @@ export default function CamperDetailsPanel({
   const getRequestSatisfaction = clientLookup ?? pbLookup
 
   // Prefer scenario-aware assignment from the parent (e.g. BunkingBoardByArea
-  // passes the active scenario's bunk). Falls back to the live PB assignment
-  // for session-agnostic callers (graph modals, full-page camper view).
-  const effectiveAssignedBunkCmId = assignedBunkCmId ?? camper?.assigned_bunk_cm_id ?? null
+  // passes the active scenario's bunk), where null means unassigned in that
+  // scenario. Only a caller that passes nothing (graph modals, full-page camper
+  // view) falls back to the live PB assignment.
+  const effectiveAssignedBunkCmId =
+    assignedBunkCmId === undefined ? (camper?.assigned_bunk_cm_id ?? null) : assignedBunkCmId
 
   // Compute satisfaction info once — both bucketByRequestId and camperAlerts consume it.
   const satInfo = useMemo(
@@ -1123,13 +1126,7 @@ export default function CamperDetailsPanel({
                       </div>
                       <div className="text-muted-foreground mt-0.5 flex items-center gap-2 text-[10px]">
                         <span>
-                          {formatAge(
-                            getDisplayAgeForYear(
-                              sibling,
-                              currentYear,
-                              sibling.earliestSessionStart
-                            ) ?? 0
-                          )}
+                          {ageText(sibling, currentYear, sibling.earliestSessionStart, formatAge)}
                         </span>
                         {/* The grade in the short style, as in the camper
                             record's sibling rows; none without a grade name
@@ -1176,7 +1173,7 @@ export default function CamperDetailsPanel({
                                 )}
                                 <Calendar className="h-2.5 w-2.5 flex-shrink-0" />
                                 <span className="min-w-0 truncate">
-                                  {sessionName(entry.name, entry.sessionType, 'title')}
+                                  {sessionName(entry.name, entry.sessionType, 'short')}
                                 </span>
                                 {entry.bunkName && (
                                   <>
@@ -1354,9 +1351,7 @@ export default function CamperDetailsPanel({
                 <span>•</span>
                 <span>{camper.pronouns ?? 'No Preference'}</span>
                 <span>•</span>
-                <span>
-                  {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
-                </span>
+                <span>{ageText(camper, currentYear, ageSessionStart, formatAge)}</span>
                 <Chip
                   shape="full-1.5x0.5-10-m"
                   tone={
@@ -1404,7 +1399,7 @@ export default function CamperDetailsPanel({
           facts={[
             camper.gender === 'M' ? 'Male' : camper.gender === 'F' ? 'Female' : 'Non-Binary',
             camper.pronouns ?? 'No Preference',
-            formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0),
+            ageText(camper, currentYear, ageSessionStart, formatAge),
           ]}
           genderIdentity={getGenderIdentityDisplay(camper)}
           onClose={handleClose}

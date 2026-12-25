@@ -190,7 +190,7 @@ uv run python scripts/setup/configure_pocketbase_oauth.py
 Configures PocketBase OAuth2 settings from environment variables.
 
 ### Update Solver Configuration
-Solver weights live in the PocketBase `config` collection; edit them in **Manage › Config**
+Solver weights live in the PocketBase `config` collection; edit them in **Summer › Setup**
 (see `docs/guides/solver-configuration.md`). There is no CLI for them.
 
 ## Diagnostics & Analysis

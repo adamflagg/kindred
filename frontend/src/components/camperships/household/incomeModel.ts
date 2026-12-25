@@ -161,11 +161,12 @@ const stepValue = (trace: readonly TraceStep[], key: string): number | null =>
 /**
  * The receipt that priced a household: a live one first (today's pricing), else the latest
  * locked one (as it was when posted). Only the household's own requests: the other household's
- * form prices its own.
+ * form prices its own. A request priced by its own adult aid form (GF-2 = B) is left out: its adjusted
+ * income is that adult's, and the line compares the CampMinder form's.
  */
 function pricingReceipt(page: ApiAidHouseholdPage, householdCmId: number): ApiAidReceipt | null {
   const receipts = page.requests
-    .filter((r) => r.row.household_cm_id === householdCmId)
+    .filter((r) => r.row.household_cm_id === householdCmId && r.answers_source !== 'google_form')
     .flatMap((r) => r.receipts)
     .filter((r) => r.trace.some((s) => s.key === 'adjusted_income'))
   const live = receipts.filter((r) => r.label.kind === 'live')

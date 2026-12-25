@@ -36,7 +36,7 @@ vi.mock('../../hooks/useRegistrationDates', () => ({
   usePriorityRegDate: vi.fn(() => '2026-11-11'),
 }))
 vi.mock('../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 vi.mock('../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
 

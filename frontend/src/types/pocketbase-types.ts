@@ -2343,6 +2343,7 @@ export type OriginalBunkRequestsFieldOptions =
   (typeof OriginalBunkRequestsFieldOptions)[keyof typeof OriginalBunkRequestsFieldOptions]
 export type OriginalBunkRequestsRecord = {
   content: string
+  content_changed?: boolean
   content_hash?: string
   created: IsoAutoDateString
   field: OriginalBunkRequestsFieldOptions

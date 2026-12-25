@@ -10,7 +10,7 @@ import { useCallback, useMemo } from 'react'
 import { VerticalBarChart, type VerticalBarItem } from '../../kit/charts/VerticalBarChart'
 import { sortRetentionBarData, type RetentionSortBy } from '../../utils/retentionTransforms'
 import type { RetentionRateBarItem } from '../../types/metrics'
-import { chartAxisLabels } from '../../utils/chartLabels'
+import { namesApart } from '../../utils/namesApart'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { isSmallBase, type RetentionCompareView } from '../../utils/retentionCompare'
 import { RetentionChange, RetentionCompareHeader } from './RetentionChange'
@@ -28,10 +28,10 @@ interface CssVerticalRetentionBarChartProps {
   /** Bar width as percentage of column (1-100). Passed through to VerticalBarChart. */
   barWidthPercent?: number
   /**
-   * Shortens a name for the x-axis only (P-20 option B). Names that would then
-   * read the same keep their full names. The tooltip and the click keep the full name.
+   * A bar's names for the x-axis only (P-20 option B), shortest first; bars that would read the same use the next
+   * longer one. The tooltip and the click keep the full name.
    */
-  shortenLabel?: (name: string) => string
+  axisNames?: (item: RetentionRateBarItem) => string[]
   className?: string
   /**
    * Compare with last year (#3207 PR 11): each bar carries `priorRate`; the chart writes the change under
@@ -56,7 +56,7 @@ export function CssVerticalRetentionBarChart({
   showCounts = false,
   onBarClick,
   barWidthPercent,
-  shortenLabel,
+  axisNames,
   className = '',
   compare,
 }: CssVerticalRetentionBarChartProps) {
@@ -65,19 +65,14 @@ export function CssVerticalRetentionBarChart({
   // Map RetentionRateBarItem[] to VerticalBarItem[]
   // Shortened over the bars shown (after topN), so a cut bar can't force a full name.
   const barData: VerticalBarItem[] = useMemo(() => {
-    const axisLabels = shortenLabel
-      ? chartAxisLabels(
-          sorted.map((item) => item.name),
-          shortenLabel
-        )
-      : undefined
+    const axisLabels = axisNames ? namesApart(sorted.map(axisNames)) : undefined
     return sorted.map((item, i) => ({
       ...item,
       name: item.name,
       ...(axisLabels ? { axisLabel: axisLabels[i] } : {}),
       value: item.retentionRate * 100,
     }))
-  }, [sorted, shortenLabel])
+  }, [sorted, axisNames])
 
   const colorFn = useCallback(
     (item: VerticalBarItem) => getBarColor(item['retentionRate'] as number),

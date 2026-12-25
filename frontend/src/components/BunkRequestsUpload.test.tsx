@@ -40,11 +40,11 @@ function renderUpload(props: { label?: string; look?: 'seasonBar' } = {}) {
 }
 
 /** Drive the component from file-select through to the confirm click. */
-async function uploadOnce() {
+async function uploadOnce(answer: Record<string, unknown> = { process_requests_started: true }) {
   const { syncService } = await import('../services/sync')
   vi.mocked(syncService.uploadBunkRequestsCSV).mockResolvedValueOnce({
     filename: 'test.csv',
-    process_requests_started: true,
+    ...answer,
   } as never)
 
   const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -100,6 +100,21 @@ describe('BunkRequestsUpload upload success toast', () => {
       expect(mockToast.success).toHaveBeenCalledWith(
         expect.stringContaining('Importing CSV — this may take a few minutes'),
         expect.objectContaining({ duration: 6000 })
+      )
+    })
+  })
+})
+
+// Another import or processing run was going, so the server put this one behind it.
+describe('BunkRequestsUpload when the upload has to wait', () => {
+  it('says it is queued, not that it is importing', async () => {
+    mockToast.success.mockClear()
+    renderUpload({ label: 'Upload Bunk Notes' })
+    await uploadOnce({ sync_started: false, process_requests_started: false, queued: true })
+    await waitFor(() => {
+      expect(mockToast.success).toHaveBeenCalledWith(
+        "CSV saved. It will be read when the running import ends. The icon next to the Upload Bunk Notes button will update when it's done.",
+        { duration: 6000 }
       )
     })
   })
