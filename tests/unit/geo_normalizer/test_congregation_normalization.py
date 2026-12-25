@@ -314,10 +314,15 @@ class TestSameCongregationStaysOne:
         [
             # What is beside the name is only about being a member, or what kind of synagogue it is.
             ("Temple Sinai (not currently members)", "Temple Sinai"),
-            ("Temple Sinai Oakland (past members)", "Temple Sinai"),
+            ("Beth El Berkeley (past member)", "Congregation Beth El"),
             ("Chochmat HaLev (not a member this year)", "Chochmat HaLev"),
-            ("Congregation Rodef Sholom (joined last month)", "Congregation Rodef Sholom"),
+            ("Kol Emeth (joined this year)", "Congregation Kol Emeth"),
+            ("Not members, but we attend Temple Sinai", "Temple Sinai"),
             ("Kol Shofar (Conservative synagogue in Tiburon)", "Congregation Kol Shofar"),
+            ("Kehilla (Renewal)", "Kehilla Community Synagogue"),
+            ("Beth Jacob, Oakland (Orthodox)", "Beth Jacob Oakland"),
+            ("Keddem Congregation (Reconstructionist)", "Keddem Congregation"),
+            ("Temple Sinai (Reform synagogue)", "Temple Sinai"),
             # The town, however it is set apart from the name.
             ("Rodef Sholom (Marin)", "Congregation Rodef Sholom"),
             ("Congregation Beth Jacob - RWC", "Congregation Beth Jacob"),
@@ -328,6 +333,7 @@ class TestSameCongregationStaysOne:
             ("Stephen S. Wise", "Stephen Wise Temple"),
             # The same place said twice.
             ("Kehilla, Kehilla Community Synagogue", "Kehilla Community Synagogue"),
+            ("Temple Sinai / Temple Sinai Oakland", "Temple Sinai"),
         ],
     )
     def test_an_answer_that_is_only_one_place_finds_it(self, answer: str, stored: str) -> None:
@@ -347,23 +353,57 @@ class TestAnAnswerIsNeverTurnedIntoAPlacePickedOutOfIt:
             # Read as one name, this is nearly Los Angeles' "Kehillat Israel".
             "Kehilla & Temple Israel",
             "Quillfeather Minyan & Temple Sinai",
-            "Temple Emanuel and Congregation Beth David, both in Greensboro NC",
+            "Temple Emanuel and Quillfeather Minyan, both in Portland OR",
             "Quillfeather Minyan (previously Kol Shofar)",
-            "Beth El in Berkeley; Sherith Israel in San Francisco (historically)",
+            "Ner Tamid in San Francisco; Or Chadash in Pleasanton (long ago)",
             # A story with a synagogue in it.
-            "Formerly Beth El in Berkeley. Emma's dad grew up in San Francisco and loves the holidays at Beth El.",
-            "Temple Isaiah, Liam's grandmother works at Congregation Beth El",
+            "Emma sings in the choir at Kol Emeth. Her cousins go to Shir Hadash.",
+            "Or Chadash, Liam's uncle teaches at Congregation Sinai",
             "None right now, but we tried Temple Sinai",
-            "Temple Sinai and Olivia did a bat mitzvah program",
+            "Temple Sinai and Olivia plays the clarinet",
             # A word or a town that says it is another place than the listed one.
             "Temple Israel, Cape Town",
-            "Temple Israel (Brookline/ Boston)",
+            "Temple Israel (Dayton/ Columbus)",
             "Pen. Temple Beth El",
             "Cong. Beth Israel (Carmel)",
         ],
     )
     def test_it_stays_as_typed(self, answer: str) -> None:
         assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "Not Temple Sinai",
+            "Not a member of Temple Sinai",
+            "We are not members of Kol Shofar",
+            "Beth Jacob, not Oakland",
+        ],
+    )
+    def test_an_answer_that_says_not_this_one_stays_as_typed(self, answer: str) -> None:
+        assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "Beth Jacob and Beth Jacob Oakland",
+            "Emanu-El and Emanu-El San Jose",
+            "Beth Am Los Angeles, Beth Am",
+        ],
+    )
+    def test_two_synagogues_that_share_a_name_are_not_one(self, answer: str) -> None:
+        assert _bulk(answer) == {answer: answer}
+
+    @pytest.mark.parametrize(
+        ("one", "another"),
+        [
+            ("Quillfeather Minyan", "Not Quillfeather Minyan"),
+            ("Temple Quillfeather", "Quillfeather Reform Congregation"),
+            ("Temple Quillfeather", "Conservative Synagogue of Quillfeather"),
+        ],
+    )
+    def test_the_kind_of_synagogue_tells_two_unlisted_ones_apart(self, one: str, another: str) -> None:
+        assert _bulk(one, another) == {one: one, another: another}
 
     @pytest.mark.parametrize("answer", ["Temple Isiaih", "Rodesh Shalom"])
     def test_a_misspelling_that_fits_two_places_stays_as_typed(self, answer: str) -> None:

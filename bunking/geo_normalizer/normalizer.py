@@ -18,6 +18,7 @@ from rapidfuzz import fuzz, process
 from api.constants.geo import GeoCategory
 from bunking.geo_normalizer.known_schools import KNOWN_SCHOOLS
 from bunking.geo_normalizer.names import (
+    CONGREGATION_KINDS,
     SCHOOL_LEVEL_ABBREVIATIONS,
     congregation_words,
     is_other_level,
@@ -415,26 +416,32 @@ def _match_congregation(answer: str) -> str | None:
     """The listed congregation that the whole answer names, or None.
 
     Every part of the answer has to be the name (spelling aside), the
-    congregation's own town, or common words such as "member". An answer that
-    says anything more is left alone, because picking a name out of it guesses:
-    it may list several synagogues or tell a story. "Beth El in San Diego" is
-    therefore not Berkeley's Beth El, and "Temple Sinai and Kehilla" is neither.
+    congregation's own town, its kind, or common words such as "member". An
+    answer that says anything more is left alone, because picking a name out of
+    it guesses: it may list several synagogues or tell a story. "Beth El in San
+    Diego" is therefore not Berkeley's Beth El, and "Temple Sinai and Kehilla"
+    is neither.
     """
     parts = [congregation_words(part) for part in _ANSWER_PARTS.split(answer)]
+    # "(not a member)" is about being a member; "Not Temple Sinai" is about the synagogue.
+    parts = [[] if part == ["not"] else part for part in parts]
     # By canonical name: the parts that aren't only its town, those that are its name, and how well it fits.
     to_match: dict[str, set[int]] = {}
     matched: dict[str, set[int]] = {}
     ranks: dict[str, tuple[bool, float]] = {}
+    spread_over_parts: set[str] = set()
     for name, canonical, town, listed_own_words, needs_town in _load_congregation_entries():
         own_words = [[word for word in part if not _is_any_word(word, town)] for part in parts]
         names_town = own_words != parts
         # "Temple Emanu-El San Jose" is not named by an answer that leaves San Jose out.
         if needs_town and not names_town:
             continue
+        own_words = [[] if CONGREGATION_KINDS.issuperset(words) else words for words in own_words]
         to_match[canonical] = {i for i, words in enumerate(own_words) if words}
         if sorted(chain.from_iterable(own_words)) == sorted(listed_own_words):
             # A listed name with a mark inside it: "Wilshire Blvd. Temple", "Kehilla (Oakland)".
             same = to_match[canonical]
+            spread_over_parts.add(canonical)
         else:
             same = {i for i in to_match[canonical] if is_same_name(own_words[i], listed_own_words)}
         if same:
@@ -442,7 +449,13 @@ def _match_congregation(answer: str) -> str | None:
             rank = (names_town, fuzz.token_sort_ratio(answer.lower(), name))
             ranks[canonical] = max(rank, ranks.get(canonical, rank))
     whole = [canonical for canonical in ranks if matched[canonical] == to_match[canonical]]
-    return max(whole, key=ranks.__getitem__, default=None)
+    best = max(whole, key=ranks.__getitem__, default=None)
+    if best and best not in spread_over_parts and len(to_match[best]) > 1:
+        # "Emanu-El and Emanu-El San Jose" is two places: the first name alone is San Francisco's.
+        typed_parts = _ANSWER_PARTS.split(answer)
+        if any(_match_congregation(typed_parts[i]) not in (None, best) for i in to_match[best]):
+            return None
+    return best
 
 
 def _is_any_word(word: str, options: set[str]) -> bool:
