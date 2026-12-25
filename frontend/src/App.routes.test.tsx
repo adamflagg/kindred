@@ -1,5 +1,5 @@
 /**
- * Route-wiring test for the /manage block in App.tsx.
+ * Route-wiring test for the /manage block and /summer/setup in App.tsx.
  *
  * App.tsx wraps its routes in a heavy provider stack (theme, query client,
  * auth, program, year, scenario, lock-group) and hardcodes BrowserRouter, so
@@ -58,10 +58,10 @@ function RoutesUnderTest() {
         }
       />
       <Route
-        path="/manage/config/:category"
+        path="/summer/setup/:tab"
         element={
           <AdminRoute>
-            <div>Config Content</div>
+            <div>Setup Content</div>
           </AdminRoute>
         }
       />
@@ -100,10 +100,10 @@ describe('/manage route wiring', () => {
     expect(screen.getByText(/Access Restricted/i)).toBeInTheDocument()
   })
 
-  it('denies /manage/config/solver to a non-admin', () => {
+  it('denies /summer/setup/optimizer to a non-admin', () => {
     mockHasPermission.mockImplementation((p: string) => p === Permission.METRICS_GEO)
-    renderAt('/manage/config/solver')
-    expect(screen.queryByText('Config Content')).not.toBeInTheDocument()
+    renderAt('/summer/setup/optimizer')
+    expect(screen.queryByText('Setup Content')).not.toBeInTheDocument()
     expect(screen.getByText(/Access Restricted/i)).toBeInTheDocument()
   })
 
@@ -113,10 +113,10 @@ describe('/manage route wiring', () => {
     expect(screen.getByText('Sync Content')).toBeInTheDocument()
   })
 
-  it('renders config content for an admin', () => {
+  it('renders /summer/setup/optimizer for an admin', () => {
     mockIsAdmin = true
-    renderAt('/manage/config/solver')
-    expect(screen.getByText('Config Content')).toBeInTheDocument()
+    renderAt('/summer/setup/optimizer')
+    expect(screen.getByText('Setup Content')).toBeInTheDocument()
   })
 })
 

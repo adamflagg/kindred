@@ -1,12 +1,12 @@
-// Commit A for plan 01, admin dialogs group: the config category tabs, the New Trace input tabs and the feedback
-// category switch, pinned on the unmigrated code. Mocks follow ConfigTab.test.tsx, NewTraceModal.test.tsx and
+// Commit A for plan 01, admin dialogs group: the Summer Setup tabs, the New Trace input tabs and the feedback
+// category switch, pinned on the unmigrated code. Mocks follow SummerSetupPage.test.tsx, NewTraceModal.test.tsx and
 // FeedbackModal.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import { FeedbackModal } from '../../components/FeedbackModal'
 import { NewTraceModal } from '../../components/pipeline-debug/NewTraceModal'
 import { expectFixture } from './fixture'
@@ -97,22 +97,19 @@ function client() {
 }
 
 describe('plan 01 capture: admin dialogs', () => {
-  it('page-tabs: the config category strip and sidebar', () => {
+  it('page-tabs: the Summer Setup tabs', () => {
     const view = render(
       <QueryClientProvider client={client()}>
-        <MemoryRouter initialEntries={['/manage/config/solver']}>
+        <MemoryRouter initialEntries={['/summer/setup/optimizer']}>
           <Routes>
-            <Route path="/manage/config/:category" element={<ConfigTab />} />
+            <Route path="/summer/setup/:tab" element={<SummerSetupPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const strip = view.container.querySelector('.lg\\:hidden > div')
-    const side = view.container.querySelector('.lg\\:block > div')
-    expect(strip).not.toBeNull()
-    expect(side).not.toBeNull()
-    expectFixture('page-tabs', 'config-strip', normalisedOuterHtml(strip!))
-    expectFixture('page-tabs', 'config-side', normalisedOuterHtml(side!))
+    const nav = view.container.querySelector('nav[aria-label="Summer setup sections"]')
+    expect(nav).not.toBeNull()
+    expectFixture('page-tabs', 'summer-setup', normalisedOuterHtml(nav!))
   })
 
   it('page-tabs: the New Trace input tabs', () => {

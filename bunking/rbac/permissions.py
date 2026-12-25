@@ -173,8 +173,8 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
 
 ADMIN_ONLY_AREAS: tuple[str, ...] = (
     "Manage › Sync",
-    "Manage › Config",
     "Manage › Audit log",
+    "Summer › Setup",
     "Summer › Debug",
     "Camperships › Kit",
     "Role editing",
