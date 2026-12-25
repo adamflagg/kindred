@@ -12,6 +12,9 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 interface PreValidateRequestsButtonProps {
   sessionCmId: number
   year: number
+  /** The board on screen, as Optimize would get it. */
+  scenarioId?: string | null
+  lockedBunkCmIds?: number[]
   className?: string
 }
 
@@ -33,6 +36,8 @@ interface ValidationResult {
 export default function PreValidateRequestsButton({
   sessionCmId,
   year,
+  scenarioId = null,
+  lockedBunkCmIds = [],
   className = '',
 }: PreValidateRequestsButtonProps) {
   const { fetchWithAuth } = useApiWithAuth()
@@ -55,7 +60,10 @@ export default function PreValidateRequestsButton({
     setError(null)
 
     try {
-      const results = await solverService.preValidateRequests(sessionCmId, year, fetchWithAuth)
+      const results = await solverService.preValidateRequests(sessionCmId, year, fetchWithAuth, {
+        scenarioId,
+        lockedBunkCmIds,
+      })
       setValidationResults(results)
       setShowResults(true)
       // Publish to the shared React Query cache so the post-check modal and

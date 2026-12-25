@@ -419,6 +419,7 @@ export default function SessionView() {
         onRunSolver={handleRunSolver}
         respectLocks={respectLocks}
         onRespectLocksChange={handleRespectLocksChange}
+        lockedBunkCmIds={lockedBunkCmIdsArray}
         lockedCount={lockedCount}
         unlockedCount={unlockedCount}
         onShowClearDialog={() => setShowClearDialog(true)}

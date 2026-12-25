@@ -552,11 +552,13 @@ export const solverService = {
     }
   },
 
-  // Pre-validate requests to check for unsatisfiable constraints
+  // Pre-validate requests to check for unsatisfiable constraints. `board` is what Optimize would run on: only the
+  // answer to "will it stop?" depends on it.
   async preValidateRequests(
     sessionCmId: number,
     year: number,
-    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>,
+    board: { scenarioId?: string | null; lockedBunkCmIds?: number[] } = {}
   ): Promise<ValidationResult> {
     try {
       const response = await fetchWithAuth(`${SOLVER_API_URL}/solver/pre-validate`, {
@@ -569,6 +571,8 @@ export const solverService = {
           year: year,
           apply_results: false,
           time_limit: 60,
+          scenario: board.scenarioId ?? null,
+          locked_bunk_cm_ids: board.lockedBunkCmIds ?? [],
         }),
       })
 

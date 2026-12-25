@@ -183,7 +183,7 @@ save, because the season's data changed after the run (enrolment, the cabin, or 
 #### POST /api/solver/pre-validate
 Check a solver request for impossible requests, and for planned cabins with fewer beds than enrolled campers, before running it. Takes the same body as `POST /api/solver/run`. Uses the same impossibility check as `DirectBunkingSolver._validate_requests`, so the two cannot drift.
 
-**Response:** `{valid, errors, warnings, statistics, impossibility_report, session_breakdown, related_sessions}`. `statistics` holds `total_campers`, `total_bunks`, `total_capacity`, `total_requests`, `campers_with_requests`, `campers_without_requests` and `capacity_breakdown`; `impossibility_report` is the serialized `ImpossibilityReport` dataclass. Too few beds (boys, girls or all-gender) is one entry in `warnings` and leaves `valid` true: staff adjust the cabins after a plan exists. No cabins at all is an error.
+**Response:** `{valid, errors, warnings, statistics, impossibility_report, session_breakdown, related_sessions}`. `statistics` holds `total_campers`, `total_bunks`, `total_capacity`, `total_requests`, `campers_with_requests`, `campers_without_requests` and `capacity_breakdown`; `impossibility_report` is the serialized `ImpossibilityReport` dataclass. Too few beds (boys, girls or all-gender) is one entry in `warnings` and leaves `valid` true: staff adjust the cabins after a plan exists. The entry adds that Optimize will stop, and for whom, when an area is past the solver's own limit (13 to a cabin); for that it reads the `scenario`'s placements in the `locked_bunk_cm_ids` cabins, as a run would. No cabins at all is an error.
 
 ---
 

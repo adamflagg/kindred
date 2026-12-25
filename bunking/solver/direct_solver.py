@@ -33,7 +33,7 @@ from .constraints.age_grade_flow import add_age_grade_flow_objective
 from .constraints.age_spread import add_age_spread_constraints
 from .constraints.base import SolverContext
 from .constraints.bunk_requests import get_or_create_request_sat_var
-from .constraints.cabin_capacity import add_cabin_capacity_constraints
+from .constraints.cabin_capacity import add_cabin_capacity_constraints, cabin_limit
 from .constraints.cabin_occupancy import (
     add_cabin_minimum_occupancy_constraints,
     add_cabin_minimum_occupancy_soft_penalty,
@@ -813,7 +813,7 @@ class DirectBunkingSolver:
         # Stream C: overflow is always available; the smart orchestrator never
         # refuses to overflow when it's the only option. 13 in a single bunk is
         # always feasible; 14+ remains INFEASIBLE.
-        effective_cap = min(bunk.capacity, DEFAULT_BUNK_CAPACITY) + 1
+        effective_cap = cabin_limit(bunk, overflow=True)
         over_capacity = len(assignable) > effective_cap
 
         logger.info(f"Single-bunk session: {bunk.name} (capacity: {bunk.capacity})")
@@ -1465,7 +1465,7 @@ class DirectBunkingSolver:
             bunk_idx = self.bunk_idx_map[bunk_cm_id]
             bunk = self.bunks[bunk_idx]
             occupancy = len(person_cm_ids)
-            effective_cap = min(bunk.capacity, DEFAULT_BUNK_CAPACITY) + (1 if overflow else 0)
+            effective_cap = cabin_limit(bunk, overflow=overflow)
 
             if occupancy > effective_cap:
                 capacity_violations += 1
