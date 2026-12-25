@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
+import type { SetupCategory } from '../../config/summerSetup'
 import { Chip } from '../../kit/Chip'
 import { PullTabDrawer } from '../../kit/PullTabDrawer'
 
 export interface ScaleGuideSidebarProps {
-  activeCategory: string
+  activeCategory: SetupCategory
 }
 
 // Mini visual bar showing scale gradient
@@ -62,11 +63,6 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
   useEffect(() => {
     localStorage.setItem('scaleGuideOpen', String(isOpen))
   }, [isOpen])
-
-  // Don't show on history tab - it doesn't have scale-based configs
-  if (activeCategory === 'history') {
-    return null
-  }
 
   // Tab-specific scale definitions
   const solverScales = [

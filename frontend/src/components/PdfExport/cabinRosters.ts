@@ -11,6 +11,7 @@ import { DEFAULT_BUNK_CAPACITY } from '../../utils/capacityConstants'
 import { getDisplayAgeForYear } from '../../utils/displayAge'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
+import { NOT_MERGED_AWAY } from '../../utils/bunkRequestFilters'
 
 const REQUEST_FIELDS = [
   'id',
@@ -239,7 +240,7 @@ export async function fetchCabinRosters({
   const [camperLists, requests, satisfaction, scenario] = await Promise.all([
     Promise.all(covered.map((s) => fetchCampersForSession(s.id, year, scenarioId))),
     pb.collection('bunk_requests').getFullList<RosterRequestRow>({
-      filter: `(${covered.map((s) => `session_id = ${String(s.cm_id)}`).join(' || ')}) && year = ${String(year)} && request_type != "not_bunk_with" && (merged_into = "" || merged_into = null)`,
+      filter: `(${covered.map((s) => `session_id = ${String(s.cm_id)}`).join(' || ')}) && year = ${String(year)} && request_type != "not_bunk_with" && ${NOT_MERGED_AWAY}`,
       fields: REQUEST_FIELDS.join(','),
     }),
     fetchSessionSatisfaction(fetchWithAuth, sessionCmId, year, scenarioId),

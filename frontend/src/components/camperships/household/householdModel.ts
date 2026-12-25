@@ -581,13 +581,15 @@ export function shareConfirmation(share: ApiAidShareLine): ApiAidConfirmation | 
   // No posted figure of its own (the shares don't split the posted total): the share carries the
   // request-wide CampMinder figure and state, which are not this payer's. Draw nothing (I2; D81).
   if (share.status === null || share.posted === null) return null
-  const posted = share.posted
+  // Short or over is against what the server expected of the share, as the band counts it: a round CampMinder already
+  // holds is expected before tonight's tick puts it in Posted.
+  const expected = share.expected ?? share.posted
   const inCampMinder = share.in_campminder ?? 0
   return {
     status: share.status,
-    locked: posted,
+    locked: expected,
     in_campminder: inCampMinder,
-    gap: (toCents(inCampMinder) - toCents(posted)) / 100,
+    gap: (toCents(inCampMinder) - toCents(expected)) / 100,
     on: null,
     reconciled: share.status === 'confirmed',
     family_unplaced: 0,
