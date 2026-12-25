@@ -8,6 +8,7 @@ from typing import Any
 
 from pocketbase.errors import ClientResponseError
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 from bunking.pocketbase_batch import NOT_UNIQUE, BatchRequest
@@ -453,10 +454,10 @@ class RequestRepository:
             List of BunkRequest objects that were merged into the kept request
         """
         try:
-            result = self.pb.collection("bunk_requests").get_list(
-                query_params={"filter": f'merged_into = "{pb_escape(kept_request_id)}"', "perPage": 100}
+            rows = self.pb.collection("bunk_requests").get_full_list(
+                batch=PB_PAGE_SIZE, query_params={"filter": f'merged_into = "{pb_escape(kept_request_id)}"'}
             )
-            return [self._map_from_db(item) for item in result.items]
+            return [self._map_from_db(row) for row in rows]
         except Exception as e:
             logger.warning(f"Error getting merged requests for {kept_request_id}: {e}")
             return []

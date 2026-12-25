@@ -608,6 +608,9 @@ export const queryKeys = {
   // source linkages. Pass `includeSourceLinks: true` to invalidate these.
   sourceLinksPrefix: () => ['source-links'] as const,
   expandedSourceLinksPrefix: () => ['expanded-source-links'] as const,
+  /** What is merged into one request: the Split window's list. */
+  absorbedRequests: (requestId: string | undefined) => ['absorbed-requests', requestId] as const,
+  absorbedRequestsPrefix: () => ['absorbed-requests'] as const,
 
   // Solver runs (debug view) — see frontend/src/hooks/useSolverRuns.ts
   solverRunsPrefix: () => ['solver-runs'] as const,
@@ -1019,6 +1022,7 @@ export function invalidateRequestQueries(
   if (options.includeSourceLinks) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.sourceLinksPrefix() })
     void queryClient.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.absorbedRequestsPrefix() })
   }
 }
 

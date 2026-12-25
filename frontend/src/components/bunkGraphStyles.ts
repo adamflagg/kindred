@@ -6,7 +6,7 @@
  */
 
 import type { EdgeSingular, ElementDefinition, NodeSingular, StylesheetStyle } from 'cytoscape'
-import { resolveEdgeColor } from './graph/cytoscapeStyles'
+import { BOW_LEFT_STYLE, bowsLeft, resolveEdgeColor } from './graph/cytoscapeStyles'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { sessionName } from '../utils/sessionName'
 
@@ -245,9 +245,9 @@ export function buildBunkGraphElements(
 
   // Backend already collapses mutual same-type pairs into a single edge tagged
   // reciprocal=true; the edge[?reciprocal] selector renders those bold/solid.
-  // A pair carrying BOTH a bunk_with and a not_bunk_with (e.g. A→B bunk_with +
-  // B→A not_bunk_with — backend buckets by (pair, request_type) so those don't
-  // collapse) is a true conflict: as straight edges they'd overlap on one line,
+  // A pair carrying BOTH a bunk_with and a not_bunk_with (the same way or opposite
+  // ways — backend buckets by (pair, request_type) so those don't collapse) is a
+  // true conflict: as straight edges they'd overlap on one line,
   // so we tag them `multi` and the edge[?multi] selector splays them onto
   // opposing beziers. Mirrors the session graph's treatment in
   // graph/cytoscapeStyles.ts.
@@ -264,7 +264,7 @@ export function buildBunkGraphElements(
         source: `node-${edge.source}`,
         target: `node-${edge.target}`,
         edge_type: edge.edge_type,
-        ...(isMulti ? { multi: true } : {}),
+        ...(isMulti ? { multi: true, ...(bowsLeft(edge) ? { bow_left: true } : {}) } : {}),
       },
     })
   })
@@ -312,7 +312,7 @@ export function buildBunkGraphElements(
           confidence: edge.confidence,
           reciprocal: edge.reciprocal,
           cross_scope: true,
-          ...(isMulti ? { multi: true } : {}),
+          ...(isMulti ? { multi: true, ...(bowsLeft(edge) ? { bow_left: true } : {}) } : {}),
         },
       })
     })
@@ -411,17 +411,17 @@ export function getBunkCytoscapeStyles(): StylesheetStyle[] {
     {
       selector: 'edge[?multi]',
       style: {
-        // Mixed-type conflict pairs (bunk_with one way, not_bunk_with the
-        // other) arrive as two opposing straight edges that would overlap on a
-        // single line — hiding one color. Splay each onto its own bezier so
-        // both the blue and the red read. Width/line-style inherit from the
-        // base rule (these are still one-way requests). Mirrors the session
-        // graph's edge[?multi] rule in graph/cytoscapeStyles.ts.
+        // Mixed-type conflict pairs (a bunk_with and a not_bunk_with) would
+        // overlap on a single straight line, hiding one color. Splay each onto
+        // its own bezier so both the blue and the red read. Width/line-style
+        // inherit from the rules above. Mirrors the session graph's
+        // edge[?multi] rule in graph/cytoscapeStyles.ts.
         'curve-style': 'unbundled-bezier',
         'control-point-distances': [40],
         'control-point-weights': [0.5],
       },
     },
+    BOW_LEFT_STYLE,
     // Cross-scope ghost rendering — mirrors the session-graph stylesheet in
     // graph/cytoscapeStyles.ts so the visual contract is identical on both surfaces.
     {

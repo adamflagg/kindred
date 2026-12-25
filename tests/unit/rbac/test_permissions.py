@@ -152,8 +152,8 @@ class TestPermissionInfo:
     def test_admin_only_areas(self):
         assert ADMIN_ONLY_AREAS == (
             "Manage › Sync",
-            "Manage › Config",
             "Manage › Audit log",
+            "Summer › Setup",
             "Summer › Debug",
             "Camperships › Kit",
             "Role editing",
