@@ -24,19 +24,10 @@ const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
   'on-band-icon': 'on-band-well',
   fold: 'fold',
   jump: 'jump',
-  'tint-strip': 'tint-strip',
-  'tint-side': 'tint-side',
 }
 
-const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band', 'tint-strip']
-const WITH_ICON: readonly PageTabLook[] = [
-  'pill',
-  'sub',
-  'on-band',
-  'on-band-icon',
-  'tint-strip',
-  'tint-side',
-]
+const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band']
+const WITH_ICON: readonly PageTabLook[] = ['pill', 'sub', 'on-band', 'on-band-icon']
 
 /** Three tabs, the second on, in the bar its call sites use. */
 function tabs(look: PageTabLook): ReactNode {
@@ -51,7 +42,6 @@ function tabs(look: PageTabLook): ReactNode {
         onClick={noop}
         icon={WITH_ICON.includes(look) ? Info : undefined}
         count={WITH_COUNT.includes(look) ? COUNTS[i] : undefined}
-        meta={look === 'tint-side' ? 'Fictional meta' : undefined}
       >
         {label}
       </PageTab>
@@ -138,6 +128,7 @@ export const entries: KitEntry[] = [
       'components/camperships/shell/AidTabNav.tsx',
       'components/ManageLayout.tsx',
       'components/admin/lodging/WeekendSetupPage.tsx',
+      'components/admin/SummerSetupPage.tsx',
       'components/session/SessionTabs.tsx',
       'pages/WeekendRosterPage.tsx',
       'components/metrics/MetricsTypeTabs.tsx',
@@ -177,7 +168,7 @@ export const entries: KitEntry[] = [
     'fold',
     'provisional',
     ['components/camperships/household/HouseholdTabs.tsx'],
-    ['page-tabs.tint-side'],
+    ['page-tabs.pill'],
     'toggles closed; draws its own caret; 13.5px bold'
   ),
   look(
@@ -186,20 +177,6 @@ export const entries: KitEntry[] = [
     ['components/camperships/season/rules/ChapterBar.tsx'],
     ['switch.segmented'],
     'a chip that jumps to a chapter of the same page; bold only on the current one (owner, 2026-12-23)'
-  ),
-  look(
-    'tint-strip',
-    'provisional',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.tint-side'],
-    'mobile strip, count in parentheses'
-  ),
-  look(
-    'tint-side',
-    'provisional',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.tint-strip'],
-    'sidebar card with a meta line'
   ),
   bar(
     'row',
@@ -217,6 +194,7 @@ export const entries: KitEntry[] = [
       'components/camperships/shell/AidTabNav.tsx',
       'components/ManageLayout.tsx',
       'components/admin/lodging/WeekendSetupPage.tsx',
+      'components/admin/SummerSetupPage.tsx',
       'components/debug/DebugTabs.tsx',
       'components/pipeline-debug/panels/IntentTabs.tsx',
       'components/pipeline-debug/NewTraceModal.tsx',
@@ -265,18 +243,6 @@ export const entries: KitEntry[] = [
     ['components/camperships/season/rules/ChapterBar.tsx'],
     ['page-tabs.bar-jump-bar'],
     '26px strip of 20px chips'
-  ),
-  bar(
-    'tint-strip',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.bar-tint-side'],
-    'horizontally scrolling strip'
-  ),
-  bar(
-    'tint-side',
-    ['components/admin/ConfigTab.tsx'],
-    ['page-tabs.bar-tint-strip'],
-    'sticky sidebar column'
   ),
   part(
     'foldMeta',

@@ -10,8 +10,7 @@ import { KIT_TAB_ACTIVE, KIT_TAB_IDLE, KIT_TABBAR } from './tokens'
  * scrolls to a chapter of the same page, bold only on the current one (owner, 2026-12-23).
  * The others are captured (C1) exactly as their call sites drew them and are not design choices yet (C2 merges them).
  */
-export type PageTabLook =
-  'pill' | 'sub' | 'on-band' | 'on-band-icon' | 'fold' | 'jump' | 'tint-strip' | 'tint-side'
+export type PageTabLook = 'pill' | 'sub' | 'on-band' | 'on-band-icon' | 'fold' | 'jump'
 
 interface DataAttrs {
   [key: `data-${string}`]: string | boolean | undefined
@@ -22,10 +21,8 @@ interface PageTabBase extends DataAttrs {
   children: ReactNode
   /** Drawn before the label, sized per look; never for fold, jump. */
   icon?: LucideIcon | undefined
-  /** Drawn after the label in the look's own markup; looks pill, on-band, tint-strip only. */
+  /** Drawn after the label in the look's own markup; looks pill, on-band only. */
   count?: number | undefined
-  /** tint-side only: the second line under the label. */
-  meta?: ReactNode
   title?: string | undefined
 }
 
@@ -62,10 +59,6 @@ const FOLD =
   'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-bold text-foreground cursor-pointer'
 const JUMP =
   'inline-flex h-5 items-center gap-1 rounded-md px-2 text-xs leading-4 whitespace-nowrap no-underline'
-const TINT_STRIP =
-  'flex flex-shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors'
-const TINT_SIDE = 'block w-full rounded-lg px-4 py-3.5 text-left transition-colors'
-const TINT_ON = 'bg-forest-100 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200'
 
 const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
   // The kit's own tab look: no copy, the tokens are the strings.
@@ -91,14 +84,6 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
     on: `${JUMP} bg-primary text-primary-foreground font-bold`,
     off: `${JUMP} text-muted-foreground hover:text-foreground font-normal`,
   },
-  'tint-strip': {
-    on: `${TINT_STRIP} ${TINT_ON}`,
-    off: `${TINT_STRIP} bg-muted/50 dark:bg-muted text-muted-foreground hover:bg-muted`,
-  },
-  'tint-side': {
-    on: `${TINT_SIDE} ${TINT_ON}`,
-    off: `${TINT_SIDE} text-muted-foreground hover:bg-muted/50 dark:hover:bg-muted`,
-  },
 }
 
 /** Icon size per look; looks absent here never draw an icon. */
@@ -107,8 +92,6 @@ const ICON_SIZE: Partial<Record<PageTabLook, string>> = {
   sub: 'h-3.5 w-3.5',
   'on-band': 'h-4 w-4',
   'on-band-icon': 'h-4 w-4',
-  'tint-strip': 'h-4 w-4',
-  'tint-side': 'h-5 w-5',
 }
 
 export type PageTabBarLook =
@@ -121,8 +104,6 @@ export type PageTabBarLook =
   | 'fold'
   | 'jump-bar'
   | 'jump'
-  | 'tint-strip'
-  | 'tint-side'
 
 /** The element around a row of tabs, one string per look a call site drew. */
 // eslint-disable-next-line react-refresh/only-export-components -- class maps for the bars around the tabs, kept beside the tab they frame
@@ -138,8 +119,6 @@ export const PAGE_TAB_BAR: Readonly<Record<PageTabBarLook, string>> = {
   'jump-bar':
     'bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]',
   jump: 'border-border flex h-[26px] shrink-0 items-center gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 whitespace-nowrap',
-  'tint-strip': '-mx-1 flex scrollbar-none gap-2 overflow-x-auto px-1 pb-2',
-  'tint-side': 'sticky top-4 space-y-1.5',
 }
 
 /** Type for the text a fold tab or a jump strip carries beside its tabs. */
@@ -166,30 +145,17 @@ function Inner({
   look,
   icon: Icon,
   count,
-  meta,
   active,
   children,
 }: {
   look: PageTabLook
   icon: LucideIcon | undefined
   count: number | undefined
-  meta: ReactNode
   active: boolean
   children: ReactNode
 }): ReactElement {
   const size = ICON_SIZE[look]
   const icon = Icon && size ? <Icon className={size} /> : null
-  if (look === 'tint-side') {
-    return (
-      <div className="flex items-center gap-3">
-        {icon}
-        <div className="flex-1">
-          <div className="text-base font-semibold">{children}</div>
-          <div className="text-muted-foreground mt-0.5 text-sm">{meta}</div>
-        </div>
-      </div>
-    )
-  }
   if (look === 'pill') {
     return (
       <>
@@ -241,18 +207,15 @@ function Inner({
       {count !== undefined && look === 'on-band' && (
         <span className="font-medium tabular-nums opacity-75">{count}</span>
       )}
-      {count !== undefined && look === 'tint-strip' && (
-        <span className="text-sm opacity-60">({count})</span>
-      )}
     </>
   )
 }
 
 export function PageTab(props: PageTabProps): ReactElement {
-  const { look, children, icon, count, meta, to, active, ...rest } = props as LoosePageTab
+  const { look, children, icon, count, to, active, ...rest } = props as LoosePageTab
   const classes = LOOK[look]
   const inner = (
-    <Inner look={look} icon={icon} count={count} meta={meta} active={active === true}>
+    <Inner look={look} icon={icon} count={count} active={active === true}>
       {children}
     </Inner>
   )
