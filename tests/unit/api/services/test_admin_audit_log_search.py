@@ -17,6 +17,8 @@ from typing import Any
 import pytest
 
 from api.schemas.admin_audit_log import AuditLogPage
+from api.services import admin_audit_log_lines
+from api.services.admin_audit_log_lines import AuditLogLines
 from api.services.admin_audit_log_service import AdminAuditLogService
 from tests.fixtures.pb_projection import project
 
@@ -53,7 +55,7 @@ class FakeTable:
         self.calls.append(query)
         kept = []
         for row in self.rows:
-            said = _CLAUSE.sub(lambda clause, row=row: _holds(row, clause), query["filter"])  # type: ignore[misc]
+            said = _CLAUSE.sub(lambda clause, row=row: _holds(row, clause), query.get("filter", "True"))  # type: ignore[misc]
             assert re.fullmatch(r"(True|False|&&|\|\||[ ()])+", said), said
             if eval(said.replace("&&", "and").replace("||", "or")):  # noqa: S307
                 kept.append(row)
@@ -245,8 +247,9 @@ async def test_many_linked_sessions_stay_inside_pocketbases_filter_limits() -> N
     assert await _found("linked weekend 249", pb) == ["row249"]
     for table in pb.tables.values():
         for query in table.calls:
-            assert len(query["filter"]) <= 3500
-            assert len(_CLAUSE.findall(query["filter"])) <= 200
+            asked = query.get("filter", "")
+            assert len(asked) <= 3500
+            assert len(_CLAUSE.findall(asked)) <= 200
 
 
 @pytest.mark.asyncio
@@ -256,3 +259,78 @@ async def test_without_a_search_the_log_is_read_a_page_at_a_time() -> None:
     assert (len(page.items), page.total) == (25, len(LINES))
     listed = pb.collection("admin_audit_log").calls[0]
     assert "fields" not in listed
+
+
+def _log_of(count: int) -> list[dict[str, Any]]:
+    fee = next(line for line in LINES if line["name"] == "fee changed")
+    return [
+        row | {"created": datetime(2026, 9, 1) + timedelta(hours=n)}
+        for n in range(count)
+        for row in _stored(fee, f"row{n:03}")
+    ]
+
+
+async def _search(pb: FakePB, lines: AuditLogLines, q: str = "fee") -> list[str]:
+    page = await AdminAuditLogService(pb, lines).list_page(
+        types=[], actor=None, q=q, sign_ins=False, page=1, per_page=25
+    )
+    assert len(page.items) == min(page.total, 25)
+    return [item.id for item in page.items]
+
+
+@pytest.mark.asyncio
+async def test_only_the_first_search_reads_the_whole_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The log only grows, so later searches read its newest rows."""
+    monkeypatch.setattr(admin_audit_log_lines, "READ_SIZE", 5)
+    pb, lines = FakePB(_log_of(18)), AuditLogLines()
+    table = pb.collection("admin_audit_log")
+
+    def reads() -> int:
+        return len([call for call in table.calls if call.get("fields") == admin_audit_log_lines.COLUMNS])
+
+    assert len(await _search(pb, lines)) == 18
+    assert reads() == 4
+    table.rows.append(_log_of(19)[18])
+    assert (await _search(pb, lines))[0] == "row018"
+    assert reads() == 5
+
+
+@pytest.mark.asyncio
+async def test_a_row_saved_late_is_still_found_in_its_place(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A slow save can commit after newer rows were read: the count says one is missing."""
+    monkeypatch.setattr(admin_audit_log_lines, "READ_SIZE", 5)
+    rows, lines = _log_of(18), AuditLogLines()
+    pb = FakePB([*rows[:3], *rows[4:]])
+    assert "row003" not in await _search(pb, lines)
+    pb.collection("admin_audit_log").rows = rows
+    assert await _search(pb, lines) == [f"row{n:03}" for n in range(17, -1, -1)]
+
+
+@pytest.mark.asyncio
+async def test_another_database_replaces_what_was_read() -> None:
+    lines = AuditLogLines()
+    assert len(await _search(FakePB(_log_of(9)), lines)) == 9
+    assert await _search(FakePB(_log_of(2)), lines) == ["row001", "row000"]
+
+
+@pytest.mark.asyncio
+async def test_a_preview_ended_since_the_last_search_reads_as_ended() -> None:
+    start, stop = _stored(next(line for line in LINES if line["name"] == "a whole preview"), "preview")
+    pb, lines = FakePB([start]), AuditLogLines()
+    assert await _search(pb, lines, "no end recorded") == ["preview"]
+    pb.collection("admin_audit_log").rows.append(stop)
+    assert await _search(pb, lines, "no end recorded") == []
+    assert await _search(pb, lines, "for 14 min") == ["preview"]
+
+
+@pytest.mark.asyncio
+async def test_a_stop_by_somebody_else_does_not_end_a_preview() -> None:
+    start, stop = _stored(next(line for line in LINES if line["name"] == "a whole preview"), "preview")
+    pb = FakePB([start, stop | {"actor_id": "user00000000002"}])
+    assert await _search(pb, AuditLogLines(), "no end recorded") == ["preview"]
+
+
+@pytest.mark.asyncio
+async def test_part_of_a_stored_number_still_finds_it() -> None:
+    assert "deadline moved" in await _found("registration.202")
+    assert "fee changed" in await _found("0000")

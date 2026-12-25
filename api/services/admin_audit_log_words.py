@@ -21,20 +21,6 @@ from typing import Any
 from api.schemas.admin_audit_log import AuditLogEntry
 from bunking.camp_time import CAMP_TZ
 
-# Everything screen_text reads. `before` and `after` hold families' data and can be 20 KB a side, so only the
-# parts that choose a sentence's words are asked for.
-SEARCH_COLUMNS = ",".join(
-    (
-        "id,created,type,action,actor_kind,actor_id,actor_email,actor_name,collection,record_id,target_label",
-        "fields,session_id,detail,after.is_admin",
-        *(
-            f"{side}.{field}"
-            for side in ("before", "after")
-            for field in ("price", "family_rate_standard", "family_rate_infant", "value")
-        ),
-    )
-)
-
 TYPE_LABEL: dict[str, str] = {
     "access": "Access",
     "roles": "Roles",
@@ -225,21 +211,20 @@ def _sentence(entry: AuditLogEntry) -> str:
             return "signed in to PocketBase admin" if detail.get("collection") == "_superusers" else "signed in"
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
+    """Lower case, with straight apostrophes: how text is compared."""
     return text.lower().replace("’", "'").replace("‘", "'")
 
 
-def screen_text(entry: AuditLogEntry) -> str:
-    """Everything a typed word may match on this line: who, the type, what happened, and the stored names."""
-    who = f"{entry.actor_name} {entry.actor_email}" if entry.actor_name or entry.actor_email else "unknown"
-    stored = " ".join((entry.collection, entry.record_id, entry.target_label, *entry.fields))
-    return _plain(f"{who} {TYPE_LABEL[entry.type]} {_sentence(entry)} {stored}")
+def screen_words(entry: AuditLogEntry) -> str:
+    """The Who, Type and What happened cells of this line, for `plain` text to be found in."""
+    return plain(f"{entry.actor_name or entry.actor_email or 'unknown'} {TYPE_LABEL[entry.type]} {_sentence(entry)}")
 
 
 def typed_words(q: str) -> list[re.Pattern[str]]:
     """What was typed, a word at a time, without the punctuation around each. A number matches only itself,
     so "session 2" is not every line that says 2027."""
-    words = {word.strip("\"'“”()[],;:.·—–?!") for word in _plain(q).split()}
+    words = {word.strip("\"'“”()[],;:.·—–?!") for word in plain(q).split()}
     return [
         re.compile(rf"(?<!\d){re.escape(word)}(?!\d)" if word.isdecimal() else re.escape(word))
         for word in sorted(words)
