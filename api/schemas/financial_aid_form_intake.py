@@ -266,6 +266,9 @@ class FormIntakeRowOut(BaseModel):
     answers: list[FormAnswerOut] = Field(default_factory=list)
     registration_ask: RegistrationAskOut | None = None
     enrolled_session_cm_ids: list[int] = Field(default_factory=list)
+    # A Family Camp weekend above (or in left_sessions) this adult is registered for only through its Adult Reg session:
+    # the weekend -> that session, whose name the line shows ("FC2 Adults"). Left out of the JSON when empty.
+    adult_reg_session_cm_ids: dict[int, int] = Field(default_factory=dict, exclude_if=lambda v: not v)
     became: list[BecameOut] = Field(default_factory=list)
     campminder_aid: list[CampMinderAidOut] = Field(default_factory=list)
     why_not: WhyNot | None = None

@@ -39,8 +39,8 @@ already holds the new amount (ruling 7). A camper the rule could not decide for 
 named them. A live request on a session the row left is in Needs a look too (B3 ruling 2): `cancelled_no_reason` when
 CampMinder cancelled it and the cancellation still needs a reason, else `request_left_session`; a waitlisted
 registration is no left session. An Adult Reg registration reads as its Family Camp weekend's throughout
-(counted_session), where the adult's request is: the row's session line names the weekend, and only leaving both is a
-left session.
+(counted_session), where the adult's request is: the row's session line stands on the weekend, and only leaving both is
+a left session. The line still says Adults ("FC2 Adults"), from `adult_reg_session_cm_ids`.
 """
 
 from __future__ import annotations
@@ -440,7 +440,7 @@ class _Explainer:
     def enrolled(self, subject: Subject) -> list[int]:
         household, person = subject
         if person:
-            # An Adult Reg session as the weekend their request is on, so its line says so (counted_session).
+            # An Adult Reg session as the weekend their request is on (counted_session); adult_reg_sessions names it.
             sessions = {counted_session(sid, self.s.by_id) for sid in self.enrolled_by_person.get(person, set())}
         else:
             # A household row is its Family Camp request's: its Family Camp weekends, not its campers' sessions.
@@ -450,6 +450,33 @@ class _Explainer:
                 if self.program(sid) == PROGRAM_FAMILY_CAMP
             }
         return sorted(sessions, key=self.key)
+
+    def adult_reg_sessions(
+        self, subject: Subject, enrolled: Sequence[int], left: Sequence[LeftSessionOut]
+    ) -> dict[int, int]:
+        """The row's Family Camp weekends this adult is registered for only through an Adult Reg session: weekend ->
+        that session. A household row, and anyone on the weekend itself: none."""
+        _, person = subject
+        if not person:
+            return {}
+        out: dict[int, int] = {}
+        for sid in (*enrolled, *(s.session_cm_id for s in left)):
+            weekend = weekend_set(sid, self.s.sessions)
+            if len(weekend) == 1:
+                continue
+            if sid in enrolled:
+                through = self.enrolled_by_person.get(person, set())
+            else:
+                # Any status: they left it. Adult Reg starts in 2027, when the season's registrations carry dates.
+                through = {
+                    counted
+                    for counted in weekend
+                    if any(d.person_cm_id == person for d in self.dated_by_session.get(counted, []))
+                }
+            held = weekend & through
+            if held and sid not in held:
+                out[sid] = min(held)
+        return out
 
     def answers(self, subject: Subject) -> list[FormAnswerOut]:
         household, person = subject
@@ -978,6 +1005,7 @@ class _Explainer:
             answers=answers,
             registration_ask=registration,
             enrolled_session_cm_ids=enrolled,
+            adult_reg_session_cm_ids=self.adult_reg_sessions(subject, enrolled, left),
             became=became,
             campminder_aid=aid,
             why_not=why,
@@ -1408,6 +1436,7 @@ def _referenced(rows: Iterable[FormIntakeRowOut]) -> set[int]:
     out: set[int] = set()
     for r in rows:
         out.update(r.enrolled_session_cm_ids)
+        out.update(r.adult_reg_session_cm_ids.values())
         out.update(a.named_session_cm_id for a in r.answers)
         out.update(g.session_cm_id for g in r.gap_sessions)
         out.update(c.session_cm_id for c in r.campminder_aid)

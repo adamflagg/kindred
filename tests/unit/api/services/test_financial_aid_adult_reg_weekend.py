@@ -241,6 +241,51 @@ async def test_an_unpaired_adult_reg_session_stays_itself_on_the_row() -> None:
     assert (await _row(store)).enrolled_session_cm_ids == [ALONE, FAMILY_CAMP_6]
 
 
+@pytest.mark.asyncio
+async def test_the_row_says_which_weekend_the_adult_is_on_through_adult_reg() -> None:
+    """Staff read "FC6 Adults" on the line (owner, question 128). The line itself stays on the weekend."""
+    store = _grace_store()
+    await _build(store)
+    found = await FormIntakeService(store).forms(YEAR)
+    row = next(r for r in found.rows if r.person_cm_id == GRACE)
+    assert row.enrolled_session_cm_ids == [FAMILY_CAMP_6]
+    assert row.adult_reg_session_cm_ids == {FAMILY_CAMP_6: ADULT_REG_6}
+    # The page names a session from the read's own list.
+    assert {FAMILY_CAMP_6, ADULT_REG_6} <= {s.session_cm_id for s in found.sessions}
+
+
+@pytest.mark.asyncio
+async def test_an_adult_on_the_weekend_itself_does_not_read_adults() -> None:
+    store = _grace_store()
+    register(store, GRACE, GRACE_HOUSEHOLD, FAMILY_CAMP_6, day="2026-11-04")
+    await _build(store)
+    row = await _row(store)
+    assert row.enrolled_session_cm_ids == [FAMILY_CAMP_6]
+    assert row.adult_reg_session_cm_ids == {}
+    assert "adult_reg_session_cm_ids" not in row.model_dump()
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_adult_reg_guest_still_reads_adults() -> None:
+    store = _grace_store()
+    await _build(store)
+    _dated_status(store, GRACE, ADULT_REG_6, 32, "2027-03-02")
+    await _build(store)
+    row = await _row(store)
+    assert [s.session_cm_id for s in row.left_sessions] == [FAMILY_CAMP_6]
+    assert row.adult_reg_session_cm_ids == {FAMILY_CAMP_6: ADULT_REG_6}
+
+
+@pytest.mark.asyncio
+async def test_find_a_camper_says_adults_too() -> None:
+    store = _grace_store()
+    register(store, OLIVIA, GRACE_HOUSEHOLD, ADULT_REG_6, day="2026-11-04")
+    await _build(store)
+    found = await FormIntakeService(store).unlisted(YEAR, str(OLIVIA))
+    assert [r.adult_reg_session_cm_ids for r in found.rows] == [{FAMILY_CAMP_6: ADULT_REG_6}]
+    assert ADULT_REG_6 in {s.session_cm_id for s in found.sessions}
+
+
 # -- CampMinder's posted aid ------------------------------------------------------------------------------------------------
 
 

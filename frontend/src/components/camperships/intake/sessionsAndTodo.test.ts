@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { FormIntakeRowOut, FormResponseOut, IntakeSessionOut } from './intakeTypes'
 import { became, intakeRow } from './intakeFixtures'
-import { sessionIndex } from './intakeModel'
+import { enrolledWords, sessionIndex } from './intakeModel'
 import {
   freeChoices,
   OPEN_HOUSEHOLD,
@@ -382,6 +382,56 @@ describe('Sessions (B3)', () => {
     expect(quest?.title).toContain(
       ' No fee yet: the program has no rates or tuition entered for the season'
     )
+  })
+})
+
+// Owner, question 128: an adult who signed up through a weekend's Adult Reg session reads "FC6 Adults", as they did
+// before their registration was counted as the weekend's. The line itself stays on the weekend.
+describe('an adult registered through Adult Reg', () => {
+  const FC6_ADULTS = 2000306
+  const withAdults = sessionIndex([
+    ...SESSIONS,
+    {
+      session_cm_id: FC6_ADULTS,
+      name: 'Adult Reg: Family Camp 6',
+      session_type: 'family_adult',
+      program_key: '',
+    },
+  ])
+  const grace = intakeRow({
+    key: '9:91',
+    camper_name: 'Grace Okafor',
+    enrolled_session_cm_ids: [FC6],
+    adult_reg_session_cm_ids: { [FC6]: FC6_ADULTS },
+    became: [became({ request_id: 'r9', session_cm_id: FC6, ask: 600 })],
+  })
+
+  it('says Adults on the line and its hover, on the weekend the request is on', () => {
+    const [line, ...rest] = sessionLines(grace, withAdults)
+    expect(rest).toEqual([])
+    expect(line?.name).toBe('FC6 Adults')
+    expect(line?.title).toBe('Adult Reg: Family Camp 6: enrolled. A request.')
+    expect([line?.session_cm_id, line?.request, line?.requestId]).toEqual([FC6, 'request', 'r9'])
+  })
+
+  it('says it on a weekend they left too, and not for someone on the weekend itself', () => {
+    const left = intakeRow({
+      ...grace,
+      enrolled_session_cm_ids: [],
+      left_sessions: [
+        { session_cm_id: FC6, status: 'cancelled', request_id: 'r9', campminder_cancelled: true },
+      ],
+    })
+    expect(sessionLines(left, withAdults).map((l) => l.name)).toEqual(['FC6 Adults'])
+    const { adult_reg_session_cm_ids: _, ...weekend } = grace
+    expect(sessionLines(weekend, withAdults).map((l) => l.name)).toEqual(['FC6'])
+  })
+
+  it('says it in Find a Camper', () => {
+    expect(enrolledWords(grace, withAdults)).toEqual({
+      text: 'FC6 Adults',
+      title: 'Adult Reg: Family Camp 6',
+    })
   })
 })
 
