@@ -466,11 +466,17 @@ audit**: `aid_postings` and `financial_transactions` date the Camperships ledger
   where a row can only say success or failed: a failed `financial_transactions` row, for one, marks the
   aid ledger stale. The season's next full run to finish clears it, and so does a restart. Manage > Sync
   shows every stopped season in one closed row that counts the jobs; it opens to their names by season.
+- **Jobs that go by enrollment wait for a complete `attendees` sync** (`enrollmentDeleteHoldReason`):
+  the draft cleanup, the bunk request cleanup and the nightly's declines of requests for campers who
+  left. Once they have waited three nights in a row, the payload's `_enrollment_hold` says so and
+  Manage > Sync shows it on their cards (`enrollment_hold_notice.go`). The next complete
+  nightly or manual sync clears it; the hourly ones do not count, because the jobs run after the nightly.
 - **Dry run and debug belong to the job, not to the caller** (`switchRunOptionsOn`): on once the job
   holds its slot and off inside the run, so a dry run whose caller has gone stays dry to its last row.
 - **The queue starts when the last run in flight ends** (`takeQueuedSync`), whichever run that is: a card,
   a phase, a refresh, an upload, Process Requests or a scheduled run. It never starts in the gap between
-  two jobs of one run. Refresh Bunking, Refresh Housing, the upload's two jobs and Sunday's custom-values
+  two jobs of one run. A CSV upload that lands while requests are being imported or processed waits in
+  the same queue (`bunk_upload_run.go`). Refresh Bunking, Refresh Housing, the upload's two jobs and Sunday's custom-values
   pass have no running flag, so they hold a queue slot for their whole length (`holdRunSlot`), which
   counts them without making them wait.
 

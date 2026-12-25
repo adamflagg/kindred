@@ -5,11 +5,12 @@ import clsx from 'clsx'
 import { toast } from '../kit/toast'
 import { pb, getCurrentUserEmail } from '../lib/pocketbase'
 import type { Camper } from '../types/app-types'
-import { isAgSession } from '../utils/sessionTypePredicates'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useGroupConflictConfirm } from '../hooks/useGroupConflictConfirm'
 import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
+import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
+import { newRecordId } from '../utils/recordId'
 import { queryKeys } from '../utils/queryKeys'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
@@ -22,13 +23,6 @@ interface LockGroupActionBarProps {
   year: number
   onClearPending: () => void
   onGroupCreated: (groupId: string) => void
-}
-
-// Validation result type
-interface ValidationResult {
-  isValid: boolean
-  errors: string[]
-  warnings: string[]
 }
 
 // Available colors for groups - hex values in rainbow order (no greys)
@@ -66,76 +60,6 @@ function generateDefaultGroupName(campers: Camper[]): string {
   return shortest.join(', ')
 }
 
-/**
- * Validates that campers can be grouped together.
- * Rules:
- * 1. Cross-session: All campers must be from the same session
- *    - Exception: AG campers can only be grouped with other AG campers from the same parent session
- * 2. Cross-gender: For non-AG sessions, campers must be the same gender (M or F)
- *    - AG sessions allow mixed genders
- */
-function validateFriendGroup(campers: Camper[]): ValidationResult {
-  const errors: string[] = []
-  const warnings: string[] = []
-
-  if (campers.length < 2) {
-    return { isValid: true, errors, warnings }
-  }
-
-  // Check for session consistency
-  const sessions = new Map<number, { name: string; type: string; count: number }>()
-  let hasAGSession = false
-
-  for (const camper of campers) {
-    const sessionCmId = camper.session_cm_id
-    const sessionType = camper.expand?.session?.session_type ?? 'main'
-    const sessionName = camper.expand?.session?.name ?? `Session ${sessionCmId}`
-
-    if (camper.expand?.session && isAgSession(camper.expand.session)) {
-      hasAGSession = true
-    }
-
-    const existing = sessions.get(sessionCmId)
-    if (existing) {
-      existing.count++
-    } else {
-      sessions.set(sessionCmId, {
-        name: sessionName,
-        type: sessionType,
-        count: 1,
-      })
-    }
-  }
-
-  // Cross-session validation
-  if (sessions.size > 1) {
-    const sessionNames = Array.from(sessions.values()).map((s) => s.name)
-    errors.push(`Cross-session: ${sessionNames.join(', ')}`)
-  }
-
-  // Cross-gender validation (only for non-AG sessions)
-  if (!hasAGSession) {
-    const genders = new Set<string>()
-    for (const camper of campers) {
-      genders.add(camper.gender)
-    }
-
-    // Check if we have both M and F (excluding NB which can go with either)
-    const hasM = genders.has('M')
-    const hasF = genders.has('F')
-
-    if (hasM && hasF) {
-      errors.push('Cross-gender: Cannot group M and F campers together')
-    }
-  }
-
-  return {
-    isValid: errors.length === 0,
-    errors,
-    warnings,
-  }
-}
-
 function LockGroupActionBar({
   pendingCampers,
   sessionPbId,
@@ -145,7 +69,7 @@ function LockGroupActionBar({
   onGroupCreated,
 }: LockGroupActionBarProps) {
   const queryClient = useQueryClient()
-  const { groups, selectedGroupId, addCamperToGroup } = useLockGroupContext()
+  const { groups, membersByGroup, selectedGroupId, addCamperToGroup } = useLockGroupContext()
   const selectedGroup = useMemo(
     () => (selectedGroupId ? groups.find((g) => g.id === selectedGroupId) : undefined),
     [groups, selectedGroupId]
@@ -163,15 +87,18 @@ function LockGroupActionBar({
   )
   const [groupName, setGroupName] = useState('')
 
-  // Validate pending campers
-  const validation = useMemo(() => validateFriendGroup(pendingCampers), [pendingCampers])
+  // The picked campers, with the group they would join when one is selected
+  const problems = useMemo(() => {
+    const members = selectedGroup ? (membersByGroup[selectedGroup.id] ?? []) : []
+    return groupProblems([...members.map(memberAsMate), ...pendingCampers.map(camperAsMate)])
+  }, [pendingCampers, selectedGroup, membersByGroup])
 
   // Generate default name preview for placeholder
   const defaultName = useMemo(() => generateDefaultGroupName(pendingCampers), [pendingCampers])
 
   // Create lock group mutation
   const createGroupMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (joining: Array<readonly [Camper, string]>) => {
       // Use custom name if provided, otherwise auto-generate from last names
       const trimmedName = groupName.trim()
       const finalName = trimmedName || generateDefaultGroupName(pendingCampers)
@@ -180,11 +107,10 @@ function LockGroupActionBar({
       // Before creating anything, warn if any pending camper is already in a
       // different group in the same scenario.  We check sequentially so staff
       // can confirm (or cancel) one camper at a time if needed.
-      for (const camper of pendingCampers) {
-        if (!camper.attendee_id) continue
+      for (const [camper, attendeePbId] of joining) {
         setConflictCamperName(resolveCamperName(camper))
         const outcome = await conflictConfirm.checkConflict({
-          attendeePbId: camper.attendee_id,
+          attendeePbId,
           // Use '__new__' as the sentinel target ID — no existing membership
           // will have this ID, so any match is a conflict with a different group.
           targetGroupId: '__new__',
@@ -197,7 +123,9 @@ function LockGroupActionBar({
         }
       }
 
+      const groupId = newRecordId()
       const groupData: Record<string, unknown> = {
+        id: groupId,
         color: selectedColor,
         session: sessionPbId, // relation to camp_sessions
         scenario: scenarioId, // relation to saved_scenarios
@@ -208,25 +136,21 @@ function LockGroupActionBar({
       if (finalName) {
         groupData['name'] = finalName
       }
-      const group = await pb.collection('locked_groups').create(groupData)
-
-      // Add all pending campers to the group using relations
-      for (const camper of pendingCampers) {
-        if (!camper.attendee_id) {
-          console.warn(`Camper ${camper.name} missing attendee_id, skipping`)
-          continue
-        }
-        await pb.collection('locked_group_members').create({
-          group: group.id, // relation to locked_groups
-          attendee: camper.attendee_id, // relation to attendees (PB ID)
+      // One batch, all of it or none: the solver obeys a group that is missing campers.
+      const batch = pb.createBatch()
+      batch.collection('locked_groups').create(groupData)
+      for (const [, attendee] of joining) {
+        batch.collection('locked_group_members').create({
+          group: groupId, // relation to locked_groups
+          attendee, // relation to attendees (PB ID)
           added_by: getCurrentUserEmail(),
         })
       }
-
-      return group
+      await batch.send()
+      return groupId
     },
-    onSuccess: (group) => {
-      onGroupCreated(group.id)
+    onSuccess: (groupId) => {
+      onGroupCreated(groupId)
       onClearPending()
       // Advance to next color and clear name
       const newNextIndex = (groups.length + 1) % GROUP_COLORS.length
@@ -238,9 +162,15 @@ function LockGroupActionBar({
       // it is not an error, so we suppress the toast.
       if (error instanceof Error && error.message === 'User cancelled') return
       console.error('Failed to create group:', error)
-      toast.error('Failed to create friend group')
+      // No answer at all (the SDK's status 0): the batch may still have been saved.
+      const unanswered = (error as { status?: unknown } | null)?.status === 0
+      toast.error(
+        unanswered
+          ? 'Lost the connection while saving. Check Friend Groups before trying again.'
+          : 'Failed to create friend group'
+      )
     },
-    // After a failure too: the group is saved one row at a time, so part of it may be there.
+    // After a failure too, so the list staff check is the real one.
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, year),
@@ -258,9 +188,16 @@ function LockGroupActionBar({
   })
 
   const handleCreateGroup = () => {
-    if (pendingCampers.length >= 2) {
-      createGroupMutation.mutate()
+    if (pendingCampers.length < 2) return
+    const unenrolled = pendingCampers.filter((camper) => !camper.attendee_id)
+    if (unenrolled.length > 0) {
+      const names = unenrolled.map(resolveCamperName).join(', ')
+      toast.error(`No enrollment on file for ${names}. The group was not saved.`)
+      return
     }
+    createGroupMutation.mutate(
+      pendingCampers.flatMap((c) => (c.attendee_id ? [[c, c.attendee_id] as const] : []))
+    )
   }
 
   // Re-entrancy guard: ref for synchronous check (state would race with
@@ -297,7 +234,7 @@ function LockGroupActionBar({
   // Max group size matches standard bunk capacity
   const maxGroupSize = 12
   const isOverLimit = pendingCampers.length > maxGroupSize
-  const hasValidationErrors = !validation.isValid
+  const hasValidationErrors = problems.length > 0
   const canCreate =
     pendingCampers.length >= 2 &&
     !isOverLimit &&
@@ -345,7 +282,7 @@ function LockGroupActionBar({
           {hasValidationErrors && (
             <ToolbarText variant="dangerLine">
               <AlertTriangle className="h-4 w-4" />
-              <span>{validation.errors[0]}</span>
+              <span>{problems[0]}</span>
             </ToolbarText>
           )}
         </div>
@@ -390,7 +327,7 @@ function LockGroupActionBar({
           {isAddMode && selectedGroup ? (
             <button
               onClick={() => void handleAddToExisting()}
-              disabled={pendingCampers.length === 0 || isAddingToExisting}
+              disabled={hasValidationErrors || isAddingToExisting}
               className={BUTTON_LOOK.solidTextSm}
               style={{ backgroundColor: selectedGroup.color }}
             >

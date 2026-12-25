@@ -265,6 +265,7 @@ class WaitlistService:
                         WaitlistEnrolledSessionCount(
                             session_cm_id=enrolled_sid,
                             session_name=enrolled_name,
+                            session_type=str(getattr(enrolled_session, "session_type", "") or ""),
                             count=enrolled_count,
                         )
                     )
@@ -273,6 +274,7 @@ class WaitlistService:
                     WaitlistSessionBreakdown(
                         session_cm_id=sid,
                         session_name=getattr(session, "name", f"Session {sid}"),
+                        session_type=session.session_type,
                         waitlisted=counts["waitlisted"],
                         no_enrollment=counts["no_enrollment"],
                         has_enrollment=counts["has_enrollment"],

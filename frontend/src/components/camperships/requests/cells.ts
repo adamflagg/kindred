@@ -3,7 +3,8 @@
  * row's `session_type`, `household_label` and its tiebreak (#3107); this decides the words.
  */
 import type { ApiAidGridRow } from '../../../types/api-types'
-import { aidTinyName } from '../sessions/sessionShort'
+import type { SessionNamer } from '../../../utils/sessionName'
+import { aidTinyNamer } from '../sessions/sessionShort'
 // Type only: householdModel imports views, which imports this, so a value import would be a cycle.
 import type { HouseholdLabel } from '../household/householdModel'
 
@@ -11,15 +12,21 @@ import type { HouseholdLabel } from '../household/householdModel'
 export const SESSION_UNCLEAR_TITLE =
   'Session unclear: no one enrolled session matches the request yet.'
 
+/** The tiny words with no season to look for a clash in. */
+const ALONE = aidTinyNamer([])
+
 /**
  * The Session cell (ruled 10-09, "Requests uses tiny everywhere"): the ruled tiny words, the full
- * name as the cell's title. `session_type` is `''` on an older read, which `sessionName` reads as "no
- * type", so it falls back by the name.
+ * name as the cell's title. `nameOf` is the season's `aidTinyNamer`, so two cabins that share "AG 2"
+ * read apart (#2790). `session_type` is `''` on an older read, which reads as a camp session.
  */
-export function sessionCell(row: ApiAidGridRow): { text: string; title: string } {
+export function sessionCell(
+  row: ApiAidGridRow,
+  nameOf: SessionNamer = ALONE
+): { text: string; title: string } {
   if (row.session_name === '') return { text: '—', title: SESSION_UNCLEAR_TITLE }
-  const tiny = aidTinyName(row.session_name, row.session_type ?? '')
-  return { text: tiny || row.session_name, title: row.session_name }
+  const text = nameOf({ name: row.session_name, session_type: row.session_type ?? '' })
+  return { text, title: row.session_name }
 }
 
 /** A request with no camper: every Family Camp request, filed by the household. */

@@ -6,7 +6,7 @@ import type { PillTone } from '../../../kit/kitStyles'
 import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
-import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
+import { aidSessionName, aidTinyNamer } from '../sessions/sessionShort'
 import type { FormSource, MarkOrigin } from '../marks/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
@@ -24,19 +24,19 @@ import type {
 
 // ── sessions ────────────────────────────────────────────────────────────────────────────────
 
-export type SessionIndex = ReadonlyMap<number, IntakeSessionOut>
+/** A session of the read with its tiny name, two that would print the same each a step longer (#2790). */
+export type IndexedSession = IntakeSessionOut & { readonly tiny: string }
+export type SessionIndex = ReadonlyMap<number, IndexedSession>
 
 export function sessionIndex(sessions: readonly IntakeSessionOut[]): SessionIndex {
-  return new Map(sessions.map((s) => [s.session_cm_id, s]))
+  const tinyOf = aidTinyNamer(sessions)
+  return new Map(sessions.map((s) => [s.session_cm_id, { ...s, tiny: tinyOf(s) }]))
 }
 
 /** A session the read does not name (it always does): plain words, never an id. */
 const UNKNOWN = 'a session'
 export const fullName = (id: number, names: SessionIndex): string => names.get(id)?.name ?? UNKNOWN
-export function tinyName(id: number, names: SessionIndex): string {
-  const s = names.get(id)
-  return s === undefined ? UNKNOWN : aidTinyName(s.name, s.session_type)
-}
+export const tinyName = (id: number, names: SessionIndex): string => names.get(id)?.tiny ?? UNKNOWN
 export function shortName(id: number, names: SessionIndex): string {
   const s = names.get(id)
   return s === undefined ? UNKNOWN : aidSessionName(s.name, s.session_type)
@@ -232,11 +232,16 @@ export function askedTitle(
     : `${asked}; and a registration ask of ${formatMoney(reg.amount)}${regDate(reg)}`
 }
 
+/** The session whose name a Family Camp line shows: the weekend, or the Adult Reg session of an adult registered for the
+ * weekend only through it, so the line reads "FC2 Adults" (owner, question 128). The line itself stays on the weekend. */
+export const namedSession = (row: FormIntakeRowOut, sid: number): number =>
+  row.adult_reg_session_cm_ids?.[sid] ?? sid
+
 export function enrolledWords(
   row: FormIntakeRowOut,
   names: SessionIndex
 ): { text: string; title: string } {
-  const ids = row.enrolled_session_cm_ids ?? []
+  const ids = (row.enrolled_session_cm_ids ?? []).map((id) => namedSession(row, id))
   if (ids.length === 0) return { text: 'none', title: 'Enrolled in nothing this season (status 2)' }
   return {
     text: ids.map((id) => tinyName(id, names)).join(' · '),
@@ -782,7 +787,7 @@ export function addEffects(
       sym: 'hand',
       lead: '',
       rest: 'No aid form: a blank application is made',
-      then: '→ type income later on the household: Income, then Correct… on each answer',
+      then: '→ type income later on the household: Income, then “All … answers match”, then Correct… on each answer',
     })
   effects.push({
     sym: 'info',

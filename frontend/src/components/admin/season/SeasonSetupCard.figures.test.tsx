@@ -97,11 +97,13 @@ beforeEach(() => {
 })
 
 describe('SeasonSetupCard: grades, caps and goals', () => {
-  it('names every column once', async () => {
+  it('names every column, a goal over both halves', async () => {
     renderSeasonSetup()
     await screen.findByText('Starter Camp')
-    for (const head of ['Session', 'Grades', 'Cap', 'Goal'])
+    for (const head of ['Session', 'Grades', 'Cap'])
       expect(screen.getByText(head)).toBeInTheDocument()
+    // Summer's, and since kindred#3696 Family Camp's
+    expect(screen.getAllByText('Goal')).toHaveLength(2)
   })
 
   // Adam, 2026-12-23: a heading sits centered over its boxes, so it is as wide as they are and hugs the same edge.
@@ -125,7 +127,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
 
   it('lists the sessions, AG among the summer ones and quests under their own heading', async () => {
     renderSeasonSetup()
-    for (const name of ['Starter Camp', 'Session 2', 'Session 2a', 'AG Session 2', 'Quests'])
+    for (const name of ['Starter Camp', 'Session 2', 'Session 2a', 'AG 2', 'Quests'])
       expect(await screen.findByText(name)).toBeInTheDocument()
     expect(screen.getByText('Quest Adventure')).toBeInTheDocument()
   })
@@ -475,11 +477,11 @@ describe('SeasonSetupCard: fees', () => {
     expect(screen.queryByText('Session 4')).toBeNull()
   })
 
-  it('a Family Camp session has no grades, cap or goal', async () => {
+  it('a Family Camp session has no grades or cap', async () => {
     renderSeasonSetup()
     await findBox('Family Weekend Fee')
     expect(screen.queryByRole('button', { name: /Family Weekend.*Grade/ })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: /Family Weekend (Goal|Cap)/ })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: /Family Weekend Cap/ })).toBeNull()
   })
 
   // An AG session's fee is its parent's (owner, 2026-12-18): never typed, never saved.
@@ -495,9 +497,9 @@ describe('SeasonSetupCard: fees', () => {
     it('has no fee box and names its parent; its grades and goal still edit', async () => {
       renderSeasonSetup()
       expect(await screen.findByText('as Session 2')).toBeInTheDocument()
-      expect(screen.queryByRole('textbox', { name: 'AG Session 2 Fee' })).toBeNull()
-      expect(gradePicker('AG Session 2 Min Grade')).toBeEnabled()
-      expect(box('AG Session 2 Goal')).toBeEnabled()
+      expect(screen.queryByRole('textbox', { name: 'AG 2 Fee' })).toBeNull()
+      expect(gradePicker('AG 2 Min Grade')).toBeEnabled()
+      expect(box('AG 2 Goal')).toBeEnabled()
     })
 
     it('a save never writes its fee, and still writes its goal', async () => {
@@ -505,7 +507,7 @@ describe('SeasonSetupCard: fees', () => {
       renderSeasonSetup()
       await findBox('Session 2 Fee')
       await retype(user, 'Session 2 Fee', '7400')
-      await user.type(box('AG Session 2 Goal'), '12')
+      await user.type(box('AG 2 Goal'), '12')
       await user.click(saveButton())
       await waitFor(() => expect(pricePuts()[0]?.map((p) => p.cm_id)).toEqual([1002]))
       await waitFor(() =>

@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
-from api.services.season_facts_repository import DEADLINE_KEY, SeasonFactsCorruptError, SeasonFactsRepository
+from api.services.season_facts_repository import DEADLINE_KEY, Editor, SeasonFactsCorruptError, SeasonFactsRepository
 from api.services.season_facts_service import (
     PriceValidationError,
     SeasonFactsService,
@@ -513,6 +513,58 @@ async def test_a_blank_price_is_stored_as_zero_and_a_stored_zero_reads_blank() -
     collection.update.assert_called_once_with(
         "s1", {"price": 950.25, "family_rate_standard": 0, "family_rate_infant": 0}
     )
+
+
+EMMA = Editor(email="emma.johnson@example.com", ip="203.0.113.7")
+
+
+def _posted_to(pb: MagicMock) -> tuple[str, dict[str, Any], dict[str, str]]:
+    """The one route call `pb` was sent: its path, body and headers."""
+    pb.send.assert_called_once()
+    path, request = pb.send.call_args.args
+    assert request["method"] == "POST"
+    return path, request["body"], request["headers"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("day", "sent"), [(DAY, "2027-03-01"), (None, None)])
+async def test_a_persons_deadline_is_saved_by_the_route_that_logs_it(day: date | None, sent: str | None) -> None:
+    pb, collection = _pb_with([_row("2027-02-01")])
+    await SeasonFactsRepository(pb, editor=EMMA).write_deadline(YEAR, day)
+    assert _posted_to(pb) == (
+        "/api/custom/season-facts/aid-deadline",
+        {"year": 2027, "by": "emma.johnson@example.com", "deadline": sent},
+        {"X-Real-IP": "203.0.113.7"},
+    )
+    for write in (collection.create, collection.update, collection.delete):
+        write.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_persons_fees_are_saved_together_by_the_route_that_logs_them() -> None:
+    pb, _ = _pb_with([])
+    fees = [_sp(1001, "3200"), _sp(1002, None, "550", "120"), _sp(1003)]
+    await SeasonFactsRepository(pb, editor=EMMA).write_prices(YEAR, fees)
+    path, body, headers = _posted_to(pb)
+    assert (path, headers) == ("/api/custom/season-facts/session-prices", {"X-Real-IP": "203.0.113.7"})
+    assert body == {
+        "year": 2027,
+        "by": "emma.johnson@example.com",
+        "prices": [
+            {"cm_id": 1001, "price": 3200.0, "family_rate_standard": None, "family_rate_infant": None},
+            {"cm_id": 1002, "price": None, "family_rate_standard": 550.0, "family_rate_infant": 120.0},
+            {"cm_id": 1003, "price": None, "family_rate_standard": None, "family_rate_infant": None},
+        ],
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_script_names_nobody_so_its_writes_skip_the_route() -> None:
+    """The carry-over script writes as Kindred's service: nothing it does is logged as a person's."""
+    pb, _ = _pb_with([], [SimpleNamespace(id="s1", cm_id=1001)])
+    await SeasonFactsRepository(pb).write_deadline(YEAR, DAY)
+    await SeasonFactsRepository(pb).write_prices(YEAR, [_sp(1001, "3200")])
+    pb.send.assert_not_called()
 
 
 @pytest.mark.asyncio

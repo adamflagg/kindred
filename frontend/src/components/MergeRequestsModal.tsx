@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GitMerge, AlertCircle, User, HelpCircle } from 'lucide-react'
 import { formatSourceField } from '../utils/formatSourceField'
+import { REQUEST_TYPE_OPTIONS, requestTypeLabel } from '../utils/requestTypeLabel'
 import { Modal } from '../kit/Modal'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
@@ -275,7 +276,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
                   <div className="text-sm">
                     <span className="font-medium">Type:</span>{' '}
                     <span className="text-muted-foreground">
-                      {request.request_type.replace('_', ' ')}
+                      {requestTypeLabel(request.request_type)}
                     </span>
                   </div>
                   <div className="text-sm">
@@ -317,9 +318,11 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             onChange={(e) => setPickedType(e.target.value as BunkRequestsRequestTypeOptions)}
             className="w-full"
           >
-            <option value={BunkRequestsRequestTypeOptions.bunk_with}>Bunk With</option>
-            <option value={BunkRequestsRequestTypeOptions.not_bunk_with}>Not Bunk With</option>
-            <option value={BunkRequestsRequestTypeOptions.age_preference}>Age Preference</option>
+            {REQUEST_TYPE_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </NativeSelect>
         </div>
 
@@ -331,7 +334,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
               <div className="flex flex-wrap gap-2">
                 {combinedSourceFields.map((field) => (
                   <Chip key={field} shape="pill" tone="ok">
-                    {field}
+                    {formatSourceField(field)}
                   </Chip>
                 ))}
               </div>

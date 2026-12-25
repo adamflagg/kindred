@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
@@ -23,7 +23,7 @@ import { RegStatusMark } from '../../../kit/RegStatusMark'
 import { actionColumn, type RowActionSpec } from '../../../kit/RowAction'
 import { SessionChip } from '../../../kit/SessionChip'
 import { formatMoney } from '../../../kit/money'
-import { AdultFormPanels } from './AdultFormPanels'
+import { AdultFormPanels, type OnFormFix } from './AdultFormPanels'
 import {
   andList,
   askedWeekend,
@@ -72,6 +72,9 @@ const rowKey = (r: IntakeGridRow) => r.key
 /** The adult aid form's mark in On the aid form (K1 a): its title says which form it is. */
 const ADULT_FORM_TITLE =
   "The adult aid form: the Google form adults fill in for Family Camp and Adult Weekends. It prices that adult's own request."
+
+/** What a linked form's own two buttons open (casework): Link to Someone Else… or Ignore…, on that row's form. */
+export type FormFixOf = (row: IntakeGridRow, ...fix: Parameters<OnFormFix>) => void
 
 /** The footnote marks on On the aid form, Sessions and CampMinder aid (the registry's surface `requests-form-intake`). */
 export interface IntakeMarks {
@@ -288,6 +291,8 @@ function IntakeDetail({
   programs,
   view,
   editor,
+  onFormFix,
+  editedForm,
 }: {
   row: FormIntakeRowOut
   /** The adult's aid forms: each one's three panels follow the evidence. */
@@ -296,6 +301,9 @@ function IntakeDetail({
   programs: Readonly<Record<string, string>>
   view: AidView
   editor: ReactNode
+  onFormFix: OnFormFix | null
+  /** The form the open editor is for: it opens under that form's panels, not under the last ones. */
+  editedForm: string | null
 }) {
   const reg = row.registration_ask ?? null
   const evidence: ReactNode[] = []
@@ -403,8 +411,22 @@ function IntakeDetail({
                   : 'from the form'
     return `${becameSession(b, names)} (${source})`
   })
+  // A form taken off its person (Link to Someone Else…, Ignore…) leaves the row far shorter, and the list was often
+  // scrolled down to the editor: the row's own line comes back, so what it says now is in sight.
+  const detail = useRef<HTMLDivElement>(null)
+  const heldForms = useRef(forms.length)
+  useLayoutEffect(() => {
+    if (forms.length < heldForms.current)
+      detail.current
+        ?.closest('[data-aid-detail]')
+        ?.previousElementSibling?.scrollIntoView({ block: 'nearest' })
+    heldForms.current = forms.length
+  }, [forms.length])
+  const editing = (form: RowForm) =>
+    editedForm !== null &&
+    [form.response.response_id, form.flagged?.response_id].includes(editedForm)
   return (
-    <div className="flex flex-col gap-1">
+    <div ref={detail} className="flex flex-col gap-1">
       <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 ${KIT_PANEL}`}>
         <span>
           {evidence.map((e, i) => (
@@ -430,17 +452,20 @@ function IntakeDetail({
         )}
       </div>
       {forms.map((form) => (
-        <AdultFormPanels
-          key={form.response.response_id}
-          response={form.response}
-          year={view.year}
-          names={names}
-          change={form.change}
-          flagged={form.flagged}
-          weekend={forms.length > 1 ? askedWeekend(form.response, names) : ''}
-        />
+        <Fragment key={form.response.response_id}>
+          <AdultFormPanels
+            response={form.response}
+            year={view.year}
+            names={names}
+            change={form.change}
+            flagged={form.flagged}
+            weekend={forms.length > 1 ? askedWeekend(form.response, names) : ''}
+            onFix={onFormFix}
+          />
+          {editing(form) && editor}
+        </Fragment>
       ))}
-      {editor}
+      {!forms.some(editing) && editor}
     </div>
   )
 }
@@ -551,6 +576,8 @@ export function IntakeTable({
   highlighted,
   onHighlight,
   editorOf,
+  onFormFix = null,
+  editedForm = null,
   csvFilename,
   emptyText,
   toolbarLead,
@@ -574,6 +601,10 @@ export function IntakeTable({
   onHighlight: (key: string | null) => void
   /** The editor a row's action or session chip opened, drawn in its detail line; null for none. */
   editorOf: (row: IntakeGridRow) => ReactNode
+  /** A linked form's own two buttons (casework only); null draws neither. */
+  onFormFix?: FormFixOf | null
+  /** The linked form (its response id) the open editor is for. */
+  editedForm?: string | null
   csvFilename: string
   emptyText: (searching: boolean) => string
   toolbarLead: ReactNode
@@ -768,6 +799,8 @@ export function IntakeTable({
           programs={programs}
           view={view}
           editor={editorOf(r)}
+          onFormFix={onFormFix === null ? null : (...fix) => onFormFix(r, ...fix)}
+          editedForm={editedForm}
         />
       ) : (
         <ResponseDetail
@@ -778,7 +811,7 @@ export function IntakeTable({
           editor={editorOf(r)}
         />
       ),
-    [names, programs, view, editorOf]
+    [names, programs, view, editorOf, onFormFix, editedForm]
   )
 
   return (
@@ -795,7 +828,9 @@ export function IntakeTable({
       renderDetail={renderDetail}
       arrowKeys
       nowrapHeaders
-      bounded={rows.length > 14}
+      // A long list sits in the Requests grid's window (§23), as tall as the screen leaves room for (owner 2026-12-23).
+      // A short one has none: an opened row makes the page longer, where a window would cut it off.
+      scrollBox={rows.length > 14}
       footerSpan={4}
       footerLabel={gridFooterWords}
       footerTitle={gridFooterWords}

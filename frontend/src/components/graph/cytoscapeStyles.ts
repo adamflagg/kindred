@@ -36,6 +36,27 @@ export interface CytoscapeStyleOptions {
   showLabels: boolean
 }
 
+/** The other half of `edge[?multi]`: same curve, opposite side. */
+export const BOW_LEFT_STYLE: StylesheetStyle = {
+  selector: 'edge[?bow_left]',
+  style: { 'control-point-distances': [-40] },
+}
+
+/**
+ * Whether a curved line bows to the left of its own direction.
+ *
+ * Cytoscape measures the bow from source to target, so a keep-apart and a wish the SAME way would
+ * bow to the same side and one would hide the other. Wishes keep one side of the pair and
+ * keep-aparts the other, whichever way each points.
+ */
+export function bowsLeft(edge: {
+  source: number
+  target: number
+  request_type?: string | null
+}): boolean {
+  return edge.source < edge.target === (edge.request_type === 'not_bunk_with')
+}
+
 /**
  * Map a Cytoscape edge to its color. The negative bunk request
  * ('not_bunk_with') ships from the API with edge_type='request' — same as
@@ -139,15 +160,15 @@ export function getCytoscapeStyles({ showLabels }: CytoscapeStyleOptions): Style
     {
       selector: 'edge[?multi]',
       style: {
-        // Splay each edge of a true-conflict pair onto its own curve. Width
-        // and line-style inherit from the base rule (regular dashed) — these
-        // are still one-way requests, just visually separated so both
-        // colors read.
+        // Splay each line of a conflict pair onto its own curve so both colors
+        // read. Width and line-style inherit: a one-way request stays dashed, a
+        // mutual one stays bold and solid.
         'curve-style': 'unbundled-bezier',
         'control-point-distances': [40],
         'control-point-weights': [0.5],
       },
     },
+    BOW_LEFT_STYLE,
     {
       selector: 'edge.hidden',
       style: {
@@ -307,9 +328,11 @@ export interface EdgeElement {
     confidence?: number
     is_reciprocal?: boolean
     request_type?: string
-    /** True when a pair has two opposing-direction request edges of mixed
-     *  request_type (bunk_with vs not_bunk_with). Drives the curved bezier. */
+    /** True when a pair has more than one line: a wish and a keep-apart, the
+     *  same way or opposite ways. Drives the curved bezier. */
     multi?: boolean
+    /** Which side a curved line bows to; see `bowsLeft`. */
+    bow_left?: boolean
     /** True for edges that cross the active scope boundary. Picked up by the
      *  `edge[?cross_scope]` selector to render them ghosted. */
     cross_scope?: boolean
@@ -438,135 +461,76 @@ export function createGraphElements(
     return setting !== false
   })
 
-  // Group edges by unordered pair so we can detect same-type reciprocal pairs
-  // (collapse to one bold double-headed line) vs mixed-type pairs (keep two
-  // curved edges as today).
-  const pairKey = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`)
-  const pairBuckets = new Map<string, GraphEdgeData[]>()
-  visibleEdges.forEach((e) => {
-    const k = pairKey(e.source, e.target)
-    const bucket = pairBuckets.get(k) ?? []
-    bucket.push(e)
-    pairBuckets.set(k, bucket)
-  })
-
-  // Helper: are two edges the "same kind" — same edge_type and same
-  // request_type? Used to decide whether a 2-edge pair collapses or splays.
-  // Works on both GraphEdgeData and CrossScopeEdgeData (the relevant fields
-  // are identically named on both shapes).
-  const sameKind = (a: GraphEdgeData | CrossScopeEdgeData, b: GraphEdgeData | CrossScopeEdgeData) =>
-    a.edge_type === b.edge_type && (a.request_type ?? null) === (b.request_type ?? null)
-
-  const edges: EdgeElement[] = []
-  let edgeIndex = 0
-
-  const buildEdge = (
-    e: GraphEdgeData,
-    flags: { is_reciprocal: boolean; multi?: boolean }
-  ): EdgeElement => ({
-    data: {
-      id: `edge-${edgeIndex++}`,
-      source: e.source.toString(),
-      target: e.target.toString(),
-      edge_type: e.edge_type,
-      // confidence is nullable in the generated types (null → undefined)
-      ...(e.confidence != null ? { confidence: e.confidence } : {}),
-      is_reciprocal: flags.is_reciprocal,
-      ...(e.request_type ? { request_type: e.request_type } : {}),
-      ...(flags.multi ? { multi: true } : {}),
-    },
-  })
-
-  // Cross-scope edges run through the same bucket → collapse → multi algorithm
-  // as in-scope edges, just tagged `cross_scope: true` so the cytoscape
-  // stylesheet ghosts them. Buckets are homogeneous: an edge between A and B
-  // is either entirely in-scope (both endpoints in scope) or entirely
-  // cross-scope (one endpoint outside scope), never mixed on the same pair.
-  const buildCrossEdge = (
-    e: CrossScopeEdgeData,
-    flags: { is_reciprocal: boolean; multi?: boolean }
-  ): EdgeElement => ({
-    data: {
-      id: `cross-edge-${edgeIndex++}`,
-      source: e.source.toString(),
-      target: e.target.toString(),
-      edge_type: e.edge_type,
-      ...(e.confidence != null ? { confidence: e.confidence } : {}),
-      is_reciprocal: flags.is_reciprocal,
-      ...(e.request_type ? { request_type: e.request_type } : {}),
-      ...(flags.multi ? { multi: true } : {}),
-      cross_scope: true,
-    },
-  })
-
-  pairBuckets.forEach((bucket) => {
-    if (bucket.length === 2) {
-      // Only collapse when the two edges genuinely point opposite directions —
-      // guards against backend duplicates (e.g., two A→B edges) being misread
-      // as a mutual pair.
-      const [first, second] = bucket as [GraphEdgeData, GraphEdgeData]
-      if (
-        first.source === second.target &&
-        first.target === second.source &&
-        sameKind(first, second)
-      ) {
-        edges.push(buildEdge(first, { is_reciprocal: true }))
-        return
-      }
-    }
-
-    // Otherwise, emit each edge separately. Pairs with 2+ edges get the
-    // multi flag so the stylesheet curves them (true conflicts).
-    //
-    // Every edge reaching this branch is one-directional by construction —
-    // same-type mutuals already collapsed above. So is_reciprocal MUST be
-    // false here, regardless of the backend's edge.reciprocal: that flag is
-    // graph.has_edge(target, source), which is type-blind and reads true for a
-    // mixed-type conflict (A wants B, B refuses A). Forwarding it would render
-    // each one-way conflict edge as a bold solid double-headed line instead of
-    // a dashed single-arrow one.
-    const isMulti = bucket.length >= 2
-    bucket.forEach((edge) => {
-      edges.push(buildEdge(edge, { is_reciprocal: false, multi: isMulti }))
-    })
-  })
-
-  // Same algorithm, parallel pass over cross-scope edges. The buckets are
-  // disjoint from pairBuckets by construction (an edge can't be both in-scope
-  // and cross-scope on the same pair), so we don't need to coordinate counts
-  // between the two passes.
   const crossEdges = (crossScopeEdges ?? []).filter((edge) => {
     const setting = showEdges[edge.edge_type as keyof ShowEdgesSettings]
     return setting !== false
   })
-  const crossPairBuckets = new Map<string, CrossScopeEdgeData[]>()
-  crossEdges.forEach((e) => {
-    const k = pairKey(e.source, e.target)
-    const bucket = crossPairBuckets.get(k) ?? []
-    bucket.push(e)
-    crossPairBuckets.set(k, bucket)
-  })
 
-  crossPairBuckets.forEach((bucket) => {
-    if (bucket.length === 2) {
-      const [first, second] = bucket as [CrossScopeEdgeData, CrossScopeEdgeData]
-      if (
-        first.source === second.target &&
-        first.target === second.source &&
-        sameKind(first, second)
-      ) {
-        edges.push(buildCrossEdge(first, { is_reciprocal: true }))
-        return
-      }
-    }
-    // is_reciprocal false for the same reason as the in-scope splay branch:
-    // these are one-way edges, and the backend's type-blind reciprocal flag
-    // must not promote a conflict pair to the double-headed reciprocal style.
-    const isMulti = bucket.length >= 2
-    bucket.forEach((edge) => {
-      edges.push(buildCrossEdge(edge, { is_reciprocal: false, multi: isMulti }))
-    })
-  })
+  // In-scope and cross-scope edges go through the same grouping, apart. An edge between A and B is
+  // either entirely in-scope (both endpoints in scope) or entirely cross-scope (one outside), so a
+  // pair never has both. Cross-scope lines are tagged so the stylesheet ghosts them.
+  let edgeIndex = 0
+  const edges: EdgeElement[] = [
+    ...pairLines(visibleEdges).map((line) => toEdgeElement(line, `edge-${edgeIndex++}`)),
+    ...pairLines(crossEdges).map((line) => {
+      const { data } = toEdgeElement(line, `cross-edge-${edgeIndex++}`)
+      return { data: { ...data, cross_scope: true } }
+    }),
+  ]
 
   return { parentNodes, nodes, edges }
+}
+
+interface PairLine {
+  edge: GraphEdgeData | CrossScopeEdgeData
+  /** Both campers ask the same of each other: one bold double-headed line. */
+  mutual: boolean
+  /** The pair has another line as well, so each needs its own curve. */
+  multi: boolean
+}
+
+/**
+ * The lines to draw for a set of edges, pair by pair.
+ *
+ * Two edges of the same type that point opposite ways are one mutual line. That is decided per
+ * type, so a keep-apart beside a mutual wish leaves the wish one line and stays one-way itself.
+ * Two same-direction edges of one type are a backend duplicate, never a mutual pair.
+ */
+function pairLines(edges: ReadonlyArray<GraphEdgeData | CrossScopeEdgeData>): PairLine[] {
+  const pairs = new Map<string, Map<string, Array<GraphEdgeData | CrossScopeEdgeData>>>()
+  edges.forEach((edge) => {
+    const pair =
+      edge.source < edge.target ? `${edge.source}-${edge.target}` : `${edge.target}-${edge.source}`
+    const kind = `${edge.edge_type}|${edge.request_type ?? ''}`
+    const kinds = pairs.get(pair) ?? new Map<string, Array<GraphEdgeData | CrossScopeEdgeData>>()
+    kinds.set(kind, [...(kinds.get(kind) ?? []), edge])
+    pairs.set(pair, kinds)
+  })
+
+  return [...pairs.values()].flatMap((kinds) => {
+    const lines = [...kinds.values()].flatMap((sameKind) => {
+      const [first, second] = sameKind
+      if (first && second && sameKind.length === 2 && first.source === second.target) {
+        return [{ edge: first, mutual: true }]
+      }
+      return sameKind.map((edge) => ({ edge, mutual: false }))
+    })
+    return lines.map((line) => ({ ...line, multi: lines.length > 1 }))
+  })
+}
+
+function toEdgeElement({ edge, mutual, multi }: PairLine, id: string): EdgeElement {
+  return {
+    data: {
+      id,
+      source: edge.source.toString(),
+      target: edge.target.toString(),
+      edge_type: edge.edge_type,
+      // confidence is nullable in the generated types (null → undefined)
+      ...(edge.confidence != null ? { confidence: edge.confidence } : {}),
+      is_reciprocal: mutual,
+      ...(edge.request_type ? { request_type: edge.request_type } : {}),
+      ...(multi ? { multi: true, ...(bowsLeft(edge) ? { bow_left: true } : {}) } : {}),
+    },
+  }
 }

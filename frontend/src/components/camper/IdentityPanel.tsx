@@ -9,10 +9,10 @@
 import { useMemo, useState } from 'react'
 import { User, Cake, School, MapPin, Building2, Users } from 'lucide-react'
 import { formatLongDate } from '../../kit/dates'
-import { formatAge } from '../../utils/age'
+import { formatAge, NO_BIRTHDATE } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText } from '../../utils/displayAge'
 import { useYear } from '../../hooks/useCurrentYear'
 import { useCamperCohorts } from '../../hooks/useCamperCohorts'
 import { useCohortRequestRelations } from '../../hooks/useCohortRequestRelations'
@@ -93,6 +93,8 @@ export function IdentityPanel({
   }, [cohorts])
   const { bunkByPerson } = useCohortBunkAssignments(allCohortPersonIds, sessionCmId, cohortYear)
 
+  const age = ageText(camper, viewingYear, ageSessionStart, formatAge)
+
   const openEntry = openKind && cohorts ? cohorts[openKind] : null
 
   return (
@@ -115,11 +117,9 @@ export function IdentityPanel({
                 <span>Birthday</span>
               </div>
               <div className="text-sm font-medium">
-                {camper.birthdate ? formatLongDate(camper.birthdate) : 'Not provided'}
+                {camper.birthdate ? formatLongDate(camper.birthdate) : NO_BIRTHDATE}
               </div>
-              <div className="text-muted-foreground text-xs">
-                {formatAge(getDisplayAgeForYear(camper, viewingYear, ageSessionStart) ?? 0)}
-              </div>
+              {age !== NO_BIRTHDATE && <div className="text-muted-foreground text-xs">{age}</div>}
             </div>
 
             <div className="bg-muted/30 rounded-xl p-4">

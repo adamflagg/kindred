@@ -100,7 +100,7 @@
  *
  * `Shared-request` and `COVID-19 Bunking Requests` are ordinary NOTES now,
  * flowing through the SAME fold loop as the other four source fields, under
- * their own `DISPLAY_LABELS` names ("Reg Form Bunk Notes", "Fam Info Form
+ * their own `NOTE_LABELS` names ("Reg Form Bunk Notes", "Fam Info Form
  * Bunk Notes") — no special-casing, no filtering out of the block list.
  * Server order (`REQUEST_TEXT_SOURCES`, `api/services/lodging_rules.py`)
  * already puts them first, so this file does not re-sort anything.
@@ -143,12 +143,10 @@
  * staff request rather than by volume: on 2026 family-camp households it is
  * the second most populated of the six.
  *
- * Labels are the ORIGINAL CampMinder field names, verbatim, UNLESS THE OWNER
- * NAMED ONE. That was the 2026-08-17 ruling — "call them the original
- * fieldnames for now until staff can weigh in after it's live" — and staff
- * have since weighed in on three of the six, so `DISPLAY_LABELS` below is the
- * whole list of exceptions and the other three keep the raw CampMinder
- * spelling. Do not "improve" a label that is not already in that map.
+ * Labels come from `NOTE_LABELS` (`noteLabels.ts`), which the Roster tab's
+ * Requests line shares: friendly names, by the form each note was asked on.
+ * The 2026-08-17 ruling was CampMinder's own names until staff could weigh
+ * in; the owner has since named every note but `Internal Bunk Notes`, which he kept.
  *
  * Each row — the two choice rows, and every free-text note — carries a small
  * circular icon chip and a bold label. Every NOTE row additionally carries,
@@ -207,9 +205,16 @@ import { BedDouble, Handshake, Lock, MessageSquare, type LucideIcon } from 'luci
 import { useCallback, useState } from 'react'
 
 import type { RequestTextBlockRow, RosterPartyRow, ShareRequest } from '../../types/lodging'
+import { BUNK_FORM_SOURCE, EARLIER_REG_SOURCE, panelNoteLabel } from './noteLabels'
 import { ChipCapsule, ChoiceRow, NoteRow, NOTE_CHIP_CLASS, RowChip, RowText } from './panelRows'
 import { BUNKING_NOTES } from './rosterRequests'
-import { CAP_CLASSES, resolveShareAnchor, resolveShareCluster } from './shareMarks'
+import {
+  CAP_CLASSES,
+  NAMES_SOURCE,
+  resolveShareAnchor,
+  resolveShareCluster,
+  SHARED_REQUEST_SOURCE,
+} from './shareMarks'
 
 /** An unanswered request, used when the payload omits the block entirely. */
 const NO_SHARE_REQUEST: ShareRequest = {
@@ -220,58 +225,19 @@ const NO_SHARE_REQUEST: ShareRequest = {
   request_blocks: [],
 }
 
-/**
- * DISPLAY names. The key stays the CampMinder source-field identity — it is
- * what the ingest, `REQUEST_TEXT_SOURCES` and the permission gate all key on,
- * so only the right-hand side may ever be edited to change what staff read.
- * Renaming a key here would be a data change wearing a label change's clothes.
- *
- * Three entries, from two passes of the owner's 2026-08-17 review of the live
- * panel: `BunkingNotes Notes` reads as a typo, and the two general-purpose
- * fields are better named by the FORM staff meet them on than by whatever
- * CampMinder happened to call the column.
- *
- * ⚠️ THE FORM ATTRIBUTION WAS SHIPPED BACKWARDS AND CORRECTED 2026-08-23
- * (owner ruling, an owner field report on kindred#2544). Both source names
- * mislead: `COVID-19 Bunking Requests` (cm_id 206286) is the FAMILY CAMP
- * INFORMATION form's names box — provenance doc §3 row 2, staff-read, and
- * its writes land a median 0.0d from the shared-cabin multi's across 252
- * people — while `Shared-request` (cm_id 274133) is the REGISTRATION-time
- * comments box gated on the radio: 93 of 94 people wrote it in the radio's
- * sitting (median 0.00d), a median 181d before the information form. The
- * 2026-08-17 naming pass attributed each by the sound of its name, which is
- * exactly the trap the provenance doc warns these two fields set.
- *
- * `Shared-request` is still NOT its lookalike `FAM CAMP-Share Comments`
- * (cm_id 240598) — 171 values in 2025, ZERO in 2026 — which keeps its
- * verbatim name. The other three fields stay verbatim, and the rule for the
- * next reader is **verbatim unless the owner named it**; silence is not a
- * rename. Do not "improve" a label here on your own judgement.
- *
- * All three entries are read as ordinary row labels now — `Shared-request`
- * and `COVID-19 Bunking Requests` included, per the owner's 2026-08-27
- * ruling that a free-text note is never merged into a choice row (see the
- * file header). Nothing here is special-cased for them any more.
- */
-const DISPLAY_LABELS: Readonly<Record<string, string>> = {
-  [BUNKING_NOTES.sourceField]: BUNKING_NOTES.label,
-  'COVID-19 Bunking Requests': 'Fam Info Form Bunk Notes',
-  'Shared-request': 'Reg Form Bunk Notes',
-}
-
 /** The row icon for each of the three CSV-lane notes (spec §6). Anything else — `FAM CAMP-Share Comments`, `Shared-request`, `COVID-19 Bunking Requests` — gets `DEFAULT_ROW_ICON`, the same muted note chip. */
 const ROW_ICON: Readonly<Record<string, LucideIcon>> = {
   [BUNKING_NOTES.sourceField]: BUNKING_NOTES.Icon,
   'Internal Bunk Notes': Lock,
-  'Share Bunk With': BedDouble,
+  [BUNK_FORM_SOURCE]: BedDouble,
 }
 const DEFAULT_ROW_ICON: LucideIcon = MessageSquare
 
 /** The family's own form notes, which "Anything else" follows. */
 const FORM_NOTES: ReadonlySet<string> = new Set([
-  'Shared-request',
-  'COVID-19 Bunking Requests',
-  'FAM CAMP-Share Comments',
+  SHARED_REQUEST_SOURCE,
+  NAMES_SOURCE,
+  EARLIER_REG_SOURCE,
 ])
 
 /** The registration-answer rows' fold keys: their CampMinder field names, like every block's. */
@@ -302,7 +268,7 @@ export interface ShareRequestPanelProps {
  * starting expanded — do not fold anything else in here on your own
  * judgement.
  */
-const DEFAULT_FOLDED: ReadonlySet<string> = new Set(['Share Bunk With', 'Internal Bunk Notes'])
+const DEFAULT_FOLDED: ReadonlySet<string> = new Set([BUNK_FORM_SOURCE, 'Internal Bunk Notes'])
 
 function isDefaultFolded(folded: ReadonlySet<string>): boolean {
   if (folded.size !== DEFAULT_FOLDED.size) return false
@@ -340,7 +306,7 @@ function RequestBlock({
   // field kept its instance — and its fold — across the click.
   const isStaff = block.authorship === 'staff'
   const sourceField = block.source_field ?? ''
-  const label = DISPLAY_LABELS[sourceField] ?? sourceField
+  const label = panelNoteLabel(sourceField)
   const RowIcon = ROW_ICON[sourceField] ?? DEFAULT_ROW_ICON
 
   // The WHOLE ROW is the click target (mockup `.mk.note .mkbtn`:

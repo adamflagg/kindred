@@ -289,6 +289,7 @@ describe('Forecast by session', () => {
 
   it("names what leaves a session's goal blank", async () => {
     show({
+      session_types: { 'All-Gender Cabin-Session 2 (7th & 8th grades)': 'ag' },
       sessions: [
         { ...TWO, goal_missing: ['All-Gender Cabin-Session 2 (7th & 8th grades)'] },
         CABIN,
@@ -302,6 +303,7 @@ describe('Forecast by session', () => {
 
   it('names the cabins with no goal beside a session that has none either', async () => {
     show({
+      session_types: { 'All-Gender Cabin-Session 2 (7th & 8th grades)': 'ag' },
       sessions: [
         { ...TWO, goal_missing: ['Session 2', 'All-Gender Cabin-Session 2 (7th & 8th grades)'] },
         CABIN,

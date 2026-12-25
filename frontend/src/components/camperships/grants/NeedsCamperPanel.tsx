@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
 import { aidHref, type AidView } from '../view/asOf'
 import {
@@ -54,8 +55,8 @@ export function NeedsCamperPanel({
   need: ApiAidNeedsCamper
   year: number
   view: AidView
-  /** Session names by id (useAidSessionNames), for the suggestion's "camper · session". */
-  sessions: ReadonlyMap<number, string> | undefined
+  /** Session names by id (useAidSessionRecords), for the suggestion's "camper · session". */
+  sessions: SessionRecords | undefined
   canWork: boolean
   onDone: (words: string) => void
   /** A refusal goes up to the tab too: this panel unmounts when its line leaves or another line opens. */

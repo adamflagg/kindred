@@ -34,6 +34,7 @@ function sessionRow(
   return {
     session_cm_id: 1,
     session_name: 'Session 1',
+    session_type: 'main',
     total_cancelled: 1500,
     was_enrolled: 1000,
     was_waitlisted: 400,
@@ -56,22 +57,28 @@ const waitlistData = {
     {
       session_cm_id: 1001,
       session_name: 'Session 1',
+      session_type: 'main',
       waitlisted: 3,
       no_enrollment: 1,
       has_enrollment: 2,
       accepted: 2,
       declined: 0,
-      enrolled_in: [{ session_cm_id: 1002, session_name: 'Session 2', count: 2 }],
+      enrolled_in: [
+        { session_cm_id: 1002, session_name: 'Session 2', session_type: 'main', count: 2 },
+      ],
     },
     {
       session_cm_id: 1002,
       session_name: 'Session 2',
+      session_type: 'main',
       waitlisted: 2,
       no_enrollment: 1,
       has_enrollment: 1,
       accepted: 2,
       declined: 1,
-      enrolled_in: [{ session_cm_id: 1001, session_name: 'Session 1', count: 1 }],
+      enrolled_in: [
+        { session_cm_id: 1001, session_name: 'Session 1', session_type: 'main', count: 1 },
+      ],
     },
   ],
   by_grade: [
@@ -96,7 +103,12 @@ vi.mock('../../hooks/useComparisonCancellationData', () => ({
         ...mockData,
         by_session: [
           sessionRow({}),
-          sessionRow({ session_cm_id: 2, session_name: 'Session 2', total_cancelled: 300 }),
+          sessionRow({
+            session_cm_id: 2,
+            session_name: 'Session 2',
+            session_type: 'main',
+            total_cancelled: 300,
+          }),
         ],
       },
       isLoading: false,
@@ -114,7 +126,7 @@ vi.mock('../../hooks/useDrilldown', () => ({
     filter: null,
     setFilter: vi.fn(),
     clearFilter: vi.fn(),
-    DrilldownModal: () => null,
+    drilldownModal: null,
   })),
 }))
 vi.mock('../../hooks/useMetricsSession', () => ({

@@ -18,7 +18,6 @@ import type {
 } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
-import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
 import {
   NO_FIGURE,
@@ -58,7 +57,6 @@ type LengthField =
   | 'beds'
   | 'priorBeds'
 
-const short = (name: string) => sessionName(name, undefined, 'short')
 const share = (campers: number | null | undefined, beds: number | null | undefined) =>
   campers == null || !beds ? null : Math.round((campers / beds) * 100)
 
@@ -114,6 +112,7 @@ function OwnComparison({
   read: ForecastRead
 }) {
   const waiting = useWaiting()
+  const { short } = read
   const name = short(own.session_name)
   const priorYear = String(read.year - 1)
   if (own.prior_year_count == null) {
@@ -152,7 +151,7 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
           <Joined
             items={sessions.map((s) => (
               <>
-                {short(s.name)} <Figure>{formatCount(s.count)}</Figure>
+                {read.short(s.name)} <Figure>{formatCount(s.count)}</Figure>
               </>
             ))}
             mark=" ·"
@@ -256,8 +255,8 @@ function totalNote(
   )
 }
 
-const CSV_LIST = (sessions: readonly ForecastLengthSession[]) =>
-  sessions.map((s) => `${short(s.name)} ${String(s.count)}`).join('; ')
+const csvList = (sessions: readonly ForecastLengthSession[], read: ForecastRead) =>
+  sessions.map((s) => `${read.short(s.name)} ${String(s.count)}`).join('; ')
 
 export function ForecastLengthTable({
   lengths,
@@ -356,8 +355,8 @@ export function ForecastLengthTable({
   ]
   const csvRows = lines.map((r) => [
     lengthWords(r.length),
-    CSV_LIST(r.sessions),
-    ...(showPrior ? [CSV_LIST(r.prior_sessions), CSV_LIST(r.two_year_sessions)] : []),
+    csvList(r.sessions, read),
+    ...(showPrior ? [csvList(r.prior_sessions, read), csvList(r.two_year_sessions, read)] : []),
     r.length === null || r.sessions.length ? r.enrolled : null,
     ...(showPrior
       ? [r.prior_year_count, r.participants_vs_prior_year, r.two_year_prior_count]

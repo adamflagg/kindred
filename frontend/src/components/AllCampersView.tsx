@@ -15,7 +15,7 @@ import { StatusBadge } from './StatusBadge'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
 import { useSessionFilter } from '../hooks/useSessionFilter'
-import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
+import { ageText, earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { formatGradeName } from '../utils/gradeUtils'
 import { getSessionDisplayName, getParentSessionId } from '../utils/sessionDisplay'
@@ -317,13 +317,9 @@ export default function AllCampersView() {
   // A merged row has no single session in context, so a past year's age is
   // read at the camper's earliest session start that year (owner ruling
   // 2026-09-24) — see utils/displayAge.ts.
-  const ageOf = (camper: MergedCamper): number | null =>
-    getDisplayAgeForYear(
-      camper,
-      currentYear,
-      earliestSessionStart(
-        enrollmentsOf(camper).map((e) => allSessions.find((s) => s.cm_id === e.session_cm_id))
-      )
+  const ageDayOf = (camper: MergedCamper) =>
+    earliestSessionStart(
+      enrollmentsOf(camper).map((e) => allSessions.find((s) => s.cm_id === e.session_cm_id))
     )
 
   // Drop per-attendee camper records tied to off-season (non-window-gated)
@@ -620,7 +616,9 @@ export default function AllCampersView() {
             {filteredCampers.length > 0 && (
               <CsvButton
                 onDownload={() => {
-                  const rows = buildCamperRows(filteredCampers, allSessions, { ageOf })
+                  const rows = buildCamperRows(filteredCampers, allSessions, {
+                    ageOf: (camper) => getDisplayAgeForYear(camper, currentYear, ageDayOf(camper)),
+                  })
                   const csv = buildCsvContent([...CAMPER_CSV_HEADERS], rows)
                   const genderPart = filterSexCsvSegment(filterSex)
                   downloadCsv(csv, `all-campers${genderPart}-${todayIso()}.csv`)
@@ -714,7 +712,12 @@ export default function AllCampersView() {
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-sm text-stone-500 dark:text-stone-400">
                             {gradeLabel && `${gradeLabel} · `}
-                            {displayCampMinderAge(ageOf(camper) ?? 0)} yrs
+                            {ageText(
+                              camper,
+                              currentYear,
+                              ageDayOf(camper),
+                              (age) => `${displayCampMinderAge(age)} yrs`
+                            )}
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
                             <Chip

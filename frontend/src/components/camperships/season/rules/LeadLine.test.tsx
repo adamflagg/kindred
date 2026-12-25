@@ -4,9 +4,11 @@
  */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+import { SeasonTabRowContext } from '../seasonTabRow'
 import { LeadLine, type LeadState } from './LeadLine'
 
 const RECEIPT: LeadState = {
@@ -26,10 +28,26 @@ const FINANCE: LeadState = {
   approvedHref: '/a',
 }
 
+/** The page's tab row, as AidSeasonPage draws it: the slot, then Approve…. */
+function TabRow({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <SeasonTabRowContext.Provider value={slot}>
+      <nav data-testid="tab-row">
+        <span ref={setSlot} className="contents" />
+        <button type="button">Approve…</button>
+      </nav>
+      <div data-testid="bar">{children}</div>
+    </SeasonTabRowContext.Provider>
+  )
+}
+
 function lead(state: LeadState, props: Partial<Parameters<typeof LeadLine>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <LeadLine state={state} onAll={vi.fn()} {...props} />
+      <TabRow>
+        <LeadLine state={state} onAll={vi.fn()} {...props} />
+      </TabRow>
     </MemoryRouter>
   )
 }
@@ -69,6 +87,48 @@ describe('the receipt line (owner item 13)', () => {
     const status = screen.getByText('The approved rules: v3, in effect.')
     expect(status.parentElement).not.toHaveClass('flex-wrap')
     expect(status).toHaveAttribute('title')
+  })
+})
+
+describe('the version note sits beside Approve…, off the jump bar (owner 2026-12-23)', () => {
+  const row = () => within(screen.getByTestId('tab-row'))
+  const bar = () => within(screen.getByTestId('bar'))
+
+  it.each([
+    ['the draft', FINANCE, 'v3 is approved · approving puts v4 in effect'],
+    ['the version in effect', { ...FINANCE, show: 'approved' }, 'Approved · edits go to draft v4'],
+  ] as const)('for %s', (_, state, words) => {
+    lead(state)
+    expect(row().getByText(words)).toBeInTheDocument()
+    expect(bar().queryByText(words)).toBeNull()
+  })
+
+  // Owner, 2026-12-24: why the page is held stays on the bar, which stays in view; the tab row scrolls away.
+  it.each([
+    ['an edit in progress', 'edit', 'Save or cancel the edit first.'],
+    ['an open Approve panel', 'approve', 'Approve or cancel first.'],
+  ] as const)(
+    'says why the page is held on the bar, in amber, with the note still beside Approve…, for %s',
+    (_, hold, words) => {
+      lead({ ...FINANCE, hold })
+      expect(bar().getByText(words)).toHaveClass('text-amber-700')
+      expect(row().queryByText(words)).toBeNull()
+      expect(row().getByText('v3 is approved · approving puts v4 in effect')).toBeInTheDocument()
+    }
+  )
+
+  it('keeps the discard question on the bar, beside its Discard and Keep, with no note meanwhile', () => {
+    lead(FINANCE, { asking: true })
+    expect(bar().getByText('Discard v4? Changes since v3 are lost.')).toBeInTheDocument()
+    expect(row().queryByText(/v3/)).toBeNull()
+  })
+
+  it("leaves the registrar's line and a receipt's line on the bar: neither has Approve… or Discard Draft…", () => {
+    const registrar = lead({ kind: 'registrar', version: 3 })
+    expect(bar().getByText('The approved rules: v3, in effect.')).toBeInTheDocument()
+    registrar.unmount()
+    lead(RECEIPT)
+    expect(bar().getByText('Rules v3 · approved Oct 8, 2026')).toBeInTheDocument()
   })
 })
 
@@ -114,8 +174,15 @@ describe('the finance row never draws over the chapter strips (owner 2026-10-14)
   // At 1100px the switch, Discard Draft… and the folds are wider than the room the strips leave. The row's least width
   // is those controls, never its sentence, so the chapter bar scrolls sideways (its designed fallback) rather than
   // the row spilling left over the Setup chips.
-  it('lays the row out with the sentence in a column that shrinks to nothing first, packed to the right', () => {
+  it('keeps the controls packed to the right with no sentence on the bar, none in a column that may shrink', () => {
     lead(FINANCE, { children: <button type="button">Discard Draft…</button> })
+    const row = screen.getByTestId('lead-switch').parentElement as HTMLElement
+    expect(row).toHaveClass('grid', 'grid-flow-col', 'justify-end')
+    expect(row.className).not.toMatch(/minmax/)
+  })
+
+  it('lays the row out with the question in a column that shrinks to nothing first, packed to the right', () => {
+    lead(FINANCE, { asking: true, children: <button type="button">Discard</button> })
     const row = screen.getByTestId('lead-switch').parentElement as HTMLElement
     expect(row).toHaveClass(
       'grid',
@@ -123,5 +190,27 @@ describe('the finance row never draws over the chapter strips (owner 2026-10-14)
       'grid-cols-[auto_minmax(0,max-content)]',
       'justify-end'
     )
+  })
+})
+
+describe("a hold's words read whole on the bar (owner 2026-12-24)", () => {
+  // One line of them was cut to "Save or cance…" at 1280 and at 1440: the bar has about 88px left beside the controls.
+  it.each(['edit', 'approve'] as const)('on two short lines, never cut (%s)', (hold) => {
+    lead({ ...FINANCE, hold })
+    const words = within(screen.getByTestId('bar')).getByText(/first\.$/)
+    expect(words).toHaveClass('whitespace-normal', 'shrink-0', 'leading-[13px]')
+    expect(words).not.toHaveClass('truncate')
+  })
+
+  it('keeps every control, and lets only Open All / Close All step aside when the chips leave no room', () => {
+    lead({ ...FINANCE, hold: 'edit' }, { children: <button type="button">Discard Draft…</button> })
+    const controls = screen.getByTestId('lead-switch').parentElement as HTMLElement
+    expect(within(controls).getByRole('button', { name: 'Discard Draft…' })).toBeInTheDocument()
+    expect(within(controls).queryByRole('button', { name: 'Open All' })).toBeNull()
+    // A row one line high: what wraps past it is not drawn.
+    const row = controls.parentElement as HTMLElement
+    expect(row).toHaveClass('flex', 'flex-wrap', 'h-[26px]', 'overflow-clip', 'justify-end')
+    expect(within(row).getByRole('button', { name: 'Open All' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Close All' })).toBeInTheDocument()
   })
 })

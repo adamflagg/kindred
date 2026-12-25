@@ -742,6 +742,62 @@ describe('FamilyCard — opening the detail panel', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
+  // The card is one target: its padding, and the empty part of the icons' row.
+  it.each(['adult', 'family'])(
+    'opens from anywhere on the card, on a weekend of type %s',
+    async (sessionType) => {
+      const onOpen = vi.fn()
+      const row = party({ is_returning: true })
+      const { container } = render(
+        <FamilyCard party={row} sessionType={sessionType} onOpen={onOpen} />
+      )
+      const frame = container.querySelector('[data-family-card]') as HTMLElement
+      await userEvent.click(frame)
+      expect(onOpen).toHaveBeenCalledExactlyOnceWith(row)
+      await userEvent.click(frame.lastElementChild as HTMLElement)
+      expect(onOpen).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  it('does not open from an icon, nor from the words an icon shows', async () => {
+    const onOpen = vi.fn()
+    render(<FamilyCard party={party({ is_returning: true })} onOpen={onOpen} />)
+    const icon = screen.getByTestId('family-card-history')
+    await userEvent.click(icon.querySelector('svg') as SVGElement)
+    // The bubble is drawn outside the card, but React still passes its clicks up through it.
+    await userEvent.click(screen.getByRole('tooltip'))
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  // Pressed and slid off, the browser sends the click to the frame, the nearest element round both points.
+  it('does not open when the press began on an icon or the note corner and ended on the card', async () => {
+    const onOpen = vi.fn()
+    const corner = <button type="button">Note</button>
+    const { container } = render(
+      <FamilyCard
+        party={party({ is_returning: true })}
+        noteSlots={{ corner: <span>{corner}</span> }}
+        onOpen={onOpen}
+      />
+    )
+    const frame = container.querySelector('[data-family-card]') as HTMLElement
+    const slideOnto = (target: Element) =>
+      userEvent.pointer([
+        { keys: '[MouseLeft>]', target },
+        { keys: '[/MouseLeft]', target: frame },
+      ])
+    await slideOnto(screen.getByRole('button', { name: 'Note' }))
+    await slideOnto(screen.getByTestId('family-card-history'))
+    expect(onOpen).not.toHaveBeenCalled()
+    // From the name it does: the name and the padding round it are one target.
+    await slideOnto(screen.getByTestId('family-card-name'))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    // And one slip does not stop the next plain click.
+    await slideOnto(screen.getByRole('button', { name: 'Note' }))
+    await userEvent.click(frame)
+    expect(onOpen).toHaveBeenCalledTimes(2)
+  })
+
   it('is a real button, so it is reachable by keyboard', () => {
     render(<FamilyCard party={party()} onOpen={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Johnson/ })).toBeInTheDocument()
@@ -2192,6 +2248,14 @@ describe('FamilyCard — an adult weekend guest is two lines (kindred#2868)', ()
     expect(cabin).toHaveAttribute('title', 'Orchard House Upstairs')
     expect(cabin).not.toHaveClass('flex-shrink-0')
     expect(screen.getByTestId('family-card-name')).toHaveClass('truncate')
+  })
+
+  it('shows a cut name whole when it is pointed at', () => {
+    draw(guest({ display_name: 'Maximiliana Featherstonehaugh-Wickersham' }))
+    expect(screen.getByTestId('family-card-name')).toHaveAttribute(
+      'title',
+      'Maximiliana Featherstonehaugh-Wickersham'
+    )
   })
 
   it.each([

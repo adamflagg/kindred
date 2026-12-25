@@ -200,6 +200,30 @@ function JotformSays({ line }: { line: JotformLine }) {
   )
 }
 
+/**
+ * A need only the Jotform speaks to, as a row of its own: a guest's, where registration has no such row,
+ * and a write-in's (`WriteInDetailsPanel`), who has no registration for the row to name.
+ */
+export function JotformNeedRow({
+  label,
+  line,
+  registrationTag,
+}: {
+  label: string
+  line: JotformLine
+  registrationTag?: string | undefined
+}) {
+  return (
+    <li data-testid={`need-row-jotform-${line.need}`} className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground font-semibold">{label}</span>
+        {registrationTag !== undefined && <ProvenanceTag>{registrationTag}</ProvenanceTag>}
+      </div>
+      <JotformSays line={line} />
+    </li>
+  )
+}
+
 export function HousingNeedDetails({
   party,
   householdCmId,
@@ -508,19 +532,14 @@ export function HousingNeedDetails({
         </li>
       ))}
       {orphans.map((orphan) => (
-        <li
+        <JotformNeedRow
           key={`jotform-${orphan.line.need}`}
-          data-testid={`need-row-jotform-${orphan.line.need}`}
-          className="flex flex-col gap-1"
-        >
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground font-semibold">{orphan.label}</span>
-            {sourceTag !== undefined && (
-              <ProvenanceTag>{`${sourceTag}: ${orphan.registration}`}</ProvenanceTag>
-            )}
-          </div>
-          <JotformSays line={orphan.line} />
-        </li>
+          label={orphan.label}
+          line={orphan.line}
+          registrationTag={
+            sourceTag === undefined ? undefined : `${sourceTag}: ${orphan.registration}`
+          }
+        />
       ))}
     </ul>
   )

@@ -395,6 +395,39 @@ describe('the Copy panel', () => {
     })
     expect(written()).toEqual(['4005', 'type_scit', 'session_4005'])
   })
+
+  it('carries the weekend and Bay Area goals too, onto the session that continues each', async () => {
+    // kindred#3696. A cancelled weekend is read-only on the card, so it takes no goal.
+    backend.sessions = [
+      ...SESSIONS,
+      session(2025, 4001, 'Try Camp Weekend', 'family'),
+      session(2026, 4101, 'Prospective Families Weekend', 'family'),
+      ...bothYears(4002, 'Family Camp 2', 'family'),
+      ...bothYears(4004, 'Bar Mitzvah Weekend', 'bmitzvah'),
+      ...bothYears(4006, 'Hebrew 1 - Wednesdays at 4pm', 'hebrew'),
+    ]
+    mapLoaded([
+      ...KEPT_IDS,
+      { year: 2025, cm_id: 4001, type: 'family', key: 'prospective' },
+      { year: 2026, cm_id: 4101, type: 'family', key: 'prospective' },
+      ...[2025, 2026].flatMap((year) => [
+        { year, cm_id: 4002, type: 'family' },
+        { year, cm_id: 4004, type: 'bmitzvah' },
+      ]),
+    ])
+    facts({ current: [factsPrice(4002, null, { cancelled: true })] })
+    backend.config = [
+      configRow('budget', 2025, 'session_4001', { participant_goal: 80 }),
+      configRow('budget', 2025, 'session_4002', { participant_goal: 90 }),
+      configRow('budget', 2025, 'session_4004', { participant_goal: 16 }),
+      configRow('budget', 2025, 'type_hebrew', { participant_goal: 20 }),
+    ]
+    const { user } = await openDetails()
+    expect(screen.getByRole('cell', { name: 'Hebrew' })).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(3))
+    expect(written()).toEqual(['session_4101', 'session_4004', 'type_hebrew'])
+  })
 })
 
 // Adam, 2026-12-23: "set all the costs and grades, but aren't sure yet on capacity or the aid deadline".
@@ -600,6 +633,23 @@ describe('See each value', () => {
 })
 
 describe('matching sessions with last year', () => {
+  // The card leaves both out, so neither may push this one to its full name here and not there (#2790)
+  it('names a weekend as the card does beside a retired one and a placeholder of the same number', async () => {
+    const weekend = (cm_id: number, theme: string, extra = {}) =>
+      session(2026, cm_id, `Family Camp 9: ${theme}`, 'family', extra)
+    backend.sessions = [
+      ...SESSIONS,
+      weekend(9003, 'Winter Weekend'),
+      weekend(9004, 'Harvest Weekend', { retired_at: '2026-11-03 02:00:00.000Z' }),
+      weekend(9005, 'Spring Weekend'),
+    ]
+    facts({ current: [factsPrice(9005, null, { placeholder: true })] })
+    await open()
+    expect(
+      await screen.findByText('Not matched to a 2025 session: Family Camp 9')
+    ).toBeInTheDocument()
+  })
+
   it('names each session that matches none, a Family Camp weekend too', async () => {
     backend.sessions = [
       ...SESSIONS,

@@ -2,8 +2,9 @@
  * Season › Rules on screen (spec §6, §7.5; D39, D76), as chapters under a chapter bar. The reads are mocked with
  * rulesFixtures' invented 2027 rules; finance holds `rules`, the registrar doesn't.
  */
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState, type ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +13,7 @@ import type { ApiAidApprovedRules, ApiAidRulesDraft } from '../../../../types/ap
 import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
 import { APPROVED_RULES, rulesDraft } from './rulesFixtures'
 import { ApproveButton, SeasonChromeProvider, UnlockButton } from '../SeasonChrome'
+import { SeasonTabRowContext } from '../seasonTabRow'
 import { RulesTab } from './RulesTab'
 
 interface Read<T> {
@@ -91,11 +93,16 @@ vi.mock('../../../../hooks/camperships/useLodgingCancelledSessions', () => ({
 }))
 
 const observed: Array<(entries: Array<{ isIntersecting: boolean; target: Element }>) => void> = []
+const observedMargins: Array<string | undefined> = []
 vi.stubGlobal(
   'IntersectionObserver',
   class {
-    constructor(cb: (entries: Array<{ isIntersecting: boolean; target: Element }>) => void) {
+    constructor(
+      cb: (entries: Array<{ isIntersecting: boolean; target: Element }>) => void,
+      options?: IntersectionObserverInit
+    ) {
       observed.push(cb)
+      observedMargins.push(options?.rootMargin)
     }
     observe() {}
     disconnect() {}
@@ -110,13 +117,28 @@ function Where() {
   return <div data-testid="where">{search}</div>
 }
 
+/** The page's tab row, as AidSeasonPage draws it: the slot the version note goes in, then Approve… and Unlock…. */
+function TabRow({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  return (
+    <SeasonTabRowContext.Provider value={slot}>
+      <nav data-testid="tab-row">
+        <span ref={setSlot} className="contents" />
+        <ApproveButton />
+        <UnlockButton />
+      </nav>
+      {children}
+    </SeasonTabRowContext.Provider>
+  )
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <SeasonChromeProvider section="income" tab="rules">
-        <ApproveButton />
-        <UnlockButton />
-        <RulesTab />
+        <TabRow>
+          <RulesTab />
+        </TabRow>
       </SeasonChromeProvider>
       <Where />
     </MemoryRouter>
@@ -130,6 +152,7 @@ beforeEach(() => {
   draft = { data: rulesDraft(), isLoading: false, error: null }
   askedVersion.length = 0
   observed.length = 0
+  observedMargins.length = 0
   sessionNames = undefined
   catalog = CATALOG
   catalogError = null
@@ -608,6 +631,129 @@ describe('Rules as chapters (spec §6)', () => {
     expect(screen.getByRole('button', { name: /^Programs/ })).toHaveClass('bg-primary')
   })
 
+  describe('the current chapter is the one at the top of the page, not the last one on it', () => {
+    const cross = (on: number[], off: number[] = []) =>
+      act(() =>
+        observed.at(-1)?.(
+          [...on, ...off].map((n) => ({
+            isIntersecting: on.includes(n),
+            target: document.getElementById(`chap-${String(n)}`)!,
+          }))
+        )
+      )
+    const current = () =>
+      within(screen.getByTestId('chapter-bar'))
+        .getAllByRole('button')
+        .filter((b) => b.classList.contains('font-bold'))
+        .map((b) => b.textContent)
+
+    beforeEach(() => {
+      granted = FINANCE
+      Element.prototype.scrollIntoView = vi.fn()
+      renderAt('/aid/season/rules')
+    })
+
+    it('with several chapters on the page, marks the top one, and the next as that one scrolls off', () => {
+      cross([1, 2, 3])
+      expect(current()).toEqual(['Tiers & equity'])
+      cross([], [1])
+      expect(current()).toEqual(['Awards'])
+      cross([1])
+      expect(current()).toEqual(['Tiers & equity'])
+    })
+
+    it('counts a chapter as gone once it is behind the app header and the bar', () => {
+      expect(observedMargins.at(-1)).toBe('-56px 0px 0px 0px')
+    })
+
+    it('marks the chapter you jump to, even one too near the end to reach the top, until you scroll', async () => {
+      cross([1])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      cross([5, 6, 7], [1])
+      expect(current()).toEqual(['Dates'])
+      fireEvent.wheel(window)
+      cross([4])
+      expect(current()).toEqual(['Checks'])
+    })
+
+    it('goes back to the top chapter as soon as you scroll, before any chapter comes or goes', async () => {
+      cross([4, 5, 6, 7])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Dates'])
+      fireEvent.wheel(window)
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Checks'])
+    })
+
+    it('keeps the chapter you jumped to while you click and type on it: only scrolling moves the mark', async () => {
+      cross([5, 6, 7])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      fireEvent.pointerDown(document.getElementById('chap-6')!)
+      fireEvent.keyDown(document.body, { key: 'a' })
+      const field = document.getElementById('chap-6')!.appendChild(document.createElement('input'))
+      fireEvent.keyDown(field, { key: 'ArrowDown' })
+      cross([], [7])
+      expect(current()).toEqual(['Dates'])
+      fireEvent.keyDown(document.body, { key: 'PageUp' })
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Programs'])
+    })
+
+    it('marks the chapter a ?section= link names, even one too near the end to reach the top', () => {
+      cleanup()
+      renderAt('/aid/season/rules?section=grants')
+      cross([5, 6, 7])
+      expect(current()).toEqual(['Grants'])
+    })
+
+    it("marks Tiers & equity after the Awards head's link up to its tier grid", async () => {
+      cross([1, 2])
+      await userEvent.click(
+        within(screen.getByTestId('chapter-bar')).getByRole('button', { name: /^Awards/ })
+      )
+      expect(current()).toEqual(['Awards'])
+      await userEvent.click(screen.getByRole('button', { name: /in the tier grid/ }))
+      expect(current()).toEqual(['Tiers & equity'])
+      cross([1, 2])
+      expect(current()).toEqual(['Tiers & equity'])
+    })
+
+    it('scrolls to a folded chapter, or a card in one, only once it is open', async () => {
+      cleanup()
+      renderAt('/aid/season/rules?open=2')
+      const landed: string[] = []
+      Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+        const folded = this.closest('[data-chapter]')?.textContent.startsWith('▸') ?? false
+        landed.push(`${this.id} ${folded ? 'folded' : 'open'}`)
+      })
+      await userEvent.click(screen.getByRole('button', { name: /in the tier grid/ }))
+      expect(landed).toEqual(['card-tiergrid open'])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      expect(landed).toEqual(['card-tiergrid open', 'chap-6 open'])
+    })
+
+    it('does not flash the chapter you left when the jump itself scrolls the page', async () => {
+      cross([1])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      fireEvent.scroll(window)
+      expect(current()).toEqual(['Dates'])
+    })
+
+    it('keeps the mark when Space presses a button or a picker takes the arrow keys', async () => {
+      cross([5, 6, 7])
+      await userEvent.click(screen.getByRole('button', { name: 'Dates' }))
+      const card = document.getElementById('chap-6')!
+      const button = card.appendChild(document.createElement('button'))
+      fireEvent.keyDown(button, { key: ' ' })
+      const list = card.appendChild(document.createElement('div'))
+      list.addEventListener('keydown', (event) => event.preventDefault())
+      fireEvent.keyDown(list, { key: 'ArrowDown' })
+      cross([], [7])
+      expect(current()).toEqual(['Dates'])
+    })
+  })
+
   it('shows the six footnotes under the page', () => {
     granted = FINANCE
     renderAt('/aid/season/rules')
@@ -648,8 +794,15 @@ describe('Rules as chapters (spec §6)', () => {
     renderAt('/aid/season/rules')
     expect(screen.getAllByRole('button', { name: 'Edit…' }).length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
-    expect(screen.getByText('Approve or cancel first.')).toBeInTheDocument()
-    expect(screen.queryByText('v3 is approved · approving puts v4 in effect')).toBeNull()
+    // Owner 2026-12-24: the reason is on the bar, and the version note stays beside Approve… (it used to give way).
+    expect(
+      within(screen.getByTestId('chapter-bar')).getByText('Approve or cancel first.')
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('tab-row')).getByText(
+        'v3 is approved · approving puts v4 in effect'
+      )
+    ).toBeInTheDocument()
     const lead = screen.getByTestId('lead-switch')
     expect(within(lead).getByText('v3 in effect')).toBeInTheDocument()
     expect(within(lead).queryByRole('link')).toBeNull()
