@@ -11219,6 +11219,36 @@ class TestWriteInBunkingRequest:
         assert all(c.bunking_request is None for c in roster.units[0].write_ins)
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("may_read", [True, False])
+    async def test_the_housing_answer_travels_with_the_request_and_only_with_it(self, may_read: bool) -> None:
+        """What a write-in's side panel shows of their need: a `bunking.manage`
+        caller gets the answer and every word, anyone else gets neither."""
+        words = "A ground-floor room, please"
+        rows = _write_in_jotform_rows("k1", "Emma Johnson")
+        rows.forms[0].field_map.update({"housing_accommodation": "22", "accommodation_details": "24"})
+        rows.answers.extend(
+            _rec(submission="sub_w", question_id=qid, answer_text=text, answer_json=None)
+            for qid, text in (("22", "Yes"), ("24", words))
+        )
+        repo = _repo(
+            fetch_session=ADULT_SESSION,
+            fetch_units=[_unit("u1", "cedar-3", "Cedar 3", sleeps=4)],
+            fetch_write_ins=[_rec(unit="u1", occupant_name="Pat Doe", note="", party_size=0, write_in_key="k1")],
+            fetch_jotform_bunking_rows=rows,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002, include_bunking_request=may_read)
+
+        request = roster.units[0].write_ins[0].bunking_request
+        if may_read:
+            assert request is not None
+            assert request.accommodation is not None
+            assert (request.accommodation.answer, request.accommodation.details) == ("Yes", words)
+        else:
+            assert request is None
+            assert words not in roster.model_dump_json()
+
+    @pytest.mark.asyncio
     async def test_a_family_weekend_write_in_never_carries_one(self) -> None:
         repo = _repo(
             fetch_session=FAMILY_SESSION,
