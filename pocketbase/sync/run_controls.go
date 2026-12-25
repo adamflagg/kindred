@@ -32,7 +32,25 @@ func (o *Orchestrator) runJobToEnd(
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("%w: %w", errJobNotStarted, err)
 	}
+	if syncType == "multi_workbook_export" {
+		if err := o.waitForRunningExport(ctx); err != nil {
+			return fmt.Errorf("%w: %w", errJobNotStarted, err)
+		}
+	}
 	return o.runSyncAndWaitWithService(context.WithoutCancel(ctx), syncType, origin, override)
+}
+
+// runningExportPoll is how often waitForRunningExport looks.
+const runningExportPoll = 500 * time.Millisecond
+
+// waitForRunningExport waits for an export the button started (handleMultiWorkbookExport), which
+// no queue's flag holds off. Refused instead, this run's export would not be retried, and the
+// tabs its batch changed would stay stale until Sunday's full one. It comes before the run's year
+// and filter are set, because both runs share the registered export.
+func (o *Orchestrator) waitForRunningExport(ctx context.Context) error {
+	return o.waitWhile(ctx, "a run's Sheets export", "the export already running",
+		exportButtonTimeout+time.Minute, runningExportPoll,
+		func() bool { return o.runningJobs["multi_workbook_export"] != nil })
 }
 
 // Time limits. A run that reaches its limit finishes the job it is on and starts no more.

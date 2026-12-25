@@ -11,9 +11,10 @@ import { fmtSigned } from './forecastFormat'
 import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
 import { countsLessThanEnrolled, outsideLabel, type SectionInView } from './forecastRows'
 
-const short = (name: string) => sessionName(name, undefined, 'short')
+type Short = ForecastRead['short']
+const rowName = (r: SessionForecast) => sessionName(r.session_name, r.session_type, 'short')
 
-const counted = (parts: ReadonlyArray<Pick<ApiTodayPriorPart, 'name' | 'prior'>>) => (
+const counted = (parts: ReadonlyArray<Pick<ApiTodayPriorPart, 'name' | 'prior'>>, short: Short) => (
   <Joined
     items={parts.map((p) => (
       <>
@@ -25,9 +26,14 @@ const counted = (parts: ReadonlyArray<Pick<ApiTodayPriorPart, 'name' | 'prior'>>
 )
 
 /** "Session 2 130 = Session 2 70 + Session 2a 40": a dotted figure's own breakdown; a negative line takes repeats off. */
-const sum = (name: string, figure: number, parts: readonly ApiTodayPriorPart[]) => (
+const sum = (
+  row: SessionForecast,
+  figure: number,
+  parts: readonly ApiTodayPriorPart[],
+  short: Short
+) => (
   <>
-    {short(name)} <Figure>{formatCount(figure)}</Figure> ={' '}
+    {rowName(row)} <Figure>{formatCount(figure)}</Figure> ={' '}
     {parts.map((p, i) => (
       <Fragment key={i}>
         {i > 0 && (p.prior < 0 ? ' − ' : ' + ')}
@@ -44,11 +50,11 @@ const SEASONS: ReadonlyArray<[number, Prior, Parts]> = [
   [2, 'two_year_prior_count', 'two_year_parts'],
 ]
 
-function dottedNotes(rows: readonly SessionForecast[], year: number) {
+function dottedNotes(rows: readonly SessionForecast[], { year, short }: ForecastRead) {
   const lines = SEASONS.flatMap(([back, figure, parts]) => {
     const dotted = rows.flatMap((r) => {
       const [n, p] = [r[figure], r[parts]]
-      return n !== null && p ? [sum(r.session_name, n, p)] : []
+      return n !== null && p ? [sum(r, n, p, short)] : []
     })
     return dotted.length
       ? [
@@ -82,7 +88,7 @@ function cabinNote(section: SectionInView, showPrior: boolean) {
   const gone = showPrior
     ? section.groups.flatMap(({ session: s }) =>
         s.prior_cabins_not_offered && s.prior_year_count !== null
-          ? [{ name: short(s.session_name), of: s.prior_year_count, n: s.prior_cabins_not_offered }]
+          ? [{ name: rowName(s), of: s.prior_year_count, n: s.prior_cabins_not_offered }]
           : []
       )
     : []
@@ -121,21 +127,25 @@ export function GoalCountNote({
 const leftOut = (rows: readonly SessionForecast[]) =>
   rows.map((r) => (
     <>
-      {short(r.session_name)} <Figure>{formatCount(r.enrolled)}</Figure>
+      {rowName(r)} <Figure>{formatCount(r.enrolled)}</Figure>
     </>
   ))
 
-function goalNote(session: string, missing: readonly string[]): string {
-  const blank = `${short(session)}'s goal is blank until`
-  const cabins = missing.filter((name) => name !== session)
+function goalNote(session: SessionForecast, missing: readonly string[], short: Short): string {
+  const blank = `${rowName(session)}'s goal is blank until`
+  const cabins = missing.filter((name) => name !== session.session_name)
   if (cabins.length === missing.length)
-    return `${blank} ${cabins.map(short).join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
+    return `${blank} ${cabins.map((name) => short(name)).join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
   return cabins.length
-    ? `${blank} it and ${cabins.map(short).join(' and ')} have one too.`
+    ? `${blank} it and ${cabins.map((name) => short(name)).join(' and ')} have one too.`
     : `${blank} it has one of its own, not only its all-gender cabins.`
 }
 
-const outsideNote = (row: ForecastOutsideRow, section: SectionInView, year: number): ReactNode => {
+const outsideNote = (
+  row: ForecastOutsideRow,
+  section: SectionInView,
+  { year, short }: ForecastRead
+): ReactNode => {
   const label = outsideLabel(row.kind, year)
   if (row.kind === 'repeats')
     return (
@@ -149,7 +159,7 @@ const outsideNote = (row: ForecastOutsideRow, section: SectionInView, year: numb
     return named?.length
       ? [
           <>
-            {counted(named)} ({String(year - back)})
+            {counted(named, short)} ({String(year - back)})
           </>,
         ]
       : []
@@ -179,7 +189,11 @@ function unmatchedNote(section: SectionInView, read: ForecastRead) {
     <>
       {section.label}&apos;s {fmtSigned(change)} also counts sessions with no match in{' '}
       {String(read.year - 1)}:{' '}
-      {counted(alone.map((s) => ({ name: s.session_name, prior: s.enrolled })))}.
+      {counted(
+        alone.map((s) => ({ name: s.session_name, prior: s.enrolled })),
+        read.short
+      )}
+      .
     </>
   )
   return [{ key: 'unmatched', text }]
@@ -192,10 +206,10 @@ export function ForecastSessionNotes({
   section: SectionInView
   read: ForecastRead
 }) {
-  const { year, showPrior } = read
+  const { year, showPrior, short } = read
   const rows = section.groups.map((g) => g.session)
   const notes = [
-    ...(showPrior ? dottedNotes(rows, year) : []),
+    ...(showPrior ? dottedNotes(rows, read) : []),
     ...cabinNote(section, showPrior).map(({ key, gone }) => ({
       key,
       text: (
@@ -217,7 +231,7 @@ export function ForecastSessionNotes({
         ? [
             {
               key: `goal-${String(r.session_cm_id)}`,
-              text: goalNote(r.session_name, r.goal_missing),
+              text: goalNote(r, r.goal_missing, short),
             },
           ]
         : []
@@ -225,7 +239,7 @@ export function ForecastSessionNotes({
     ...(section.withTotal && section.total && countsLessThanEnrolled(section.total)
       ? [{ key: 'goal-total', text: <GoalCountNote total={section.total} rows={rows} /> }]
       : []),
-    ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, year) })),
+    ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, read) })),
     ...(showPrior ? unmatchedNote(section, read) : []),
   ]
   return <ForecastNotes testId="forecast-session-notes" notes={notes} />

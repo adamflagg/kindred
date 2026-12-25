@@ -1,5 +1,5 @@
 import { ListChecks } from 'lucide-react'
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { QueryGuard } from '../../kit/QueryGuard'
@@ -19,13 +19,21 @@ import {
   type GridSegment,
   type IntakeGridRow,
 } from '../../components/camperships/intake/adultFormModel'
+import {
+  formFixes,
+  ignoredStatus,
+  unlinkedWords,
+  type Holder,
+} from '../../components/camperships/intake/linkedForm'
 import { FindUnlistedPanel } from '../../components/camperships/intake/FindUnlistedPanel'
 import { IgnoreResponseEditor } from '../../components/camperships/intake/IgnoreResponseEditor'
 import { LinkResponsePanel } from '../../components/camperships/intake/LinkResponsePanel'
 import { CheckRequestEditor } from '../../components/camperships/intake/CheckRequestEditor'
+import { OpenedEditor } from '../../components/camperships/intake/OpenedEditor'
 import {
   IntakeTable,
   type ChipOf,
+  type FormFixOf,
   type IntakeMarks,
   type RowActionOf,
 } from '../../components/camperships/intake/IntakeTable'
@@ -43,6 +51,7 @@ import {
 import type {
   FormIntakeResponse,
   FormIntakeRowOut,
+  FormResponseOut,
 } from '../../components/camperships/intake/intakeTypes'
 import { rowFixes, type FixKind, type RowFix } from '../../components/camperships/intake/rowFixes'
 import { freeChoices } from '../../components/camperships/intake/sessionsAndTodo'
@@ -78,6 +87,7 @@ import {
 } from '../../hooks/camperships/useAidIntakeWrites'
 import { useAidCancellation } from '../../hooks/camperships/useAidWrites'
 import { useAidProgramNames } from '../../hooks/camperships/useAidProgramNames'
+import { useAidSessionRecords } from '../../hooks/camperships/useAidSessionNames'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useYear } from '../../hooks/useCurrentYear'
 
@@ -96,6 +106,8 @@ interface Editing {
   readonly kind: 'link' | 'ignore' | FixKind
   readonly requestId?: string | undefined
   readonly sessionCmId?: number | null | undefined
+  /** The linked adult aid form its own panel's button is for (its response id): a row can hold more than one. */
+  readonly responseId?: string | undefined
 }
 
 /** A fix button's title: what it opens, in the row's words. */
@@ -163,7 +175,12 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
   const { hasPermission } = usePermissions()
   const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && !closed
   const programs = useAidProgramNames()
-  const names = useMemo(() => sessionIndex(data.sessions), [data.sessions])
+  // Until the season's sessions are read, only the sessions on this list decide the names that would read the same.
+  const season = useAidSessionRecords(view.year)
+  const names = useMemo(
+    () => sessionIndex(data.sessions, season?.values()),
+    [data.sessions, season]
+  )
   const definitions = useAidDefinitions(SURFACE)
   const { entries, numberOf } = definitions
   const marks = useMemo((): IntakeMarks => {
@@ -246,6 +263,17 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
     setFinding(false)
     setEditing({ key, kind, requestId: fix?.requestId, sessionCmId: fix?.sessionCmId })
   }, [])
+  const onFormFix = useMemo(
+    (): FormFixOf | null =>
+      canWork
+        ? (row, response, kind) => {
+            setStatus(null)
+            setFinding(false)
+            setEditing({ key: row.key, kind, responseId: response.response_id })
+          }
+        : null,
+    [canWork]
+  )
   // B4: a session chip opens the same fix for its session. Its click reaches the grid row, which opens the row and
   // keeps an editing on the same key (onHighlight).
   const onChip = useMemo(
@@ -509,67 +537,95 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
     [names, view, onAdded, onFixed, onCancelEdit, cancellation]
   )
 
-  const editorOf = useCallback(
-    (g: IntakeGridRow): ReactNode => {
-      if (editing?.key !== g.key || !canWork) return null
-      if (g.kind === 'row')
-        // Keyed by what it works on: one fix can replace another in the same row, and an editor kept from the last
-        // one would save that one's amount onto this request.
-        return (
-          <Fragment
-            key={`${editing.kind}:${editing.requestId ?? ''}:${String(editing.sessionCmId ?? '')}`}
-          >
-            {rowEditor(g.row, editing)}
-          </Fragment>
-        )
-      const r = g.response
-      const typed = `“${r.name_typed ?? ''}”`
-      if (editing.kind === 'link')
+  /**
+   * Link… or Ignore…: on a response no person holds (`held` null), or (owner 2026-12-23) on a form already linked, from
+   * its own panel. That one comes off `held`, whose row stays in view, opened, with what became of the request.
+   */
+  const responseEditor = useCallback(
+    (key: string, r: FormResponseOut, kind: Editing['kind'], held: Holder | null): ReactNode => {
+      const taken = held === null ? '' : unlinkedWords(r, held.name, names)
+      // Whatever this one had replaced is theirs again once the server's own read of the form lands.
+      const repicks = held !== null && (r.superseded ?? []).length > 0
+      if (kind === 'link')
         return (
           <LinkResponsePanel
             response={r}
             year={view.year}
             names={names}
+            held={held}
             onCancel={onCancelEdit}
             onLink={(personCmId, requestSessions) =>
               linkWrite
-                .mutateAsync({ year: view.year, id: r.id, personCmId })
+                .mutateAsync({ year: view.year, id: r.id, personCmId, repicks })
                 .catch((caught: unknown) => {
-                  // PR 2 refuses a response that names no program (422): Ignore… is the way to clear it.
-                  if (hasStatus(caught, 422) && caught instanceof Error)
+                  // PR 2 refuses a response that names no program (422): Ignore… is the way to clear it. A linked one
+                  // names its program, so its refusal is about the person picked.
+                  if (held === null && hasStatus(caught, 422) && caught instanceof Error)
                     throw new Error(
                       `${caught.message.replace(/\.$/, '')}. Ignore… on the row clears it.`
                     )
                   throw caught
                 })
                 .then(() => {
+                  if (held !== null) keep(key)
                   setEditing(null)
-                  setHighlighted(null)
-                  setStatus(ok(linkedWords(r, requestSessions)))
+                  if (held === null) setHighlighted(null)
+                  setStatus(ok(`${linkedWords(r, requestSessions)}${taken}`))
                 })
             }
           />
         )
-      if (editing.kind === 'ignore')
+      if (kind === 'ignore')
         return (
           <IgnoreResponseEditor
             response={r}
             year={view.year}
+            held={held}
             onCancel={onCancelEdit}
             onIgnore={(body) =>
-              ignoreWrite.mutateAsync({ year: view.year, id: r.id, body }).then(() => {
-                keep(g.key)
+              ignoreWrite.mutateAsync({ year: view.year, id: r.id, body, repicks }).then(() => {
+                keep(key)
                 setEditing(null)
-                setStatus(
-                  ok(`✓ Ignored ${typed}'s response: All forms shows it, never matched again`)
-                )
+                setStatus(ok(`${ignoredStatus(r)}${taken}`))
               })
             }
           />
         )
       return null
     },
-    [editing, canWork, names, rowEditor, onCancelEdit, linkWrite, ignoreWrite, view.year, keep]
+    [names, onCancelEdit, linkWrite, ignoreWrite, view.year, keep]
+  )
+
+  const openedIn = useCallback(
+    (g: IntakeGridRow): ReactNode => {
+      if (editing?.key !== g.key || !canWork) return null
+      if (g.kind === 'response') return responseEditor(g.key, g.response, editing.kind, null)
+      if (editing.responseId === undefined) return rowEditor(g.row, editing)
+      // Gone once it is off this person (someone else's click, a fresh read): nothing left to edit here.
+      const fix = g.forms
+        .flatMap(formFixes)
+        .find((f) => f.response.response_id === editing.responseId)
+      return fix === undefined
+        ? null
+        : responseEditor(g.key, fix.response, editing.kind, { name: camperLabel(g.row), names })
+    },
+    [editing, canWork, names, rowEditor, responseEditor]
+  )
+  const editorOf = useCallback(
+    (g: IntakeGridRow): ReactNode => {
+      const opened = openedIn(g)
+      if (editing === null || opened === null) return null
+      // Keyed by what it works on: one fix can replace another in the same row, and an editor kept from the last one
+      // would save that one's amount onto this request.
+      return (
+        <OpenedEditor
+          key={`${editing.kind}:${editing.requestId ?? editing.responseId ?? ''}:${String(editing.sessionCmId ?? '')}`}
+        >
+          {opened}
+        </OpenedEditor>
+      )
+    },
+    [editing, openedIn]
   )
 
   const lead = (
@@ -646,6 +702,8 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         highlighted={highlighted}
         onHighlight={onHighlight}
         editorOf={editorOf}
+        onFormFix={onFormFix}
+        editedForm={editing?.responseId ?? null}
         csvFilename={`camperships-form-intake-${CSV_NAMES[segment]}${cmaidOnly ? '-campminder-aid' : ''}-${String(view.year)}.csv`}
         emptyText={(searching) =>
           searching
@@ -677,7 +735,11 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
         }
         belowToolbar={
           finding && canWork ? (
-            <FindUnlistedPanel onAdded={onAdded} onClose={() => setFinding(false)} />
+            <FindUnlistedPanel
+              season={season}
+              onAdded={onAdded}
+              onClose={() => setFinding(false)}
+            />
           ) : undefined
         }
       />

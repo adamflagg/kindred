@@ -294,7 +294,7 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
       )
     })
 
-    it.each(['KIT_BTN_CSV', 'KIT_BTN_CSV_ON_WHITE'])(
+    it.each(['KIT_BTN2_BAR', 'KIT_BTN_CSV', 'KIT_BTN_CSV_ON_WHITE'])(
       '%s is a toolbar control, so it stays 26px beside the pickers of a dialog',
       (name) => {
         expect(token(name)).toContain('h-[26px]')

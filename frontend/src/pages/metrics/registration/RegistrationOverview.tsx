@@ -208,7 +208,7 @@ export default function RegistrationOverview() {
       : undefined
 
   // Drilldown state management
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -1074,8 +1074,8 @@ export default function RegistrationOverview() {
             currentYear={currentYear}
             compareYear={compareYear}
             lineages={lineages.data}
-            fullNames={pickedParts !== null}
             pairs={samePairs?.pairs}
+            run={sessionsRun}
             picked={
               selectedSessionCmId !== null && compData
                 ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }
@@ -1087,7 +1087,7 @@ export default function RegistrationOverview() {
         <DefinitionNotes notes={[...pageNotes, ...(compareBasis?.notes ?? [])]} />
 
         {/* Drill-down Modal */}
-        <DrilldownModal />
+        {drilldownModal}
       </WaitingScope>
     </Busy>
   )

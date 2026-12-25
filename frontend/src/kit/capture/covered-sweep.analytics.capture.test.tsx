@@ -40,6 +40,7 @@ const camper = (over: Partial<DrilldownAttendee>): DrilldownAttendee => ({
   gender_field: 'F',
   gender_counted_by_field: false,
   session_name: 'Session 2',
+  session_type: 'main',
   session_cm_id: 1001,
   status: 'enrolled',
   is_returning: false,

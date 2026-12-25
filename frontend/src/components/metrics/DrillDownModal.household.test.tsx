@@ -76,6 +76,7 @@ function camper(overrides: Partial<DrilldownAttendee>): DrilldownAttendee {
     grade: 6,
     gender: 'F',
     session_name: 'Session 2',
+    session_type: 'main',
     session_cm_id: 1001,
     status: 'enrolled',
     is_returning: false,
@@ -85,6 +86,7 @@ function camper(overrides: Partial<DrilldownAttendee>): DrilldownAttendee {
 
 const session = (name: string, cmId: number, applied: string) => ({
   session_name: name,
+  session_type: 'main',
   session_cm_id: cmId,
   effective_date: applied,
   enrollment_date: applied,
@@ -216,6 +218,16 @@ describe('DrillDownModal — group by household (PR 6b)', () => {
       groupByHousehold()
       expect(document.querySelector('[data-fold-buttons]')).not.toHaveClass('invisible')
       expect(screen.getByRole('button', { name: 'Open All' })).toBeInTheDocument()
+    })
+
+    it('keeps them as tall as the switches beside them: a toolbar control does not grow in a dialog', () => {
+      renderModal(ENROLLED)
+      groupByHousehold()
+      for (const name of ['Open All', 'Close All']) {
+        const button = screen.getByRole('button', { name })
+        expect(button).toHaveClass('h-[26px]')
+        expect(button).not.toHaveClass('in-data-kit-dialog:h-8')
+      }
     })
 
     it('places the buttons after both switches, so showing them shifts neither', () => {

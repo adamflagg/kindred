@@ -9,6 +9,7 @@ import pytest
 from bunking.bunking_validator import (
     BunkingValidator,
     HistoricalBunkingRecord,
+    ValidationIssue,
     ValidationResult,
     ValidationSeverity,
     ValidationStatistics,
@@ -3512,7 +3513,7 @@ def test_partially_honored_when_one_of_two_material_requests_unmet():
 # ---------------------------------------------------------------------------
 
 
-def _validate_cabins(cabins: dict[str, list[float]]) -> ValidationResult:
+def _validate_cabins(cabins: dict[str, list[float | None]]) -> ValidationResult:
     """Check boys cabins given as {cabin name: ages of the campers in it}; every camper is in grade 6."""
     bunks, persons, assignments = [], [], []
     for b, (name, ages) in enumerate(cabins.items(), start=1):
@@ -3574,6 +3575,57 @@ def test_age_flow_allows_exactly_half_a_year_when_the_averages_are_not_whole_mon
     result = _validate_cabins({"B-3": [10.08, 10.08, 10.09], "B-4": [10.02, 10.02, 10.03]})
 
     assert [i for i in result.issues if i.type == "age_flow_inversion"] == []
+
+
+# A camper with no birthdate has no age: the age checks leave them out and they are listed for CampMinder.
+
+
+def _missing_birthdates(result: ValidationResult) -> list[ValidationIssue]:
+    return [i for i in result.issues if i.type == "missing_birthdate"]
+
+
+def test_a_camper_with_no_birthdate_is_left_out_of_both_age_checks() -> None:
+    result = _validate_cabins({"B-3": [None, 11.0, 11.02], "B-4": [11.03, 11.05]})
+
+    assert [i.type for i in result.issues if i.type in ("age_spread_warning", "age_flow_inversion")] == []
+
+
+def test_an_age_of_exactly_0_counts_in_both_age_checks() -> None:
+    """0 is a wrong birthdate (this month), not a missing one, so neither check may leave the camper out."""
+    result = _validate_cabins({"B-3": [11.0, 11.0], "B-4": [0.0, 11.0]})
+
+    assert {i.type for i in result.issues} >= {"age_spread_warning", "age_flow_inversion"}
+    assert _missing_birthdates(result) == []
+
+
+def test_a_camper_with_no_birthdate_is_listed_with_their_cabin() -> None:
+    result = _validate_cabins({"B-3": [None, 11.0], "B-4": [11.03]})
+
+    (issue,) = _missing_birthdates(result)
+    assert issue.severity == ValidationSeverity.WARNING
+    assert issue.message == "Camper 1000101 (B-3) has no birthdate in CampMinder, so the age checks leave them out"
+    assert issue.details == {"person_cm_id": "1000101", "person_name": "Camper 1000101", "bunk_name": "B-3"}
+    assert issue.affected_ids == ["1000101"]
+
+
+def test_a_camper_with_no_birthdate_and_no_cabin_is_listed_too() -> None:
+    result = BunkingValidator().validate_bunking(
+        session=cast(Any, _mock_session()),
+        bunks=[],
+        assignments=[],
+        persons=cast(list[Person], [MockPerson(campminder_id="1000101", name="Vikram Igwe", grade=6)]),
+        requests=[],
+    )
+
+    (issue,) = _missing_birthdates(result)
+    assert issue.details["bunk_name"] is None
+    assert (
+        issue.message == "Vikram Igwe (not in a cabin) has no birthdate in CampMinder, so the age checks leave them out"
+    )
+
+
+def test_nobody_is_listed_when_every_camper_has_a_birthdate() -> None:
+    assert _missing_birthdates(_validate_cabins({"B-3": [11.0, 11.02]})) == []
 
 
 def test_validated_at_carries_its_utc_offset() -> None:

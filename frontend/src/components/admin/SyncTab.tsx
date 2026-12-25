@@ -20,6 +20,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
 import {
   totalRejected,
+  type EnrollmentHold,
   type StoppedRun,
   type SyncStatus,
   type QueuedSyncItem,
@@ -84,10 +85,24 @@ function PipelineConnector({ gradient }: { gradient: string }) {
   )
 }
 
+/** What each job leaves undone while it waits for a complete Attendees sync. */
+const HELD_WORK: Partial<Record<string, string>> = {
+  bunk_requests: 'requests from campers who left are not being removed',
+  process_requests: 'requests for campers who left are not being declined',
+  stranded_assignment_cleanup: 'drafts for campers who left are not being removed',
+}
+const HOLD_CAUSE: Record<EnrollmentHold['reason'], string> = {
+  failed: 'failing',
+  errors: 'hitting errors',
+  rejected: 'rejecting records',
+  removed: 'losing campers',
+}
+
 const stoppedWhy = (run: StoppedRun) =>
   run.reason === 'cancelled' ? 'canceled' : 'ran out of time'
 const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at), 'usMonthDayTime')
 const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
+const uploadedWhen = (at: string) => formatDateLook(new Date(at), 'usMonthDayTime')
 
 /** The bold words of the stopped-runs row, at the header's size. */
 const STOPPED_LEAD = `text-foreground ${KIT_POPEN_TEXT} font-semibold tabular-nums`
@@ -328,6 +343,7 @@ export function SyncTab() {
 
   // Helper to get display name for queue item
   const getQueueItemDisplay = (item: QueuedSyncItem) => {
+    if (item.type === 'csv_upload') return 'CSV upload'
     if (item.type === 'phase') {
       const phase = SYNC_PHASES.find((p) => p.id === item.service)
       return phase ? `${phase.name} Phase` : item.service
@@ -351,6 +367,8 @@ export function SyncTab() {
     )
   }
 
+  const enrollmentHold = syncStatus._enrollment_hold
+
   // Render a sync card for a given sync type
   const renderSyncCard = (syncType: (typeof availableSyncTypes)[number]) => {
     const statusValue = syncStatus[syncType.id as keyof typeof syncStatus]
@@ -358,11 +376,16 @@ export function SyncTab() {
       statusValue && typeof statusValue === 'object' && 'status' in statusValue
         ? statusValue
         : ({ status: 'idle' } satisfies SyncStatus)
+    // After a restart the entry is the last run that succeeded: a later one that failed ended the refusal.
+    const refusedFile = status.last_run_failed
+      ? undefined
+      : status.summary?.sub_stats?.['csv']?.refused
     const Icon = syncType.icon
     const isRunning = status.status === 'running'
     const isPending = status.status === 'pending'
     const isTypeSyncPending = typeSyncPendingById[syncType.id] ?? false
     const rejected = totalRejected(status.summary)
+    const heldWork = enrollmentHold && HELD_WORK[syncType.id]
 
     // Determine which hook to use based on sync type
     const handleRun = () => {
@@ -528,9 +551,21 @@ export function SyncTab() {
                 {status.summary.duration !== undefined && status.end_time && ' · '}
                 {status.end_time && formatDateLook(new Date(status.end_time), 'usMonthDayTime')}
               </div>
+              {refusedFile && (
+                <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                  Kept the notes from the {uploadedWhen(refusedFile.kept_uploaded_at)} upload. The
+                  file on this server is older ({uploadedWhen(refusedFile.file_uploaded_at)}).
+                </p>
+              )}
             </div>
           ) : (
             <div className="text-muted-foreground text-xs sm:text-sm">Not run yet</div>
+          )}
+          {heldWork && (
+            <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+              On hold {enrollmentHold.nights} nights in a row. The Attendees sync keeps{' '}
+              {HOLD_CAUSE[enrollmentHold.reason]}, so {heldWork}.
+            </p>
           )}
           {/* Outside the run branch: the not-loaded warning matters most before the first run. */}
           {syncType.id === 'sessions' && <SessionLineageAuditLine />}
@@ -710,9 +745,12 @@ export function SyncTab() {
             )}
             <button
               onClick={() => {
-                clearCache()
-                toast.success('Cache cleared - data will refresh', {
-                  duration: 3000,
+                void clearCache().then((cleared) => {
+                  if (cleared) {
+                    toast.success('Cache cleared - data will refresh', { duration: 3000 })
+                  } else {
+                    toast.error('Could not clear the cache, so nothing was refreshed. Try again.')
+                  }
                 })
               }}
               className={KIT_BTN2}

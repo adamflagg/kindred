@@ -8,6 +8,7 @@ import { pb } from '../../lib/pocketbase'
 import type { BunkRequest } from '../../types/app-types'
 import type { PersonsResponse } from '../../types/pocketbase-types'
 import { queryKeys } from '../../utils/queryKeys'
+import { NOT_MERGED_AWAY } from '../../utils/bunkRequestFilters'
 
 // Extended bunk request with optional person name
 export type EnhancedBunkRequest = BunkRequest & {
@@ -37,11 +38,12 @@ export function useAllBunkRequests(
 
       // Admin-debug fetch: intentionally does NOT filter status = "resolved"
       // so the full-page CamperDetail's ParsedRequestsPanel can show every
-      // row (pending and declined included) for staff audit.
+      // row (pending and declined included) for staff audit. A request merged into
+      // another is not a row of its own: it would read as a live wish.
       // Satisfaction-facing consumers downstream filter at their own
       // boundary — see useSatisfactionData (per-row pills) and
       // bunking.satisfaction.aggregate.session_satisfaction (counted totals).
-      const filter = `requester_id = ${personCmId} && year = ${currentYear}`
+      const filter = `requester_id = ${personCmId} && year = ${currentYear} && ${NOT_MERGED_AWAY}`
       const requests = await pb.collection<BunkRequest>('bunk_requests').getFullList({
         filter,
         sort: '-is_first_requested,request_type',

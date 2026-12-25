@@ -148,6 +148,12 @@ export function parseIssueMessage(issue: PostCheckIssue): ParsedIssue {
     return { primary: requester, secondary: requested }
   }
 
+  // No birthdate: the camper and their cabin (ISSUE_TYPE_NOTES says what to do)
+  if (issue.type === 'missing_birthdate' && issue.details) {
+    const d = issue.details as { person_name: string; bunk_name: string | null }
+    return { primary: d.person_name, secondary: d.bunk_name ?? 'not in a cabin' }
+  }
+
   // Handle capacity exceeded
   const capacityMatch = msg.match(/Bunk (.+?) is over capacity.*?(\d+).*?(\d+)/i)
   if (capacityMatch?.[1]) {
@@ -314,6 +320,7 @@ export function getIssueTypeLabel(type: string): string {
     unassigned_camper: 'Unassigned Campers',
     conflicting_request: 'Conflicting Requests',
     level_regression: 'Level Regression',
+    missing_birthdate: 'No Birthdate',
     age_flow_inversion: 'Age Flow Issues',
     isolation_risk: 'Isolation Risk',
     no_requests_satisfied: 'No Requests Met',
@@ -321,6 +328,11 @@ export function getIssueTypeLabel(type: string): string {
     campers_with_unsatisfied_valid_requests: 'Unsatisfied Requests',
   }
   return labels[type] ?? type.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
+}
+
+// One line under a group's heading, for a type whose rows can't say what to do about it
+const ISSUE_TYPE_NOTES: Record<string, string> = {
+  missing_birthdate: 'Add it in CampMinder. Until then, the age checks leave them out.',
 }
 
 // Satisfaction ring component - the visual centerpiece
@@ -562,6 +574,9 @@ function IssueGroup({
 
       {isExpanded && (
         <div className={`${styles.bg} border-t ${styles.border} max-h-40 overflow-y-auto`}>
+          {ISSUE_TYPE_NOTES[type] && (
+            <p className="text-muted-foreground px-3 pt-2 text-xs">{ISSUE_TYPE_NOTES[type]}</p>
+          )}
           <div className="divide-border/30 divide-y">
             {issues.map((issue, idx) => (
               <IssueItem key={idx} issue={issue} />

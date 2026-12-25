@@ -30,6 +30,7 @@ import {
   regionToBarData,
   computeRetentionOutliers,
 } from '../../../utils/retentionTransforms'
+import { summerYearsLabel } from '../../../utils/metricsTransforms'
 import { aggregateCityRetentionByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import {
   buildSessionDateLookup,
@@ -37,7 +38,7 @@ import {
   sortPriorSessionDataByDate,
 } from '../../../utils/sessionUtils'
 import { OutlierSection } from '../../../components/metrics/RetentionNotableOutliers'
-import { schoolChartName, sessionChartName, synagogueChartName } from '../../../utils/chartLabels'
+import { schoolAxisNames, sessionAxisNames, synagogueAxisNames } from '../../../utils/chartLabels'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
@@ -88,7 +89,7 @@ export default function RetentionOverview() {
   // Build date lookups for chronological session sorting (must be before early returns)
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
 
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: priorYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -428,7 +429,9 @@ export default function RetentionOverview() {
               title="Retention by Grade"
               tooltipLabelPrefix="Grade "
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('grade', item, 'Grade '))}
+              onDotClick={(item) =>
+                setFilter(makeRetentionFilter('grade', item, item.id === 'null' ? '' : 'Grade '))
+              }
             />
           )}
         </div>
@@ -452,7 +455,7 @@ export default function RetentionOverview() {
               title={`Retention by ${currentYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={sessionChartName}
+              axisNames={sessionAxisNames}
               compare={compare}
               onBarClick={(item) => setFilter(makeRetentionFilter('retention_session', item))}
             />
@@ -463,7 +466,7 @@ export default function RetentionOverview() {
               title={`Retention by ${priorYear} Session`}
               sortBy="none"
               barWidthPercent={88}
-              shortenLabel={sessionChartName}
+              axisNames={sessionAxisNames}
               compare={compare}
             />
           )}
@@ -476,7 +479,12 @@ export default function RetentionOverview() {
               data={summerYearsBars}
               title="Retention by Summers at Camp"
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('summer_years', item))}
+              onDotClick={(item) =>
+                setFilter({
+                  ...makeRetentionFilter('summer_years', item),
+                  label: summerYearsLabel(Number(item.id)),
+                })
+              }
             />
           )}
           {firstSummerYearBars.length > 0 && (
@@ -484,7 +492,9 @@ export default function RetentionOverview() {
               data={firstSummerYearBars}
               title="Retention by First Summer Year"
               compare={compare}
-              onDotClick={(item) => setFilter(makeRetentionFilter('first_summer_year', item))}
+              onDotClick={(item) =>
+                setFilter(makeRetentionFilter('first_summer_year', item, 'First Summer '))
+              }
             />
           )}
         </div>
@@ -518,7 +528,7 @@ export default function RetentionOverview() {
                 sortBy="count"
                 barWidthPercent={78}
                 compare={compare}
-                shortenLabel={schoolChartName}
+                axisNames={schoolAxisNames}
                 onBarClick={(item) => setFilter(makeRetentionFilter('school', item))}
               />
             </div>
@@ -537,7 +547,7 @@ export default function RetentionOverview() {
                 sortBy="count"
                 barWidthPercent={78}
                 compare={compare}
-                shortenLabel={synagogueChartName}
+                axisNames={synagogueAxisNames}
                 onBarClick={(item) => setFilter(makeRetentionFilter('synagogue', item))}
               />
             </div>
@@ -577,7 +587,7 @@ export default function RetentionOverview() {
         />
 
         {/* Drilldown Modal */}
-        <DrilldownModal />
+        {drilldownModal}
       </div>
     </Busy>
   )

@@ -123,7 +123,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 
 A line that **replaces** the table (loading, failed, empty) is allowed. So is a panel that follows a click.
 
-- Captured, provisional (C1): `ToolbarRow`, `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`) and `ToolbarSearch` (`kit/ToolbarSearch.tsx`) draw today's toolbar shells, words, dividers, filter pills and search boxes exactly as they looked, one `variant` per look. A toolbar that sits in a card captures only its row; the card around it is `Card`. New code uses `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`) and `ToolbarLead`.
+- Captured, provisional (C1): `ToolbarRow`, `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`) and `ToolbarSearch` (`kit/ToolbarSearch.tsx`) draw today's toolbar shells, words, dividers, filter pills and search boxes exactly as they looked, one `variant` per look. A toolbar that sits in a card captures only its row; the card around it is `Card`. New code uses `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`, and `hold` for why a page is held: two short lines, never cut) and `ToolbarLead`.
 
 ## 3. Pickers and dates
 
@@ -141,7 +141,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 ## 4. Buttons and Download CSV
 
 - **One set of buttons, on every page (owner, 2026-12-23): 26px, 12.5/600, radius 8, and Title Case.** `KIT_BTN` is the green main action and `KIT_BTN2` the white second one. An icon inside is 14px, sized by the button.
-- **The same buttons are taller in a dialog: 32px at 13.5px.** The call site doesn't choose: `Modal` and `DialogFrame` mark themselves `data-kit-dialog`, and the tokens read it. Download CSV and Copy stay 26px there, beside the dialog's pickers.
+- **The same buttons are taller in a dialog: 32px at 13.5px.** The call site doesn't choose: `Modal` and `DialogFrame` mark themselves `data-kit-dialog`, and the tokens read it. A control on a dialog's toolbar stays 26px, beside its pickers and switches: Download CSV, Copy, and `KIT_BTN2_BAR` (Open All, Close All).
 - **Red is for deleting, clearing, turning down, stopping a run or signing out, and nothing else.** `KIT_BTN_DANGER` (solid) when that is the main thing to do (Clear Assignments, Decline), `KIT_BTN_DANGER2` (white, red words) when it is a second choice on a page (Sign Out, Reset to Defaults). `ConfirmPopover` draws the same set. Try Again and Close are never red, an error panel's included.
 - **One part of what the main button runs is `KIT_BTN_SOFT`**, the same green, pale (owner, 2026-12-23). On the Sync page solid green is Run Sync, or Run Phase in the header while the switch is on Phase, and nothing else; each Run Phase down the page is soft green. A white button there keeps its colour in its icon: blue (`text-sky-700 dark:text-sky-300`) only reloads what is on screen, red (`text-red-600 dark:text-red-400`) stops the run.
 - **An icon with no words is `KIT_GLYPH_BTN`:** a 26px square with no box of its own, the same on a page and in a dialog. `_ON` while what it turns on is on, `_DANGER` when it deletes or turns down, `_ON_GREEN` on a green head or band, a clear included: red on green can't be read. A spinner inside a filled button takes no `tone`, so it draws in the button's own ink. `KIT_BTN_ICON` is the boxed one, for a season's chevrons.
@@ -226,6 +226,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **A scroll box is a bounded card in the page's flow** (`DataTable bounded`, `ReportTable bounded`, `KIT_BOUNDED`: 420px at most). It is never `position: fixed`, never sticky to the window, and never sized to fill the window exactly.
 - **A viewport-sized box** (`DataTable scrollBox`, `useFitToViewport`) stops 40px short of the window's bottom edge and is never under 420px. That way the first footnote peeks above the fold.
+- **A list whose rows open takes the viewport-sized box, not the 420px one** (the Requests grid; Form intake past 14 rows). An editor opened in a row that is already open brings itself into view, and the list moves no further than it must (`camperships/intake/OpenedEditor.tsx`).
 - Inside a box, the header sticks to the box's top and the total row to its bottom. **Nothing sticks to the window.** Notes and later tables render below the box, and the page scrolls to them.
 - Leave scroll chaining on. Never add `overscroll-behavior: contain`.
 
@@ -253,7 +254,8 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **The head is `PageHead`** (`kit/PageHead.tsx`). It holds the band, then 4px, then the tab row. On /aid those are `AidPageBand` and `AidTabNav` (`shell/`). The page root spaces what follows at 10px (`space-y-2.5`). Requests has no tab row: its stage strip sits 12px under the band.
 - **The band is 80px tall:** a forest-700 → 800 gradient, padding 16px 24px, a 38px icon tile, and a Fraunces 20/28 title with a 14/20 subtitle ending "as of {date} (live)". A past date shows the amber as-of pill, whose title says what the date means. A closed season (older than the prior season, the read's `season_done`) ends it "closed, shown as history" instead (`AidPageBand closed`, rule 25).
-- **Two rows of tabs, two looks** (owner, 2026-12-22: "green, then small green on grey"). A page's first row is `PageTab look="pill"` (`kit/PageTab.tsx`, the `KIT_TAB_*` look), in the `rule-row` bar, or in `row` inside a `KIT_TABBAR` that also holds page controls. A row under it is `look="sub"`, small, in the `sub-well` bar inside `sub-rule`: Analytics' pages, Geo Data under Manage, and Jotform under Weekend › Setup. The other looks and bars, and `PAGE_TAB_PART`, are captured, provisional (C1): each tab row exactly as it looked.
+- **Two rows of tabs, two looks** (owner, 2026-12-22: "green, then small green on grey"). A page's first row is `PageTab look="pill"` (`kit/PageTab.tsx`, the `KIT_TAB_*` look), in the `rule-row` bar, or in `row` inside a `KIT_TABBAR` that also holds page controls. A row under it is `look="sub"`, small, in the `sub-well` bar inside `sub-rule`: Analytics' pages, Geo Data under Manage, and Jotform under Weekend › Setup. The other looks and bars, and `PAGE_TAB_PART`, are captured, provisional (C1), each tab row exactly as it looked, except the jump bar below.
+- **The jump bar is bold only on the current chip** (owner, 2026-12-23): `PageTab look="jump"` in the `jump` strips of a `jump-bar`, for chips that scroll to a chapter of the same page. The other chips are regular weight, so the bar fits. *(Camperships)* Season › Rules is the only one, and its version note sits in the tab row, right before Approve…, not on the bar. Why the page is held ("Save or cancel the edit first.", "Approve or cancel first.") stays on the bar, which stays in view.
 - Page heads — captured, provisional (C1): `PageBand`, `PageBandFrame`, `BandLink`, `BandText`, `BackBand` (`kit/PageBand.tsx`), `PageTitle`, `TitleTrees` (`kit/PageTitle.tsx`), `RecordHero`, `RecordHeroLine`, `RecordHeroFact`, `RecordCardHead` (`kit/RecordHero.tsx`), `SessionHead` (`kit/SessionHead.tsx`), `PrintFrame` (`kit/PrintFrame.tsx`), `PanelHeadFrame`, `ModalHead`, `UnitHead` (`kit/PanelHead.tsx`); new code uses `PageHead`. `AidPageBand` and `AnalyticsPrintFrame` are module wrappers that keep their own logic.
 - App navigation — captured, provisional (C1): `AppBar`, `NavLinkRow`, `NavLinkItem`, `NavMenuTrigger`, `NavMenuHead`, `NAV_MENU_ICON`, `NavMenuCheck`, `NavIconButton`, `SubBar`, `SubBarField`, `SubBarGroup`, `StickyNav`, `PreviewStrip`, `PreviewStripButton` (`kit/AppNav.tsx`); new code uses them until C2 settles a final piece. The menu panels and rows inside the nav are the popover family's.
 
@@ -266,7 +268,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **Counts.** The strip and Today's bar count 0 at every stage; the strip adds one `ClosedChip`, and Today's bar is one `mute` segment, "Closed N". No money figure moves.
 - **The season picker** (`components/YearSelector.tsx`, app-wide) lists a closed season in muted ink, with a hover title ("2025 is closed: shown as history"). No lock mark (owner ruling 2026-10-29) and no Unlock; it stays selectable.
 - **Tabs** are `AidTabNav`, at 14/600. The active tab is primary, counts are at 400, and page-level actions go in the right slot.
-- The faint background grid behind every page (`index.css`, `body::before`) is intentional. Keep it.
+- **The page background is plain** (owner, 2026-12-23): the page colour and nothing behind it, no grid, no glow, on every page. Sign-in and the program picker still draw their own soft gradient and mountain line over it.
 
 ## 13. Figure cards
 
@@ -294,7 +296,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## 14. Sessions and programs
 
-**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (#2790 governs any change to it):
+**The session vocabulary has three forms and is owned by `utils/sessionName.ts`** (ruled in #2790; there is no fourth, and every call gives the session's type):
 
 | Form | Example | Use |
 |------|---------|-----|
@@ -302,6 +304,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 | Short | Session 2, AG 2 (7-8), Family Camp 2 (no subtitle) | Other one-line cells (`aidSessionName`: tiny for Family Camp, short for the rest) |
 | Full | As that year's `camp_sessions` record stores it | Every cell's title, and household headings |
 
+- **Two sessions of one season that would print the same both use the next longer form**, tiny then short then full (`utils/namesApart.ts`; `seasonNamer`, and `aidTinyNamer` in Camperships). Never write that check again on a page.
 - **Statistics › Session rows** show the full name when it fits on one line, and the short form otherwise (`aidCellShortName`, `reports/SessionNameCell.tsx`).
 - **Counselor and Specialist In-Training show as one "SCIT"** in Camperships only (`SCIT`, `components/camperships/sessions/sessionShort.ts`). The app-wide vocabulary is untouched.
 - **A Family Camp short form never carries a subtitle**, because themes move between numbers year to year.

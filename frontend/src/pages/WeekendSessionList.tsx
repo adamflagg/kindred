@@ -47,7 +47,7 @@ import { BandFigure } from '../kit/Tiles'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { keepSeason } from '../utils/programUrls'
-import { sessionName } from '../utils/sessionName'
+import { seasonNamer } from '../utils/sessionName'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 
@@ -169,10 +169,10 @@ function WeekendRow({
   const isMuted = isCompleted || isCancelled
   const isAdult = session.session_type === 'adult'
   const dates = formatDayRange(session.start_date, session.end_date)
-  const short = sessionName(session.name, session.session_type, 'identity')
-  // The second line under the title — not a form of the name, so it is read
-  // off the same split the identity form uses.
-  const { qualifier } = splitWeekendName(session.name)
+  const short = seasonNamer(siblings, 'short')(session)
+  // The second line under the title — not a form of the name. Two weekends that
+  // would read the same print in full, which holds this line already.
+  const qualifier = short === session.name ? '' : splitWeekendName(session.name).qualifier
 
   return (
     <LanderRow
