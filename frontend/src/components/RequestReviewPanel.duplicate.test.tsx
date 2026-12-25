@@ -5,7 +5,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import RequestReviewPanel from './RequestReviewPanel'
@@ -21,6 +21,7 @@ const db = vi.hoisted(() => ({ rows: [] as unknown[], update: vi.fn() }))
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
+    authStore: { token: '' },
     collection: (name: string) => ({
       getFullList: () => Promise.resolve(name === 'bunk_requests' ? [...db.rows] : []),
       getList: () => Promise.resolve({ items: [], totalItems: 0 }),
@@ -114,6 +115,45 @@ describe('an edit that repeats another request', () => {
     await waitFor(() => expect(db.update).toHaveBeenCalledTimes(1))
     expect(db.update).toHaveBeenCalledWith('c', expect.objectContaining({ requestee_id: 102 }))
     expect(asked()).toBeNull()
+  })
+
+  // The rows are still as they were before the edit, so the merge window must be told what staff asked for.
+  describe('Merge Requests', () => {
+    const post = vi.fn()
+    beforeEach(() => {
+      post.mockReset().mockResolvedValue(new Response('{}'))
+      vi.stubGlobal('fetch', post)
+    })
+    afterEach(() => vi.unstubAllGlobals())
+    const mergeAsOffered = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Merge Requests' }))
+      await screen.findByLabelText('Final request type')
+      fireEvent.click(screen.getAllByRole('button', { name: 'Merge Requests' }).at(-1)!)
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+      const [url, { body }] = post.mock.calls[0] as [string, { body: string }]
+      expect(url).toBe('/api/requests/merge')
+      return JSON.parse(body) as unknown
+    }
+
+    it('offers the type just picked, on the request it was picked for', async () => {
+      renderPanel([row('a', 201, 102, 'not_bunk_with'), row('b', 201, 102, 'bunk_with')])
+      await changeType(201, 'Not Bunk With', 'Bunk With')
+      expect(await mergeAsOffered()).toEqual({
+        request_ids: ['a', 'b'],
+        keep_target_from: 'a',
+        final_type: 'bunk_with',
+      })
+    })
+
+    it('offers the camper just picked, not the one before', async () => {
+      renderPanel([row('a', 201, 103, 'bunk_with'), row('b', 201, 102, 'bunk_with')])
+      fireEvent.click((await screen.findAllByText('Pick 102'))[0]!)
+      expect(await mergeAsOffered()).toEqual({
+        request_ids: ['a', 'b'],
+        keep_target_from: 'b',
+        final_type: 'bunk_with',
+      })
+    })
   })
 
   it('sees a request that became the same after the page opened', async () => {

@@ -34,7 +34,7 @@ import CreateRequestModal from './CreateRequestModal'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { CamperRequestSummary } from './CamperRequestSummary'
-import MergeRequestsModal from './MergeRequestsModal'
+import MergeRequestsModal, { type MergeOffer } from './MergeRequestsModal'
 import SplitRequestModal from './SplitRequestModal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
@@ -146,7 +146,10 @@ export default function RequestReviewPanel({
   // from `selectedRequests` -- so the success path's `setSelectedRequests(new
   // Set())` flipped the gate false and yanked the dialog out mid-fade. The
   // snapshot holds the pair being merged through the close.
-  const mergeDialog = useRetainedDialog<BunkRequestsResponse[]>()
+  const mergeDialog = useRetainedDialog<{
+    requests: BunkRequestsResponse[]
+    offer?: MergeOffer | undefined
+  }>()
   // kindred#2538: always-mounted, on the retained SNAPSHOT.
   //
   // This is the dialog whose obvious conversion was refuted (#2538's ⛔
@@ -945,13 +948,14 @@ export default function RequestReviewPanel({
   // list directly would let an active search hide a legitimate member and open
   // a one-item dialog.
   const openMergeFor = useCallback(
-    (ids: Set<string>) => {
-      mergeDialog.open(
-        orderByTablePosition(
+    (ids: Set<string>, offer?: MergeOffer) => {
+      mergeDialog.open({
+        requests: orderByTablePosition(
           requests.filter((r) => ids.has(r.id)),
           sortedRequests
-        )
-      )
+        ),
+        offer,
+      })
     },
     [requests, sortedRequests, mergeDialog]
   )
@@ -968,7 +972,13 @@ export default function RequestReviewPanel({
       // reading it in this same handler would snapshot the PREVIOUS selection.
       // The conditional mount this replaced was immune because it mounted a
       // render later, after the memo had recomputed.
-      openMergeFor(selectedIds)
+      // The edit was never saved, so the window is told what it asked for: the camper just picked is on the
+      // other request; a type just picked goes on the edited one, which keeps its own status.
+      const { id, updates, request } = pendingUpdate
+      openMergeFor(selectedIds, {
+        targetId: updates.requestee_id === undefined ? id : conflictingRequest.id,
+        type: updates.request_type ?? request.request_type,
+      })
       clearConflicts()
       setPendingUpdate(null)
       setConflictingRequest(null)
@@ -1581,8 +1591,8 @@ export default function RequestReviewPanel({
 
         {/* Merge Requests Modal — gated on the SNAPSHOT, not on `canMerge`
             (kindred#2538). An explicit null check, per useRetainedDialog: the
-            payload is an array, and `{data && …}` would be a truthiness test
-            on it. Clearing the selection on success no longer empties the card
+            hook's payload can be falsy, and `{data && …}` would be a truthiness
+            test on it. Clearing the selection on success no longer empties the card
             grid mid-fade, because the dialog is reading the snapshot. */}
         {mergeDialog.data !== null && (
           <MergeRequestsModal
@@ -1590,7 +1600,8 @@ export default function RequestReviewPanel({
             nonce={mergeDialog.nonce}
             afterLeave={mergeDialog.afterLeave}
             onClose={() => mergeDialog.close()}
-            requests={mergeDialog.data}
+            requests={mergeDialog.data.requests}
+            offer={mergeDialog.data.offer}
             onMergeComplete={() => {
               mergeDialog.close()
               setSelectedRequests(new Set())

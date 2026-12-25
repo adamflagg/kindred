@@ -204,9 +204,9 @@ export function useSiblings(
     },
     enabled: !!(householdId && householdId > 0),
     // Deliberately below the app default: each sibling's cabin comes from
-    // bunk_assignments. Refresh Bunking and a sync invalidate this key, but a
-    // move on the board doesn't, so a cached list would keep showing a cabin
-    // the board has since changed.
+    // bunk_assignments. Refresh Bunking and a sync seen on Manage > Sync
+    // invalidate this key, but nothing does when the hourly sync finishes, so a
+    // cached list would keep showing a cabin CampMinder has since changed.
     staleTime: 0,
   })
 

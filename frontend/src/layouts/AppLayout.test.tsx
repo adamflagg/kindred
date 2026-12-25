@@ -1450,6 +1450,9 @@ describe('when an uploaded CSV has been read', () => {
     client.setQueryData(count, 3)
     const answers = queryKeys.originalBunkRequestsByRequesterCmId(1000001, 2026)
     client.setQueryData(answers, [])
+    // An open merged row's sources: reading a CSV can merge another answer into it.
+    const sources = [...queryKeys.expandedSourceLinksPrefix(), 'request-1']
+    client.setQueryData(sources, [])
     const page = () => (
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/summer/sessions']}>
@@ -1465,5 +1468,6 @@ describe('when an uploaded CSV has been read', () => {
     rerender(page())
     expect(client.getQueryState(count)?.isInvalidated).toBe(true)
     expect(client.getQueryState(answers)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(sources)?.isInvalidated).toBe(true)
   })
 })
