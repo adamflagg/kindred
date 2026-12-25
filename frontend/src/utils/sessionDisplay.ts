@@ -16,9 +16,8 @@ import { sessionName } from './sessionName'
  * Weekend"), and everything else prints whole: real summer names are already
  * concise, and Starter Camp's trailing digit is meaningful.
  *
- * A record is taken at its word: with no `session_type` it passes `''`, so
- * the short form does NOT infer AG from the name the way it does for the
- * untyped metrics rows.
+ * A record is taken at its word: with no `session_type` it passes `''`, which
+ * reads as a camp session, whatever the name says.
  *
  * @returns Short name, or null if no session/name to display.
  */
