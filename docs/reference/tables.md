@@ -781,7 +781,9 @@ tokens last 12 hours (1500000241).
 The admin audit log (Manage > Audit Log): access, roles, view-as sessions, Manage-menu settings,
 successful sign-ins, and anything a superuser other than Kindred's service does through a record,
 collection or settings request. Impersonating another account is logged for every superuser, the
-service included. Emptying a collection through the truncate route is one `pb_admin`
+service included. A session fee or the aid deadline saved on Manage > Registration is written by the
+service (FastAPI holds the Round 1 lock) but logged as the person who saved it, one row per session
+(`pocketbase/seasonfacts`). Emptying a collection through the truncate route is one `pb_admin`
 `delete` row, its `detail` carrying `operation: truncate` and the record count. Backups are not
 logged. The `ip` is always the address the proxy set: a batch sub-request's own address headers are
 dropped before it runs. Written only by
@@ -793,7 +795,7 @@ import through the API. Only a migration can change the collection.
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | select (required) | `access`, `roles`, `view_as`, `settings`, `pb_admin`, `sign_in`. `access` includes giving or taking a person's role (`user_roles`); `roles` is role definitions only |
-| `action` | text (required) | `create`, `update`, `delete`, `sign_in`, `view_as_start`, `view_as_stop`, `sync_run`, `roll_forward`, `schema_change`, `settings_change`, `admin_granted`, `admin_removed`, `impersonate` |
+| `action` | text (required) | `create`, `update`, `delete`, `sign_in`, `view_as_start`, `view_as_stop`, `sync_run`, `roll_forward`, `schema_change`, `settings_change`, `admin_granted`, `admin_removed`, `impersonate`, `session_lineage`, `session_fee`, `aid_deadline` |
 | `actor_kind` | select (required) | `user`, `superuser`, `system` (the Pocket ID admin-group sync) |
 | `actor_id`, `actor_email`, `actor_name` | text | The real person, copied at write time (under "view as", the admin, never the stand-in) |
 | `collection`, `record_id` | text | What was written; empty for sign-ins and actions |
@@ -855,7 +857,7 @@ imported a file: it is how the next import knows which upload the notes came fro
 | `duration` | number | Run length in seconds |
 | `started` / `ended` | date | Run window |
 | `error` | text | Failure reason, truncated to 20,000 runes |
-| `sub_stats` | json | Per-sub-entity counters for combined syncs. On `bunk_requests` runs, `csv.upload` names the uploaded file the run imported (when it was uploaded, a hash of its contents) |
+| `sub_stats` | json | Per-sub-entity counters for combined syncs. On `bunk_requests` runs, `csv.upload` names the uploaded file the run imported (when it was uploaded, a hash of its contents); `csv.refused` is there instead when the run refused the file as older (when that file, and the one whose notes were kept, were uploaded) |
 
 **Indexes**: `started`, `(service, started)`, `batch_id`, `year`
 

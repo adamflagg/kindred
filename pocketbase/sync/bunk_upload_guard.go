@@ -36,7 +36,14 @@ type UploadStamp struct {
 	ContentHash string    `json:"content_hash"`
 }
 
-// csvSubStats is the bunk_requests run's SubStats key for the upload it imported.
+// RefusedUpload is what a run that refused an older file says about it: when that file was uploaded, and
+// when the upload whose notes were kept was. Manage > Sync shows both.
+type RefusedUpload struct {
+	FileUploadedAt time.Time `json:"file_uploaded_at"`
+	KeptUploadedAt time.Time `json:"kept_uploaded_at"`
+}
+
+// csvSubStats is the bunk_requests run's SubStats key for the upload it imported, or refused.
 const csvSubStats = "csv"
 
 // bunkRequestsCSVPath is where the season's uploaded CSV is kept.

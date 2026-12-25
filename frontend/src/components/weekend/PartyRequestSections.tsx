@@ -46,11 +46,16 @@ function adultRegSources(party: RosterPartyRow): AdultRegWordsSource[] {
   )
 }
 
-const needsFold = (rows: ReactNode) => (
-  <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
-    {rows}
-  </PanelFold>
-)
+/** The needs section's band, for every weekend panel that has needs to show. */
+export function HousingNeedsFold({ children }: { children: ReactNode }) {
+  return (
+    <PanelFold title="Housing needs" icon={BedDouble} tone="stone">
+      {children}
+    </PanelFold>
+  )
+}
+
+const needsFold = (rows: ReactNode) => <HousingNeedsFold>{rows}</HousingNeedsFold>
 
 /** What someone wrote on their Jotform, for a guest or for a write-in linked to a filing. */
 export function BunkingRequestFold({
