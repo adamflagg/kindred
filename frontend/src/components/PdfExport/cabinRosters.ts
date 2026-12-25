@@ -8,7 +8,7 @@ import type { BunkRequestsResponse } from '../../types/pocketbase-types'
 import { SourceField, type SourceFieldValue } from '../../types/sourceField'
 import { displayCampMinderAge } from '../../utils/age'
 import { DEFAULT_BUNK_CAPACITY } from '../../utils/capacityConstants'
-import { getDisplayAgeForYear } from '../../utils/displayAge'
+import { ageText, shownAge } from '../../utils/displayAge'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
 import { NOT_MERGED_AWAY } from '../../utils/bunkRequestFilters'
@@ -142,8 +142,10 @@ export function buildCabinRosters({
   return [...placed]
     .sort(([a], [b]) => byName(a, b))
     .map(([name, inCabin]) => {
-      const ageOf = (c: Camper) => getDisplayAgeForYear(c, year, c.expand?.session?.start_date) ?? 0
-      const ages = inCabin.map(ageOf)
+      // A camper with no birthdate has no age, so the range leaves them out, as the board's does.
+      const ages = inCabin
+        .map((c) => shownAge(c, year, c.expand?.session?.start_date))
+        .filter((age) => age !== null)
       const [youngest, oldest] = [Math.min(...ages), Math.max(...ages)].map(displayCampMinderAge)
       const grades = [...new Set(inCabin.map((c) => c.grade))].sort((a, b) => a - b)
 
@@ -182,16 +184,19 @@ export function buildCabinRosters({
         summary: [
           `${String(inCabin.length)} of ${String(DEFAULT_BUNK_CAPACITY)} beds`,
           `${inWords.format(grades.map(formatGradeOrdinal))} grade`,
-          youngest === oldest
-            ? `age ${youngest ?? ''}`
-            : `ages ${youngest ?? ''} to ${oldest ?? ''}`,
-        ].join(' · '),
+          ages.length > 0 &&
+            (youngest === oldest
+              ? `age ${youngest ?? ''}`
+              : `ages ${youngest ?? ''} to ${oldest ?? ''}`),
+        ]
+          .filter(Boolean)
+          .join(' · '),
         campers: people.map(({ camper, theirs, uncounted }) => ({
           id: camper.id,
           firstName: camper.first_name ?? '',
           lastName: camper.last_name ?? '',
           grade: formatGradeOrdinal(camper.grade),
-          age: displayCampMinderAge(ageOf(camper)),
+          age: ageText(camper, year, camper.expand?.session?.start_date, displayCampMinderAge),
           requests: theirs.map((r) => ({
             text: textOf(r),
             ...resultOf(r),

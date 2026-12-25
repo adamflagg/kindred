@@ -451,6 +451,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 - **Flow and level**: `age_flow_inversion`, `level_regression`
 - **Isolation**: `isolation_risk`
 - **Assignment Coverage**: `unassigned_campers`, `stale_assignments`, `no_requests`
+- **Data to fix in CampMinder**: `missing_birthdate`, one per enrolled camper with no birthdate. The age checks leave them out.
 
 **Severity Levels:**
 - `error`: Critical issues that must be resolved (e.g., negative request violations)

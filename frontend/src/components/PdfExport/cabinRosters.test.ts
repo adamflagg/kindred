@@ -101,6 +101,33 @@ describe('buildCabinRosters', () => {
     expect(roster?.summary).toBe('2 of 12 beds · 5th and 6th grade · ages 10.07 to 11.11')
   })
 
+  it('leaves a camper with no birthdate out of the ages, and says so in their row', () => {
+    const noBirthdate = (name: string, cabin: string) => ({
+      ...camper(name, cabin, { birthdate: '' }),
+      age: 0, // How PocketBase stores a missing number.
+    })
+    const rosters = build([
+      camper('Pilar Birdsong', 'G-1', { birthdate: '2014-11-20' }),
+      noBirthdate('Greta Nakagawa', 'G-1'),
+      camper('Quiana Voss', 'G-1', { birthdate: '2013-08-01' }),
+      noBirthdate('Renata Fairweather', 'G-2'),
+    ])
+    expect(rosters.map((r) => r.summary)).toEqual([
+      '3 of 12 beds · 5th grade · ages 10.07 to 11.11',
+      '1 of 12 beds · 5th grade',
+    ])
+    expect(rosters[0]?.campers.map((c) => c.age)).toEqual(['10.07', 'No birthdate', '11.11'])
+  })
+
+  it('still counts a birthdate after the day shown as age 0, in the row and in the ages', () => {
+    const [roster] = build([
+      camper('Pilar Birdsong', 'G-1', { birthdate: '2014-11-20' }),
+      camper('Quiana Voss', 'G-1', { birthdate: '2031-08-01' }),
+    ])
+    expect(roster?.campers.map((c) => c.age)).toEqual(['10.07', '0.00'])
+    expect(roster?.summary).toContain('ages 0.00 to 10.07')
+  })
+
   it('says whether each family request was met, and where the friend is when it was not', () => {
     const asker = camper('Pilar Birdsong', 'G-1')
     const together = camper('Quiana Voss', 'G-1')
