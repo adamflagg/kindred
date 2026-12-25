@@ -9,7 +9,7 @@ import CamperCard from './CamperCard'
 import { useBunkRequestsFromContext } from '../hooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { getDisplayAgeForYear, shownAge } from '../utils/displayAge'
-import { displayCampMinderAge } from '../utils/age'
+import { ageToMonths, displayCampMinderAge } from '../utils/age'
 import { useYear } from '../hooks/useCurrentYear'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { BunkUtilizationBar } from './BunkUtilizationBar'
@@ -215,7 +215,7 @@ function BunkCard({
     const oldest = ages.at(-1)
     if (youngest !== undefined && oldest !== undefined) {
       ageRange = { youngest, oldest }
-      ageGapWarning = oldest - youngest > 2.0 // 24 months
+      ageGapWarning = ageToMonths(oldest) - ageToMonths(youngest) > 24
     }
 
     return {

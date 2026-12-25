@@ -77,3 +77,13 @@ export function displayCampMinderAge(age: number): string {
 export function displayTruncatedAge(age: number): string {
   return String(Math.trunc(age))
 }
+
+/**
+ * A CampMinder age in whole months (12.11 is 12 years 11 months), for comparing two ages:
+ * subtracting the raw yy.mm values is wrong across a year end and off by a float's width at an exact
+ * gap. The twin of the server's `age_to_months` (`bunking/solver/constraints/helpers.py`).
+ */
+export function ageToMonths(age: number): number {
+  const years = Math.trunc(age)
+  return years * 12 + Math.round((age - years) * 100)
+}

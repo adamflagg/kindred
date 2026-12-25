@@ -126,7 +126,7 @@ const spinnerEntries: KitEntry[] = [
   entry(
     'state.spinner-refresh',
     'Spinner',
-    ['components/admin/SheetsTab.tsx', 'components/admin/ConfigTab.tsx'],
+    ['components/admin/SheetsTab.tsx', 'components/admin/SummerSetupPage.tsx'],
     ['state.spinner', 'state.spinner-primary'],
     'The refresh arrows; turns only while busy (spinning prop). Sizes 3.5, 4 and 6.',
     () => <Spinner icon="refresh" size="4" />,
@@ -644,7 +644,7 @@ const EMPTY: Array<{
     variant: 'config',
     id: 'config',
     icon: Search,
-    origin: ['components/admin/ConfigTab.tsx'],
+    origin: ['components/admin/SummerSetupPage.tsx'],
     nearest: ['state.empty-sheets'],
     note: 'Muted block with a half-faded 10 icon and a base-size line.',
   },
@@ -860,7 +860,7 @@ const ERRORS: Array<{
   {
     variant: 'config',
     id: 'config',
-    origin: ['components/admin/ConfigTab.tsx'],
+    origin: ['components/admin/SummerSetupPage.tsx'],
     nearest: ['state.error-sheets'],
     note: 'Red card with a centred circle icon and one line.',
   },

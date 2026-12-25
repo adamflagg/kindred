@@ -73,6 +73,14 @@ func TestStaffSaveEndsASessionMoveSetAside(t *testing.T) {
 			body:       `{"status":"declined","staff_touched":true}`,
 			wantStatus: "declined", wantReason: ReasonSessionMismatch,
 		},
+		{
+			// Undo writes back what the row was, note included, onto a row the Reject took the note off.
+			name:   "staff undo that",
+			stored: map[string]any{"merged_from": []string{"abc"}},
+			body: `{"status":"declined","disposition_reason":"session_mismatch","staff_touched":false,` +
+				`"metadata":{"merged_from":["abc"],"before_session_move":{"status":"resolved"}}}`,
+			wantStatus: "declined", wantReason: ReasonSessionMismatch, wantNote: true,
+		},
 	} {
 		headers := map[string]string{}
 		scenario := tests.ApiScenario{

@@ -514,6 +514,124 @@ async def test_an_option_kept_on_an_older_snapshot_is_repriced_for_compare_but_k
     assert workspace.options[0].record.results.round1 == Decimal(2600)
 
 
+# --- after a session fee changes, every option is priced at the same fees ------------------------------
+
+
+def _double_every_fee(world: World) -> None:
+    """Manage › Registration's Save: twice every session's fee. No application moves, so freezing writes nothing."""
+    world.facts.prices[YEAR] = {
+        cm_id: replace(p, price=p.price * 2 if p.price is not None else None)
+        for cm_id, p in world.facts.prices[YEAR].items()
+    }
+
+
+def _count_pricing(monkeypatch: pytest.MonkeyPatch) -> list[AidRules]:
+    priced: list[AidRules] = []
+
+    async def counting(snapshot: SeasonSnapshot, document: AidRules, *args: Any, **kwargs: Any) -> PricedSeason:
+        priced.append(document)
+        return await price_document(snapshot, document, *args, **kwargs)
+
+    monkeypatch.setattr(service_module, "price_document", counting)
+    return priced
+
+
+@pytest.mark.asyncio
+async def test_after_a_fee_change_the_same_rules_read_the_same_figure_everywhere() -> None:
+    world = await _started()  # A: the rules in effect, 2,600
+    await _kept_b(world)  # B: A +5, 2,800; FINANCE's draft is B's document
+    _double_every_fee(world)
+    snapshot = await world.store.latest_snapshot(YEAR)
+    assert await world.service.freeze(YEAR, FINANCE) == snapshot  # Update Applications has nothing to bring
+    workspace = await world.service.workspace(YEAR, FINANCE)
+    assert workspace.draft is not None
+    assert workspace.draft.results is not None
+    live = (await world.service.evaluate(YEAR, workspace.draft.document)).results  # what Spend shows
+    assert live.round1 == Decimal(5600)
+    assert workspace.draft.results.round1 == live.round1
+    rules, draft, a, b = (await world.service.compare(YEAR, FINANCE, ["A", "B"], rules=True)).columns
+    assert (draft.results.round1, b.results.round1) == (live.round1, live.round1)
+    assert (rules.results.round1, a.results.round1) == (Decimal(5200), Decimal(5200))
+
+
+@pytest.mark.asyncio
+async def test_after_a_fee_change_up_and_down_count_against_the_rules_at_the_new_fees() -> None:
+    """A fee change alone moves no option against the rules in effect: A is those rules, so it is 0 up and 0 down."""
+    world = await _started()
+    _double_every_fee(world)
+    draft, a = (await world.service.compare(YEAR, FINANCE, ["A"])).columns
+    assert (draft.up, draft.down, a.up, a.down) == (0, 0, 0, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_first_fee_on_an_unpriced_session_reprices_a_kept_option() -> None:
+    world = await _world()
+    fees = world.facts.prices[YEAR]
+    world.facts.prices[YEAR] = {}  # no session priced yet
+    await world.service.freeze(YEAR, FINANCE)
+    await world.service.start_from_rules(YEAR, FINANCE)
+    world.facts.prices[YEAR] = fees
+    _, a = (await world.service.compare(YEAR, FINANCE, ["A"])).columns
+    assert a.results.round1 == Decimal(2600)
+
+
+@pytest.mark.asyncio
+async def test_a_fee_change_marks_kept_options_and_trail_rows_stale_and_a_new_keep_is_not() -> None:
+    world = await _started()
+    await _kept_b(world)
+    _double_every_fee(world)
+    assert [o.stale for o in (await world.service.workspace(YEAR, FINANCE)).options] == [True, True]
+    assert (await world.service.rename(YEAR, "B", "Every tier up", FINANCE)).stale
+    await world.service.save_draft(YEAR, _shifted(intake_rules(), "10"), FINANCE)
+    rows, _ = await world.service.trail(YEAR, page=1, per_page=50)
+    assert [r.stale for r in rows] == [False, True, True]
+    await world.service.keep(YEAR, FINANCE)
+    kept = (await world.service.workspace(YEAR, FINANCE)).options
+    assert [(o.record.code, o.stale) for o in kept] == [("A", True), ("B", True), ("C", False)]
+    assert kept[0].record.results.round1 == Decimal(2600)  # what it priced the day it was kept stays as recorded
+
+
+@pytest.mark.asyncio
+async def test_with_the_fees_unchanged_kept_figures_are_still_reused(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = await _started()
+    await _kept_b(world)
+    world.facts.deadlines[YEAR] = date(2027, 2, 20)  # the aid deadline prices nothing
+    priced = _count_pricing(monkeypatch)
+    workspace = await world.service.workspace(YEAR, FINANCE)
+    assert [o.stale for o in workspace.options] == [False, False]
+    await world.service.compare(YEAR, FINANCE, ["A", "B"], rules=True, draft=False)
+    assert priced == []
+
+
+@pytest.mark.asyncio
+async def test_figures_stored_without_the_fees_they_used_are_priced_again() -> None:
+    """An option or a trail row from before the fees were recorded: nothing says which fees it used."""
+    world = await _started()
+    await _kept_b(world)
+    for collection in (AID_SCENARIO_OPTIONS, AID_SCENARIO_TRAIL):
+        for row in world.store.rows[collection]:
+            row.results = {key: value for key, value in row.results.items() if key != "fees_used"}
+    _double_every_fee(world)
+    workspace = await world.service.workspace(YEAR, FINANCE)
+    assert [o.stale for o in workspace.options] == [True, True]
+    assert workspace.draft is not None
+    assert workspace.draft.results is not None
+    assert workspace.draft.results.round1 == Decimal(5600)
+    _, a, b = (await world.service.compare(YEAR, FINANCE, ["A", "B"])).columns
+    assert (a.results.round1, b.results.round1) == (Decimal(5200), Decimal(5600))
+
+
+@pytest.mark.asyncio
+async def test_a_rename_that_cannot_read_the_fees_writes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fees are read before the write, so a failed read never answers an error for a rename that landed."""
+    world = await _started()
+    writes = len(world.store.operations)
+    monkeypatch.setattr(world.facts, "fetch", AsyncMock(side_effect=SeasonFactsCorruptError(YEAR, "soon")))
+    with pytest.raises(SeasonFactsCorruptError):
+        await world.service.rename(YEAR, "A", "Every tier up", FINANCE)
+    assert len(world.store.operations) == writes
+
+
 @pytest.mark.asyncio
 async def test_fit_to_budget_uses_the_pools_summed_round1_remaining_and_names_the_tightest_pool() -> None:
     world = await _started()

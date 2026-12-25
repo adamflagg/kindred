@@ -477,7 +477,7 @@ The result has the target of `keep_target_from` and the type `final_type`. It is
 - **504**: the save may or may not have gone through
 
 #### POST /api/requests/split
-Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge: `new_type` and `new_target_id` are accepted and not applied.
+Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge.
 
 ---
 

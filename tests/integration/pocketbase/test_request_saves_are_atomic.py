@@ -70,7 +70,7 @@ class Camper:
         return await self.routes.merge_requests(body, SimpleNamespace())
 
     async def split(self, kept_id: str, *request_ids: str) -> Any:
-        sources = [{"original_request_id": r, "new_type": "bunk_with"} for r in request_ids]
+        sources = [{"original_request_id": r} for r in request_ids]
         body = self.routes.SplitRequestsRequest.model_validate({"request_id": kept_id, "split_sources": sources})
         return await self.routes.split_requests(body, SimpleNamespace())
 

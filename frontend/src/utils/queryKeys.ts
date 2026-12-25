@@ -405,6 +405,9 @@ export const queryKeys = {
     point?: number | string,
     duration?: string
   ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
+  /** Its Weekend and Bay Area sections, read at the same `point`. */
+  forecastPrograms: (year: number, point?: number | string) =>
+    ['metrics', 'forecast', 'programs', year, point] as const,
   /** Root prefix for invalidating every forecast query at once. */
   forecastRoot: () => ['metrics', 'forecast'] as const,
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,
@@ -488,7 +491,8 @@ export const queryKeys = {
   bunkStaffPrefix: () => ['bunk-staff'] as const,
 
   // Geo Management (Tier 2 - user data)
-  geoGapsPrefix: (category: string, year: number) => ['geo', 'gaps', category, year] as const,
+  // Every geo read, the Analytics map's included: what a save on that page makes stale.
+  geoPrefix: () => ['geo'] as const,
   geoGaps: (category: string, year: number, activeOnly?: boolean) =>
     ['geo', 'gaps', category, year, activeOnly] as const,
   geoCanonicals: (category: string, query: string, year: number) =>
@@ -604,6 +608,9 @@ export const queryKeys = {
   // source linkages. Pass `includeSourceLinks: true` to invalidate these.
   sourceLinksPrefix: () => ['source-links'] as const,
   expandedSourceLinksPrefix: () => ['expanded-source-links'] as const,
+  /** What is merged into one request: the Split window's list. */
+  absorbedRequests: (requestId: string | undefined) => ['absorbed-requests', requestId] as const,
+  absorbedRequestsPrefix: () => ['absorbed-requests'] as const,
 
   // Solver runs (debug view) — see frontend/src/hooks/useSolverRuns.ts
   solverRunsPrefix: () => ['solver-runs'] as const,
@@ -971,7 +978,8 @@ export const queryKeys = {
 }
 
 /** The Reports reads that are per season (slice 4). */
-export type AidReportKey = 'statistics' | 'programs' | 'committee' | 'development' | 'zip'
+export type AidReportKey =
+  'statistics' | 'programs' | 'committee' | 'prices' | 'development' | 'zip'
 
 /**
  * Invalidate every React Query key consumed by request-derived UI
@@ -1014,6 +1022,7 @@ export function invalidateRequestQueries(
   if (options.includeSourceLinks) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.sourceLinksPrefix() })
     void queryClient.invalidateQueries({ queryKey: queryKeys.expandedSourceLinksPrefix() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.absorbedRequestsPrefix() })
   }
 }
 

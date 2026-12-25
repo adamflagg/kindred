@@ -172,3 +172,17 @@ describe('BunkCard ages on a past-year board', () => {
     ])
   })
 })
+
+describe('BunkCard warns past 24 months, counted in whole months as the solver does', () => {
+  // Ages at the 2025-07-06 session start.
+  it.each([
+    ['exactly 24 months', '2011-06-01', '2009-06-01', 'Ages: 14.01 - 16.01'],
+    ['exactly 24 months, younger', '2019-02-01', '2017-02-01', 'Ages: 6.05 - 8.05'],
+    ['25 months', '2011-06-01', '2009-05-01', 'Ages: 14.01 - 16.02 ⚠️'],
+    ['25 months across a year end', '2012-08-01', '2010-07-01', 'Ages: 12.11 - 15.00 ⚠️'],
+  ])('%s', (_gap, youngest, oldest, range) => {
+    const campers = [camper('Priya Greenhalgh', 0, youngest), camper('Greta Nakagawa', 0, oldest)]
+    render(<BunkCard bunk={{ ...bunk, campers }} defaultCapacity={12} />)
+    expect(screen.getByText(/^Ages:/).textContent).toBe(range)
+  })
+})

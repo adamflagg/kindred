@@ -1,4 +1,4 @@
-/** The card's two columns of sessions: camp, quests and teens with their grades; weekends and the rest with a fee. */
+/** The card's two columns of sessions: camp, quests and teens with their grades; weekends and the rest with a goal and a fee. */
 import { useState } from 'react'
 
 import { FoldToggle } from '../../../kit/FoldRow'
@@ -18,7 +18,7 @@ import {
 } from './seasonSetupModel'
 
 const CAMP_GRID = 'grid grid-cols-[minmax(0,1fr)_148px_48px_52px_92px] items-center gap-x-3'
-const FEE_GRID = 'grid grid-cols-[minmax(0,1fr)_84px_76px] items-center gap-x-3'
+const FEE_GRID = 'grid grid-cols-[minmax(0,1fr)_52px_84px_76px] items-center gap-x-3'
 const HEAD = `${KIT_SMALL} border-border border-b leading-[22px] font-semibold`
 const ROW = `${KIT_ROW_RULE} min-h-[30px]`
 /** A box's width, shared with its heading, which sits centered over it (Adam, 2026-12-23). The "$" is outside both. */
@@ -61,11 +61,16 @@ function NameCell({ row }: { readonly row: ShownRow }) {
     filled.length > 0 &&
     FEE_FIELDS.every((f) => row.filledFrom[f] !== undefined || row.values[f] === row.stored[f])
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 py-1">
+    <div
+      className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 py-1 ${row.goalOnly === 'bmitzvah' ? 'pl-3' : ''}`}
+    >
       <span title={row.fullName}>{row.name}</span>
       {row.yearName !== '' && <span className={KIT_SMALL}>{row.yearName}</span>}
       {row.key === 'type_bmitzvah' && row.sessions > 1 && (
         <span className={KIT_SMALL}>one fee for all {row.sessions} sessions</span>
+      )}
+      {row.goalOnly === 'hebrew' && row.sessions > 1 && (
+        <span className={KIT_SMALL}>one goal for all {row.sessions} classes</span>
       )}
       {filled.length > 0 && <span className={KIT_SMALL}>filled from {filled.join(' and ')}</span>}
       {row.readOnly !== null && (
@@ -120,6 +125,34 @@ function FeeBox({
   )
 }
 
+function CountBox({
+  row,
+  field,
+  word,
+  width,
+  onChange,
+}: RowProps & {
+  readonly field: 'capacity_override' | 'participant_goal'
+  readonly word: string
+  readonly width: string
+}) {
+  return (
+    <NumberBox
+      label={`${row.name} ${word}`}
+      value={row.values[field]}
+      disabled={row.readOnly !== null}
+      onChange={(value) => {
+        onChange(row.key, field, value)
+      }}
+      className={width}
+    />
+  )
+}
+
+const GoalBox = (props: RowProps) => (
+  <CountBox {...props} field="participant_goal" word="Goal" width={WIDTH.goal} />
+)
+
 function CampRow({ row, onChange }: RowProps) {
   const off = row.readOnly !== null
   const grade = (field: 'min_grade' | 'max_grade', word: string) => (
@@ -136,17 +169,6 @@ function CampRow({ row, onChange }: RowProps) {
       />
     </span>
   )
-  const count = (field: 'capacity_override' | 'participant_goal', word: string, width: string) => (
-    <NumberBox
-      label={`${row.name} ${word}`}
-      value={row.values[field]}
-      disabled={off}
-      onChange={(value) => {
-        onChange(row.key, field, value)
-      }}
-      className={width}
-    />
-  )
   return (
     <div data-row={row.key} className={`${CAMP_GRID} ${ROW}`}>
       <NameCell row={row} />
@@ -155,8 +177,14 @@ function CampRow({ row, onChange }: RowProps) {
         <span className="w-2 text-center">–</span>
         {grade('max_grade', 'Max Grade')}
       </span>
-      {count('capacity_override', 'Cap', WIDTH.cap)}
-      {count('participant_goal', 'Goal', WIDTH.goal)}
+      <CountBox
+        row={row}
+        field="capacity_override"
+        word="Cap"
+        width={WIDTH.cap}
+        onChange={onChange}
+      />
+      <GoalBox row={row} onChange={onChange} />
       {row.feeFrom === null ? (
         <FeeBox row={row} field="price" word="Fee" width={WIDTH.campFee} onChange={onChange} />
       ) : (
@@ -175,7 +203,8 @@ function FeeRow({ row, onChange }: RowProps) {
   return (
     <div data-row={row.key} className={`${FEE_GRID} ${ROW}`}>
       <NameCell row={row} />
-      {row.section === 'family' ? (
+      {row.takesGoal ? <GoalBox row={row} onChange={onChange} /> : <span />}
+      {row.goalOnly !== null ? null : row.section === 'family' ? (
         <>
           <FeeBox
             row={row}
@@ -220,10 +249,10 @@ export function SessionColumns({
     rows: inSection(section),
   })).filter((s) => s.rows.length > 0)
   const family = inSection('family')
-  const bmitzvah = rows.filter((r) => r.key === 'type_bmitzvah')
-  const downTheMountain = inSection('downTheMountain').filter((r) => r.key !== 'type_bmitzvah')
+  const bayArea = rows.filter((r) => r.key === 'type_bmitzvah' || r.goalOnly !== null)
+  const downTheMountain = inSection('downTheMountain').filter((r) => !bayArea.includes(r))
   // By the STORED fee, so a box does not move out from under the hand typing in it.
-  const other = [...inSection('adult'), ...bmitzvah, ...downTheMountain.filter(holdsStoredFee)]
+  const other = [...inSection('adult'), ...bayArea, ...downTheMountain.filter(holdsStoredFee)]
   const noFee = downTheMountain.filter((r) => !holdsStoredFee(r))
   const feeRow = (row: ShownRow) => <FeeRow key={row.key} row={row} onChange={onChange} />
 
@@ -253,6 +282,7 @@ export function SessionColumns({
           <div className="mb-2">
             <div className={`${FEE_GRID} ${HEAD}`}>
               <span>Family Camp</span>
+              {boxHead('Goal', WIDTH.goal)}
               {boxHead('Fee', WIDTH.fee)}
               {boxHead('Infant fee', WIDTH.infant)}
             </div>
@@ -267,7 +297,8 @@ export function SessionColumns({
         {other.length > 0 && (
           <div className="mb-2">
             <div className={`${FEE_GRID} ${HEAD}`}>
-              <span>Adult weekends and B*Mitzvah</span>
+              <span>Adult weekends, B*Mitzvah and Hebrew</span>
+              {boxHead('Goal', WIDTH.goal)}
               {boxHead('Fee', WIDTH.fee)}
             </div>
             {other.map(feeRow)}
