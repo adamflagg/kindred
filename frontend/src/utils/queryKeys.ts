@@ -405,6 +405,9 @@ export const queryKeys = {
     point?: number | string,
     duration?: string
   ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
+  /** Its Weekend and Bay Area sections, read at the same `point`. */
+  forecastPrograms: (year: number, point?: number | string) =>
+    ['metrics', 'forecast', 'programs', year, point] as const,
   /** Root prefix for invalidating every forecast query at once. */
   forecastRoot: () => ['metrics', 'forecast'] as const,
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,
