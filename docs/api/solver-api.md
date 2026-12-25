@@ -131,6 +131,8 @@ Get status and results of a solver run. `status` is `pending`, `running`, `compl
 }
 ```
 
+`stats.request_validation` says what the finished cabins did not honor: `staff_separations_broken` lists each staff keep-apart pair sharing a cabin, once (`subject_cm`, `target_cm`, `bunk_name`, and `protected_camper_cm` when it gave way so that camper keeps a family request), and `campers_without_family_request` lists each camper who had a family request the solver could have met and got none (`person_cm`, `bunk_name`).
+
 `overflow_used` is the number of bunks placed at the 13-seat overflow cap (0 on a clean 12-seat solve). `break_glass_used` is true when the request layer was relaxed to place everyone. `infeasibility_cause`, `localization` and `impossibility_report` are structured diagnostics, held in memory only; a run read back from PocketBase after a restart returns them as null.
 
 **Response (Failed):**

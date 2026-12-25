@@ -19,6 +19,7 @@ from bunking.solver.constraints.helpers import age_to_months
 if TYPE_CHECKING:
     from bunking.config import ConfigLoader
     from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectSolverInput
+    from bunking.solver.constraints.staff_separation import BrokenStaffSeparation
     from bunking.solver.impossibility import ImpossibilityReport
     from bunking.solver.logging import ConstraintLogger
 
@@ -35,6 +36,11 @@ class _RequestValidationSummaryBase(TypedDict, total=True):
     impossible_requests: int
     impossible_by_reason: dict[str, dict[str, int]]
     affected_campers: int
+
+
+class CamperWithoutFamilyRequest(TypedDict):
+    person_cm: int
+    bunk_name: str
 
 
 class RequestValidationSummary(_RequestValidationSummaryBase, total=False):
@@ -63,6 +69,10 @@ class RequestValidationSummary(_RequestValidationSummaryBase, total=False):
     # rose advisory card in the solver-success modal.
     parent_nbw_yielded_count: int
     parent_nbw_yielded: list[dict[str, Any]]
+    # What the finished cabins did not honour; the results window lists both. staff_nbw_yielded is a plan
+    # made before the solve, these are read after it.
+    staff_separations_broken: list[BrokenStaffSeparation]
+    campers_without_family_request: list[CamperWithoutFamilyRequest]
 
 
 def check_feasibility(
