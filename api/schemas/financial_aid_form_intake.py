@@ -347,6 +347,17 @@ class SupersededOut(BaseModel):
     replaced_at: str = ""  # when the newer response was submitted
 
 
+class FormResponseRequestOut(BaseModel):
+    """The request of a linked response's person that it makes (or would, had another form of theirs not made it), and
+    what becomes of it if staff Ignore… the response or link it to someone else (financial_aid_google_form.if_unlinked):
+    withdrawn or repriced on an older form of theirs before a decision, kept and flagged after one, unchanged when it
+    is priced on another form."""
+
+    request_id: str
+    session_cm_id: int  # 0 while the session is unclear
+    if_unlinked: Literal["withdrawn", "repriced", "kept", "unchanged"]
+
+
 class FormResponseOut(BaseModel):
     """One adult aid form response, as the opened Form intake row shows it. Never the respondent email (the
     link-candidates read has it), the typed birthdate, POC, race/ethnicity or gender identity."""
@@ -388,6 +399,9 @@ class FormResponseOut(BaseModel):
     ignored_by: str = ""
     ignored_at: str = ""
     look_reasons: list[LookReason] = Field(default_factory=list)
+    # A linked response's request, for the opened row's Link to Someone Else… and Ignore…; left out of the JSON for a
+    # response no person holds, or that has made no request.
+    request: FormResponseRequestOut | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class GoogleFormStatusOut(BaseModel):
