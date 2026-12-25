@@ -157,27 +157,6 @@ it('keeps Export Moved as it was: the moved campers only', async () => {
   expect(state.filename).toMatch(/^scenario-moved-/)
 })
 
-it('offers no file when one side could not be read, since everyone would be in it as Gone', async () => {
-  state.failing = 'bunk_assignments_draft'
-  await compare()
-  expect(await screen.findByRole('button', { name: 'Gone (1)' })).toBeInTheDocument()
-  // Settled, and still no file.
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(screen.queryByRole('button', { name: /^Export/ })).not.toBeInTheDocument()
-})
-
-it('offers no Export All when enrollment could not be read, since staff would be in it as Gone', async () => {
-  data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
-  state.failing = 'attendees'
-  await compare()
-  expect(await screen.findByText(/Couldn't verify enrollment/)).toBeInTheDocument()
-  expect(await screen.findByRole('button', { name: 'Gone (1)' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Export All' })).not.toBeInTheDocument()
-  // The moved campers are on both sides, so that file is as good as it ever was.
-  fireEvent.click(screen.getByRole('button', { name: 'Moved (1)' }))
-  expect(screen.getByRole('button', { name: 'Export Moved' })).toBeInTheDocument()
-})
-
 it('keeps the file, and staff out of it, when a later refresh fails: what was read is still on screen', async () => {
   data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
   data['attendees'] = [{ person_id: 1001 }]

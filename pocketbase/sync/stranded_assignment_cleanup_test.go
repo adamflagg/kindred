@@ -155,11 +155,19 @@ func setupStrandedCollections(t *testing.T, app core.App) {
 	// didn't keep drifting from production on their own.
 	bunks := addBunksCollection(t, app)
 
+	households := core.NewBaseCollection("households")
+	households.Fields.Add(&core.NumberField{Name: "cm_id"})
+	households.Fields.Add(&core.NumberField{Name: "year"})
+	if err := app.Save(households); err != nil {
+		t.Fatalf("create households: %v", err)
+	}
+
 	persons := core.NewBaseCollection("persons")
 	persons.Fields.Add(&core.NumberField{Name: "cm_id", Required: true})
-	// household_id/year: BuildHouseholdSessionIndex's loadPersonHouseholdCMIDs
-	// filters "year = %d && household_id > 0" on this collection.
+	// household_id/household/year: BuildHouseholdSessionIndex's loadPersonHouseholds
+	// reads both household pointers from this collection.
 	persons.Fields.Add(&core.NumberField{Name: "household_id"})
+	persons.Fields.Add(&core.RelationField{Name: "household", CollectionId: households.Id, MaxSelect: 1})
 	persons.Fields.Add(&core.NumberField{Name: "year"})
 	if err := app.Save(persons); err != nil {
 		t.Fatalf("create persons: %v", err)
