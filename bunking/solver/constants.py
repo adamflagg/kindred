@@ -56,6 +56,10 @@ DEFAULT_BUNK_CAPACITY = 12
 """Solver hard cap per bunk; also the reference cabin size for grade-ratio
 math and post-solve evaluator displays."""
 
+OVERFLOW_SEATS = 1
+"""Seats the solver may add to each cabin when the campers don't fit otherwise (12 + 1 = 13). It has no further step:
+an area that still doesn't fit fails the run, and Pre-Check says so beforehand."""
+
 MAX_BUNK_CAPACITY = 14
 """Absolute ceiling enforced by the staff drag-and-drop UI. The solver normally
 caps at ``DEFAULT_BUNK_CAPACITY`` (12). Two paths can legitimately reach 13:

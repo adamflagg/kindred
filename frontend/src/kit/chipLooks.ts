@@ -43,7 +43,6 @@ export const CHIP_SHAPES = {
   'full-2.5x0.5-xs-m+f+gap-1.5':
     'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
   'full-2.5x1-xs-m': 'rounded-full px-2.5 py-1 text-xs font-medium',
-  'full-2.5x1-xs-sb': 'rounded-full px-2.5 py-1 text-xs font-semibold',
   'full-2.5x1-xs-sb+f+capitalize+gap-1':
     'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold capitalize',
   'full-2x0.5-10+f+border+gap-1':
@@ -240,7 +239,6 @@ export const CHIP_TONES = {
     'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400',
   'blue-50.blue-900.nodark': 'bg-blue-50 text-blue-900',
   'blue-500.noink.nodark': 'bg-blue-500',
-  'destructive_15.destructive.nodark': 'bg-destructive/15 text-destructive',
   'emerald-100.emerald-700.b-emerald-300.d-emerald-950_50.emerald-300':
     'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   'emerald-100.emerald-700.d-emerald-900.emerald-200':

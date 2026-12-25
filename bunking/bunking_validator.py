@@ -255,12 +255,11 @@ class ValidationStatistics(BaseModel):
     # post-check renders the full MP camper count as mp_campers_total + len(this list).
     mp_campers_entirely_impossible: list[dict[str, Any]] = Field(default_factory=list)
 
-    # Per-gender bunk capacity and assigned-camper counts.
-    # Splits bunks and assignments by bunk.gender (F/M) so the post-check
-    # modal and PDF can render capacity-vs-assigned per gender.
-    capacity_by_gender: dict[str, dict[str, int]] = Field(
-        default_factory=lambda: {"female": {"capacity": 0, "assigned": 0}, "male": {"capacity": 0, "assigned": 0}},
-        description="Per-gender bunk capacity and assigned-camper counts. Keys: 'female', 'male'.",
+    # How many enrolled campers have a cabin, for the post-check modal and PDF. Never measured against beds: a
+    # cabin plan is not a limit on a session (#2942).
+    placed_by_area: dict[str, dict[str, int]] = Field(
+        default_factory=lambda: {area: {"placed": 0, "enrolled": 0} for area in ("girls", "boys", "all_gender")},
+        description="Placed and enrolled campers. Keys: 'girls', 'boys', 'all_gender'.",
     )
 
 
@@ -324,7 +323,7 @@ class BunkingValidator:
         # Split out assignments for campers who are no longer actively enrolled.
         # ``persons`` is the active-enrolled set (status_id=2); a saved scenario's
         # draft can still hold rows for campers who cancelled after it was built.
-        # Counting those stale rows inflates per-bunk occupancy, capacity_by_gender,
+        # Counting those stale rows inflates per-bunk occupancy, placed_by_area,
         # and assigned_campers (and drives unassigned negative). We exclude them
         # from all occupancy/spread math below — but keep them in the
         # request-satisfaction lookup, which has its own missing-person fallback
@@ -365,7 +364,8 @@ class BunkingValidator:
 
         # Basic statistics
         stats.total_campers = len(persons)
-        stats.assigned_campers = len(active_assignments)
+        # Campers, not rows: one enrolled in a session and its all-gender session can have a row in each.
+        stats.assigned_campers = len(active_assignments_by_person)
         stats.unassigned_campers = stats.total_campers - stats.assigned_campers
 
         # Check for unassigned campers
@@ -462,25 +462,19 @@ class BunkingValidator:
         if stats.total_capacity > 0:
             stats.capacity_utilization_rate = stats.used_capacity / stats.total_capacity
 
-        # Per-gender capacity and assigned counts — Boys (M) and Girls (F) cabins only.
-        # Both numerator and denominator come from the BUNK, never person gender:
-        #   capacity = (#M/F bunks) × DEFAULT_BUNK_CAPACITY
-        #   assigned = bodies sitting in those bunks (heads in the cabin)
-        # A camper's own recorded gender is irrelevant — we count cabin occupancy.
-        # Non-gendered bunks (family-camp "" / co-ed "Mixed"/"AG") have no M/F gender
-        # and fall out of both sides. Capacity is headcount-based because the Bunk
-        # model has no per-bunk size column (removed in Phase 2 cleanup).
-        capacity_by_gender: dict[str, dict[str, int]] = {
-            "female": {"capacity": 0, "assigned": 0},
-            "male": {"capacity": 0, "assigned": 0},
-        }
-        for bunk in bunks:
-            gender_key = "female" if bunk.gender == "F" else "male" if bunk.gender == "M" else None
-            if gender_key is None:
+        # Placed of enrolled, in the groups Pre-Check and the board's area switch use: a camper in an all-gender
+        # session is all-gender, everyone else goes by their own sex, whichever cabin they sleep in.
+        all_gender_sessions = {int(s.campminder_id) for s in all_sessions or [] if s.session_type == "ag"}
+        all_gender_ids = {str(a.person_cm_id) for a in attendees or [] if a.session_cm_id in all_gender_sessions}
+        for person in persons:
+            if person.campminder_id in all_gender_ids:
+                area = "all_gender"
+            elif person.gender in ("F", "M"):
+                area = "girls" if person.gender == "F" else "boys"
+            else:
                 continue
-            capacity_by_gender[gender_key]["capacity"] += DEFAULT_BUNK_CAPACITY
-            capacity_by_gender[gender_key]["assigned"] += len(assignments_by_bunk.get(bunk.campminder_id, []))
-        stats.capacity_by_gender = capacity_by_gender
+            stats.placed_by_area[area]["enrolled"] += 1
+            stats.placed_by_area[area]["placed"] += person.campminder_id in active_assignments_by_person
 
         return ValidationResult(statistics=stats, issues=issues, session_id=session.campminder_id, scenario=scenario)
 

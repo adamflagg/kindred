@@ -21,8 +21,6 @@ export interface AreaFilterBarProps {
   bunks: Bunk[]
   /** Campers for stats display */
   campers: Camper[]
-  /** Default bunk capacity for stats */
-  defaultCapacity: number
   /** AG session CampMinder IDs for stats filtering */
   agSessionCmIds: number[]
 }
@@ -47,7 +45,6 @@ export default function AreaFilterBar({
   showAgArea,
   bunks,
   campers,
-  defaultCapacity,
   agSessionCmIds,
 }: AreaFilterBarProps) {
   const availableAreas = getAvailableAreas(showAgArea)
@@ -72,7 +69,6 @@ export default function AreaFilterBar({
       <SessionStatsCompact
         bunks={bunks}
         campers={campers}
-        defaultCapacity={defaultCapacity}
         selectedArea={selectedArea}
         agSessionCmIds={agSessionCmIds}
       />

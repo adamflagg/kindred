@@ -356,7 +356,7 @@
     "components/pipeline-debug/sidebar/RequestContext.tsx": 2,
     "components/PostValidationResultsModal.tsx": 11,
     "components/PreValidateRequestsButton.tsx": 1,
-    "components/PreValidationResultsModal.tsx": 13,
+    "components/PreValidationResultsModal.tsx": 11,
     "components/RequestReviewPanel.tsx": 3,
     "components/ScenarioEditModal.tsx": 1,
     "components/ScenarioManagementModal.tsx": 4,
@@ -387,7 +387,7 @@
   "provisional": {
     "kit/registry/charts.tsx#chart": 22,
     "kit/registry/charts.tsx#legend": 20,
-    "kit/registry/chips.tsx#chip": 116,
+    "kit/registry/chips.tsx#chip": 115,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/covered-sweep.tsx#button": 260,

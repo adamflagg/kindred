@@ -6,19 +6,21 @@ Pre-solve checks to identify potential issues before running the solver.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from typing import TYPE_CHECKING, Any, TypedDict
+from collections import Counter, defaultdict
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from ortools.sat.python import cp_model
 
 from bunking.logging_config import get_logger
 from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK
 from bunking.solver.constraint_classification import diagnostic_probe_constraints
+from bunking.solver.constraints.cabin_capacity import cabin_limit
 from bunking.solver.constraints.helpers import age_to_months
+from bunking.solver.working_set import reduce_to_working_set
 
 if TYPE_CHECKING:
     from bunking.config import ConfigLoader
-    from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectSolverInput
+    from bunking.models_v2 import DirectBunk, DirectBunkRequest, DirectPerson, DirectSolverInput
     from bunking.solver.impossibility import ImpossibilityReport
     from bunking.solver.logging import ConstraintLogger
 
@@ -63,6 +65,54 @@ class RequestValidationSummary(_RequestValidationSummaryBase, total=False):
     # rose advisory card in the solver-success modal.
     parent_nbw_yielded_count: int
     parent_nbw_yielded: list[dict[str, Any]]
+
+
+CabinArea = Literal["boys", "girls", "ag"]
+
+
+def cabin_area(person: DirectPerson, ag_session_ids: set[int]) -> CabinArea | None:
+    """The group Pre-Check counts a camper in; None when no sex is recorded."""
+    if person.session_cm_id in ag_session_ids:
+        return "ag"
+    return {"M": "boys", "F": "girls"}.get(person.gender or "")  # type: ignore[return-value]
+
+
+def _areas_the_only_cabin_stops(
+    persons: list[DirectPerson], bunk: DirectBunk, ag_session_ids: set[int]
+) -> set[CabinArea]:
+    """With one cabin left to fill the solver ignores sessions and puts everyone in it. It fails on a camper the cabin
+    can't take, or on more campers than it has seats for."""
+    shut_out = [p for p in persons if p.gender and bunk.gender not in ("Mixed", "AG", p.gender)]
+    too_many = len(persons) - len(shut_out) > cabin_limit(bunk, overflow=True)
+    stopped = persons if too_many else shut_out
+    return {area for p in stopped if (area := cabin_area(p, ag_session_ids))}
+
+
+def areas_over_cabin_limit(inp: DirectSolverInput, ag_session_ids: set[int]) -> set[CabinArea]:
+    """The areas with more campers than the solver can seat, each of which makes its run fail.
+
+    Capacity is never relaxed past ``cabin_limit(..., overflow=True)``, break-glass included, and every camper must
+    get a cabin. So this counts what the solver counts: only unlocked cabins and the campers outside locked ones, each
+    session in its own cabins, and a cabin planned under two sessions once for each.
+    """
+    working = reduce_to_working_set(inp).reduced_input
+    if len(working.bunks) == 1:
+        return _areas_the_only_cabin_stops(working.persons, working.bunks[0], ag_session_ids)
+    groups: Counter[tuple[int, CabinArea, str | None]] = Counter()
+    for person in working.persons:
+        area = cabin_area(person, ag_session_ids)
+        if area:
+            groups[person.session_cm_id, area, None if area == "ag" else person.gender] += 1
+    return {
+        area
+        for (session, area, sex), campers in groups.items()
+        if campers
+        > sum(
+            cabin_limit(bunk, overflow=True)
+            for bunk in working.bunks
+            if bunk.session_cm_id == session and (sex is None or not bunk.gender or bunk.gender in ("Mixed", "AG", sex))
+        )
+    }
 
 
 def check_feasibility(

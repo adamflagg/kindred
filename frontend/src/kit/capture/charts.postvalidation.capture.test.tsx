@@ -62,10 +62,10 @@ const stats = {
   satisfied_best_effort_parent_requests: 5,
   best_effort_parent_request_satisfaction_rate: 0.625,
   field_stats: {},
-  capacity_by_gender: {
-    female: { capacity: 65, assigned: 40 },
-    male: { capacity: 85, assigned: 80 },
-    other: { capacity: 10, assigned: 12 },
+  placed_by_area: {
+    girls: { placed: 40, enrolled: 65 },
+    boys: { placed: 85, enrolled: 85 },
+    all_gender: { placed: 9, enrolled: 10 },
   },
 }
 
@@ -98,7 +98,7 @@ function show() {
 describe('chart capture: post-check modal bars', () => {
   it('post-validation-capacity', () => {
     const { getByText } = show()
-    const rows = getByText('Capacity by gender').parentElement!.parentElement!.nextElementSibling!
+    const rows = getByText('Placed by gender').nextElementSibling!.nextElementSibling!
     expectFixture('chart', 'post-validation-capacity', normalisedOuterHtml(rows))
   })
 })
