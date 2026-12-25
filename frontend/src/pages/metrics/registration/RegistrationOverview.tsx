@@ -208,7 +208,7 @@ export default function RegistrationOverview() {
       : undefined
 
   // Drilldown state management
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -1087,7 +1087,7 @@ export default function RegistrationOverview() {
         <DefinitionNotes notes={[...pageNotes, ...(compareBasis?.notes ?? [])]} />
 
         {/* Drill-down Modal */}
-        <DrilldownModal />
+        {drilldownModal}
       </WaitingScope>
     </Busy>
   )

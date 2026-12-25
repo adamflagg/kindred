@@ -795,7 +795,9 @@ export function IntakeTable({
       renderDetail={renderDetail}
       arrowKeys
       nowrapHeaders
-      bounded={rows.length > 14}
+      // A long list sits in the Requests grid's window (§23), as tall as the screen leaves room for (owner 2026-12-23).
+      // A short one has none: an opened row makes the page longer, where a window would cut it off.
+      scrollBox={rows.length > 14}
       footerSpan={4}
       footerLabel={gridFooterWords}
       footerTitle={gridFooterWords}

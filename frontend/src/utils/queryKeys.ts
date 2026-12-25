@@ -405,6 +405,9 @@ export const queryKeys = {
     point?: number | string,
     duration?: string
   ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
+  /** Its Weekend and Bay Area sections, read at the same `point`. */
+  forecastPrograms: (year: number, point?: number | string) =>
+    ['metrics', 'forecast', 'programs', year, point] as const,
   /** Root prefix for invalidating every forecast query at once. */
   forecastRoot: () => ['metrics', 'forecast'] as const,
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,
@@ -488,7 +491,8 @@ export const queryKeys = {
   bunkStaffPrefix: () => ['bunk-staff'] as const,
 
   // Geo Management (Tier 2 - user data)
-  geoGapsPrefix: (category: string, year: number) => ['geo', 'gaps', category, year] as const,
+  // Every geo read, the Analytics map's included: what a save on that page makes stale.
+  geoPrefix: () => ['geo'] as const,
   geoGaps: (category: string, year: number, activeOnly?: boolean) =>
     ['geo', 'gaps', category, year, activeOnly] as const,
   geoCanonicals: (category: string, query: string, year: number) =>

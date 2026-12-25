@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BUDGET, SOURCES } from '../../components/camperships/today/todayFixtures'
 import { DevelopmentHero, FinanceHero } from '../../components/camperships/today/TodayHeroes'
 import type { ForecastResponse, SessionForecast } from '../../types/forecast'
+import { NO_PROGRAMS } from '../../test/forecastPrograms'
 import { sectionTotals } from '../../test/forecastTotals'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
@@ -92,7 +93,10 @@ describe('type capture 12b: money text', () => {
       prior_basis: 'final',
       section_totals: sectionTotals(VALUES.map((v, i) => session(i, v))),
     }
-    mockFetch.mockResolvedValue({ ok: true, json: async () => response })
+    mockFetch.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => (url.includes('/forecast/programs') ? NO_PROGRAMS : response),
+    }))
     const { default: ForecastPage } = await import('../../pages/metrics/registration/ForecastPage')
     render(
       <QueryClientProvider

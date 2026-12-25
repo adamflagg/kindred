@@ -36,6 +36,7 @@ import {
   MessageSquareWarning,
 } from 'lucide-react'
 import toast from '../kit/toast'
+import { SeasonGate } from '../components/SeasonGate'
 import YearSelector from '../components/YearSelector'
 import CacheStatus from '../components/CacheStatus'
 import BunkRequestsUpload from '../components/BunkRequestsUpload'
@@ -802,14 +803,14 @@ export const AppLayout = () => {
         }
       />
 
-      {/* Cache status bar */}
-      <div data-app-chrome>
-        <CacheStatus />
-      </div>
+      {/* Cache status bar. Not before the season is known: SeasonGate says so, and this would blink with every ask. */}
+      <div data-app-chrome>{currentYear > 0 && <CacheStatus />}</div>
 
       {/* Main content */}
       <main className="mx-auto max-w-7xl px-4 pt-5 pb-6 sm:px-6 lg:px-8">
-        <Outlet />
+        <SeasonGate>
+          <Outlet />
+        </SeasonGate>
       </main>
 
       {/* Feedback Modal */}

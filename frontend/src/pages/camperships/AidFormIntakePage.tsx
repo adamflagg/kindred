@@ -1,5 +1,5 @@
 import { ListChecks } from 'lucide-react'
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { QueryGuard } from '../../kit/QueryGuard'
@@ -23,6 +23,7 @@ import { FindUnlistedPanel } from '../../components/camperships/intake/FindUnlis
 import { IgnoreResponseEditor } from '../../components/camperships/intake/IgnoreResponseEditor'
 import { LinkResponsePanel } from '../../components/camperships/intake/LinkResponsePanel'
 import { CheckRequestEditor } from '../../components/camperships/intake/CheckRequestEditor'
+import { OpenedEditor } from '../../components/camperships/intake/OpenedEditor'
 import {
   IntakeTable,
   type ChipOf,
@@ -509,19 +510,10 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
     [names, view, onAdded, onFixed, onCancelEdit, cancellation]
   )
 
-  const editorOf = useCallback(
+  const openedIn = useCallback(
     (g: IntakeGridRow): ReactNode => {
       if (editing?.key !== g.key || !canWork) return null
-      if (g.kind === 'row')
-        // Keyed by what it works on: one fix can replace another in the same row, and an editor kept from the last
-        // one would save that one's amount onto this request.
-        return (
-          <Fragment
-            key={`${editing.kind}:${editing.requestId ?? ''}:${String(editing.sessionCmId ?? '')}`}
-          >
-            {rowEditor(g.row, editing)}
-          </Fragment>
-        )
+      if (g.kind === 'row') return rowEditor(g.row, editing)
       const r = g.response
       const typed = `“${r.name_typed ?? ''}”`
       if (editing.kind === 'link')
@@ -570,6 +562,22 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
       return null
     },
     [editing, canWork, names, rowEditor, onCancelEdit, linkWrite, ignoreWrite, view.year, keep]
+  )
+  const editorOf = useCallback(
+    (g: IntakeGridRow): ReactNode => {
+      const opened = openedIn(g)
+      if (editing === null || opened === null) return null
+      // Keyed by what it works on: one fix can replace another in the same row, and an editor kept from the last one
+      // would save that one's amount onto this request.
+      return (
+        <OpenedEditor
+          key={`${editing.kind}:${editing.requestId ?? ''}:${String(editing.sessionCmId ?? '')}`}
+        >
+          {opened}
+        </OpenedEditor>
+      )
+    },
+    [editing, openedIn]
   )
 
   const lead = (

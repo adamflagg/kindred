@@ -309,6 +309,7 @@ class ProgramForecast(BaseModel):
 
 class ProgramNotOffered(BaseModel):
     name: str
+    program_type: str = Field(description="As on the rows, so the page names it as it names them")
     prior: int
 
 

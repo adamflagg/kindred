@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -408,6 +408,67 @@ describe('DrillDownModal', () => {
   // (downloadCsv unit tests cover the appendChild-before-click contract).
   // Here we verify that clicking Download CSV calls through to the shared utility
   // (i.e. the button is enabled and clickable when attendees are present).
+  describe('search', () => {
+    const camper = (over: Partial<DrilldownAttendee>): DrilldownAttendee => ({
+      person_id: 1000001,
+      first_name: 'Pilar',
+      last_name: 'Birdsong',
+      status: 'enrolled',
+      is_returning: false,
+      school: 'Ambergrove Elementary',
+      city: 'Ferncastle',
+      session_name: 'Session 2',
+      session_cm_id: 1000200,
+      ...over,
+    })
+    const open = (filter: DrilldownFilter) => {
+      mockAttendees = [
+        camper({}),
+        camper({
+          person_id: 1000002,
+          first_name: 'Margaret',
+          preferred_name: 'Maggie',
+          last_name: 'Béranger',
+          school: 'Bluestem Elementary',
+          enrolled_sessions: [{ session_name: 'Session 4', session_cm_id: 1000400 }],
+        }),
+      ]
+      renderWithClient(<DrillDownModal {...defaultProps} filter={filter} />)
+    }
+    const found = (query: string) => {
+      fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: query } })
+      return ['Pilar Birdsong', 'Maggie Béranger'].filter((name) => screen.queryByText(name))
+    }
+
+    it('finds a camper by the full name the list shows', () => {
+      open(defaultProps.filter)
+      expect(found('Pilar Birdsong')).toEqual(['Pilar Birdsong'])
+      expect(found('maggie beranger')).toEqual(['Maggie Béranger'])
+      // The first name on file still finds a camper shown by another
+      expect(found('margaret beranger')).toEqual(['Maggie Béranger'])
+      expect(found('Pilar Béranger')).toEqual([])
+    })
+
+    it('searches the school and the other sessions only on the lists that show them', () => {
+      open(defaultProps.filter)
+      expect(found('ambergrove')).toEqual(['Pilar Birdsong'])
+      expect(found('session 4')).toEqual([])
+      cleanup()
+
+      const LISTS: DrilldownFilter[] = [
+        { type: 'waitlist_total', value: '', label: 'Waitlist' },
+        { type: 'cancellation_total', value: '', label: 'Cancelled' },
+        { ...defaultProps.filter, retentionContext: { baseYear: 2024, compareYear: 2025 } },
+      ]
+      for (const list of LISTS) {
+        open(list)
+        expect(found('ambergrove')).toEqual([])
+        expect(found('session 4')).toEqual(['Maggie Béranger'])
+        cleanup()
+      }
+    })
+  })
+
   describe('CSV download button', () => {
     it('Download CSV button is enabled when attendees are present', () => {
       mockAttendees = [
