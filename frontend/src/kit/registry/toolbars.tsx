@@ -635,6 +635,16 @@ export const entries: KitEntry[] = [
     () => <ToolbarStatus tone="warnStrong">Could not mark 2 requests</ToolbarStatus>
   ),
   make(
+    'toolbar.status-hold',
+    'ToolbarStatus',
+    'hold',
+    'final',
+    ['frontend/src/components/camperships/season/rules/LeadLine.tsx'],
+    ['toolbar.status-warn'],
+    'why the page is held: amber, two short lines, never cut (owner, 2026-12-24)',
+    () => <ToolbarStatus tone="hold">Save or cancel the edit first.</ToolbarStatus>
+  ),
+  make(
     'toolbar.lead',
     'ToolbarLead',
     undefined,
