@@ -53,8 +53,9 @@ export function LeadLine({
   const { done } = useSeasonChrome()
   // A done season says so to finance and the registrar both (spec §11.3).
   const doneSeason = done && <span className={KIT_PILL.muted}>Completed season</span>
+  const held = state.kind === 'finance' && state.hold !== null
   const folds = asking ? null : (
-    <span className="ml-auto flex shrink-0 gap-2">
+    <span className={`${held ? '' : 'ml-auto'} flex shrink-0 gap-2`}>
       <button type="button" className={KIT_BTN2} onClick={() => onAll(true)}>
         Open All
       </button>
@@ -90,11 +91,43 @@ export function LeadLine({
       asking && state.approvedVersion !== null
         ? `Discard v${String(state.draftVersion)}? Changes since v${String(state.approvedVersion)} are lost.`
         : null
-    // The version note, or why the page is held: in the tab row beside Approve…, where it reads whole. On the bar it ran
-    // behind Discard Draft… (owner 2026-12-23).
-    const note =
-      holdWords ??
-      frozenFact(state.show, state.draftVersion, state.approvedVersion, state.nextVersion)
+    // The version note is in the tab row beside Approve…, where it reads whole. On the bar it ran behind Discard Draft…
+    // (owner 2026-12-23).
+    const note = frozenFact(
+      state.show,
+      state.draftVersion,
+      state.approvedVersion,
+      state.nextVersion
+    )
+    const switcher = (
+      <span data-testid="lead-switch" className={`${KIT_SEG} shrink-0`}>
+        {seg(state.show === 'draft', draftWord, state.draftHref)}
+        {seg(state.show === 'approved', inEffect, state.approvedHref)}
+      </span>
+    )
+    const noteInTabRow = (
+      <InSeasonTabRow>
+        <ToolbarStatus>{note}</ToolbarStatus>
+      </InSeasonTabRow>
+    )
+    // Why the page is held stays on the bar, which stays in view while the tab row scrolls away (owner 2026-12-24). The
+    // bar has about 88px for it, so it reads on two short lines. When the chips' marks leave less, the folds wrap to a
+    // second line that is not drawn: they step aside, as they do for the discard question.
+    if (holdWords !== null)
+      return (
+        <div className="flex h-[26px] flex-wrap justify-end gap-2 overflow-clip whitespace-nowrap [overflow-clip-margin:3px]">
+          <div className="flex items-center gap-2">
+            {switcher}
+            <span className="w-[84px] shrink-0 text-xs leading-[13px] whitespace-normal text-amber-700 dark:text-amber-400">
+              {holdWords}
+            </span>
+            {noteInTabRow}
+            {doneSeason}
+            {children}
+          </div>
+          {folds}
+        </div>
+      )
     // A grid, not a flex row, so the controls stay packed to the right in every state, and the row's least width is its
     // controls alone: the discard question's column is minmax(0, …) and shrinks to nothing first. A flex row's least
     // width counted the sentence's full text, and its min-w-0 let the controls spill left over the chapter strips at
@@ -104,17 +137,8 @@ export function LeadLine({
       <div
         className={`grid min-w-0 grid-flow-col ${columns} items-center justify-end gap-2 whitespace-nowrap`}
       >
-        <span data-testid="lead-switch" className={`${KIT_SEG} shrink-0`}>
-          {seg(state.show === 'draft', draftWord, state.draftHref)}
-          {seg(state.show === 'approved', inEffect, state.approvedHref)}
-        </span>
-        {question === null ? (
-          <InSeasonTabRow>
-            <ToolbarStatus tone={holdWords === null ? 'muted' : 'warn'}>{note}</ToolbarStatus>
-          </InSeasonTabRow>
-        ) : (
-          <ToolbarStatus tone="warn">{question}</ToolbarStatus>
-        )}
+        {switcher}
+        {question === null ? noteInTabRow : <ToolbarStatus tone="warn">{question}</ToolbarStatus>}
         {doneSeason}
         {children}
         {folds}

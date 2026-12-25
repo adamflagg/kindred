@@ -1789,16 +1789,13 @@ describe('discarding the rules draft (owner 2026-10-08)', () => {
     expect(within(bar()).queryByRole('button', { name: 'Discard Draft…' })).toBeNull()
   })
 
-  it('keeps Discard Draft… on the bar while a card is edited, greyed, with the reason in its title and beside Approve…', async () => {
+  it('keeps Discard Draft… on the bar while a card is edited, greyed, with the reason beside it and in its title', async () => {
     renderAt('/aid/season/rules?section=awards')
     await editCard('awards')
     const discard = within(bar()).getByRole('button', { name: 'Discard Draft…' })
     expect(discard).toBeDisabled()
     expect(discard).toHaveAttribute('title', 'Save or cancel the edit first.')
-    // Owner 2026-12-23 (#3694): the note's words moved off the bar, beside Approve….
-    expect(
-      within(screen.getByTestId('tab-row')).getByText('Save or cancel the edit first.')
-    ).toBeInTheDocument()
+    expect(within(bar()).getByText('Save or cancel the edit first.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(within(bar()).getByRole('button', { name: 'Discard Draft…' })).toBeEnabled()
   })

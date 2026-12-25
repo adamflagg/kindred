@@ -748,8 +748,15 @@ describe('Rules as chapters (spec §6)', () => {
     renderAt('/aid/season/rules')
     expect(screen.getAllByRole('button', { name: 'Edit…' }).length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
-    expect(screen.getByText('Approve or cancel first.')).toBeInTheDocument()
-    expect(screen.queryByText('v3 is approved · approving puts v4 in effect')).toBeNull()
+    // Owner 2026-12-24: the reason is on the bar, and the version note stays beside Approve… (it used to give way).
+    expect(
+      within(screen.getByTestId('chapter-bar')).getByText('Approve or cancel first.')
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('tab-row')).getByText(
+        'v3 is approved · approving puts v4 in effect'
+      )
+    ).toBeInTheDocument()
     const lead = screen.getByTestId('lead-switch')
     expect(within(lead).getByText('v3 in effect')).toBeInTheDocument()
     expect(within(lead).queryByRole('link')).toBeNull()

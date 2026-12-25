@@ -1,4 +1,4 @@
-/** What a hold says, beside Approve… and on each control it greys (Edit…, Discard Draft…, Approve…). */
+/** What a hold says, on the lead line and on each control it greys (Edit…, Discard Draft…, Approve…). */
 export const HOLD_WORDS = {
   edit: 'Save or cancel the edit first.',
   approve: 'Approve or cancel first.',

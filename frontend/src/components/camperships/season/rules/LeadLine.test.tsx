@@ -97,13 +97,25 @@ describe('the version note sits beside Approve…, off the jump bar (owner 2026-
   it.each([
     ['the draft', FINANCE, 'v3 is approved · approving puts v4 in effect'],
     ['the version in effect', { ...FINANCE, show: 'approved' }, 'Approved · edits go to draft v4'],
-    ['an edit in progress', { ...FINANCE, hold: 'edit' }, 'Save or cancel the edit first.'],
-    ['an open Approve panel', { ...FINANCE, hold: 'approve' }, 'Approve or cancel first.'],
   ] as const)('for %s', (_, state, words) => {
     lead(state)
     expect(row().getByText(words)).toBeInTheDocument()
     expect(bar().queryByText(words)).toBeNull()
   })
+
+  // Owner, 2026-12-24: why the page is held stays on the bar, which stays in view; the tab row scrolls away.
+  it.each([
+    ['an edit in progress', 'edit', 'Save or cancel the edit first.'],
+    ['an open Approve panel', 'approve', 'Approve or cancel first.'],
+  ] as const)(
+    'says why the page is held on the bar, in amber, with the note still beside Approve…, for %s',
+    (_, hold, words) => {
+      lead({ ...FINANCE, hold })
+      expect(bar().getByText(words)).toHaveClass('text-amber-700')
+      expect(row().queryByText(words)).toBeNull()
+      expect(row().getByText('v3 is approved · approving puts v4 in effect')).toBeInTheDocument()
+    }
+  )
 
   it('keeps the discard question on the bar, beside its Discard and Keep, with no note meanwhile', () => {
     lead(FINANCE, { asking: true })
@@ -162,7 +174,7 @@ describe('the finance row never draws over the chapter strips (owner 2026-10-14)
   // At 1100px the switch, Discard Draft… and the folds are wider than the room the strips leave. The row's least width
   // is those controls, never its sentence, so the chapter bar scrolls sideways (its designed fallback) rather than
   // the row spilling left over the Setup chips.
-  it('keeps the controls packed to the right with no question open, none in a column that may shrink', () => {
+  it('keeps the controls packed to the right with no sentence on the bar, none in a column that may shrink', () => {
     lead(FINANCE, { children: <button type="button">Discard Draft…</button> })
     const row = screen.getByTestId('lead-switch').parentElement as HTMLElement
     expect(row).toHaveClass('grid', 'grid-flow-col', 'justify-end')
@@ -178,5 +190,27 @@ describe('the finance row never draws over the chapter strips (owner 2026-10-14)
       'grid-cols-[auto_minmax(0,max-content)]',
       'justify-end'
     )
+  })
+})
+
+describe("a hold's words read whole on the bar (owner 2026-12-24)", () => {
+  // One line of them was cut to "Save or cance…" at 1280 and at 1440: the bar has about 88px left beside the controls.
+  it.each(['edit', 'approve'] as const)('on two short lines, never cut (%s)', (hold) => {
+    lead({ ...FINANCE, hold })
+    const words = within(screen.getByTestId('bar')).getByText(/first\.$/)
+    expect(words).toHaveClass('whitespace-normal', 'shrink-0', 'leading-[13px]')
+    expect(words).not.toHaveClass('truncate')
+  })
+
+  it('keeps every control, and lets only Open All / Close All step aside when the chips leave no room', () => {
+    lead({ ...FINANCE, hold: 'edit' }, { children: <button type="button">Discard Draft…</button> })
+    const controls = screen.getByTestId('lead-switch').parentElement as HTMLElement
+    expect(within(controls).getByRole('button', { name: 'Discard Draft…' })).toBeInTheDocument()
+    expect(within(controls).queryByRole('button', { name: 'Open All' })).toBeNull()
+    // A row one line high: what wraps past it is not drawn.
+    const row = controls.parentElement as HTMLElement
+    expect(row).toHaveClass('flex', 'flex-wrap', 'h-[26px]', 'overflow-clip', 'justify-end')
+    expect(within(row).getByRole('button', { name: 'Open All' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Close All' })).toBeInTheDocument()
   })
 })

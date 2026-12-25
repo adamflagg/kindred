@@ -21,7 +21,7 @@ export function DiscardDraft({
   onAsk: (asking: boolean) => void
   /**
    * Why it can't be used now (a card is being edited, or the Approve panel is open): it stays on the bar, greyed, with
-   * this as its title; the note beside Approve… says the same (owner 2026-10-14: never hidden). Null: it works.
+   * this as its title; the lead line beside it says the same (owner 2026-10-14: never hidden). Null: it works.
    */
   off?: string | null
 }) {
