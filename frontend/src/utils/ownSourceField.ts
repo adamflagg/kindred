@@ -20,7 +20,9 @@ export function ownSourceField(
   linkedField: string | undefined
 ): string {
   const brought = new Set(mergedIn.flatMap(sourceFieldsOf))
-  const own = sourceFieldsOf(request).find((field) => !brought.has(field))
+  const unexplained = sourceFieldsOf(request).filter((field) => !brought.has(field))
+  // More than one after a merged-in request was deleted. A split keeps the one that counts now.
+  const own = unexplained.includes(request.source_field) ? request.source_field : unexplained[0]
   // A link may say nothing, as an empty string.
   const linked = linkedField === '' ? undefined : linkedField
   return own ?? linked ?? request.source_field

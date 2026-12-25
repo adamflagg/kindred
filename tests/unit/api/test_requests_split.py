@@ -369,6 +369,41 @@ class TestWhatTheKeptRequestStillComesFrom:
         assert "split it off first" not in detail
         assert store.everything() == before
 
+    def test_splitting_off_more_is_not_advised_when_it_cannot_help(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """The other note stays in the way, merged in or split off: this request goes back to being a note about the
+        same person. With its type from before the merge it is not the same one."""
+        note = store.request("note", "bunking_notes", "not_bunk_with")
+        second_note = store.request("second", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, note, second_note, form).status_code == 200
+
+        alone = split(client, note, form)
+        both = split(client, note, form, second_note)
+
+        assert (alone.status_code, both.status_code) == (409, 409)
+        assert "split it off as well" not in alone.json()["detail"]
+        assert "Change this request's type, then split again" in alone.json()["detail"]
+        store.row(note)["request_type"] = "not_bunk_with"
+        assert split(client, note, form).status_code == 200
+
+    def test_splitting_off_the_same_one_too_is_advised_when_it_helps(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Only the merged-in request typed by hand makes this one the same as it."""
+        note = store.request("note", "bunking_notes")
+        by_hand = store.request("byhand", "manual", linked=False)
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, form, note, by_hand, keep=note).status_code == 200
+
+        alone = split(client, note, form)
+
+        assert alone.status_code == 409
+        assert "split it off as well" in alone.json()["detail"]
+        assert split(client, note, form, by_hand).status_code == 200
+        assert store.row(note)["source_field"] == "bunking_notes"
+
     def test_a_split_that_would_leave_a_type_its_source_cannot_have_is_refused(
         self, store: FakeRequestStore, client: TestClient
     ) -> None:

@@ -28,6 +28,13 @@ describe('ownSourceField', () => {
     expect(ownSourceField(all, [formWithNote], undefined)).toBe('bunking_notes')
   })
 
+  it('is the source it has when that is one of several no merged-in request brought', () => {
+    // The form's request was deleted while merged in, and its source stayed. A split keeps counting it.
+    const byHand = { source_field: 'manual', source_fields: null }
+    const all = { ...kept, source_fields: ['bunking_notes', 'bunk_request_form', 'manual'] }
+    expect(ownSourceField(all, [byHand], 'bunking_notes')).toBe('bunk_request_form')
+  })
+
   it('is the source it has when nothing tells', () => {
     expect(ownSourceField(kept, [form, note], undefined)).toBe('bunk_request_form')
   })

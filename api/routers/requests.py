@@ -276,8 +276,13 @@ MERGE_WOULD_REPEAT = (
 )
 SPLIT_WOULD_REPEAT = (
     "Without that source, this request would be the same as another one this camper has: same person, type and "
-    "source. So nothing was changed. If the other one is merged in here too, split it off as well. If not, change "
-    "this request's type, then split again."
+    "source. So nothing was changed. "
+)
+# Its own source comes back whatever else is split off, so only another type makes it differ.
+SPLIT_WOULD_REPEAT_AS_ITSELF = SPLIT_WOULD_REPEAT + "Change this request's type, then split again."
+SPLIT_WOULD_REPEAT_A_MERGED_ONE = SPLIT_WOULD_REPEAT + (
+    "If the other one is merged in here too, split it off as well. If not, change this request's type, then split "
+    "again."
 )
 
 
@@ -587,7 +592,9 @@ async def split_requests(
             ),
             *(request_repo.restore_write(rid) for rid in restored_request_ids),
         ],
-        would_repeat=SPLIT_WOULD_REPEAT,
+        would_repeat=(
+            SPLIT_WOULD_REPEAT_AS_ITSELF if source_field in own_source_fields else SPLIT_WOULD_REPEAT_A_MERGED_ONE
+        ),
     )
 
     logger.info(
