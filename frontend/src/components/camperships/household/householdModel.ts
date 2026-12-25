@@ -347,6 +347,78 @@ export function groupHolds(
   return groups
 }
 
+type RequestNote = NonNullable<ApiAidHouseholdRequest['row']['notes']>[number]
+
+/**
+ * The server's notes about the family's own answers (its income, expenses and dependents), not about one child's
+ * request. The rules make each a note or a hold; as a hold it is a banner (`groupHolds`), never here.
+ */
+const FAMILY_NOTE_CODES: ReadonlySet<string> = new Set([
+  ...FORMS_CODES,
+  'income_above',
+  'expense_above',
+  'placeholder_income',
+  'py_confirm_tier_change',
+  'implausible_dependents',
+])
+
+const familyNoteKey = (request: ApiAidHouseholdRequest, note: RequestNote): string | null =>
+  FAMILY_NOTE_CODES.has(note.code)
+    ? JSON.stringify([request.row.household_cm_id, note.code, note.message])
+    : null
+
+/** One line a family's requests share, said once above their cards. */
+export interface FamilyNote {
+  readonly key: string
+  readonly message: string
+  readonly householdCmId: number
+  /** The campers it is about, when another live request of the family does not carry it; else empty. */
+  readonly campers: readonly string[]
+}
+
+/**
+ * Owner answer 138 (2026-12-24): "Lines about a family's income and expenses show once per family." A family note two
+ * or more of one household's requests carry in the same words. One only one request carries stays on its card.
+ */
+export function familyNotes(page: ApiAidHouseholdPage): FamilyNote[] {
+  const carriers = new Map<string, { note: RequestNote; requests: ApiAidHouseholdRequest[] }>()
+  for (const request of page.requests) {
+    for (const note of request.row.notes ?? []) {
+      const key = familyNoteKey(request, note)
+      if (key === null) continue
+      const found = carriers.get(key)
+      if (found === undefined) carriers.set(key, { note, requests: [request] })
+      else if (!found.requests.includes(request)) found.requests.push(request)
+    }
+  }
+  return [...carriers]
+    .filter(([, { requests }]) => requests.length > 1)
+    .map(([key, { note, requests }]) => {
+      const householdCmId = (requests[0] as ApiAidHouseholdRequest).row.household_cm_id
+      const everyone = page.requests.every(
+        (r) =>
+          r.row.household_cm_id !== householdCmId ||
+          requests.includes(r) ||
+          !isLiveRequest(r.row) ||
+          r.row.cancellation !== null
+      )
+      const campers = everyone ? [] : [...new Set(requests.map(camperOf))]
+      return { key, message: note.message, householdCmId, campers }
+    })
+}
+
+/** The notes a request's own card draws: every one but those `familyNotes` says above the cards. */
+export function cardNotes(
+  request: ApiAidHouseholdRequest,
+  page: ApiAidHouseholdPage
+): RequestNote[] {
+  const above = new Set(familyNotes(page).map((n) => n.key))
+  return (request.row.notes ?? []).filter((note) => {
+    const key = familyNoteKey(request, note)
+    return key === null || !above.has(key)
+  })
+}
+
 /** CampMinder's person record, the one CampMinder link the app already uses. */
 export function campMinderPersonUrl(personCmId: number, year: number): string {
   return `https://system.campminder.com/ui/person/Record#${String(personCmId)}:${String(year)}`

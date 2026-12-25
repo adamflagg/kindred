@@ -207,11 +207,14 @@ function holdQueue(code: string): ApiAidQueue {
 }
 
 /**
- * A grid item. The fact is dropped when the pill already says all of it (O1); the server's message
- * itself is untouched, since the household page and a release's saved fact read it.
+ * A grid item. The fact is dropped when the pill already says all of it (O1), and so are its opening words when they
+ * are the pill ("Late grant" before "Late grant: not taken off Round 1"); the server's message itself is untouched,
+ * since the household page and a release's saved fact read it.
  */
 function gridItem(level: AttentionItem['level'], pill: string, fact: string): AttentionItem {
-  return { level, pill, fact: pillCoversFact(pill, fact) ? '' : fact }
+  const opening = `${pill}: `
+  const rest = fact.startsWith(opening) ? fact.slice(opening.length) : fact
+  return { level, pill, fact: pillCoversFact(pill, rest) ? '' : rest }
 }
 
 /** Why a To reverse row is here, when nothing else on it says so (F1a, F1b; O2). */

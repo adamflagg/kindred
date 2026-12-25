@@ -231,7 +231,12 @@ def test_q9_round_1_note_gives_the_same_family_camp_cause() -> None:
 def test_n1_late_grant_keeps_its_subject() -> None:
     request = req(r1_decided_at=DECIDED, grants_applicable=[_grant("600", recorded_at=LATE)])
     (issue,) = grants_offset(request, fictional_rules())[1]
-    assert issue.message == "A grant recorded after Round 1 was left out of it; the offer stands"
+    assert issue.message == "Late grant: not taken off Round 1"  # owner answer 138 (2026-12-24)
+
+
+def test_n2_the_confirmed_income_says_last_year() -> None:
+    result = _calc(application=app(prior_year_confirmed="90000"))
+    assert _messages(result)["py_confirm_tier_change"] == "Last year's income would change the tier"
 
 
 # --- money formatter ----------------------------------------------------------------------------

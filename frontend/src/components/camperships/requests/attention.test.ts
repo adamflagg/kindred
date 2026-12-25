@@ -404,6 +404,16 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     expect(first?.item).toEqual({ level: 'note', pill: 'Ask above cost', fact: '' })
     expect(second?.item.fact).toBe('Adjusted income is above $150,000')
   })
+
+  it("does not say the pill's words again when the server's text opens with them", () => {
+    const message = 'Late grant: not taken off Round 1'
+    const row = gridRow({ notes: [{ code: 'late_grant', severity: 'warn', message }] })
+    expect(attentionItems(row, TODAY)[0]?.item).toEqual({
+      level: 'note',
+      pill: 'Late grant',
+      fact: 'not taken off Round 1',
+    })
+  })
 })
 
 // Batch 4: each reason's next step for the opened row's detail line. The labels are the round 6

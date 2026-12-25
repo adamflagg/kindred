@@ -87,10 +87,8 @@ SHORT_TEXT = (
 SHARES_TEXT = (
     "The paying families have $600 of Round 1's $1,500 posted so far. This clears on its own once the rest is posted."
 )
-FAMILY_TEXT = (
-    "CampMinder has $3,000 for this family that isn't attached to a request yet. Attach it in Money › To place, and "
-    "this round clears."
-)
+# Owner answer 138 (2026-12-24), shorter: it reads after its pill, "Money to place: $3,000 in CampMinder, ...".
+FAMILY_TEXT = "$3,000 in CampMinder, not on a request yet"
 HELD_TEXT = (
     "CampMinder already has $1,500 for this request, but Round 1 is on hold. This clears once the round is decided."
 )
@@ -321,6 +319,45 @@ async def test_family_level_money_puts_each_request_in_not_reconciled_with_no_ma
 
 
 @pytest.mark.asyncio
+async def test_money_to_place_says_the_familys_money_once() -> None:
+    """Owner answer 138 (2026-12-24): the D81 Note is about the same dollars "Money to place" names, so it goes."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "500", person=0)
+    row = (await _rows(store))[EMMA]
+    assert [u.code for u in row.unticked or []] == ["family_level"]
+    assert _notes(row) == []
+
+
+@pytest.mark.asyncio
+async def test_the_note_stays_beside_money_to_place_when_it_counts_more_than_the_familys_money() -> None:
+    """$900 sits on Emma's request and $400 on the family: "Money to place" names only the $400, so the Note, which
+    counts the $900 too, is the one line that says so."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "900")
+    seed_line(store, 9002, "400", person=0)
+    row = (await _rows(store))[EMMA]
+    assert [u.message for u in row.unticked or []] == ["$400 in CampMinder, not on a request yet"]
+    assert _notes(row) == ["CampMinder shows $1,300 for this family; not yet marked posted"]
+
+
+@pytest.mark.asyncio
+async def test_dropping_the_note_moves_no_view_and_no_count() -> None:
+    """The Note was in no Requests view and no Today line, so the row's views and stage are what they were."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA)
+    seed_line(store, 9001, "500", person=0)
+    service = _service(store)
+    season = await service.season(YEAR)
+    marked = await service.with_unticked(season)
+    kept = replace(marked, priced=season.priced)
+    with_note, without = (service.row_of(s, ({}, {}), EMMA) for s in (kept, marked))
+    assert (len(_notes(with_note)), len(_notes(without))) == (1, 0)
+    assert with_note.model_copy(update={"notes": without.notes}) == without
+
+
+@pytest.mark.asyncio
 async def test_a_round_a_person_unticked_is_not_reconciled_for_a_person_to_tick() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
@@ -478,7 +515,8 @@ async def test_a_round_campminder_holds_nothing_for_stays_in_needs_an_offer_besi
 @pytest.mark.asyncio
 async def test_every_row_carrying_the_note_has_a_reason_and_none_without_it() -> None:
     """D81 as amended: the Note's rows are exactly Not reconciled (b)'s, so the two never disagree (a $0 Round 1 among
-    them: test_every_note_row_has_a_reason_with_a_zero_round_1_among_them)."""
+    them: test_every_note_row_has_a_reason_with_a_zero_round_1_among_them), less the rows whose "Money to place" says
+    the same money (owner answer 138, 2026-12-24)."""
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     seed_line(store, 9001, "1300")
@@ -492,7 +530,10 @@ async def test_every_row_carrying_the_note_has_a_reason_and_none_without_it() ->
     # C1 (owner 10-03): Olivia's round, in CampMinder in full, is pending tonight's tick rather than an exception; the
     # Note still marks it (its money is in CampMinder), so the Note's rows are (b)'s plus the pending ones.
     marked = {rid: bool(r.unticked) or any(x.cm_pending for x in r.rounds) for rid, r in rows.items()}
-    assert {rid: bool(_notes(r)) for rid, r in rows.items()} == marked
+    to_place = {rid for rid, r in rows.items() if any(u.code == "family_level" for u in r.unticked or [])}
+    assert to_place == {"reqsamu00000001", "reqsamu00000002"}
+    assert {rid: bool(_notes(r)) or rid in to_place for rid, r in rows.items()} == marked
+    assert not any(_notes(rows[rid]) for rid in to_place)
     assert sum(bool(r.unticked) for r in rows.values()) == 3
     assert [rid for rid, r in rows.items() if any(x.cm_pending for x in r.rounds)] == ["reqoliv00000001"]
 

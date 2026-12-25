@@ -34,6 +34,7 @@ import {
   cancellationWords,
   cardCost,
   cardDecided,
+  cardNotes,
   householdChipName,
   requestStatusWords,
   roundLines,
@@ -355,8 +356,9 @@ export function RequestCard({
       {/* Round 3 (B): the chip line on top; opened, a switcher across its versions, each diffed against the one before. */}
       <ReceiptVersions request={request} view={view} open={details.open} />
       {/* The server's notes (calculator warnings, D81's "not yet marked posted"), as the grid's attention cell words them. */}
-      {/* A set cost resolves an unknown price, so that note goes while one is set; the rest stay. */}
-      {(row.notes ?? [])
+      {/* A set cost resolves an unknown price, so that note goes while one is set; the rest stay. A line about the
+          family's income or expenses its other cards carry too is said once, above them (FamilyNotes). */}
+      {cardNotes(request, page)
         .filter((issue) => !(override && issue.code === 'cost_unknown'))
         .map((issue, index) => (
           <p key={`${issue.code}:${String(index)}`} className={HH_AMBER_NOTE}>

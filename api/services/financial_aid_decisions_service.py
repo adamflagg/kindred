@@ -215,6 +215,7 @@ from api.services.financial_aid_raised_holds import (
 )
 from api.services.financial_aid_reconciliation import (
     AWAITING_SYNC_TEXT,
+    NOTE_NOT_TICKED,
     CampLine,
     Confirmation,
     LedgerTick,
@@ -236,6 +237,7 @@ from api.services.financial_aid_reconciliation import (
     live_net,
     locked_total,
     lowered_on,
+    money_not_marked,
     override_placement,
     override_split,
     pending_text,
@@ -1192,7 +1194,7 @@ def _total_decided(priced: PricedRequest) -> float | None:
 # Owner ruling 2026-12-16: a posted award that a later grant takes past the cost is lowered by just the extra, by hand
 # in CampMinder. The row's to-do names the amount; Today lists the rows that carry it.
 TODO_LOWER_AWARD: Final = "lower_award"
-LATE_GRANT_NOTE: Final = "late_grant"  # the calculator's "A grant recorded after Round 1 was left out of it" note
+LATE_GRANT_NOTE: Final = "late_grant"  # the calculator's "Late grant: not taken off Round 1" note
 # Owner answer to Q1 (2026-12-16), "Automatic drop recognition": the registrar lowered the award in CampMinder by the
 # amount the to-do named, and the ledger sync took CampMinder's amount as Posted (a `lower` event). The row says so.
 LOWERED_FOR_COST: Final = "lowered_for_cost"
@@ -2763,7 +2765,7 @@ class FinancialAidDecisionsService:
         rule ledger_ticks runs, so the two can't disagree) says where it stopped, and a round it would tick is either
         held by D152 (`withheld`, the same check the overnight tick runs) or is pending tonight's tick (C1, owner
         10-03: `pending`, no reason). The rows these mark are those D81's Note marks, less an over-posting with nothing
-        asked for the next round (H1, direction a's). A round decided at $0 is a reason too (owner 10-03:
+        asked for the next round (H1, direction a's); a row told "Money to place" loses the Note about that money. A round decided at $0 is a reason too (owner 10-03:
         `decided_zero`, "Decided $0"), on any round, beside direction (a)'s "over" on a later one. The Requests grid,
         Today and the household page read it (row_of), as do Rounds & budget's Needs an offer counts, the March file
         and the Accepted tick; D16's load runs only when such a round sits on money a person placed. A reason offers
@@ -2799,11 +2801,21 @@ class FinancialAidDecisionsService:
                 continue
             why = withheld_why(tick, reasons)
             found[tick.request_id].append(Unticked(tick.round, "withheld", why, first(tick.request_id, tick.round)))
+        priced = dict(season.priced)
         for stop in walk.stops:
             found[stop.request_id].append(
                 Unticked(stop.round, stop.code, stop_text(stop), first(stop.request_id, stop.round), match=stop.match)
             )
-        return replace(season, unticked={rid: tuple(items) for rid, items in found.items()}, pending=pending)
+            # Owner answer 138 (2026-12-24): "Money to place" and the Note say the same money once. Where the Note
+            # also counts money placed on the request (money_not_marked is then more), it stays.
+            item = priced[stop.request_id]
+            if stop.code == "family_level" and stop.held == money_not_marked(
+                item, ledger.lines(stop.request_id), stop.held
+            ):
+                priced[stop.request_id] = replace(item, notes=tuple(n for n in item.notes if n.code != NOTE_NOT_TICKED))
+        return replace(
+            season, priced=priced, unticked={rid: tuple(items) for rid, items in found.items()}, pending=pending
+        )
 
     async def _posting_day_locks(
         self, season: Season, keys: Collection[tuple[str, int]]
