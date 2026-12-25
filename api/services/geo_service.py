@@ -17,6 +17,7 @@ from importlib.resources import files
 from typing import Any
 
 import httpx
+from pocketbase.errors import ClientResponseError
 
 from api.constants.collections import (
     ATTENDEES,
@@ -33,10 +34,14 @@ from api.schemas.geo import (
     OverrideCreate,
     OverrideResponse,
     PlaceCoords,
+    SavedNameItem,
     SourceItem,
     SourcesResponse,
 )
+from api.services.geo_saved_names import SavedNameChangedError, SavedNameGoneError, list_items
+from api.services.lodging_cache_warm import synced_season_years
 from api.services.metrics_repository import MetricsRepository
+from api.services.season_facts_repository import Editor
 from api.services.session_lineage_loader import load_session_pick
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -46,6 +51,9 @@ from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 logger = get_logger(__name__)
+
+# PocketBase's route for an undo, open to Kindred's service account only.
+UNDO_SAVED_NAME_ROUTE = "/api/custom/geo/undo-saved-name"
 
 
 # ============================================================================
@@ -848,6 +856,41 @@ class GeoService:
             query_params={"filter": f'category = "{pb_escape(category)}" && year = {year}'},
         )
         return [_override_to_response(r) for r in records]
+
+    async def list_saved_names(self, category: str, year: int) -> list[SavedNameItem]:
+        """The merges, mappings and renames staff saved up to `year`, newest first, and what undoing each changes."""
+        synced = await synced_season_years(self.pb)
+        rows: list[Any] = await asyncio.to_thread(
+            self.pb.collection(GEO_OVERRIDES).get_full_list,
+            query_params=self._overrides_query(category, max(year, *synced)),
+        )
+        return list_items(
+            rows,
+            viewed=year,
+            synced=synced,
+            listed=set(_load_static_lookup(category).values()),
+            located=_load_static_coords(category).keys(),
+        )
+
+    async def undo_saved_name(self, override_id: str, becomes: str, editor: Editor) -> None:
+        """Take away one saved merge, mapping or rename.
+
+        PocketBase's own route (`pocketbase/geonames`) deletes the row and writes its Audit Log entry in one
+        transaction. It moves no camper: the Normalize Geo sync works every name out again from what families wrote.
+        """
+        request = {
+            "method": "POST",
+            "body": {"id": override_id, "becomes": becomes, "by": editor.email},
+            "headers": {"X-Real-IP": editor.ip},  # what PocketBase logs as the address, as Caddy sends it
+        }
+        try:
+            await asyncio.to_thread(self.pb.send, UNDO_SAVED_NAME_ROUTE, request)
+        except ClientResponseError as exc:
+            if exc.status == 404:
+                raise SavedNameGoneError from exc
+            if exc.status == 409:
+                raise SavedNameChangedError from exc
+            raise
 
     async def create_override(self, data: OverrideCreate) -> OverrideResponse:
         """Save a geo override, and move the season's campers to the name it gives them.

@@ -279,6 +279,7 @@ jobs:
             - 'docker/Caddyfile'
             - 'frontend/Caddyfile'
             - 'config/session_lineages.example.json'
+            - 'tests/fixtures/geo_saved_name_cases.json'
             - 'api/services/lodging_repository.py'
             - 'frontend/src/components/admin/syncTypes.ts'
             # The module files, at their real path. These used to read 'go.mod'

@@ -782,7 +782,8 @@ successful sign-ins, and anything a superuser other than Kindred's service does 
 collection or settings request. Impersonating another account is logged for every superuser, the
 service included. A session fee or the aid deadline saved on Manage > Registration is written by the
 service (FastAPI holds the Round 1 lock) but logged as the person who saved it, one row per session
-(`pocketbase/seasonfacts`). Emptying a collection through the truncate route is one `pb_admin`
+(`pocketbase/seasonfacts`). So is a merge, mapping or rename undone on Manage > Geo Data
+(`pocketbase/geonames`); saving one is not logged. Emptying a collection through the truncate route is one `pb_admin`
 `delete` row, its `detail` carrying `operation: truncate` and the record count. Backups are not
 logged. The `ip` is always the address the proxy set: a batch sub-request's own address headers are
 dropped before it runs. Written only by
@@ -794,7 +795,7 @@ import through the API. Only a migration can change the collection.
 | Field | Type | Description |
 |-------|------|-------------|
 | `type` | select (required) | `access`, `roles`, `view_as`, `settings`, `pb_admin`, `sign_in`. `access` includes giving or taking a person's role (`user_roles`); `roles` is role definitions only |
-| `action` | text (required) | `create`, `update`, `delete`, `sign_in`, `view_as_start`, `view_as_stop`, `sync_run`, `roll_forward`, `schema_change`, `settings_change`, `admin_granted`, `admin_removed`, `impersonate`, `session_lineage`, `session_fee`, `aid_deadline` |
+| `action` | text (required) | `create`, `update`, `delete`, `sign_in`, `view_as_start`, `view_as_stop`, `sync_run`, `roll_forward`, `schema_change`, `settings_change`, `admin_granted`, `admin_removed`, `impersonate`, `session_lineage`, `session_fee`, `aid_deadline`, `geo_undo` |
 | `actor_kind` | select (required) | `user`, `superuser`, `system` (the Pocket ID admin-group sync) |
 | `actor_id`, `actor_email`, `actor_name` | text | The real person, copied at write time (under "view as", the admin, never the stand-in) |
 | `collection`, `record_id` | text | What was written; empty for sign-ins and actions |

@@ -119,6 +119,48 @@ class OverrideResponse(BaseModel):
     )
 
 
+class NameMove(BaseModel):
+    """What an undo does to one name."""
+
+    name: str = Field(description="The name families wrote, or the one it was listed under")
+    now: str = Field(description="What it counts as today")
+    after: str | None = Field(
+        description="What it counts as once undone, through another saved choice. Null: what it was before anyone chose"
+    )
+
+
+class UndoChange(BaseModel):
+    """What an undo does in these seasons, once their next sync has run."""
+
+    seasons: list[int] = Field(description="Newest first")
+    moves: list[NameMove] = Field(description="Empty when a later choice already decides")
+
+
+class SavedNameItem(BaseModel):
+    """A merge, mapping or rename staff saved, and what undoing it changes."""
+
+    id: str = Field(description="PocketBase record ID")
+    kind: Literal["merge", "mapping", "rename"] = Field(
+        description="merge: one listed name into another; mapping: a name to a listed one; rename: to a new name"
+    )
+    name: str = Field(description="The name that was changed")
+    becomes: str = Field(description="The name it was given")
+    year: int = Field(description="The season it was saved in; it holds from then on")
+    saved_at: str = Field(description="When it was last saved, ISO 8601 UTC")
+    replaced: bool = Field(description="A later choice about the same name counts instead")
+    changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
+    unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
+    stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")
+    drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this rename made it")
+    drops_spot: bool = Field(description="The undo also takes `becomes` off the map, at once")
+
+
+class UndoSavedNameRequest(BaseModel):
+    """Request body for undoing a saved merge, mapping or rename."""
+
+    becomes: str = Field(description="The name the undone choice gave, as the list showed it", min_length=1)
+
+
 class PlaceCoords(BaseModel):
     """A place staff located by hand: its name and its spot, and nothing about who saved it or why."""
 

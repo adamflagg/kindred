@@ -11827,6 +11827,32 @@ export type MoneyLedgerOut = {
 }
 
 /**
+ * NameMove
+ *
+ * What an undo does to one name.
+ */
+export type NameMove = {
+  /**
+   * Name
+   *
+   * The name families wrote, or the one it was listed under
+   */
+  name: string
+  /**
+   * Now
+   *
+   * What it counts as today
+   */
+  now: string
+  /**
+   * After
+   *
+   * What it counts as once undone, through another saved choice. Null: what it was before anyone chose
+   */
+  after: string | null
+}
+
+/**
  * NeedsCamperOut
  */
 export type NeedsCamperOut = {
@@ -19322,6 +19348,86 @@ export type SaveDraftIn = {
 }
 
 /**
+ * SavedNameItem
+ *
+ * A merge, mapping or rename staff saved, and what undoing it changes.
+ */
+export type SavedNameItem = {
+  /**
+   * Id
+   *
+   * PocketBase record ID
+   */
+  id: string
+  /**
+   * Kind
+   *
+   * merge: one listed name into another; mapping: a name to a listed one; rename: to a new name
+   */
+  kind: 'merge' | 'mapping' | 'rename'
+  /**
+   * Name
+   *
+   * The name that was changed
+   */
+  name: string
+  /**
+   * Becomes
+   *
+   * The name it was given
+   */
+  becomes: string
+  /**
+   * Year
+   *
+   * The season it was saved in; it holds from then on
+   */
+  year: number
+  /**
+   * Saved At
+   *
+   * When it was last saved, ISO 8601 UTC
+   */
+  saved_at: string
+  /**
+   * Replaced
+   *
+   * A later choice about the same name counts instead
+   */
+  replaced: boolean
+  /**
+   * Changes
+   *
+   * By season, newest first; seasons that change alike share an entry
+   */
+  changes: Array<UndoChange>
+  /**
+   * Unchanged Seasons
+   *
+   * Closed seasons it was applied to, which no sync redoes
+   */
+  unchanged_seasons: Array<number>
+  /**
+   * Stays
+   *
+   * Names still counted under `becomes`, or where it leads, by their own choices
+   */
+  stays: Array<string>
+  /**
+   * Drops Name
+   *
+   * The undo also takes `becomes` off the known names: only this rename made it
+   */
+  drops_name: boolean
+  /**
+   * Drops Spot
+   *
+   * The undo also takes `becomes` off the map, at once
+   */
+  drops_spot: boolean
+}
+
+/**
  * SavedScenario
  *
  * Represents a saved bunking scenario
@@ -23196,6 +23302,40 @@ export type UnconfirmedOut = {
    * Amount
    */
   amount: number
+}
+
+/**
+ * UndoChange
+ *
+ * What an undo does in these seasons, once their next sync has run.
+ */
+export type UndoChange = {
+  /**
+   * Seasons
+   *
+   * Newest first
+   */
+  seasons: Array<number>
+  /**
+   * Moves
+   *
+   * Empty when a later choice already decides
+   */
+  moves: Array<NameMove>
+}
+
+/**
+ * UndoSavedNameRequest
+ *
+ * Request body for undoing a saved merge, mapping or rename.
+ */
+export type UndoSavedNameRequest = {
+  /**
+   * Becomes
+   *
+   * The name the undone choice gave, as the list showed it
+   */
+  becomes: string
 }
 
 /**
@@ -33971,6 +34111,78 @@ export type UpdateOverrideApiGeoOverridesOverrideIdPatchResponses = {
 
 export type UpdateOverrideApiGeoOverridesOverrideIdPatchResponse =
   UpdateOverrideApiGeoOverridesOverrideIdPatchResponses[keyof UpdateOverrideApiGeoOverridesOverrideIdPatchResponses]
+
+export type ListSavedNamesApiGeoSavedNamesGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Category: city, school, or congregation
+     */
+    category: GeoCategory
+    /**
+     * Year
+     *
+     * Season viewed; choices saved in earlier seasons still hold
+     */
+    year: number
+  }
+  url: '/api/geo/saved-names'
+}
+
+export type ListSavedNamesApiGeoSavedNamesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ListSavedNamesApiGeoSavedNamesGetError =
+  ListSavedNamesApiGeoSavedNamesGetErrors[keyof ListSavedNamesApiGeoSavedNamesGetErrors]
+
+export type ListSavedNamesApiGeoSavedNamesGetResponses = {
+  /**
+   * Response List Saved Names Api Geo Saved Names Get
+   *
+   * Successful Response
+   */
+  200: Array<SavedNameItem>
+}
+
+export type ListSavedNamesApiGeoSavedNamesGetResponse =
+  ListSavedNamesApiGeoSavedNamesGetResponses[keyof ListSavedNamesApiGeoSavedNamesGetResponses]
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostData = {
+  body: UndoSavedNameRequest
+  path: {
+    /**
+     * Override Id
+     */
+    override_id: string
+  }
+  query?: never
+  url: '/api/geo/saved-names/{override_id}/undo'
+}
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostError =
+  UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostErrors[keyof UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostErrors]
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponse =
+  UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponses[keyof UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponses]
 
 export type MergeCanonicalApiGeoCanonicalsCanonicalNameMergePostData = {
   body: MergeRequest
