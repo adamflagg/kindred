@@ -110,6 +110,9 @@ export function classifyCity(city: string): string {
 
   const [bareName, stateFromName] = parseCityState(city)
 
+  // Concord, MA is not the Concord in the East Bay
+  if (stateFromName && stateFromName !== 'CA') return 'Rest of US'
+
   // Check Bay Area regions first (using bare name)
   const bayAreaRegion = getCityRegion(bareName)
   if (bayAreaRegion) return bayAreaRegion
@@ -120,10 +123,7 @@ export function classifyCity(city: string): string {
     if (caCity.toLowerCase() === lowerBare) return 'Other CA'
   }
 
-  // If state was embedded in the name, use it directly
-  if (stateFromName) {
-    return stateFromName === 'CA' ? 'Other CA' : 'Rest of US'
-  }
+  if (stateFromName) return 'Other CA'
 
   // Check if it's a US city via lookup (handles bare names)
   const state = US_CITY_STATES[city] ?? getLowerStatesMap().get(city.toLowerCase())

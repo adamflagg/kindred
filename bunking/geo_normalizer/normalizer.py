@@ -60,6 +60,7 @@ def _extract_items(values: list[str] | list[dict[str, str]]) -> list[tuple[str, 
 # Module-level caches for city lookup (loaded once on first use)
 _CITY_LOOKUP_MULTI: dict[str, list[str]] | None = None
 _CITY_LOCATION: dict[str, dict[str, str]] | None = None
+_STATE_TOWNS: dict[str, dict[str, str]] | None = None
 
 # Module-level caches for school lookup + coords (loaded once on first use)
 _SCHOOL_LOOKUP: dict[str, str] | None = None
@@ -105,6 +106,19 @@ def _load_city_location() -> dict[str, dict[str, str]]:
     location: dict[str, dict[str, str]] = data.get("location", {})
     _CITY_LOCATION = location
     return location
+
+
+def _load_state_towns() -> dict[str, dict[str, str]]:
+    """The city list by state: state code -> {lowercase name: "City, ST"}."""
+    global _STATE_TOWNS
+    if _STATE_TOWNS is None:
+        location = _load_city_location()
+        towns: dict[str, dict[str, str]] = {}
+        for name, variants in _load_city_lookup_multi().items():
+            for canonical in variants:
+                towns.setdefault(location[canonical]["state"], {})[name] = canonical
+        _STATE_TOWNS = towns
+    return _STATE_TOWNS
 
 
 def _load_school_lookup() -> tuple[dict[str, str], dict[str, list[float]]]:
@@ -207,10 +221,84 @@ def preprocess_value(value: str) -> str:
     return " ".join(value.split())
 
 
+# States as a family may write them out
+_STATE_CODES = {
+    "alabama": "AL",
+    "alaska": "AK",
+    "arizona": "AZ",
+    "arkansas": "AR",
+    "california": "CA",
+    "calif": "CA",
+    "colorado": "CO",
+    "connecticut": "CT",
+    "delaware": "DE",
+    "district of columbia": "DC",
+    "florida": "FL",
+    "georgia": "GA",
+    "hawaii": "HI",
+    "idaho": "ID",
+    "illinois": "IL",
+    "indiana": "IN",
+    "iowa": "IA",
+    "kansas": "KS",
+    "kentucky": "KY",
+    "louisiana": "LA",
+    "maine": "ME",
+    "maryland": "MD",
+    "massachusetts": "MA",
+    "michigan": "MI",
+    "minnesota": "MN",
+    "mississippi": "MS",
+    "missouri": "MO",
+    "montana": "MT",
+    "nebraska": "NE",
+    "nevada": "NV",
+    "new hampshire": "NH",
+    "new jersey": "NJ",
+    "new mexico": "NM",
+    "new york": "NY",
+    "north carolina": "NC",
+    "north dakota": "ND",
+    "ohio": "OH",
+    "oklahoma": "OK",
+    "oregon": "OR",
+    "pennsylvania": "PA",
+    "puerto rico": "PR",
+    "rhode island": "RI",
+    "south carolina": "SC",
+    "south dakota": "SD",
+    "tennessee": "TN",
+    "texas": "TX",
+    "utah": "UT",
+    "vermont": "VT",
+    "virginia": "VA",
+    "washington": "WA",
+    "west virginia": "WV",
+    "wisconsin": "WI",
+    "wyoming": "WY",
+}
+
+
+def _clean_state(state: str) -> str:
+    """The state an address names: a two-letter code in capitals, or as typed when it is no US state ("England").
+
+    Blank when the box names no place ("Please select", ".").
+    """
+    state = preprocess_value(state)
+    bare = state.replace(".", "").lower()
+    if not bare or bare in ("please select", "not applicable"):
+        return ""
+    return _STATE_CODES.get(bare) or (bare.upper() if len(bare) == 2 else state)
+
+
 def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
-    """Normalize a city value with state-aware disambiguation.
+    """Normalize a city value within the state the family typed.
 
     Returns (canonical_name, confidence) where canonical is "City, ST" format.
+
+    A typed state is never changed. The city list has gaps (Los Angeles
+    neighborhoods, most New England towns), so a town it lacks in that state
+    keeps its name and state, even where the list has the name elsewhere.
     """
     city = preprocess_value(city)
     if not city:
@@ -232,38 +320,35 @@ def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
     if not city:
         return "", 0.0
 
-    effective_state = state.upper() if state else extracted_state
+    effective_state = _clean_state(state) or extracted_state
 
     multi_lookup = _load_city_lookup_multi()
-    location = _load_city_location()
+    # Where a town may be found: the typed state only, or everywhere without one
+    if effective_state:
+        towns = _load_state_towns().get(effective_state, {})
+    else:
+        towns = {name: variants[0] for name, variants in multi_lookup.items()}
     city_lower = city.lower()
 
     # Exact match
-    if city_lower in multi_lookup:
-        canonical, state_matched = _pick_variant(multi_lookup[city_lower], effective_state, location)
-        if state_matched:
-            return canonical, 1.0
-        elif effective_state:
-            return canonical, 0.7  # state mismatch fallback
-        else:
-            return canonical, 0.9  # no state context
+    if city_lower in towns:
+        return towns[city_lower], 1.0 if effective_state else 0.9
 
-    # Fuzzy match against bare city names
+    # A town by that name exists elsewhere, so it is not a typo of one in this state
+    if city_lower in multi_lookup:
+        name = multi_lookup[city_lower][0].rpartition(", ")[0]
+        return f"{name}, {effective_state}", 0.7
+
+    # Fuzzy match against every town name. The closest one has to be in the typed state:
+    # "La Crescenta, CA" is closest to La Crescent, MN, so it is not La Cresta, CA either.
     match = process.extractOne(
         city_lower,
-        list(multi_lookup.keys()),
+        multi_lookup.keys(),
         scorer=fuzz.ratio,
         score_cutoff=CITY_FUZZY_THRESHOLD,
     )
-    if match:
-        matched_key, _score, _ = match
-        canonical, state_matched = _pick_variant(multi_lookup[matched_key], effective_state, location)
-        if state_matched:
-            return canonical, 0.85
-        elif effective_state:
-            return canonical, 0.65  # fuzzy + state mismatch
-        else:
-            return canonical, 0.8  # fuzzy, no state context
+    if match and match[0] in towns:
+        return towns[match[0]], 0.85 if effective_state else 0.8
 
     # No match - unknown city
     title = city.title()
@@ -271,23 +356,6 @@ def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
         return f"{title}, {effective_state}", 0.5
     # No state context: very low confidence (unknown city, can't determine region)
     return title, 0.3
-
-
-def _pick_variant(variants: list[str], state: str, location: dict[str, dict[str, str]]) -> tuple[str, bool]:
-    """Pick best variant. Returns (canonical, state_matched)."""
-    if len(variants) == 1:
-        if state:
-            loc = location.get(variants[0], {})
-            return variants[0], loc.get("state", "").upper() == state.upper()
-        return variants[0], False
-
-    if state:
-        for v in variants:
-            loc = location.get(v, {})
-            if loc.get("state", "").upper() == state.upper():
-                return v, True
-
-    return variants[0], False
 
 
 _SCHOOL_GRADE_PAREN_PATTERN = re.compile(
@@ -627,6 +695,7 @@ def normalize_cities(
     items = _extract_items(values)
 
     multi_lookup = _load_city_lookup_multi()
+    location = _load_city_location()
     normalized_map: dict[str, tuple[str, float]] = {}  # original -> (canonical, confidence)
     canonical_values: set[str] = set()
     unknown_values: list[str] = []
@@ -635,23 +704,12 @@ def normalize_cities(
         canonical, confidence = normalize_city_value(original, state=item_state)
         if canonical:
             normalized_map[original] = (canonical, confidence)
-            # Check if from canonical lookup (exact or fuzzy against known cities)
-            bare = preprocess_value(original)
-            bare = STATE_SUFFIX_PATTERN.sub("", bare).strip().lower()
-            if bare in multi_lookup:
+            # A listed town, or a town's name in a state the list lacks it in, is not a spelling to group
+            bare = STATE_SUFFIX_PATTERN.sub("", preprocess_value(original)).strip().lower()
+            if canonical in location or bare in multi_lookup:
                 canonical_values.add(canonical)
             else:
-                # Check fuzzy match against known cities
-                match = process.extractOne(
-                    bare,
-                    list(multi_lookup.keys()),
-                    scorer=fuzz.ratio,
-                    score_cutoff=CITY_FUZZY_THRESHOLD,
-                )
-                if match:
-                    canonical_values.add(canonical)
-                else:
-                    unknown_values.append(canonical)
+                unknown_values.append(canonical)
 
     # Only cluster unknown values
     unknown_clusters = cluster_similar_values(unknown_values)
