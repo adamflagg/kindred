@@ -29,19 +29,19 @@ export interface RequestLine {
   text: string
 }
 
-/** A family's two form notes, in the side panel's order. */
-const FORM_NOTES = [SHARED_REQUEST_SOURCE, NAMES_SOURCE] as const
-
-/** What stands in when both are blank: the first of these with text. */
-const OLDER_SOURCES = [EARLIER_REG_SOURCE, BUNK_FORM_SOURCE] as const
+/**
+ * A family's two form notes, the registration form's first. Its box had another
+ * CampMinder name in 2024 and 2025, and no season has both.
+ */
+const FORM_NOTES = [SHARED_REQUEST_SOURCE, EARLIER_REG_SOURCE, NAMES_SOURCE] as const
 
 /**
  * The party's own words, one line for each note, or none.
  *
  * An adult guest's is their Jotform request. A family's is its two form notes,
  * never joined: on one cut line a long first note hid the second (owner,
- * 2026-12-23). Only when both are blank does an older source stand in, never
- * beside them: without it, a family that used just that one would lose its
+ * 2026-12-23). Only when both are blank does the bunk request form stand in,
+ * never beside them: without it, a family that used just that one would lose its
  * line. The joined column is last, as in `ShareRequestPanel`. Family-written
  * text only: `requestBlockText` reads no staff block unless asked for one.
  */
@@ -60,10 +60,8 @@ export function requestLines(
     text: requestBlockText(share, source),
   })).filter(({ text }) => text !== '')
   if (formNotes.length > 0) return formNotes
-  for (const source of OLDER_SOURCES) {
-    const text = requestBlockText(share, source)
-    if (text !== '') return [{ label: NOTE_LABELS[source].roster, text }]
-  }
+  const bunkForm = requestBlockText(share, BUNK_FORM_SOURCE)
+  if (bunkForm !== '') return [{ label: NOTE_LABELS[BUNK_FORM_SOURCE].roster, text: bunkForm }]
   const joined = (share?.request_text ?? '').trim()
   return joined === '' ? [] : [{ text: joined }]
 }

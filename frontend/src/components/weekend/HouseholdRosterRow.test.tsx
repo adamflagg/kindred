@@ -325,15 +325,29 @@ describe('the Requests cell', () => {
     expect(lines(requests)).toEqual([[label, note]])
   })
 
-  it('leaves an older source out while either form note has text', () => {
+  // 2024 and 2025: the registration form's box had another name in CampMinder.
+  it('shows the earlier Reg Form note beside Fam Info, first, as later seasons do', () => {
     const { requests } = draw(
       wrote(
         block('COVID-19 Bunking Requests', 'family', INFO_NOTE),
-        block('FAM CAMP-Share Comments', 'family', 'Near the bathhouse please'),
-        block('Share Bunk With', 'family', 'Vikram Lomax')
+        block('FAM CAMP-Share Comments', 'family', REG_NOTE)
       )
     )
-    expect(lines(requests)).toEqual([['Fam Info', INFO_NOTE]])
+    expect(lines(requests)).toEqual([
+      ['Reg Form', REG_NOTE],
+      ['Fam Info', INFO_NOTE],
+    ])
+  })
+
+  it.each([
+    ['Reg Form', 'Shared-request', REG_NOTE],
+    ['Reg Form', 'FAM CAMP-Share Comments', REG_NOTE],
+    ['Fam Info', 'COVID-19 Bunking Requests', INFO_NOTE],
+  ])('leaves the bunk request form out beside a %s note (%s)', (label, source, note) => {
+    const { requests } = draw(
+      wrote(block(source, 'family', note), block('Share Bunk With', 'family', 'Vikram Lomax'))
+    )
+    expect(lines(requests)).toEqual([[label, note]])
   })
 
   it('turns the staff note into an icon with its text on hover', () => {
@@ -368,19 +382,9 @@ describe('the Requests cell', () => {
     expect(within(requests).getByTestId('request-words')).toHaveTextContent('Near the Garcias')
   })
 
-  // Today's column shows these older sources, so a family with only one of
-  // them keeps a line. They never join the two form notes.
+  // A family with neither form note keeps a line when one of these has text.
+  // They never join the two form notes.
   it.each([
-    [
-      'the registration form’s earlier comments box',
-      [
-        block('FAM CAMP-Share Comments', 'family', 'Near the bathhouse please'),
-        block('Share Bunk With', 'family', 'Vikram Lomax'),
-      ],
-      'Near the bathhouse please',
-      'Reg Form',
-      'Reg Form Bunk Notes',
-    ],
     [
       'Share Bunk With',
       [

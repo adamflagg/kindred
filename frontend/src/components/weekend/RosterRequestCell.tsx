@@ -46,7 +46,7 @@ export function RosterRequestCell({ party, sessionType, sharesCabin }: RosterReq
         : lines.length > 0 && (
             <div className="grid max-w-full grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1.5 pr-2">
               {lines.map(({ label, text }) => (
-                <div key={label ?? ''} data-testid="request-line" className="contents">
+                <div key={`${label ?? ''} ${text}`} data-testid="request-line" className="contents">
                   {label !== undefined && (
                     <span data-testid="request-source" className={`${KIT_NOTES} whitespace-nowrap`}>
                       {label}

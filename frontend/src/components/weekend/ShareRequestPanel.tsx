@@ -146,7 +146,7 @@
  * Labels come from `NOTE_LABELS` (`noteLabels.ts`), which the Roster tab's
  * Requests line shares: friendly names, by the form each note was asked on.
  * The 2026-08-17 ruling was CampMinder's own names until staff could weigh
- * in; the owner has since named every note but `Internal Bunk Notes`.
+ * in; the owner has since named every note but `Internal Bunk Notes`, which he kept.
  *
  * Each row — the two choice rows, and every free-text note — carries a small
  * circular icon chip and a bold label. Every NOTE row additionally carries,

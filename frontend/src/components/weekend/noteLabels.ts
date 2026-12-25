@@ -11,8 +11,8 @@
  * 2026-08-23), so measure first: `docs/reference/family-camp-field-provenance.md`
  * has the write times behind each one.
  *
- * Staff should never read CampMinder's raw field name (owner, 2026-12-23).
- * `Internal Bunk Notes` is the one note not listed, so it still shows as is.
+ * Staff should never read CampMinder's raw field name (owner, 2026-12-23), with
+ * one exception he kept: `Internal Bunk Notes` stays as it is, so it isn't listed.
  */
 import { formatSourceField } from '../../utils/formatSourceField'
 import { NAMES_SOURCE, SHARED_REQUEST_SOURCE } from './shareMarks'
