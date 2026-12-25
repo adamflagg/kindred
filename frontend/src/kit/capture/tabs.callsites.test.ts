@@ -143,9 +143,9 @@ const CALL_SITES: CallSite[] = [
     gone: ['border-forest-500 border-b-2', 'border-border flex items-center gap-1 border-b px-4'],
   },
   {
-    file: 'components/admin/ConfigTab.tsx',
+    file: 'components/admin/SummerSetupPage.tsx',
     uses: ['PageTab', 'PAGE_TAB_BAR'],
-    gone: ['whitespace-nowrap transition-colors', 'sticky top-4 space-y-1.5'],
+    gone: ['whitespace-nowrap transition-colors', 'tint-strip', 'tint-side'],
   },
   {
     file: 'components/admin/SyncTab.tsx',
@@ -217,6 +217,7 @@ const STANDARD_TAB_ROWS = [
   'components/metrics/MetricsTypeTabs.tsx',
   'components/ManageLayout.tsx',
   'components/admin/lodging/WeekendSetupPage.tsx',
+  'components/admin/SummerSetupPage.tsx',
   'components/camperships/shell/AidTabNav.tsx',
   'components/debug/DebugTabs.tsx',
   'components/pipeline-debug/panels/IntentTabs.tsx',

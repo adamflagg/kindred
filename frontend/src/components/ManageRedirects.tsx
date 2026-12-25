@@ -1,5 +1,6 @@
 import { Navigate, useLocation, useParams } from 'react-router'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
+import { SUMMER_SETUP_PATH, SUMMER_SETUP_TABS } from '../config/summerSetup'
 import { WEEKEND_SETUP_ACCESS, WEEKEND_SETUP_PATH } from '../config/weekendSetup'
 import { useAuth } from '../contexts/AuthContext'
 import { usePermissions } from '../hooks/usePermissions'
@@ -32,4 +33,15 @@ export function LodgingMovedRedirect() {
   const { search, hash } = useLocation()
   const pathname = section === undefined ? WEEKEND_SETUP_PATH : `${WEEKEND_SETUP_PATH}/${section}`
   return <Navigate to={{ pathname, search, hash }} replace />
+}
+
+/**
+ * Manage › Configuration moved to Summer › Setup (#3511), and its category ids became the tabs' own. The two
+ * categories that held no setting (`history`, `general`) were dropped: their links open Bunk Optimizer.
+ */
+export function ConfigMovedRedirect() {
+  const { category } = useParams<{ category?: string }>()
+  const { search, hash } = useLocation()
+  const tab = SUMMER_SETUP_TABS.find((entry) => entry.category === category) ?? SUMMER_SETUP_TABS[0]
+  return <Navigate to={{ pathname: `${SUMMER_SETUP_PATH}/${tab.id}`, search, hash }} replace />
 }

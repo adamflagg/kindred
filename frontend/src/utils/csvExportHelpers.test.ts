@@ -258,7 +258,7 @@ interface MovedEntry {
   lastName: string
   bunkName: string
   sessionName: string
-  age: number
+  age: number | null
   grade: number
   priorBunkName: string
 }
@@ -307,6 +307,10 @@ describe('buildMovedRows', () => {
     expect(row![5]).toBe('Session 1A') // session
     expect(row![6]).toBe('12.5') // age
     expect(row![7]).toBe('7') // grade
+  })
+
+  it('leaves the age blank for a camper with no birthdate', () => {
+    expect(buildMovedRows([makeMove({ age: null })])[0]![6]).toBe('')
   })
 
   it('handles empty moved list', () => {

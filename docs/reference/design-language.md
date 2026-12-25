@@ -122,7 +122,7 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 
 A line that **replaces** the table (loading, failed, empty) is allowed. So is a panel that follows a click.
 
-- Captured, provisional (C1): `ToolbarRow`, `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`) and `ToolbarSearch` (`kit/ToolbarSearch.tsx`) draw today's toolbar shells, words, dividers, filter pills and search boxes exactly as they looked, one `variant` per look. A toolbar that sits in a card captures only its row; the card around it is `Card`. New code uses `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`) and `ToolbarLead`.
+- Captured, provisional (C1): `ToolbarRow`, `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`) and `ToolbarSearch` (`kit/ToolbarSearch.tsx`) draw today's toolbar shells, words, dividers, filter pills and search boxes exactly as they looked, one `variant` per look. A toolbar that sits in a card captures only its row; the card around it is `Card`. New code uses `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`, and `hold` for why a page is held: two short lines, never cut) and `ToolbarLead`.
 
 ## 3. Pickers and dates
 
@@ -225,6 +225,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **A scroll box is a bounded card in the page's flow** (`DataTable bounded`, `ReportTable bounded`, `KIT_BOUNDED`: 420px at most). It is never `position: fixed`, never sticky to the window, and never sized to fill the window exactly.
 - **A viewport-sized box** (`DataTable scrollBox`, `useFitToViewport`) stops 40px short of the window's bottom edge and is never under 420px. That way the first footnote peeks above the fold.
+- **A list whose rows open takes the viewport-sized box, not the 420px one** (the Requests grid; Form intake past 14 rows). An editor opened in a row that is already open brings itself into view, and the list moves no further than it must (`camperships/intake/OpenedEditor.tsx`).
 - Inside a box, the header sticks to the box's top and the total row to its bottom. **Nothing sticks to the window.** Notes and later tables render below the box, and the page scrolls to them.
 - Leave scroll chaining on. Never add `overscroll-behavior: contain`.
 
@@ -252,7 +253,8 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **The head is `PageHead`** (`kit/PageHead.tsx`). It holds the band, then 4px, then the tab row. On /aid those are `AidPageBand` and `AidTabNav` (`shell/`). The page root spaces what follows at 10px (`space-y-2.5`). Requests has no tab row: its stage strip sits 12px under the band.
 - **The band is 80px tall:** a forest-700 → 800 gradient, padding 16px 24px, a 38px icon tile, and a Fraunces 20/28 title with a 14/20 subtitle ending "as of {date} (live)". A past date shows the amber as-of pill, whose title says what the date means. A closed season (older than the prior season, the read's `season_done`) ends it "closed, shown as history" instead (`AidPageBand closed`, rule 25).
-- **Two rows of tabs, two looks** (owner, 2026-12-22: "green, then small green on grey"). A page's first row is `PageTab look="pill"` (`kit/PageTab.tsx`, the `KIT_TAB_*` look), in the `rule-row` bar, or in `row` inside a `KIT_TABBAR` that also holds page controls. A row under it is `look="sub"`, small, in the `sub-well` bar inside `sub-rule`: Analytics' pages, Geo Data under Manage, and Jotform under Weekend › Setup. The other looks and bars, and `PAGE_TAB_PART`, are captured, provisional (C1): each tab row exactly as it looked.
+- **Two rows of tabs, two looks** (owner, 2026-12-22: "green, then small green on grey"). A page's first row is `PageTab look="pill"` (`kit/PageTab.tsx`, the `KIT_TAB_*` look), in the `rule-row` bar, or in `row` inside a `KIT_TABBAR` that also holds page controls. A row under it is `look="sub"`, small, in the `sub-well` bar inside `sub-rule`: Analytics' pages, Geo Data under Manage, and Jotform under Weekend › Setup. The other looks and bars, and `PAGE_TAB_PART`, are captured, provisional (C1), each tab row exactly as it looked, except the jump bar below.
+- **The jump bar is bold only on the current chip** (owner, 2026-12-23): `PageTab look="jump"` in the `jump` strips of a `jump-bar`, for chips that scroll to a chapter of the same page. The other chips are regular weight, so the bar fits. *(Camperships)* Season › Rules is the only one, and its version note sits in the tab row, right before Approve…, not on the bar. Why the page is held ("Save or cancel the edit first.", "Approve or cancel first.") stays on the bar, which stays in view.
 - Page heads — captured, provisional (C1): `PageBand`, `PageBandFrame`, `BandLink`, `BandText`, `BackBand` (`kit/PageBand.tsx`), `PageTitle`, `TitleTrees` (`kit/PageTitle.tsx`), `RecordHero`, `RecordHeroLine`, `RecordHeroFact`, `RecordCardHead` (`kit/RecordHero.tsx`), `SessionHead` (`kit/SessionHead.tsx`), `PrintFrame` (`kit/PrintFrame.tsx`), `PanelHeadFrame`, `ModalHead`, `UnitHead` (`kit/PanelHead.tsx`); new code uses `PageHead`. `AidPageBand` and `AnalyticsPrintFrame` are module wrappers that keep their own logic.
 - App navigation — captured, provisional (C1): `AppBar`, `NavLinkRow`, `NavLinkItem`, `NavMenuTrigger`, `NavMenuHead`, `NAV_MENU_ICON`, `NavMenuCheck`, `NavIconButton`, `SubBar`, `SubBarField`, `SubBarGroup`, `StickyNav`, `PreviewStrip`, `PreviewStripButton` (`kit/AppNav.tsx`); new code uses them until C2 settles a final piece. The menu panels and rows inside the nav are the popover family's.
 
@@ -265,7 +267,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **Counts.** The strip and Today's bar count 0 at every stage; the strip adds one `ClosedChip`, and Today's bar is one `mute` segment, "Closed N". No money figure moves.
 - **The season picker** (`components/YearSelector.tsx`, app-wide) lists a closed season in muted ink, with a hover title ("2025 is closed: shown as history"). No lock mark (owner ruling 2026-10-29) and no Unlock; it stays selectable.
 - **Tabs** are `AidTabNav`, at 14/600. The active tab is primary, counts are at 400, and page-level actions go in the right slot.
-- The faint background grid behind every page (`index.css`, `body::before`) is intentional. Keep it.
+- **The page background is plain** (owner, 2026-12-23): the page colour and nothing behind it, no grid, no glow, on every page. Sign-in and the program picker still draw their own soft gradient and mountain line over it.
 
 ## 13. Figure cards
 

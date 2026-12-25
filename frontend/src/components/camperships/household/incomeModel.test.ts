@@ -21,7 +21,7 @@ import {
   income,
   plainAnswers,
 } from './sectionsFixtures'
-import { ROW_EMMA } from '../requests/gridFixtures'
+import { ROW_EMMA, ROW_SAMUEL } from '../requests/gridFixtures'
 
 describe('conflictsOf (the server variant shape, financial_aid_household.py)', () => {
   it('reads each conflicting field of income_conflict and household_answer_conflict', () => {
@@ -209,6 +209,33 @@ describe("pricedFacts: last year's line, from the payload only", () => {
       ],
     })
     expect(pricedFacts(page, income()).adjusted).toBe(90000)
+  })
+
+  // GF-2 = B: a request priced by its own adult aid form carries that adult's income, not the CampMinder form's.
+  describe('beside a request priced by its own adult aid form', () => {
+    const adjustedTo = (value: string, round = 1) => ({
+      ...receiptOut(round),
+      trace: receiptOut(round).trace.map((s) =>
+        s.key === 'adjusted_income' ? { ...s, value } : s
+      ),
+    })
+    const byForm = householdRequest(ROW_EMMA, { receipts: [adjustedTo('81000.00')] })
+    const byOwn = householdRequest(ROW_SAMUEL, {
+      answers_source: 'google_form',
+      receipts: [adjustedTo('30000.00', 2)],
+    })
+
+    it.each([
+      ['first', [byOwn, byForm]],
+      ['last', [byForm, byOwn]],
+    ])("compares only the CampMinder form's figure (the adult's request %s)", (_, requests) => {
+      const page = householdPage({ requests })
+      expect(pricedFacts(page, income()).adjusted).toBe(81000)
+    })
+
+    it('compares nothing when no request is priced by that form', () => {
+      expect(pricedFacts(householdPage({ requests: [byOwn] }), income()).adjusted).toBeNull()
+    })
   })
 
   it('has nothing to say for a household with no priced request, and no confirmed income', () => {

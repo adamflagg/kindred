@@ -5,10 +5,11 @@ import type { ForecastPoint, WeekOption } from '../types/forecast'
  * Returns the new point to use, or undefined if no change needed.
  *
  * Day 1 of an opening stays picked in a season that has it, else the page goes to today's point. A week is never
- * resolved to one.
+ * resolved to one. The week today is in is Today (null), never a day: a day would read it as a past week.
  *
  * @param current - Current point (a day offset, an opening, or null = "Today")
- * @param newOptions - Week options for the selected year
+ * @param newOptions - Week options for the selected year, once loaded. None means its registration has not opened,
+ *   so nothing stays picked
  * @param todayWeek - Today's week number in the current season (from the
  *   latest year's Today entry). Used to find the equivalent week when
  *   switching to a past season.
@@ -18,7 +19,7 @@ export function resolveWeekOffset(
   newOptions: WeekOption[],
   todayWeek: number | null
 ): number | null | undefined {
-  if (newOptions.length === 0) return undefined
+  if (newOptions.length === 0) return current === null ? undefined : null
 
   const hasTodayOption = newOptions.some((o) => o.is_today)
   const weeks = newOptions.filter((o) => !o.opening)
@@ -40,15 +41,15 @@ export function resolveWeekOffset(
 
   // Specific week selected — check if it exists in new options
   const match = weeks.find((o) => o.day_offset === current)
-  if (match) return undefined
+  if (match) return match.is_today ? null : undefined
 
   // No exact match — find closest week by week_number
   return findClosestWeek(weeks, Math.floor(current / 7) + 1)
 }
 
-function findClosestWeek(options: WeekOption[], targetWeek: number): number {
+function findClosestWeek(options: WeekOption[], targetWeek: number): number | null {
   const closest = options.reduce((prev, curr) =>
     Math.abs(curr.week_number - targetWeek) < Math.abs(prev.week_number - targetWeek) ? curr : prev
   )
-  return closest.day_offset
+  return closest.is_today ? null : closest.day_offset
 }

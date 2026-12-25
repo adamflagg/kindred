@@ -9,6 +9,7 @@ import {
   resolveEdgeColor,
   type GraphNodeData,
   type GraphEdgeData,
+  type CrossScopeEdgeData,
 } from './cytoscapeStyles'
 import { EDGE_COLORS, STATUS_COLORS } from './constants'
 import { expectDefined } from '../../test/testUtils'
@@ -369,6 +370,84 @@ describe('createGraphElements', () => {
     const { edges: out } = createGraphElements(mockNodes, edges, mockBunksData, { request: true })
     expect(out).toHaveLength(1)
     expect(out[0]?.data.edge_type).toBe('request')
+  })
+
+  describe('a camper with two requests about the same other camper', () => {
+    const cross = (
+      source: number,
+      target: number,
+      request_type: 'bunk_with' | 'not_bunk_with'
+    ): CrossScopeEdgeData => ({
+      source,
+      target,
+      edge_type: 'request',
+      confidence: 0.9,
+      reciprocal: false,
+      request_type,
+      weight: 1,
+      cross_scope: true,
+    })
+    const drawn = (edges: GraphEdgeData[], crossEdges: CrossScopeEdgeData[] = []) =>
+      createGraphElements(mockNodes, edges, mockBunksData, { request: true }, crossEdges).edges.map(
+        ({ data }) => ({
+          from: data.source,
+          type: data.request_type,
+          mutual: data.is_reciprocal,
+          multi: data.multi,
+          bow_left: data.bow_left ?? false,
+        })
+      )
+
+    // Two lines the same way bow to opposite sides, or one would hide the other.
+    const wishAndKeepApart = [
+      { from: '1', type: 'bunk_with', mutual: false, multi: true, bow_left: false },
+      { from: '1', type: 'not_bunk_with', mutual: false, multi: true, bow_left: true },
+    ]
+    // The shared wish stays ONE double-headed line beside a one-way keep-apart.
+    const mutualAndKeepApart = [
+      { from: '1', type: 'bunk_with', mutual: true, multi: true, bow_left: false },
+      { from: '1', type: 'not_bunk_with', mutual: false, multi: true, bow_left: true },
+    ]
+
+    it('draws a wish and a keep-apart as two lines, apart from each other', () => {
+      expect(drawn([reqEdge(1, 2, 'bunk_with'), reqEdge(1, 2, 'not_bunk_with')])).toEqual(
+        wishAndKeepApart
+      )
+    })
+
+    it('keeps a mutual wish one line when a keep-apart sits beside it', () => {
+      expect(
+        drawn([
+          reqEdge(1, 2, 'bunk_with', true),
+          reqEdge(1, 2, 'not_bunk_with'),
+          reqEdge(2, 1, 'bunk_with', true),
+        ])
+      ).toEqual(mutualAndKeepApart)
+    })
+
+    it('does the same for campers in other cabins', () => {
+      expect(drawn([], [cross(1, 2, 'bunk_with'), cross(1, 2, 'not_bunk_with')])).toEqual(
+        wishAndKeepApart
+      )
+      expect(
+        drawn(
+          [],
+          [cross(1, 2, 'bunk_with'), cross(1, 2, 'not_bunk_with'), cross(2, 1, 'bunk_with')]
+        )
+      ).toEqual(mutualAndKeepApart)
+    })
+
+    it('bows a line marked bow_left to the other side', () => {
+      const styles = getCytoscapeStyles({ showLabels: true })
+      const bow = (selector: string) => {
+        const style = styles.find((s) => 'selector' in s && s.selector === selector)
+        return (style as { style?: Record<string, unknown> } | undefined)?.style?.[
+          'control-point-distances'
+        ]
+      }
+      expect(bow('edge[?multi]')).toEqual([40])
+      expect(bow('edge[?bow_left]')).toEqual([-40])
+    })
   })
 
   it('keeps a single one-way edge unflagged (is_reciprocal falsy, no multi)', () => {

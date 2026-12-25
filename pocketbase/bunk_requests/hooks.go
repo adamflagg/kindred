@@ -83,19 +83,30 @@ func wireHooks(app core.App) {
 // status it already has, so the row alone could not say staff had decided. The
 // reason goes with the note because it was the job's, not theirs; a manual decline
 // has none.
+//
+// An Undo of that save writes the note back, onto a row that no longer has it, and
+// is let through: the request is the job's again.
 func releaseOnStaffSave(r *core.Record) {
-	metadata := map[string]any{}
-	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
-		return // not an object, so no note
-	}
-	if _, noted := metadata[SessionMoveKey]; !noted {
+	if !hasSessionMoveNote(r.Original()) {
 		return
 	}
-	delete(metadata, SessionMoveKey)
-	r.Set("metadata", metadata)
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err == nil { // else not an object, so no note
+		delete(metadata, SessionMoveKey)
+		r.Set("metadata", metadata)
+	}
 	if r.GetString("disposition_reason") == ReasonSessionMismatch {
 		r.Set("disposition_reason", "")
 	}
+}
+
+func hasSessionMoveNote(r *core.Record) bool {
+	metadata := map[string]any{}
+	if err := r.UnmarshalJSONField("metadata", &metadata); err != nil {
+		return false
+	}
+	_, noted := metadata[SessionMoveKey]
+	return noted
 }
 
 // captureOldCoords reads the pre-mutation pair coords directly from the DB
