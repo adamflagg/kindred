@@ -60,10 +60,11 @@ import {
   type IntakeGridRow,
 } from './adultFormModel'
 import { sessionIndex } from './intakeModel'
-import { became, ROWS_2027, SESSIONS } from './intakeFixtures'
+import { became, FC2, ROWS_2027, SESSIONS } from './intakeFixtures'
 import type { FormChangeOut, FormIntakeRowOut } from './intakeTypes'
 
-const names = sessionIndex([...SESSIONS, ...ADULT_SESSIONS])
+// One season has one Family Camp 2: the adult form's own
+const names = sessionIndex([...SESSIONS.filter((s) => s.session_cm_id !== FC2), ...ADULT_SESSIONS])
 const text = (segs: ReadonlyArray<{ text: string }>) => segs.map((s) => s.text).join('')
 const bold = (segs: ReadonlyArray<{ text: string; bold?: boolean }>) =>
   segs.filter((s) => s.bold === true).map((s) => s.text)

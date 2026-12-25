@@ -15,11 +15,10 @@ import type {
   SessionBreakdown,
   SummerYearsBreakdown,
 } from '../types/metrics'
-import { sessionName } from './sessionName'
+import { namedRow, seasonSessionNames } from './sessionName'
 import {
   sortSessionDataByDate,
   sortSessionDataByCampThenQuest,
-  sortPriorSessionDataByDate,
   type SessionDateLookup,
   type SessionTypeLookup,
 } from './sessionUtils'
@@ -98,11 +97,9 @@ export function transformSessionData(
   const sorted = sessionTypeLookup
     ? sortSessionDataByCampThenQuest(data, sessionDateLookup, sessionTypeLookup)
     : sortSessionDataByDate(data, sessionDateLookup)
-  const short = sorted.map((s) => sessionName(s.session_name, undefined, 'chart'))
-  // Two sessions the short form gives one name (the parts of a split) keep their full names, so each can be told apart
-  const clashing = new Set(short.filter((n, i) => short.indexOf(n) !== i))
+  const names = seasonSessionNames(sorted.map(namedRow), 'short')
   return sorted.map((s, i) => ({
-    name: clashing.has(short[i] ?? '') ? s.session_name : (short[i] ?? s.session_name),
+    name: s.session_name === '' ? 'Unknown' : (names[i] ?? s.session_name),
     value: s.count,
     percentage: s.utilization ?? 0,
     id: String(s.session_cm_id),
@@ -169,26 +166,6 @@ export function transformNewVsReturningData(data: NewVsReturning | undefined): C
 // Retention transforms
 // ============================================================================
 
-export interface RetentionSessionBreakdown {
-  session_name: string
-  base_count: number
-  returned_count: number
-  retention_rate: number
-}
-
-export function transformRetentionSessionData(
-  data: RetentionSessionBreakdown[] | undefined,
-  sessionDateLookup: SessionDateLookup
-): ChartDataPoint[] {
-  if (!data?.length) return []
-  const sorted = sortSessionDataByDate(data, sessionDateLookup)
-  return sorted.map((s) => ({
-    name: sessionName(s.session_name, undefined, 'chart'),
-    value: s.returned_count,
-    percentage: s.retention_rate * 100,
-  }))
-}
-
 export interface RetentionSummerYearsBreakdown {
   summer_years: number
   base_count: number
@@ -222,26 +199,6 @@ export function transformRetentionFirstSummerYearData(
     name: firstSummerYearLabel(y.first_summer_year),
     value: y.returned_count,
     percentage: y.retention_rate * 100,
-  }))
-}
-
-export interface PriorSessionBreakdown {
-  prior_session: string
-  base_count: number
-  returned_count: number
-  retention_rate: number
-}
-
-export function transformPriorSessionData(
-  data: PriorSessionBreakdown[] | undefined,
-  sessionDateLookup: SessionDateLookup
-): ChartDataPoint[] {
-  if (!data?.length) return []
-  const sorted = sortPriorSessionDataByDate(data, sessionDateLookup)
-  return sorted.map((s) => ({
-    name: sessionName(s.prior_session, undefined, 'chart'),
-    value: s.returned_count,
-    percentage: s.retention_rate * 100,
   }))
 }
 

@@ -6,7 +6,7 @@ import type { PillTone } from '../../../kit/kitStyles'
 import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
-import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
+import { aidSessionName, aidTinyNamer } from '../sessions/sessionShort'
 import type { FormSource, MarkOrigin } from '../marks/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
@@ -24,19 +24,19 @@ import type {
 
 // ── sessions ────────────────────────────────────────────────────────────────────────────────
 
-export type SessionIndex = ReadonlyMap<number, IntakeSessionOut>
+/** A session of the read with its tiny name, two that would print the same each a step longer (#2790). */
+export type IndexedSession = IntakeSessionOut & { readonly tiny: string }
+export type SessionIndex = ReadonlyMap<number, IndexedSession>
 
 export function sessionIndex(sessions: readonly IntakeSessionOut[]): SessionIndex {
-  return new Map(sessions.map((s) => [s.session_cm_id, s]))
+  const tinyOf = aidTinyNamer(sessions)
+  return new Map(sessions.map((s) => [s.session_cm_id, { ...s, tiny: tinyOf(s) }]))
 }
 
 /** A session the read does not name (it always does): plain words, never an id. */
 const UNKNOWN = 'a session'
 export const fullName = (id: number, names: SessionIndex): string => names.get(id)?.name ?? UNKNOWN
-export function tinyName(id: number, names: SessionIndex): string {
-  const s = names.get(id)
-  return s === undefined ? UNKNOWN : aidTinyName(s.name, s.session_type)
-}
+export const tinyName = (id: number, names: SessionIndex): string => names.get(id)?.tiny ?? UNKNOWN
 export function shortName(id: number, names: SessionIndex): string {
   const s = names.get(id)
   return s === undefined ? UNKNOWN : aidSessionName(s.name, s.session_type)

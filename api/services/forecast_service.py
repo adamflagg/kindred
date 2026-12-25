@@ -48,6 +48,7 @@ from api.services.season_pairing import (
     pair_season,
     read_season,
     season_ran_teens_of_length,
+    types_by_name,
     with_ag,
 )
 from api.services.session_availability_service import SessionAvailabilityService
@@ -560,6 +561,7 @@ class ForecastService:
         prior_day = prior_days[0]
         return ForecastResponse(
             year=year,
+            session_types=types_by_name(*(s.sessions for s in (two_year, prior) if s is not None), season),
             sessions=rows,
             grand_total=grand_total,
             week_number=(day_offset // 7) + 1 if day_offset is not None else None,

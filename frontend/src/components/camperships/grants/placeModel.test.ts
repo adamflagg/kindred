@@ -38,7 +38,9 @@ describe('placeModel', () => {
 
   it('words the To place suggestion cell as camper · session, with no program label', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
-    const sessions = new Map([[GARCIA.suggestion.session_cm_id, 'Session 2']])
+    const sessions = new Map([
+      [GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }],
+    ])
     expect(suggestionCell(GARCIA, sessions)).toBe('Liam Garcia · Session 2')
     expect(suggestionCell(GARCIA, new Map())).toBe('Liam Garcia')
     expect(suggestionCell(GARCIA, undefined)).toBe('Liam Garcia')
@@ -179,12 +181,22 @@ describe('placeModel', () => {
   it('words the suggestion cell short, the session in the one-line form (§14)', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
     const sessions = new Map([
-      [GARCIA.suggestion.session_cm_id, 'Family Camp 2: Fall Harvest Weekend'],
+      [
+        GARCIA.suggestion.session_cm_id,
+        { name: 'Family Camp 2: Fall Harvest Weekend', session_type: 'family' },
+      ],
     ])
     expect(suggestionShort(GARCIA, sessions)).toBe('Liam Garcia · FC2')
-    expect(suggestionShort(GARCIA, new Map([[GARCIA.suggestion.session_cm_id, 'Session 2']]))).toBe(
-      'Liam Garcia · Session 2'
-    )
+    expect(
+      suggestionShort(
+        GARCIA,
+        new Map([[GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }]])
+      )
+    ).toBe('Liam Garcia · Session 2')
+    const weekend = new Map([
+      [GARCIA.suggestion.session_cm_id, { name: 'Ready, Set, Camp', session_type: 'family' }],
+    ])
+    expect(suggestionShort(GARCIA, weekend)).toBe('Liam Garcia · RSC')
     expect(suggestionShort({ ...GARCIA, suggestion: null }, sessions)).toBe(
       'No suggestion: pick the camper'
     )
@@ -192,7 +204,9 @@ describe('placeModel', () => {
 
   it('says what Confirm does for a grant line, one effect per line', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
-    const sessions = new Map([[GARCIA.suggestion.session_cm_id, 'Session 2']])
+    const sessions = new Map([
+      [GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }],
+    ])
     expect(grantEffects(GARCIA, sessions)).toEqual([
       {
         sym: 'info',

@@ -255,6 +255,7 @@ tmp/
 !frontend/src/help/helpKeys.json
 !scripts/guide/facts.json
 !tests/fixtures/session_order_cases.json
+!tests/fixtures/session_name_cases.json
 !tests/fixtures/session_lineage_cases.json
 !tests/unit/bunking/satisfaction/baselines/*.json
 !bunking/satisfaction/test_fixtures/*.json

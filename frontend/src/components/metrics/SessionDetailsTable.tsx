@@ -1,7 +1,7 @@
 import type { ApiOverviewPair } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import type { SessionLineageMap } from '../../utils/sessionLineage'
-import { sessionName } from '../../utils/sessionName'
+import { namedRow, seasonSessionNames } from '../../utils/sessionName'
 import { unmatchedLabel, type SessionsRun } from '../../utils/sessionPairing'
 import { Chip } from '../../kit/Chip'
 import { FoldedFigure } from './FoldedFigure'
@@ -9,6 +9,7 @@ import {
   buildSessionDetailRows,
   sessionDetailTotals,
   type PickedCampers,
+  type SessionDetailRow,
 } from './sessionDetailRows'
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
@@ -58,7 +59,6 @@ export function SessionDetailsTable({
   picked,
   pairs,
   run,
-  fullNames = false,
 }: {
   current: readonly SessionBreakdown[]
   prior: readonly SessionBreakdown[] | null | undefined
@@ -73,16 +73,14 @@ export function SessionDetailsTable({
   pairs?: readonly ApiOverviewPair[] | undefined
   /** The sessions each season ran in the page's scope: they tell another length from not offered. */
   run?: SessionsRun | undefined
-  /** A picked split: its parts' names in full, since the short form of "Session 3 North" and "South" is one name. */
-  fullNames?: boolean
 }) {
-  // Two sessions the short form gives one name (the parts of a split) show in full, so each can be told apart
-  const shortNames = current.map((c) => sessionName(c.session_name, undefined, 'chart'))
-  const clashing = new Set(shortNames.filter((n, i) => shortNames.indexOf(n) !== i))
-  const rowName = (name: string) => {
-    const short = sessionName(name, undefined, 'chart')
-    return fullNames || clashing.has(short) ? name : short
-  }
+  // Each season names its own sessions: two that would print the same use the next longer name
+  const [ofNow, ofBefore] = [current, prior ?? []].map((season) => {
+    const names = seasonSessionNames(season.map(namedRow), 'short')
+    return new Map(season.map((s, i) => [s.session_name, names[i]]))
+  })
+  const rowName = (row: SessionDetailRow) =>
+    (row.retired ? ofBefore : ofNow)?.get(row.sessionName) ?? row.sessionName
   const seasons =
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
@@ -100,7 +98,7 @@ export function SessionDetailsTable({
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {
       case 'name':
-        return rowName(row.sessionName)
+        return rowName(row)
       case 'enrolled':
         return row.enrolled
       case 'capacity':
@@ -125,7 +123,7 @@ export function SessionDetailsTable({
   ]
   const exportRows = [
     ...rows.map((row) => [
-      rowName(row.sessionName) +
+      rowName(row) +
         (row.retired ? ` (${unmatchedLabel(row.otherLength, currentYear)})` : '') +
         (row.together ? ` (${row.together})` : ''),
       row.enrolled,
@@ -197,7 +195,7 @@ export function SessionDetailsTable({
             {rows.map((row) => (
               <tr key={row.key} className={LOOK.row}>
                 <td className={LOOK.tdLabel}>
-                  {rowName(row.sessionName)}
+                  {rowName(row)}
                   {row.priorName && (
                     <span className="text-muted-foreground ml-1 text-xs">
                       (was: {row.priorName})

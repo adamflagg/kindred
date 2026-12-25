@@ -540,6 +540,7 @@ async def get_bunk_social_graph(
                     staff_satisfaction_status=node_data.get("staff_satisfaction_status"),
                     first_year=node_id in first_year_campers,
                     last_year_session=node_data.get("last_year_session"),
+                    last_year_session_type=node_data.get("last_year_session_type"),
                     last_year_bunk=node_data.get("last_year_bunk"),
                 )
             )

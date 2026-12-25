@@ -111,7 +111,7 @@ export function transformCancelSessionData(
       (item.other_prior_status ?? 0)
     return {
       // The shared short form (board 6), not CampMinder's raw name.
-      name: sessionName(item.session_name, sessionTypeLookup[item.session_name], 'short'),
+      name: sessionName(item.session_name, item.session_type, 'short'),
       total: item.total_cancelled,
       was_enrolled: item.was_enrolled,
       was_waitlisted: item.was_waitlisted,
