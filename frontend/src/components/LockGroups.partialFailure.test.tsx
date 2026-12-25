@@ -1,6 +1,6 @@
 /**
- * Friend groups are saved one row at a time from the browser, so a failure partway leaves a short or empty group
- * the solver will obey. The screen must show what is really there, and say the save failed.
+ * A friend group is saved whole or not at all: the solver obeys a short one. Any save that fails says so, and the
+ * screen then shows what is really there.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -14,11 +14,27 @@ const MEMBERS = [
   { id: 'member-2', group: 'group-1', attendee: 'att-2' },
 ]
 const PENDING = [
-  { id: 'c1', person_cm_id: 101, name: 'Pilar Birdsong', attendee_id: 'att-1', gender: 'F' },
-  { id: 'c2', person_cm_id: 102, name: 'Quiana Voss', attendee_id: 'att-2', gender: 'F' },
+  {
+    id: 'c1',
+    person_cm_id: 101,
+    name: 'Pilar Birdsong',
+    last_name: 'Birdsong',
+    attendee_id: 'att-1',
+    gender: 'F',
+  },
+  {
+    id: 'c2',
+    person_cm_id: 102,
+    name: 'Quiana Voss',
+    last_name: 'Voss',
+    attendee_id: 'att-2',
+    gender: 'F',
+  },
 ] as unknown as Camper[]
 
-const pbWrite = vi.hoisted(() => ({ create: vi.fn(), delete: vi.fn() }))
+const pbWrite = vi.hoisted(() => ({ update: vi.fn(), delete: vi.fn() }))
+/** What each batch held when it was sent. */
+const batches = vi.hoisted(() => ({ sent: [] as Array<Array<[string, unknown]>>, send: vi.fn() }))
 const toastError = vi.hoisted(() => vi.fn())
 const conflict = vi.hoisted(() => ({ outcome: 'confirmed' }))
 
@@ -27,9 +43,19 @@ vi.mock('../lib/pocketbase', () => ({
     filter: (text: string) => text,
     collection: (name: string) => ({
       getList: () => Promise.resolve({ items: name === 'locked_groups' ? [GROUP] : MEMBERS }),
-      create: (body: unknown) => pbWrite.create(name, body) as unknown,
+      update: (id: string, body: unknown) => pbWrite.update(name, id, body) as unknown,
       delete: (id: string) => pbWrite.delete(name, id) as unknown,
     }),
+    createBatch: () => {
+      const rows: Array<[string, unknown]> = []
+      return {
+        collection: (name: string) => ({ create: (body: unknown) => rows.push([name, body]) }),
+        send: () => {
+          batches.sent.push(rows)
+          return batches.send() as unknown
+        },
+      }
+    },
   },
   getCurrentUserEmail: () => 'test@example.com',
 }))
@@ -85,9 +111,9 @@ const everyGroupRead = () =>
 
 const onGroupCreated = vi.fn()
 const onClearPending = vi.fn()
-const actionBar = (
+const actionBar = (pendingCampers = PENDING) => (
   <LockGroupActionBar
-    pendingCampers={PENDING}
+    pendingCampers={pendingCampers}
     sessionPbId="sess-1"
     scenarioId="scn-1"
     year={2026}
@@ -100,46 +126,84 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   conflict.outcome = 'confirmed'
-  pbWrite.create.mockResolvedValue({ id: 'group-1' })
+  batches.sent = []
+  batches.send.mockResolvedValue([])
+  pbWrite.update.mockResolvedValue(GROUP)
   pbWrite.delete.mockResolvedValue(true)
 })
 
-it('a create that fails partway refreshes the groups and says so, keeping the selection', async () => {
-  pbWrite.create
-    .mockResolvedValueOnce({ id: 'group-1' })
-    .mockResolvedValueOnce({ id: 'member-1' })
-    .mockRejectedValueOnce(new Error('down'))
-  show(actionBar)
-  fireEvent.click(screen.getByRole('button', { name: 'Create Group' }))
+const create = () => fireEvent.click(screen.getByRole('button', { name: 'Create Group' }))
+
+it('a create sends the group and all its campers together, and refreshes the reads once', async () => {
+  show(actionBar())
+  create()
+
+  await everyGroupRead()
+  expect(batches.sent).toHaveLength(1)
+  const [[, group], ...members] = batches.sent[0] as [[string, { id: string }]]
+  expect(group).toMatchObject({ name: 'Birdsong, Voss', scenario: 'scn-1', session: 'sess-1' })
+  expect(group.id).toMatch(/^[a-z0-9]{15}$/)
+  expect(members).toEqual(
+    ['att-1', 'att-2'].map((attendee) => [
+      'locked_group_members',
+      { group: group.id, attendee, added_by: 'test@example.com' },
+    ])
+  )
+  expect(onGroupCreated).toHaveBeenCalledWith(group.id)
+  expect(toastError).not.toHaveBeenCalled()
+})
+
+it('a create that fails leaves nothing behind, says so and keeps the campers picked, so a retry makes one group', async () => {
+  batches.send.mockRejectedValueOnce(new Error('member refused'))
+  show(actionBar())
+  create()
 
   await everyGroupRead()
   expect(toastError).toHaveBeenCalledWith('Failed to create friend group')
   expect(onGroupCreated).not.toHaveBeenCalled()
   expect(onClearPending).not.toHaveBeenCalled()
+
+  create()
+  await waitFor(() => expect(onGroupCreated).toHaveBeenCalledOnce())
+  expect(onClearPending).toHaveBeenCalledOnce()
 })
 
-it('a create that works refreshes the same reads once', async () => {
-  show(actionBar)
-  fireEvent.click(screen.getByRole('button', { name: 'Create Group' }))
+it('a connection lost during a create asks staff to look first: the group may have been saved', async () => {
+  batches.send.mockRejectedValueOnce(Object.assign(new Error('Failed to fetch'), { status: 0 }))
+  show(actionBar())
+  create()
 
   await everyGroupRead()
-  expect(onGroupCreated).toHaveBeenCalledWith('group-1')
-  expect(toastError).not.toHaveBeenCalled()
+  expect(toastError).toHaveBeenCalledWith(
+    'Lost the connection while saving. Check Friend Groups before trying again.'
+  )
+})
+
+it('a camper without an enrollment stops the create by name, before anything is sent', async () => {
+  show(actionBar([...PENDING, { id: 'c3', name: 'Greta Nakagawa', gender: 'F' } as Camper]))
+  create()
+
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith(
+      'No enrollment on file for Greta Nakagawa. The group was not saved.'
+    )
+  )
+  expect(batches.sent).toEqual([])
+  expect(onClearPending).not.toHaveBeenCalled()
 })
 
 it('backing out of the conflict question is not a failure', async () => {
   conflict.outcome = 'cancelled'
-  show(actionBar)
-  fireEvent.click(screen.getByRole('button', { name: 'Create Group' }))
+  show(actionBar())
+  create()
 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Create Group' })).toBeEnabled())
-  expect(pbWrite.create).not.toHaveBeenCalled()
+  expect(batches.sent).toEqual([])
   expect(toastError).not.toHaveBeenCalled()
 })
 
-it('a delete that fails partway refreshes the groups and says so, keeping the group open', async () => {
+function showPanel() {
   const onGroupSelect = vi.fn()
-  pbWrite.delete.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('down'))
   show(
     <LockGroupPanel
       isOpen
@@ -150,13 +214,45 @@ it('a delete that fails partway refreshes the groups and says so, keeping the gr
       onGroupSelect={onGroupSelect}
     />
   )
+  return onGroupSelect
+}
+
+it('a delete is one write: the campers go with their group', async () => {
+  const onGroupSelect = showPanel()
   fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
 
   await everyGroupRead()
-  expect(pbWrite.delete.mock.calls).toEqual([
-    ['locked_group_members', 'member-1'],
-    ['locked_group_members', 'member-2'],
-  ])
+  expect(pbWrite.delete.mock.calls).toEqual([['locked_groups', 'group-1']])
+  expect(onGroupSelect).toHaveBeenCalledWith(null)
+})
+
+it('a delete that fails says so and keeps the group open', async () => {
+  pbWrite.delete.mockRejectedValueOnce(new Error('down'))
+  const onGroupSelect = showPanel()
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
+
+  await everyGroupRead()
   expect(toastError).toHaveBeenCalledWith('Failed to delete friend group')
   expect(onGroupSelect).not.toHaveBeenCalled()
+})
+
+it('a new color that fails to save says so', async () => {
+  pbWrite.update.mockRejectedValueOnce(new Error('down'))
+  showPanel()
+  fireEvent.click(await screen.findByTitle('#ef4444'))
+
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith('Failed to save the friend group change')
+  )
+})
+
+it('a camper who could not be taken out says so', async () => {
+  pbWrite.delete.mockRejectedValueOnce(new Error('down'))
+  showPanel()
+  const [remove] = await screen.findAllByTitle('Remove from group')
+  if (remove) fireEvent.click(remove)
+
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith('Failed to remove the camper from the friend group')
+  )
 })
