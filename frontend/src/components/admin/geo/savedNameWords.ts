@@ -77,9 +77,9 @@ function staysLine({ name, becomes, changes, stays }: SavedNameItem): string[] {
 
 function placeLine({ becomes, drops_name, drops_spot }: SavedNameItem): string[] {
   if (drops_name) {
-    const goes = drops_spot ? 'Its city, state and spot on the map go' : 'Its city and state go'
+    const from = drops_spot ? 'the known places and the map' : 'the known places'
     return [
-      `${named(becomes)} was made by this rename. ${goes} right away, and anyone still counted as it shows under Unresolved.`,
+      `${named(becomes)} was made by this rename. It leaves ${from} right away, and anyone still counted as it shows under Unresolved.`,
     ]
   }
   return drops_spot

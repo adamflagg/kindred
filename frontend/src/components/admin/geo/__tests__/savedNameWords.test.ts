@@ -124,10 +124,10 @@ describe('undoWords', () => {
   it('says a place the rename made goes with it', () => {
     const rename: SavedNameItem = { ...MERGE, kind: 'rename', drops_name: true, drops_spot: true }
     expect(undoWords(rename).also[0]).toBe(
-      '“Oakwood Day School” was made by this rename. Its city, state and spot on the map go right away, and anyone still counted as it shows under Unresolved.'
+      '“Oakwood Day School” was made by this rename. It leaves the known places and the map right away, and anyone still counted as it shows under Unresolved.'
     )
     expect(undoWords({ ...rename, drops_spot: false }).also[0]).toBe(
-      '“Oakwood Day School” was made by this rename. Its city and state go right away, and anyone still counted as it shows under Unresolved.'
+      '“Oakwood Day School” was made by this rename. It leaves the known places right away, and anyone still counted as it shows under Unresolved.'
     )
     expect(undoWords({ ...rename, drops_name: false }).also[0]).toBe(
       '“Oakwood Day School” leaves the map right away: this rename gave it its spot.'

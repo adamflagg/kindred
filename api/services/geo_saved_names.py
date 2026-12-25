@@ -162,7 +162,8 @@ def list_items(
             and not any(_has_spot(r) for r in made),
         )
 
-    saved_rows = [saved for r in rows if r.year <= viewed and (saved := saved_name(r))]
+    # Reversed first: `updated` comes back in whole seconds, and a tie keeps this order.
+    saved_rows = [saved for r in reversed(rows) if r.year <= viewed and (saved := saved_name(r))]
     return [item(saved) for saved in sorted(saved_rows, key=lambda s: _saved_at(s.row), reverse=True)]
 
 

@@ -150,6 +150,11 @@ class TestTheList:
             ("Oakwood Academy", "2026-03-01T18:30:00Z"),
         ]
 
+    async def test_two_saves_in_one_second_are_newest_first_too(self) -> None:
+        items = await saved_names(merge("Oakwood Academy", "Oakwood Day School"), mapping("The Oaks", "Riverbank"))
+
+        assert [i.name for i in items] == ["The Oaks", "Oakwood Academy"]
+
     async def test_a_save_from_a_later_season_is_not_on_an_earlier_ones_list(self) -> None:
         rows = (merge("Oakwood Academy", "Oakwood Day School"), mapping("The Oaks", "Oakwood Day School", year=2025))
 
