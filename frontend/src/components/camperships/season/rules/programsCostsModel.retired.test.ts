@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
-import { cardView, rowsOf } from './programsCostsModel'
+import { cardNames, cardView, notOpenNames, rowsOf } from './programsCostsModel'
 import { offeredSessionIds } from './rulesModel'
 
 const ids = (view: ReturnType<typeof cardView>) => [
@@ -31,7 +31,23 @@ describe('cardView retired sessions (OD-08)', () => {
     ]
     const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set()))
     const row = rows.find((r) => r.session.cmId === weekend.cmId)
-    expect(row?.weekendName).toBe(kept)
+    expect(row?.shortName).toBe(kept)
+  })
+
+  it('names two class cohorts apart where they share a short name, and the not-open line says it once', () => {
+    const [school] = CATALOG
+    if (school === undefined) throw new Error('fixture')
+    const cohorts = ['Family School - East Bay cohort', 'Family School - East Bay Saturday cohort']
+    const sessions: CatalogSession[] = [
+      ...CATALOG,
+      ...cohorts.map((name, i) => ({ ...school, cmId: 9300232 + i, name, type: 'school' })),
+    ]
+    const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set())).filter((r) =>
+      cohorts.includes(r.session.name)
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows.map((r) => cardNames(r).name)).toEqual(rows.map((r) => r.session.name))
+    expect(notOpenNames(rows).map((n) => n.name)).toEqual(['Family School EB'])
   })
 
   it("does not promote a retired parent's AG session to a row of its own", () => {

@@ -7,7 +7,7 @@ import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNam
 import type { EffectLine } from '../money/toPlaceModel'
 import { namesApart } from '../../../utils/namesApart'
 import type { SessionNamer } from '../../../utils/sessionName'
-import { aidSessionLadder, aidSessionName, aidSessionNamer } from '../sessions/sessionShort'
+import { aidSessionLadder, aidSessionNamer } from '../sessions/sessionShort'
 import { formatMoney } from '../../../kit/money'
 import type {
   ApiAidCandidateSession,
@@ -65,7 +65,8 @@ export function evidenceLines(need: ApiAidNeedsCamper): string[] {
 
 /**
  * To place's suggestion cell, short (§14; mock `grantTable`): "Liam Garcia · Session 2", with the
- * session in the one-line form (FC2 for a Family Camp, the short form for the rest). The full name goes in the title.
+ * session in the one-line form (FC2 for a Family Camp, the short form for the rest), by the season. The full name goes
+ * in the title.
  */
 export function suggestionShort(
   need: ApiAidNeedsCamper,
@@ -74,7 +75,8 @@ export function suggestionShort(
   const s = need.suggestion
   if (s === null) return 'No suggestion: pick the camper'
   const session = s.session_cm_id > 0 ? sessions?.get(s.session_cm_id) : undefined
-  const short = session === undefined ? '' : aidSessionName(session.name, session.session_type)
+  const short =
+    session === undefined ? '' : aidSessionNamer([...(sessions?.values() ?? [])])(session)
   return short === '' ? s.camper_name : `${s.camper_name} · ${short}`
 }
 

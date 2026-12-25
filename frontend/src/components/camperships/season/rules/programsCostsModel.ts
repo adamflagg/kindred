@@ -9,7 +9,6 @@ import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-t
 import { formatShortDate } from '../../../../kit/dates'
 import { seasonNamer, sessionName } from '../../../../utils/sessionName'
 import { splitWeekendName } from '../../../weekend/weekendNames'
-import { aidCellShortName } from '../../sessions/sessionShort'
 import { boxText, type FieldSpec } from './sectionEdit'
 
 export const NOT_OPEN = 'none'
@@ -63,8 +62,8 @@ export interface ProgramsCostsDoc {
 }
 export interface CardRow {
   readonly session: CatalogSession
-  /** A weekend's short name, or its full one where two of the season would print the same. */
-  readonly weekendName?: string
+  /** The session's short name, or its full one where two of the season would print the same. */
+  readonly shortName?: string
   /** The session's place in the Camperships order (Q8) among the season's sessions. */
   readonly rank: number
   readonly program: string | null
@@ -284,7 +283,7 @@ export function cardView(
     const groupLabel = groups.find((g) => g.pool === pool)?.label ?? ''
     return {
       session,
-      weekendName: nameOf({ name: session.name, session_type: session.type }),
+      shortName: nameOf({ name: session.name, session_type: session.type }),
       rank: rankOf.get(session.cmId) ?? Number.MAX_SAFE_INTEGER,
       program: key,
       group: pool,
@@ -542,21 +541,15 @@ export interface CardNames {
 }
 
 /** A row's words: the Camperships short name, or a weekend's stable name and this year's apart. */
-export function cardNames(row: Pick<CardRow, 'session' | 'weekendName'>): CardNames {
+export function cardNames(row: Pick<CardRow, 'session' | 'shortName'>): CardNames {
   const { name, type } = row.session
   const full = sessionName(name, type, 'full')
   // An Adult Reg session with a row of its own matches no weekend: its CampMinder name is the one to look for there.
   // One in-training session on its own row keeps its name too: "SCIT" is the two together (owner 2026-10-10).
   if (type === 'family_adult' || type === 'scit') return { name: full, yearName: '', full }
-  if (WEEKEND_TYPES.has(type)) {
-    const weekend = row.weekendName ?? sessionName(name, type, 'short')
-    return {
-      name: weekend,
-      yearName: weekend === name ? '' : splitWeekendName(name).qualifier,
-      full,
-    }
-  }
-  return { name: aidCellShortName(name, type), yearName: '', full }
+  const short = row.shortName ?? sessionName(name, type, 'short')
+  const yearName = WEEKEND_TYPES.has(type) && short !== name ? splitWeekendName(name).qualifier : ''
+  return { name: short, yearName, full }
 }
 
 export interface NotOpenName {
@@ -565,11 +558,13 @@ export interface NotOpenName {
   readonly rows: readonly CardRow[]
 }
 
-/** Not open to aid in one line: each program once ("Hebrew 1", not each of its class times). */
+/** Not open to aid in one line: each program once ("Hebrew 1", not each of its class times), each weekend its own. */
 export function notOpenNames(rows: readonly CardRow[]): NotOpenName[] {
   const byName = new Map<string, CardRow[]>()
   for (const row of rows) {
-    const name = cardNames(row).name.split(' · ')[0] ?? ''
+    const { session } = row
+    const name =
+      cardNames(WEEKEND_TYPES.has(session.type) ? row : { session }).name.split(' · ')[0] ?? ''
     byName.set(name, [...(byName.get(name) ?? []), row])
   }
   return [...byName].map(([name, mine]) => ({

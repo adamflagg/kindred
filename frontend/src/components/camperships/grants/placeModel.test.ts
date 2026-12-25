@@ -223,6 +223,18 @@ describe('placeModel', () => {
     )
   })
 
+  it('names the suggested session by the season, as Another Camper… beside it does', () => {
+    if (GARCIA?.suggestion == null) throw new Error('fixture')
+    const sessions = new Map([
+      [
+        GARCIA.suggestion.session_cm_id,
+        { name: "Women's Weekend (2 nights)", session_type: 'adult' },
+      ],
+      [1000110, { name: "Women's Weekend (3 nights)", session_type: 'adult' }],
+    ])
+    expect(suggestionShort(GARCIA, sessions)).toBe("Liam Garcia · Women's Weekend (2 nights)")
+  })
+
   it('says what Confirm does for a grant line, one effect per line', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
     const sessions = new Map([
