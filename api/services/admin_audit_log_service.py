@@ -64,8 +64,7 @@ class AdminAuditLogService:
     ) -> AuditLogPage:
         if q and q.strip():
             wanted = [t for t in ALL_FILTER_TYPES if t in set(types)] or list(ALL_FILTER_TYPES)
-            found = await asyncio.to_thread(
-                self.lines.search,
+            found = await self.lines.search(
                 self.pb,
                 q,
                 types={*wanted, SIGN_IN} if sign_ins else set(wanted),

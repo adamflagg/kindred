@@ -10,7 +10,7 @@ search reads just the newest rows.
 
 from __future__ import annotations
 
-import threading
+import asyncio
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,6 +19,7 @@ from typing import Any
 from api.constants.collections import ADMIN_AUDIT_LOG, CAMP_SESSIONS
 from api.schemas.admin_audit_log import AuditLogEntry
 from api.services.admin_audit_log_words import plain, screen_words, typed_words
+from api.services.pb_read import pb_read
 
 SIGN_IN = "sign_in"
 VIEW_AS_START = "view_as_start"
@@ -89,7 +90,7 @@ def lineage_subject(item: AuditLogEntry) -> tuple[int, int] | None:
 
 @dataclass(frozen=True, slots=True)
 class _Line:
-    order: tuple[Any, str]
+    id: str
     type: str
     actor_email: str
     # The stored names, found by any part of them.
@@ -97,10 +98,6 @@ class _Line:
     words: str
     # Kept only where the words depend on something outside the row: how a preview ended, what a session is called.
     entry: AuditLogEntry | None
-
-    @property
-    def id(self) -> str:
-        return self.order[1]
 
 
 def _line(row: Any) -> _Line:
@@ -115,7 +112,7 @@ def _line(row: Any) -> _Line:
     )
     open_ended = entry.action in (VIEW_AS_START, VIEW_AS_STOP, SESSION_LINEAGE)
     return _Line(
-        order=(row.created, entry.id),
+        id=entry.id,
         type=entry.type,
         actor_email=entry.actor_email,
         stored=plain("\n".join(stored)),
@@ -126,13 +123,19 @@ def _line(row: Any) -> _Line:
 
 class AuditLogLines:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        # Not a threading.Lock: a search waiting on that holds a thread the whole API shares, for the seconds the
+        # first read of a big log takes.
+        self._reading = asyncio.Lock()
         self._lines: list[_Line] = []  # newest first
 
-    def search(self, pb: Any, q: str, *, types: Collection[str], actor: str) -> list[str]:
+    async def search(self, pb: Any, q: str, *, types: Collection[str], actor: str) -> list[str]:
         """The ids of the lines `q` finds among these types and this person's (everyone's when blank), newest first:
         one of the line's stored names holds `q` as typed, or the line holds every word of it."""
-        lines = self._read(pb)
+        async with self._reading:
+            lines = await pb_read(self._read, pb)
+        return await pb_read(self._find, pb, lines, q, types=types, actor=actor)
+
+    def _find(self, pb: Any, lines: list[_Line], q: str, *, types: Collection[str], actor: str) -> list[str]:
         ends = _preview_ends(lines)
         asked = [
             line
@@ -144,9 +147,9 @@ class AuditLogLines:
         names = _session_names(pb, asked)
         typed, words = plain(q.strip()), typed_words(q)
 
-        def text(line: _Line) -> str:
+        def on_screen(line: _Line) -> str:
             if line.entry is None:
-                return f"{line.words}\n{line.stored}"
+                return line.words
             subject = lineage_subject(line.entry)
             said = line.entry.model_copy(
                 update={
@@ -154,38 +157,39 @@ class AuditLogLines:
                     "target_label": names.get(subject, "") if subject else line.entry.target_label,
                 }
             )
-            return f"{screen_words(said)}\n{line.stored}"
+            return screen_words(said)
 
         def found(line: _Line) -> bool:
             if typed in line.stored:
                 return True
-            looked_in = text(line)
-            return bool(words) and all(word.search(looked_in) for word in words)
+            shown = on_screen(line)
+            # A number is looked for on screen only: a record id is random, and many hold a digit on its own.
+            return bool(words) and all(
+                word.search(shown) or (not is_number and word.search(line.stored)) for word, is_number in words
+            )
 
         return [line.id for line in asked if found(line)]
 
     def _read(self, pb: Any) -> list[_Line]:
         """Every line in the log now. Reads newest first and stops once the count says nothing is missing: one read
         when little is new, and as far back as it takes when a slow save landed behind newer rows."""
-        with self._lock:
-            known = {line.id: line for line in self._lines}
-            seen: dict[str, _Line] = {}
-            page = 1
-            while True:
-                got = pb.collection(ADMIN_AUDIT_LOG).get_list(
-                    page, READ_SIZE, {"sort": "-created,-id", "fields": COLUMNS}
-                )
-                for row in got.items:
-                    seen[row.id] = known.get(row.id) or _line(row)
-                if len(known.keys() | seen.keys()) == got.total_items:
-                    seen = known | seen
-                    break
-                if page * READ_SIZE >= got.total_items or not got.items:
-                    break  # the whole log was read: anything known beyond it was another database's
-                page += 1
-            if seen.keys() != known.keys():
-                self._lines = sorted(seen.values(), key=lambda line: line.order, reverse=True)
-            return self._lines
+        known = {line.id: line for line in self._lines}
+        seen: dict[str, _Line] = {}
+        page = 1
+        while True:
+            got = pb.collection(ADMIN_AUDIT_LOG).get_list(page, READ_SIZE, {"sort": "-created,-id", "fields": COLUMNS})
+            for row in got.items:
+                seen[row.id] = known.get(row.id) or _line(row)
+            if len(known.keys() | seen.keys()) == got.total_items:
+                # What was not read again is older than all that was. PocketBase's order is kept as it came: it sorts
+                # on the milliseconds, which the SDK drops from `created`.
+                seen |= {row_id: line for row_id, line in known.items() if row_id not in seen}
+                break
+            if page * READ_SIZE >= got.total_items or not got.items:
+                break  # the whole log was read: anything known beyond it was another database's
+            page += 1
+        self._lines = list(seen.values())
+        return self._lines
 
 
 def _preview_ends(lines: list[_Line]) -> dict[tuple[str, str], str]:

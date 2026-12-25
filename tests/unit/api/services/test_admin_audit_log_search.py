@@ -7,8 +7,11 @@ sends back only the columns asked for."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -46,6 +49,11 @@ def _holds(row: dict[str, Any], clause: re.Match[str]) -> str:
     return str(want.lower() in have.lower() if op == "~" else (have == want) is (op == "="))
 
 
+def _as_the_sdk_reads(row: dict[str, Any]) -> dict[str, Any]:
+    """The SDK cuts `created` to the second. PocketBase sorts on the whole of it."""
+    return row | {"created": row["created"].replace(microsecond=0)} if "created" in row else row
+
+
 class FakeTable:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows
@@ -62,7 +70,7 @@ class FakeTable:
         for key in reversed(query.get("sort", "").split(",")):
             if key:
                 kept.sort(key=lambda row, key=key: row[key.lstrip("-")], reverse=key.startswith("-"))  # type: ignore[misc]
-        return [SimpleNamespace(**project(row, query.get("fields"))) for row in kept]
+        return [SimpleNamespace(**project(_as_the_sdk_reads(row), query.get("fields"))) for row in kept]
 
     def get_list(self, page: int, per_page: int, query_params: dict[str, Any]) -> SimpleNamespace:
         rows = self._read(query_params)
@@ -156,6 +164,16 @@ async def test_a_number_matches_only_itself() -> None:
     """ "2" is on a Session 2 line, and is not "2027"."""
     assert await _found("weekend status 2") == []
     assert "both weekend fees changed" not in await _found("fee 2")
+
+
+@pytest.mark.asyncio
+async def test_a_digit_inside_a_record_id_is_not_that_number() -> None:
+    """Record ids are random letters and digits, and about one in five holds a digit on its own."""
+    fee = next(line for line in LINES if line["name"] == "fee changed")
+    [second], [third] = _stored(fee, "second"), _stored(fee, "third")
+    pb = FakePB([second, third | {"target_label": "Session 3", "record_id": "kqxwab2cdefghij"}])
+    assert await _found("session 2 fee", pb) == ["second"]
+    assert await _found("fee kqxwab2cdefghij", pb) == ["third"]
 
 
 @pytest.mark.asyncio
@@ -334,3 +352,40 @@ async def test_a_stop_by_somebody_else_does_not_end_a_preview() -> None:
 async def test_part_of_a_stored_number_still_finds_it() -> None:
     assert "deadline moved" in await _found("registration.202")
     assert "fee changed" in await _found("0000")
+
+
+@pytest.mark.asyncio
+async def test_lines_from_the_same_second_keep_the_logs_order() -> None:
+    first, second = _log_of(2)
+    at = datetime(2026, 9, 1, 8)
+    pb = FakePB(
+        [
+            first | {"id": "zzz", "created": at + timedelta(milliseconds=100)},
+            second | {"id": "aaa", "created": at + timedelta(milliseconds=900)},
+        ]
+    )
+    listed = [item.id for item in (await _page(pb, None)).items]
+    assert listed == ["aaa", "zzz"]
+    assert await _search(pb, AuditLogLines()) == listed
+
+
+@pytest.mark.asyncio
+async def test_searches_waiting_for_the_first_read_hold_no_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The whole API shares the thread pool, and a big log takes seconds to read the first time."""
+    pb, lines, go = FakePB(_log_of(3)), AuditLogLines(), threading.Event()
+    read = FakeTable.get_list
+
+    def slow(self: FakeTable, *args: Any, **kwargs: Any) -> SimpleNamespace:
+        go.wait(10)
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(FakeTable, "get_list", slow)
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(2))
+    searches = [asyncio.create_task(_search(pb, lines)) for _ in range(3)]
+    try:
+        await asyncio.sleep(0.05)
+        await asyncio.wait_for(asyncio.to_thread(int), 2)
+    finally:
+        go.set()
+        found = await asyncio.gather(*searches)
+    assert found == [["row002", "row001", "row000"]] * 3

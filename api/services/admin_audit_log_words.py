@@ -221,12 +221,12 @@ def screen_words(entry: AuditLogEntry) -> str:
     return plain(f"{entry.actor_name or entry.actor_email or 'unknown'} {TYPE_LABEL[entry.type]} {_sentence(entry)}")
 
 
-def typed_words(q: str) -> list[re.Pattern[str]]:
-    """What was typed, a word at a time, without the punctuation around each. A number matches only itself,
-    so "session 2" is not every line that says 2027."""
+def typed_words(q: str) -> list[tuple[re.Pattern[str], bool]]:
+    """What was typed, a word at a time, without the punctuation around each, and whether it is a number.
+    A number matches only itself, so "session 2" is not every line that says 2027."""
     words = {word.strip("\"'“”()[],;:.·—–?!") for word in plain(q).split()}
     return [
-        re.compile(rf"(?<!\d){re.escape(word)}(?!\d)" if word.isdecimal() else re.escape(word))
+        (re.compile(rf"(?<!\d){re.escape(word)}(?!\d)" if word.isdecimal() else re.escape(word)), word.isdecimal())
         for word in sorted(words)
         if word
     ]
