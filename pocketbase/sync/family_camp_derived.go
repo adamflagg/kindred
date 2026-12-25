@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -1283,9 +1284,15 @@ type adultFormKey struct {
 // first name, or a name typed another way (a nickname), leave the form as
 // typed and are counted, for the log.
 //
-// A form that does not name both parents cannot be judged that way, and it is
+// A family can also type only the two NAMES the other way round. A crossed form
+// is therefore checked against the siblings whose forms are in order: if it has
+// more of its details in the same places as theirs than in the opposite ones,
+// they already sit with the right parent, and it is left as typed and counted.
+//
+// A form that does not name both parents cannot be judged by name, and it is
 // common: families type the names on one child's form and only the details on
-// the next. It follows the siblings its answers repeat (crossedLikeSiblings).
+// the next. It follows the siblings its answers repeat (slotMatches), by
+// majority, so one mistyped answer does not decide; a tie is left as typed.
 // Left alone, it would put the other parent's details back on a row its
 // swapped sibling had just corrected.
 //
@@ -1323,8 +1330,8 @@ func crossedAdultForms(
 	}
 
 	crossed = make(map[adultFormKey]bool)
-	judged := make(map[string][]judgedAdultForm) // by household
-	var unnamed []adultFormKey
+	inOrder, turned := make(map[string][]parentAnswers), make(map[string][]parentAnswers) // by household
+	var crossedByName, unnamed []adultFormKey
 	for key, form := range forms {
 		staff, names := staffNames[key.householdPBID], form[adultFirstNameQuestion]
 		if staff[0] == "" || staff[1] == "" {
@@ -1336,21 +1343,32 @@ func crossedAdultForms(
 		case staff[0] == staff[1]:
 			leftAsTyped++
 		case staff[0] == names[1] && staff[1] == names[0]:
-			crossed[key] = true
-			judged[key.householdPBID] = append(judged[key.householdPBID], judgedAdultForm{form, true})
+			crossedByName = append(crossedByName, key)
 		case staff == names:
-			judged[key.householdPBID] = append(judged[key.householdPBID], judgedAdultForm{form, false})
+			inOrder[key.householdPBID] = append(inOrder[key.householdPBID], form)
 		default:
 			leftAsTyped++
 		}
 	}
-	for _, key := range unnamed {
-		isCrossed, unclear := crossedLikeSiblings(forms[key], judged[key.householdPBID])
-		switch {
-		case unclear:
+	for _, key := range crossedByName {
+		details := maps.Clone(forms[key])
+		delete(details, adultFirstNameQuestion)
+		if same, opposite := slotMatches(details, inOrder[key.householdPBID]); same > opposite {
 			leftAsTyped++
-		case isCrossed:
+			continue
+		}
+		crossed[key] = true
+		turned[key.householdPBID] = append(turned[key.householdPBID], forms[key])
+	}
+	for _, key := range unnamed {
+		sameAsInOrder, oppositeInOrder := slotMatches(forms[key], inOrder[key.householdPBID])
+		sameAsTurned, oppositeTurned := slotMatches(forms[key], turned[key.householdPBID])
+		forCrossed, forInOrder := oppositeInOrder+sameAsTurned, sameAsInOrder+oppositeTurned
+		switch {
+		case forCrossed > forInOrder:
 			crossed[key] = true
+		case forCrossed == forInOrder && forCrossed > 0:
+			leftAsTyped++
 		}
 	}
 	return crossed, leftAsTyped
@@ -1360,42 +1378,32 @@ func crossedAdultForms(
 // question: the field name with its slot digit blanked (adultSlotDigits).
 type parentAnswers map[string][2]string
 
-// judgedAdultForm is a form whose own two names settled its order.
-type judgedAdultForm struct {
-	answers parentAnswers
-	crossed bool
-}
-
 const adultFirstNameQuestion = "Family Camp-P# First Name"
 
 var adultSlotDigits = strings.NewReplacer("1", "#", "2", "#")
 
-// crossedLikeSiblings places a form that names fewer than two parents by the
-// answers it shares with siblings whose order is known: the same email in the
-// same slot means the same order, in the other slot the opposite one. An
-// answer both parents gave alike says nothing. The majority decides, so one
-// mistyped answer does not; unclear reports a tie.
-func crossedLikeSiblings(form parentAnswers, siblings []judgedAdultForm) (crossed, unclear bool) {
-	var forCrossed, forInOrder int
+// slotMatches counts the answers a form shares with its siblings' forms, in the
+// same slot and in the opposite one: the same email in the same slot means the
+// two forms list the parents in the same order. An answer a sibling gave alike
+// for both parents says nothing.
+func slotMatches(form parentAnswers, siblings []parentAnswers) (same, opposite int) {
 	for _, sibling := range siblings {
-		for question, theirs := range sibling.answers {
+		for question, theirs := range sibling {
 			if theirs[0] == theirs[1] {
 				continue
 			}
 			for slot, answer := range form[question] {
-				sameSlot := answer == theirs[slot]
-				if answer == "" || !sameSlot && answer != theirs[1-slot] {
-					continue
-				}
-				if sameSlot == sibling.crossed {
-					forCrossed++
-				} else {
-					forInOrder++
+				switch answer {
+				case "":
+				case theirs[slot]:
+					same++
+				case theirs[1-slot]:
+					opposite++
 				}
 			}
 		}
 	}
-	return forCrossed > forInOrder, forCrossed == forInOrder && forCrossed > 0
+	return same, opposite
 }
 
 // comparableAdultAnswer folds the spellings of one answer together, as the

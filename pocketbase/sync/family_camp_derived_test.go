@@ -4574,6 +4574,152 @@ func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
 	}
 }
 
+// parentsForm is a Family Camp form naming p1 then p2, with first's details in
+// slot 1 and second's in slot 2. Each details map is keyed by question, "#"
+// standing for the slot.
+func parentsForm(p1, p2 string, first, second map[string]string) map[string]string {
+	form := map[string]string{"Family Camp-P1 First Name": p1, "Family Camp-P2 First Name": p2}
+	for slot, details := range map[string]map[string]string{"1": first, "2": second} {
+		for question, answer := range details {
+			form[strings.Replace(question, "#", slot, 1)] = answer
+		}
+	}
+	return form
+}
+
+func parentDetails(email, born, gender, relationship string) map[string]string {
+	return map[string]string{
+		"Family Camp Adult # Email":     email,
+		"Family Camp DOB #":             born,
+		"Family Camp Gender #":          gender,
+		"Family Camp-Relationship to #": relationship,
+	}
+}
+
+// TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder: a family can type
+// only the two NAMES the other way round. When a sibling's form is in the staff
+// list's order and this form has the same details in the same places, its
+// details are already right, so turning it would break them. A form whose
+// details cross too is still turned.
+func TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder(t *testing.T) {
+	t.Parallel()
+
+	olivia := parentDetails("olivia@example.com", "9/2/1979", "Female", "Mother")
+	liam := parentDetails("liam@example.com", "3/4/1980", "Male", "Father")
+	emma := parentDetails("emma@example.com", "5/6/1981", "Female", "Mother")
+
+	for _, tc := range []struct {
+		name           string
+		adult1, adult2 string // the staff list, and the sibling's form
+		first, second  map[string]string
+		detailsCross   bool // the form's details are the other way round too
+		wantTurned     bool
+		wantUnclear    int
+	}{
+		{"only the names cross", crossedAdultA, crossedAdultB, olivia, liam, false, false, 1},
+		{"names and details cross", crossedAdultA, crossedAdultB, olivia, liam, true, true, 0},
+		{"same-sex couple, only the names cross", "Olivia Chen", "Emma Johnson", olivia, emma, false, false, 1},
+		{"same-sex couple, names and details cross", "Olivia Chen", "Emma Johnson", olivia, emma, true, true, 0},
+		{"Sam and Samantha, only the names cross", "Samantha Chen", "Sam Garcia", olivia, liam, false, false, 1},
+		{"Sam and Samantha, names and details cross", "Samantha Chen", "Sam Garcia", olivia, liam, true, true, 0},
+		// Neither form can be judged by name, so both are counted, as before.
+		{"one first name for both parents", "Emma Chen", "Emma Johnson", olivia, emma, false, false, 2},
+	} {
+		for order, cmIDs := range map[string][2]int{"sibling merges first": {1, 2}, "sibling merges last": {2, 1}} {
+			t.Run(tc.name+", "+order, func(t *testing.T) {
+				t.Parallel()
+				household := []customValueEntry{
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 1", value: tc.adult1},
+					{householdPBID: "hh_1", fieldName: "Family Camp Adult 2", value: tc.adult2},
+				}
+				form := parentsForm(tc.adult2, tc.adult1, tc.first, tc.second)
+				if tc.detailsCross {
+					form = parentsForm(tc.adult2, tc.adult1, tc.second, tc.first)
+				}
+				forms := append(
+					adultForm("p_sibling", cmIDs[0], parentsForm(tc.adult1, tc.adult2, tc.first, tc.second)),
+					adultForm("p_form", cmIDs[1], form)...)
+
+				crossed, unclear := crossedAdultForms(household, forms)
+				if got := crossed[adultFormKey{"hh_1", "p_form"}]; got != tc.wantTurned {
+					t.Errorf("turned = %v, want %v", got, tc.wantTurned)
+				}
+				if crossed[adultFormKey{"hh_1", "p_sibling"}] {
+					t.Error("the sibling's form was turned, want it as typed")
+				}
+				if unclear != tc.wantUnclear {
+					t.Errorf("counted as unclear = %d, want %d", unclear, tc.wantUnclear)
+				}
+
+				adults := adultsBySlot(t, household, forms)
+				for slot, want := range map[int]map[string]string{1: tc.first, 2: tc.second} {
+					if got := adults[slot].email; got != want["Family Camp Adult # Email"] {
+						t.Errorf("slot %d (%s) email = %q, want %q", slot, adults[slot].name, got, want["Family Camp Adult # Email"])
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts: the sibling check
+// needs a sibling in order whose details mostly sit in the same places.
+// Without one the two names decide, as they do for an only child.
+func TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts(t *testing.T) {
+	t.Parallel()
+
+	olivia := parentDetails("olivia@example.com", "9/2/1979", "Female", "Mother")
+	liam := parentDetails("liam@example.com", "3/4/1980", "Male", "Father")
+	form := parentsForm(crossedAdultB, crossedAdultA, olivia, liam)
+
+	for _, tc := range []struct {
+		name    string
+		sibling map[string]string // nil: an only child
+		want    int
+	}{
+		{"an only child", nil, 1},
+		{"the sibling's form is crossed as well", form, 2},
+		{"a sibling in order with no details", parentsForm(crossedAdultA, crossedAdultB, nil, nil), 1},
+		{"a sibling in order, answers point both ways equally", parentsForm(crossedAdultA, crossedAdultB,
+			map[string]string{"Family Camp Adult # Email": "olivia@example.com", "Family Camp Gender #": "Male"},
+			map[string]string{"Family Camp Adult # Email": "liam@example.com", "Family Camp Gender #": "Female"}), 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			forms := append(adultForm("p_form", 1, form), adultForm("p_sibling", 2, tc.sibling)...)
+			crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
+			if !crossed[adultFormKey{"hh_1", "p_form"}] || len(crossed) != tc.want || unclear != 0 {
+				t.Errorf("crossed = %v, unclear = %d; want %d turned, none unclear", crossed, unclear, tc.want)
+			}
+		})
+	}
+}
+
+// TestCrossedAdultFormsDoesNotFollowAFormLeftAlone: a form whose names turned
+// out to be the wrong way round no longer speaks for a third child's nameless
+// one, which would otherwise be turned by the answers it repeats.
+func TestCrossedAdultFormsDoesNotFollowAFormLeftAlone(t *testing.T) {
+	t.Parallel()
+
+	olivia := parentDetails("olivia@example.com", "9/2/1979", "Female", "Mother")
+	liam := parentDetails("liam@example.com", "3/4/1980", "Male", "Father")
+	nameless := parentsForm("", "", olivia, liam)
+	// The sibling in order gives one answer each, so on its own it would be
+	// outvoted by the form left alone.
+	inOrder := parentsForm(crossedAdultA, crossedAdultB,
+		map[string]string{"Family Camp Adult # Email": "olivia@example.com"},
+		map[string]string{"Family Camp Adult # Email": "liam@example.com"})
+
+	forms := append(adultForm("p_in_order", 1, inOrder),
+		adultForm("p_names_only", 2, parentsForm(crossedAdultB, crossedAdultA, olivia, liam))...)
+	forms = append(forms, adultForm("p_nameless", 3, nameless)...)
+
+	crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
+	if len(crossed) != 0 || unclear != 1 {
+		t.Errorf("crossed = %v, unclear = %d; want none turned, one unclear", crossed, unclear)
+	}
+}
+
 // TestProcessAdultsLogsHowManyFormsItSwapped: counts only, never a name.
 func TestProcessAdultsLogsHowManyFormsItSwapped(t *testing.T) {
 	logs := captureLogs(t)
