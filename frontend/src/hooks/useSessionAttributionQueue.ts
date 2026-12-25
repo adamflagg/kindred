@@ -152,7 +152,7 @@ export interface UseSessionAttributionQueueResult {
 function buildItem(
   row: LodgingIngestIssueRecord,
   aliases: Awaited<ReturnType<typeof listLodgingAliases>>,
-  units: LodgingUnitRecord[],
+  units: LodgingUnitRecord[] | undefined,
   sessions: WeekendSessionList | undefined,
   staleIds: Set<string>,
   evidence: AttributionRowEvidence | undefined
@@ -240,10 +240,12 @@ export interface UseSessionAttributionQueueOptions {
    * without `bunking.manage`, a guaranteed 403). `CabinWeekendEntry`'s chip
    * and a closed `CabinWeekendModal` are both that caller.
    *
-   * Opting out only removes the verdicts, the occupants and both banners.
-   * Everything else the row draws — and the chip's own count — is unaffected:
-   * the best guess falls back to the stored timestamp pick, exactly as it
-   * already does while the evidence is in flight.
+   * Opting out removes the verdicts, the occupants and both banners, and skips
+   * the cabin list: a caller that draws no row needs no cabin's name, so
+   * `resolvedUnitNames` falls back to an alias's stored names. Everything else
+   * the row draws, and the chip's own count, is unaffected: the best guess
+   * falls back to the stored timestamp pick, exactly as it already does while
+   * the evidence is in flight.
    */
   evidence?: boolean
 }
@@ -273,9 +275,11 @@ export function useSessionAttributionQueue({
     enabled: yearReady,
   })
 
-  // Only once there is a row to name: the board's chip keeps this hook mounted
-  // on every weekend, and the queue is usually empty.
-  const { items: allUnits } = useLodgingUnits({ enabled: (queueQuery.data?.length ?? 0) > 0 })
+  // Only for a caller that draws rows, and only once there is a row to name: the
+  // board's chip keeps this hook mounted on every weekend and draws a count.
+  const { data: allUnits } = useLodgingUnits({
+    enabled: evidence && (queueQuery.data?.length ?? 0) > 0,
+  })
 
   const sessionsQuery = useQuery({
     queryKey: queryKeys.weekendSessions(currentYear),
@@ -300,7 +304,7 @@ export function useSessionAttributionQueue({
   const aliases = aliasesQuery.data ?? []
   // An alias outranks a cabin's own name, so with no alias list to check first
   // the own name could be the wrong cabin.
-  const units = aliasesQuery.data === undefined ? [] : allUnits
+  const units = aliasesQuery.data === undefined ? undefined : allUnits
   const staleIds = rows ? computeStaleQueueIds(rows) : new Set<string>()
   const data = rows?.map((row) =>
     buildItem(row, aliases, units, sessionsQuery.data, staleIds, evidenceByIssueId.get(row.id))

@@ -100,7 +100,7 @@ const ALIASES = [
     id: 'alias_1',
     alias_string: 'Ridge I',
     member_units: ['u1'],
-    expand: { member_units: [{ id: 'u1', name: 'Ridge I' }] },
+    expand: { member_units: [{ id: 'u1', name: 'Ridge I', code: 'RIDGE-I' }] },
   },
 ]
 
@@ -188,6 +188,17 @@ describe('useSessionAttributionQueue', () => {
     })
     await waitFor(() => {
       expect(result.current.data).toEqual([])
+    })
+    expect(listLodgingUnits).not.toHaveBeenCalled()
+  })
+
+  // The board's chip draws a count and the closed modal draws nothing, so neither needs a cabin's name.
+  it('does not read the cabin list for a caller that draws no row', async () => {
+    const { result } = renderHook(() => useSessionAttributionQueue({ evidence: false }), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.items[0]?.resolvedUnitNames).toEqual(['Ridge I'])
     })
     expect(listLodgingUnits).not.toHaveBeenCalled()
   })

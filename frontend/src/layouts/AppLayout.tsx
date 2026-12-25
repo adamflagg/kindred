@@ -140,6 +140,9 @@ function WeekendFreshness({
           // The hover names the SAME run as the relative time beside it
           // (kindred#2760). `lodging_assignments` is a different, year-wide
           // job, so its time and counts could contradict the "N ago".
+          // 12-hour, like the "Bunk notes uploaded" note beside it (owner,
+          // 2026-12-24). Summer's sync hover (`buildSyncTooltip`) is still
+          // 24-hour: he was asked about this one only.
           title={`Last housing sync • ${formatDateLook(new Date(housingSyncedAt), 'usMonthDayTime')}`}
         />
       )}

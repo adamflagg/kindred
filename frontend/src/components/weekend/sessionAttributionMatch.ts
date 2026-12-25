@@ -13,7 +13,7 @@ import type {
 } from '../../types/lodging'
 
 /**
- * `pocketbase/sync/lodging_alias_resolver.go:132-139` — trim + lowercase,
+ * `AliasLookupKey` in `pocketbase/sync/lodging_alias_resolver.go`: trim + lowercase,
  * nothing else. No dash-stripping, no whitespace collapse. Mirrored exactly
  * here so a raw CampMinder value resolves to the SAME unit(s) staff would see
  * from the Go ingest, rather than a second, independently-drifting notion of
@@ -36,28 +36,38 @@ function aliasCoversYear(alias: LodgingAliasRecord, year: number): boolean {
  *
  * 1. An alias covering `year` wins. Every member's name comes back for a merge
  *    alias (2+ members), in the alias row's own member order. Many CampMinder
- *    values carry an area prefix, so they match only here.
+ *    values carry an area prefix, so they match only here. An alias keeps the
+ *    record ids of the season it was written in, so each member is carried by
+ *    `code` to `year`'s unit; one with no unit that year leaves it unresolved,
+ *    as do two aliases covering the same year.
  * 2. Otherwise a cabin's own name or code. Two units sharing it, or a whole
  *    building carrying it, leaves it unresolved, as the sync does.
  *
  * `units` must be `year`'s units: a name is only stable within one season.
- * Returns `[]` when nothing matches. The ingest that produced this row already
- * ran the same resolver, so that means the registry changed since, not that
- * the row is malformed.
+ * `undefined` means they are not loaded, which leaves only an alias's stored
+ * names to go on. Returns `[]` when the string does not resolve; it may never
+ * have, because the ingest queues a row for this queue either way.
  */
 export function resolveCabinAlias(
   rawValue: string,
   aliases: readonly LodgingAliasRecord[],
-  units: readonly LodgingUnitRecord[],
+  units: readonly LodgingUnitRecord[] | undefined,
   year: number
 ): string[] {
   const key = aliasLookupKey(rawValue)
-  const match = aliases.find(
+  const covering = aliases.filter(
     (a) => aliasLookupKey(a.alias_string) === key && aliasCoversYear(a, year)
   )
-  if (match) return (match.expand?.member_units ?? []).map((u) => u.name)
+  if (covering.length > 1) return []
+  const [match] = covering
+  if (match) {
+    const members = match.expand?.member_units ?? []
+    if (units === undefined) return members.map((m) => m.name)
+    const current = members.flatMap((m) => units.find((u) => u.code === m.code) ?? [])
+    return current.length === members.length ? current.map((u) => u.name) : []
+  }
 
-  const named = units.filter(
+  const named = (units ?? []).filter(
     (u) => aliasLookupKey(u.name) === key || aliasLookupKey(u.code) === key
   )
   const [only] = named
