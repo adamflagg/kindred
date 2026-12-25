@@ -19,7 +19,6 @@ export type NativeSelectLook =
   | 'runSelect'
   | 'processSession'
   | 'configInput'
-  | 'syncControl'
   | 'auditPerson'
   | 'lodgingField'
   | 'lodgingFieldSnug'
@@ -77,10 +76,6 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string; readonly chevro
   configInput: {
     select:
       'border-border bg-background text-foreground focus:border-forest-500 focus:ring-forest-500 rounded-lg border px-3 py-1.5 text-sm focus:ring-1 focus:outline-none',
-  },
-  syncControl: {
-    select:
-      'bg-background focus:ring-primary/20 cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none',
   },
   auditPerson: {
     select:

@@ -74,9 +74,6 @@ function renderTab() {
 describe('card surfaces: SyncTab', () => {
   it('card-sync-tab', async () => {
     const { container } = renderTab()
-    const box = container.querySelector('div.bg-card.shadow-lodge-sm.overflow-hidden.rounded-xl')
-    if (!box) throw new Error('mode box not found')
-    expectFixture('card', 'sync-tab-513', normalisedOuterHtml(box))
     const jobCards = Array.from(container.querySelectorAll('div.hover\\:border-primary\\/30'))
     if (jobCards.length === 0) throw new Error('no job cards')
     expectFixture('card', 'sync-tab-336', normalisedOuterHtml(jobCards[0]!))

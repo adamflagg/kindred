@@ -155,7 +155,6 @@ export type SwitchWellLook =
   | 'well-wrap'
   | 'outline'
   | 'joined'
-  | 'inset'
   | 'well-55'
   | 'tint'
   | 'grid'
@@ -173,7 +172,6 @@ export const SWITCH_WELL: Readonly<Record<SwitchWellLook, string>> = {
   outline:
     'border-border bg-background hidden shrink-0 items-center gap-0.5 rounded-xl border p-0.5 sm:flex',
   joined: 'border-border flex overflow-hidden rounded-lg border',
-  inset: 'bg-background flex rounded-lg p-0.5',
   'well-55':
     'bg-muted/55 dark:bg-muted/30 border-border flex flex-wrap gap-0.5 rounded-xl border p-1',
   tint: 'flex items-center gap-0.5 rounded-md border border-stone-200 dark:border-stone-700',

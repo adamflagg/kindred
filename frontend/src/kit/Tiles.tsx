@@ -419,8 +419,8 @@ export function StatDivider() {
 }
 
 /**
- * A figure on the forest page band: right-aligned display number over a forest-300 label.
- * `responsive` is the summer 10px-below-sm label; `xs` is the weekend 12px label.
+ * A figure on the forest page band: a right-aligned 20px display number over a small forest-300 label. The Sessions
+ * and Weekends lists took the household band's size (owner, 2026-12-23, #3695).
  */
 export type BandFigureProps =
   | {
@@ -428,7 +428,6 @@ export type BandFigureProps =
       readonly value: ReactNode
       readonly label: ReactNode
       readonly ink?: 'white' | 'amber'
-      readonly labelSize?: 'xs' | 'responsive'
     }
   | {
       /** Camperships' household band: a Money figure (white unless the module inks it), an 11px label. */
@@ -450,27 +449,15 @@ export function BandFigure(props: BandFigureProps) {
       </div>
     )
   }
-  const { value, label, ink = 'white', labelSize = 'xs' } = props
+  const { value, label, ink = 'white' } = props
   return (
     <div className="text-right">
       <div
-        className={
-          ink === 'amber'
-            ? 'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
-            : 'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
-        }
+        className={`font-display text-xl font-bold tabular-nums ${ink === 'amber' ? 'text-amber-400' : 'text-white'}`}
       >
         {value}
       </div>
-      <div
-        className={
-          labelSize === 'responsive'
-            ? 'text-forest-300 text-[10px] sm:text-xs'
-            : 'text-forest-300 text-xs'
-        }
-      >
-        {label}
-      </div>
+      <div className="text-forest-300 text-xs whitespace-nowrap">{label}</div>
     </div>
   )
 }

@@ -1,14 +1,20 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
-import { KIT_BTN2 } from '../../kit/tokens'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_BTN_SOFT,
+  KIT_POPEN_META,
+  KIT_POPEN_TEXT,
+  KIT_TOOLBAR_PAGE,
+} from '../../kit/tokens'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
 import { Spinner, SpinnerRing } from '../../kit/States'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { Checkbox } from '../../kit/Checkbox'
-import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { useState, useMemo } from 'react'
-import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
+import { Play, Zap, Settings2, X, ChevronRight, Cog } from 'lucide-react'
 import toast from '../../kit/toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
@@ -60,7 +66,7 @@ import {
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { FoldToggle } from '../../kit/FoldRow'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
 
@@ -98,6 +104,9 @@ const stoppedWhen = (run: StoppedRun) => formatDateLook(new Date(run.stopped_at)
 const jobCount = (count: number) => `${String(count)} ${count === 1 ? 'job' : 'jobs'}`
 const uploadedWhen = (at: string) => formatDateLook(new Date(at), 'usMonthDayTime')
 
+/** The bold words of the stopped-runs row, at the header's size. */
+const STOPPED_LEAD = `text-foreground ${KIT_POPEN_TEXT} font-semibold tabular-nums`
+
 /**
  * One row for every season whose last full run stopped early, closed to start (owner, 2026-12-23): a
  * canceled nightly stops two seasons, and two lists of names filled the page. The row says when and
@@ -126,25 +135,21 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
   const total = seasons.reduce((sum, run) => sum + run.never_ran.length, 0)
 
   return (
-    <div>
-      <ToolbarText variant="mutedSm">
-        <FoldToggle open={open} onToggle={() => setOpen(!open)}>
-          <ToolbarText variant="selectedCountSemibold">
-            The {named} {happened}
-            {sameWhen && ` ${stoppedWhen(first)}`}. {jobCount(total)} never ran.
-          </ToolbarText>
-        </FoldToggle>
-      </ToolbarText>
+    <div className={KIT_POPEN_META}>
+      <FoldToggle open={open} onToggle={() => setOpen(!open)}>
+        <span className={STOPPED_LEAD}>
+          The {named} {happened}
+          {sameWhen && ` ${stoppedWhen(first)}`}. {jobCount(total)} never ran.
+        </span>
+      </FoldToggle>
       {open &&
         seasons.map((run) => (
           <p key={run.year} className="mt-1 pl-3">
-            <ToolbarText variant="mutedSm">
-              <ToolbarText variant="selectedCountSemibold">
-                {run.year}
-                {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
-              </ToolbarText>{' '}
-              {run.never_ran.map(jobName).join(', ')}
-            </ToolbarText>
+            <span className={STOPPED_LEAD}>
+              {run.year}
+              {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
+            </span>{' '}
+            {run.never_ran.map(jobName).join(', ')}
           </p>
         ))}
     </div>
@@ -162,9 +167,10 @@ export function SyncTab() {
   // after mount the same way it does before mount.
   const [syncYearOverride, setSyncYearOverride] = useState<number | null>(null)
   const syncYear = syncYearOverride ?? currentYear
-  const [syncService, setSyncService] = useState('all')
+  const [pickedService, setPickedService] = useState('all')
   const [includeCustomValues, setIncludeCustomValues] = useState(false)
   const [syncDebug, setSyncDebug] = useState(false)
+  const [refreshingCache, setRefreshingCache] = useState(false)
   const [showProcessOptions, setShowProcessOptions] = useState(false)
   // Phase-based sync mode
   const [syncMode, setSyncMode] = useState<'full' | 'phase'>('full')
@@ -312,21 +318,27 @@ export function SyncTab() {
     [availableSyncTypes]
   )
 
+  // Until a season is picked here, the nav bar's season picker moves this tab too, without passing through
+  // handleYearChange, so a pick the season on screen doesn't offer reads, and runs, as All Services.
+  const syncService = runnableSyncServices.some((type) => type.id === pickedService)
+    ? pickedService
+    : 'all'
+
   // Handle year change - reset service if it becomes unavailable
   const handleYearChange = (year: number) => {
     // Re-selecting the current year clears the override, so the tab follows the live year again.
     setSyncYearOverride(year === currentYear ? null : year)
     // Reset a current-year-only selection when switching to a historical year. Derived from the
     // flag rather than a hand-written list of ids: the literal pair this used to name was
-    // already two short of the five entries carrying syncedSeasonsOnly, and a stale selection is
-    // not merely cosmetic -- the option vanishes from the <select> while syncService still holds
-    // it, so Run Sync submits a current-year-only service against a historical year.
+    // already two short of the five entries carrying syncedSeasonsOnly. The pick itself is what is
+    // read, not `syncService`: that already says All Services once the nav bar has hidden the pick,
+    // and a pick left behind would come back by itself with the season that offers it.
     // Looked up in the unfiltered list, not `availableSyncTypes`: that memo is still keyed to
     // the year being navigated away from, and the question here is only "is the selected
     // service current-year-only", which does not depend on the year at all.
-    const selected = CURRENT_YEAR_SYNC_TYPES.find((t) => t.id === syncService)
+    const selected = CURRENT_YEAR_SYNC_TYPES.find((t) => t.id === pickedService)
     if (!syncedYears.includes(year) && selected && isSyncedSeasonsOnly(selected)) {
-      setSyncService('all')
+      setPickedService('all')
     }
   }
 
@@ -620,210 +632,200 @@ export function SyncTab() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* Unified Sync Panel */}
-      <div className="space-y-2">
-        {/* Main Toolbar */}
-        <Card surface="kit" className="overflow-hidden">
-          {/* Controls Row */}
-          <ToolbarRow variant="syncControls">
-            {/* Selection Group */}
-            <ToolbarRow variant="syncWell">
-              {/* Mode Toggle */}
-              <div className={SWITCH_WELL.inset}>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'full'}
-                  onClick={() => setSyncMode('full')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Full
-                </SwitchButton>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'phase'}
-                  onClick={() => setSyncMode('phase')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Phase
-                </SwitchButton>
-              </div>
-
-              <ToolbarDivider variant="well" />
-
-              <NativeSelect
-                value={syncYear}
-                onChange={(e) => handleYearChange(parseInt(e.target.value))}
-                look="syncControl"
-                className="min-w-[100px]"
-                disabled={unifiedSync.isPending || runPhaseSync.isPending}
-              >
-                {/* From the primary down, as the global picker lists them: staff viewing the
-                    prior season can still pick the primary here. */}
-                {Array.from(
-                  { length: primaryYear - EARLIEST_AVAILABLE_YEAR + 1 },
-                  (_, i) => primaryYear - i
-                ).map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </NativeSelect>
-
-              <ToolbarDivider variant="well" />
-
-              {syncMode === 'full' ? (
-                <NativeSelect
-                  value={syncService}
-                  onChange={(e) => {
-                    setSyncService(e.target.value)
-                    if (e.target.value !== 'all' && e.target.value !== 'persons') {
-                      setIncludeCustomValues(false)
-                    }
-                  }}
-                  look="syncControl"
-                  className="min-w-[140px]"
-                  disabled={unifiedSync.isPending}
-                >
-                  <option value="all">All Services</option>
-                  {runnableSyncServices.map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {type.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              ) : (
-                <NativeSelect
-                  value={selectedPhase}
-                  onChange={(e) => setSelectedPhase(e.target.value as SyncPhase)}
-                  look="syncControl"
-                  className="min-w-[140px]"
-                  disabled={runPhaseSync.isPending}
-                >
-                  {SYNC_PHASES.map((phase) => (
-                    <option key={phase.id} value={phase.id}>
-                      {phase.name}
-                    </option>
-                  ))}
-                </NativeSelect>
+      {/* Unified Sync Panel, closer to the tabs than a card would sit */}
+      <div className="-mt-2 space-y-2">
+        {/* The header: one line on the page itself, no card (owner, 2026-12-23, #3805) */}
+        <div data-testid="sync-header" className={KIT_TOOLBAR_PAGE}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Mode"
+              value={syncMode}
+              options={[
+                {
+                  value: 'full',
+                  label: 'Full',
+                  disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                },
+                {
+                  value: 'phase',
+                  label: 'Phase',
+                  disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                },
+              ]}
+              onChange={setSyncMode}
+            />
+            {/* From the primary down, as the global picker lists them: staff viewing the
+                prior season can still pick the primary here. */}
+            <Picker
+              label="Season"
+              value={syncYear}
+              options={Array.from(
+                { length: primaryYear - EARLIEST_AVAILABLE_YEAR + 1 },
+                (_, i) => ({ value: primaryYear - i, label: String(primaryYear - i) })
               )}
-            </ToolbarRow>
+              onChange={handleYearChange}
+              disabled={unifiedSync.isPending || runPhaseSync.isPending}
+            />
+            {syncMode === 'full' ? (
+              <Picker
+                label="Service"
+                value={syncService}
+                options={[
+                  { value: 'all', label: 'All Services' },
+                  ...runnableSyncServices.map((type) => ({ value: type.id, label: type.name })),
+                ]}
+                onChange={(service) => {
+                  setPickedService(service)
+                  if (service !== 'all' && service !== 'persons') {
+                    setIncludeCustomValues(false)
+                  }
+                }}
+                disabled={unifiedSync.isPending}
+              />
+            ) : (
+              <Picker
+                label="Phase"
+                value={selectedPhase}
+                options={SYNC_PHASES.map((phase) => ({ value: phase.id, label: phase.name }))}
+                onChange={setSelectedPhase}
+                disabled={runPhaseSync.isPending}
+              />
+            )}
+          </div>
 
-            {/* Options Group */}
-            <ToolbarRow variant="syncChecks">
-              {/* Include custom values - only for full mode with all/persons */}
-              {syncMode === 'full' && (syncService === 'all' || syncService === 'persons') && (
-                <label className="hover:text-foreground flex cursor-pointer items-center gap-2 text-sm transition-colors">
-                  <Checkbox
-                    look="roundedGray"
-                    checked={includeCustomValues}
-                    onChange={(e) => setIncludeCustomValues(e.target.checked)}
-                    disabled={unifiedSync.isPending}
-                  />
-                  <span className="text-muted-foreground">Include CV</span>
-                </label>
-              )}
-
-              {/* Phase description - only in phase mode */}
-              {syncMode === 'phase' && (
-                <ToolbarText variant="mutedSm">
-                  {SYNC_PHASES.find((p) => p.id === selectedPhase)?.description}
-                </ToolbarText>
-              )}
-
-              {/* Debug - always available */}
-              <label className="hover:text-foreground flex cursor-pointer items-center gap-2 text-sm transition-colors">
+          <div className="text-muted-foreground flex items-center gap-3.5">
+            {/* Include custom values - only for full mode with all/persons */}
+            {syncMode === 'full' && (syncService === 'all' || syncService === 'persons') && (
+              <label className="hover:text-foreground flex cursor-pointer items-center gap-1.5 transition-colors">
                 <Checkbox
                   look="roundedGray"
-                  checked={syncDebug}
-                  onChange={(e) => setSyncDebug(e.target.checked)}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                />
-                <span className="text-muted-foreground">Debug</span>
-              </label>
-            </ToolbarRow>
-
-            {/* Action Group */}
-            <div className="flex gap-2 lg:ml-auto">
-              {canCancel && (
-                <button
-                  onClick={() => cancelRunningSync.mutate()}
-                  disabled={cancelRunningSync.isPending}
-                  className={`${BUTTON_LOOK.lodgeSecondary} w-full lg:w-auto`}
-                  title="Cancel the currently running sync"
-                >
-                  {cancelRunningSync.isPending ? (
-                    <>
-                      <Spinner size="5" />
-                    </>
-                  ) : (
-                    <>
-                      <X className="h-5 w-5" /> Cancel
-                    </>
-                  )}
-                </button>
-              )}
-              {syncMode === 'full' ? (
-                <button
-                  onClick={() => {
-                    const shouldIncludeCustomValues =
-                      includeCustomValues && (syncService === 'all' || syncService === 'persons')
-                    unifiedSync.mutate({
-                      year: syncYear,
-                      service: syncService,
-                      includeCustomValues: shouldIncludeCustomValues,
-                      debug: syncDebug,
-                    })
-                  }}
+                  checked={includeCustomValues}
+                  onChange={(e) => setIncludeCustomValues(e.target.checked)}
                   disabled={unifiedSync.isPending}
-                  className={`${BUTTON_LOOK.lodgePrimary} w-full min-w-[130px] lg:w-auto`}
-                >
-                  {unifiedSync.isPending ? (
-                    <>
-                      <Spinner size="5" /> Starting...
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="h-5 w-5" /> Run Sync
-                    </>
-                  )}
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    runPhaseSync.mutate({
-                      year: syncYear,
-                      phase: selectedPhase,
-                      debug: syncDebug,
-                    })
-                  }}
-                  disabled={runPhaseSync.isPending}
-                  className={`${BUTTON_LOOK.lodgePrimary} w-full min-w-[130px] lg:w-auto`}
-                >
-                  {runPhaseSync.isPending ? (
-                    <>
-                      <Spinner size="5" /> Starting...
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="h-5 w-5" /> Run Phase
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-          </ToolbarRow>
-        </Card>
+                />
+                Include CV
+              </label>
+            )}
+
+            {/* Phase description - only in phase mode */}
+            {syncMode === 'phase' && (
+              <span>{SYNC_PHASES.find((p) => p.id === selectedPhase)?.description}</span>
+            )}
+
+            {/* Debug - always available */}
+            <label className="hover:text-foreground flex cursor-pointer items-center gap-1.5 transition-colors">
+              <Checkbox
+                look="roundedGray"
+                checked={syncDebug}
+                onChange={(e) => setSyncDebug(e.target.checked)}
+                disabled={unifiedSync.isPending || runPhaseSync.isPending}
+              />
+              Debug
+            </label>
+          </div>
+
+          {/* A button's colour says what it does: solid green runs what is picked, soft green (down the page)
+              runs one phase, the blue icon only reloads, the red one stops. Cancel joins on the left, so the
+              other two stay where they were when a run starts. */}
+          <div className="ml-auto flex items-center gap-2">
+            {canCancel && (
+              <button
+                onClick={() => cancelRunningSync.mutate()}
+                disabled={cancelRunningSync.isPending}
+                className={KIT_BTN2}
+                title="Cancel the currently running sync"
+              >
+                {cancelRunningSync.isPending ? (
+                  <Spinner size="4" />
+                ) : (
+                  <>
+                    <X className="text-red-600 dark:text-red-400" /> Cancel
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setRefreshingCache(true)
+                void clearCache().then((cleared) => {
+                  setRefreshingCache(false)
+                  if (cleared) {
+                    toast.success('Cache cleared - data will refresh', { duration: 3000 })
+                  } else {
+                    toast.error('Could not clear the cache, so nothing was refreshed. Try again.')
+                  }
+                })
+              }}
+              disabled={refreshingCache}
+              className={KIT_BTN2}
+              title="Clear cached data and force refresh from server"
+            >
+              <span className="text-sky-700 dark:text-sky-300">
+                <Spinner icon="refresh" size="3.5" spinning={refreshingCache} />
+              </span>
+              Refresh Cache
+            </button>
+            {syncMode === 'full' ? (
+              <button
+                onClick={() => {
+                  const shouldIncludeCustomValues =
+                    includeCustomValues && (syncService === 'all' || syncService === 'persons')
+                  unifiedSync.mutate({
+                    year: syncYear,
+                    service: syncService,
+                    includeCustomValues: shouldIncludeCustomValues,
+                    debug: syncDebug,
+                  })
+                }}
+                disabled={unifiedSync.isPending}
+                className={`${KIT_BTN} min-w-[98px]`}
+              >
+                {unifiedSync.isPending ? (
+                  <>
+                    <Spinner size="4" /> Starting...
+                  </>
+                ) : (
+                  <>
+                    <Zap /> Run Sync
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  runPhaseSync.mutate({
+                    year: syncYear,
+                    phase: selectedPhase,
+                    debug: syncDebug,
+                  })
+                }}
+                disabled={runPhaseSync.isPending}
+                className={`${KIT_BTN} min-w-[98px]`}
+              >
+                {runPhaseSync.isPending ? (
+                  <>
+                    <Spinner size="4" /> Starting...
+                  </>
+                ) : (
+                  <>
+                    <Zap /> Run Phase
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Unified Sync Pipeline - combines queue + currently processing */}
-        {/* Season line left, Refresh Cache right, one row; the pipeline fills the middle */}
-        <ToolbarRow variant="syncPipeline">
+        {/* The season line, then what is running; no row at all when there is neither */}
+        <div className="flex items-center gap-3 empty:hidden">
           {syncStatus._season_source && (
-            <ToolbarText variant="seasonLine">
+            <p className={`${KIT_POPEN_META} whitespace-nowrap`}>
               Season {syncStatus._configured_year ?? currentYear} ·{' '}
               {syncStatus._season_source === 'override'
                 ? 'pinned by CAMPMINDER_SEASON_ID'
                 : 'rolls over each Oct 15'}
-            </ToolbarText>
+            </p>
           )}
           {(hasQueuedItems || runningJobs.length > 0) && (
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1">
@@ -975,26 +977,7 @@ export function SyncTab() {
               )}
             </div>
           )}
-
-          <div className="ml-auto flex flex-shrink-0 items-center gap-3">
-            <button
-              onClick={() => {
-                void clearCache().then((cleared) => {
-                  if (cleared) {
-                    toast.success('Cache cleared - data will refresh', { duration: 3000 })
-                  } else {
-                    toast.error('Could not clear the cache, so nothing was refreshed. Try again.')
-                  }
-                })
-              }}
-              className={BUTTON_LOOK.lodgeGhostSm}
-              title="Clear cached data and force refresh from server"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Refresh Cache
-            </button>
-          </div>
-        </ToolbarRow>
+        </div>
 
         <StoppedRunsRow runs={stoppedRuns} />
       </div>
@@ -1043,9 +1026,9 @@ export function SyncTab() {
                   })
                 }
                 disabled={runPhaseSync.isPending}
-                className={BUTTON_LOOK.mutedSoftSm}
+                className={KIT_BTN_SOFT}
               >
-                {runPhaseSync.isPending ? <Spinner size="4" /> : <Play className="h-4 w-4" />}
+                {runPhaseSync.isPending ? <Spinner size="4" /> : <Play />}
                 Run Phase{runJobCount !== undefined ? ` (${runJobCount})` : ''}
               </button>
             </div>

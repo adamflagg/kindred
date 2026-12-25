@@ -213,6 +213,8 @@ const BTN_WHITE =
   'bg-card border-border shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-border))]'
 /** The primary action (Record a Commitment…, Save Funder). */
 export const KIT_BTN = `${BTN_SHAPE} bg-forest-700 border-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 dark:hover:bg-forest-600 dark:hover:border-forest-600`
+/** One part of what the main button runs, beside or below it (Sync's Run Phase down the page): the same green, pale. */
+export const KIT_BTN_SOFT = `${BTN_SHAPE} bg-secondary border-border/60 text-secondary-foreground hover:bg-[color-mix(in_oklab,var(--color-primary)_14%,var(--color-secondary))]`
 /** The secondary action (Close, Back, Clear). */
 export const KIT_BTN2 = `${BTN_SHAPE} ${BTN_WHITE} text-foreground`
 /** The same in grey: nothing to do behind it, but staff may still open it (Push write-ins at 0). */
@@ -281,6 +283,9 @@ export const KIT_BTN_TOOL = KIT_BTN_CSV
 // ── The one-row toolbar (§5; .cf-bar, .cf-status) ──
 export const KIT_TOOLBAR =
   'flex min-h-[30px] flex-nowrap items-center gap-2.5 text-[12.5px] leading-[18px]'
+/** A page's own header on the page itself, no card (Sync): the same row, wrapping, with a wider gap. */
+export const KIT_TOOLBAR_PAGE =
+  'flex min-h-[30px] flex-wrap items-center gap-x-3.5 gap-y-2 text-[12.5px] leading-[18px]'
 export const KIT_TOOLBAR_LEFT = 'flex min-w-0 flex-nowrap items-center gap-2.5'
 /** The right group may shrink only through its status slot; its controls are flex-none. */
 export const KIT_TOOLBAR_RIGHT = 'ml-auto flex min-w-0 flex-nowrap items-center gap-2'

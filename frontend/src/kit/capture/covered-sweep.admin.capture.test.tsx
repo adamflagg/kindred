@@ -144,14 +144,14 @@ describe('button capture 12a: admin', () => {
     )
     const full = snip([
       ...q('button[title="Cancel the currently running sync"]'),
-      ...byText(/Run Sync/).filter((b) => b.classList.contains('btn-primary')),
+      ...byText(/Run Sync/).filter((b) => b.classList.contains('bg-forest-700')),
       ...q('button[title="Clear cached data and force refresh from server"]'),
     ])
     fireEvent.click(byText('Phase')[0]!)
     expectFixture(
       'button',
       'sync-tab-639',
-      `${full}\n${snip(byText(/Run Phase/).filter((b) => b.classList.contains('btn-primary')))}`
+      `${full}\n${snip(byText(/Run Phase/).filter((b) => b.classList.contains('bg-forest-700')))}`
     )
   })
 

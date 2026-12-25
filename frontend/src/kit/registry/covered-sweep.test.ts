@@ -197,6 +197,7 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     const finals = entries.filter((e) => e.status === 'final' && !SETTLED.includes(e.id))
     expect(finals.map((e) => [e.id, e.export])).toEqual([
       ['button.kit-btn', 'KIT_BTN'],
+      ['button.kit-btn-soft', 'KIT_BTN_SOFT'],
       ['button.kit-btn2', 'KIT_BTN2'],
       ['button.kit-btn-sm', 'KIT_BTN_SM'],
       ['button.kit-row-btn', 'KIT_ROW_BTN'],

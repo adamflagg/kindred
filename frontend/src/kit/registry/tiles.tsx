@@ -143,7 +143,7 @@ const CARD_ENTRIES: KitEntry[] = [
   card(
     'card.kit',
     'kit',
-    ['frontend/src/components/admin/SyncTab.tsx'],
+    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
     ['card.flat', 'card.sandbox', 'card.fold-card'],
     'flat with shadow-lodge-sm',
     { surface: 'kit' }
@@ -547,27 +547,18 @@ export const entries: KitEntry[] = [
   ),
   make(
     'tile.band',
-    'xs',
-    [WEEKEND_LIST],
-    ['tile.band-responsive', 'tile.band-money', 'page-head.page-head'],
-    'weekend lander band figure',
+    '',
+    [SESSION_LIST, WEEKEND_LIST],
+    ['tile.band-money', 'page-head.page-head'],
+    'the Sessions and Weekends lists: a 20px figure, white or amber',
     () => <BandFigure value={12} label="parties" />,
-    'BandFigure'
-  ),
-  make(
-    'tile.band-responsive',
-    'responsive',
-    [SESSION_LIST],
-    ['tile.band'],
-    'summer: 10px label below sm',
-    () => <BandFigure value={24} label="campers" ink="amber" labelSize="responsive" />,
     'BandFigure'
   ),
   make(
     'tile.band-money',
     'money',
     [HOUSEHOLD_TOTALS],
-    ['tile.band', 'tile.band-responsive'],
+    ['tile.band'],
     'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
     () => <BandFigure variant="money" amount={1800} label="posted" />,
     'BandFigure'

@@ -245,7 +245,14 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
   /** One set of buttons, taller in a dialog (owner 2026-12-23, #3803). */
   describe('§4: the one button set', () => {
     const token = (name: string) => classes((cs as unknown as Record<string, string>)[name] ?? '')
-    const SET = ['KIT_BTN', 'KIT_BTN2', 'KIT_BTN2_QUIET', 'KIT_BTN_DANGER', 'KIT_BTN_DANGER2']
+    const SET = [
+      'KIT_BTN',
+      'KIT_BTN_SOFT',
+      'KIT_BTN2',
+      'KIT_BTN2_QUIET',
+      'KIT_BTN_DANGER',
+      'KIT_BTN_DANGER2',
+    ]
 
     it.each(SET)('%s is 26px on a page and 32px in a dialog', (name) => {
       expect(token(name)).toEqual(
@@ -269,6 +276,13 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
 
     it.each(SET)('%s draws its icon at 14px whatever size the call site gave it', (name) => {
       expect(token(name)).toContain('[&_svg]:size-3.5')
+    })
+
+    it('soft is the pale green one, for one part of what the main button runs (#3805)', () => {
+      expect(token('KIT_BTN_SOFT')).toEqual(
+        expect.arrayContaining(['bg-secondary', 'text-secondary-foreground'])
+      )
+      expect(token('KIT_BTN_SOFT')).not.toContain('bg-card')
     })
 
     it('danger is a filled red button, and its quiet partner red words on the white one', () => {
@@ -358,6 +372,13 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
 
   it('§5: the toolbar is one row that never wraps', () => {
     expect(classes(cs.KIT_TOOLBAR)).toEqual(expect.arrayContaining(['flex', 'flex-nowrap']))
+  })
+
+  it('§5: a page header on the page itself is the same row, wrapping, with a wider gap (#3805)', () => {
+    expect(classes((cs as unknown as Record<string, string>)['KIT_TOOLBAR_PAGE'] ?? '')).toEqual([
+      ...['flex', 'min-h-[30px]', 'flex-wrap', 'items-center', 'gap-x-3.5', 'gap-y-2'],
+      ...['text-[12.5px]', 'leading-[18px]'],
+    ])
   })
 
   it('§18: the segmented well fills the picked choice with primary', () => {

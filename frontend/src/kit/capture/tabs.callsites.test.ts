@@ -11,7 +11,8 @@ const SOURCES = import.meta.glob<string>(['../../**/*.{ts,tsx}', '!../../**/*.te
   eager: true,
 })
 
-type KitName = 'PageTab' | 'SwitchButton' | 'PAGE_TAB_BAR' | 'SWITCH_WELL' | 'KIT_TABBAR'
+type KitName =
+  'PageTab' | 'SwitchButton' | 'PAGE_TAB_BAR' | 'SWITCH_WELL' | 'KIT_TABBAR' | 'Segmented'
 
 interface CallSite {
   /** Path under frontend/src. */
@@ -148,7 +149,7 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'components/admin/SyncTab.tsx',
-    uses: ['SwitchButton', 'SWITCH_WELL'],
+    uses: ['Segmented'],
     gone: ['bg-background flex rounded-lg p-0.5', "'bg-primary text-primary-foreground'"],
   },
   {
