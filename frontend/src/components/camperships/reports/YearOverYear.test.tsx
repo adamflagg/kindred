@@ -466,6 +466,29 @@ describe('YearOverYear: the one controls row', () => {
       await screen.findByText('Nothing to count at Mar 15, 2027:')
       expect(downloadCsv).not.toHaveBeenCalled()
     })
+
+    // From the default view the read without a date is cached already, so the refusal never takes the tables down.
+    it.each([PHASES, CUTOFF, BUDGET, APPEALS])(
+      'drops the click on %s when the date is refused and the tables stay up',
+      async (table) => {
+        committeeFor = (url) =>
+          url.includes('received_through')
+            ? new Promise<Response>((resolve) => {
+                answer = resolve
+              })
+            : json(COMMITTEE)
+        renderView()
+        await screen.findByRole('table', { name: PHASES })
+        await userEvent.click(
+          within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+        )
+        await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through='))
+        fireEvent.click(within(headingRow(table)).getByRole('button', { name: /download csv/i }))
+        answer(json({ detail: 'That date is before the season.' }, 422))
+        await screen.findByText('Nothing to count at Feb 1, 2027:')
+        expect(downloadCsv).not.toHaveBeenCalled()
+      }
+    )
   })
 
   it('says a future date counts to today', async () => {

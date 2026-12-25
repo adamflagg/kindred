@@ -12,8 +12,8 @@ const COPY_FAILED = "Couldn't copy here: use Download CSV."
  * Success is `copied` (the Copy button itself reads "✓ Copied" in place); a failure is `failed`, the words
  * for the status slot, because it has to say why.
  * `waiting`: the rows are the last choice's, standing in while the new one's load. A click then is held and takes the
- * rows that arrive, never the old figures under the new choice's link; no table arriving (a refused date: no columns)
- * drops it.
+ * rows that arrive, never the old figures under the new choice's link. `refused`, or no table arriving (no columns),
+ * drops it: a table still up then shows another read's rows.
  */
 export function useReportExport({
   heading,
@@ -22,6 +22,7 @@ export function useReportExport({
   csvFilename,
   link,
   waiting = false,
+  refused = false,
 }: {
   readonly heading: ReportHeading
   readonly columns: readonly ReportColumn[]
@@ -30,6 +31,7 @@ export function useReportExport({
   /** The view's link, for the CSV's last line (D15). */
   readonly link: string
   readonly waiting?: boolean | undefined
+  readonly refused?: boolean | undefined
 }) {
   // The status belongs to the table it copied: a new choice (new rows or heading) clears it, so "✓ Copied"
   // never sits beside a table nobody copied and never hides the status that table would show.
@@ -68,7 +70,7 @@ export function useReportExport({
   const release = useEffectEvent(() => {
     const clicks = new Set(held.current)
     held.current.clear()
-    if (columns.length === 0) return
+    if (refused || columns.length === 0) return
     if (clicks.has('download')) download()
     if (clicks.has('copy')) void copy()
   })

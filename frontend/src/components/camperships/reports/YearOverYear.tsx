@@ -178,6 +178,7 @@ export function YearOverYear({ view }: { view: AidView }) {
             >
               <ReportTable
                 waiting={stale}
+                refused={refusal !== null}
                 heading={committeeHeading(report, 'Round 1 phases, year over year')}
                 description="how much went out by the deadline, after it, and in appeals"
                 columns={phaseColumns(share, numberOf, phaseLabels(report))}
@@ -189,6 +190,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               />
               {refusal !== null && typed !== null ? (
                 <ReportTable
+                  refused
                   heading={committeeHeading(report, 'Applications and Round 1 ask at the cutoff')}
                   description={`Received through ${formatLongDate(typed)}`}
                   columns={applicationColumns(numberOf)}
@@ -205,6 +207,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               ) : (
                 <ReportTable
                   waiting={stale}
+                  refused={refusal !== null}
                   heading={committeeHeading(report, 'Applications and Round 1 ask at the cutoff')}
                   description={
                     pools === 'pool'
@@ -220,6 +223,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               )}
               <ReportTable
                 waiting={stale}
+                refused={refusal !== null}
                 fixed
                 heading={committeeHeading(report, 'Budget against actuals by pool')}
                 description={
@@ -232,6 +236,7 @@ export function YearOverYear({ view }: { view: AidView }) {
               />
               <ReportTable
                 waiting={stale}
+                refused={refusal !== null}
                 heading={committeeHeading(report, 'Appeals and % of ask in Round 1')}
                 description={
                   pools === 'pool'
