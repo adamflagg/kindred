@@ -22,7 +22,7 @@ import { Keycap } from '../../kit/Keycap'
 import { LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { askConfirm } from '../../kit/confirm'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 
 /**
  * Format a prompt name for display
@@ -312,11 +312,7 @@ export function PromptEditorTab() {
         <button
           onClick={handleSave}
           disabled={!hasUnsavedChanges || updatePromptMutation.isPending}
-          className={
-            saveSuccess
-              ? BUTTON_LOOK.lodgePrimaryRoundedIconSaved
-              : BUTTON_LOOK.lodgePrimaryRoundedIcon
-          }
+          className={KIT_BTN}
         >
           {updatePromptMutation.isPending ? (
             <>

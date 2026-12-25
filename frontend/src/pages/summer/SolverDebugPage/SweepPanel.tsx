@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2 } from '../../../kit/tokens'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
 
@@ -249,7 +249,7 @@ export function SweepPanel({
           ) : null}
           <button
             onClick={() => onCancelSweep(inFlightSweep.sweep_id)}
-            className={`${BUTTON_LOOK.redOutlineXs} ml-auto`}
+            className={`${KIT_BTN_DANGER2} ml-auto`}
           >
             ⨯ Cancel after current
           </button>
@@ -317,7 +317,7 @@ export function SweepPanel({
                   <button
                     key={b}
                     onClick={() => removeBudget(b)}
-                    className={BUTTON_LOOK.amberOutlineSm}
+                    className={KIT_BTN2}
                     title="click to remove"
                   >
                     {b}s ×
@@ -338,17 +338,13 @@ export function SweepPanel({
                   placeholder="90"
                   className={`${KIT_FIELD_LOOKS.sweep} w-16`}
                 />
-                <button type="button" onClick={addBudget} className={BUTTON_LOOK.grayOutlineSm}>
+                <button type="button" onClick={addBudget} className={KIT_BTN2}>
                   + add
                 </button>
               </div>
             </div>
             <div className="col-span-2">
-              <button
-                onClick={handleRun}
-                disabled={!isSubmittable}
-                className={`${BUTTON_LOOK.forestFillSmSweep} w-full`}
-              >
+              <button onClick={handleRun} disabled={!isSubmittable} className={`${KIT_BTN} w-full`}>
                 ▶ Run sweep
               </button>
             </div>

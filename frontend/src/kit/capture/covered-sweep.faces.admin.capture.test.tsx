@@ -109,7 +109,7 @@ describe('button capture 12b: admin faces', () => {
     const full = render(<SheetsTab />)
     const header = snip(
       Array.from(document.body.querySelectorAll('button')).filter((b) =>
-        b.className.includes('bg-primary')
+        b.className.includes('bg-forest-700')
       )
     )
     full.unmount()
@@ -117,7 +117,7 @@ describe('button capture 12b: admin faces', () => {
     render(<SheetsTab />)
     const empty = snip(
       Array.from(document.body.querySelectorAll('button')).filter((b) =>
-        b.className.includes('bg-primary')
+        b.className.includes('bg-forest-700')
       )
     )
     expectFixture('button', 'sheets-tab-174', header)

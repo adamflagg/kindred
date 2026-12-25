@@ -242,10 +242,93 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     )
   })
 
+  /** One set of buttons, taller in a dialog (owner 2026-12-23, #3803). */
+  describe('§4: the one button set', () => {
+    const token = (name: string) => classes((cs as unknown as Record<string, string>)[name] ?? '')
+    const SET = ['KIT_BTN', 'KIT_BTN2', 'KIT_BTN2_QUIET', 'KIT_BTN_DANGER', 'KIT_BTN_DANGER2']
+
+    it.each(SET)('%s is 26px on a page and 32px in a dialog', (name) => {
+      expect(token(name)).toEqual(
+        expect.arrayContaining([
+          'h-[26px]',
+          'px-2.5',
+          'text-[12.5px]',
+          'in-data-kit-dialog:h-8',
+          'in-data-kit-dialog:px-3.5',
+          'in-data-kit-dialog:text-[13.5px]',
+        ])
+      )
+    })
+
+    it.each(SET)('%s centres its words when stretched, and may be stretched', (name) => {
+      expect(token(name)).toContain('justify-center')
+      // `flex-none` would beat a call site's `flex-1`.
+      expect(token(name)).toContain('shrink-0')
+      expect(token(name)).not.toContain('flex-none')
+    })
+
+    it.each(SET)('%s draws its icon at 14px whatever size the call site gave it', (name) => {
+      expect(token(name)).toContain('[&_svg]:size-3.5')
+    })
+
+    it('danger is a filled red button, and its quiet partner red words on the white one', () => {
+      expect(token('KIT_BTN_DANGER')).toEqual(
+        expect.arrayContaining(['bg-red-700', 'text-white', 'dark:bg-red-600'])
+      )
+      expect(token('KIT_BTN_DANGER2')).toEqual(
+        expect.arrayContaining(['bg-card', 'text-red-700', 'dark:text-red-300'])
+      )
+    })
+
+    it.each(['KIT_BTN2_BAR', 'KIT_BTN_CSV', 'KIT_BTN_CSV_ON_WHITE'])(
+      '%s is a toolbar control, so it stays 26px beside the pickers of a dialog',
+      (name) => {
+        expect(token(name)).toContain('h-[26px]')
+        expect(token(name).filter((c) => c.startsWith('in-data-kit-dialog:'))).toEqual([])
+      }
+    )
+
+    it.each([
+      'KIT_GLYPH_BTN',
+      'KIT_GLYPH_BTN_ON',
+      'KIT_GLYPH_BTN_DANGER',
+      'KIT_GLYPH_BTN_ON_GREEN',
+    ])('%s is a 26px square with a 16px icon and no box', (name) => {
+      expect(token(name)).toEqual(
+        expect.arrayContaining(['h-[26px]', 'w-[26px]', 'rounded-lg', '[&_svg]:size-4'])
+      )
+      expect(token(name)).not.toContain('border')
+    })
+
+    it('the icon button on green is white of its own, whatever ink its band sets', () => {
+      expect(token('KIT_GLYPH_BTN_ON_GREEN')).toEqual(
+        expect.arrayContaining(['text-white/80', 'hover:text-white'])
+      )
+    })
+
+    it.each(['KIT_ROW_BTN', 'KIT_ROW_BTN_MAIN'])('%s is 20px with a 12px icon', (name) => {
+      expect(token(name)).toEqual(expect.arrayContaining(['h-5', 'gap-1', '[&_svg]:size-3']))
+    })
+
+    it('a quiet link is grey ink at the sizes of the green one', () => {
+      expect(token('KIT_QUIET_LINK_SM')).toEqual(
+        expect.arrayContaining(['text-muted-foreground', 'hover:underline', 'text-xs'])
+      )
+      expect(token('KIT_QUIET_LINK_CELL')).toEqual(
+        expect.arrayContaining(['text-muted-foreground', 'hover:underline', 'text-sm'])
+      )
+    })
+  })
+
   it('§19: every link carries a size', () => {
     expect(classes(cs.KIT_LINK)).toContain('text-[13.5px]')
     expect(classes(cs.KIT_LINK_SM)).toContain('text-xs')
     expect(classes(cs.KIT_LINK_CELL)).toContain('text-sm')
+  })
+
+  it("§19: but the link inside a sentence, which takes the sentence's", () => {
+    expect(classes(cs.KIT_LINK_INLINE).filter((c) => /^text-(\[|xs|sm|base)/.test(c))).toEqual([])
+    expect(classes(cs.KIT_LINK_INLINE)).toContain('text-primary')
   })
 
   it('§12: the footnote mark is 0.72em and the notes 11.5px', () => {

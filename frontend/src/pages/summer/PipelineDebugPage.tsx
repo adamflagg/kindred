@@ -33,7 +33,7 @@ import {
   type PipelineStage,
 } from '../../components/pipeline-debug/types'
 import { EmptyPanel, LoadingBlock } from '../../kit/States'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2, KIT_QUIET_LINK_CELL } from '../../kit/tokens'
 
 export default function PipelineDebugPage() {
   const { traceId } = useParams<{ traceId?: string }>()
@@ -201,10 +201,7 @@ export default function PipelineDebugPage() {
           }
           action={
             <>
-              <button
-                onClick={() => setIsNewTraceOpen(true)}
-                className={BUTTON_LOOK.mutedOutlineSmPipelineDebug}
-              >
+              <button onClick={() => setIsNewTraceOpen(true)} className={KIT_BTN2}>
                 <Plus className="h-4 w-4" />
                 New Trace
               </button>
@@ -214,7 +211,7 @@ export default function PipelineDebugPage() {
                   setStalePhases(new Set())
                   void navigate('/summer/debug/pipeline')
                 }}
-                className={BUTTON_LOOK.mutedTextSmPipelineDebug}
+                className={`${KIT_QUIET_LINK_CELL} inline-flex items-center gap-1.5 px-3`}
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to batch view
@@ -301,10 +298,7 @@ export default function PipelineDebugPage() {
         title="Pipeline Debug"
         subtitle="Trace and debug the full bunk request processing pipeline"
         action={
-          <button
-            onClick={() => setIsNewTraceOpen(true)}
-            className={BUTTON_LOOK.mutedOutlineSmPipelineDebug}
-          >
+          <button onClick={() => setIsNewTraceOpen(true)} className={KIT_BTN2}>
             <Plus className="h-4 w-4" />
             New Trace
           </button>

@@ -6,7 +6,7 @@ import { PlanNotePill } from './PlanNotePill'
 import { displayScenarioName, editedLine, NOTE_LABEL, NOTE_MAX } from './subjectNoteModel'
 import type { SubjectNoteEditorModel } from './useSubjectNoteEditor'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_GLYPH_BTN, KIT_LINK_SM, KIT_ROW_BTN } from '../../kit/tokens'
 
 function NoteBox({
   layer,
@@ -107,7 +107,7 @@ export function SubjectNoteEditor({
             type="button"
             aria-label="Close note"
             onClick={model.discard}
-            className={`${BUTTON_LOOK.mutedIconXsSubjectNoteEditor} ml-auto`}
+            className={`${KIT_GLYPH_BTN} ml-auto`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -139,7 +139,7 @@ export function SubjectNoteEditor({
                   onClick={() => {
                     void model.promote()
                   }}
-                  className={`${BUTTON_LOOK.mutedOutlineXs} self-start`}
+                  className={`${KIT_ROW_BTN} self-start`}
                 >
                   Move scenario note to CM
                 </button>
@@ -149,7 +149,7 @@ export function SubjectNoteEditor({
             <button
               type="button"
               onClick={model.expandPlan}
-              className={`${BUTTON_LOOK.noteAddLink} self-start`}
+              className={`${KIT_LINK_SM} self-start`}
             >
               + Note just for {displayScenarioName(model.scenarioName)}
             </button>
@@ -161,11 +161,7 @@ export function SubjectNoteEditor({
             ? 'Ctrl/⌘+Enter or clicking away saves · Esc discards'
             : 'Ctrl/⌘+Enter saves · Esc discards'}
         </span>
-        <button
-          type="button"
-          onClick={model.discard}
-          className={`${BUTTON_LOOK.lodgeGhostCompact} ml-auto`}
-        >
+        <button type="button" onClick={model.discard} className={`${KIT_BTN2} ml-auto`}>
           Cancel
         </button>
         <button
@@ -174,7 +170,7 @@ export function SubjectNoteEditor({
           onClick={() => {
             void model.save()
           }}
-          className={BUTTON_LOOK.lodgePrimaryCompact}
+          className={KIT_BTN}
         >
           Save
         </button>

@@ -734,7 +734,7 @@ export const AppLayout = () => {
             {activeProgram === 'summer' && hasPermission(Permission.BUNKING_MANAGE) && (
               <>
                 <CsvPipelineIndicator />
-                <BunkRequestsUpload />
+                <BunkRequestsUpload look="seasonBar" />
                 <button
                   onClick={() => {
                     toast(`Refreshing bunks & assignments for ${currentYear}...`, {

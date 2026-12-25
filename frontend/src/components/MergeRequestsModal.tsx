@@ -14,7 +14,7 @@ import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
 import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 
 interface MergeRequestsModalProps {
   isOpen: boolean
@@ -346,18 +346,14 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
 
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-          >
+          <button type="button" onClick={onClose} className={KIT_BTN2}>
             Cancel
           </button>
           <button
             type="button"
             onClick={handleMerge}
             disabled={mergeMutation.isPending}
-            className={BUTTON_LOOK.solidMdIconDim}
+            className={KIT_BTN}
           >
             {mergeMutation.isPending ? (
               <>

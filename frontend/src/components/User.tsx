@@ -5,7 +5,7 @@ import { Card } from '../kit/CardSurface'
 import { SpinnerRing } from '../kit/States'
 import { pb } from '../lib/pocketbase'
 import { PageTitle } from '../kit/PageTitle'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN_DANGER2 } from '../kit/tokens'
 
 function ProfileRow({
   icon,
@@ -167,7 +167,7 @@ export default function User() {
                   Sign out of your account on this device
                 </p>
               </div>
-              <button onClick={handleLogout} className={BUTTON_LOOK.redOutlineSm}>
+              <button onClick={handleLogout} className={KIT_BTN_DANGER2}>
                 <LogOut className="h-4 w-4" />
                 Sign Out
               </button>

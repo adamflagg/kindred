@@ -10,7 +10,7 @@
  * member_units is multi-valued: one member is an atomic room, two or more
  * denote a merge.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -134,7 +134,7 @@ export function LodgingAliasesPanel() {
           onClick={() => {
             setEditing('new')
           }}
-          className={`${BUTTON_LOOK.solidMd} flex-shrink-0`}
+          className={KIT_BTN}
         >
           <Plus className="h-4 w-4" />
           New alias
@@ -245,7 +245,7 @@ export function LodgingAliasesPanel() {
                               setEditing(alias)
                             }}
                             aria-label={`Edit ${alias.alias_string}`}
-                            className={`${BUTTON_LOOK.actionLinkPrimary} mr-3`}
+                            className={`${KIT_LINK_SM} mr-3`}
                           >
                             Edit
                           </button>
@@ -253,7 +253,7 @@ export function LodgingAliasesPanel() {
                             type="button"
                             onClick={() => void handleDelete(alias)}
                             aria-label={`Delete ${alias.alias_string}`}
-                            className={BUTTON_LOOK.actionLinkMuted}
+                            className={KIT_LINK_SM}
                           >
                             Delete
                           </button>

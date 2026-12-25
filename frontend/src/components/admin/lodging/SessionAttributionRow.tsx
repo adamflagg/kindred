@@ -36,6 +36,7 @@
  * evidence for staff, not a gate, and a cabin genuinely can be double-booked.
  */
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import {
   ATTRIBUTION_BANNER,
   ATTRIBUTION_BANNER_ALARM,
@@ -240,7 +241,7 @@ export function SessionAttributionRow({
                   // suite: `toContain('opacity-45')` is a SUBSTRING match and
                   // passes on the mangled name. The test now splits the class
                   // list, which is what actually pins it.
-                  className={`${candidate.isSuggested ? BUTTON_LOOK.candidateSolidXs : BUTTON_LOOK.candidateOutlineXs} mt-2 w-full justify-center ${candidate.verdict === 'conflict' ? 'opacity-45' : ''}`}
+                  className={`${candidate.isSuggested ? KIT_BTN : KIT_BTN2} mt-2 w-full justify-center ${candidate.verdict === 'conflict' ? 'opacity-45' : ''}`}
                 >
                   This is {candidate.short}
                 </button>

@@ -15,11 +15,10 @@ import {
   Minimize2,
   HelpCircle,
 } from 'lucide-react'
-import clsx from 'clsx'
 import { MenuPanel } from '../../kit/MenuPanel'
 import { menuItemClass } from '../../kit/menuStyles'
 import { useEffect, useRef, useState } from 'react'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON } from '../../kit/tokens'
 
 export interface GraphControlsProps {
   /** Whether labels are visible */
@@ -61,32 +60,25 @@ export default function GraphControls({
 }: GraphControlsProps) {
   return (
     <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-      {/* Label Toggle - Hidden on small mobile, visible on larger screens */}
+      {/* Label toggle: hidden at every width. Its old `flex hidden` never showed it, so the button set (#3803)
+          keeps it hidden; showing it is a new control, for its own change. */}
       <button
         onClick={onToggleLabels}
-        className={clsx(
-          'min-w-[44px]',
-          showLabels ? BUTTON_LOOK.graphLabelsOn : BUTTON_LOOK.graphLabelsOff
-        )}
+        className={showLabels ? `${KIT_GLYPH_BTN_ON} hidden!` : `${KIT_GLYPH_BTN} hidden!`}
         title={showLabels ? 'Hide labels' : 'Show labels'}
       >
-        {showLabels ? (
-          <Eye className="h-5 w-5 sm:h-4 sm:w-4" />
-        ) : (
-          <EyeOff className="h-5 w-5 sm:h-4 sm:w-4" />
-        )}
+        {showLabels ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
       </button>
 
       {/* Help Toggle - Hidden on mobile */}
       <button
         onClick={onToggleHelp}
-        className={clsx(
-          'min-w-[44px]',
-          showHelp ? BUTTON_LOOK.graphHelpOn : BUTTON_LOOK.graphHelpOff
-        )}
+        className={
+          showHelp ? `${KIT_GLYPH_BTN_ON} max-sm:hidden` : `${KIT_GLYPH_BTN} max-sm:hidden`
+        }
         title="Toggle help information"
       >
-        <HelpCircle className="h-5 w-5 sm:h-4 sm:w-4" />
+        <HelpCircle className="h-4 w-4" />
       </button>
 
       {/* Filter Button Slot */}
@@ -94,26 +86,14 @@ export default function GraphControls({
 
       {/* Zoom Controls - Grouped for better touch targets */}
       <div className="border-border bg-background flex items-center rounded-xl border">
-        <button
-          onClick={onZoomOut}
-          className={`${BUTTON_LOOK.plainIconLg} min-w-[44px]`}
-          title="Zoom out"
-        >
-          <ZoomOut className="h-5 w-5 sm:h-4 sm:w-4" />
+        <button onClick={onZoomOut} className={KIT_GLYPH_BTN} title="Zoom out">
+          <ZoomOut className="h-4 w-4" />
         </button>
-        <button
-          onClick={onFit}
-          className={`${BUTTON_LOOK.plainOutlineLg} min-w-[44px]`}
-          title="Fit to screen"
-        >
-          <Maximize className="h-5 w-5 sm:h-4 sm:w-4" />
+        <button onClick={onFit} className={KIT_GLYPH_BTN} title="Fit to screen">
+          <Maximize className="h-4 w-4" />
         </button>
-        <button
-          onClick={onZoomIn}
-          className={`${BUTTON_LOOK.plainIconLgGraphControls} min-w-[44px]`}
-          title="Zoom in"
-        >
-          <ZoomIn className="h-5 w-5 sm:h-4 sm:w-4" />
+        <button onClick={onZoomIn} className={KIT_GLYPH_BTN} title="Zoom in">
+          <ZoomIn className="h-4 w-4" />
         </button>
       </div>
 
@@ -123,17 +103,10 @@ export default function GraphControls({
       {/* Expand Toggle */}
       <button
         onClick={onToggleExpand}
-        className={clsx(
-          'min-w-[44px]',
-          isExpanded ? BUTTON_LOOK.graphExpandOn : BUTTON_LOOK.graphExpandOff
-        )}
+        className={isExpanded ? KIT_GLYPH_BTN_ON : KIT_GLYPH_BTN}
         title={isExpanded ? 'Exit expanded view' : 'Expand graph'}
       >
-        {isExpanded ? (
-          <Minimize2 className="h-5 w-5 sm:h-4 sm:w-4" />
-        ) : (
-          <Maximize2 className="h-5 w-5 sm:h-4 sm:w-4" />
-        )}
+        {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </button>
     </div>
   )
@@ -162,12 +135,12 @@ function DownloadMenu({ onSelect }: { onSelect: (mode: 'fit' | 'viewport') => vo
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`${BUTTON_LOOK.mutedIconLg} min-w-[44px]`}
+        className={KIT_GLYPH_BTN}
         title="Download as PNG"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <Download className="h-5 w-5 sm:h-4 sm:w-4" />
+        <Download className="h-4 w-4" />
       </button>
       {open && (
         <MenuPanel variant="graph-export" role="menu">

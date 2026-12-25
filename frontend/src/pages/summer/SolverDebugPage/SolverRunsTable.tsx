@@ -10,7 +10,7 @@ import { formatMetric, getMetric } from './metricRegistry'
 import { pickStat } from './pickStat'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
 
 const LOOK = TABLE_LOOK.solverRuns
 
@@ -281,7 +281,7 @@ export function SolverRunsTable({
                     <button
                       aria-label={slot ? `Pin slot ${slot}` : `Pin run ${run.run_id}`}
                       onClick={() => onTogglePin(run.id)}
-                      className={BUTTON_LOOK.grayIconSquare}
+                      className={KIT_GLYPH_BTN}
                     >
                       {slot === 'A' ? (
                         <span className="inline-block h-3 w-3 rounded-full bg-blue-600" />
@@ -565,7 +565,7 @@ export function SolverRunsTable({
           = part of a multi-budget sweep · &quot;manual&quot; = single ad-hoc run
         </span>
         {hasNextPage && fetchNextPage && (
-          <button onClick={fetchNextPage} className={BUTTON_LOOK.grayTextSolverRuns} type="button">
+          <button onClick={fetchNextPage} className={KIT_QUIET_LINK_SM} type="button">
             Load more
           </button>
         )}

@@ -63,7 +63,7 @@ import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -571,14 +571,14 @@ export default function AllCampersView() {
             {hasActiveFilters && (
               <button
                 onClick={clearAllFilters}
-                className={BUTTON_LOOK.redIcon}
+                className={KIT_GLYPH_BTN_ON_GREEN}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
 
-            <Link to="/manage" className={BUTTON_LOOK.onForestIconMd} title="Admin Settings">
+            <Link to="/manage" className={KIT_GLYPH_BTN_ON_GREEN} title="Admin Settings">
               <Settings className="h-4 w-4" />
             </Link>
           </div>
@@ -644,7 +644,7 @@ export default function AllCampersView() {
             detail="Try adjusting your search or filters"
             action={
               (hasActiveFilters || searchTerm) && (
-                <button onClick={clearAllFilters} className={BUTTON_LOOK.forestText}>
+                <button onClick={clearAllFilters} className={KIT_LINK_CELL}>
                   Clear all filters
                 </button>
               )
@@ -782,10 +782,10 @@ export default function AllCampersView() {
                         href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${BUTTON_LOOK.campMinderIcon} flex-shrink-0`}
+                        className={KIT_GLYPH_BTN}
                         title="Open in CampMinder"
                       >
-                        <CampMinderIcon className="h-6 w-6" />
+                        <CampMinderIcon className="size-6!" />
                       </a>
                     </div>
                   </div>

@@ -101,7 +101,7 @@ import {
 } from './friendGroups'
 import { Card } from '../../kit/CardSurface'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 /**
  * Sentinel target for the CREATE path's conflict check, straight from
@@ -235,11 +235,7 @@ function FriendGroupCard({
         )}
         {canManage && !isEditing && (
           <span className="ml-auto flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={openEditor}
-              className={BUTTON_LOOK.plainOutlineXsWeekendFriendGroups}
-            >
+            <button type="button" onClick={openEditor} className={KIT_BTN2}>
               Rename
             </button>
             <button
@@ -248,7 +244,7 @@ function FriendGroupCard({
                 onDissolve(group.group_id)
               }}
               disabled={isPending}
-              className={BUTTON_LOOK.dangerOutlineXs}
+              className={KIT_BTN_DANGER2}
             >
               <Trash2 className="h-3 w-3" />
               Dissolve
@@ -292,7 +288,7 @@ function FriendGroupCard({
                         onRemoveMember(group, member.household_cm_id)
                       }}
                       disabled={isPending}
-                      className={`${BUTTON_LOOK.plainIconXsWeekendFriendGroups} flex-shrink-0`}
+                      className={KIT_GLYPH_BTN}
                       title="Remove from group"
                       aria-label={`Remove household ${String(member.household_cm_id)} from group`}
                     >
@@ -319,7 +315,7 @@ function FriendGroupCard({
                       onRemoveMember(group, member.household_cm_id)
                     }}
                     disabled={isPending}
-                    className={`${BUTTON_LOOK.plainIconXsWeekendFriendGroups} flex-shrink-0`}
+                    className={KIT_GLYPH_BTN}
                     title="Remove from group"
                     aria-label={`Remove ${label} from group`}
                   >
@@ -378,7 +374,7 @@ function FriendGroupCard({
               />
             ))}
           </fieldset>
-          <button type="button" onClick={save} className={BUTTON_LOOK.solidSmPlain}>
+          <button type="button" onClick={save} className={KIT_BTN}>
             Save
           </button>
           <button
@@ -386,7 +382,7 @@ function FriendGroupCard({
             onClick={() => {
               setIsEditing(false)
             }}
-            className={BUTTON_LOOK.plainOutlineSmLockGroupAction}
+            className={KIT_BTN2}
           >
             Cancel
           </button>

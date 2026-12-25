@@ -10,7 +10,7 @@ import { invalidateRequestQueries } from '../utils/queryKeys'
 import { LoadingBlock, Spinner, StateLine } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 import { formatSourceField } from '../utils/formatSourceField'
 import { requestTypeLabel } from '../utils/requestTypeLabel'
 
@@ -392,19 +392,10 @@ function SplitRequestForm({
 
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className={BUTTON_LOOK.plainOutlineSmMergeRequests}
-          >
+          <button type="button" onClick={onClose} className={KIT_BTN2}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={handleSplit}
-            disabled={!canSplit}
-            className={BUTTON_LOOK.solidMdIconDim}
-          >
+          <button type="button" onClick={handleSplit} disabled={!canSplit} className={KIT_BTN}>
             {splitMutation.isPending ? (
               <>
                 <Spinner size="4" />

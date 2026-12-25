@@ -77,7 +77,7 @@ import {
   type WriteInRemoval,
 } from './writeIn'
 import { WriteInCard } from './WriteInCard'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_ROW_BTN } from '../../kit/tokens'
 
 /**
  * The card's border/ring treatment, keyed off an ordered, MUTUALLY EXCLUSIVE
@@ -1974,7 +1974,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 setAssignOpen(true)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+              className={KIT_ROW_BTN}
             >
               <Plus className="h-3 w-3" />
               {/* kindred#2804. This word used to be hardcoded "Assign" even
@@ -1994,7 +1994,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 onSwap(unit)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+              className={KIT_ROW_BTN}
             >
               <ArrowLeftRight className="h-3 w-3" />
               Swap
@@ -2020,7 +2020,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 onMerge?.(unit)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit2}
+              className={`${KIT_ROW_BTN} cursor-grab! active:cursor-grabbing!`}
             >
               <Merge className="h-3 w-3" />
               Merge
@@ -2036,7 +2036,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
                 // it, and TypeScript narrows through that `const`.
                 onSplit(unit)
               }}
-              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+              className={KIT_ROW_BTN}
             >
               <Split className="h-3 w-3" />
               Split

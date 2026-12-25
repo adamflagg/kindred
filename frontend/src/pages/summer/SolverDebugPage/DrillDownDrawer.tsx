@@ -15,7 +15,7 @@ import type { SolverRun } from '../../../hooks/useSolverRuns'
 import type { RequestBucket } from '../../../types/satisfaction'
 import { AsideDrawer } from '../../../kit/AsideDrawer'
 import { DisclosureDetails } from '../../../kit/Disclosure'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2, KIT_GLYPH_BTN } from '../../../kit/tokens'
 
 const GROUP_LABELS: Record<MetricGroup, string> = {
   outcome_requests: 'Outcome (requests)',
@@ -88,12 +88,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
         </div>
         <div className="flex items-center gap-2">
           <CopyJsonButton run={run} />
-          <button
-            ref={closeBtnRef}
-            onClick={onClose}
-            aria-label="Close"
-            className={BUTTON_LOOK.grayTextDrillDownDrawer}
-          >
+          <button ref={closeBtnRef} onClick={onClose} aria-label="Close" className={KIT_GLYPH_BTN}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -326,7 +321,7 @@ function CopyJsonButton({ run }: { run: SolverRun }) {
       type="button"
       onClick={onClick}
       aria-label={copied ? 'Copied!' : 'Copy JSON'}
-      className={BUTTON_LOOK.grayOutlineXsDrillDownDrawer}
+      className={KIT_BTN2}
     >
       {copied ? (
         <>

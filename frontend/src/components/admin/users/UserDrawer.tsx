@@ -1,5 +1,5 @@
 import { formatDateLook } from '../../../kit/dateFormats'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useId, useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { HH_NOTE } from '../../../kit/kitStyles'
@@ -348,19 +348,14 @@ function DrawerBody({
             </div>
           )}
           <div className="flex justify-end gap-1.5">
-            <button
-              type="button"
-              onClick={discard}
-              disabled={!dirty}
-              className={BUTTON_LOOK.quietSm}
-            >
+            <button type="button" onClick={discard} disabled={!dirty} className={KIT_BTN2}>
               Discard
             </button>
             <button
               type="button"
               onClick={onSave}
               disabled={!dirty || save.isPending}
-              className={BUTTON_LOOK.solidSm}
+              className={KIT_BTN}
             >
               <Check className="h-3.5 w-3.5" />
               Save changes

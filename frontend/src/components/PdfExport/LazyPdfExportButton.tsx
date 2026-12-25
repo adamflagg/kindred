@@ -12,7 +12,7 @@ import toast from '../../kit/toast'
 import { solverService } from '../../services/solver'
 import type { ValidationStatistics } from '../../services/solver'
 import type { PostCheckIssue } from '../issueClassifier'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { fetchCabinRosters } from './cabinRosters'
 
@@ -95,7 +95,7 @@ export function LazyPdfExportButton({
   }
 
   return (
-    <button type="button" onClick={handleClick} disabled={busy} className={BUTTON_LOOK.emeraldSm}>
+    <button type="button" onClick={handleClick} disabled={busy} className={KIT_BTN}>
       {busy ? 'Preparing PDF…' : 'Export PDF'}
     </button>
   )

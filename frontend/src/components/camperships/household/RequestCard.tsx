@@ -51,7 +51,7 @@ import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
 import { useReceiptDetails } from './useReceiptDetails'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_INLINE, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
 
 /**
  * A CampMinder link (N7): "Person" in Title Case (CampMinder has no household record; Decision 2), drawn as the summer camper panel
@@ -295,7 +295,7 @@ export function RequestCard({
               <span className={HH_NOTE}>·</span>
               <button
                 type="button"
-                className={BUTTON_LOOK.hhNoteDotted}
+                className={KIT_QUIET_LINK_SM}
                 onClick={() => setCostDetail((now) => !now)}
               >
                 {`set by staff (${costReasonLower(override.reason_code)})`}
@@ -397,7 +397,10 @@ export function RequestCard({
           <span>{money.message}</span>
           {/* Ruling C (owner 10-06): family-level money is attached in To place, this family's lines. */}
           {money.code === 'family_level' && (
-            <Link to={toPlaceHref(view, row.household_cm_id)} className={BUTTON_LOOK.hhLink}>
+            <Link
+              to={toPlaceHref(view, row.household_cm_id)}
+              className={`${KIT_LINK_INLINE} cursor-pointer whitespace-nowrap`}
+            >
               {`${TO_PLACE_STEP.label} ›`}
             </Link>
           )}

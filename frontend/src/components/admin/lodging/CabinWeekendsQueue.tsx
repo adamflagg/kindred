@@ -8,7 +8,7 @@
  * component adds only the stale-rows toggle, defaulted hidden per the
  * approved design.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 import { useState } from 'react'
 
 import { useSessionAttributionQueue } from '../../../hooks/useSessionAttributionQueue'
@@ -84,7 +84,7 @@ export function CabinWeekendsQueue() {
                   onClick={() => {
                     setShowStale((current) => !current)
                   }}
-                  className={BUTTON_LOOK.outlineMd}
+                  className={KIT_BTN2}
                 >
                   {showStale ? 'Hide outdated' : `Show ${String(staleCount)} outdated`}
                 </button>

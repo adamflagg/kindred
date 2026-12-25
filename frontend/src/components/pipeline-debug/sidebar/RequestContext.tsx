@@ -6,7 +6,7 @@ import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
 import { DialogFrame } from '../../../kit/DialogFrame'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_SM, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
 
 interface RequestContextProps {
   traceData: TraceData
@@ -145,7 +145,7 @@ export function RequestContext({
           {onViewAllTraces && (
             <button
               onClick={() => onViewAllTraces(requester_info.cm_id)}
-              className={BUTTON_LOOK.primaryTextXsRequestContext}
+              className={`${KIT_LINK_SM} inline-flex items-center gap-1`}
             >
               <History className="h-3 w-3" />
               View all traces
@@ -155,7 +155,7 @@ export function RequestContext({
             <button
               onClick={() => setShowReprocessConfirm(true)}
               disabled={isReprocessing}
-              className={BUTTON_LOOK.amberTextXsRequestContext}
+              className={`${KIT_QUIET_LINK_SM} inline-flex items-center gap-1`}
             >
               <Spinner icon="rotate" size="3" spinning={Boolean(isReprocessing)} />
               {isReprocessing ? 'Reprocessing...' : 'Reprocess from source'}
@@ -178,10 +178,7 @@ export function RequestContext({
             row and write them to production.
           </p>
           <div className="flex justify-end gap-2">
-            <button
-              onClick={() => setShowReprocessConfirm(false)}
-              className={BUTTON_LOOK.mutedTextXsRequestContext}
-            >
+            <button onClick={() => setShowReprocessConfirm(false)} className={KIT_BTN2}>
               Cancel
             </button>
             <button
@@ -189,7 +186,7 @@ export function RequestContext({
                 setShowReprocessConfirm(false)
                 onReprocess?.()
               }}
-              className={BUTTON_LOOK.amberXs}
+              className={KIT_BTN}
             >
               Confirm
             </button>

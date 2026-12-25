@@ -11,7 +11,7 @@ import { Spinner, StateLine } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
 
 interface CreateRequestModalProps {
@@ -181,7 +181,7 @@ export default function CreateRequestModal({
 
   const footerContent = (
     <div className="border-border flex items-center justify-end gap-3 border-t p-6">
-      <button onClick={onClose} className={BUTTON_LOOK.lodgeGhost}>
+      <button onClick={onClose} className={KIT_BTN2}>
         Cancel
       </button>
       <button
@@ -192,7 +192,7 @@ export default function CreateRequestModal({
           !selectedRequester ||
           (requestType !== 'age_preference' && !selectedTarget)
         }
-        className={BUTTON_LOOK.lodgePrimaryDim}
+        className={KIT_BTN}
       >
         {isSubmitting && <Spinner size="4" />}
         Create Request

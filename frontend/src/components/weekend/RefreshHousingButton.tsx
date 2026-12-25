@@ -48,7 +48,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { seasonToSync } from '../../utils/syncSeason'
 import { weekendHousingSyncedAt } from './weekendFreshness'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 /** The running readout — whole minutes, because it is a moving estimate. */
 function formatRemaining(seconds: number): string {
@@ -153,7 +153,7 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
-        className={BUTTON_LOOK.lodgePrimaryNav}
+        className={`${KIT_BTN} nav-btn-icon-only`}
         title="Refresh family camp housing from CampMinder"
       >
         <RefreshCw className="h-4 w-4 flex-shrink-0" />
@@ -168,7 +168,7 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
         size="sm"
         footer={
           <div className="flex justify-end gap-2 pt-4">
-            <button onClick={() => setIsModalOpen(false)} className={BUTTON_LOOK.lodgeSecondaryMd}>
+            <button onClick={() => setIsModalOpen(false)} className={KIT_BTN2}>
               Not now
             </button>
             <button
@@ -177,7 +177,7 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
                 startRefresh.mutate()
                 setIsModalOpen(false)
               }}
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
             >
               Start refresh
             </button>

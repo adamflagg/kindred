@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 import { JOTFORM_SYNC_ID } from '../../hooks/useJotformAdmin'
 import { RefreshJotformButton } from './RefreshJotformButton'
 
@@ -87,7 +87,7 @@ afterEach(() => {
 describe('RefreshJotformButton', () => {
   it('has the look of Refresh Housing: same button, icon, short and full words', () => {
     renderButton()
-    expect(button().className).toBe(BUTTON_LOOK.lodgePrimaryNav)
+    expect(button().className).toBe(`${KIT_BTN} nav-btn-icon-only`)
     expect(button().querySelector('svg.lucide-refresh-cw')).not.toBeNull()
     expect(button().querySelector('.nav-text-short')).toHaveTextContent(/^Refresh$/)
     expect(button().querySelector('.nav-text-full')).toHaveTextContent(/^Refresh Jotform$/)

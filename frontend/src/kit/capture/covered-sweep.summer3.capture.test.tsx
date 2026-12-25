@@ -179,7 +179,7 @@ describe('button capture 12a: heavy Summer hosts', () => {
       'button',
       'request-review-panel-1013',
       snip([
-        ...q('button.btn-primary').filter((b) => b.textContent.includes('Create')),
+        ...q('button.bg-forest-700').filter((b) => b.textContent.includes('Create')),
         ...q('button[aria-label^="Undo"]'),
       ])
     )

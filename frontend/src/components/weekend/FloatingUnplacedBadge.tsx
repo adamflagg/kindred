@@ -25,7 +25,7 @@ import {
   unplacedFilterGroupsFor,
   type UnplacedFilterKey,
 } from './unplacedFilters'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../kit/tokens'
 
 export interface FloatingUnplacedBadgeProps {
   parties: RosterPartyRow[]
@@ -257,7 +257,7 @@ export function FloatingUnplacedBadge({
           {/* Built as ONE string, not an interleaved JSX sentence: the latter
               splits into several text nodes and stops matching as a sentence. */}
           <p className="text-muted-foreground text-sm">{emptyFilterSentence}</p>
-          <button type="button" onClick={clearFilter} className={BUTTON_LOOK.plainOutlineXs}>
+          <button type="button" onClick={clearFilter} className={KIT_BTN2}>
             Clear filter
           </button>
         </div>

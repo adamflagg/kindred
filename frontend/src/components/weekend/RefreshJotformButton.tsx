@@ -13,7 +13,7 @@ import { useState } from 'react'
 
 import { useYear } from '../../hooks/useCurrentYear'
 import { useJotformPull } from '../../hooks/useJotformAdmin'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 import { Modal } from '../../kit/Modal'
 import { Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
@@ -48,7 +48,7 @@ export function RefreshJotformButton() {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
-        className={BUTTON_LOOK.lodgePrimaryNav}
+        className={`${KIT_BTN} nav-btn-icon-only`}
         title="Pull the latest adult weekend submissions from Jotform"
       >
         <RefreshCw className="h-4 w-4 flex-shrink-0" />
@@ -63,7 +63,7 @@ export function RefreshJotformButton() {
         size="sm"
         footer={
           <div className="flex justify-end gap-2 pt-4">
-            <button onClick={() => setIsModalOpen(false)} className={BUTTON_LOOK.lodgeSecondaryMd}>
+            <button onClick={() => setIsModalOpen(false)} className={KIT_BTN2}>
               Not now
             </button>
             <button
@@ -71,7 +71,7 @@ export function RefreshJotformButton() {
                 setIsModalOpen(false)
                 void pull()
               }}
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
             >
               Start refresh
             </button>

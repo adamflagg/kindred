@@ -15,6 +15,7 @@ import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../../kit/tokens'
 
 interface ParseAnalysisGroupedListProps {
   items: CamperGroupedRequests[]
@@ -134,7 +135,7 @@ export function ParseAnalysisGroupedList({
                       <button
                         onClick={() => onClearCamper(camper.requester_cm_id)}
                         disabled={isClearing || isReparsing}
-                        className={BUTTON_LOOK.roseIconSm}
+                        className={KIT_GLYPH_BTN_DANGER}
                         title="Clear debug results"
                       >
                         {isClearing ? <Spinner size="4" /> : <Trash2 className="h-4 w-4" />}
@@ -144,7 +145,7 @@ export function ParseAnalysisGroupedList({
                     <button
                       onClick={() => onReparseCamper(camper.requester_cm_id)}
                       disabled={isReparsing || isClearing}
-                      className={BUTTON_LOOK.forestIconSmParseAnalysisGrouped}
+                      className={KIT_GLYPH_BTN}
                       title="Reparse visible fields"
                     >
                       {isReparsing ? <Spinner size="4" /> : <RefreshCw className="h-4 w-4" />}

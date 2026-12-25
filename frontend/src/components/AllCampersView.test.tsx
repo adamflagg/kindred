@@ -131,6 +131,7 @@ vi.mock('../utils/transforms', () => ({
 // Render eagerly so the virtual table list mounts; not strictly needed since we
 // assert on the header count/noun, but keeps the component path realistic.
 import AllCampersView from './AllCampersView'
+import { KIT_GLYPH_BTN_ON_GREEN } from '../kit/tokens'
 
 function setFixtures(sessions: CampSessionsResponse[], campers: Camper[]) {
   sessionsFixture = sessions
@@ -292,5 +293,22 @@ describe('AllCampersView — settings link target', () => {
 
     const settingsLink = screen.getByTitle('Admin Settings')
     expect(settingsLink).toHaveAttribute('href', '/manage')
+  })
+})
+
+/** The clear button sits in the green search band, where the set's red icon is dark red on dark green (#3803). */
+describe('AllCampersView — clear filters on the green band', () => {
+  it('draws the on-green icon button', async () => {
+    setFixtures([SESSIONS.main, SESSIONS.quest] as CampSessionsResponse[], [
+      camper({ person_cm_id: 1, session_cm_id: SESSIONS.main.cm_id, name: 'Emma Johnson' }),
+    ])
+
+    render(<AllCampersView />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
+    fireEvent.click(
+      within(openScopePicker(/All Summer/i)).getByRole('option', { name: /^At Camp$/ })
+    )
+
+    expect((await screen.findByTitle('Clear filters')).className).toBe(KIT_GLYPH_BTN_ON_GREEN)
   })
 })

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router'
 import { Lock, ArrowLeft } from 'lucide-react'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 export default function PermissionDeniedPage() {
   const navigate = useNavigate()
@@ -14,7 +14,7 @@ export default function PermissionDeniedPage() {
       <p className="text-muted-foreground mb-6 max-w-md">
         You don't have permission to view this page. Contact an admin to request access.
       </p>
-      <button onClick={() => navigate(-1)} className={BUTTON_LOOK.lodgePrimaryIcon}>
+      <button onClick={() => navigate(-1)} className={KIT_BTN}>
         <ArrowLeft className="h-4 w-4" />
         Go Back
       </button>

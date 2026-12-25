@@ -150,14 +150,13 @@
     "kit/AppNav.tsx": 12,
     "kit/AsideDrawer.tsx": 3,
     "kit/Avatar.tsx": 10,
-    "kit/buttonLooks.ts": 90,
+    "kit/buttonLooks.ts": 4,
     "kit/captionLooks.ts": 1,
     "kit/CardSurface.tsx": 14,
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
     "kit/Checkbox.tsx": 5,
     "kit/chipLooks.ts": 104,
-    "kit/ConfirmPopover.tsx": 2,
     "kit/DialogFrame.tsx": 10,
     "kit/Disclosure.tsx": 10,
     "kit/fieldLooks.ts": 13,
@@ -221,7 +220,7 @@
   "toastImport": {},
   "nativeCheck": {},
   "globalButtonClass": {
-    "kit/buttonLooks.ts": 38,
+    "kit/buttonLooks.ts": 12,
     "kit/PageBand.tsx": 1
   },
   "rawSup": {
@@ -388,7 +387,7 @@
     "kit/registry/chips.tsx#chip": 116,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
-    "kit/registry/covered-sweep.tsx#button": 260,
+    "kit/registry/covered-sweep.tsx#button": 49,
     "kit/registry/covered-sweep.tsx#cut": 2,
     "kit/registry/covered-sweep.tsx#date": 14,
     "kit/registry/covered-sweep.tsx#note": 3,

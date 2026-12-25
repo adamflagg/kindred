@@ -2,7 +2,7 @@ import { X, type LucideIcon } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 
 import { InitialTile } from './Avatar'
-import { BUTTON_LOOK } from './buttonLooks'
+import { KIT_BTN2, KIT_GLYPH_BTN_ON_GREEN } from './tokens'
 
 /**
  * Drawer and modal heads: the forest strip at the top of a slide-in or embedded record panel
@@ -78,7 +78,7 @@ export function PanelHeadSubject({
             <button
               onClick={onClose}
               aria-label="Close panel"
-              className={`${BUTTON_LOOK.onDarkIconMd} -mr-1`}
+              className={`${KIT_GLYPH_BTN_ON_GREEN} -mr-1`}
             >
               <X className="h-5 w-5" />
             </button>
@@ -150,7 +150,7 @@ export function PanelFoot({
   return (
     <div className="border-border bg-card space-y-2 border-t p-4">
       {children}
-      <button onClick={onClose} className={`${BUTTON_LOOK.lodgeGhostPy2Sm} w-full`}>
+      <button onClick={onClose} className={`${KIT_BTN2} w-full`}>
         Close
       </button>
     </div>

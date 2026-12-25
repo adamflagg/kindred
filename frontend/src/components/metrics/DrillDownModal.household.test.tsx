@@ -220,6 +220,16 @@ describe('DrillDownModal — group by household (PR 6b)', () => {
       expect(screen.getByRole('button', { name: 'Open All' })).toBeInTheDocument()
     })
 
+    it('keeps them as tall as the switches beside them: a toolbar control does not grow in a dialog', () => {
+      renderModal(ENROLLED)
+      groupByHousehold()
+      for (const name of ['Open All', 'Close All']) {
+        const button = screen.getByRole('button', { name })
+        expect(button).toHaveClass('h-[26px]')
+        expect(button).not.toHaveClass('in-data-kit-dialog:h-8')
+      }
+    })
+
     it('places the buttons after both switches, so showing them shifts neither', () => {
       renderModal(ENROLLED)
       groupByHousehold()

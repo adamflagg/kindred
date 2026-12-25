@@ -11,7 +11,7 @@
  *   Lat/lng input fields for adding coordinates to an existing canonical.
  */
 
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL } from '../../../kit/tokens'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
@@ -217,7 +217,7 @@ export function ResolveDialog({
 
           <div className="flex justify-end pt-2">
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleSaveCoords()}
               disabled={coordsSaveDisabled}
             >
@@ -319,7 +319,7 @@ export function ResolveDialog({
           {/* Save selected + Create new */}
           <div className="border-border flex items-center justify-between border-t pt-3">
             <button
-              className={BUTTON_LOOK.forestTextSm}
+              className={`${KIT_LINK_CELL} inline-flex items-center gap-2`}
               onClick={() => {
                 setShowCreateForm(true)
                 setNewCanonicalName(gapName)
@@ -330,7 +330,7 @@ export function ResolveDialog({
             </button>
 
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleSaveMapping()}
               disabled={!selectedEntry || createOverride.isPending}
             >
@@ -386,11 +386,11 @@ export function ResolveDialog({
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button className={BUTTON_LOOK.lodgeGhostMd} onClick={() => setShowCreateForm(false)}>
+            <button className={KIT_BTN2} onClick={() => setShowCreateForm(false)}>
               Back
             </button>
             <button
-              className={BUTTON_LOOK.lodgePrimaryMd}
+              className={KIT_BTN}
               onClick={() => void handleCreateNew()}
               disabled={!newCanonicalName.trim() || createOverride.isPending}
             >

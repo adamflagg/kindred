@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
+
 vi.mock('../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }),
 }))
@@ -27,7 +30,7 @@ vi.mock('react-hot-toast', () => ({
 
 const BunkRequestsUpload = (await import('./BunkRequestsUpload')).default
 
-function renderUpload(props: { label?: string } = {}) {
+function renderUpload(props: { label?: string; look?: 'seasonBar' } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -178,5 +181,20 @@ describe('BunkRequestsUpload season', () => {
         2026
       )
     })
+  })
+})
+
+// Owner 2026-12-23 (#3803): the summer season bar keeps its buttons until its header is settled; Weekend takes the kit's.
+describe('BunkRequestsUpload look', () => {
+  const trigger = () => screen.getByTitle('Camper report: API Bunking Info')
+
+  it("is the kit's white button", () => {
+    renderUpload()
+    expect(trigger().className).toBe(`${KIT_BTN2} nav-btn-icon-only`)
+  })
+
+  it('keeps the season bar look in Summer', () => {
+    renderUpload({ look: 'seasonBar' })
+    expect(trigger().className).toBe(BUTTON_LOOK.lodgeSecondaryNav)
   })
 })

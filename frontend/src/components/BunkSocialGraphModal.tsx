@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN } from '../kit/tokens'
 import { DialogFrame } from '../kit/DialogFrame'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import {
@@ -513,14 +514,10 @@ export default function BunkSocialGraphModal({
           )}
 
           <div className="ml-auto flex items-center gap-2 sm:ml-0">
-            <button
-              onClick={handleExport}
-              className={BUTTON_LOOK.graphHeadIcon}
-              title="Download as PNG"
-            >
+            <button onClick={handleExport} className={KIT_GLYPH_BTN} title="Download as PNG">
               <Download className="h-5 w-5" />
             </button>
-            <button onClick={onClose} className={BUTTON_LOOK.graphHeadIcon} title="Close">
+            <button onClick={onClose} className={KIT_GLYPH_BTN} title="Close">
               <X className="h-5 w-5" />
             </button>
           </div>
