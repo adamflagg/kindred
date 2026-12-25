@@ -79,10 +79,14 @@ vi.mock('../../components/camperships/season/HistoryTab', () => ({
 // The mock shows the section the Approve panel would tick first, which the page decides (RulesTab mounts the panel).
 vi.mock('../../components/camperships/season/rules/RulesTab', async () => {
   const { useSeasonChrome } = await import('../../components/camperships/season/seasonChrome')
+  const { InSeasonTabRow } = await import('../../components/camperships/season/SeasonTabRow')
   return {
     RulesTab: () => (
       <div>
         Rules tab body <span data-testid="approve-section">{useSeasonChrome().section}</span>
+        <InSeasonTabRow>
+          <span>Version note stub</span>
+        </InSeasonTabRow>
       </div>
     ),
   }
@@ -270,14 +274,21 @@ describe('the tab bar right side (spec §4; Review Focus 5)', () => {
     expect(names).toEqual(['Update Applications', 'Approve…'])
   })
 
-  it.each(['rounds-budget', 'rules', 'history'])(
-    'leaves the tab row of %s without a slot',
-    (tab) => {
-      granted = FINANCE
-      renderAt(`/aid/season/${tab}`)
-      expect(screen.queryByTestId('season-tab-row-slot')).toBeNull()
-    }
-  )
+  // Owner, 2026-12-23 (#3694): the version note moves off the jump bar, beside Approve….
+  it('gives Rules the same slot, holding the version note right before Approve…', () => {
+    granted = FINANCE
+    renderAt('/aid/season/rules')
+    const nav = screen.getByRole('navigation')
+    const slot = within(nav).getByTestId('season-tab-row-slot')
+    expect(within(slot).getByText('Version note stub')).toBeInTheDocument()
+    expect(slot.nextElementSibling).toBe(within(nav).getByRole('button', { name: 'Approve…' }))
+  })
+
+  it.each(['rounds-budget', 'history'])('leaves the tab row of %s without a slot', (tab) => {
+    granted = FINANCE
+    renderAt(`/aid/season/${tab}`)
+    expect(screen.queryByTestId('season-tab-row-slot')).toBeNull()
+  })
 
   it('never shows Approve… to the registrar', () => {
     granted = REGISTRAR

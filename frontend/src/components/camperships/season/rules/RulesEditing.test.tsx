@@ -7,6 +7,7 @@
  */
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +17,7 @@ import { isRulesSection } from './rulesModel'
 import { approvePrecondition, savePrecondition } from './precondition'
 import { RULES_DOCUMENT, rulesDraft } from './rulesFixtures'
 import { ApproveButton, SeasonChromeProvider } from '../SeasonChrome'
+import { SeasonTabRowContext } from '../seasonTabRow'
 import { RulesTab } from './RulesTab'
 
 interface Read<T> {
@@ -108,10 +110,16 @@ const CONFLICT = 'Someone else changed this; reload and try again'
 function Page() {
   const [params] = useSearchParams()
   const section = params.get('section')
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
     <SeasonChromeProvider section={isRulesSection(section) ? section : 'budget'} tab="rules">
-      <ApproveButton />
-      <RulesTab />
+      <nav data-testid="tab-row">
+        <span ref={setSlot} className="contents" />
+        <ApproveButton />
+      </nav>
+      <SeasonTabRowContext.Provider value={slot}>
+        <RulesTab />
+      </SeasonTabRowContext.Provider>
     </SeasonChromeProvider>
   )
 }

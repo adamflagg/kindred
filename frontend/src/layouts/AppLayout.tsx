@@ -334,7 +334,7 @@ export const AppLayout = () => {
   }
 
   return (
-    <div className={`min-h-screen ${activeProgram === 'aid' ? '' : 'bg-background'}`}>
+    <div className="bg-background min-h-screen">
       {/* One sticky block: the admin preview strip (only while previewing) sits
           above the nav and never scrolls away or overlaps it. */}
       <div data-app-chrome className="sticky top-0 z-50">

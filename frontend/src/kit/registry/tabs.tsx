@@ -69,8 +69,15 @@ function look(
   }
 }
 
-/** The bars of the two settled rows (C2). */
-const SETTLED_BARS: readonly PageTabBarLook[] = ['row', 'rule-row', 'sub-rule', 'sub-well']
+/** The bars of the two settled rows, and of the jump bar (C2). */
+const SETTLED_BARS: readonly PageTabBarLook[] = [
+  'row',
+  'rule-row',
+  'sub-rule',
+  'sub-well',
+  'jump-bar',
+  'jump',
+]
 
 function bar(key: PageTabBarLook, origin: string[], nearest: string[], note: string): KitEntry {
   return {
@@ -105,7 +112,7 @@ function part(
     family: 'page-tabs',
     export: 'PAGE_TAB_PART',
     variant: key,
-    status: 'provisional',
+    status: key === 'jumpLabel' ? 'final' : 'provisional',
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -166,10 +173,10 @@ export const entries: KitEntry[] = [
   ),
   look(
     'jump',
-    'provisional',
+    'final',
     ['components/camperships/season/rules/ChapterBar.tsx'],
     ['switch.segmented'],
-    'Segmented geometry, px-2, gap-1, 600 when on'
+    'a chip that jumps to a chapter of the same page; bold only on the current one (owner, 2026-12-23)'
   ),
   bar(
     'row',
