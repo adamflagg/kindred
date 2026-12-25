@@ -24,7 +24,13 @@ import type {
 
 import type { Camper } from '../types/app-types'
 import { queryKeys } from '../utils/queryKeys'
-import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
+import {
+  camperAsMate,
+  groupProblems,
+  MAX_GROUP_SIZE,
+  memberAsMate,
+  needsBed,
+} from '../utils/friendGroupRules'
 import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -132,10 +138,12 @@ function AddMemberPicker({
       ),
     [sessionCampers, getCamperLockGroup, filter]
   )
+  const isFull = members.filter(needsBed).length >= MAX_GROUP_SIZE
   const eligible = useMemo(() => {
+    if (isFull) return []
     const mates = members.map(memberAsMate)
     return candidates.filter((c) => groupProblems([...mates, camperAsMate(c)]).length === 0)
-  }, [candidates, members])
+  }, [candidates, members, isFull])
 
   // Position recompute — runs on open, on window scroll (capture phase to
   // catch the inner panel scroller), and on resize so the dropdown stays
@@ -231,9 +239,11 @@ function AddMemberPicker({
             <SearchPanelList>
               {eligible.length === 0 ? (
                 <SearchPanelEmpty>
-                  {candidates.length > 0
-                    ? "Nobody else fits this group's gender and session."
-                    : 'All session campers are already in a group.'}
+                  {isFull
+                    ? `This group is full (max ${MAX_GROUP_SIZE}).`
+                    : candidates.length > 0
+                      ? "Nobody else fits this group's gender and session."
+                      : 'All session campers are already in a group.'}
                 </SearchPanelEmpty>
               ) : (
                 eligible.map((c) => (

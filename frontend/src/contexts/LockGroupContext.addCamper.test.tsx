@@ -1,5 +1,5 @@
 /** Every way to add a camper to a friend group ends in addCamperToGroup, so it is what refuses a group no cabin can hold. */
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { Camper } from '../types/app-types'
@@ -58,14 +58,14 @@ const camper = (name: string, gender: string, session = SESSION) =>
     expand: { session },
   }) as unknown as Camper
 
-function add(joining: Camper) {
-  const { result } = renderHook(() => useLockGroupContext(), {
+const board = () =>
+  renderHook(() => useLockGroupContext(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <LockGroupProvider>{children}</LockGroupProvider>
     ),
-  })
-  return result.current.addCamperToGroup(joining, 'g1')
-}
+  }).result
+
+const add = (joining: Camper) => board().current.addCamperToGroup(joining, 'g1')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -126,4 +126,62 @@ it.each([
   expect(create).toHaveBeenCalledWith(
     expect.objectContaining({ group: 'g1', attendee: joining.attendee_id })
   )
+})
+
+const GRETA = camper('Greta Nakagawa', 'F')
+const PILAR = camper('Pilar Birdsong', 'F')
+/** So many girls already saved in the group. */
+const girls = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ ...member('F'), id: `m-${i}`, attendee: `att-${i}` }))
+
+it('counts a camper who is already in this group as done, and writes nothing', async () => {
+  read.members = [{ ...member('F'), attendee: GRETA.attendee_id }]
+
+  expect(await add(GRETA)).toBe(true)
+  expect(create).not.toHaveBeenCalled()
+  expect(toast.error).not.toHaveBeenCalled()
+})
+
+it('takes each camper who is in off the picks, so a retry has only the others', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  read.members = [member('F')]
+  const result = board()
+  act(() => {
+    result.current.addPendingCamper(GRETA)
+    result.current.addPendingCamper(PILAR)
+  })
+
+  create.mockResolvedValueOnce({ id: 'new' }).mockRejectedValueOnce(new Error('down'))
+  await act(() => result.current.addCamperToGroup(GRETA, 'g1'))
+  await act(() => result.current.addCamperToGroup(PILAR, 'g1'))
+  expect(result.current.pendingCampers).toEqual([PILAR])
+
+  // Saved after all, though the answer never came back
+  getFullList.mockResolvedValue([{ ...member('F'), attendee: PILAR.attendee_id }])
+  await act(() => result.current.addCamperToGroup(PILAR, 'g1'))
+  expect(result.current.pendingCampers).toEqual([])
+})
+
+it('refuses a thirteenth camper, and says why', async () => {
+  read.members = girls(12)
+
+  expect(await add(GRETA)).toBe(false)
+  expect(create).not.toHaveBeenCalled()
+  expect(toast.error).toHaveBeenCalledWith("Can't add Greta Nakagawa to Birdsong, Voss (max 12)")
+})
+
+it('adds a twelfth camper', async () => {
+  read.members = girls(11)
+
+  expect(await add(GRETA)).toBe(true)
+  expect(create).toHaveBeenCalledOnce()
+})
+
+it('gives the place of a camper who cancelled to somebody else', async () => {
+  const [first, ...rest] = girls(12)
+  const cancelled = { ...first, expand: { attendee: { ...first?.expand.attendee, status_id: 32 } } }
+  read.members = [cancelled, ...rest]
+
+  expect(await add(GRETA)).toBe(true)
+  expect(create).toHaveBeenCalledOnce()
 })
