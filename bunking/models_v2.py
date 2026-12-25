@@ -48,13 +48,15 @@ class DirectPerson(BaseModel):
     def age(self) -> float | None:
         """Calculate age from birthdate in CampMinder format (e.g., 12.02 for 12 years, 2 months).
 
-        None with no birthdate: the age checks leave that camper out. Never 0, which they would read as a baby.
+        None with no readable birthdate: the age checks leave that camper out. Never 0, which they would read as a
+        baby.
         """
-        if not self.birthdate:
+        try:
+            birth = datetime.fromisoformat(self.birthdate)
+        except ValueError:  # empty, or not a date
             return None
 
         today = pacific_today()
-        birth = datetime.fromisoformat(self.birthdate)
 
         years = today.year - birth.year
         months = today.month - birth.month

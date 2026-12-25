@@ -3590,6 +3590,14 @@ def test_a_camper_with_no_birthdate_is_left_out_of_both_age_checks() -> None:
     assert [i.type for i in result.issues if i.type in ("age_spread_warning", "age_flow_inversion")] == []
 
 
+def test_an_age_of_exactly_0_counts_in_both_age_checks() -> None:
+    """0 is a wrong birthdate (this month), not a missing one, so neither check may leave the camper out."""
+    result = _validate_cabins({"B-3": [11.0, 11.0], "B-4": [0.0, 11.0]})
+
+    assert {i.type for i in result.issues} >= {"age_spread_warning", "age_flow_inversion"}
+    assert _missing_birthdates(result) == []
+
+
 def test_a_camper_with_no_birthdate_is_listed_with_their_cabin() -> None:
     result = _validate_cabins({"B-3": [None, 11.0], "B-4": [11.03]})
 

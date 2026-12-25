@@ -108,7 +108,7 @@ export function shownAge(
 
 /**
  * A camper's age as the page writes it, or "No birthdate" when CampMinder sent neither a birthdate nor an age.
- * Files leave that age blank instead: they read `getDisplayAgeForYear`.
+ * Files leave that age blank instead: they write the number.
  *
  * @param format - How this page writes an age, its word included ("11.06 yrs", "Age 11.06")
  */

@@ -436,12 +436,12 @@ class TestNoBirthdate:
     """
 
     @staticmethod
-    def _solve_in_middle_bunk(ages: list[int | None]) -> int:
+    def _solve_in_middle_bunk(ages: list[int | None], missing: str = "") -> int:
         """Force one camper per entry (months, or None for no birthdate) into B-5, the middle of three cabins."""
         campers = [
             _person_with_age_months(1001 + i, months)
             if months is not None
-            else create_person(1001 + i, "Vikram", "Igwe", "M", 5, birthdate="")
+            else create_person(1001 + i, "Vikram", "Igwe", "M", 5, birthdate=missing)
             for i, months in enumerate(ages)
         ]
         ctx = build_solver_context(
@@ -462,3 +462,7 @@ class TestNoBirthdate:
 
     def test_a_session_where_nobody_has_one_still_solves(self):
         assert is_optimal_or_feasible(self._solve_in_middle_bunk([None, None]))
+
+    def test_an_unreadable_birthdate_is_no_birthdate(self):
+        """Check Bunking lists that camper as having none; the solve must leave them out too, not fail."""
+        assert is_optimal_or_feasible(self._solve_in_middle_bunk([144, 150, None], missing="not a date"))

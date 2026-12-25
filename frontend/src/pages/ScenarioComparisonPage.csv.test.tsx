@@ -124,6 +124,15 @@ it('leaves the age blank for a camper with no birthdate, moved or gone', async (
   ])
 })
 
+it('still writes age 0 for a birthdate after the session start: it is wrong, not missing', async () => {
+  const wrong = { age: 0, birthdate: '2031-05-10' }
+  data['bunk_assignments']!.push(assignment('b1', 'G-1', quiana, wrong))
+  data['bunk_assignments_draft']!.push(assignment('b2', 'G-2', quiana, wrong))
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
+  expect(lines()[2]).toBe('1002,Quiana,Voss,G-2,G-1,Session 2,0,5,Moved')
+})
+
 it('exports New and Gone campers with the moved ones, each marked, when all changes are on screen', async () => {
   data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
   data['bunk_assignments_draft']!.push(assignment('b2', 'G-2', quiana))

@@ -110,9 +110,9 @@ function BunkCard({
           ? 'text-yellow-600 dark:text-yellow-400'
           : 'text-green-600 dark:text-green-400'
 
-  // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the order, the range, the gap
-  // warning and the CSV all read it, so none of them can disagree with the ages printed. Never the
-  // stored snapshot, which drifts with each row's sync date.
+  // The display age (owner ruling 2026-09-24, utils/displayAge.ts) — the order, the range and the gap
+  // warning (these two through `shownAge`) and the CSV all read it, so none of them can disagree with
+  // the ages printed. Never the stored snapshot, which drifts with each row's sync date.
   const displayAgeOf = (c: Camper) =>
     getDisplayAgeForYear(c, viewingYear, c.expand?.session?.start_date)
 

@@ -75,7 +75,7 @@ import {
   MOVED_CSV_HEADERS,
   type ChangeEntry,
 } from '../utils/csvExportHelpers'
-import { getDisplayAgeForYear } from '../utils/displayAge'
+import { shownAge } from '../utils/displayAge'
 import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
@@ -570,7 +570,7 @@ export default function ScenarioComparisonPage() {
             firstName,
             lastName: person.last_name,
             // Never the stored snapshot (utils/displayAge.ts); only the moved-campers CSV reads it.
-            age: getDisplayAgeForYear(person, currentYear, sessionStart),
+            age: shownAge(person, currentYear, sessionStart),
             grade: person.grade ?? 0,
             gender: person.gender ?? '',
             bunkId: bunk.id,

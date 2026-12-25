@@ -1644,7 +1644,7 @@ class BunkingValidator:
                 ages_in_months: list[int] = []
                 for a in assignments:
                     person = person_by_id.get(a.person_cm_id)
-                    if person and person.age:
+                    if person and person.age is not None:
                         ages_in_months.append(age_to_months(person.age))
                 if ages_in_months:
                     level = extract_bunk_level(bunk.name)
