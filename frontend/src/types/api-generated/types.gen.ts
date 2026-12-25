@@ -3587,7 +3587,7 @@ export type ConfirmationOut = {
  * ConfirmationStateOut
  *
  * How many requests (or payer shares, on a household card) are in one confirmation state, and their
- * summed gap (in CampMinder minus posted: negative is short). "posted · 1 short $210" (D77, D59).
+ * summed gap (in CampMinder minus what the server expects there: negative is short). "posted · 1 short $210" (D77, D59).
  */
 export type ConfirmationStateOut = {
   /**
@@ -6573,6 +6573,30 @@ export type FormResponseOut = {
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  request?: FormResponseRequestOut | null
+}
+
+/**
+ * FormResponseRequestOut
+ *
+ * The request of a linked response's person that it makes (or would, had another form of theirs not made it), and
+ * what becomes of it if staff Ignore… the response or link it to someone else (financial_aid_google_form.if_unlinked):
+ * withdrawn or repriced on an older form of theirs before a decision, kept and flagged after one, unchanged when it
+ * is priced on another form.
+ */
+export type FormResponseRequestOut = {
+  /**
+   * Request Id
+   */
+  request_id: string
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * If Unlinked
+   */
+  if_unlinked: 'withdrawn' | 'repriced' | 'kept' | 'unchanged'
 }
 
 /**
@@ -7263,7 +7287,7 @@ export type GapsResponse = {
   /**
    * Canonical No Coords
    *
-   * Known canonical entries (in static lookup) missing coordinates
+   * Known entries (in the static lookup, or approved by staff) missing coordinates
    */
   canonical_no_coords: Array<GapItem>
   /**
@@ -14458,6 +14482,36 @@ export type PipelineTracesByCamperResponse = {
 }
 
 /**
+ * PlaceCoords
+ *
+ * A place staff located by hand: its name and its spot, and nothing about who saved it or why.
+ */
+export type PlaceCoords = {
+  /**
+   * Category: city, school, or congregation
+   */
+  category: GeoCategory
+  /**
+   * Name
+   *
+   * The canonical name the map looks up
+   */
+  name: string
+  /**
+   * Lat
+   *
+   * Latitude coordinate
+   */
+  lat: number
+  /**
+   * Lng
+   *
+   * Longitude coordinate
+   */
+  lng: number
+}
+
+/**
  * PlaceGrantsIn
  *
  * Confirms the camper (and optionally the session) of grant lines: one, or a class in bulk
@@ -14972,6 +15026,88 @@ export type PreviewShareOut = {
 }
 
 /**
+ * PricesResponse
+ */
+export type PricesResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Figures On
+   */
+  figures_on: string
+  /**
+   * Rows
+   */
+  rows: Array<PricesRowOut>
+}
+
+/**
+ * PricesRowOut
+ *
+ * One season. What each figure counts is bunking/financial_aid/reports/prices.py's header. None: not known.
+ */
+export type PricesRowOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * To Date
+   */
+  to_date: boolean
+  /**
+   * Price Per Day
+   */
+  price_per_day: number | null
+  /**
+   * Price Change Pct
+   */
+  price_change_pct: number | null
+  /**
+   * Fees
+   */
+  fees: number | null
+  /**
+   * Aid
+   */
+  aid: number | null
+  /**
+   * Aid Pct Of Fees
+   */
+  aid_pct_of_fees: number | null
+  /**
+   * Aid Pct Of Recipient Fees
+   */
+  aid_pct_of_recipient_fees: number | null
+  /**
+   * Pct Of Campers
+   */
+  pct_of_campers: number | null
+  /**
+   * Enrolled
+   */
+  enrolled: number | null
+  /**
+   * New
+   */
+  new: number | null
+  /**
+   * Waitlisted
+   */
+  waitlisted: number | null
+  /**
+   * No Spot
+   */
+  no_spot: number | null
+  /**
+   * Unpriced
+   */
+  unpriced: Array<string>
+}
+
+/**
  * PriorSessionPart
  *
  * One session's share of a prior summary that has sessions added in. The figures are the summary's own four.
@@ -15402,6 +15538,12 @@ export type ProgramNotOffered = {
    * Name
    */
   name: string
+  /**
+   * Program Type
+   *
+   * As on the rows, so the page names it as it names them
+   */
+  program_type: string
   /**
    * Prior
    */
@@ -20371,6 +20513,10 @@ export type ShareLineOut = {
    * Status
    */
   status: 'awaiting_sync' | 'confirmed' | 'short' | 'over' | 'not_in_campminder' | 'reversed' | null
+  /**
+   * Expected
+   */
+  expected?: number | null
 }
 
 /**
@@ -20937,14 +21083,6 @@ export type SplitSourceConfig = {
    * Original Request Id
    */
   original_request_id: string
-  /**
-   * New Type
-   */
-  new_type: string
-  /**
-   * New Target Id
-   */
-  new_target_id?: number | null
 }
 
 /**
@@ -33142,6 +33280,38 @@ export type GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponse
 export type GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponse =
   GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponses[keyof GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponses]
 
+export type GetReportPricesApiFinancialAidReportsYearPricesGetData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/financial-aid/reports/{year}/prices'
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetError =
+  GetReportPricesApiFinancialAidReportsYearPricesGetErrors[keyof GetReportPricesApiFinancialAidReportsYearPricesGetErrors]
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: PricesResponse
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetResponse =
+  GetReportPricesApiFinancialAidReportsYearPricesGetResponses[keyof GetReportPricesApiFinancialAidReportsYearPricesGetResponses]
+
 export type GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetData = {
   body?: never
   path: {
@@ -33696,6 +33866,42 @@ export type CreateOverrideApiGeoOverridesPostResponses = {
 
 export type CreateOverrideApiGeoOverridesPostResponse =
   CreateOverrideApiGeoOverridesPostResponses[keyof CreateOverrideApiGeoOverridesPostResponses]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Season; spots saved in earlier seasons carry over
+     */
+    year: number
+  }
+  url: '/api/geo/place-coords'
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetError =
+  GetPlaceCoordsApiGeoPlaceCoordsGetErrors[keyof GetPlaceCoordsApiGeoPlaceCoordsGetErrors]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponses = {
+  /**
+   * Response Get Place Coords Api Geo Place Coords Get
+   *
+   * Successful Response
+   */
+  200: Array<PlaceCoords>
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponse =
+  GetPlaceCoordsApiGeoPlaceCoordsGetResponses[keyof GetPlaceCoordsApiGeoPlaceCoordsGetResponses]
 
 export type DeleteOverrideApiGeoOverridesOverrideIdDeleteData = {
   body?: never

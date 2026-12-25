@@ -30,7 +30,9 @@ you add:
 
 Only Kindred's service superuser (`POCKETBASE_ADMIN_EMAIL`) and bunking/business collections
 written by non-superusers skip the transaction. The service impersonating someone is still
-logged, by the sign-in hook. Package doc: `pocketbase/audit/audit.go`.
+logged, by the sign-in hook. So is a Settings change FastAPI makes for a person: put it behind a
+route wrapped in `audit.RequireService`, and call `audit.WriteOnBehalf` in the write's own
+transaction (`pocketbase/seasonfacts` is the model). Package doc: `pocketbase/audit/audit.go`.
 
 ## Migrations — read before writing any
 

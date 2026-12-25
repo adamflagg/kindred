@@ -199,7 +199,7 @@ const ROWS: ReadonlyArray<
   ],
   [
     'floatingSave',
-    ['frontend/src/components/admin/ConfigTab.tsx'],
+    ['frontend/src/components/admin/SummerSetupPage.tsx'],
     ['toolbar.row-floating-bulk'],
     'Config floating Save/Discard: fixed bottom-right, slides in',
   ],
@@ -544,7 +544,7 @@ const SEARCHES: ReadonlyArray<
   ],
   [
     'config',
-    ['frontend/src/components/admin/ConfigTab.tsx'],
+    ['frontend/src/components/admin/SummerSetupPage.tsx'],
     ['toolbar.search-hero', 'toolbar.search-parse'],
     'Config tab search: large muted box with clear button',
   ],
@@ -633,6 +633,16 @@ export const entries: KitEntry[] = [
     ['toolbar.status-warn'],
     'requests slot, refusal: amber-300 dark ink, semibold',
     () => <ToolbarStatus tone="warnStrong">Could not mark 2 requests</ToolbarStatus>
+  ),
+  make(
+    'toolbar.status-hold',
+    'ToolbarStatus',
+    'hold',
+    'final',
+    ['frontend/src/components/camperships/season/rules/LeadLine.tsx'],
+    ['toolbar.status-warn'],
+    'why the page is held: amber, two short lines, never cut (owner, 2026-12-24)',
+    () => <ToolbarStatus tone="hold">Save or cancel the edit first.</ToolbarStatus>
   ),
   make(
     'toolbar.lead',

@@ -52,8 +52,8 @@ func RecomputePairReciprocity(
 		return fmt.Errorf("find B→A: %w", err)
 	}
 
-	aResolved := anyResolved(rowsAB)
-	bResolved := anyResolved(rowsBA)
+	aResolved := anyLive(rowsAB)
+	bResolved := anyLive(rowsBA)
 
 	// Reciprocity is a symmetric pair-level property: both rows are reciprocal
 	// iff at least one row on each side exists AND at least one is resolved on
@@ -104,10 +104,12 @@ func findRows(app core.App, year, sessionID, requester, requestee int, requestTy
 	return records, nil
 }
 
-// anyResolved reports whether any row in the slice has status = "resolved".
-func anyResolved(rows []*core.Record) bool {
+// anyLive reports whether any row in the slice is resolved and still a request of
+// its own. One that staff merged into another stays resolved, so a split can bring
+// it back, but its camper no longer asks for this. It still gets the flag written.
+func anyLive(rows []*core.Record) bool {
 	for _, r := range rows {
-		if r.GetString("status") == statusResolved {
+		if r.GetString("status") == statusResolved && r.GetString("merged_into") == "" {
 			return true
 		}
 	}

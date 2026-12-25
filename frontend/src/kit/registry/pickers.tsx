@@ -215,7 +215,6 @@ export const entries: KitEntry[] = [
     [
       'components/CreateRequestModal.tsx',
       'components/MergeRequestsModal.tsx',
-      'components/SplitRequestModal.tsx',
       'components/admin/ConfigInputs.tsx',
       'components/admin/ProcessRequestOptions.tsx',
       'components/admin/lodging/BedInventoryEditor.tsx',

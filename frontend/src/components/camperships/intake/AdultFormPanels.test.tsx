@@ -4,11 +4,25 @@
  * Fictional data (adultFormFixtures).
  */
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 
 import { AdultFormPanels } from './AdultFormPanels'
-import { ADULT_SESSIONS, GRACE, HANNAH, JORDAN, JORDAN_CHANGE, response } from './adultFormFixtures'
+import {
+  ADULT_SESSIONS,
+  FC4,
+  GRACE,
+  HANNAH,
+  JORDAN,
+  JORDAN_2,
+  JORDAN_CHANGE,
+  JORDAN_REPLACED,
+  response,
+  WW,
+} from './adultFormFixtures'
 import { sessionIndex } from './intakeModel'
+import type { FormResponseOut } from './intakeTypes'
+import { KIT_ROW_BTN_QUIET } from '../../../kit/tokens'
 
 const names = sessionIndex(ADULT_SESSIONS)
 const panels = () => [...document.querySelectorAll<HTMLElement>('[data-adult-form-panels] > div')]
@@ -70,5 +84,79 @@ describe('AdultFormPanels', () => {
       'Second response, Nov 10, after a decision: flagged, not applied',
     ])
     expect(items[1]?.className).toContain('text-muted-foreground')
+  })
+
+  describe('a form already linked (owner 2026-12-23)', () => {
+    const made = (over: Partial<FormResponseOut> = {}) =>
+      response({
+        request: { request_id: 'reqrachel000001', session_cm_id: WW, if_unlinked: 'withdrawn' },
+        ...over,
+      })
+    const match = () => panels()[2]!
+
+    it('takes two quiet buttons under its match, and says what they do to its request', async () => {
+      const onFix = vi.fn()
+      render(<AdultFormPanels response={made()} year={2027} names={names} onFix={onFix} />)
+      const buttons = within(match()).getAllByRole('button')
+      expect(buttons.map((b) => b.textContent)).toEqual(['Link to Someone Else…', 'Ignore…'])
+      for (const b of buttons) expect(b.className).toBe(KIT_ROW_BTN_QUIET)
+      expect(
+        within(match()).getByText(
+          'Either one withdraws the WW request it made: no decision on it yet.'
+        )
+      ).toBeInTheDocument()
+      await userEvent.click(buttons[0]!)
+      expect(onFix).toHaveBeenLastCalledWith(made(), 'link')
+      await userEvent.click(buttons[1]!)
+      expect(onFix).toHaveBeenLastCalledWith(made(), 'ignore')
+    })
+
+    it('without casework: no buttons, no line', () => {
+      render(<AdultFormPanels response={made()} year={2027} names={names} />)
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/withdraws the/)).toBeNull()
+    })
+
+    it('with a second response flagged, the buttons are for the second, and say its day', async () => {
+      const onFix = vi.fn()
+      const second: FormResponseOut = {
+        ...JORDAN_2,
+        request: { request_id: 'reqjordan000001', session_cm_id: FC4, if_unlinked: 'unchanged' },
+      }
+      render(
+        <AdultFormPanels
+          response={JORDAN_REPLACED}
+          year={2027}
+          names={names}
+          change={JORDAN_CHANGE}
+          flagged={second}
+          onFix={onFix}
+        />
+      )
+      expect(within(match()).getByText('Nov 10 response:')).toBeInTheDocument()
+      expect(
+        within(match()).getByText(
+          'The FC4 request is priced from their other form, so neither one changes it.'
+        )
+      ).toBeInTheDocument()
+      await userEvent.click(within(match()).getByRole('button', { name: 'Ignore…' }))
+      expect(onFix).toHaveBeenCalledWith(second, 'ignore')
+    })
+
+    it('one deleted in Google offers Ignore… alone', () => {
+      render(
+        <AdultFormPanels
+          response={made({ form_status: 'deleted' })}
+          year={2027}
+          names={names}
+          onFix={vi.fn()}
+        />
+      )
+      expect(
+        within(match())
+          .getAllByRole('button')
+          .map((b) => b.textContent)
+      ).toEqual(['Ignore…'])
+    })
   })
 })

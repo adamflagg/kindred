@@ -109,8 +109,14 @@ from bunking.financial_aid.reports.development import (
     gender_label,
 )
 from bunking.financial_aid.reports.facts import REPORT_ROUNDS, ReportRequest, average
-from bunking.financial_aid.reports.history import ReportedFigure
-from bunking.financial_aid.reports.recipients import SUMMER_AID_FAMILIES, OutsideCredit, sheet_ages
+from bunking.financial_aid.reports.history import LAST_REBUILT_SEASON, ReportedFigure
+from bunking.financial_aid.reports.prices import SummerAid
+from bunking.financial_aid.reports.recipients import (
+    SUMMER_AID_FAMILIES,
+    OutsideCredit,
+    sheet_ages,
+    summer_recipients,
+)
 from bunking.financial_aid.reports.zips import HouseholdAddress, ZipRow, ZipTable, every_camper, with_aid
 from bunking.financial_aid.rules import AidRules, resolve_program
 from bunking.financial_aid.rules.lookup import PARENT_PROGRAM_TYPES
@@ -120,7 +126,6 @@ from bunking.financial_aid.rules.schema import SectionName
 FIRST_DEVELOPMENT_SEASON: Final = 2019
 FIRST_REQUEST_SEASON: Final = 2026
 DEVELOPMENT_LOOKBACK_SEASONS: Final = 5  # owner 10-09 Q5: historical seasons shown, counted by season
-LAST_REBUILT_SEASON: Final = 2025  # HX-2 C (owner 2026-10-29): an r column up to here is rebuilt from its own sources
 SUMMER_TYPES: Final = frozenset({"main", "embedded", "ag", "quest", "scit", "tli", "teen"})
 TEEN_PROGRAM_TYPES: Final = frozenset({"scit", "tli"})  # §5.11: "TLI + SCIT stays a program line"
 # Not camper programs development reports (queue "Known limits": B*Mitzvah is; Family School and "other" aren't).
@@ -274,6 +279,16 @@ class PastSeason:
     outside: Mapping[str, OutsideMoney] | None
     funders: Mapping[FunderLine, Decimal] | None
     ages: Mapping[str, int] | None
+    # Internal, for Year over year's shares (kindred#3668): NEVER copied into a response (D66).
+    campers: frozenset[int] | None = None  # the campers `ages` counts, and every camper a summer grant names
+    families: frozenset[int] = frozenset()  # the households with a summer grant that names no camper
+
+
+class SheetSummer(NamedTuple):
+    """The summer recipients on a past season's Campership sheet: how many by age, and who."""
+
+    ages: dict[str, int]
+    campers: frozenset[int]
 
 
 @dataclass(frozen=True)
@@ -957,10 +972,10 @@ class FinancialAidDevelopmentService:
             built = replace(built, budget=budget)
         return _Native(built, grouping_, attended)
 
-    async def _sheet_ages(
+    async def _sheet_summer(
         self, year: int, payers: PayerIndex, records: Sequence[AttendanceRecord] | None = None
-    ) -> dict[str, int] | None:
-        """A stored season's summer recipients by age, from that season's Campership sheet; None until it is loaded.
+    ) -> SheetSummer | None:
+        """A stored season's summer recipients and their ages, from that season's Campership sheet; None until it is loaded.
         `records`: the season's registrations, when the caller has read them."""
         # RULED (owner 2026-10-16, CS-AGES25): "don't auto count all summer kids in a family if one kid in the family
         # (or the family got aid) automatically, it overcounts summer, and don't forget to include families who only
@@ -993,11 +1008,10 @@ class FinancialAidDevelopmentService:
             records = await self._development.attendances(year)
         stays = [r for r in records if r.status_id == 2 and r.session_type in SUMMER_TYPES]
         people = await self._development.persons(year, {r.person_cm_id for r in stays})
-        return sheet_ages(
-            listed,
-            ((r.person_cm_id, r.household_cm_id, r.start) for r in stays),
-            {p.person_cm_id: Person(p.person_cm_id, p.birthdate, "") for p in people},
-            outside,
+        at_summer = [(r.person_cm_id, r.household_cm_id, r.start) for r in stays]
+        births = {p.person_cm_id: Person(p.person_cm_id, p.birthdate, "") for p in people}
+        return SheetSummer(
+            sheet_ages(listed, at_summer, births, outside), summer_recipients(listed, at_summer, outside)
         )
 
     async def _past_season(self, year: int, follows: Borrowed | None) -> PastSeason:
@@ -1033,9 +1047,10 @@ class FinancialAidDevelopmentService:
         records, register, sessions = await asyncio.gather(
             self._development.attendances(year), self._register(year), self._store.fetch_sessions(year)
         )
-        ages = await self._sheet_ages(year, payers, records)
+        sheet = await self._sheet_summer(year, payers, records)
+        ages, campers = sheet if sheet is not None else (None, None)
         if follows is None:
-            return PastSeason(None, None, ages)
+            return PastSeason(None, None, ages, campers)
         found = grouping(follows.document, sessions, counterparts=follows.sessions if follows.year != year else ())
         grants, incentive_sources = _outside_grants(register, found, payers, year)
         column = development_column(
@@ -1059,7 +1074,11 @@ class FinancialAidDevelopmentService:
             funders[(_funder_key(line.source_key, payers.meaning(line.source_key, year), listed), line.group)] += (
                 line.amount
             )
-        return PastSeason(outside, dict(funders), ages)
+        if campers is not None:
+            # A grant's camper got aid even where the family's sheet row is for a sibling: her money is in the total.
+            # The age lines stay the sheet's own (CS-AGES25).
+            campers |= _campers_named(column, found)
+        return PastSeason(outside, dict(funders), ages, campers, _families_named(column, found))
 
     async def _groups_from(self, year: int) -> Borrowed | None:
         """RULED (owner 2026-10-16, #53, "go with a"): a report year whose rules aren't approved yet has no groups,
@@ -1088,6 +1107,45 @@ class FinancialAidDevelopmentService:
             follows = await self._groups_from(year) if season.rules is None else None
             column = (await self._native(season, payers, borrowed=follows)).column
         return {day: column.awards_by(day) for day in days}
+
+    async def summer_aid(self, year: int, seasons: Iterable[int]) -> dict[int, SummerAid | None]:
+        """This report's own total for its summer groups in each of `seasons`, and who got some, for Year over year's
+        prices table (kindred#3668), so the two tabs can't disagree. A season the dashboard priced is its live column;
+        an earlier one is the camp's stored total plus that season's grants, as `_past_money` adds them. None: the
+        season isn't priced or stored, or no approved rules say what its summer group is."""
+        out: dict[int, SummerAid | None] = {}
+        with build_scoped_reads():
+            payers = await self._development.payer_index()
+            current = await self._decisions.season(year)
+            follows = _own_groups(current) or await self._groups_from(year)
+            stored = [s.figure for s in await self._history.reported() if s.figure.view == "development"]
+            for shown in sorted(set(seasons)):
+                if shown <= LAST_REBUILT_SEASON:
+                    out[shown] = await self._past_summer(shown, follows, stored)
+                    continue
+                season = current if shown == year else await self._decisions.season(shown)
+                if not _priced(season):
+                    out[shown] = None
+                    continue
+                borrowed = await self._groups_from(shown) if season.rules is None else None
+                out[shown] = _native_summer(await self._native(season, payers, borrowed=borrowed))
+        return out
+
+    async def _past_summer(
+        self, year: int, follows: Borrowed | None, stored: Sequence[ReportedFigure]
+    ) -> SummerAid | None:
+        typed = [f for f in stored if f.year == year]
+        if follows is None or not typed:
+            return None
+        latest = max(f.as_of for f in typed)
+        figures = [f for f in typed if f.as_of == latest]
+        past = await self._past_season(year, follows)
+        groups = [g for g in grouping(follows.document, follows.sessions).groups if g.kind == "summer"]
+        totals = [_past_money("total_awards", figures, past, g, groups) for g in groups]
+        known = [t for t in totals if t is not None]
+        if not known or len(known) < len(totals):
+            return None
+        return SummerAid(sum(known, ZERO), past.campers, past.families)
 
     async def development(self, year: int, *, column: DatedColumn | None = None) -> DevelopmentResponse:
         """The report, with `column` (one season as of a past day) on demand beside the others: owner 10-08, "Show
@@ -1121,9 +1179,7 @@ class FinancialAidDevelopmentService:
             season = await self._decisions.season(season_year)
             if season_year == year:
                 current = season
-            if season_year < FIRST_TICKED_SEASON and not any(
-                view.status == "posted" for priced in season.priced.values() for view in priced.rounds
-            ):
+            if not _priced(season):
                 continue  # 2026 before its decisions load (D67): as reported only
             # The Budget row (owner 10-08, D96): the season's FIRST approved budget, fixed when a later version is
             # approved; a dated column shows it too (the board-passed figure, not the budget as of the day), or none
@@ -1169,7 +1225,8 @@ class FinancialAidDevelopmentService:
                 past[shown] = await self._past_season(shown, follows)
                 ages[shown] = past[shown].ages
             else:
-                ages[shown] = await self._sheet_ages(shown, payers)
+                sheet = await self._sheet_summer(shown, payers)
+                ages[shown] = sheet.ages if sheet is not None else None
         not_built = [NotBuiltOut(figure=k, reason=v) for k, v in NOT_BUILT.items()]
         not_built += _groups_note(year, borrowed, latest)
         if waiting := sorted(season for season, found in ages.items() if found is None):
@@ -1319,6 +1376,37 @@ def _columns(
                     )
                 )
     return out
+
+
+def _priced(season: Season) -> bool:
+    """Whether the dashboard holds the season's money: 2026 doesn't until its decisions load (D67)."""
+    return season.year >= FIRST_TICKED_SEASON or any(
+        view.status == "posted" for priced in season.priced.values() for view in priced.rounds
+    )
+
+
+def _campers_named(column: DevelopmentColumn, found: Grouping) -> frozenset[int]:
+    """The campers with summer money in their own name."""
+    summer = {g.key for g in found.groups if g.kind == "summer"}
+    return frozenset(c for g in column.groups if g.group in summer for c in g.money_by_recipient)
+
+
+def _families_named(column: DevelopmentColumn, found: Grouping) -> frozenset[int]:
+    """The households with a summer grant that names no camper."""
+    summer = {g.key for g in found.groups if g.kind == "summer"}
+    return frozenset(h for g in column.groups if g.group in summer for h in g.household_level_by_household)
+
+
+def _native_summer(native: _Native) -> SummerAid | None:
+    summer = {g.key for g in native.grouping.groups if g.kind == "summer"}
+    figures = [g for g in native.column.groups if g.group in summer]
+    if not figures:
+        return None
+    return SummerAid(
+        sum((g.total_awards for g in figures), ZERO),
+        _campers_named(native.column, native.grouping),
+        _families_named(native.column, native.grouping),
+    )
 
 
 def _awards_not_placed(

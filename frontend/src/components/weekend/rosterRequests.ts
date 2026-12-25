@@ -1,47 +1,69 @@
 /**
  * What the Roster tab's Requests column says beside the board's icons
- * (kindred#2532): the party's own words on one line, and the staff note.
+ * (kindred#2532): the party's own words, a line for each note, and the staff note.
  */
 import { Tent } from 'lucide-react'
 
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import type { MarkRunSpec } from './markSpec'
+import {
+  BUNK_FORM_SOURCE,
+  BUNKING_NOTES_SOURCE,
+  EARLIER_REG_SOURCE,
+  NOTE_LABELS,
+} from './noteLabels'
 import { NOTE_CHIP_CLASS } from './panelRows'
 import { NAMES_SOURCE, requestBlockText, SHARED_REQUEST_SOURCE } from './shareMarks'
 
 /** The staff-written note, as the side panel's row and the roster's icon both name it. */
 export const BUNKING_NOTES = {
-  sourceField: 'BunkingNotes Notes',
-  label: 'Bunking Notes',
+  sourceField: BUNKING_NOTES_SOURCE,
+  label: NOTE_LABELS[BUNKING_NOTES_SOURCE].panel,
   Icon: Tent,
 } as const
 
+export interface RequestLine {
+  /** The form the words came from. None for a Jotform, or for the joined text. */
+  label?: string
+  text: string
+}
+
 /**
- * The party's own words, or '' for none.
- *
- * An adult guest's is their Jotform request. A family's is its two form notes.
- * Only when both are blank does an older source stand in, never beside them:
- * without it, a family that used just that one would lose its line. The joined
- * column is last, as in `ShareRequestPanel`. Family-written text only:
- * `requestBlockText` reads no staff block unless asked for one.
+ * A family's two form notes, the registration form's first. Its box had another
+ * CampMinder name in 2024 and 2025, and no season has both.
  */
-export function requestWords(party: RosterPartyRow, sessionType: string | undefined): string {
+const FORM_NOTES = [SHARED_REQUEST_SOURCE, EARLIER_REG_SOURCE, NAMES_SOURCE] as const
+
+/**
+ * The party's own words, one line for each note, or none.
+ *
+ * An adult guest's is their Jotform request. A family's is its two form notes,
+ * never joined: on one cut line a long first note hid the second (owner,
+ * 2026-12-23). Only when both are blank does the bunk request form stand in,
+ * never beside them: without it, a family that used just that one would lose its
+ * line. The joined column is last, as in `ShareRequestPanel`. Family-written
+ * text only: `requestBlockText` reads no staff block unless asked for one.
+ */
+export function requestLines(
+  party: RosterPartyRow,
+  sessionType: string | undefined
+): RequestLine[] {
   if (isAdultSessionType(sessionType)) {
     const request = party.bunking_request
-    return request?.state === 'request' ? (request.current_text ?? '').trim() : ''
+    const text = request?.state === 'request' ? (request.current_text ?? '').trim() : ''
+    return text === '' ? [] : [{ text }]
   }
   const share = party.share
-  const formNotes = [SHARED_REQUEST_SOURCE, NAMES_SOURCE]
-    .map((source) => requestBlockText(share, source))
-    .filter((text) => text !== '')
-    .join(' · ')
-  return (
-    formNotes ||
-    requestBlockText(share, 'FAM CAMP-Share Comments') ||
-    requestBlockText(share, 'Share Bunk With') ||
-    (share?.request_text ?? '').trim()
-  )
+  const formNotes = FORM_NOTES.map((source) => ({
+    label: NOTE_LABELS[source].roster,
+    text: requestBlockText(share, source),
+  })).filter(({ text }) => text !== '')
+  if (formNotes.length > 0) return formNotes
+  const bunkForm = requestBlockText(share, BUNK_FORM_SOURCE)
+  if (bunkForm !== '') return [{ label: NOTE_LABELS[BUNK_FORM_SOURCE].roster, text: bunkForm }]
+  const joined = (share?.request_text ?? '').trim()
+  return joined === '' ? [] : [{ text: joined }]
 }
 
 /**

@@ -741,8 +741,9 @@ describe('What to do: every other reason in plain words', () => {
     expect(todoText(changed, names, programs)).toBe(
       'The family sent the adult aid form again after the decision, with different answers. The request still uses the first one. Compare them, update the request if needed, then Mark Reviewed.'
     )
+    // Flagged before a decision too (GF-4), when the opened row says there is none yet.
     expect(todoText(look({ look_reasons: ['form_response_deleted'] }), names, programs)).toBe(
-      'The adult aid form this request was decided on was deleted in Google. The request still uses it. Check with the family, then Mark Reviewed.'
+      'The adult aid form that made this request was deleted in Google. The request still uses it. Check with the family, then Mark Reviewed.'
     )
     expect(todoText(look({ look_reasons: ['form_response_unlinked'] }), names, programs)).toBe(
       'The adult aid form this request was decided on is no longer linked to Riley: it was ignored, or linked to someone else. The request still uses it. Check it, then Mark Reviewed.'

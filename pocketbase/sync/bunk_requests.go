@@ -104,6 +104,9 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 			"was filled from, so nothing was imported or deleted; upload the current file again, or copy "+
 			"the bunk_requests folder from the server the database came from",
 			append([]any{"year", currentYear, "path", csvPath}, uploadTimes(upload, held)...)...)
+		s.Stats.SubStats = map[string]Stats{csvSubStats: {
+			Refused: &RefusedUpload{FileUploadedAt: upload.UploadedAt, KeptUploadedAt: held.UploadedAt},
+		}}
 		s.SyncSuccessful = true
 		return nil
 	}

@@ -20,6 +20,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 export type RequestRelationType = 'bunk_with' | 'not_bunk_with'
 
@@ -69,7 +70,7 @@ export function useCohortRequestRelations(
       // attendees via the `session.cm_id` relation expansion. Same value, different
       // column shape.
       const filter =
-        `session_id = ${sessionCmId} && year = ${year} && status = "resolved" ` +
+        `session_id = ${sessionCmId} && year = ${year} && status = "resolved" && ${NOT_MERGED_AWAY} ` +
         `&& (requester_id = ${selfCmId} || requestee_id = ${selfCmId}) ` +
         `&& (request_type = "bunk_with" || request_type = "not_bunk_with")`
 

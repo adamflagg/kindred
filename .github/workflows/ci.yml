@@ -198,6 +198,7 @@ jobs:
             - 'frontend/src/components/camperships/season/rules/rulesModel.ts'
             - 'frontend/src/components/weekend/householdIdentity.ts'
             - 'frontend/src/constants/permissions.ts'
+            - 'frontend/src/data/cityGeo.ts'
             - 'frontend/src/data/congregationGeo.ts'
             - 'frontend/src/help/helpKeys.json'
             - 'frontend/src/help/resolveHelpKey.ts'

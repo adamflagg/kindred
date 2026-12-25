@@ -117,6 +117,8 @@ Multipart POST received
 
 **An older file is never imported** (`bunk_upload_guard.go`). The import records the upload it filled the season from on its own `sync_runs` row (`sub_stats.csv.upload`), which travels with the database. If the file on disk was uploaded earlier than that, as after copying a database down from another server or restoring an old disk, the run changes nothing, logs one warning naming both upload times, and ends as a success with no counts. Nothing is purged, and the scheduled or upload-chained `process_requests` stands down too; Process Requests pressed by hand still runs. The same contents are never "older", an older export uploaded again counts as new, and a database with no upload on record imports as before.
 
+The refused run's `sync_runs` row keeps both upload times (`sub_stats.csv.refused`), and the Intake Requests card on Manage > Sync says which notes were kept until a later run no longer refuses the file.
+
 ### 2b. CSV Column Mapping
 
 **5 CSV columns → 5 internal fields** (`csvFieldMap`, `bunk_requests.go:39-45`). Two wire values were renamed in #1142 (migration `1500000106`) so they no longer collide with the `RequestType` names `bunk_with` / `not_bunk_with`:
@@ -592,7 +594,7 @@ An answer is always read again on the night one of its requests is declined here
 
 Each camper is handled in one transaction that reads their requests afresh, so a staff edit made while the job runs is kept, and a request is never declined without its answer being cleared.
 
-**Staff can still overrule it.** Saving one of these declined requests in Kindred (Approve, Reject or an edit) makes it staff's own again: a hook in `pocketbase/bunk_requests/hooks.go` drops the note and the `session_mismatch` reason, so nothing puts the request back after staff rejected it. The hook is needed because a Reject on a declined row changes nothing the job could see. The bulk Reject sends nothing for a row that is already declined, so it does not count as a save: reject such a request on its own row. While the camper is still away, a request staff approve again is declined again by the next run, with a fresh note.
+**Staff can still overrule it.** Saving one of these declined requests in Kindred (Approve, Reject or an edit) makes it staff's own again: a hook in `pocketbase/bunk_requests/hooks.go` drops the note and the `session_mismatch` reason, so nothing puts the request back after staff rejected it. The hook is needed because a Reject on a declined row changes nothing the job could see. The bulk Reject saves these too, though it sends nothing for any other row that is already declined. An Undo of either puts the note back, so the request is the job's again. While the camper is still away, a request staff approve again is declined again by the next run, with a fresh note.
 
 A request staff made by hand has no form answer behind it, so nothing re-creates it in the new session. Staff have to add it there.
 
@@ -611,7 +613,7 @@ Waitlisted is not enrolled (owner ruling 2026-12-23), for this session or anothe
 
 Nothing is written when the request reads right already. Declines wait when the season's newest attendee sync failed, had errors or rejections, or removed rows, because a camper missing from one short read would cost staff their approval. A cancellation changes a row and removes none, so it is still caught the same night. A declined request staff have touched comes back only when the friend enrolls in the session.
 
-Phase C brings a request back only while the requester is still in that session. It also leaves alone a request this job will put back itself. Phase C runs on uploads too, and there it could reach a returned camper's request first and leave staff's approval waiting for review. A request staff merged while it was set aside is the exception: unless its `before_session_move` note is its own (a merge can copy the other request's), this job leaves it and Phase C reopens it as pending.
+Phase C brings a request back only while the requester is still in that session. It also leaves alone a request this job will put back itself. Phase C runs on uploads too, and there it could reach a returned camper's request first and leave staff's approval waiting for review. A request staff merged while it was set aside is the exception: unless its `before_session_move` note is its own (an older merge may have copied the other request's), this job leaves it and Phase C reopens it as pending.
 
 ---
 
