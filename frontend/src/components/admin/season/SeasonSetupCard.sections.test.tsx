@@ -23,6 +23,7 @@ import {
   jsonResponse,
   pricePuts,
   resetBackend,
+  update,
 } from '../../../test/seasonSetupBackend'
 
 vi.mock(
@@ -121,7 +122,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
       'Quests',
       'Teen Programs',
       'Family Camp',
-      'Adult weekends and B*Mitzvah',
+      'Adult weekends, B*Mitzvah and Hebrew',
     ]
     for (let i = 1; i < order.length; i++)
       expect(follows(order[i - 1] ?? '', order[i] ?? '')).toBe(true)
@@ -166,9 +167,9 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(box('Family Weekend 5 Fee')).toHaveValue('400')
     // A not-running summer row is read-only whole: its grades, cap and goal too.
     expect(rowOf('session_2001').getByText('Not running')).toBeInTheDocument()
-    expect(gradePicker('AG Session 1 Min Grade')).toBeDisabled()
-    expect(box('AG Session 1 Goal')).toBeDisabled()
-    expect(box('AG Session 1 Cap')).toBeDisabled()
+    expect(gradePicker('AG 1 Min Grade')).toBeDisabled()
+    expect(box('AG 1 Goal')).toBeDisabled()
+    expect(box('AG 1 Cap')).toBeDisabled()
     expect(box('Family Weekend 1 Fee')).toBeEnabled()
   })
 
@@ -186,8 +187,8 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     renderSeasonSetup()
     await screen.findByText('Adult Weekend')
     expect(follows('Summer', 'Session 1')).toBe(true)
-    expect(follows('Session 1', 'AG Session 1')).toBe(true)
-    expect(follows('AG Session 1', 'Session 2')).toBe(true)
+    expect(follows('Session 1', 'AG 1')).toBe(true)
+    expect(follows('AG 1', 'Session 2')).toBe(true)
     expect(follows('Session 2', 'Quests')).toBe(true)
   })
 
@@ -206,9 +207,9 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     renderSeasonSetup()
     await screen.findByText('Adult Weekend')
     expect(follows('Family Camp', 'Family Weekend 1')).toBe(true)
-    expect(follows('Family Weekend 1', 'Adult weekends and B*Mitzvah')).toBe(true)
+    expect(follows('Family Weekend 1', 'Adult weekends, B*Mitzvah and Hebrew')).toBe(true)
     for (const name of ['Adult Weekend', 'Adult Reg', 'B*Mitzvah'])
-      expect(follows('Adult weekends and B*Mitzvah', name)).toBe(true)
+      expect(follows('Adult weekends, B*Mitzvah and Hebrew', name)).toBe(true)
     expect(follows('Teen Programs', 'Winter Retreat')).toBe(true)
     expect(follows('Winter Retreat', 'Family Camp')).toBe(true)
     // Hebrew School and a teen program outside the summer have no fee yet.
@@ -227,7 +228,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(box('Adult Reg Fee')).toBeEnabled()
   })
 
-  it('a teen-type session has grade, cap and goal boxes; fee sections have none', async () => {
+  it('a teen-type session has grade and cap boxes; fee sections have none', async () => {
     const user = userEvent.setup()
     renderSeasonSetup()
     await openFold(user)
@@ -236,8 +237,60 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(box('Winter Retreat Fee')).toBeInTheDocument()
     for (const name of ['Family Weekend 1', 'Adult Weekend', 'B\\*Mitzvah', 'Fall Teen Interns']) {
       expect(screen.queryByRole('button', { name: new RegExp(`${name}.*Grade`) })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: new RegExp(`${name}.*(Goal|Cap)`) })).toBeNull()
+      expect(screen.queryByRole('textbox', { name: new RegExp(`${name}.*Cap`) })).toBeNull()
     }
+  })
+
+  it('has a goal box for every program Forecast lists, and none for the rest', async () => {
+    // kindred#3696: a goal for the weekend and Bay Area programs, beside their fee.
+    const user = userEvent.setup()
+    renderSeasonSetup()
+    await openFold(user)
+    for (const name of ['Family Weekend 1', 'Adult Weekend', 'Adult Reg', 'Hebrew'])
+      expect(box(`${name} Goal`)).toBeEnabled()
+    // One fee for every B*Mitzvah session, but a goal for each
+    expect(screen.queryByRole('textbox', { name: 'B*Mitzvah Goal' })).toBeNull()
+    expect(rowOf('session_7001').getByText('Bar Mitzvah Weekend')).toBeInTheDocument()
+    expect(box('Bar Mitzvah Weekend Goal')).toBeEnabled()
+    expect(screen.queryByRole('textbox', { name: 'Bar Mitzvah Weekend Fee' })).toBeNull()
+    // Hebrew's goal is for every class; a class keeps its own fee
+    expect(screen.queryByRole('textbox', { name: 'Hebrew School Goal' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Hebrew Fee' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Fall Teen Interns Goal' })).toBeNull()
+    // Read-only as its fee is
+    expect(box('Family Weekend 5 Goal')).toBeDisabled()
+  })
+
+  it('saves those goals as Forecast reads them, each with its own key and nothing else', async () => {
+    backend.config = [configRow('budget', 2026, 'session_4001', { participant_goal: 80 }, 'b1')]
+    const user = userEvent.setup()
+    renderSeasonSetup()
+    expect(await findBox('Family Weekend 1 Goal')).toHaveValue('80')
+    await retype(user, 'Family Weekend 1 Goal', '90')
+    await user.type(box('Bar Mitzvah Weekend Goal'), '16')
+    await user.type(box('Hebrew Goal'), '20')
+    await user.click(saveButton())
+    await waitFor(() => expect(configWrites()).toHaveLength(3))
+    const goals = configWrites().map((w) => [w['config_key'], w['value']])
+    expect(goals).toEqual(
+      expect.arrayContaining([
+        ['session_7001', { participant_goal: 16 }],
+        ['type_hebrew', { participant_goal: 20 }],
+      ])
+    )
+    expect(update).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ config_key: 'session_4001', value: { participant_goal: 90 } })
+    )
+    expect(pricePuts()).toEqual([])
+    expect(written()).not.toContain('session_availability')
+  })
+
+  it('a locked season still takes these goals', async () => {
+    facts(true)
+    renderSeasonSetup()
+    expect(await findBox('Family Weekend 1 Goal')).toBeEnabled()
+    expect(box('Family Weekend 1 Fee')).toBeDisabled()
   })
 
   it('a family row saves its rates with price null, and writes no config', async () => {

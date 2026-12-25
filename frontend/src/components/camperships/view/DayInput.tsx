@@ -45,9 +45,13 @@ export function DayInput({
       return
     }
     if (day === value) return
-    if (day === '' && onEmpty !== undefined) onEmpty()
-    else if (isSeasonDay(day)) onDay(day)
-    else setText(value)
+    if (isSeasonDay(day)) {
+      onDay(day)
+      return
+    }
+    // The day kept shows again: `onEmpty` may leave it as it was, and a new one arrives with `value`.
+    setText(value)
+    if (day === '') onEmpty?.()
   }
   // The browser's own `change`: React's onChange is its `input`, which also fires for every day the arrow keys pass in
   // the open calendar.

@@ -762,6 +762,81 @@ describe('ReportTable', () => {
       rerender({ rows: ROWS.slice(1) })
       expect(result.current.copied).toBe(false)
     })
+
+    describe('while another choice’s rows stand in for the ones asked for (`waiting`)', () => {
+      interface Shown {
+        rows: typeof ROWS
+        waiting: boolean
+        columns?: typeof COLUMNS
+      }
+      const STANDING_IN: Shown = { rows: ROWS, waiting: true }
+      const setup = () =>
+        renderHook(
+          ({ rows, waiting, columns = COLUMNS }: Shown) =>
+            useReportExport({
+              heading: HEADING,
+              columns,
+              rows,
+              csvFilename: 'x.csv',
+              link: '/l',
+              waiting,
+            }),
+          { initialProps: STANDING_IN }
+        )
+
+      it('holds a Download clicked then, and gives the rows that arrive, once', () => {
+        const { result, rerender } = setup()
+        act(() => result.current.download())
+        expect(downloadCsv).not.toHaveBeenCalled()
+        rerender({ rows: ROWS.slice(1), waiting: false })
+        expect(downloadCsv).toHaveBeenCalledTimes(1)
+        expect(downloadCsv.mock.calls[0]?.[0]).not.toContain('00010')
+        expect(downloadCsv.mock.calls[0]?.[0]).toContain('00012')
+        rerender({ rows: ROWS, waiting: true })
+        rerender({ rows: ROWS, waiting: false })
+        expect(downloadCsv).toHaveBeenCalledTimes(1)
+      })
+
+      it('gives an answer that has no rows, as the same click gives once it is on screen', () => {
+        const { result, rerender } = setup()
+        act(() => result.current.download())
+        rerender({ rows: [], waiting: false })
+        expect(downloadCsv).toHaveBeenCalledTimes(1)
+      })
+
+      it('drops the click when no table came back (a refused date)', () => {
+        const { result, rerender } = setup()
+        act(() => result.current.download())
+        rerender({ rows: [], columns: [], waiting: false })
+        expect(downloadCsv).not.toHaveBeenCalled()
+      })
+
+      it('stops saying ✓ Copied while it waits: that was the last choice’s copy', async () => {
+        const { result, rerender } = setup()
+        rerender({ rows: ROWS, waiting: false })
+        await act(async () => {
+          await result.current.copy()
+        })
+        expect(result.current.copied).toBe(true)
+        rerender({ rows: ROWS, waiting: true })
+        expect(result.current.copied).toBe(false)
+      })
+
+      it('holds a Copy the same way, and says ✓ Copied for the rows it copied', async () => {
+        const { result, rerender } = setup()
+        await act(async () => {
+          await result.current.copy()
+        })
+        expect(writeText).not.toHaveBeenCalled()
+        await act(async () => {
+          rerender({ rows: ROWS.slice(1), waiting: false })
+          await Promise.resolve()
+        })
+        expect(writeText).toHaveBeenCalledTimes(1)
+        expect(writeText.mock.calls[0]?.[0]).not.toContain('00010')
+        expect(result.current.copied).toBe(true)
+      })
+    })
   })
 
   describe('the ZIP codes screen extensions (approved final mock reports-zip.html)', () => {

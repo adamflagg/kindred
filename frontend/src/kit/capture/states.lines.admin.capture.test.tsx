@@ -73,7 +73,7 @@ vi.mock('../../contexts/AuthContext', async (orig) => ({
   }),
 }))
 
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import { SheetsTab } from '../../components/admin/SheetsTab'
 import { RoleDrawer } from '../../components/admin/users/RoleDrawer'
 import { UserDrawer } from '../../components/admin/users/UserDrawer'
@@ -109,18 +109,18 @@ const SOLVER_DATA = {
 }
 
 describe('state capture: admin lines', () => {
-  it('ConfigTab failed', () => {
+  it('SummerSetupPage failed', () => {
     solver.query = { data: undefined, isLoading: false, error: new Error('Boom') }
-    renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
+    renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
     expectFixture(
       'state',
       'config-tab-failed',
       stateOuterHtml(screen.getByText('Failed to load configuration').parentElement as Element)
     )
   })
-  it('ConfigTab no settings', () => {
+  it('SummerSetupPage no settings', () => {
     solver.query = { data: SOLVER_DATA, isLoading: false, error: null }
-    renderCapture(<ConfigTab />, { route: '/manage/config/solver' })
+    renderCapture(<SummerSetupPage />, { route: '/summer/setup/optimizer' })
     fireEvent.change(screen.getByPlaceholderText('Search settings...'), {
       target: { value: 'zzzzzz' },
     })

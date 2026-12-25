@@ -9,7 +9,7 @@ import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { formatDollarsLocale, formatSignedDollarsLocale } from '../../../kit/moneyFormats'
 import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import type { ApiTodayPriorPart } from '../../../types/api-types'
+import type { ApiProgramForecast, ApiTodayPriorPart } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
@@ -58,16 +58,16 @@ function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort })
   )
 }
 
-function Genders({
+export function Genders({
   boys,
   girls,
-  muted,
+  muted = false,
 }: {
-  boys: number | null
-  girls: number | null
-  muted: boolean
+  boys: number | null | undefined
+  girls: number | null | undefined
+  muted?: boolean
 }) {
-  if (boys === null || girls === null) return <span className={MUTED}>--</span>
+  if (boys == null || girls == null) return <span className={MUTED}>--</span>
   return (
     <>
       <span className={muted ? '' : 'text-blue-800 dark:text-blue-300'}>{formatCount(boys)}</span>
@@ -77,8 +77,8 @@ function Genders({
   )
 }
 
-/** What a split's row says of its comparison, in Today's words. */
-const SPLIT_WORDS = 'text-muted-foreground text-xs font-normal'
+/** A row's second line, and what a split's row says of its comparison, in Today's words. */
+export const ROW_WORDS = 'text-muted-foreground text-xs font-normal'
 
 function PriorCells({
   row,
@@ -103,7 +103,7 @@ function PriorCells({
       </FoldedFigure>
     )
   const elsewhere = (names: string[] | null | undefined, length: string | null | undefined) => (
-    <span className={SPLIT_WORDS}>{countedWith(names ?? [], length, read.picked)}</span>
+    <span className={ROW_WORDS}>{countedWith(names ?? [], length, read.picked)}</span>
   )
   const change = row.participants_vs_prior_year
   const at = row.prior_year_count === null ? row.split_with?.join(', ') : undefined
@@ -139,6 +139,70 @@ function PriorCells({
   )
 }
 
+/** The figures a session's row and a program's have in common. */
+export type RowFigures = Pick<
+  ApiProgramForecast,
+  | 'participant_goal'
+  | 'enrolled'
+  | 'waitlisted'
+  | 'pct_of_goal'
+  | 'participants_vs_budget'
+  | 'budget_revenue'
+  | 'actual_revenue'
+  | 'revenue_delta'
+  | 'revenue_pct'
+>
+
+/** One row of either kind of table: what follows Enrolled, and the prior-year cells, are the caller's. */
+export function FigureRow({
+  row,
+  name,
+  third,
+  prior,
+  kind,
+}: {
+  row: RowFigures
+  name: ReactNode
+  /** Boys and girls, or infants. */
+  third: ReactNode
+  /** Its three cells; null when the season has no comparison. */
+  prior: ReactNode
+  kind: 'session' | 'cabin' | 'total'
+}) {
+  const muted = kind === 'cabin'
+  // A cabin's figures are already in its session's row, so none of them carries a color of its own
+  const ink = (color: string) => (muted ? '' : color)
+  // The total row is bold throughout
+  const strong = kind === 'session' ? LOOK.tdStrong : LOOK.tdNum
+  const look = kind === 'total' ? LOOK.totalRow : LOOK.row
+  return (
+    <tr className={muted ? `${look} ${MUTED}` : look}>
+      <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>{name}</td>
+      <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
+      <td className={strong}>{formatCount(row.enrolled)}</td>
+      <td className={LOOK.tdNum}>{third}</td>
+      <td className={LOOK.tdNum}>{fmt(row.waitlisted)}</td>
+      <td className={`${strong} ${ink(pctColor(row.pct_of_goal))}`}>{fmtPct(row.pct_of_goal)}</td>
+      <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
+        {fmtSigned(row.participants_vs_budget)}
+      </td>
+      {prior}
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
+        {formatDollarsLocale(row.budget_revenue ?? null)}
+      </td>
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
+        {formatDollarsLocale(row.actual_revenue ?? null)}
+      </td>
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(deltaColor(row.revenue_delta))}`}>
+        {formatSignedDollarsLocale(row.revenue_delta ?? null)}
+      </td>
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(pctColor(row.revenue_pct))}`}>
+        {fmtPct(row.revenue_pct)}
+      </td>
+    </tr>
+  )
+}
+
 export function SessionRow({
   row,
   name,
@@ -151,51 +215,39 @@ export function SessionRow({
   kind?: 'session' | 'cabin' | 'total'
 }) {
   const muted = kind === 'cabin'
-  // A cabin's figures are already in its session's row, so none of them carries a color of its own
-  const ink = (color: string) => (muted ? '' : color)
-  // The total row is bold throughout
-  const strong = kind === 'session' ? LOOK.tdStrong : LOOK.tdNum
-  const look = kind === 'total' ? LOOK.totalRow : LOOK.row
   return (
-    <tr className={muted ? `${look} ${MUTED}` : look}>
-      <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>
-        {muted ? <span className="pl-2 text-xs">{name}</span> : name}
-        {row.compared_enrolled != null && read.showPrior && (
-          <span className={`${SPLIT_WORDS} block`}>
-            {formatCount(row.compared_enrolled)}{' '}
-            {row.split_with ? `together with ${row.split_with.join(' and ')}` : 'compared'}
-          </span>
-        )}
-      </td>
-      <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
-      <td className={strong}>{formatCount(row.enrolled)}</td>
-      <td className={LOOK.tdNum}>
-        <Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />
-      </td>
-      <td className={LOOK.tdNum}>{fmt(row.waitlisted)}</td>
-      <td className={`${strong} ${ink(pctColor(row.pct_of_goal))}`}>{fmtPct(row.pct_of_goal)}</td>
-      <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
-        {fmtSigned(row.participants_vs_budget)}
-      </td>
-      {read.showPrior && <PriorCells row={row} read={read} ink={ink} />}
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
-        {formatDollarsLocale(row.budget_revenue)}
-      </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
-        {formatDollarsLocale(row.actual_revenue)}
-      </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(deltaColor(row.revenue_delta))}`}>
-        {formatSignedDollarsLocale(row.revenue_delta)}
-      </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(pctColor(row.revenue_pct))}`}>
-        {fmtPct(row.revenue_pct)}
-      </td>
-    </tr>
+    <FigureRow
+      row={row}
+      kind={kind}
+      name={
+        <>
+          {muted ? <span className="pl-2 text-xs">{name}</span> : name}
+          {row.compared_enrolled != null && read.showPrior && (
+            <span className={`${ROW_WORDS} block`}>
+              {formatCount(row.compared_enrolled)}{' '}
+              {row.split_with ? `together with ${row.split_with.join(' and ')}` : 'compared'}
+            </span>
+          )}
+        </>
+      }
+      third={<Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />}
+      prior={
+        read.showPrior && (
+          <PriorCells row={row} read={read} ink={(color: string) => (muted ? '' : color)} />
+        )
+      }
+    />
   )
 }
 
 /** Only the prior figures: nothing this year continues these sessions, or a row above counts the camper once. */
-function OutsideRow({ row, read }: { row: ForecastOutsideRow; read: ForecastRead }) {
+export function OutsideRow({
+  row,
+  read,
+}: {
+  row: ForecastOutsideRow
+  read: Pick<ForecastRead, 'year'>
+}) {
   const figure = (
     value: number | null | undefined,
     parts: ForecastOutsideRow['prior_parts'],
@@ -236,7 +288,7 @@ export function ForecastSessionTable({
           <SessionRow
             key={`${session.session_type}-${String(session.session_cm_id)}`}
             row={session}
-            name={sessionName(session.session_name, undefined, 'short')}
+            name={sessionName(session.session_name, session.session_type, 'short')}
             read={read}
           />,
           ...cabins.map((cabin) => (

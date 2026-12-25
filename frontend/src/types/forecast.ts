@@ -109,6 +109,8 @@ export type ForecastPoint = number | Opening | null
 /** Full forecast response with per-session data and grand total. */
 export interface ForecastResponse {
   year: number
+  /** Each session's type by its name, for every season here: by it the page prints the sessions listed by name alone. */
+  session_types?: Record<string, string>
   sessions: SessionForecast[]
   grand_total: SessionForecast
   week_number: number | null

@@ -90,14 +90,14 @@ type LodgingAssignmentsSync struct {
 	// containment check; nil until first needed.
 	unitTree map[string]UnitNode
 
-	// householdOfPerson maps person CampMinder id -> household CampMinder id,
-	// built with the party-size indexes from the same persons scan. The cabin
-	// conflict check (lodging_cabin_conflict.go) reads it to find an Adult Reg
-	// adult's family.
+	// householdOfPerson maps person CampMinder id -> the CampMinder id of the
+	// household whose card they are drawn on, built with the party-size indexes
+	// from the same persons scan. The cabin conflict check
+	// (lodging_cabin_conflict.go) reads it to find an Adult Reg adult's family.
 	householdOfPerson map[int]int
-	// householdCMIDs maps the season's households, PB id -> CampMinder id. Set by
-	// syncHouseholdGrain for its cleared-cabin sweep.
-	householdCMIDs map[string]int
+	// drawnElsewhere holds the households with someone who is drawn on another
+	// household's card (lodging_two_households.go).
+	drawnElsewhere map[int]bool
 
 	// plannedHouseholdUnits is what a dry run's household grain would have
 	// placed, so the person grain can compare against this run's plan rather
@@ -398,15 +398,12 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	if err != nil {
 		return fmt.Errorf("building household session index: %w", err)
 	}
-	// Values attribute like for like (OD-52); see sessionIndexes.
-	sessionIndex := indexes.Attribution
 	s.householdIndexes = indexes
 	s.householdIndexesLoaded = true
 	householdCMIDs, err := s.cmIDsByPBID("households", year)
 	if err != nil {
 		return err
 	}
-	s.householdCMIDs = householdCMIDs
 
 	defIDs := defIDsForTarget(fieldTargets, targetCabinAssignmentHousehold)
 	if len(defIDs) == 0 {
@@ -420,6 +417,7 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 	}
 
 	read := newCabinValueRead(cmIDFamilyCampCabin, householdCMIDs)
+	typed := s.typedCabins(&indexes, values, householdCMIDs, year)
 	for _, v := range values {
 		select {
 		case <-ctx.Done():
@@ -448,13 +446,18 @@ func (s *LodgingAssignmentsSync) syncHouseholdGrain(
 			continue
 		}
 		read.held[hhCMID] = true
-
+		reach := cabinReachOf(&indexes, typed, hhCMID)
+		read.holdCards(reach.Cards)
+		if len(reach.Windows) == 0 && reach.SameCabinElsewhere {
+			continue // the family is in this cabin already, through the card's own value
+		}
 		s.ingestValue(&ingestContext{
 			Year:                 year,
 			Raw:                  v.GetString("value"),
 			SourceField:          fieldNameFamilyCampCabin,
 			HouseholdCMID:        hhCMID,
-			Candidates:           sessionIndex[hhCMID],
+			Candidates:           reach.Windows,
+			Cards:                reach.Cards,
 			LastUpdated:          s.currentValueClock(v, year),
 			Now:                  now,
 			ConfirmedSessionCMID: s.confirmed.forParty(hhCMID, 0),
@@ -588,8 +591,13 @@ type ingestContext struct {
 	HouseholdCMID int
 	PersonCMID    int
 	Candidates    []SessionWindow
-	LastUpdated   time.Time
-	Now           time.Time
+	// Cards maps a weekend's CampMinder id to the households whose placement this
+	// value is there. HouseholdCMID stays the household the value sits on, which
+	// is what history, a confirmed weekend and the work queue are keyed by; the
+	// two differ only for lodging_two_households.go's families. Nil for a person.
+	Cards       map[int][]int
+	LastUpdated time.Time
+	Now         time.Time
 	// ConfirmedSessionCMID is the weekend staff picked for a party CampMinder
 	// cannot place itself, read off lodging_ingest_issues.confirmed_session_cm_id.
 	// 0 means unconfirmed, which is every party on the 98% path. It is resolved
@@ -599,6 +607,8 @@ type ingestContext struct {
 	// fromHistory marks a per-weekend copy ingestFromHistory made, so a dry
 	// run's plan can say which placements the history rule produced.
 	fromHistory bool
+	// card is the one household writeAttributed is placing now.
+	card int
 }
 
 // ingestValue resolves, attributes, and writes one observed cabin value.
@@ -762,8 +772,27 @@ func (s *LodgingAssignmentsSync) ingestFromHistory(in *ingestContext, weekends [
 // writeAttributed writes one value already attributed to exactly one weekend,
 // and reports whether the weekend now has (or on a dry run, would have) a
 // placement behind it. A staff_touched row counts: the placement exists and the
-// ingest leaves it alone (see upsertAssignment).
+// ingest leaves it alone (see upsertAssignment). A household value is written for
+// every card it reaches at that weekend (its own household's, unless Cards says
+// otherwise).
 func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasResolution, attr Attribution) bool {
+	if in.PersonCMID > 0 {
+		return s.writePlacement(in, res, attr)
+	}
+	cards := in.Cards[attr.SessionCMID()]
+	if len(cards) == 0 {
+		cards = []int{in.HouseholdCMID}
+	}
+	placed := true
+	for _, card := range cards {
+		one := *in
+		one.card = card
+		placed = s.writePlacement(&one, res, attr) && placed
+	}
+	return placed
+}
+
+func (s *LodgingAssignmentsSync) writePlacement(in *ingestContext, res AliasResolution, attr Attribution) bool {
 	// History records the OBSERVED label whether or not it resolved --
 	// old_unit / new_unit are TEXT for exactly this reason.
 	label := in.Raw
@@ -795,16 +824,16 @@ func (s *LodgingAssignmentsSync) writeAttributed(in *ingestContext, res AliasRes
 			}
 		}
 		planned := PlannedPlacement{
-			SessionCMID: attr.SessionCMID(), HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID,
+			SessionCMID: attr.SessionCMID(), HouseholdCMID: in.card, PersonCMID: in.PersonCMID,
 			Resolved: res.Resolved, FromHistory: in.fromHistory,
 		}
 		if res.Resolved {
 			planned.UnitIDs = s.placementFor(res)
-			if in.HouseholdCMID > 0 && in.PersonCMID == 0 {
+			if in.card > 0 && in.PersonCMID == 0 {
 				if s.plannedHouseholdUnits == nil {
 					s.plannedHouseholdUnits = make(map[householdSessionKey][]string)
 				}
-				s.plannedHouseholdUnits[householdSessionKey{in.HouseholdCMID, planned.SessionCMID}] = planned.UnitIDs
+				s.plannedHouseholdUnits[householdSessionKey{in.card, planned.SessionCMID}] = planned.UnitIDs
 			}
 		}
 		s.DryRunPlan = append(s.DryRunPlan, planned)
@@ -1061,7 +1090,7 @@ func (s *LodgingAssignmentsSync) assignmentInputFor(
 		SessionID:     attr.SessionID,
 		SessionCMID:   attr.SessionCMID(),
 		Year:          in.Year,
-		HouseholdCMID: in.HouseholdCMID,
+		HouseholdCMID: in.card,
 		PersonCMID:    in.PersonCMID,
 		SourceField:   in.SourceField,
 		NewUnitLabel:  label,
@@ -1265,7 +1294,7 @@ func (s *LodgingAssignmentsSync) recordHistory(
 	in *ingestContext, sessionID string, sessionCMID int, label string,
 ) error {
 	return s.writeHistory(&historyInput{
-		HouseholdCMID: in.HouseholdCMID, PersonCMID: in.PersonCMID,
+		HouseholdCMID: in.card, PersonCMID: in.PersonCMID,
 		SessionID: sessionID, SessionCMID: sessionCMID, Year: in.Year,
 		OldUnit: "", NewUnit: label,
 		SourceField: in.SourceField, Now: in.Now,
@@ -1280,7 +1309,7 @@ func (s *LodgingAssignmentsSync) unresolvedHistoryRecorded(
 	in *ingestContext, sessionCMID int, label string,
 ) (bool, error) {
 	params := dbx.Params{
-		"hh": in.HouseholdCMID, "person": in.PersonCMID,
+		"hh": in.card, "person": in.PersonCMID,
 		"session": sessionCMID, "year": in.Year,
 	}
 	filter := "household_cm_id = {:hh} && person_cm_id = {:person} && " +
@@ -1306,12 +1335,21 @@ func (s *LodgingAssignmentsSync) buildPartySizeIndexes(year int) error {
 	if err != nil {
 		return fmt.Errorf("indexing persons for party size: %w", err)
 	}
+	householdCMIDs, err := s.cmIDsByPBID(householdsCollection, year)
+	if err != nil {
+		return fmt.Errorf("indexing households for party size: %w", err)
+	}
 	s.personsByHouseholdCMID = make(map[int][]*core.Record)
 	s.householdOfPerson = make(map[int]int, len(persons))
+	s.drawnElsewhere = make(map[int]bool)
 	for _, p := range persons {
-		if hh := p.GetInt("household_id"); hh > 0 {
-			s.personsByHouseholdCMID[hh] = append(s.personsByHouseholdCMID[hh], p)
-			s.householdOfPerson[p.GetInt("cm_id")] = hh
+		hh := householdsOf(p, householdCMIDs)
+		if hh.Card > 0 {
+			s.personsByHouseholdCMID[hh.Card] = append(s.personsByHouseholdCMID[hh.Card], p)
+			s.householdOfPerson[p.GetInt("cm_id")] = hh.Card
+		}
+		if hh.Typed != hh.Card {
+			s.drawnElsewhere[hh.Typed] = true
 		}
 	}
 
@@ -1363,7 +1401,7 @@ func (s *LodgingAssignmentsSync) partySize(in *ingestContext, sessionID string) 
 
 	enrolled := 0
 	householdPBIDs := make(map[string]bool, 1)
-	for _, p := range s.personsByHouseholdCMID[in.HouseholdCMID] {
+	for _, p := range s.personsByHouseholdCMID[in.card] {
 		// One bed per person: a duplicate attendee row for the same person and
 		// weekend is a data anomaly, not a second occupant, so this counts people
 		// with an enrollment rather than enrollment rows.
@@ -1457,7 +1495,9 @@ func (s *LodgingAssignmentsSync) sweepSeasons() []int {
 // skip: that skip would protect a live-row staff move (none is written today)
 // from a CONFLICTING campminder_sync value, but a cancelled household is not
 // attending regardless of who last touched its placement -- the same ruling
-// #2028 makes for the draft-null pass in stranded_assignment_cleanup.go.
+// #2028 makes for the draft-null pass in stranded_assignment_cleanup.go. A
+// household whose people ARE at the weekend, on another household's card, has not
+// cancelled: keepTypedHouseholdRow decides its row, and keeps a staff-touched one.
 //
 // Every other way a lodging_assignments row changes is recorded in
 // lodging_assignment_history (writeHistory, called from upsertAssignment and
@@ -1494,8 +1534,17 @@ func (s *LodgingAssignmentsSync) deleteLodgingOrphans(year int, now time.Time) e
 	orphans := findLodgingEnrollmentOrphans(
 		mirrorPresence(&s.householdIndexes), mirrorPresence(&s.personIndexes), candidates)
 
+	placed := make(map[householdSessionKey]bool, len(byID))
+	for _, rec := range byID {
+		if hh := rec.GetInt("household_cm_id"); hh > 0 {
+			placed[householdSessionKey{hh, rec.GetInt("session_cm_id")}] = true
+		}
+	}
 	for _, c := range orphans {
-		s.removePlacement(byID[c.RecordID], sourceFieldOrphanSweep, now)
+		rec := byID[c.RecordID]
+		if keep, sourceField := s.keepTypedHouseholdRow(rec, placed); !keep {
+			s.removePlacement(rec, sourceField, now)
+		}
 	}
 	return nil
 }

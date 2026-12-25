@@ -10,6 +10,7 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { StateLine } from '../kit/States'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 interface CamperRequestSummaryProps {
   requesterCmId: number
@@ -44,7 +45,7 @@ export function CamperRequestSummary({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () => {
       return pb.collection<BunkRequestsResponse>('bunk_requests').getFullList({
-        filter: `requester_id = ${requesterCmId} && year = ${year} && (merged_into = "" || merged_into = null)`,
+        filter: `requester_id = ${requesterCmId} && year = ${year} && ${NOT_MERGED_AWAY}`,
         sort: '-is_first_requested,request_type',
       })
     },

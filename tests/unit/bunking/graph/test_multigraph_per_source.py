@@ -145,7 +145,7 @@ class TestNodeMetricsPerSourceBuckets:
 
 
 # ---------------------------------------------------------------------------
-# Reciprocal pairs: each parallel edge can carry its own reciprocal_rows
+# Reciprocal pairs: each parallel edge can carry its own request_rows
 # ---------------------------------------------------------------------------
 
 
@@ -156,11 +156,11 @@ def _make_graph_with_parallel_reciprocal_pairs(
     """Two parallel reciprocal edges between nodes 1 and 2, one per source_field.
 
     Each edge models a reciprocal pair (A→B + B→A) collapsed into a single
-    edge with `reciprocal_rows` carrying both directions — exactly how
-    `build_session_graph` constructs reciprocal pairs in production.
+    edge with `request_rows` carrying both directions, each row with its own
+    type and source — how `build_bunk_graph` constructs reciprocal pairs.
 
-    Edge 1: source_field='bunk_with'      reciprocal_rows=[1→2 parent, 2→1 parent]
-    Edge 2: source_field='bunking_notes'  reciprocal_rows=[1→2 staff,  2→1 staff]
+    Edge 1: source_field='bunk_with'      request_rows=[1→2 parent, 2→1 parent]
+    Edge 2: source_field='bunking_notes'  request_rows=[1→2 staff,  2→1 staff]
 
     With nx.Graph the second add_edge would overwrite the first; with
     nx.MultiGraph both edges persist and `_calculate_node_metrics` iterates
@@ -183,9 +183,21 @@ def _make_graph_with_parallel_reciprocal_pairs(
         requester_id=1,
         requestee_id=2,
         weight=5.0,
-        reciprocal_rows=[
-            {"request_id": "req-parent-1", "requester_id": 1, "requestee_id": 2},
-            {"request_id": "req-parent-2", "requester_id": 2, "requestee_id": 1},
+        request_rows=[
+            {
+                "request_id": "req-parent-1",
+                "requester_id": 1,
+                "requestee_id": 2,
+                "request_type": "bunk_with",
+                "source_field": "bunk_request_form",
+            },
+            {
+                "request_id": "req-parent-2",
+                "requester_id": 2,
+                "requestee_id": 1,
+                "request_type": "bunk_with",
+                "source_field": "bunk_request_form",
+            },
         ],
     )
     # Edge 2: staff reciprocal pair
@@ -199,9 +211,21 @@ def _make_graph_with_parallel_reciprocal_pairs(
         requester_id=1,
         requestee_id=2,
         weight=5.0,
-        reciprocal_rows=[
-            {"request_id": "req-staff-1", "requester_id": 1, "requestee_id": 2},
-            {"request_id": "req-staff-2", "requester_id": 2, "requestee_id": 1},
+        request_rows=[
+            {
+                "request_id": "req-staff-1",
+                "requester_id": 1,
+                "requestee_id": 2,
+                "request_type": "bunk_with",
+                "source_field": "bunking_notes",
+            },
+            {
+                "request_id": "req-staff-2",
+                "requester_id": 2,
+                "requestee_id": 1,
+                "request_type": "bunk_with",
+                "source_field": "bunking_notes",
+            },
         ],
     )
     return builder, g
@@ -212,16 +236,16 @@ class TestParallelReciprocalRows:
 
     Regression guard: nx.Graph would have collapsed the two parallel edges,
     silently discarding one source_field's reciprocal rows entirely. With
-    nx.MultiGraph both edges' reciprocal_rows survive and contribute to both
+    nx.MultiGraph both edges' request_rows survive and contribute to both
     requesters' bucket counts.
     """
 
-    def test_two_parallel_edges_each_carry_reciprocal_rows(self) -> None:
-        """Both parallel edges must store their own reciprocal_rows array."""
+    def test_two_parallel_edges_each_carry_request_rows(self) -> None:
+        """Both parallel edges must store their own request_rows array."""
         _, g = _make_graph_with_parallel_reciprocal_pairs(same_bunk=True)
-        edge_recip = [data.get("reciprocal_rows") for _, _, data in g.edges(data=True)]
+        edge_recip = [data.get("request_rows") for _, _, data in g.edges(data=True)]
         assert len(edge_recip) == 2, f"Expected 2 parallel edges, got {len(edge_recip)}"
-        assert all(rows is not None for rows in edge_recip), "Both edges must carry reciprocal_rows"
+        assert all(rows is not None for rows in edge_recip), "Both edges must carry request_rows"
         # The parent and staff reciprocal arrays are distinguishable by request_id prefix.
         all_request_ids = {row["request_id"] for rows in edge_recip if rows for row in rows}
         assert all_request_ids == {"req-parent-1", "req-parent-2", "req-staff-1", "req-staff-2"}, (

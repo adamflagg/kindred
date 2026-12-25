@@ -999,7 +999,7 @@ class TestFailedRunPersistsDetails:
     async def test_failure_path_uses_short_session_label(self, mock_solver_input):
         """Failure-path source_label must use the short `{cm_id}` shape so failed
         sweep children align visually with successful siblings in the impact-analysis
-        UI. Successful runs produce labels like "2 · CM" via build_run_details
+        UI. Successful runs produce labels like "S2 · CM" via build_run_details
         → _lookup_session_short_name; the failure path runs before PocketBase auth and
         can't fetch the session name, so it falls back to the same `{cm_id}` form that
         _lookup_session_short_name emits on lookup failure.

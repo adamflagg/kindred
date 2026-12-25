@@ -427,3 +427,42 @@ class TestEdgeBunkCarveOut:
         assert "edge_age_overflow_b0" in ctx.soft_constraint_violations
         overflow_var, _ = ctx.soft_constraint_violations["edge_age_overflow_b0"]
         assert solver.Value(overflow_var) == 1
+
+
+class TestNoBirthdate:
+    """A camper with no birthdate has no age, so the 24-month cap leaves them out (owner, 2026-12-23).
+
+    Read as age 0, they could share a middle cabin with nobody.
+    """
+
+    @staticmethod
+    def _solve_in_middle_bunk(ages: list[int | None], missing: str = "") -> int:
+        """Force one camper per entry (months, or None for no birthdate) into B-5, the middle of three cabins."""
+        campers = [
+            _person_with_age_months(1001 + i, months)
+            if months is not None
+            else create_person(1001 + i, "Vikram", "Igwe", "M", 5, birthdate=missing)
+            for i, months in enumerate(ages)
+        ]
+        ctx = build_solver_context(
+            persons=campers,
+            bunks=[create_bunk(cm_id=2000 + i, name=f"B-{3 + 2 * i}", gender="M", capacity=12) for i in range(3)],
+            config_overrides={"constraint.age_spread.preferred_bonus": 500},
+        )
+        add_age_spread_constraints(ctx)
+        for person_idx in range(len(campers)):
+            ctx.model.Add(ctx.assignments[(person_idx, 1)] == 1)
+        return int(cp_model.CpSolver().Solve(ctx.model))
+
+    def test_they_can_share_a_middle_cabin(self):
+        assert is_optimal_or_feasible(self._solve_in_middle_bunk([144, 150, None]))
+
+    def test_the_cap_still_holds_for_the_rest_of_the_cabin(self):
+        assert self._solve_in_middle_bunk([144, 169, None]) == cp_model.INFEASIBLE
+
+    def test_a_session_where_nobody_has_one_still_solves(self):
+        assert is_optimal_or_feasible(self._solve_in_middle_bunk([None, None]))
+
+    def test_an_unreadable_birthdate_is_no_birthdate(self):
+        """Check Bunking lists that camper as having none; the solve must leave them out too, not fail."""
+        assert is_optimal_or_feasible(self._solve_in_middle_bunk([144, 150, None], missing="not a date"))

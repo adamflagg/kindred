@@ -68,9 +68,10 @@ describe('session label width (no label is cut)', () => {
 const types = { 'Session 1': 'main', [AG_RAW]: 'ag' }
 const dates = { 'Session 1': '2026-06-15', [AG_RAW]: '2026-07-01' }
 
-const cancelRow = (session_cm_id: number, session_name: string) => ({
+const cancelRow = (session_cm_id: number, session_name: keyof typeof types) => ({
   session_cm_id,
   session_name,
+  session_type: types[session_name],
   total_cancelled: 3,
   was_enrolled: 2,
   was_waitlisted: 1,
@@ -121,9 +122,10 @@ describe('Waitlist by Session', () => {
         {
           session_cm_id: 2,
           session_name: AG_RAW,
+          session_type: 'ag',
           no_enrollment: 1,
           has_enrollment: 1,
-          enrolled_in: [{ session_cm_id: 1, session_name: AG_RAW, count: 1 }],
+          enrolled_in: [{ session_cm_id: 1, session_name: AG_RAW, session_type: 'ag', count: 1 }],
         },
       ] as never,
       dates,

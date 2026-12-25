@@ -16,6 +16,7 @@ const onGroupCreated = vi.fn()
 const createMock = vi.fn().mockResolvedValue({ id: 'new-group' })
 
 let mockSelectedGroupId: string | null = null
+let mockMembersByGroup: Record<string, unknown[]> = {}
 const groupList = [{ id: 'group-abc', name: 'The Lovins', color: '#ec4899' }]
 const pendingList = [
   { id: 'pb-1', person_cm_id: 1000001, name: 'Emma Johnson', attendee_id: 'att-1' },
@@ -38,7 +39,10 @@ vi.mock('@tanstack/react-query', async () => {
 
 vi.mock('../lib/pocketbase', () => ({
   pb: {
-    collection: () => ({ create: createMock }),
+    createBatch: () => ({
+      collection: () => ({ create: createMock }),
+      send: () => Promise.resolve([]),
+    }),
     authStore: { record: { email: 'test@example.com' } },
   },
   getCurrentUserEmail: () => 'test@example.com',
@@ -60,6 +64,7 @@ vi.mock('../contexts/LockGroupContext', () => ({
   useLockGroupContext: () => ({
     groups: groupList,
     selectedGroupId: mockSelectedGroupId,
+    membersByGroup: mockMembersByGroup,
     addCamperToGroup,
   }),
 }))
@@ -74,6 +79,7 @@ beforeEach(() => {
   onGroupCreated.mockClear()
   createMock.mockClear()
   mockSelectedGroupId = null
+  mockMembersByGroup = {}
 })
 
 describe('LockGroupActionBar — Create branch (selectedGroupId=null)', () => {
@@ -167,6 +173,45 @@ describe('LockGroupActionBar — Add branch (selectedGroupId set)', () => {
       expect(addCamperToGroup).toHaveBeenCalled()
     })
     expect(createMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('LockGroupActionBar — a group nobody can bunk', () => {
+  const girl = { ...pendingList[0], gender: 'F' }
+  const boy = { ...pendingList[1], gender: 'M' }
+  const show = (pendingCampers: unknown[]) => {
+    mockSelectedGroupId = 'group-abc'
+    render(
+      <LockGroupActionBar
+        pendingCampers={pendingCampers as Camper[]}
+        sessionPbId="sess-1"
+        scenarioId="scn-1"
+        year={2026}
+        onClearPending={onClearPending}
+        onGroupCreated={onGroupCreated}
+      />
+    )
+    return screen.getByRole('button', { name: /add to group/i })
+  }
+
+  it('will not add a boy and a girl picked together', () => {
+    expect(show([girl, boy])).toBeDisabled()
+    expect(screen.getByText(/^Cross-gender/)).toBeInTheDocument()
+  })
+
+  it('will not add a boy to a group of girls', () => {
+    mockMembersByGroup = {
+      'group-abc': [{ expand: { attendee: { expand: { person: { gender: 'F' } } } } }],
+    }
+    expect(show([boy])).toBeDisabled()
+    expect(screen.getByText(/^Cross-gender/)).toBeInTheDocument()
+  })
+
+  it('adds a girl to a group of girls', () => {
+    mockMembersByGroup = {
+      'group-abc': [{ expand: { attendee: { expand: { person: { gender: 'F' } } } } }],
+    }
+    expect(show([girl])).toBeEnabled()
   })
 })
 

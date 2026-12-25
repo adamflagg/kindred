@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Permission } from '../../../constants/permissions'
 import { useAidAidOnNoRequest, useAidIntakeForms } from '../../../hooks/camperships/useAidIntake'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
@@ -87,7 +88,11 @@ function Lines({
   // CLOSED-SEASONS-DONE: a closed season's money on no request is history; no request will be added to it.
   const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && read.season_done !== true
   const say = useContext(SeasonStatusContext)
-  const names: SessionIndex = useMemo(() => sessionIndex(read.sessions), [read.sessions])
+  const season = useAidSessionRecords(view.year)
+  const names: SessionIndex = useMemo(
+    () => sessionIndex(read.sessions, season?.values()),
+    [read.sessions, season]
+  )
   const [adding, setAdding] = useState<string | null>(null)
   const shown = useMemo(() => linesInPool(read.lines, pool), [read.lines, pool])
 

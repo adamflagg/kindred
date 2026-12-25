@@ -267,6 +267,7 @@ describe('priorSessionToBarData', () => {
     const [b] = priorSessionToBarData([
       {
         prior_session: 'Session A',
+        session_type: 'main',
         session_cm_id: 9100001,
         base_count: 10,
         returned_count: 5,

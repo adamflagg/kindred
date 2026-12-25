@@ -8,7 +8,7 @@
  */
 
 import type { SeasonFacts, SessionPriceChange } from '../../../hooks/useSeasonFacts'
-import { sessionName } from '../../../utils/sessionName'
+import { seasonNamer, type TypedSessionName } from '../../../utils/sessionName'
 import { isTeenProgramType, type RegistrationSection } from '../../../utils/sessionTypePredicates'
 import { getSessionLengthCategory } from '../../../utils/sessionUtils'
 import { splitWeekendName } from '../../weekend/weekendNames'
@@ -90,6 +90,10 @@ export type ReadOnlyReason = 'cancelled' | 'notRunning'
 export interface SetupRow {
   /** `session_<cm_id>`, or `type_<session type>` for a row standing for every session of its type. */
   key: string
+  /** It has a goal: Forecast lists it, under summer or among the weekend and Bay Area programs (kindred#3696). */
+  takesGoal: boolean
+  /** A row for a goal alone: a B*Mitzvah session, whose fee is on the row above, or every Hebrew class together. */
+  goalOnly: 'bmitzvah' | 'hebrew' | null
   name: string
   /** This year's half of a weekend's name ("Memorial Day Weekend"), or ''. */
   yearName: string
@@ -151,8 +155,8 @@ export const cellKey = (rowKey: string, field: RowField) => `${rowKey}.${field}`
 const isFeeField = (field: RowField): field is FeeField =>
   (FEE_FIELDS as readonly string[]).includes(field)
 
-/** Summer (main, embedded, AG), quest and teen rows carry grades, a cap and a goal as well as a fee. */
-export const hasGradesAndGoal = (section: RegistrationSection) =>
+/** Summer (main, embedded, AG), quest and teen rows carry grades and a cap as well as a goal and a fee. */
+const hasGrades = (section: RegistrationSection) =>
   section === 'summer' || section === 'quest' || section === 'teen'
 
 const holdsAFee = (p: FactsPrice | undefined) =>
@@ -185,29 +189,36 @@ export function adultRegWeekends(
   return pairs
 }
 
+/** Weekend programs, each with a goal beside its fee. The Bay Area ones have theirs on rows of their own (`goalRow`). */
+const WEEKEND_SECTIONS: readonly RegistrationSection[] = ['family', 'adult']
+
 /** One row stands for all of these: in-window SCIT, in-window TLI, and every B*Mitzvah session. */
 const TYPE_ROW_NAMES: Record<string, string> = { scit: 'SCIT', tli: 'TLI', bmitzvah: 'B*Mitzvah' }
 const isCollapsed = (s: SetupSession) =>
   s.session_type === 'bmitzvah' || (s.section === 'teen' && isTeenProgramType(s.session_type))
 
-/** The name staff know a session by here, and this year's half of a weekend's name (""). */
-export function setupName(s: { name: string; session_type: string }): {
-  name: string
-  yearName: string
-} {
-  switch (s.session_type) {
-    case 'ag':
-      return { name: sessionName(s.name, 'ag', 'matrix'), yearName: '' }
-    case 'quest':
-      return { name: sessionName(s.name, 'quest', 'short'), yearName: '' }
-    case 'family':
-    case 'adult':
-      return {
-        name: sessionName(s.name, s.session_type, 'identity'),
-        yearName: splitWeekendName(s.name).qualifier,
+/**
+ * The name staff know each of a season's sessions by here, and this year's half of a weekend's name (""). Two weekends
+ * that would print the same print in full, which holds that half already.
+ */
+export function setupNames(
+  season: readonly TypedSessionName[]
+): (s: TypedSessionName) => { name: string; yearName: string } {
+  const nameOf = seasonNamer(season, 'short')
+  return (s) => {
+    switch (s.session_type) {
+      case 'ag':
+      case 'quest':
+      case 'bmitzvah':
+        return { name: nameOf(s), yearName: '' }
+      case 'family':
+      case 'adult': {
+        const name = nameOf(s)
+        return { name, yearName: name === s.name ? '' : splitWeekendName(s.name).qualifier }
       }
-    default:
-      return { name: s.name, yearName: '' }
+      default:
+        return { name: s.name, yearName: '' }
+    }
   }
 }
 
@@ -282,6 +293,8 @@ export function buildRows(
     const name = TYPE_ROW_NAMES[s.session_type] ?? s.session_type.toUpperCase()
     return {
       key,
+      takesGoal: hasGrades(s.section),
+      goalOnly: null,
       name,
       yearName: '',
       fullName: all.map((x) => x.name).join(', '),
@@ -300,6 +313,7 @@ export function buildRows(
     }
   }
 
+  const nameOf = setupNames(sessions)
   const sessionRow = (s: SetupSession): SetupRow => {
     const own = prices.get(s.cm_id)
     // Family Camp holds the two per-person rates and no price; every other section holds a price and no rates (the
@@ -318,7 +332,9 @@ export function buildRows(
     const key = `session_${String(s.cm_id)}`
     return {
       key,
-      ...setupName(s),
+      takesGoal: hasGrades(s.section) || WEEKEND_SECTIONS.includes(s.section),
+      goalOnly: null,
+      ...nameOf(s),
       fullName: s.name,
       section: s.section,
       stored: { ...figures(key), ...fees },
@@ -332,7 +348,7 @@ export function buildRows(
         s.session_type === 'ag'
           ? {
               rowKey: parentId === null ? null : `session_${String(parentId)}`,
-              name: parent === undefined ? null : setupName(parent).name,
+              name: parent === undefined ? null : nameOf(parent).name,
             }
           : null,
       length: lengthOf(s),
@@ -340,6 +356,37 @@ export function buildRows(
       noWeekend: s.session_type === 'family_adult',
     }
   }
+
+  /** A goal and no fee: every B*Mitzvah session shares one fee, and Forecast lists each; it lists Hebrew once. */
+  const goalRow = (
+    kind: 'bmitzvah' | 'hebrew',
+    key: string,
+    name: string,
+    all: readonly SetupSession[]
+  ): SetupRow => {
+    const off = all.map((s) => readOnlyOf(s.cm_id))
+    return {
+      key,
+      takesGoal: true,
+      goalOnly: kind,
+      name,
+      yearName: '',
+      fullName: all.map((s) => s.name).join(', '),
+      section: 'downTheMountain',
+      stored: { ...figures(key), ...NO_FEES },
+      priceCmIds: [],
+      memberPrices: [],
+      sessions: all.length,
+      feesDiffer: false,
+      readOnly: off.includes(null) ? null : (off[0] ?? null),
+      feesLocked: false,
+      feeFrom: null,
+      length: null,
+      hasAdultReg: false,
+      noWeekend: false,
+    }
+  }
+  const ofType = (type: string) => sessions.filter((s) => s.session_type === type)
 
   const seen = new Set<string>()
   const rows: SetupRow[] = []
@@ -353,6 +400,13 @@ export function buildRows(
     seen.add(s.session_type)
     rows.push(typeRow(s))
   }
+  rows.push(
+    ...ofType('bmitzvah')
+      .map((s) => goalRow('bmitzvah', `session_${String(s.cm_id)}`, nameOf(s).name, [s]))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  )
+  const classes = ofType('hebrew')
+  if (classes.length > 0) rows.push(goalRow('hebrew', 'type_hebrew', 'Hebrew', classes))
   return rows
 }
 
@@ -597,8 +651,9 @@ export function buildWrites({
 }): SetupWrites {
   const subcategory = String(year)
   const shown = shownRows(rows, edits)
-  // Fee-only sections never create or touch a config row; a read-only row shows its stored values, so never changes.
-  const figureRows = shown.filter((r) => hasGradesAndGoal(r.section))
+  // A read-only row shows its stored values, so it never changes.
+  const gradeRows = shown.filter((r) => hasGrades(r.section))
+  const goalRows = shown.filter((r) => r.takesGoal)
   const changed = (field: SeasonField) => seasonChanged(field, edits, stored)
 
   return {
@@ -621,7 +676,7 @@ export function buildWrites({
         description: d.description,
       },
     })),
-    grades: figureRows
+    grades: gradeRows
       .filter((r) => changedFields(r, GRADE_FIELDS).length > 0)
       .map((r) => ({
         id: gradeRecords.find((g) => g.config_key === gradeKey(r.key))?.id,
@@ -651,7 +706,7 @@ export function buildWrites({
           },
         ]
       : [],
-    goals: figureRows
+    goals: goalRows
       .filter((r) => changedFields(r, ['participant_goal']).length > 0)
       .map((r) => {
         const record = budgetRecords.find((b) => b.config_key === r.key)

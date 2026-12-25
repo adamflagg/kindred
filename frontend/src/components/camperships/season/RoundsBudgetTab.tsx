@@ -52,6 +52,10 @@ interface OpenPlan {
   readonly typed: TypedPlan
 }
 
+/** The budget section as stored: it changes only when the budget does (rules/precondition.ts). */
+const budgetFingerprint = (draft: ApiAidRulesDraft) =>
+  draft.sections.find((s) => s.section === 'budget')?.fingerprint
+
 /** Download CSV on the tab bar's right (spec §5.2 H): every pool, round and the total, whatever is folded. */
 export function RoundsBudgetCsv() {
   const year = useYear()
@@ -220,6 +224,9 @@ function RoundsBudgetBody({ budget, view }: { budget: ApiAidBudget; view: AidVie
               version: (draft.data ?? plan.draft).version,
               budget_total_locked: (draft.data ?? plan.draft).budget_total_locked ?? false,
             }}
+            budgetMoved={
+              budgetFingerprint(draft.data ?? plan.draft) !== budgetFingerprint(plan.draft)
+            }
             pools={plan.pools}
             opened={plan.opened}
             typed={plan.typed}

@@ -505,12 +505,6 @@ const CAPTIONS: ReadonlyArray<
     'block caption, semibold (create request)',
   ],
   [
-    'stackXs',
-    [`${C}SplitRequestModal.tsx`],
-    ['editor.caption-compact'],
-    'block caption, xs (split request)',
-  ],
-  [
     'stackIcon',
     [`${C}FeedbackModal.tsx`],
     ['editor.caption-stack'],
@@ -525,7 +519,7 @@ const CAPTIONS: ReadonlyArray<
   [
     'compact',
     [`${ADM}users/RoleDrawer.tsx`],
-    ['editor.caption-inline', 'editor.caption-stack-xs'],
+    ['editor.caption-inline'],
     'xs medium caption (role drawer)',
   ],
   [
@@ -543,7 +537,7 @@ const CAPTIONS: ReadonlyArray<
   [
     'lodging',
     [`${ADM}lodging/lodgingStyles.ts`],
-    ['editor.caption-stack-xs'],
+    ['editor.caption-compact'],
     'muted block caption, the lodging forms LABEL; toolbar.text-control-label-xs is the same face without block',
   ],
   [

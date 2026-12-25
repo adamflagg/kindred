@@ -174,11 +174,13 @@ type attendeeSyncRun struct {
 	Retired int
 }
 
-// enrollmentDeleteHoldReason says why the enrollment-orphan deletes must wait, or "" when the
+// enrollmentDeleteHoldReason says why the deletes that go by enrollment must wait, or "" when the
 // season's newest attendee sync (nil: none on record) was complete enough to trust (UB-3327-3,
-// CodeRabbit's Major on #3327).
+// CodeRabbit's Major on #3327). They are this job's two draft deletes and the bunk request cleanup
+// (purgeOrphanedRequests). The nightly's declines of a request whose friend is not enrolled wait by
+// the same rule, in target_enrollment_reconcile.py.
 //
-// Both deletes read "no longer enrolled" off the attendees table, and an incomplete attendee
+// All of them read "no longer enrolled" off the attendees table, and an incomplete attendee
 // sync can drop an enrolled camper's row from it. Each condition below is one way that happens:
 //
 //   - a failed run, or one that counted an infrastructure error: a person that errors before it
@@ -189,7 +191,8 @@ type attendeeSyncRun struct {
 //     next full one, which re-creates the rows and leaves the drafts alone; a person who really
 //     left is still gone next time, and that run removes nothing, so the deletes go ahead then.
 //
-// Holding costs a day. Deleting on a bad night costs staff their hand-placed drafts.
+// Holding costs a day. Deleting on a bad night costs staff their hand-placed drafts, or the
+// requests they made and decided on. A hold that lasts is told to staff (enrollmentHoldNights).
 func enrollmentDeleteHoldReason(run *attendeeSyncRun) string {
 	switch {
 	case run == nil:

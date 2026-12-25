@@ -48,6 +48,17 @@ async def test_history_reads_include_reversed_rows() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_households_commitment_ids_are_read_whatever_their_status() -> None:
+    """The household page's history names a commitment after it is withdrawn or posted, so no status is filtered."""
+    pb, calls = _pb([SimpleNamespace(id="grt000000000001"), SimpleNamespace(id="grt000000000002")])
+    ids = await FinancialAidRepository(pb).fetch_commitment_ids(2031, [1000001, 1000002])
+    assert ids == {"grt000000000001", "grt000000000002"}
+    pb.collection.assert_called_once_with("aid_grants")
+    assert calls[0]["filter"] == "year = 2031 && (household_cm_id = 1000001 || household_cm_id = 1000002)"
+    assert (calls[0]["fields"], calls[0]["sort"]) == ("id", "id")
+
+
+@pytest.mark.asyncio
 async def test_reversed_aid_reads_only_reversed_rows_in_the_two_aid_categories() -> None:
     pb, calls = _pb()
     await FinancialAidRepository(pb).fetch_reversed_aid(2026, [100])
