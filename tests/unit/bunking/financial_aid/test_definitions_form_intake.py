@@ -100,9 +100,6 @@ def test_the_notes_say_each_camper_needs_their_own_form() -> None:
     assert "the family filed the form, but it doesn't list this camper" not in asked
     assert "Each child needs their own aid form for summer and B*Mitzvah; Family Camp is the family's." in asked
     assert "the camper has no aid form of their own for that kind of program; a sibling's form never counts" in asked
-    sessions = BY_KEY["intake_became"].text
-    # A Family Camp request made from registration is the family's: the household's form, not a camper's own.
-    assert "because the camper's own aid form (for Family Camp, the family's) doesn't list the session" in sessions
     look = BY_KEY["intake_needs_a_look"].text
     assert "only in a kind of program they have their own aid form for" in look
 

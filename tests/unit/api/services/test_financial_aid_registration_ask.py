@@ -218,7 +218,7 @@ def emmas(attendees: list[AttendeeDates], *asks: tuple[float, str], bmitzvah: bo
 def test_nothing_is_told_before_the_first_season_with_dates() -> None:
     assert ASK_DATES_FIRST_SEASON == 2027
     quest = AttendeeDates(EMMA, JOHNSON, QUEST, 2, "2026-02-19 00:00:00.000Z", "2026-02-19 19:00:00.000Z")
-    told: dict[int, tuple[list[Any], list[Any]]] = {2026: ([], []), 2027: ([], [(EMMA, QUEST, False)])}
+    told: dict[int, Told] = {2026: ([], []), 2027: ([], [(EMMA, QUEST, False)])}
     for year in told:
         result = registration_ask_facts(
             year,
