@@ -6,13 +6,17 @@
  * type `access`, not `roles` — `roles` is reserved for role *definitions*
  * (the `roles` collection). The role-assignment cases below sit under Access.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { AuditEntry } from '../../../types/auditLog'
 import {
+  TYPE_LABEL,
   describeEntry,
   fieldChanges,
   formatValue,
+  sentenceText,
   whenTitle,
   type SentencePart,
 } from './auditSentences'
@@ -562,6 +566,37 @@ describe('describeEntry', () => {
       })
     )
     expect(got).toMatch(/^previewed as \[Registrar\], from \d\d:\d\d \(no end recorded\)$/)
+  })
+})
+
+// The server's search looks for these same sentences (api/services/admin_audit_log_words.py).
+describe('the lines the search is held to', () => {
+  interface Line {
+    name: string
+    row: Partial<Omit<AuditEntry, 'fields'>> & { fields?: string }
+    session_name?: string
+    ended?: string
+    sentence: string
+  }
+  const shared = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../../../tests/fixtures/audit_log_lines.json'), 'utf-8')
+  ) as { type_labels: Record<string, string>; base: Partial<AuditEntry>; lines: Line[] }
+
+  it.each(shared.lines.map((line) => [line.name, line] as const))('%s', (_name, line) => {
+    const { fields, ...row } = line.row
+    const named = line.session_name ? { target_label: `${line.session_name} (2027)` } : {}
+    const shown = entry({
+      ...shared.base,
+      ...row,
+      ...named,
+      fields: fields?.split(' ') ?? [],
+      ended: line.ended ?? null,
+    })
+    expect(sentenceText(describeEntry(shown))).toBe(line.sentence)
+  })
+
+  it('the type labels', () => {
+    expect(TYPE_LABEL).toEqual(shared.type_labels)
   })
 })
 
