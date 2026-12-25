@@ -26,8 +26,8 @@ describe('cardView retired sessions (OD-08)', () => {
     const weekend = CATALOG.find((s) => s.type === 'family')!
     const [kept, gone] = ['Family Camp 9: Harvest', 'Family Camp 9: Lanterns']
     const sessions: CatalogSession[] = [
-      ...CATALOG.map((s) => (s === weekend ? { ...s, name: kept! } : s)),
-      { ...weekend, cmId: 9300231, name: gone!, retired: true },
+      ...CATALOG.map((s) => (s === weekend ? { ...s, name: kept } : s)),
+      { ...weekend, cmId: 9300231, name: gone, retired: true },
     ]
     const rows = rowsOf(cardView(pcDoc(), GROUPS, sessions, new Set()))
     const row = rows.find((r) => r.session.cmId === weekend.cmId)
