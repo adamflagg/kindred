@@ -1998,7 +1998,7 @@ jobs:
         set -o pipefail
         # `go test -run` exits 0 on a pattern that matches nothing, so each
         # test must be seen to PASS by name, or this step asserted nothing.
-        TESTS="TestNoCollectionIsReachableAnonymously TestNoPersonalDataIsReadableByAnySignedInUser TestAnyAuthReadRatchet"
+        TESTS="TestNoCollectionIsReachableAnonymously TestNoPersonalDataIsReadableByAnySignedInUser TestBunkingStaffReadTheWeekendNoteTables TestAnyAuthReadRatchet"
         go test -count=1 . -run "^($(echo "$TESTS" | tr ' ' '|'))\$" -v 2>&1 \
           | tee "$RUNNER_TEMP/rule-probes.log"
         for t in $TESTS; do

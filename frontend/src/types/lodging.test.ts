@@ -352,8 +352,8 @@ void _exhaustiveBunkingRequestChange
  * would be a data change, not a refactor, however the panel chooses to spell
  * it for staff (`DISPLAY_LABELS`). `authorship` paints nothing since the
  * 2026-08-17 review standardised every block on the amber rail, but it is what
- * `_may_read_staff_notes` uses to decide whether a staff-authored block is
- * sent to this client at all — a regen dropping it would reopen that hole.
+ * draws the Staff tag and keeps staff's words out of the family's marks — a
+ * regen dropping it would lose both.
  */
 const _exhaustiveRequestTextBlock: Required<RequestTextBlockRow> = {
   source_field: 'COVID-19 Bunking Requests',

@@ -74,17 +74,16 @@ def _service() -> LodgingRosterService:
     return LodgingRosterService(LodgingRepository(pb))
 
 
-def _may_read_staff_notes(user: AuthUser) -> bool:
-    """Whether this caller may see the two staff-authored request blocks.
+def _may_read_private_notes(user: AuthUser) -> bool:
+    """Whether this caller may read what families and staff wrote.
 
-    `BunkingNotes Notes` and `Internal Bunk Notes` are `original_bunk_requests`
-    rows -- a table whose own PocketBase listRule is `bunking.manage`, and
-    whose raw `content` every other API route (`api/routers/debug.py`) serves
-    only to an admin. `/roster` below is open to any authenticated user, so
-    the blocks are withheld here rather than at the read, which is cached per
-    year and shared across callers. Same predicate as `require_permission`,
-    admin included; it is a boolean rather than a dependency because the rest
-    of the payload stays open.
+    Owner ruling, 2026-12-24: the same permission as summer's private camper
+    notes, whose own tables (`original_bunk_requests`, `subject_notes`) are
+    listed behind `bunking.manage`. `/roster` below is open to any signed-in
+    user, so the notes are taken off its payload for everyone else
+    (`_withhold_private_notes`). Same predicate as `require_permission`, admin
+    included; it is a boolean rather than a dependency because the rest of the
+    payload stays open.
     """
     return user.is_admin or Permission.BUNKING_MANAGE in user.permissions
 
@@ -178,21 +177,19 @@ async def get_weekend_roster(
     `lodging_availability` rows resolve for every plan. See `set_availability`
     below, which steers exactly the half that varies.
 
-    OPEN to any authenticated user, with ONE screen-reduction inside the
-    payload: the two staff-authored free-text blocks need `bunking.manage`.
-    See `_may_read_staff_notes`. The family-authored blocks and `request_text`
-    stay ungated, exactly as before -- a household's own housing ask is a
-    placement input (kindred#2398), and the adult guest's Jotform
-    `bunking_request` (kindred#2759) travels only to the same bunking.manage
-    holder.
+    OPEN to any authenticated user, WITHOUT THE NOTES: what a family wrote on
+    its forms, the arrival time it typed, what staff wrote about it, a
+    write-in's note and a guest's Jotform request (kindred#2759) all need
+    `bunking.manage`. See `_may_read_private_notes`. The answers picked from a
+    list (the share question, the need flags) stay, as names and cabins do.
     """
     try:
         return await _service().build_roster(
             year,
             session_cm_id,
             scenario,
-            include_staff_notes=_may_read_staff_notes(user),
-            include_bunking_request=_may_read_staff_notes(user),
+            include_private_notes=_may_read_private_notes(user),
+            include_bunking_request=_may_read_private_notes(user),
         )
     except SessionNotFoundError as exc:
         raise _weekend_404(year, session_cm_id) from exc

@@ -431,8 +431,7 @@ describe('per-field split', () => {
 
   it('relabels the DISPLAY only, and leaves every source-field identity alone', () => {
     // The keys are CampMinder field names, not captions. `REQUEST_TEXT_SOURCES`
-    // keys block order and the authorship lane on them, `_may_read_staff_notes`
-    // gates the two staff fields on the table they come from, and the Go
+    // keys block order and the authorship lane on them, and the Go
     // ingest maps them to `custom_field_defs` cm_ids and CSV slugs. A display
     // map that renamed the identity would be a data change wearing a label
     // change's clothes -- so all three relabelled fields are asserted here,
@@ -790,9 +789,8 @@ describe('one treatment, and the lane is data rather than colour', () => {
     // design gave these two a grey rail so an internal note could not read
     // as a family's own ask; the amber rail that replaced it is now gone
     // too. What survives across every rework is that staff- and
-    // family-authored text render IDENTICALLY -- `authorship` still decides
-    // whether these blocks reach the client at all (`_may_read_staff_notes`),
-    // which the next test pins.
+    // family-authored text render IDENTICALLY -- `authorship` still reaches
+    // the row, which the next test pins.
     render(
       <ShareRequestPanel
         party={party({

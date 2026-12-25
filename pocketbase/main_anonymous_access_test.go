@@ -61,17 +61,14 @@ var anyAuthReadGaps = []string{
 	"bunk_assignments",
 
 	// Family-camp lodging: which household sleeps where, and the free text
-	// staff type about families (occupant names, write-ins, raw cabin strings).
+	// staff type about families (raw cabin strings).
 	"lodging_assignments",
 	"lodging_assignments_draft",
 	"lodging_assignment_history",
-	"lodging_availability",
 	"lodging_friend_groups",
 	"lodging_friend_group_members",
 	"lodging_ingest_issues",
 	"lodging_unit_aliases",
-	"lodging_write_ins",
-	"lodging_write_ins_draft",
 
 	// No person columns, but `value` is free-form JSON the app writes settings
 	// into, and nothing constrains what lands there. Not classified
@@ -425,6 +422,37 @@ func TestNoPersonalDataIsReadableByAnySignedInUser(t *testing.T) {
 		t.Error(problem)
 	}
 	requireProbed(t, probed, "users", "persons", "attendees", "bunk_requests", "lodging_assignments")
+}
+
+// TestBunkingStaffReadTheWeekendNoteTables is the other half of the gate those
+// three left the ratchet by: `bunking.manage` still opens them, as it does
+// summer's subject_notes, so the rule names the permission the app grants.
+func TestBunkingStaffReadTheWeekendNoteTables(t *testing.T) {
+	p := newRuleProbe(t)
+	token, userID := p.plainUser(t)
+	user, err := p.app.FindRecordById("users", userID)
+	if err != nil {
+		t.Fatalf("find the plain user: %v", err)
+	}
+	user.Set("cached_permissions", []string{"bunking.manage"})
+	if err = p.app.SaveNoValidate(user); err != nil {
+		t.Fatalf("grant bunking.manage: %v", err)
+	}
+
+	noteTables := []string{"lodging_availability", "lodging_write_ins", "lodging_write_ins_draft", "subject_notes"}
+	var probed []string
+	for _, c := range p.collections {
+		if !slices.Contains(noteTables, c.Name) {
+			continue
+		}
+		probed = append(probed, c.Name)
+		for _, a := range []probeAction{probeList, probeView} {
+			if in, ok := p.controlled(t, c, a, token, userID); ok && !in {
+				t.Errorf("%s: bunking.manage was refused a %s by %s", c.Name, a.name, p.liveRule(c, a))
+			}
+		}
+	}
+	requireProbed(t, probed, noteTables...)
 }
 
 // plainUser seeds a second users record -- distinct from the probed row, so a

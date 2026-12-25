@@ -255,41 +255,32 @@ class TestRosterEndpoint:
         assert body["counts"]["parties_total"] == 0
 
 
-class TestStaffAuthoredBlocksNeedBunkingManage:
-    """`/roster` is open, but the two staff-authored blocks inside it are not.
-
-    `BunkingNotes Notes` and `Internal Bunk Notes` come from
-    `original_bunk_requests`, whose PocketBase listRule is `bunking.manage`
-    and whose raw `content` every other route serves only to an admin
-    (`api/routers/debug.py`). This endpoint takes any authenticated user, so
-    the wiring below -- not the service, which its own tests pin -- is what
-    stops internal staff commentary reaching a caller who holds nothing.
-
-    Asserts on the ARGUMENT rather than the payload for the reason
-    `TestScenarioParameter` gives: an empty-fixture payload assertion passes
-    just as happily when the flag never reaches the service at all.
+class TestPrivateNotesNeedBunkingManage:
+    """`/roster` is open, but the notes inside it are not (owner ruling,
+    2026-12-24). What leaves the server is pinned in test_lodging_private_notes.py;
+    this pins the wiring.
     """
 
     @staticmethod
-    def _include_staff_notes_for(user: AuthUser, mock_pb: MagicMock) -> bool:
+    def _include_private_notes_for(user: AuthUser, mock_pb: MagicMock) -> bool:
         app = _build_app(user, mock_pb)
         with patch("api.routers.lodging.LodgingRosterService") as service_cls:
             service_cls.return_value.build_roster = AsyncMock(return_value=_EMPTY_ROSTER)
             with patch("api.routers.lodging.pb", mock_pb):
                 response = TestClient(app).get("/api/lodging/roster", params={"year": 2026, "session_cm_id": 1000001})
             assert response.status_code == 200
-            return bool(service_cls.return_value.build_roster.await_args.kwargs["include_staff_notes"])
+            return bool(service_cls.return_value.build_roster.await_args.kwargs["include_private_notes"])
 
     def test_a_caller_holding_nothing_does_not_get_them(self, mock_pb: MagicMock) -> None:
-        assert self._include_staff_notes_for(_plain_user(), mock_pb) is False
+        assert self._include_private_notes_for(_plain_user(), mock_pb) is False
 
     def test_a_caller_holding_bunking_manage_does(self, mock_pb: MagicMock) -> None:
-        assert self._include_staff_notes_for(_manage_user(), mock_pb) is True
+        assert self._include_private_notes_for(_manage_user(), mock_pb) is True
 
     def test_an_admin_does(self, mock_pb: MagicMock) -> None:
         """Admin passes every permission check on this router, exactly as
         `require_permission` lets it through."""
-        assert self._include_staff_notes_for(ADMIN, mock_pb) is True
+        assert self._include_private_notes_for(ADMIN, mock_pb) is True
 
 
 class TestScenarioParameter:
