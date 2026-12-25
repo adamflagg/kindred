@@ -84,11 +84,6 @@
       "label": "Manage",
       "path": "/manage/*"
     },
-    "manage.config": {
-      "area": "manage",
-      "label": "Manage › Config",
-      "path": "/manage/config/*"
-    },
     "manage.lineage": {
       "area": "manage",
       "label": "Manage › Session Lineage",
@@ -143,6 +138,11 @@
       "area": "summer",
       "label": "Summer › Sessions",
       "path": "/summer/sessions"
+    },
+    "summer.setup": {
+      "area": "summer",
+      "label": "Summer › Setup",
+      "path": "/summer/setup/*"
     },
     "weekend": {
       "area": "weekend",

@@ -1,12 +1,12 @@
 // Commit A for plan 06 (toolbars): the config tab's search box (typed, so the clear button shows) and its
 // floating Save/Discard cluster, pinned on the unmigrated code. Mocks follow tabs.config.capture.test.tsx and
-// ConfigTab.test.tsx.
+// SummerSetupPage.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
 
@@ -97,9 +97,9 @@ function client() {
 function renderConfig() {
   return render(
     <QueryClientProvider client={client()}>
-      <MemoryRouter initialEntries={['/manage/config/solver']}>
+      <MemoryRouter initialEntries={['/summer/setup/optimizer']}>
         <Routes>
-          <Route path="/manage/config/:category" element={<ConfigTab />} />
+          <Route path="/summer/setup/:tab" element={<SummerSetupPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>

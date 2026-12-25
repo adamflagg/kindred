@@ -279,15 +279,15 @@ describe('ScenarioContext — last-active-scenario restore', () => {
 
     const scenarioAlpha = makeScenario('scenario-alpha')
 
-    // Phase 1: initial mount (currentSessionId=undefined) — return empty list
-    // Phase 2: immediately after loadScenarios(1001) — still loading, return empty list
+    // Phase 1: initial mount (currentSessionId=undefined) — no list yet
+    // Phase 2: immediately after loadScenarios(1001) — still loading, no list yet
     // This simulates the window where React Query hasn't fetched for session 1001 yet.
     // In this window the bug fires: persist effect sees restoreCompleted=true + null scenario
     // → clears the key for session 1001 before restore can read it.
     let scenariosPhase: 'loading' | 'loaded' = 'loading'
     mockSavedScenarios.mockImplementation(() => {
       if (scenariosPhase === 'loading') {
-        return { data: [], isLoading: true, error: null }
+        return { data: undefined, isLoading: true, error: null }
       }
       return { data: [scenarioAlpha], isLoading: false, error: null }
     })

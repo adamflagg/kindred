@@ -1,17 +1,15 @@
 /**
- * Hook to fetch all geo_overrides with coordinates across all categories.
+ * The spots staff saved by hand, for the Geographic map to draw over its built-in table.
  *
- * Returns a Map<string, LatLng> keyed by "category:canonical_name" for use
- * with getLocationCoordsWithOverrides to overlay admin-geocoded locations
- * on the GeoAnalysis map.
+ * Returns a Map<string, LatLng> keyed by "category:canonical_name" for `getLocationCoordsWithOverrides`. Reads the
+ * endpoint anyone signed in may call: the full rows need metrics.geo, and most people who open that page lack it.
  */
 
 import { useQuery } from '@tanstack/react-query'
 import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
-import { fetchOverrides } from '../services/geoService'
+import { fetchPlaceCoords } from '../services/geoService'
 import type { LatLng } from '../data/californiaGeo'
-import { GEO_CATEGORIES } from '../components/admin/geoConstants'
 
 export function useGeoOverrideCoords(year: number) {
   const { fetchWithAuth } = useApiWithAuth()
@@ -19,19 +17,10 @@ export function useGeoOverrideCoords(year: number) {
   const query = useQuery({
     queryKey: queryKeys.geoOverrideCoords(year),
     queryFn: async () => {
-      const results = await Promise.all(
-        GEO_CATEGORIES.map((cat) => fetchOverrides(cat, year, fetchWithAuth))
+      const places = await fetchPlaceCoords(year, fetchWithAuth)
+      return new Map<string, LatLng>(
+        places.map(({ category, name, lat, lng }) => [`${category}:${name}`, [lat, lng]])
       )
-
-      const coordMap = new Map<string, LatLng>()
-      for (const overrides of results) {
-        for (const o of overrides) {
-          if (o.lat !== null && o.lng !== null) {
-            coordMap.set(`${o.category}:${o.canonical_name}`, [o.lat, o.lng])
-          }
-        }
-      }
-      return coordMap
     },
     ...syncDataOptions,
   })

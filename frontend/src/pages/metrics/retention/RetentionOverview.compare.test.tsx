@@ -157,7 +157,7 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
 const setFilterMock = vi.fn()
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter: setFilterMock, DrilldownModal: () => null }),
+  useDrilldown: () => ({ setFilter: setFilterMock, drilldownModal: null }),
 }))
 vi.mock('../../../components/metrics/BreakdownChart', () => ({ BreakdownChart: () => null }))
 

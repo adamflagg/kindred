@@ -205,7 +205,7 @@ export default function WaitlistAnalysis() {
   const fallbackLine = (count: number | undefined) =>
     genderNoteN !== undefined && <GenderFallbackLine n={genderNoteN} count={count ?? 0} short />
 
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -668,7 +668,7 @@ export default function WaitlistAnalysis() {
               )}
 
             {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}
-            <DrilldownModal />
+            {drilldownModal}
           </div>
         )
       }}

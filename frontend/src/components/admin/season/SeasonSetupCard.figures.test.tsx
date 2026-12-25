@@ -97,11 +97,13 @@ beforeEach(() => {
 })
 
 describe('SeasonSetupCard: grades, caps and goals', () => {
-  it('names every column once', async () => {
+  it('names every column, a goal over both halves', async () => {
     renderSeasonSetup()
     await screen.findByText('Starter Camp')
-    for (const head of ['Session', 'Grades', 'Cap', 'Goal'])
+    for (const head of ['Session', 'Grades', 'Cap'])
       expect(screen.getByText(head)).toBeInTheDocument()
+    // Summer's, and since kindred#3696 Family Camp's
+    expect(screen.getAllByText('Goal')).toHaveLength(2)
   })
 
   // Adam, 2026-12-23: a heading sits centered over its boxes, so it is as wide as they are and hugs the same edge.
@@ -475,11 +477,11 @@ describe('SeasonSetupCard: fees', () => {
     expect(screen.queryByText('Session 4')).toBeNull()
   })
 
-  it('a Family Camp session has no grades, cap or goal', async () => {
+  it('a Family Camp session has no grades or cap', async () => {
     renderSeasonSetup()
     await findBox('Family Weekend Fee')
     expect(screen.queryByRole('button', { name: /Family Weekend.*Grade/ })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: /Family Weekend (Goal|Cap)/ })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: /Family Weekend Cap/ })).toBeNull()
   })
 
   // An AG session's fee is its parent's (owner, 2026-12-18): never typed, never saved.

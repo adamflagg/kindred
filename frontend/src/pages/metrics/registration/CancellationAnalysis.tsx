@@ -216,7 +216,7 @@ export default function CancellationAnalysis() {
     pageNotes.length + 1
   )
 
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -838,7 +838,7 @@ export default function CancellationAnalysis() {
             )}
 
             <DefinitionNotes notes={[...pageNotes, ...(compareBasis?.notes ?? [])]} />
-            <DrilldownModal />
+            {drilldownModal}
           </div>
         )
       }}

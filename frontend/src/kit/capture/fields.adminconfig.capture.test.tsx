@@ -1,5 +1,5 @@
 // Kit capture 09b (field): the config value inputs (text, number, range). Harness follows
-// ConfigInputs.test.tsx. The ConfigTab search is ToolbarSearch (captured by plan 06).
+// ConfigInputs.test.tsx. The SummerSetupPage search is ToolbarSearch (captured by plan 06).
 import { render } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
 

@@ -112,7 +112,7 @@ describe('PartyRequestSections — Anything else', () => {
       'Anything else',
       'Bunking Notes',
       'Internal Bunk Notes',
-      'Share Bunk With',
+      'Bunk Request Form',
     ])
     const row = screen.getByTestId('anything-else-row')
     expect(row).toHaveTextContent(/^Anything elseThe kids may roll off a bunk bed$/)

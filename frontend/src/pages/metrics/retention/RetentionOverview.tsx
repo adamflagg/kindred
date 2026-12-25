@@ -89,7 +89,7 @@ export default function RetentionOverview() {
   // Build date lookups for chronological session sorting (must be before early returns)
   const sessionDateLookup = useMemo(() => buildSessionDateLookup(sessions), [sessions])
 
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: priorYear,
     sessionCmId: selectedSessionCmId ?? undefined,
     sessionTypes: [...activeSessionTypes],
@@ -587,7 +587,7 @@ export default function RetentionOverview() {
         />
 
         {/* Drilldown Modal */}
-        <DrilldownModal />
+        {drilldownModal}
       </div>
     </Busy>
   )
