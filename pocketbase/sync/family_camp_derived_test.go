@@ -4310,8 +4310,8 @@ func adultsBySlot(t *testing.T, householdValues, personValues []customValueEntry
 }
 
 const (
-	crossedAdultA = "Olivia Chen"
-	crossedAdultB = "Liam Garcia"
+	crossedAdultA = "Pilar Birdsong"
+	crossedAdultB = "Tariq Castellanos"
 )
 
 func crossedHouseholdNames() []customValueEntry {
@@ -4330,12 +4330,12 @@ func TestProcessAdultsSwapsAWholeCrossedForm(t *testing.T) {
 	adults := adultsBySlot(t, crossedHouseholdNames(), adultForm("p_child", 1, map[string]string{
 		// Typed differently from the staff list: only the first word has to
 		// match, whatever its case.
-		"Family Camp-P1 First Name":     " liam R. Garcia",
-		"Family Camp-P2 First Name":     "OLIVIA",
-		"Family Camp-P1 Last Name":      "Garcia",
-		"Family Camp-P2 Last Name":      "Chen",
-		"Family Camp Adult 1 Email":     "liam@example.com",
-		"Family Camp Adult 2 Email":     "olivia@example.com",
+		"Family Camp-P1 First Name":     " tariq R. Castellanos",
+		"Family Camp-P2 First Name":     "PILAR",
+		"Family Camp-P1 Last Name":      "Castellanos",
+		"Family Camp-P2 Last Name":      "Birdsong",
+		"Family Camp Adult 1 Email":     "tariq@example.com",
+		"Family Camp Adult 2 Email":     "pilar@example.com",
 		"Family Camp Adult 1-Pronouns":  "he/him",
 		"Family Camp Adult 2-Pronouns":  "she/her",
 		"Family Camp Gender 1":          "Male",
@@ -4350,9 +4350,9 @@ func TestProcessAdultsSwapsAWholeCrossedForm(t *testing.T) {
 		t.Fatalf("got %d adults, want 2", len(adults))
 	}
 	for slot, want := range map[int]adultData{
-		1: {name: crossedAdultA, firstName: "OLIVIA", lastName: "Chen", email: "olivia@example.com",
+		1: {name: crossedAdultA, firstName: "PILAR", lastName: "Birdsong", email: "pilar@example.com",
 			pronouns: "she/her", gender: "Female", dateOfBirth: "1979-09-02", relationship: "Mother"},
-		2: {name: crossedAdultB, firstName: " liam R. Garcia", lastName: "Garcia", email: "liam@example.com",
+		2: {name: crossedAdultB, firstName: " tariq R. Castellanos", lastName: "Castellanos", email: "tariq@example.com",
 			pronouns: "he/him", gender: "Male", dateOfBirth: "1980-03-04", relationship: "Father"},
 	} {
 		want.householdPBID, want.adultNumber = "hh_1", slot
@@ -4371,13 +4371,13 @@ func TestProcessAdultsSwapsOnlyTheCrossedSiblingsForm(t *testing.T) {
 	aligned := map[string]string{
 		"Family Camp-P1 First Name": crossedAdultA,
 		"Family Camp-P2 First Name": crossedAdultB,
-		"Family Camp Adult 1 Email": "olivia@example.com",
+		"Family Camp Adult 1 Email": "pilar@example.com",
 	}
 	crossed := map[string]string{
 		"Family Camp-P1 First Name":     crossedAdultB,
 		"Family Camp-P2 First Name":     crossedAdultA,
-		"Family Camp Adult 1 Email":     "liam@example.com",
-		"Family Camp Adult 2 Email":     "olivia@example.com",
+		"Family Camp Adult 1 Email":     "tariq@example.com",
+		"Family Camp Adult 2 Email":     "pilar@example.com",
 		"Family Camp-Relationship to 1": "Father",
 		"Family Camp-Relationship to 2": "Mother",
 	}
@@ -4396,8 +4396,8 @@ func TestProcessAdultsSwapsOnlyTheCrossedSiblingsForm(t *testing.T) {
 				adultForm("p_crossed", tc.crossedCMID, crossed)...))
 
 			for slot, want := range map[int][4]string{
-				1: {crossedAdultA, crossedAdultA, "olivia@example.com", "Mother"},
-				2: {crossedAdultB, crossedAdultB, "liam@example.com", "Father"},
+				1: {crossedAdultA, crossedAdultA, "pilar@example.com", "Mother"},
+				2: {crossedAdultB, crossedAdultB, "tariq@example.com", "Father"},
 			} {
 				got := adults[slot]
 				if got == nil {
@@ -4427,9 +4427,9 @@ func TestProcessAdultsLeavesUnclearFormsAlone(t *testing.T) {
 		wantUnclear    int
 	}{
 		{"already in order", crossedAdultA, crossedAdultB, crossedAdultA, crossedAdultB, 0},
-		{"equal first names", "Emma Johnson", "Emma Garcia", "Emma Garcia", "Emma Johnson", 1},
-		{"only one name crosses", crossedAdultA, crossedAdultB, crossedAdultB, "Noah Smith", 1},
-		{"neither name matches", crossedAdultA, crossedAdultB, "Noah Smith", "Sofia Nguyen", 1},
+		{"equal first names", "Quiana Voss", "Quiana Castellanos", "Quiana Castellanos", "Quiana Voss", 1},
+		{"only one name crosses", crossedAdultA, crossedAdultB, crossedAdultB, "Jasper Delacroix", 1},
+		{"neither name matches", crossedAdultA, crossedAdultB, "Jasper Delacroix", "Bianca Quesada", 1},
 		{"no staff list yet", "", "", crossedAdultB, crossedAdultA, 0},
 		{"one name on the form", crossedAdultA, crossedAdultB, crossedAdultB, "", 0},
 	} {
@@ -4467,12 +4467,12 @@ func TestProcessAdultsLeavesUnclearFormsAlone(t *testing.T) {
 func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
 	t.Parallel()
 
-	liamFirst := map[string]string{
-		"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Adult 2 Email": "olivia@example.com",
+	tariqFirst := map[string]string{
+		"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Adult 2 Email": "pilar@example.com",
 		"Family Camp-Relationship to 1": "Father", "Family Camp-Relationship to 2": "Mother",
 	}
-	oliviaFirst := map[string]string{
-		"Family Camp Adult 1 Email": "olivia@example.com", "Family Camp Adult 2 Email": "liam@example.com",
+	pilarFirst := map[string]string{
+		"Family Camp Adult 1 Email": "pilar@example.com", "Family Camp Adult 2 Email": "tariq@example.com",
 		"Family Camp-Relationship to 1": "Mother", "Family Camp-Relationship to 2": "Father",
 	}
 	named := func(p1, p2 string, details map[string]string) map[string]string {
@@ -4480,7 +4480,7 @@ func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
 		form["Family Camp-P1 First Name"], form["Family Camp-P2 First Name"] = p1, p2
 		return form
 	}
-	oneName := maps.Clone(liamFirst)
+	oneName := maps.Clone(tariqFirst)
 	oneName["Family Camp-P1 First Name"] = crossedAdultB
 
 	for _, tc := range []struct {
@@ -4488,11 +4488,11 @@ func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
 		named, unnamed   map[string]string
 		wantCrossedForms int
 	}{
-		{"both crossed", named(crossedAdultB, crossedAdultA, liamFirst), liamFirst, 2},
-		{"both crossed, one name typed", named(crossedAdultB, crossedAdultA, liamFirst), oneName, 2},
-		{"only the named form crossed", named(crossedAdultB, crossedAdultA, liamFirst), oliviaFirst, 1},
-		{"only the nameless form crossed", named(crossedAdultA, crossedAdultB, oliviaFirst), liamFirst, 1},
-		{"both in order", named(crossedAdultA, crossedAdultB, oliviaFirst), oliviaFirst, 0},
+		{"both crossed", named(crossedAdultB, crossedAdultA, tariqFirst), tariqFirst, 2},
+		{"both crossed, one name typed", named(crossedAdultB, crossedAdultA, tariqFirst), oneName, 2},
+		{"only the named form crossed", named(crossedAdultB, crossedAdultA, tariqFirst), pilarFirst, 1},
+		{"only the nameless form crossed", named(crossedAdultA, crossedAdultB, pilarFirst), tariqFirst, 1},
+		{"both in order", named(crossedAdultA, crossedAdultB, pilarFirst), pilarFirst, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -4500,8 +4500,8 @@ func TestProcessAdultsMatchesANamelessFormToItsSibling(t *testing.T) {
 			forms := append(adultForm("p_unnamed", 1, tc.unnamed), adultForm("p_named", 2, tc.named)...)
 			adults := adultsBySlot(t, crossedHouseholdNames(), forms)
 			for slot, want := range map[int][3]string{
-				1: {crossedAdultA, "olivia@example.com", "Mother"},
-				2: {crossedAdultB, "liam@example.com", "Father"},
+				1: {crossedAdultA, "pilar@example.com", "Mother"},
+				2: {crossedAdultB, "tariq@example.com", "Father"},
 			} {
 				got := adults[slot]
 				if row := [3]string{got.name, got.email, got.relationship}; row != want {
@@ -4524,7 +4524,7 @@ func TestCrossedAdultFormsOutvotesOneMistypedAnswer(t *testing.T) {
 	t.Parallel()
 
 	details := map[string]string{
-		"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Adult 2 Email": "olivia@example.com",
+		"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Adult 2 Email": "pilar@example.com",
 		"Family Camp Gender 1": "Male", "Family Camp Gender 2": "Female",
 	}
 	named := maps.Clone(details)
@@ -4545,7 +4545,7 @@ func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
 
 	namedForm := adultForm("p_named", 2, map[string]string{
 		"Family Camp-P1 First Name": crossedAdultB, "Family Camp-P2 First Name": crossedAdultA,
-		"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Adult 2 Email": "olivia@example.com",
+		"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Adult 2 Email": "pilar@example.com",
 		"Family Camp Gender 1": "Male", "Family Camp Gender 2": "Female",
 		"Family Camp-Relationship to 1": "Parent", "Family Camp-Relationship to 2": "Parent",
 	})
@@ -4555,10 +4555,10 @@ func TestProcessAdultsLeavesANamelessFormItCannotMatch(t *testing.T) {
 		unnamed     map[string]string
 		wantUnclear int
 	}{
-		{"nothing in common", map[string]string{"Family Camp Adult 1 Email": "noah@example.com"}, 0},
+		{"nothing in common", map[string]string{"Family Camp Adult 1 Email": "jasper@example.com"}, 0},
 		{"only an answer both parents share", map[string]string{"Family Camp-Relationship to 1": "Parent"}, 0},
 		{"answers point both ways equally", map[string]string{
-			"Family Camp Adult 1 Email": "liam@example.com", "Family Camp Gender 1": "Female"}, 1},
+			"Family Camp Adult 1 Email": "tariq@example.com", "Family Camp Gender 1": "Female"}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -4604,9 +4604,9 @@ func parentDetails(email, born, gender, relationship string) map[string]string {
 func TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder(t *testing.T) {
 	t.Parallel()
 
-	olivia := parentDetails("olivia@example.com", "9/2/1979", "Female", "Mother")
-	liam := parentDetails("liam@example.com", "3/4/1980", "Male", "Father")
-	emma := parentDetails("emma@example.com", "5/6/1981", "Female", "Mother")
+	pilar := parentDetails("pilar@example.com", "9/2/1979", "Female", "Mother")
+	tariq := parentDetails("tariq@example.com", "3/4/1980", "Male", "Father")
+	quiana := parentDetails("quiana@example.com", "5/6/1981", "Female", "Mother")
 
 	for _, tc := range []struct {
 		name           string
@@ -4616,14 +4616,14 @@ func TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder(t *testing.T) {
 		wantTurned     bool
 		wantUnclear    int
 	}{
-		{"only the names cross", crossedAdultA, crossedAdultB, olivia, liam, false, false, 1},
-		{"names and details cross", crossedAdultA, crossedAdultB, olivia, liam, true, true, 0},
-		{"same-sex couple, only the names cross", "Olivia Chen", "Emma Johnson", olivia, emma, false, false, 1},
-		{"same-sex couple, names and details cross", "Olivia Chen", "Emma Johnson", olivia, emma, true, true, 0},
-		{"Sam and Samantha, only the names cross", "Samantha Chen", "Sam Garcia", olivia, liam, false, false, 1},
-		{"Sam and Samantha, names and details cross", "Samantha Chen", "Sam Garcia", olivia, liam, true, true, 0},
+		{"only the names cross", crossedAdultA, crossedAdultB, pilar, tariq, false, false, 1},
+		{"names and details cross", crossedAdultA, crossedAdultB, pilar, tariq, true, true, 0},
+		{"same-sex couple, only the names cross", "Pilar Birdsong", "Quiana Voss", pilar, quiana, false, false, 1},
+		{"same-sex couple, names and details cross", "Pilar Birdsong", "Quiana Voss", pilar, quiana, true, true, 0},
+		{"Sam and Samantha, only the names cross", "Samantha Birdsong", "Sam Castellanos", pilar, tariq, false, false, 1},
+		{"Sam and Samantha, names and details cross", "Samantha Birdsong", "Sam Castellanos", pilar, tariq, true, true, 0},
 		// Neither form can be judged by name, so both are counted, as before.
-		{"one first name for both parents", "Emma Chen", "Emma Johnson", olivia, emma, false, false, 2},
+		{"one first name for both parents", "Quiana Birdsong", "Quiana Voss", pilar, quiana, false, false, 2},
 	} {
 		for order, cmIDs := range map[string][2]int{"sibling merges first": {1, 2}, "sibling merges last": {2, 1}} {
 			t.Run(tc.name+", "+order, func(t *testing.T) {
@@ -4668,9 +4668,9 @@ func TestProcessAdultsChecksACrossedFormAgainstASiblingInOrder(t *testing.T) {
 func TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts(t *testing.T) {
 	t.Parallel()
 
-	olivia := parentDetails("olivia@example.com", "9/2/1979", "Female", "Mother")
-	liam := parentDetails("liam@example.com", "3/4/1980", "Male", "Father")
-	form := parentsForm(crossedAdultB, crossedAdultA, olivia, liam)
+	pilar := parentDetails("pilar@example.com", "9/2/1979", "Female", "Mother")
+	tariq := parentDetails("tariq@example.com", "3/4/1980", "Male", "Father")
+	form := parentsForm(crossedAdultB, crossedAdultA, pilar, tariq)
 
 	for _, tc := range []struct {
 		name    string
@@ -4681,8 +4681,8 @@ func TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts(t *testing.T) {
 		{"the sibling's form is crossed as well", form, 2},
 		{"a sibling in order with no details", parentsForm(crossedAdultA, crossedAdultB, nil, nil), 1},
 		{"a sibling in order, answers point both ways equally", parentsForm(crossedAdultA, crossedAdultB,
-			map[string]string{"Family Camp Adult # Email": "olivia@example.com", "Family Camp Gender #": "Male"},
-			map[string]string{"Family Camp Adult # Email": "liam@example.com", "Family Camp Gender #": "Female"}), 1},
+			map[string]string{"Family Camp Adult # Email": "pilar@example.com", "Family Camp Gender #": "Male"},
+			map[string]string{"Family Camp Adult # Email": "tariq@example.com", "Family Camp Gender #": "Female"}), 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -4701,17 +4701,17 @@ func TestCrossedAdultFormsStillTurnsAFormNoSiblingContradicts(t *testing.T) {
 func TestCrossedAdultFormsDoesNotFollowAFormLeftAlone(t *testing.T) {
 	t.Parallel()
 
-	olivia := parentDetails("olivia@example.com", "9/2/1979", "Female", "Mother")
-	liam := parentDetails("liam@example.com", "3/4/1980", "Male", "Father")
-	nameless := parentsForm("", "", olivia, liam)
+	pilar := parentDetails("pilar@example.com", "9/2/1979", "Female", "Mother")
+	tariq := parentDetails("tariq@example.com", "3/4/1980", "Male", "Father")
+	nameless := parentsForm("", "", pilar, tariq)
 	// The sibling in order gives one answer each, so on its own it would be
 	// outvoted by the form left alone.
 	inOrder := parentsForm(crossedAdultA, crossedAdultB,
-		map[string]string{"Family Camp Adult # Email": "olivia@example.com"},
-		map[string]string{"Family Camp Adult # Email": "liam@example.com"})
+		map[string]string{"Family Camp Adult # Email": "pilar@example.com"},
+		map[string]string{"Family Camp Adult # Email": "tariq@example.com"})
 
 	forms := append(adultForm("p_in_order", 1, inOrder),
-		adultForm("p_names_only", 2, parentsForm(crossedAdultB, crossedAdultA, olivia, liam))...)
+		adultForm("p_names_only", 2, parentsForm(crossedAdultB, crossedAdultA, pilar, tariq))...)
 	forms = append(forms, adultForm("p_nameless", 3, nameless)...)
 
 	crossed, unclear := crossedAdultForms(crossedHouseholdNames(), forms)
@@ -4730,7 +4730,7 @@ func TestProcessAdultsLogsHowManyFormsItSwapped(t *testing.T) {
 	if !strings.Contains(logs.String(), "swapped=1 left_as_typed=0") {
 		t.Errorf("log = %q, want swapped=1 left_as_typed=0", logs)
 	}
-	if strings.Contains(logs.String(), "Garcia") || strings.Contains(logs.String(), "Chen") {
+	if strings.Contains(logs.String(), "Castellanos") || strings.Contains(logs.String(), "Birdsong") {
 		t.Errorf("the log names a parent: %s", logs)
 	}
 }
