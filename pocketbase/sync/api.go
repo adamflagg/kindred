@@ -2465,8 +2465,9 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 	}
 	// The check for a running export and the start are one step in the orchestrator, so of two
 	// presses only one starts.
-	err = orchestrator.RunSingleSyncWithService(context.Background(), "multi_workbook_export", run, origin)
-	if err != nil {
+	if err := orchestrator.RunSingleSyncWithService(
+		context.Background(), "multi_workbook_export", run, origin,
+	); err != nil {
 		const running = "Multi-workbook export already in progress"
 		return e.JSON(http.StatusConflict, map[string]any{
 			"error": running,
