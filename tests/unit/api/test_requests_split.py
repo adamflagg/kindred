@@ -10,6 +10,7 @@ instead of original_bunk_request IDs from source links.
 import sys
 from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -309,7 +310,7 @@ class TestWhatTheKeptRequestStillComesFrom:
 
     def test_a_source_that_is_still_there_goes_on_counting(self, store: FakeRequestStore, client: TestClient) -> None:
         """An age preference keeps its own source when merged with a stronger one (see _pick_survivor)."""
-        ages = {"request_type": "age_preference", "requestee_id": 0}
+        ages: dict[str, Any] = {"request_type": "age_preference", "requestee_id": 0}
         note = store.request("note", "bunking_notes", **ages)
         form = store.request("form", "bunk_request_form", **ages)
         dropdown = store.request("dropdown", "socialize_with", **ages)
@@ -324,7 +325,7 @@ class TestWhatTheKeptRequestStillComesFrom:
 
     def test_without_a_link_it_stays_as_it_was(self, store: FakeRequestStore, client: TestClient) -> None:
         """Nothing stored says which of the two sources was the kept request's own."""
-        both = {"source_fields": ["bunking_notes", "bunk_request_form"], "linked": False}
+        both: dict[str, Any] = {"source_fields": ["bunking_notes", "bunk_request_form"], "linked": False}
         kept = store.request("kept", "bunk_request_form", **both)
         form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET, merged_into=kept, linked=False)
         note = store.request("note", "bunking_notes", requestee_id=0, merged_into=kept, linked=False)
