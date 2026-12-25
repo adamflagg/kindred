@@ -156,7 +156,7 @@ async def test_fee_finds_the_fee_lines_and_nothing_else() -> None:
 @pytest.mark.asyncio
 async def test_words_match_in_any_order_and_across_who_and_what() -> None:
     assert await _found("Fee Session 2 cleared") == ["fee cleared"]
-    assert await _found("alex rivera cleared session 2's fee") == ["fee cleared"]
+    assert await _found("pilar birdsong cleared session 2's fee") == ["fee cleared"]
 
 
 @pytest.mark.asyncio
@@ -190,7 +190,7 @@ async def test_a_role_name_finds_who_was_given_it_and_who_previewed_it() -> None
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("value", ["3,200", "3200", "$550", "Mar 15", "2027-03-15", "Robin Vale", "false"])
+@pytest.mark.parametrize("value", ["3,200", "3200", "$550", "Mar 15", "2027-03-15", "Walter Ravenscroft", "false"])
 async def test_before_and_after_values_are_never_searched(value: str) -> None:
     pb = _whole_log()
     assert await _found(value, pb) == []
@@ -213,7 +213,7 @@ async def test_what_search_found_before_it_still_finds() -> None:
     assert "fee changed" in await _found("camp_sessions")
     assert "infant fee changed" in await _found("family_rate_infant")
     assert "deadline moved" in await _found("registration.2027.aid_application_deadline")
-    assert len(await _found("alex.rivera@example.com")) == len(LINES)
+    assert len(await _found("pilar.birdsong@example.com")) == len(LINES)
 
 
 @pytest.mark.asyncio
