@@ -242,6 +242,8 @@ import type {
   CancelledRowOut,
   ChipOut,
   CommitteeResponse,
+  PricesResponse,
+  PricesRowOut,
   CountedOut,
   NotBuiltOut,
   NotRebuiltOut,
@@ -675,6 +677,9 @@ export type ApiAidRoundBlock = RoundBlockOut
  * `…CommitteeReport` because `ApiAidCommittee` is Scenarios' compare table (`CommitteeOut`).
  */
 export type ApiAidCommitteeReport = CommitteeResponse
+/** Year over year's prices beside aid (kindred#3668). Mirrors Python `PricesResponse`: season totals only. */
+export type ApiAidPrices = PricesResponse
+export type ApiAidPricesRow = PricesRowOut
 export type ApiAidPhaseRow = PhaseRowOut
 export type ApiAidBand = BandOut
 export type ApiAidApplicationsRow = ApplicationsRowOut

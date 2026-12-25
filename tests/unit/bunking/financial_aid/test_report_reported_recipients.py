@@ -88,6 +88,14 @@ def test_age_is_on_the_first_day_of_the_first_summer_session_and_unknown_without
     assert sheet_ages([_award(OLIVIA), _award(EMMA)], stays, olivia) == {YOUTH: 1, AGE_UNKNOWN: 1}
 
 
+@pytest.mark.parametrize("later", [date(2025, 7, 10), None])
+def test_a_later_stay_or_one_with_no_date_never_moves_the_first_day(later: date | None) -> None:
+    """The same Olivia, her June 20 stay listed first: a stay after her birthday, or one with no start, changes nothing."""
+    olivia = {OLIVIA: Person(OLIVIA, date(2012, 7, 1), "")}
+    stays = [(OLIVIA, EMMA_HOME, JUNE_20), (OLIVIA, EMMA_HOME, later)]
+    assert sheet_ages([_award(OLIVIA)], stays, olivia) == {YOUTH: 1}
+
+
 def test_a_well_formed_recipient_has_no_problems() -> None:
     assert problems(_award()) == []
     assert problems(_grant(LIAM, LIAM_HOME)) == []

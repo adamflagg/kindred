@@ -149,6 +149,7 @@ from api.schemas.financial_aid_money_ledger import (
     MoneyLedgerOut,
 )
 from api.schemas.financial_aid_past_seasons import PastSeasonsResponse
+from api.schemas.financial_aid_prices import PricesResponse
 from api.schemas.financial_aid_reports import (
     CommitteeResponse,
     DatedColumn,
@@ -297,6 +298,7 @@ from api.services.financial_aid_money_ledger_service import MoneyLedgerService
 from api.services.financial_aid_past_seasons_repository import PastSeasonsRepository
 from api.services.financial_aid_past_seasons_service import PastSeasonsService
 from api.services.financial_aid_payer_shares import ShareSpec
+from api.services.financial_aid_prices_service import FinancialAidPricesService, PricesRepository
 from api.services.financial_aid_program_labels import program_labels, section_words
 from api.services.financial_aid_reconciliation import split_placed
 from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates
@@ -391,6 +393,7 @@ from bunking.rbac.permissions import Permission
 
 from .. import dependencies
 from ..dependencies import aid_past_seasons_cache, aid_season_cache, form_intake_cache, pb
+from .metrics import _create_repository, compute_off_loop
 
 router = APIRouter(prefix="/api/financial-aid", tags=["financial-aid"])
 logger = get_logger(__name__)
@@ -3053,6 +3056,20 @@ async def get_report_development(
     dated = _dated_column(column)
     try:
         return await _development().development(year, column=dated)
+    except FinancialAidError as exc:
+        raise _reports_http(exc) from exc
+
+
+# --- Reports › Year over year: prices beside aid (kindred#3668) ---------------------------------------------------
+
+
+@router.get("/reports/{year}/prices", response_model=PricesResponse)
+async def get_report_prices(year: _Year, user: AuthUser = _VIEW) -> PricesResponse:
+    """What camp cost beside how much of it aid covered, a row a season from 2022 to `year`: prices, aid, who was
+    enrolled and who was waitlisted. Season totals only: no camper, family or list is ever in it."""
+    source = PricesRepository(pb, _create_repository(), compute_off_loop)
+    try:
+        return await FinancialAidPricesService(source, _development(), past_cache=aid_past_seasons_cache).prices(year)
     except FinancialAidError as exc:
         raise _reports_http(exc) from exc
 
