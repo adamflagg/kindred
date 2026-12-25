@@ -6573,6 +6573,30 @@ export type FormResponseOut = {
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  request?: FormResponseRequestOut | null
+}
+
+/**
+ * FormResponseRequestOut
+ *
+ * The request of a linked response's person that it makes (or would, had another form of theirs not made it), and
+ * what becomes of it if staff Ignore… the response or link it to someone else (financial_aid_google_form.if_unlinked):
+ * withdrawn or repriced on an older form of theirs before a decision, kept and flagged after one, unchanged when it
+ * is priced on another form.
+ */
+export type FormResponseRequestOut = {
+  /**
+   * Request Id
+   */
+  request_id: string
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * If Unlinked
+   */
+  if_unlinked: 'withdrawn' | 'repriced' | 'kept' | 'unchanged'
 }
 
 /**

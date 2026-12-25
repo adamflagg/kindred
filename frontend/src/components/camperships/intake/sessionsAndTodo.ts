@@ -268,7 +268,7 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   form_changed_after_decision:
     'The family sent the adult aid form again after the decision, with different answers. The request still uses the first one. Compare them, update the request if needed, then Mark Reviewed.',
   form_response_deleted:
-    'The adult aid form this request was decided on was deleted in Google. The request still uses it. Check with the family, then Mark Reviewed.',
+    'The adult aid form that made this request was deleted in Google. The request still uses it. Check with the family, then Mark Reviewed.',
   form_response_unlinked:
     'The adult aid form this request was decided on is no longer linked to <camper>: it was ignored, or linked to someone else. The request still uses it. Check it, then Mark Reviewed.',
   form_choice_unclear:
