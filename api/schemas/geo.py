@@ -133,7 +133,7 @@ class UndoChange(BaseModel):
     """What an undo does in these seasons, once their next sync has run."""
 
     seasons: list[int] = Field(description="Newest first")
-    moves: list[NameMove] = Field(description="Empty when a later choice already decides")
+    moves: list[NameMove] = Field(description="Empty when another saved choice decides")
 
 
 class SavedNameItem(BaseModel):

@@ -94,7 +94,7 @@ describe('undoWords', () => {
     ])
   })
 
-  it('says when a later choice already decides, season by season', () => {
+  it('says when another choice decides, season by season', () => {
     const words = undoWords({
       ...MERGE,
       changes: [
@@ -107,7 +107,8 @@ describe('undoWords', () => {
       ['After the next sync, in 2025:', 1],
     ])
     expect(words.changes[0]?.lines).toEqual([
-      'Nothing changes. A later choice about “Oakwood Academy” counts instead.',
+      // Not "a later choice": an older one can give the same name.
+      'Nothing changes. Another saved choice decides what “Oakwood Academy” counts as.',
     ])
   })
 

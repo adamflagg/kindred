@@ -23319,7 +23319,7 @@ export type UndoChange = {
   /**
    * Moves
    *
-   * Empty when a later choice already decides
+   * Empty when another saved choice decides
    */
   moves: Array<NameMove>
 }

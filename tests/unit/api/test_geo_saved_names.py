@@ -210,6 +210,17 @@ class TestWhatAnUndoChanges:
 
         assert moves(item) == {(2026,): []}
 
+    async def test_undoing_a_choice_an_older_one_already_made_moves_nobody(self) -> None:
+        """Nothing newer replaced it, so the page may not blame a later choice."""
+        item = await the_one(
+            merge("Oakwood Academy", "Oakwood Day School", year=2025),
+            mapping("Oakwood Academy", "Oakwood Day School", year=2026),
+            of="ov2",
+        )
+
+        assert moves(item) == {(2026,): []}
+        assert not item.replaced
+
     async def test_a_choice_replaced_only_this_season_still_counts_last_season(self) -> None:
         item = await the_one(
             merge("Oakwood Academy", "Oakwood Day School", year=2025),

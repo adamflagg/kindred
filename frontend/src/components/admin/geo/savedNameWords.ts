@@ -39,7 +39,7 @@ export function undoWords(item: SavedNameItem): UndoWords {
       when: `After the next sync, in ${listed(seasons)}:`,
       lines:
         moves.length === 0
-          ? [`Nothing changes. A later choice about ${named(name)} counts instead.`]
+          ? [`Nothing changes. Another saved choice decides what ${named(name)} counts as.`]
           : moves.map((move) =>
               move.after === null
                 ? `${named(move.name)} stops counting as ${named(move.now)} and goes back to what it was before.`
