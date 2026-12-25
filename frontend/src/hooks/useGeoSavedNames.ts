@@ -1,0 +1,34 @@
+/** The merges, mappings and renames staff saved on Geographic Data, and undoing one. */
+import { useQuery } from '@tanstack/react-query'
+
+import * as geoService from '../services/geoService'
+import { queryKeys, userDataOptions } from '../utils/queryKeys'
+import { useApiWithAuth } from './useApiWithAuth'
+import { useGeoSave } from './useGeoData'
+
+export function useSavedNames(category: string, year: number) {
+  const { fetchWithAuth } = useApiWithAuth()
+  return useQuery({
+    queryKey: queryKeys.geoSavedNames(category, year),
+    queryFn: () => geoService.fetchSavedNames(category, year, fetchWithAuth),
+    ...userDataOptions,
+  })
+}
+
+/** Someone else undid this choice, or mapped the name again: the question asked was about what is no longer there. */
+export function movedOn(error: unknown): boolean {
+  return (
+    error instanceof Error && 'status' in error && (error.status === 404 || error.status === 409)
+  )
+}
+
+export function useUndoSavedName() {
+  return useGeoSave({
+    save: geoService.undoSavedName,
+    saved: () => 'Undone. The lists here and Analytics show it after the next sync.',
+    failed: (error) =>
+      movedOn(error)
+        ? 'Someone changed this name since the list loaded. Here is the list as it is now.'
+        : "That wasn't undone. Try again in a minute.",
+  })
+}

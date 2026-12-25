@@ -301,11 +301,20 @@ const ALERT_TONE = {
       'rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
     body: 'divide-border/30 max-h-64 divide-y overflow-y-auto border-t border-amber-500/20 bg-amber-500/8',
   },
+  plain: {
+    root: 'border-border overflow-hidden rounded-xl border',
+    head: 'bg-muted/40 flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left transition-colors',
+    headRow: 'bg-muted/40 flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors',
+    icon: 'text-muted-foreground h-4 w-4',
+    count: 'bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium',
+    body: 'divide-border/60 border-border max-h-96 divide-y overflow-y-auto border-t',
+  },
 } as const
 
 /**
  * The geo admin gap fold (C1 capture, provisional). Without `action` the head is one button;
- * with it the head is a row: title button, the action, then a hidden chevron button.
+ * with it the head is a row: title button, the action, then a hidden chevron button. `plain` is the same fold for a
+ * list beside them that asks for nothing.
  */
 export function AlertFold({
   tone,
@@ -318,7 +327,7 @@ export function AlertFold({
   testId,
   children,
 }: {
-  readonly tone: 'red' | 'amber'
+  readonly tone: keyof typeof ALERT_TONE
   readonly icon: HeadIcon
   readonly title: string
   readonly count: ReactNode
