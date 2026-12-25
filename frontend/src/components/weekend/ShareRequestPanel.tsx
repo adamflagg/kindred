@@ -167,41 +167,21 @@
  * defect, not merely its colour (a grey variant for the two staff fields was
  * tried and reverted for the same underlying complaint before this rework).
  * The ONE thing carried forward is that staff- and family-authored text still
- * render identically — nothing here paints by `authorship` — because that
- * distinction is a permission gate, not a colour: `block.authorship` still
- * decides whether `/lodging/roster` sends a staff block to this client at
- * all (`_may_read_staff_notes`, api/routers/lodging.py), and it is still
- * surfaced as `data-authorship` below, plus a small "Staff" tag on the row.
+ * render identically — nothing here paints by `authorship`. It is surfaced as
+ * `data-authorship` below, plus a small "Staff" tag on the row.
  *
  * A source field with no text renders NOTHING — no "nothing applicable"
  * clutter, composing with kindred#2255's chip ruling in this same modal.
  *
- * ## No permission gate on a FAMILY's own request text
+ * ## No permission check here
  *
- * `request_text` and the family-authored blocks built from the same answers
- * have no permission check at all, while `HousingNeedDetails` (rendered
- * beside them in `FamilyDetailsPanel`) is gated on `bunking.manage`. The
- * split is intentional: request text is a placement input — why a household
- * wants a particular cabin or setting is a legitimate placement concern for
- * any authenticated user to see, the same way the rest of the roster is. It
- * is free text a household wrote about where it wants to sleep, not the
- * structured medical questionnaire, even though it sometimes contains health
- * detail. `HousingNeedDetails` covers that questionnaire, and that one is
- * screen-reduced behind `bunking.manage` (kindred#2312: it used to be a
- * separate `lodging.phi` permission, removed because RBAC here is
- * screen-reduction, not a data boundary, and every sibling endpoint on the
- * lodging router already gated on `bunking.manage`). One permission decides
- * both answers; the two fields simply get different answers from it.
- *
- * The TWO STAFF-AUTHORED blocks get the gated answer, and this component does
- * not implement that — the server does. `BunkingNotes Notes` and `Internal
- * Bunk Notes` are `original_bunk_requests` rows, a table PocketBase itself
- * lists behind `bunking.manage` and whose raw text every other API route
- * serves only to an admin, so `/lodging/roster` omits them for a caller
- * without it (`_may_read_staff_notes`, api/routers/lodging.py). Nothing is
- * hidden client-side: a block that arrives is a block staff may read. That
- * gate is the whole reason `authorship` still travels on the wire now that it
- * paints nothing.
+ * What families and staff WROTE needs `bunking.manage`, the same as summer's
+ * private camper notes (owner, 2026-12-24). The server does it: `/lodging/roster`
+ * sends a caller without it no `request_text`, no blocks and no registration
+ * answers (`_may_read_private_notes`, api/routers/lodging.py). They then see
+ * what summer's camper page shows them: the note rows are absent, with no
+ * message. The share choices above them are picked from a list, so everyone
+ * gets those. A note that arrives is a note this viewer may read.
  */
 import { BedDouble, Handshake, Lock, MessageSquare, type LucideIcon } from 'lucide-react'
 import { useCallback, useState } from 'react'

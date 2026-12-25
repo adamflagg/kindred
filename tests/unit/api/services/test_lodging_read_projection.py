@@ -299,7 +299,7 @@ def _rendered(values: dict[str, list[Any]]) -> dict[str, Any]:
     household and contributor name."""
     return {
         household: {
-            "blocks": [b.model_dump() for b in _request_blocks(rows, include_staff_notes=True)],
+            "blocks": [b.model_dump() for b in _request_blocks(rows)],
             "rows": sorted(
                 (
                     row.source_field,

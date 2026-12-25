@@ -544,7 +544,7 @@ def placement_grain(row: Any) -> tuple[str, int] | None:
     return None
 
 
-def _request_blocks(values: Sequence[RequestValueRow], *, include_staff_notes: bool) -> list[RequestTextBlock]:
+def _request_blocks(values: Sequence[RequestValueRow]) -> list[RequestTextBlock]:
     """One block per SOURCE FIELD, one entry per distinct answer inside it.
 
     kindred#2330, owner ruling 2026-08-17. BOTH dimensions render: which form
@@ -572,22 +572,13 @@ def _request_blocks(values: Sequence[RequestValueRow], *, include_staff_notes: b
       by the ruling's silence.
     * A blank contributor is dropped rather than rendered as an empty
       sub-label over a real request.
-    * The two STAFF-authored fields are withheld unless the caller holds
-      `bunking.manage`. They are `original_bunk_requests` rows, a table whose
-      own PocketBase listRule is `bunking.manage` and whose raw `content`
-      every other API route serves only to an admin; `/lodging/roster` takes
-      any authenticated user, so emitting them unconditionally would widen
-      who can read internal staff commentary about a family. The
-      family-authored blocks are NOT gated, for the same reason `request_text`
-      is not (kindred#2398): a household's own housing ask is a placement
-      input. Gating happens HERE rather than in the repository because that
-      read is cached per year and shared across callers.
+
+    Nobody is filtered here: `_withhold_private_notes` takes the blocks out for
+    a caller without `bunking.manage`, families' and staff's alike.
     """
     by_field: dict[str, dict[str, tuple[str, list[str]]]] = {}
     for value in values:
         if request_text_source_order(value.source_field) >= len(REQUEST_TEXT_SOURCES):
-            continue
-        if not include_staff_notes and request_text_authorship(value.source_field) == "staff":
             continue
         text = value.text.strip()
         if not text:
@@ -617,6 +608,32 @@ def _request_blocks(values: Sequence[RequestValueRow], *, include_staff_notes: b
             )
         )
     return blocks
+
+
+def _withhold_private_notes(roster: WeekendRosterResponse) -> None:
+    """Take what families and staff WROTE off a roster, in place.
+
+    Owner ruling, 2026-12-24: a weekend's notes need `bunking.manage`, the same
+    as summer's private camper notes (`original_bunk_requests`,
+    `subject_notes`). It replaces kindred#2398's "a household's own ask is open
+    to everyone". Names, cabins, counts, the share question's own choices and
+    the need flags stay: they are answers picked from a list, not notes.
+
+    Done once, on the finished payload, because the reads behind it are cached
+    per year and shared by every caller. The guest's Jotform request is not
+    here: `include_bunking_request` never reads it for such a caller.
+    """
+    for party in roster.parties:
+        party.arrival_eta = ""
+        party.share.request_text = ""
+        party.share.request_blocks = []
+        party.share.anything_else = ""
+        party.share.additional_adults = ""
+        party.share.special_occasions = ""
+    for unit in roster.units:
+        unit.reason = ""
+        for write_in in unit.write_ins:
+            write_in.note = ""
 
 
 def _person_display_name(person: Any) -> str:
@@ -2573,13 +2590,13 @@ class LodgingRosterService:
         session_cm_id: int,
         scenario: str = "",
         *,
-        # Whether the caller may read the two staff-authored request blocks
-        # (`BunkingNotes Notes`, `Internal Bunk Notes`). DEFAULTS TO FALSE:
-        # a caller that forgets this shows staff less than it could, never
-        # more than it may. The router passes the caller's `bunking.manage`.
-        include_staff_notes: bool = False,
+        # Whether the caller may read what families and staff wrote (see
+        # `_withhold_private_notes`). DEFAULTS TO FALSE: a caller that forgets
+        # this shows staff less than it could, never more than it may. The
+        # router passes the caller's `bunking.manage`.
+        include_private_notes: bool = False,
         # kindred#2759: the guest's Jotform bunking request. DEFAULTS FALSE for
-        # include_staff_notes' reason. The router passes the caller's
+        # include_private_notes' reason. The router passes the caller's
         # bunking.manage.
         include_bunking_request: bool = False,
     ) -> WeekendRosterResponse:
@@ -2955,7 +2972,6 @@ class LodgingRosterService:
             registrations=registrations_task.result(),
             adult_reg_attendees=adult_reg_attendees,
             request_values=request_values_task.result(),
-            include_staff_notes=include_staff_notes,
             bunking_requests=bunking_requests,
             assignments=placements_task.result(),
             unit_index=unit_index,
@@ -2964,7 +2980,7 @@ class LodgingRosterService:
             _name_families(parties)
         counts = self._build_counts(unit_summaries, parties, aliases_task.result(), unit_index, free_spots_by_unit)
 
-        return WeekendRosterResponse(
+        roster = WeekendRosterResponse(
             year=year,
             session_cm_id=session_cm_id,
             session_name=_s(session, "name"),
@@ -2973,6 +2989,9 @@ class LodgingRosterService:
             units=unit_summaries,
             counts=counts,
         )
+        if not include_private_notes:
+            _withhold_private_notes(roster)
+        return roster
 
     async def build_summary(self, year: int, scenario: str = "") -> WeekendSummaryResponse:
         """Every weekend in the year with its counts, in one pass.
@@ -3871,8 +3890,6 @@ class LodgingRosterService:
         # `WeekendSummaryEntry` carries a party, so the lander would pay two
         # extra year-scoped reads to build provenance blocks nothing renders.
         request_values: Mapping[str, list[RequestValueRow]] | None = None,
-        # Same default and the same reason as `build_roster`'s: withhold.
-        include_staff_notes: bool = False,
         # kindred#2767's person-grain twins of `prior_cm_ids` and
         # `last_year_cabins`, keyed by the guest's own CampMinder id. On a
         # family board the first holds the Adult Reg own cards' history.
@@ -3913,7 +3930,6 @@ class LodgingRosterService:
             adults_by_household=adults_by_household,
             registrations=registrations,
             request_values=request_values or {},
-            include_staff_notes=include_staff_notes,
             placement_by_household=placement_by_household,
             placement_by_person=placement_by_person,
             adult_reg_attendees=adult_reg_attendees,
@@ -4050,7 +4066,6 @@ class LodgingRosterService:
         adults_by_household: dict[str, list[Any]],
         registrations: dict[str, Any],
         request_values: Mapping[str, list[RequestValueRow]],
-        include_staff_notes: bool,
         placement_by_household: dict[int, _Placement],
         placement_by_person: dict[int, _Placement],
         adult_reg_attendees: list[Any],
@@ -4134,11 +4149,7 @@ class LodgingRosterService:
                 # `is_returning`: the two derive from different tables and
                 # a cabin we have is a cabin we can show.
                 last_year_cabin=last_year_cabins.get(household_cm_id, ""),
-                share=self._build_share(
-                    registration,
-                    request_values.get(household_pb_id, []),
-                    include_staff_notes=include_staff_notes,
-                ),
+                share=self._build_share(registration, request_values.get(household_pb_id, [])),
                 flags=self._build_flags(
                     registration,
                     # The two COMPUTED flags on the summary (staff ruling,
@@ -4376,8 +4387,6 @@ class LodgingRosterService:
         self,
         registration: Any,
         request_values: Sequence[RequestValueRow] = (),
-        *,
-        include_staff_notes: bool = False,
     ) -> ShareRequestSummary:
         """Read the ingest-derived request layer. Do NOT re-parse it here.
 
@@ -4404,7 +4413,7 @@ class LodgingRosterService:
         column afterwards. A household with no values still gets a summary:
         112 of 382 rostered 2026 households have no free-text signal at all.
         """
-        blocks = _request_blocks(request_values, include_staff_notes=include_staff_notes)
+        blocks = _request_blocks(request_values)
         if registration is None:
             # Blocks still travel. A household can have request text in the
             # bunking-CSV lane and no `family_camp_registrations` row at all
