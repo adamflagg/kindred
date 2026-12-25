@@ -62,15 +62,10 @@ CONGREGATIONS: dict[str, dict[str, Any]] = {
         "coords": [37.9735, -122.5311],
         "city": "San Rafael",
         "state": "CA",
-        "aliases": ["Rodef Shalom", "Rodef", "Rodef Sholom Marin", "Rodef Shalom Marin", "Rodesh Shalom"],
+        "aliases": ["Rodef Shalom", "Rodef", "Rodef Sholom Marin", "Rodef Shalom Marin", "Rodesh Shalom San Rafael"],
     },
     "Marin Jewish Community Center": {"coords": [37.9400, -122.5200], "city": "San Rafael", "state": "CA"},
-    "Temple Isaiah": {
-        "coords": [37.8888, -122.1364],
-        "city": "Lafayette",
-        "state": "CA",
-        "aliases": ["Temple Isiaih"],
-    },
+    "Temple Isaiah": {"coords": [37.8888, -122.1364], "city": "Lafayette", "state": "CA"},
     # ========== PENINSULA ==========
     "Congregation Beth Am": {
         "coords": [37.3880, -122.1160],

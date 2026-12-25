@@ -10,6 +10,7 @@ import json
 import re
 from collections.abc import Callable, Collection, Sequence
 from importlib.resources import files
+from itertools import chain
 from typing import TypedDict
 
 from rapidfuzz import fuzz, process
@@ -381,40 +382,11 @@ def normalize_school_value(school: str) -> str:
 
 # Where one part of a typed synagogue answer ends and the next begins:
 # "Temple Sinai (Oakland)", "Temple Sinai - Oakland", "Temple Sinai and Kehilla".
-# A hyphen inside a word (Emanu-El) does not split, and neither does "or" (Or Shalom)
-# or the dot of "St. Louis".
-_ANSWER_PARTS = re.compile(r"[,;/&+()\[\]\n]|(?<!\bst)\.\s|\.$|\s-+|-+\s|--+|\s(?:and|but)\s", re.IGNORECASE)
+# A hyphen inside a word (Emanu-El) does not split, and neither does "or" (Or Shalom).
+_ANSWER_PARTS = re.compile(r"[,;/&+()\[\]\n]|\.\s|\.$|\s-+|-+\s|--+|\s(?:and|but)\s", re.IGNORECASE)
 
 # How families shorten the towns on the congregation list.
-_TOWN_SHORT_FORMS = {"San Francisco": "sf", "Los Angeles": "la", "Redwood City": "rwc"}
-
-_OTHER_STATE = re.compile(
-    r"a[lkzr]|c[ot]|d[ec]|fl|ga|hi|i[dlna]|k[sy]|la|m[eadinsot]|n[evhjmycd]|o[hkr]|pa|ri|s[cd]|t[nx]|ut|v[ta]|w[aviy]"
-    r"|alabama|alaska|arizona|arkansas|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana"
-    r"|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana"
-    r"|nebraska|nevada|new (?:hampshire|jersey|mexico|york)|(?:north|south) (?:carolina|dakota)|ohio|oklahoma|oregon"
-    r"|pennsylvania|rhode island|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming"
-    r"|mass|conn|uk|england|canada"
-)
-
-
-def _place_words(part: str) -> list[str] | None:
-    """The town words of one part of an answer that is only a place; None when it is not one.
-
-    California itself and a ZIP code add nothing, so "CA 94611" is an empty list.
-    """
-    words = [word for word in split_words(part) if word not in {"in", "ca", "california"} and not word.isdigit()]
-    text = " ".join(words)
-    if not words or text in CITY_ALIASES or _OTHER_STATE.fullmatch(text):
-        return words
-    towns = _load_city_lookup_multi()
-    # "New York City" and "St. Louis" are on the city list as "new york" and "st. louis".
-    spellings = (text, text.removesuffix(" city"), re.sub(r"^st ", "st. ", text))
-    if any(spelling in towns for spelling in spellings) or (
-        _OTHER_STATE.fullmatch(words[-1]) and " ".join(words[:-1]) in towns
-    ):
-        return words
-    return None
+_TOWN_SHORT_FORMS = {"San Francisco": "sf", "Los Angeles": "la", "Redwood City": "rwc", "Walnut Creek": "wc"}
 
 
 def _load_congregation_entries() -> list[tuple[str, str, set[str], list[str], bool]]:
@@ -440,39 +412,37 @@ def _load_congregation_entries() -> list[tuple[str, str, set[str], list[str], bo
 
 
 def _match_congregation(answer: str) -> str | None:
-    """The listed congregation an answer names, or None.
+    """The listed congregation that the whole answer names, or None.
 
-    The name has to match word for word (spelling aside), and the only thing
-    an answer may add is the congregation's own town. "Beth El in San Diego"
-    is therefore not Berkeley's Beth El, and "Kehillat Israel" is not Temple
-    Israel. An answer that names several congregations goes to the first one.
+    Every part of the answer has to be the name (spelling aside), the
+    congregation's own town, or common words such as "member". An answer that
+    says anything more is left alone, because picking a name out of it guesses:
+    it may list several synagogues or tell a story. "Beth El in San Diego" is
+    therefore not Berkeley's Beth El, and "Temple Sinai and Kehilla" is neither.
     """
-    parts = [part for part in _ANSWER_PARTS.split(answer) if split_words(part)]
-
-    for i, part in enumerate(parts):
-        words = congregation_words(part)
-        # The town often follows as its own part: "Temple Sinai (Oakland, CA)".
-        for following in parts[i + 1 :]:
-            place = _place_words(following)
-            if place is None:
-                break
-            words = [*words, *place]
-
-        best: tuple[tuple[bool, bool, float], str] | None = None
-        for name, canonical, town, listed_own_words, needs_town in _load_congregation_entries():
-            own_words = [word for word in words if not _is_any_word(word, town)]
-            names_town = len(own_words) < len(words)
-            # "Temple Emanu-El San Jose" is not named by an answer that leaves San Jose out.
-            if needs_town and not names_town:
-                continue
-            if not is_same_name(own_words, listed_own_words):
-                continue
-            rank = (names_town, part.strip().lower() == name, fuzz.token_sort_ratio(part.lower(), name))
-            if best is None or rank > best[0]:
-                best = (rank, canonical)
-        if best:
-            return best[1]
-    return None
+    parts = [congregation_words(part) for part in _ANSWER_PARTS.split(answer)]
+    # By canonical name: the parts that aren't only its town, those that are its name, and how well it fits.
+    to_match: dict[str, set[int]] = {}
+    matched: dict[str, set[int]] = {}
+    ranks: dict[str, tuple[bool, float]] = {}
+    for name, canonical, town, listed_own_words, needs_town in _load_congregation_entries():
+        own_words = [[word for word in part if not _is_any_word(word, town)] for part in parts]
+        names_town = own_words != parts
+        # "Temple Emanu-El San Jose" is not named by an answer that leaves San Jose out.
+        if needs_town and not names_town:
+            continue
+        to_match[canonical] = {i for i, words in enumerate(own_words) if words}
+        if sorted(chain.from_iterable(own_words)) == sorted(listed_own_words):
+            # A listed name with a mark inside it: "Wilshire Blvd. Temple", "Kehilla (Oakland)".
+            same = to_match[canonical]
+        else:
+            same = {i for i in to_match[canonical] if is_same_name(own_words[i], listed_own_words)}
+        if same:
+            matched.setdefault(canonical, set()).update(same)
+            rank = (names_town, fuzz.token_sort_ratio(answer.lower(), name))
+            ranks[canonical] = max(rank, ranks.get(canonical, rank))
+    whole = [canonical for canonical in ranks if matched[canonical] == to_match[canonical]]
+    return max(whole, key=ranks.__getitem__, default=None)
 
 
 def _is_any_word(word: str, options: set[str]) -> bool:
@@ -482,7 +452,7 @@ def _is_any_word(word: str, options: set[str]) -> bool:
 def normalize_congregation_value(congregation: str) -> str:
     """Normalize a single congregation value using the curated list.
 
-    An answer that names no listed congregation is returned as typed.
+    An answer that is not one listed congregation is returned as typed.
     """
     congregation = preprocess_value(congregation)
     if not congregation:

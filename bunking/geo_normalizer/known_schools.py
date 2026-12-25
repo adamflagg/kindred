@@ -13,15 +13,15 @@ from typing import Any
 
 KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     # Written in ways that don't lead to the listed name.
+    # "Malcom" is a word on the list, so it doesn't read as a typo.
     "Malcolm X Elementary": (
-        "Malcolm X",
         "Malcolm X Berkeley",
         "Malcolm X Elementary Berkeley",
         "Malcolm X Elementary BUSD",
-        # "Malcom" is a word on the list, so it doesn't read as a typo.
-        "Malcom X",
         "Malcom X Elementary",
     ),
+    # Without the level it could be San Francisco's Malcolm X Academy, so it is stored as itself.
+    "Malcolm X": ("Malcom X",),
     # Kindergarten to eighth grade, so without the "Elementary" of the list.
     "Claire Lilienthal": ("Lilienthal (Claire) Elementary", "SFUSD Claire Lilienthal"),
     "Feinstein (Dianne) Elementary": ("Diane Feinstein Elementary", "Dianne Feinstein ElementarybSchool"),
@@ -37,8 +37,6 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     # Labelled one way in one season and another way in the next.
     "San Francisco Friends School": ("SF Friends",),
     "San Francisco Day School": ("SF Day",),
-    # The same words as the college below, in another order.
-    "San Francisco University High School": ("San Francisco University",),
     "Ronald C. Wornick Jewish Day School": (
         "Ronald C Wornick Jewish Day School",
         "Ronald Wornick Jewish Day School",
@@ -57,6 +55,8 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     "Northbridge Academy": (),
     "Stafford Middle School": (),
     "University of San Francisco": (),
+    # The high school's words and the college's, so it could be either.
+    "San Francisco University": (),
 }
 
 

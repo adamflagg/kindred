@@ -480,7 +480,9 @@ class TestSchoolsTheStateListGetsWrong:
     @pytest.mark.parametrize(
         ("stored", "answers"),
         [
-            ("Malcolm X Elementary", ["Malcolm X", "Malcom X", "Malcom X Elementary", "Malcolm X (Berkeley)"]),
+            ("Malcolm X Elementary", ["Malcom X Elementary", "Malcolm X (Berkeley)", "Malcolm X Elementary BUSD"]),
+            # San Francisco has a Malcolm X Academy, so the bare name says no more than itself.
+            ("Malcolm X", ["Malcolm X", "Malcom X", "Malcolm X School"]),
             (
                 "Claire Lilienthal",
                 ["Claire Lillienthal", "SFUSD Claire Lilienthal", "Claire Lilienthal Elementary School"],
@@ -537,11 +539,26 @@ class TestSchoolsTheStateListGetsWrong:
     def test_the_name_does_not_change_with_the_season(self, one_season: list[str], another: list[str]) -> None:
         assert len({*_bulk(*one_season).values(), *_bulk(*another).values()}) == 1
 
-    def test_a_college_does_not_take_a_high_schools_answers(self) -> None:
-        """The two names share every word but "High", and word order doesn't count."""
-        assert _bulk("San Francisco University", "University of San Francisco") == {
-            "San Francisco University": "San Francisco University High School",
+    def test_a_high_school_and_a_college_with_the_same_words_stay_apart(self) -> None:
+        """Word order doesn't count, so the two names differ only by "High", and the bare one could be either."""
+        assert _bulk("San Francisco University High", "San Francisco University", "University of San Francisco") == {
+            "San Francisco University High": "San Francisco University High School",
+            "San Francisco University": "San Francisco University",
             "University of San Francisco": "University of San Francisco",
+        }
+
+    def test_the_hand_kept_names_move_no_other_listed_school(self) -> None:
+        import json
+        from importlib.resources import files
+
+        from bunking.geo_normalizer.normalizer import normalize_school_value
+
+        listed = json.loads(files("bunking.geo_normalizer.data").joinpath("schools.json").read_text())["lookup"]
+        stored = {name: normalize_school_value(name) for name in listed if "  " not in name}
+
+        assert {listed[name]: new for name, new in stored.items() if new != listed[name]} == {
+            "Lilienthal (Claire) Elementary": "Claire Lilienthal",
+            "Ronald C Wornick Jewish Day School": "Ronald C. Wornick Jewish Day School",
         }
 
     def test_every_alias_leads_to_its_own_school(self) -> None:

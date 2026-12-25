@@ -125,6 +125,8 @@ _CONGREGATION_COMMON_WORDS = re.compile(
     r"congregation|temple|synagogue|shul|the|of|in|at|a|an|and|with|to|from|for|on|by|near|area"
     r"|im?|we|our|my|is|are|was|were|members?|belong|attend(?:s|ed|ing|ance)?|works?"
     r"|affiliat(?:ed|ion)|services?|sometimes|occasionally|currently|formerly|previously|part|joining|(?:pre)?school|religious|ca|calif|california|usa"
+    # Said about being a member, or about the kind of synagogue: "(not a member this year)", "(Conservative)"
+    r"|not|past|lapsed|recently|joined|last|month|this|year|conservative|masorti"
     r"|\d{5}"  # a ZIP code
 )
 
