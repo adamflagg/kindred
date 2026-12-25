@@ -66,6 +66,11 @@ const GRADE_AND_GOAL_TYPES: readonly string[] = [...SUMMER_CAMP_TYPES, 'teen']
 const withGrades = (sessions: readonly SessionData[]) =>
   sessions.filter((s) => GRADE_AND_GOAL_TYPES.includes(s.session_type))
 
+/** The programs outside summer that Forecast lists a goal for, session by session (kindred#3696). None has grades. */
+const GOAL_TYPES: readonly string[] = ['family', 'family_adult', 'adult', 'bmitzvah']
+const withGoal = (sessions: readonly SessionData[]) =>
+  sessions.filter((s) => GOAL_TYPES.includes(s.session_type))
+
 const isBlank = (item: { existingValue: unknown }) => item.existingValue === null
 
 /** How many values each group would write. */
@@ -110,7 +115,12 @@ function previewOf(
     (s) => takesAFee(s) && s.session_type !== 'ag' && !adultRegs.has(s.cm_id)
   )
   return buildPreview(
-    matchSessions(withGrades(targets), withGrades(last.sessions), lineages),
+    matchSessions(
+      // A weekend that takes no fee is read-only, or pays another's, so the card has no goal box for it either
+      [...withGrades(targets), ...withGoal(feeTargets)],
+      [...withGrades(last.sessions), ...withGoal(last.sessions)],
+      lineages
+    ),
     last.dates,
     last.grades,
     last.goals,

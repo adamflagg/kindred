@@ -220,6 +220,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **A scroll box is a bounded card in the page's flow** (`DataTable bounded`, `ReportTable bounded`, `KIT_BOUNDED`: 420px at most). It is never `position: fixed`, never sticky to the window, and never sized to fill the window exactly.
 - **A viewport-sized box** (`DataTable scrollBox`, `useFitToViewport`) stops 40px short of the window's bottom edge and is never under 420px. That way the first footnote peeks above the fold.
+- **A list whose rows open takes the viewport-sized box, not the 420px one** (the Requests grid; Form intake past 14 rows). An editor opened in a row that is already open brings itself into view, and the list moves no further than it must (`camperships/intake/OpenedEditor.tsx`).
 - Inside a box, the header sticks to the box's top and the total row to its bottom. **Nothing sticks to the window.** Notes and later tables render below the box, and the page scrolls to them.
 - Leave scroll chaining on. Never add `overscroll-behavior: contain`.
 
