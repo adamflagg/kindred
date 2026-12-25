@@ -12,7 +12,9 @@ export const SYNC_STARTED_TOAST_OPTIONS = {
 } as const
 
 /**
- * Why a sync press was refused, in words for staff. Every sync button reads its error here.
+ * Why a sync press was refused, in words for staff. When those are not the server's own, its words
+ * go to the console. Not read by the Sheets tab's export (useSheetsWorkbooks) or Refresh Bunking
+ * and Refresh Housing (services/sync), which have readers of their own.
  *
  * The PocketBase client puts the whole answer in `response`. The sync routes answer
  * `{ error: "..." }`, which the client does not read: its own `message` is then "Something went
@@ -22,7 +24,10 @@ export const SYNC_STARTED_TOAST_OPTIONS = {
 export function extractErrorMessage(error: unknown): string {
   if (!(error instanceof Error)) return 'Unknown error'
   const reason = (error as { response?: { error?: unknown } }).response?.error
-  return plainSyncRefusal(typeof reason === 'string' && reason !== '' ? reason : error.message)
+  const sent = typeof reason === 'string' && reason !== '' ? reason : error.message
+  const shown = plainSyncRefusal(sent)
+  if (shown !== sent) console.warn('Sync refused:', sent)
+  return shown
 }
 
 interface SyncMutationConfig<TParams> {

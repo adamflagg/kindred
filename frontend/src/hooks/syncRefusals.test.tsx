@@ -175,6 +175,19 @@ describe('the words around the reason', () => {
     )
   })
 
+  it("keeps the server's own words in the console when staff read others", async () => {
+    const sent = 'CAMPMINDER_SEASON_ID invalid: "abc": strconv.Atoi: parsing "abc": invalid syntax'
+    refuseWith(500, { error: sent })
+    expect(await toastAfter(runCard('persons'))).not.toContain('CAMPMINDER_SEASON_ID')
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith('Sync refused:', sent)
+  })
+
+  it('logs nothing when staff read what the server said', async () => {
+    refuseWith(400, { error: 'Google Sheets export is not enabled' })
+    await toastAfter(runCard('persons'))
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+
   it("reads PocketBase's own refusal, which has no `error`", async () => {
     refuseWith(403, { data: {}, message: 'Permission required: bunking.manage.', status: 403 })
     expect(await toastAfter(runCard('persons'))).toBe("You don't have permission to do this.")
