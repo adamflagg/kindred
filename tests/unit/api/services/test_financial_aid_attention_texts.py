@@ -1,7 +1,7 @@
 """The owner-approved wording of the Needs-attention texts the server writes (2026-10-02 review).
 
-Each text is a complete sentence that reads on its own: the household page prints a note's message
-with no pill, and a hold release stores the message as its fact. Money prints as money ("$150,000").
+Each text reads on its own: the household page prints a note's message with no pill, and a hold release
+stores the message as its fact. Money prints as money ("$150,000").
 Codes, severities and triggers are pinned elsewhere; this file pins the WORDS, one per review id.
 """
 

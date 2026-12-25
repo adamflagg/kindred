@@ -586,7 +586,7 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
 })
 
 // #2996 direction (b): money CampMinder holds for a round the overnight tick refused. The server sends
-// why (`unticked`): the pill (`label`) and a whole sentence (`message`), both drawn as sent.
+// why (`unticked`): the pill (`label`) and the words beside it (`message`), both drawn as sent.
 describe('Not reconciled: money with no Posted tick (#2996)', () => {
   const SENTENCE =
     'CampMinder shows $1,300 posted for Round 1, but the offer is $1,500. Check the posting in CampMinder, then click Mark Posted.'

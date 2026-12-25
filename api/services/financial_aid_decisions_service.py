@@ -1202,7 +1202,7 @@ LOWERED_FOR_COST: Final = "lowered_for_cost"
 
 def lowered_note(rounds: Mapping[int, RoundState]) -> IssueOut | None:
     """The note on a request whose posted award was lowered for the cost (RoundState.lowered), or None. It takes the
-    place of the calculator's late_grant note, which says the offer stands."""
+    place of the calculator's late_grant note, which says Round 1 was left as it is."""
     lowered = sum((state.lowered for state in rounds.values() if state.posted), ZERO)
     if lowered <= 0:
         return None
@@ -1555,8 +1555,8 @@ def grid_row(
             if priced.live and code in hold.released_codes() and code not in NEVER_A_HOLD
         ],
         notes=[
-            # The late_grant note says the offer stands; the lower_award to-do says it does not, so it gives way (Q2),
-            # and so does a request already lowered for the cost, which says that instead.
+            # The late_grant note says Round 1 was left as it is; the lower_award to-do says to lower it, so the note
+            # gives way (Q2), and so it does on a request already lowered for the cost, which says that instead.
             *(_issue(i) for i in priced.notes if not ((lower or lowered) is not None and i.code == LATE_GRANT_NOTE)),
             *([lowered] if lowered is not None else []),
             # Live only: a withdrawn or cancelled request keeps the last intake run's flags.
@@ -2765,11 +2765,12 @@ class FinancialAidDecisionsService:
         rule ledger_ticks runs, so the two can't disagree) says where it stopped, and a round it would tick is either
         held by D152 (`withheld`, the same check the overnight tick runs) or is pending tonight's tick (C1, owner
         10-03: `pending`, no reason). The rows these mark are those D81's Note marks, less an over-posting with nothing
-        asked for the next round (H1, direction a's); a row told "Money to place" loses the Note about that money. A round decided at $0 is a reason too (owner 10-03:
-        `decided_zero`, "Decided $0"), on any round, beside direction (a)'s "over" on a later one. The Requests grid,
-        Today and the household page read it (row_of), as do Rounds & budget's Needs an offer counts, the March file
-        and the Accepted tick; D16's load runs only when such a round sits on money a person placed. A reason offers
-        Mark posted only on the request's first unposted round, the only one tick_posted takes alone (H3)."""
+        asked for the next round (H1, direction a's); a row told "Money to place" loses the Note about that money. A
+        round decided at $0 is a reason too (owner 10-03: `decided_zero`, "Decided $0"), on any round, beside direction
+        (a)'s "over" on a later one. The Requests grid, Today and the household page read it (row_of), as do Rounds &
+        budget's Needs an offer counts, the March file and the Accepted tick; D16's load runs only when such a round
+        sits on money a person placed. A reason offers Mark posted only on the request's first unposted round, the only
+        one tick_posted takes alone (H3)."""
         if season.as_of is not None or not season.ledger.read or season.year < FIRST_TICKED_SEASON:
             return season
         ledger = season.ledger

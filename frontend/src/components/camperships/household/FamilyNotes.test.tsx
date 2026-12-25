@@ -70,6 +70,11 @@ describe('FamilyNotes', () => {
     expect(card(ROW_SAMUEL)).toHaveTextContent(LATE.message)
   })
 
+  it('says a line once on its card when two late grants each raised it', () => {
+    renderPage(householdPage({ requests: [withNotes(ROW_EMMA, LATE, LATE)] }))
+    expect(screen.getAllByText(LATE.message)).toHaveLength(1)
+  })
+
   it('leaves a family line only one card has on that card', () => {
     renderPage(householdPage({ requests: [withNotes(ROW_EMMA, INCOME), withNotes(ROW_SAMUEL)] }))
     expect(screen.queryByTestId('family-notes')).toBeNull()
@@ -105,6 +110,22 @@ describe('FamilyNotes', () => {
           withNotes({
             ...gridRow({ request_id: 'reqoliv00000009', camper_name: 'Olivia Johnson' }),
             request_status: 'withdrawn',
+          }),
+        ],
+      })
+    )
+    expect(screen.getByTestId('family-notes')).toHaveTextContent(/above \$250,000$/)
+  })
+
+  it('does not count a live request the server never checked (match-only, or not priced yet)', () => {
+    renderPage(
+      householdPage({
+        requests: [
+          withNotes(ROW_EMMA, INCOME),
+          withNotes(ROW_SAMUEL, INCOME),
+          withNotes({
+            ...gridRow({ request_id: 'reqoliv00000009', camper_name: 'Olivia Johnson' }),
+            tier: null,
           }),
         ],
       })

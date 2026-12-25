@@ -372,7 +372,7 @@ export interface FamilyNote {
   readonly key: string
   readonly message: string
   readonly householdCmId: number
-  /** The campers it is about, when another live request of the family does not carry it; else empty. */
+  /** The campers it is about, when another live, priced request of the family does not carry it; else empty. */
   readonly campers: readonly string[]
 }
 
@@ -400,22 +400,28 @@ export function familyNotes(page: ApiAidHouseholdPage): FamilyNote[] {
           r.row.household_cm_id !== householdCmId ||
           requests.includes(r) ||
           !isLiveRequest(r.row) ||
-          r.row.cancellation !== null
+          r.row.cancellation !== null ||
+          r.row.tier === null // never priced (match-only, say), so never checked: its silence says nothing
       )
       const campers = everyone ? [] : [...new Set(requests.map(camperOf))]
       return { key, message: note.message, householdCmId, campers }
     })
 }
 
-/** The notes a request's own card draws: every one but those `familyNotes` says above the cards. */
+/**
+ * The notes a request's own card draws: every one but those `familyNotes` says above the cards, each once (the server
+ * raises the late grant line per grant, in the same words).
+ */
 export function cardNotes(
   request: ApiAidHouseholdRequest,
   page: ApiAidHouseholdPage
 ): RequestNote[] {
   const above = new Set(familyNotes(page).map((n) => n.key))
-  return (request.row.notes ?? []).filter((note) => {
+  const notes = request.row.notes ?? []
+  return notes.filter((note, at) => {
     const key = familyNoteKey(request, note)
-    return key === null || !above.has(key)
+    if (key !== null && above.has(key)) return false
+    return notes.findIndex((n) => n.code === note.code && n.message === note.message) === at
   })
 }
 
