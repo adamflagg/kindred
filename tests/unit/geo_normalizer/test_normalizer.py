@@ -178,8 +178,24 @@ class TestTownKeepsItsState:
         assert normalize_city_value("London", "England")[0] == "London, England"
         assert normalize_city_value("Vancouver", "BC")[0] == "Vancouver, BC"
 
-    def test_california_written_out(self) -> None:
-        assert normalize_city_value("Oakland", "California") == ("Oakland, CA", 1.0)
+    @pytest.mark.parametrize(
+        ("city", "state", "expected"),
+        [
+            ("Oakland", "California", "Oakland, CA"),
+            ("Oakland", "Calif.", "Oakland, CA"),
+            ("Oakland", "Ca.", "Oakland, CA"),
+            ("Portland", "oregon", "Portland, OR"),
+            ("Boston", "Massachusetts", "Boston, MA"),
+            ("New York", "New  York", "New York, NY"),
+            ("Washington", "D.C.", "Washington, DC"),
+        ],
+    )
+    def test_state_written_out(self, city: str, state: str, expected: str) -> None:
+        assert normalize_city_value(city, state) == (expected, 1.0)
+
+    @pytest.mark.parametrize("state", [".", "Please select", "Not Applicable"])
+    def test_state_box_that_names_no_state_is_blank(self, state: str) -> None:
+        assert normalize_city_value("Seattle", state) == ("Seattle, WA", 0.9)
 
     def test_two_kept_towns_are_not_joined(self) -> None:
         """Belmont and Bellmont are both towns; each is listed, neither in Massachusetts."""

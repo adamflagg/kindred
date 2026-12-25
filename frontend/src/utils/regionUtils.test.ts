@@ -77,7 +77,6 @@ describe('classifyCity', () => {
     expect(classifyCity('Mill Valley, CA')).toBe('marin')
   })
 
-  // Canadian province codes must NOT be treated as US states
   it('keeps an out-of-state town out of the Bay Area region that has its name', () => {
     expect(classifyCity('Concord, MA')).toBe('Rest of US')
     expect(classifyCity('Lafayette, CO')).toBe('Rest of US')
@@ -88,6 +87,7 @@ describe('classifyCity', () => {
     expect(classifyCity('Woodland Hills, CA')).toBe('Other CA')
   })
 
+  // Canadian province codes must NOT be treated as US states
   it('should classify "London, ON" as International (Ontario, not US)', () => {
     expect(classifyCity('London, ON')).toBe('International')
   })

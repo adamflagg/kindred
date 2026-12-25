@@ -221,12 +221,74 @@ def preprocess_value(value: str) -> str:
     return " ".join(value.split())
 
 
+# States as a family may write them out
+_STATE_CODES = {
+    "alabama": "AL",
+    "alaska": "AK",
+    "arizona": "AZ",
+    "arkansas": "AR",
+    "california": "CA",
+    "calif": "CA",
+    "colorado": "CO",
+    "connecticut": "CT",
+    "delaware": "DE",
+    "district of columbia": "DC",
+    "florida": "FL",
+    "georgia": "GA",
+    "hawaii": "HI",
+    "idaho": "ID",
+    "illinois": "IL",
+    "indiana": "IN",
+    "iowa": "IA",
+    "kansas": "KS",
+    "kentucky": "KY",
+    "louisiana": "LA",
+    "maine": "ME",
+    "maryland": "MD",
+    "massachusetts": "MA",
+    "michigan": "MI",
+    "minnesota": "MN",
+    "mississippi": "MS",
+    "missouri": "MO",
+    "montana": "MT",
+    "nebraska": "NE",
+    "nevada": "NV",
+    "new hampshire": "NH",
+    "new jersey": "NJ",
+    "new mexico": "NM",
+    "new york": "NY",
+    "north carolina": "NC",
+    "north dakota": "ND",
+    "ohio": "OH",
+    "oklahoma": "OK",
+    "oregon": "OR",
+    "pennsylvania": "PA",
+    "puerto rico": "PR",
+    "rhode island": "RI",
+    "south carolina": "SC",
+    "south dakota": "SD",
+    "tennessee": "TN",
+    "texas": "TX",
+    "utah": "UT",
+    "vermont": "VT",
+    "virginia": "VA",
+    "washington": "WA",
+    "west virginia": "WV",
+    "wisconsin": "WI",
+    "wyoming": "WY",
+}
+
+
 def _clean_state(state: str) -> str:
-    """The state an address names: a two-letter code in capitals, or as typed when it is not a code ("England")."""
+    """The state an address names: a two-letter code in capitals, or as typed when it is no US state ("England").
+
+    Blank when the box names no place ("Please select", ".").
+    """
     state = preprocess_value(state)
-    if len(state) == 2 or state.lower() == "california":
-        return state[:2].upper()
-    return state
+    bare = state.replace(".", "").lower()
+    if not bare or bare in ("please select", "not applicable"):
+        return ""
+    return _STATE_CODES.get(bare) or (bare.upper() if len(bare) == 2 else state)
 
 
 def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
