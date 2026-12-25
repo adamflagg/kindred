@@ -423,7 +423,7 @@ class GridRowOut(BaseModel):
     # CS-5: the full-cost award type the request is marked with (None: normal tables).
     award_type: AwardTypeOut | None = None
     # Who or what made the request, for the mark by its session (financial_aid_addition_view.origin_view); None for one
-    # the aid form made. A past read shows a review from its own day on.
+    # the aid form made. A past read shows the additions as they stood that day.
     came_from: RequestOriginOut | None = None
 
 

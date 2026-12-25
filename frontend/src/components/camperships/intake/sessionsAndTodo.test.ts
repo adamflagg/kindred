@@ -114,7 +114,6 @@ const JOHNSON_FAMILY = intakeRow({
   ],
   enrolled_session_cm_ids: [FC3, FC6],
   became: [became({ request_id: 'r4', program_key: 'family_camp', session_cm_id: FC3, ask: 1000 })],
-  registration_ask: { amount: 1200, on: null },
   why_not: 'enrolled_no_request',
   gap_sessions: [{ session_cm_id: FC6, program_key: 'family_camp', campminder_amount: null }],
   family_asks: [{ session_cm_id: FC6, amounts: [1200, 1200] }],
@@ -452,6 +451,20 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
     ],
   ])('%s', (_who, row, words) => {
     expect(todoText(row, names, programs)).toBe(words)
+  })
+
+  it('a family row names what its kids entered: the server sends that as family_asks, never registration_ask', () => {
+    const entered = (amounts: number[]) =>
+      todoText(
+        { ...JOHNSON_FAMILY, family_asks: [{ session_cm_id: FC6, amounts }] },
+        names,
+        programs
+      )
+    expect(entered([1200])).toContain('The family entered $1,200 at registration.')
+    expect(entered([800, 1200])).toContain('The family entered $1,200 and $800 at registration.')
+    expect(todoText({ ...JOHNSON_FAMILY, family_asks: [] }, names, programs)).toBe(
+      "The family is in FC6, but the aid form doesn't list it. Add a request if the family wants aid for it."
+    )
   })
 
   it('bolds the amounts staff act on, as the mock does', () => {

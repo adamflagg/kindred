@@ -314,11 +314,9 @@ async def test_today_drops_a_row_whose_only_look_is_a_campminder_cancellation_wi
 
 
 @pytest.mark.asyncio
-async def test_a_campminder_cancelled_request_is_not_also_a_new_request_to_check() -> None:
-    """Review 2026-12-08 ("once, correct"): Noah's Taste 1 request was made from his registration amount and nobody
-    checked it, but CampMinder cancelled it with no reason. Its one thing to do is Give a Reason…, so the row does not
-    also say "new request from registration", and Today, which leaves the cancellation to its own line, has nothing of
-    Noah's to count."""
+async def test_a_campminder_cancelled_request_has_one_thing_to_do() -> None:
+    """Review 2026-12-08 ("once, correct"): CampMinder cancelled Noah's Taste 1 request with no reason. Its one thing to
+    do is Give a Reason…, and Today, which leaves the cancellation to its own line, has nothing of Noah's to count."""
     store = await _cancelled_by_campminder()
     noah = await _row(store, NOAH)
     assert noah.look_reasons == ["cancelled_no_reason"]

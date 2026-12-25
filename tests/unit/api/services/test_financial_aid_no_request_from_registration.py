@@ -115,6 +115,8 @@ async def test_form_intake_tells_what_each_kid_typed_for_a_weekend_no_request_ho
     family = await _row(store, 0)
     assert [g.session_cm_id for g in family.gap_sessions] == [FC6]
     assert (family.why_not, family.why_not_detail) == ("enrolled_no_request", None)
+    # The family's row carries the amounts here alone: registration_ask is a camper's.
+    assert family.registration_ask is None
     assert [(f.session_cm_id, f.amounts) for f in family.family_asks] == [(FC6, [1200.0, 1200.0])]
 
 

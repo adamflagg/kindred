@@ -3382,8 +3382,8 @@ class FinancialAidDecisionsService:
 
     async def _additions(self, season: Season) -> dict[RequestKey, AdditionRecord]:
         """The additions behind the season's added requests, for each one's origin mark: one read, and only when a request
-        did not come from the aid form. A past read shows a review from its own day on, and finds the addition of a
-        request whose camper has changed household since (Season.keys_now)."""
+        did not come from the aid form. A past read shows them as they stood that day (additions_on), and finds the
+        addition of a request whose camper has changed household since (Season.keys_now)."""
         if all(request_origin(r.program_option_key) == ORIGIN_FORM for r in season.requests.values()):
             return {}
         added = await self._store.fetch_request_additions(season.year)

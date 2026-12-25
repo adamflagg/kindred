@@ -311,8 +311,8 @@ export function RequestCard({
           {addition.retire_reason ?? ''}” · its decisions are kept
         </p>
       )}
-      {addition !== null && addition.origin !== 'added' && reason !== '' && (
-        // The same line the request's opened row on Requests says.
+      {addition !== null && addition.live && addition.origin !== 'added' && reason !== '' && (
+        // The same line the request's opened row on Requests says. Not on a removed one: it says what to do next.
         <p data-testid="origin-reason" className={HH_NOTE}>
           {reason}
         </p>

@@ -821,6 +821,16 @@ describe('a C1 round on the decision panel', () => {
       ).toBeTruthy()
     })
 
+    it('a removed match request gives no instruction about its match', () => {
+      renderCard(
+        householdRequest(ROW_EMMA, {
+          addition: { ...added, origin: 'match', added_reason: '', live: false },
+        })
+      )
+      expect(screen.getByTestId('removed-by')).toBeInTheDocument()
+      expect(screen.queryByTestId('origin-reason')).toBeNull()
+    })
+
     it('draws no Removed by line on a live added request', () => {
       renderCard(householdRequest(ROW_EMMA, { addition: added }))
       expect(screen.queryByTestId('removed-by')).toBeNull()

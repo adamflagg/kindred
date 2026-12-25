@@ -84,8 +84,9 @@ export interface IntakeMarks {
 }
 
 /**
- * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Add a
- * Request…, Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a response no person holds, Link… · Ignore… (Link… alone on an ignored one).
+ * What one row's action column offers (casework only). B4: a camper row's fixes as main buttons (Add a Request…,
+ * Cancel Request…, Give a Reason…, Settle Session…), then the quiet Mark Reviewed; on a response no person holds,
+ * Link… · Ignore… (Link… alone on an ignored one).
  */
 export type RowActionOf = (row: IntakeGridRow) => RowActionSpec | readonly RowActionSpec[] | null
 

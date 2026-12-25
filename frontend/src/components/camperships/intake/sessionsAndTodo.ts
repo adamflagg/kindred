@@ -493,10 +493,19 @@ export function todoParts(
             ` at registration, but not when ${who(row, false)} signed up for ${where}, so we can't tell it's for ${where}. Add a request if it is.`
           )
         break
-      default:
+      default: {
+        // A family row's amounts are its kids' (`family_asks`): the server sends it no registration_ask of its own.
+        const kids = isFamily(row)
+          ? (row.family_asks ?? [])
+              .filter((f) => gaps.includes(f.session_cm_id))
+              .flatMap((f) => f.amounts)
+          : []
+        const entered =
+          amount ?? andList([...new Set(kids)].sort((x, y) => y - x).map((x) => money(x)))
         say(
-          `${who(row, true)} is in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${amount === null ? '' : ` The family entered ${amount} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
+          `${who(row, true)} is in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${entered === '' ? '' : ` The family entered ${entered} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
         )
+      }
     }
   }
 
