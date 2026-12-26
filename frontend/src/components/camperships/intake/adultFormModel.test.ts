@@ -1141,6 +1141,8 @@ describe('the segments with Responses to link (mock v2 step 5)', () => {
       'an adult aid form response deleted in Google or no longer linked'
     )
     expect(GRID_SEGMENTS[1]?.title).toContain('Link… or Ignore… each')
+    // No request is ever made from an amount typed at registration (owner 2026-12-25): nothing to review.
+    expect(GRID_SEGMENTS[0]?.title).not.toContain('registration ask')
     expect(GRID_SEGMENTS[3]?.title).toContain('Ignored responses show here, with the reason')
   })
 

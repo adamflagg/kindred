@@ -48,7 +48,7 @@ describe('getStatusIndicator', () => {
     expect(result!.letter).toBe('W')
     expect(result!.tone).toContain('amber')
     expect(CHIP_TONES[result!.tone]).toBe(
-      'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
+      'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
     )
   })
 
@@ -63,7 +63,7 @@ describe('getStatusIndicator', () => {
     const result = getStatusIndicator('applied')
     expect(result).not.toBeNull()
     expect(result!.letter).toBe('A')
-    expect(result!.tone).toContain('blue')
+    expect(result!.tone).toBe('sky')
   })
 
   it('returns X for withdrawn', () => {

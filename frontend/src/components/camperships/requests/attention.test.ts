@@ -13,6 +13,7 @@ import {
   confirmationOut,
   gridRow,
   roundOut,
+  ROW_AVERY,
   ROW_EMMA,
   ROW_LIAM,
   ROW_RILEY,
@@ -404,6 +405,16 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     expect(first?.item).toEqual({ level: 'note', pill: 'Ask above cost', fact: '' })
     expect(second?.item.fact).toBe('Adjusted income is above $150,000')
   })
+
+  it("does not say the pill's words again when the server's text opens with them", () => {
+    const message = 'Late grant: not taken off Round 1'
+    const row = gridRow({ notes: [{ code: 'late_grant', severity: 'warn', message }] })
+    expect(attentionItems(row, TODAY)[0]?.item).toEqual({
+      level: 'note',
+      pill: 'Late grant',
+      fact: 'not taken off Round 1',
+    })
+  })
 })
 
 // Batch 4: each reason's next step for the opened row's detail line. The labels are the round 6
@@ -576,7 +587,7 @@ describe('the next step (batch 4; labels owner-approved in title case, 10-03)', 
 })
 
 // #2996 direction (b): money CampMinder holds for a round the overnight tick refused. The server sends
-// why (`unticked`): the pill (`label`) and a whole sentence (`message`), both drawn as sent.
+// why (`unticked`): the pill (`label`) and the words beside it (`message`), both drawn as sent.
 describe('Not reconciled: money with no Posted tick (#2996)', () => {
   const SENTENCE =
     'CampMinder shows $1,300 posted for Round 1, but the offer is $1,500. Check the posting in CampMinder, then click Mark Posted.'
@@ -635,5 +646,57 @@ describe('Not reconciled: family-level money goes to To place (ruling C)', () =>
       TO_PLACE_STEP
     )
     expect(attentionFor(money('decided_zero'), 'not_reconciled', TODAY)?.next).toBeNull()
+  })
+})
+
+/** The guide's own words: "A match recorded after Round 1 posted shows here with the reason Late match". */
+describe('a late match still owed its own offer', () => {
+  it('is why the row needs an offer: how much, whose match, and the request’s card as the next step', () => {
+    expect(attentionFor(ROW_AVERY, 'needs_offer', TODAY)).toEqual({
+      item: {
+        level: 'note',
+        pill: 'Late match',
+        fact: 'Riverbend Match $500 was recorded after Round 1 posted, so it needs its own offer.',
+      },
+      reason: 'Late match',
+      queue: 'needs_offer',
+      next: OPEN_REQUEST,
+    })
+  })
+
+  it('comes before the wait on All, and leaves the Waiting view its own item', () => {
+    expect(attentionItems(ROW_AVERY, TODAY).map((i) => i.reason)).toEqual([
+      'Late match',
+      'Waiting on the family',
+    ])
+    expect(attentionFor(ROW_AVERY, 'waiting_on_family', TODAY)?.reason).toBe(
+      'Waiting on the family'
+    )
+  })
+
+  it('says "Match" when the fund has no name to show', () => {
+    const [r1] = ROW_AVERY.rounds
+    const unnamed = gridRow({
+      ...ROW_AVERY,
+      rounds: [{ ...r1!, late_match: { amount: 500, fund_name: '', status: 'needs_offer' } }],
+    })
+    expect(attentionFor(unnamed, 'needs_offer', TODAY)?.item.fact).toBe(
+      'Match $500 was recorded after Round 1 posted, so it needs its own offer.'
+    )
+  })
+
+  it('says nothing once the match is posted, or on a row the server has in no such list', () => {
+    const [r1] = ROW_AVERY.rounds
+    const ticked = gridRow({
+      ...ROW_AVERY,
+      rounds: [
+        { ...r1!, late_match: { amount: 500, fund_name: 'Riverbend Match', status: 'posted' } },
+      ],
+      queues: ['waiting_on_family'],
+    })
+    // A past date rebuilds no lists (queues null).
+    const past = gridRow({ ...ROW_AVERY, queues: null })
+    for (const row of [ticked, past])
+      expect(attentionItems(row, TODAY).map((i) => i.reason)).not.toContain('Late match')
   })
 })

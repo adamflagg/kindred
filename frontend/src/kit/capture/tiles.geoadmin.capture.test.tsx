@@ -13,6 +13,7 @@ import { normalisedOuterHtml } from './renderSnapshot'
 // Mock hooks
 const mockApproveMutate = vi.fn()
 const mockRejectMutate = vi.fn()
+vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [] }) }))
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: vi.fn(() => ({
     data: {

@@ -58,8 +58,6 @@ const VARIANTS = {
     icon: 'h-3.5 w-3.5',
     // Past the cabin's icon and its gap, to where the name starts.
     action: 'pl-[1.125rem]',
-    statusShape: 'r-1x0.5-10-b+leading-none',
-    nowShape: 'r-1.5x0.5-10-b',
   },
   compact: {
     showSubtitle: false,
@@ -73,8 +71,6 @@ const VARIANTS = {
     cabin: 'text-xs',
     icon: 'h-3 w-3',
     action: 'pl-4',
-    statusShape: 'r-1x0.5-9-b+leading-none',
-    nowShape: 'r-1.5x0.5-9-b',
   },
 } as const
 
@@ -220,12 +216,12 @@ export function TimelineGrid({
                   {row.endAction !== undefined ? (
                     row.endAction
                   ) : row.status ? (
-                    <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
+                    <Chip shape="mark" tone={row.status.tone} title={row.status.title}>
                       {row.status.letter}
                     </Chip>
                   ) : (
                     row.showNow && (
-                      <Chip shape={sz.nowShape} tone="forest-600.white.nodark">
+                      <Chip shape="mark" tone="solid">
                         Now
                       </Chip>
                     )

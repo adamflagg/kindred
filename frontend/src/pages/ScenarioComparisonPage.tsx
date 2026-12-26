@@ -47,6 +47,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { needsBed } from '../utils/friendGroupRules'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
@@ -134,7 +135,7 @@ async function fetchGroupEntries(
   for (const g of groups) {
     summaryById.set(g.id, { id: g.id, name: g.name, color: g.color, memberCmIds: [] })
   }
-  for (const m of members) {
+  for (const m of members.filter(needsBed)) {
     // Use the double-expanded person.cm_id — the expand key is 'attendee,attendee.person',
     // so cm_id is guaranteed present on the typed expand (unlike person_id which is a
     // top-level field whose PocketBase serialization is version-specific).
@@ -373,7 +374,7 @@ export default function ScenarioComparisonPage() {
 
   // Fetch production assignments (bunk_assignments)
   const productionRead = useQuery({
-    queryKey: ['production-assignments', coveredCmIds, currentYear],
+    queryKey: queryKeys.productionAssignments(coveredCmIds, currentYear),
     queryFn: async () => {
       const results = await Promise.all(
         coveredCmIds.map((cmId) =>
@@ -1178,10 +1179,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="amber-100.amber-700.d-amber-900_30.amber-400"
-                                >
+                                <Chip shape="pill" tone="amber">
                                   <ArrowLeftRight className="h-3 w-3" />
                                   Moved
                                 </Chip>
@@ -1197,10 +1195,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="forest-100.forest-700.d-forest-900_30.forest-400"
-                                >
+                                <Chip shape="pill" tone="ok">
                                   <CheckCircle2 className="h-3 w-3" />
                                   Assigned
                                 </Chip>
@@ -1216,10 +1211,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="bark-100.bark-700.d-bark-800_30.bark-400"
-                                >
+                                <Chip shape="pill" tone="stone">
                                   <AlertTriangle className="h-3 w-3" />
                                   Unassigned
                                 </Chip>
@@ -1273,41 +1265,43 @@ export function ValidationSection({
   rightScenarioId,
 }: ValidationSectionProps) {
   return (
-    <QueryGuard
-      isLoading={isLoading}
-      error={error}
-      data={leftValidation ?? rightValidation}
-      label="validation"
-      emptyMessage="No validation data available"
-    >
-      {() => (
-        <Card className="mb-6 overflow-hidden">
-          {/* Tinted header band — matches SolverProgressModal pattern */}
-          <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
-            <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
-            <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
-              Validation Details
-            </h3>
-          </div>
-          <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
-            {/* Left Scenario Score */}
-            <ValidationScoreCard
-              label={leftScenarioName}
-              validation={leftValidation}
-              side="left"
-              isProduction={leftScenarioId === 'production'}
-            />
-            {/* Right Scenario Score */}
-            <ValidationScoreCard
-              label={rightScenarioName}
-              validation={rightValidation}
-              side="right"
-              isProduction={rightScenarioId === 'production'}
-            />
-          </div>
-        </Card>
-      )}
-    </QueryGuard>
+    <div className="mb-6">
+      <QueryGuard
+        isLoading={isLoading}
+        error={error}
+        data={leftValidation ?? rightValidation}
+        label="validation"
+        emptyMessage="No validation data available"
+      >
+        {() => (
+          <Card className="overflow-hidden">
+            {/* Tinted header band — matches SolverProgressModal pattern */}
+            <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
+              <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
+              <h3 className="text-forest-900 dark:text-forest-100 font-semibold">
+                Validation Details
+              </h3>
+            </div>
+            <div className="bg-muted/20 grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
+              {/* Left Scenario Score */}
+              <ValidationScoreCard
+                label={leftScenarioName}
+                validation={leftValidation}
+                side="left"
+                isProduction={leftScenarioId === 'production'}
+              />
+              {/* Right Scenario Score */}
+              <ValidationScoreCard
+                label={rightScenarioName}
+                validation={rightValidation}
+                side="right"
+                isProduction={rightScenarioId === 'production'}
+              />
+            </div>
+          </Card>
+        )}
+      </QueryGuard>
+    </div>
   )
 }
 
@@ -1448,7 +1442,7 @@ function BunkComparisonCard({
           <Home className="text-muted-foreground h-5 w-5" />
           <h3 className="text-lg font-semibold">{comparison.bunkName}</h3>
           {hasChanges && (
-            <Chip shape="full-2x0.5-xs-m" tone="amber-200.amber-800.d-amber-800.amber-200">
+            <Chip shape="pill" tone="amber">
               Changed
             </Chip>
           )}

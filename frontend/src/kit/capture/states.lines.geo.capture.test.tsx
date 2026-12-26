@@ -17,6 +17,7 @@ const geo = vi.hoisted((): { gaps: GeoQuery; canon: GeoQuery } => ({
   gaps: { data: undefined, isLoading: false, isError: false },
   canon: { data: undefined, isLoading: false, isError: false },
 }))
+vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [] }) }))
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: () => geo.gaps,
   useAllCanonicals: () => geo.canon,

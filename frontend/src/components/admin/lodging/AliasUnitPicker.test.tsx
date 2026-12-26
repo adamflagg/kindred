@@ -148,6 +148,18 @@ describe('AliasUnitPicker — picking', () => {
     expect(onChange).toHaveBeenLastCalledWith([])
   })
 
+  // The pill is one line: a long name must give way, never the × that removes it.
+  it('cuts a long name before its ×, and says it in full on hover', () => {
+    render(<Harness initial={['l1']} />)
+
+    const chip = screen.getByTitle('Pine Lodge › Upstairs')
+    const remove = within(chip).getByRole('button', { name: 'Remove Upstairs' })
+    expect(remove).toHaveClass('shrink-0')
+    const words = within(chip).getByText(/Upstairs/)
+    expect(words).toHaveClass('min-w-0', 'truncate')
+    expect(words).not.toContainElement(remove)
+  })
+
   // A merge is usually of same-named rooms ("Cabin 1".."Cabin 4"): one search
   // should serve every tick, not be retyped before each one.
   it('keeps the search and its results after a tick, so a merge takes one search', async () => {

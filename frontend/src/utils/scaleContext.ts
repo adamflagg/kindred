@@ -42,22 +42,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.15,
         label: 'Low',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.4,
         label: 'Moderate',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 0.7,
         label: 'High',
-        tone: 'orange-100.orange-700.d-orange-900_50.orange-300',
+        tone: 'orange',
       },
       {
         threshold: 1,
         label: 'Critical',
-        tone: 'red-100.red-700.d-red-900_50.red-300',
+        tone: 'red',
       },
     ],
     description:
@@ -82,22 +82,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.3,
         label: 'Minor',
-        tone: 'slate-100.slate-600.d-slate-800.slate-300',
+        tone: 'stone',
       },
       {
         threshold: 0.6,
         label: 'Standard',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.85,
         label: 'Important',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 1,
         label: 'Priority',
-        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
+        tone: 'ok',
       },
     ],
     description:
@@ -118,22 +118,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.2,
         label: 'Small',
-        tone: 'slate-100.slate-600.d-slate-800.slate-300',
+        tone: 'stone',
       },
       {
         threshold: 0.4,
         label: 'Medium',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.7,
         label: 'Large',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 1,
         label: 'Major',
-        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
+        tone: 'ok',
       },
     ],
     description:
@@ -154,22 +154,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.5,
         label: 'Lenient',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.75,
         label: 'Moderate',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 0.9,
         label: 'Strict',
-        tone: 'orange-100.orange-700.d-orange-900_50.orange-300',
+        tone: 'orange',
       },
       {
         threshold: 1,
         label: 'Very Strict',
-        tone: 'red-100.red-700.d-red-900_50.red-300',
+        tone: 'red',
       },
     ],
     description:
@@ -195,22 +195,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.33,
         label: 'Reduced',
-        tone: 'slate-100.slate-600.d-slate-800.slate-300',
+        tone: 'stone',
       },
       {
         threshold: 0.5,
         label: 'Normal',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.75,
         label: 'Elevated',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 1,
         label: 'High',
-        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
+        tone: 'ok',
       },
     ],
     description:
@@ -232,17 +232,17 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.3,
         label: 'Few',
-        tone: 'slate-100.slate-600.d-slate-800.slate-300',
+        tone: 'stone',
       },
       {
         threshold: 0.6,
         label: 'Some',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 1,
         label: 'Many',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
     ],
     description: 'A count or quantity setting.',
@@ -257,17 +257,17 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.33,
         label: 'Low',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.66,
         label: 'Medium',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 1,
         label: 'High',
-        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
+        tone: 'ok',
       },
     ],
     description: 'A percentage value (0-100%).',
@@ -282,17 +282,17 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.1,
         label: 'Short',
-        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
+        tone: 'sky',
       },
       {
         threshold: 0.3,
         label: 'Medium',
-        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
+        tone: 'amber',
       },
       {
         threshold: 1,
         label: 'Long',
-        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
+        tone: 'ok',
       },
     ],
     description: 'Duration in days.',

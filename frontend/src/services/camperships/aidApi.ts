@@ -1612,21 +1612,6 @@ export function addAidRequest(
   )
 }
 
-/** Mark Reviewed (owner Q2-A; casework): a request the dashboard made from a registration ask is right. */
-export function reviewAidAddition(
-  fetchWithAuth: FetchWithAuth,
-  year: number,
-  additionId: string
-): Promise<AddedRequestOut> {
-  return send<AddedRequestOut>(
-    fetchWithAuth,
-    'POST',
-    `${BASE}/requests/${String(year)}/additions/${encodeURIComponent(additionId)}/review`,
-    undefined,
-    "Couldn't mark it reviewed"
-  )
-}
-
 const intakeGapReview = (year: number) => `${BASE}/intake/${String(year)}/gaps/review`
 
 /**

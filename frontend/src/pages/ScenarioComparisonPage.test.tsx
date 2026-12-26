@@ -480,7 +480,8 @@ describe('ValidationSection — QueryGuard four states', () => {
     )
     expect(screen.queryByText('Loading validation...')).toBeNull()
     expect(screen.queryByText('Validation Details')).toBeNull()
-    expect(screen.getByText(/Failed to load/i)).toBeInTheDocument()
+    const panel = screen.getByText(/Failed to load/i).closest('[data-kit-state="error"]')
+    expect(panel?.parentElement).toHaveClass('mb-6') // clear of the figures below, as the score card is
   })
 
   it('empty state: renders empty message when both validations are null', () => {

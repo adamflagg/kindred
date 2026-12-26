@@ -23,6 +23,8 @@ type geoSeason struct {
 	session *core.Record
 	saves   int // overrides saved so far; each is a minute newer than the last
 	apiURL  string
+	joins   map[string]string // what /school-levels answers: "typed|town" -> listed school
+	asked   []schoolAnswer    // what /school-levels was asked
 }
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
@@ -30,7 +32,12 @@ type geoSeason struct {
 // city always gets its state, as the real matcher does.
 func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	t.Helper()
+	s := &geoSeason{t: t}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == schoolLevelsPath {
+			s.answerSchoolLevels(w, r)
+			return
+		}
 		var req geoNormalizeRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			t.Errorf("decoding request: %v", err)
@@ -50,7 +57,7 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	}))
 	t.Cleanup(server.Close)
 
-	s := &geoSeason{t: t, app: newNormalizeGeographicSyncTestApp(t), apiURL: server.URL}
+	s.app, s.apiURL = newNormalizeGeographicSyncTestApp(t), server.URL
 	s.session = s.save("camp_sessions", map[string]any{"cm_id": 300, "name": "Session A"})
 	return s
 }

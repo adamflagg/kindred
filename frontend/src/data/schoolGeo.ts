@@ -3,7 +3,7 @@
  *
  * Wider Bay Area region schools from NCES EDGE geocode data
  * plus supplemental private/independent schools.
- * Coverage: 2589 schools within lat [36.5, 39.0], lng [-123.5, -121.0]
+ * Coverage: 2592 schools within lat [36.5, 39.0], lng [-123.5, -121.0]
  *
  * Data source: NCES EDGE Geocode Public School file (2024-25)
  * https://nces.ed.gov/programs/edge/geographic/schoollocations
@@ -468,6 +468,8 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Cipriani Elementary': [37.5163, -122.3063],
   'Circle Of Independent Learning': [37.5383, -121.9913],
   'City Arts & Leadership Academy': [37.7215, -122.4449],
+  // The list's "Lilienthal (Claire) Elementary", under the name Kindred stores (known_schools.py).
+  'Claire Lilienthal': [37.8033, -122.4432],
   'Clairmont Elementary': [38.0266, -121.2875],
   'Claremont Middle': [37.8454, -122.2514],
   'Clarendon Alternative Elementary': [37.7537, -122.4562],
@@ -929,7 +931,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Green Acres Elementary': [36.9837, -121.9867],
   'Green Hills Elementary': [37.605, -122.4058],
   'Green Oaks Fundamental Elementary': [38.6967, -121.2166],
-  'Green Valley Elementary': [38.6971, -121.009],
+  'Green Valley Elementary': [37.8334, -121.9794],
   'Green Valley Middle': [38.175, -122.1378],
   'Greenbrook Elementary': [37.7914, -121.9745],
   Greendell: [37.4158, -122.1057],
@@ -964,7 +966,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Hammer Montessori At Galarza Elementary': [37.3026, -121.8857],
   'Hanna Ranch Elementary': [37.993, -122.2347],
   'Hansen Elementary': [37.7608, -121.5531],
-  'Happy Valley Elementary': [37.0246, -121.9906],
+  'Happy Valley Elementary': [37.9045, -122.1419],
   'Harbor High': [36.986, -121.9928],
   'Harbour Way Elementary Community Day': [37.9856, -122.3076],
   'Harden Middle': [36.7101, -121.6463],
@@ -1487,7 +1489,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Mcclymonds High': [37.8182, -122.279],
   'Mccoppin (Frank) Elementary': [37.7763, -122.4642],
   'Mcdowell Elementary': [38.2469, -122.6199],
-  'Mckinley Elementary': [37.7464, -121.4375],
+  'Mckinley Elementary': [37.767, -122.4364],
   'Mckinley Institute Of Technology': [37.4809, -122.2354],
   Mckinnon: [36.7193, -121.6427],
   'Mclaren (John) Children Centers': [37.7134, -122.4234],
@@ -1717,7 +1719,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Ocean Shore Elementary': [37.6509, -122.4897],
   'Ocean View Elementary': [37.8869, -122.3014],
   'Oceana High': [37.6387, -122.4872],
-  'Ohlone Elementary': [36.8699, -121.7621],
+  'Ohlone Elementary': [37.439, -122.1235],
   'Old Adobe Elementary Charter': [38.262, -122.5981],
   'Old Mill Elementary': [37.9062, -122.5529],
   'Olive Elementary': [38.1091, -122.5565],
@@ -1906,7 +1908,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Redwood Continuation High': [37.7133, -122.0925],
   'Redwood Day School': [37.81, -122.235],
   'Redwood Heights Elementary': [37.7975, -122.1862],
-  'Redwood High': [37.4952, -122.2448],
+  'Redwood High': [37.938, -122.5242],
   'Redwood Shores Elementary': [37.5436, -122.2461],
   'Reed Elementary': [37.8815, -122.4647],
   'Regency Park Elementary': [38.6814, -121.5005],
@@ -1997,7 +1999,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Rolling Hills Middle': [38.6816, -121.0663],
   'Romero Elementary': [37.0971, -121.0204],
   'Ron Nunn Elementary': [37.9304, -121.7304],
-  'Ronald C. Wornick Jewish Day School': [37.3861, -122.0839],
+  'Ronald C. Wornick Jewish Day School': [37.5579, -122.2667],
   'Ronald E. Mcnair High': [38.0394, -121.2986],
   'Rooftop Elementary': [37.7549, -122.4435],
   'Roosevelt Junior High': [37.6633, -121.0063],
@@ -2059,7 +2061,8 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'San Carlos Student Services Preschool': [37.5017, -122.2472],
   'San Francisco Community Alternative': [37.726, -122.4323],
   'San Francisco County Rop': [37.7756, -122.4838],
-  'San Francisco Day School': [37.7505, -122.4337],
+  'San Francisco Day School': [37.778, -122.4463],
+  'San Francisco Friends School': [37.769, -122.4229],
   'San Francisco Public Montessori': [37.7928, -122.4334],
   'San Francisco University High School': [37.787, -122.449],
   'San Geronimo Valley Elementary': [38.0171, -122.6753],
@@ -2223,6 +2226,7 @@ export const SCHOOL_COORDS: Record<string, LatLng> = {
   'Spruce Elementary': [37.6591, -122.4162],
   'St. Hope Public School 7': [38.5283, -121.467],
   'Stagg Senior High': [37.9835, -121.3252],
+  'Stanbridge Academy': [37.5753, -122.3303],
   'Stanislaus County West Campus': [37.6626, -121.0423],
   'Stanislaus Elementary': [37.7118, -121.0281],
   'Stanton Elementary': [37.7004, -122.0938],

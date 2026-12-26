@@ -266,6 +266,124 @@ describe('WriteInDetailsPanel', () => {
     })
   })
 
+  describe('the CPAP answer', () => {
+    // What the server sends for a Yes: a write-in has no registration to agree with.
+    const withCpap = (jotform: string): BunkingRequest => ({
+      ...REQUEST,
+      accommodation: {
+        answer: '',
+        registration: 'blank',
+        details: '',
+        submitted_at: '2026-08-31 09:00:00',
+      },
+      jotform_says:
+        jotform === 'Yes'
+          ? [
+              {
+                need: 'cpap',
+                registration: 'blank',
+                jotform: 'Yes',
+                submitted_at: '2026-08-31 09:00:00',
+              },
+            ]
+          : [],
+    })
+
+    it('shows a Yes in the row a guest’s panel has', () => {
+      show({ request: withCpap('Yes') })
+      expect(within(panel()).getByRole('button', { name: 'Housing needs' })).toBeInTheDocument()
+      const row = within(panel()).getByTestId('need-row-jotform-cpap')
+      expect(row).toHaveTextContent('Power (CPAP)')
+      expect(within(row).getByText('Jotform · Aug 31')).toBeInTheDocument()
+      expect(within(row).getByTestId('jotform-answer-cpap')).toHaveTextContent(/^Yes$/)
+      expect(row).not.toHaveTextContent(/registration/i)
+      // The other question was not answered, so it has no row.
+      expect(within(panel()).queryByTestId('need-row-jotform-accommodation')).toBeNull()
+    })
+
+    it('draws nothing for a No, as a guest’s panel does', () => {
+      show({ request: withCpap('No') })
+      expect(panel()).not.toHaveTextContent('Housing needs')
+    })
+  })
+
+  describe('a write-in for several people, with a form each', () => {
+    type Person = NonNullable<BunkingRequest['people']>[number]
+    const person = (
+      name: string,
+      day: string,
+      says: { answer?: string; details?: string; cpap?: string } = {}
+    ): Person => ({
+      name,
+      submitted_at: `2026-08-${day} 09:00:00`,
+      accommodation: {
+        answer: says.answer ?? '',
+        registration: 'blank',
+        details: says.details ?? '',
+        submitted_at: `2026-08-${day} 09:00:00`,
+      },
+      cpap: says.cpap ?? '',
+    })
+    const rows = () => within(panel()).getAllByTestId(/^need-row-jotform-/)
+
+    it('shows each person’s answers with their name, not only the newest form’s', () => {
+      const newest = person('Bruno Rook', '31', { answer: 'No', details: 'A quiet room' })
+      show({
+        request: {
+          ...REQUEST,
+          accommodation: newest.accommodation,
+          people: [
+            person('Naomi Trujillo', '03', { answer: 'Yes', details: 'No stairs', cpap: 'Yes' }),
+            person('Odette Ivanchuk', '20', { answer: 'No', cpap: 'Yes' }),
+            newest,
+          ],
+        },
+      })
+      expect(rows().map((row) => row.textContent.replace(/\s+/g, ' ').trim())).toEqual(
+        [
+          'Accommodation Naomi Trujillo Jotform · Aug 3 Yes No stairs',
+          'Power (CPAP) Naomi Trujillo Jotform · Aug 3 Yes ',
+          'Power (CPAP) Odette Ivanchuk Jotform · Aug 20 Yes ',
+          'Accommodation Bruno Rook Jotform · Aug 31 No A quiet room',
+        ].map((text) => text.trim())
+      )
+    })
+
+    it('names the only one who asked, so nobody takes it for the whole party', () => {
+      show({
+        request: {
+          ...REQUEST,
+          people: [person('Naomi Trujillo', '03', { cpap: 'Yes' }), person('Bruno Rook', '31')],
+        },
+      })
+      expect(rows()).toHaveLength(1)
+      expect(rows()[0]).toHaveTextContent('Naomi Trujillo')
+    })
+
+    it('says so when a form carries no name', () => {
+      show({
+        request: {
+          ...REQUEST,
+          people: [person('', '03', { cpap: 'Yes' }), person('Bruno Rook', '31')],
+        },
+      })
+      expect(rows()[0]).toHaveTextContent('No name on the form')
+    })
+
+    it('draws no Housing needs section when none of them asked for anything', () => {
+      show({
+        request: {
+          ...REQUEST,
+          people: [
+            person('Naomi Trujillo', '03', { answer: 'No', cpap: 'No' }),
+            person('Bruno Rook', '31'),
+          ],
+        },
+      })
+      expect(panel()).not.toHaveTextContent('Housing needs')
+    })
+  })
+
   it.each(['Close', 'Close panel'])('slides out on %s, then tells the board', (button) => {
     const { onClose } = show()
     fireEvent.click(within(panel()).getByRole('button', { name: button }))

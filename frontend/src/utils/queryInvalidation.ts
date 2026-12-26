@@ -59,9 +59,19 @@ export function invalidateBunkingQueries(qc: QueryClient): void {
   // sweeping the names it draws them under would leave the same component half
   // refreshed — the exact half-invalidation this helper exists to prevent.
   void qc.invalidateQueries({ queryKey: queryKeys.bunkNamesPrefix() })
-  // The camper details panel's current-year bunk, read straight out of
-  // `bunk_assignments`.
+  // The current-year cabins the full camper page, the side panel, both pages'
+  // siblings, the All Campers list and Compare Scenarios' CampMinder column
+  // each read straight out of `bunk_assignments`.
   void qc.invalidateQueries({ queryKey: queryKeys.enrolledCampersPrefix() })
+  void qc.invalidateQueries({ queryKey: queryKeys.camperDetailsPrefix() })
+  void qc.invalidateQueries({ queryKey: queryKeys.camperSiblingsPrefix() })
+  void qc.invalidateQueries({ queryKey: queryKeys.allCampers() })
+  void qc.invalidateQueries({ queryKey: queryKeys.productionAssignmentsPrefix() })
+  // The Summer sessions page's camper totals and unassigned chips.
+  void qc.invalidateQueries({ queryKey: queryKeys.sessionStatsPrefix() })
+  // Check Bunking's impossible requests, made from bunks and bunk plans. Not in
+  // `invalidateAssignmentDerivedQueries`: a move on the board doesn't change it.
+  void qc.invalidateQueries({ queryKey: queryKeys.preCheckPrefix() })
   // The AG tab's gate: it exists only once the linked AG session has bunk_plans,
   // which the chain's second job is what writes.
   void qc.invalidateQueries({ queryKey: queryKeys.linkedAgSessionPrefix() })

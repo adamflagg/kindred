@@ -297,10 +297,6 @@ describe('state capture: camper details panel', () => {
       if (!screen.queryByText('Loading...')) throw new Error('journey not loading')
     }, CAPTURE_WAIT)
     const el = screen.getByText('Loading...')
-    expectFixture(
-      'state',
-      'camper-details-panel-journey-loading',
-      stateOuterHtml(el.parentElement as Element)
-    )
+    expectFixture('state', 'camper-details-panel-journey-loading', stateOuterHtml(el))
   })
 })

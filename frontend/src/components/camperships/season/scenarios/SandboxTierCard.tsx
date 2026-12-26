@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react'
 
 import { Card } from '../../../../kit/CardSurface'
-import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
+import {
+  KIT_AMBER_NOTE,
+  KIT_CARD_HEADING,
+  KIT_FIELD_LABEL,
+  KIT_SMALL,
+} from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import {
   bandsIn,
@@ -28,9 +33,10 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
-import { KIT_CAPTION_LOOKS } from '../../../../kit/captionLooks'
 
 const GRID = TABLE_LOOK.ruled
+/** A label with its Sandbox box beside it. */
+const BOX_LABEL = `${KIT_FIELD_LABEL} flex items-center gap-1 whitespace-nowrap`
 
 type Tables = Readonly<Record<string, TableShape>>
 type Programs = Readonly<Record<string, { readonly equity_class?: string | null }>>
@@ -104,11 +110,11 @@ export function SandboxTierCard({
       </div>
       {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1 pb-1.5 tabular-nums">
-        <label className={KIT_CAPTION_LOOKS.set}>
+        <label className={BOX_LABEL}>
           Start{' '}
           <SandboxBox boxKey={TIER_START} label="Start" width={84} unit="$" binding={binding} />
         </label>
-        <label className={KIT_CAPTION_LOOKS.set}>
+        <label className={BOX_LABEL}>
           Band width{' '}
           <SandboxBox
             boxKey={TIER_WIDTH}
@@ -118,11 +124,11 @@ export function SandboxTierCard({
             binding={binding}
           />
         </label>
-        <label className={KIT_CAPTION_LOOKS.set}>
+        <label className={BOX_LABEL}>
           Tiers{' '}
           <SandboxBox boxKey={TIER_COUNT} label="Tiers" width={48} unit={null} binding={binding} />
         </label>
-        <label className={KIT_CAPTION_LOOKS.set} title={TITLE_WORDS.ceiling}>
+        <label className={BOX_LABEL} title={TITLE_WORDS.ceiling}>
           Income ceiling{' '}
           <SandboxBox
             boxKey={CEILING}
@@ -133,7 +139,7 @@ export function SandboxTierCard({
             binding={binding}
           />
         </label>
-        <label className={KIT_CAPTION_LOOKS.set}>
+        <label className={BOX_LABEL}>
           Minimum award{' '}
           <SandboxBox
             boxKey={MINIMUM}

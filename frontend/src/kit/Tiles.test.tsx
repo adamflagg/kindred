@@ -3,6 +3,7 @@ import { Clock, MapPin } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 import {
   BandFigure,
   IconTile,
@@ -449,7 +450,7 @@ describe('LoudCard', () => {
     expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-100')
     // A kit Chip joins shape then tone, so its tokens compare as a set.
     expect(tokens(screen.getByText('First 24 hours').className)).toEqual(
-      tokens('rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium')
+      tokens(`${CHIP_SHAPES.pill} ${CHIP_TONES['on-dark']}`)
     )
     expect(screen.getByText('42').className).toBe('text-4xl font-bold tabular-nums')
   })
