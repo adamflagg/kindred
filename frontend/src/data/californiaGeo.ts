@@ -863,7 +863,8 @@ export const BAY_AREA_REGION_POLYGONS: Record<keyof typeof BAY_AREA_REGIONS, Reg
 /**
  * Look up coordinates for a city name.
  * Checks Bay Area coords first (fast path), then comprehensive US city coords,
- * with case-insensitive fallback and state suffix stripping.
+ * with case-insensitive fallback. A name that ends in a state never gets the spot
+ * of a same-named town in another state: no spot is better than a wrong one.
  *
  * @param cityName - City name to look up
  * @returns Coordinates [lat, lng] or undefined if not found
@@ -885,7 +886,13 @@ export function getCityCoords(cityName: string): LatLng | undefined {
   const lowerMatch = getLowerCoordsMap().get(lowerName)
   if (lowerMatch) return lowerMatch
 
-  // 4. Strip state suffix ("Oakland, CA" → "Oakland")
+  // 4. "City, ST" that the US list lacks: only the short CA list, whose names have no state, is left
+  const withState = /^(.+), ([a-z]{2})$/.exec(lowerName)
+  if (withState) {
+    const [, bareName, state] = withState
+    if (state !== 'ca') return undefined
+    return Object.entries(CA_CITY_COORDS).find(([city]) => city.toLowerCase() === bareName)?.[1]
+  }
   const cityOnly = cityName.split(',')[0]?.trim() ?? cityName
   if (cityOnly !== cityName) return getCityCoords(cityOnly)
 

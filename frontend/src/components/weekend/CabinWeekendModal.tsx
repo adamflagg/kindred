@@ -18,7 +18,7 @@ import { WEEKEND_SETUP_PATH } from '../../config/weekendSetup'
 import { useSessionAttributionQueue } from '../../hooks/useSessionAttributionQueue'
 import type { RosterPartyRow } from '../../types/lodging'
 import { keepSeason } from '../../utils/programUrls'
-import { LABEL } from '../admin/lodging/lodgingStyles'
+import { CAPTION } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
 import { Modal } from '../../kit/Modal'
@@ -155,7 +155,7 @@ export function CabinWeekendModal({
 
         {elsewhere.length > 0 && (
           <div className="border-border/50 mt-1 border-t pt-4">
-            <p className={LABEL}>Also waiting, for other weekends</p>
+            <p className={CAPTION}>Also waiting, for other weekends</p>
             <div className="flex flex-wrap gap-2">
               {elsewhere.map((item) => (
                 <Chip key={item.id} shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">

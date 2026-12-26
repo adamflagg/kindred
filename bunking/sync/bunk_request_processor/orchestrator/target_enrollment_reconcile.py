@@ -188,8 +188,8 @@ def _metadata(br: dict[str, Any]) -> dict[str, Any]:
 def _session_move_will_restore(br: dict[str, Any]) -> bool:
     """Whether reconcile_request_lifecycle puts this declined request back itself.
 
-    Mirrors restoreAfterReturn there. A merge makes a request staff's own and can copy another's note
-    onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
+    Mirrors restoreAfterReturn there. A merge makes a request staff's own, an older one may have copied
+    another's note onto it, and that job then goes only by a note naming this request (staffRequestKey). Any other
     merged one comes up for review here instead. A staff save drops the note, so it needs no check.
     """
     metadata = _metadata(br)

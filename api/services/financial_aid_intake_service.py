@@ -25,9 +25,9 @@ A camper whose household changes within one aid family keeps their request (fina
 season's aid_household_links, staff links included, decide "one family" exactly as family_household_set
 joins them, and every record the move touches is one write in the same operation, logged "move_household".
 
-From 2027, a registration aid ask makes a request too (PR 4b, financial_aid_registration_ask): once the specs are
-known the rule reads the dated ask history and every registration, its new additions join the specs of the SAME run,
-and their rows are written in the run's one operation.
+An amount typed at registration makes no request (owner 2026-12-25): from 2027 a build does not even read it. It is a
+signal Form intake shows (financial_aid_registration_ask). An added request the rule that used to make them left stored
+is kept as any added one: only staff remove it.
 
 Called by the Go FA sync after it writes (POST /api/internal/financial-aid/intake).
 Every build re-resolves each request's session from registration, so a camper who
@@ -100,14 +100,7 @@ from api.services.financial_aid_intake_types import (
     SessionRow,
 )
 from api.services.financial_aid_ledger_service import family_household_set
-from api.services.financial_aid_registration_ask import (
-    REGISTRATION_ASK_RULE_FIRST_SEASON,
-    AskHistoryRow,
-    AttendeeDates,
-    RegistrationAskResult,
-    addition_writes,
-    registration_ask_additions,
-)
+from api.services.financial_aid_registration_ask import AttendeeDates
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, new_record_id
 from bunking.financial_aid.headcount import is_infant
 from bunking.financial_aid.rules import resolve_program
@@ -149,7 +142,6 @@ class IntakeStore(Protocol):
     async def fetch_request_additions(self, year: int) -> list[AdditionRecord]: ...
     async def fetch_household_links(self, year: int) -> list[Any]: ...
     async def fetch_corrections(self, year: int, application_id: str | None) -> list[CorrectionRecord]: ...
-    async def fetch_registration_ask_history(self, year: int) -> list[AskHistoryRow]: ...
     async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]: ...
     # The adult aid Google Form (PR 2): the season's mirrored responses, and the requests with a decision (GF-4).
     async def fetch_form_response_rows(self, year: int) -> list[FormResponseRow]: ...
@@ -191,11 +183,6 @@ class IntakeReport:
     warnings: tuple[str, ...] = ()
     # Requests moved in place to another household of their aid family (a camper whose household changed).
     requests_moved: int = 0
-    # The registration-ask rule (PR 4b, 2027 on): additions it made this run, and the open enrollments it could not
-    # tie to an ask (one ask on a day that registered several sessions; an ask typed at no registration of this one).
-    registration_ask_added: int = 0
-    registration_ask_ambiguous: int = 0
-    registration_ask_unattributed: int = 0
     # Why the run did nothing, "" when it ran: a season below AID_INTAKE_FLOOR_YEAR is never taken in.
     skipped_reason: str = ""
     # The adult aid Google Form (2027 on): linked responses whose adult is enrolled in nothing of the response's
@@ -212,9 +199,6 @@ INTAKE_CLOSED_SEASON: Final = "closed season: its requests are history"
 
 INTAKE_REASON: Final = "intake rebuild"
 _CLOSED_STATUSES = frozenset({STATUS_DUPLICATE, STATUS_WITHDRAWN})
-# The first season a run reads the season's dated registrations (any status): the registration-ask rule's, or a
-# CampMinder cancellation's (FIRST_REASONED_SEASON).
-_DATED_FIRST_SEASON: Final = min(REGISTRATION_ASK_RULE_FIRST_SEASON, FIRST_REASONED_SEASON)
 _DEFAULT_SHARE_REASON = "intake default: one share of 100% for the application's household"
 
 
@@ -595,17 +579,16 @@ class FinancialAidIntakeService:
             store.fetch_household_links(year),
         )
         same_family = same_family_of(links)
-        # The adult aid Google Form (PR 2), 2027 on: a THIRD spec source, beside the CampMinder rows and the additions,
-        # never merged into a household's rows (GF-2 = B: the response's figures price its own request only).
-        # Every registration of the season, any status: the registration-ask rule's match, and (from the first season
-        # cancel reasons exist) the registrations CampMinder cancelled, where a form request with no enrolled session
-        # left keeps its own (owner 2026-12-09, _session_choice). None before either reads them.
-        dated = await store.fetch_attendee_dates(year) if year >= _DATED_FIRST_SEASON else []
+        # From the first season cancel reasons exist, the registrations CampMinder cancelled, where a form request with no
+        # enrolled session left keeps its own (owner 2026-12-09, _session_choice).
+        dated = await store.fetch_attendee_dates(year) if year >= FIRST_REASONED_SEASON else []
         cancelled = [
             AttendeeRow(d.person_cm_id, d.household_cm_id, d.session_cm_id, d.status_id)
-            for d in (dated if year >= FIRST_REASONED_SEASON else ())
+            for d in dated
             if d.status_id in CANCELLED_STATUS_IDS
         ]
+        # The adult aid Google Form (PR 2), 2027 on: a THIRD spec source, beside the CampMinder rows and the additions,
+        # never merged into a household's rows (GF-2 = B: the response's figures price its own request only).
         form = await self._form_specs(year, sessions, attendees, requests, cancelled)
         by_household: dict[int, list[FaRow]] = defaultdict(list)
         without_household = 0
@@ -671,10 +654,6 @@ class FinancialAidIntakeService:
             moved = {m.record_id: m.to_household for m in moved_additions}
             live = [replace(a, household_cm_id=moved[a.id]) if a.id in moved else a for a in live]
             households, without_request = intake_households(live)
-        # PR 4b: the registration-ask rule, once the specs are known. Its additions make their requests in this run.
-        asked = await self._registration_ask(year, fa_rows, sessions, households, requests, additions, dated)
-        if asked.additions:
-            households, without_request = intake_households([*live, *asked.additions])
 
         family_households = [h.household_cm_id for h in households if any(s.person_cm_id == 0 for s in h.requests)]
         billed = await billed_for(store, year, sessions, family_households, billing)
@@ -702,7 +681,7 @@ class FinancialAidIntakeService:
                 plan.unmoved_campers,
             )
         corrections = await self._moved_corrections(year, plan, requests)
-        operation_id = await self._commit(year, plan, applications, requests, corrections, shares, asked.additions)
+        operation_id = await self._commit(year, plan, applications, requests, corrections, shares)
         statuses = _final_statuses(plan, requests)
         report = IntakeReport(
             year=year,
@@ -720,9 +699,6 @@ class FinancialAidIntakeService:
             operation_id=operation_id,
             warnings=never_true_warnings(equity_rules, fa_rows),
             requests_moved=len(plan.request_moves),
-            registration_ask_added=len(asked.additions),
-            registration_ask_ambiguous=len(asked.ambiguous),
-            registration_ask_unattributed=len(asked.unattributed),
             form_responses_not_enrolled=form.not_enrolled,
         )
         for warning in report.warnings:
@@ -730,7 +706,6 @@ class FinancialAidIntakeService:
         logger.info(
             "Financial-aid intake built year=%s households=%s created=%s updated=%s unmatched=%s pending=%s "
             "awaiting_approved_rules=%s rows_without_request=%s rows_without_household=%s moved=%s "
-            "registration_ask_added=%s registration_ask_ambiguous=%s registration_ask_unattributed=%s "
             "form_responses_not_enrolled=%s operation_id=%s",
             year,
             report.households,
@@ -742,9 +717,6 @@ class FinancialAidIntakeService:
             report.rows_without_request,
             report.rows_without_household,
             report.requests_moved,
-            report.registration_ask_added,
-            report.registration_ask_ambiguous,
-            report.registration_ask_unattributed,
             report.form_responses_not_enrolled,
             report.operation_id,
         )
@@ -783,32 +755,6 @@ class FinancialAidIntakeService:
             found.extend(await self._store.fetch_corrections(year, application_id))
         return found
 
-    async def _registration_ask(
-        self,
-        year: int,
-        fa_rows: Sequence[FaRow],
-        sessions: Sequence[SessionRow],
-        households: Sequence[HouseholdIntake],
-        requests: Sequence[RequestRecord],
-        additions: Sequence[AdditionRecord],
-        dated: Sequence[AttendeeDates],
-    ) -> RegistrationAskResult:
-        """The registration-ask rule over this run's specs (financial_aid_registration_ask), with the season's dated
-        registrations `_build` read. Before its first season it reads nothing and makes nothing."""
-        if year < REGISTRATION_ASK_RULE_FIRST_SEASON:
-            return RegistrationAskResult()
-        history = await self._store.fetch_registration_ask_history(year)
-        return registration_ask_additions(
-            year,
-            fa_rows=fa_rows,
-            sessions=sessions,
-            attendees=dated,
-            history=history,
-            additions=additions,
-            requests=requests,
-            specs=[spec for household in households for spec in household.requests],
-        )
-
     async def _commit(
         self,
         year: int,
@@ -817,13 +763,11 @@ class FinancialAidIntakeService:
         requests: Sequence[RequestRecord],
         corrections: Sequence[CorrectionRecord] = (),
         shares: Sequence[PayerShareRecord] = (),
-        asked: Sequence[AdditionRecord] = (),
     ) -> str:
         """One run is one operation (spec 14.4). Chunking is allowed on purpose: a run over
         the batch limit is a first build of a whole season, and the next run finishes one
-        left part-done. A run under the limit is still one atomic batch. The registration-ask rule's
-        additions (`asked`) go first: the run's request creates are made from them."""
-        writes = [*addition_writes(year, asked), *plan_writes(year, plan, applications, requests, corrections, shares)]
+        left part-done. A run under the limit is still one atomic batch."""
+        writes = plan_writes(year, plan, applications, requests, corrections, shares)
         if not writes:
             return ""
         result = await self._store.commit(writes, actor=INTAKE_ACTOR, reason=INTAKE_REASON, allow_chunking=True)

@@ -6,11 +6,15 @@ branch logged the unparseable value, and the ValueError text repeats it too.
 
 import logging
 
+import pytest
+
 from api.routers.validation import calculate_age
 
 
-def test_unparseable_birthdate_returns_zero():
-    assert calculate_age("not-a-date-2014") == 0.0
+@pytest.mark.parametrize("birthdate", ["", "not-a-date-2014"])
+def test_no_readable_birthdate_is_no_age(birthdate: str) -> None:
+    """Not age 0, which the age checks would read as a baby in the cabin (owner, 2026-12-23)."""
+    assert calculate_age(birthdate) is None
 
 
 def test_unparseable_birthdate_is_not_logged(caplog):
@@ -25,4 +29,6 @@ def test_unparseable_birthdate_is_not_logged(caplog):
 
 
 def test_valid_birthdate_still_computes_age():
-    assert calculate_age("2014-05-03") > 0
+    age = calculate_age("2014-05-03")
+    assert age is not None
+    assert age > 0

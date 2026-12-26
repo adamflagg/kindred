@@ -22,6 +22,7 @@ import {
 import {
   basisOf,
   programName,
+  programNamer,
   rowWords,
   sectionsOf,
   type ProgramSectionInView,
@@ -121,11 +122,10 @@ const listed = (items: readonly string[]) =>
 
 function peopleNotes(rows: readonly ApiProgramForecast[]): Note[] {
   if (!rows.some((r) => r.program_type === 'family')) return []
+  const nameOf = programNamer(rows)
   const unknown = rows.flatMap((r) => {
     const n = r.families_without_adults ?? 0
-    return n > 0
-      ? [`${formatCount(n)} ${n === 1 ? 'family' : 'families'} on ${programName(r)}`]
-      : []
+    return n > 0 ? [`${formatCount(n)} ${n === 1 ? 'family' : 'families'} on ${nameOf(r)}`] : []
   })
   return [
     {
@@ -159,6 +159,7 @@ function priorNotes(
 ): Note[] {
   const compared = section.rows.filter((r) => r.prior_year_count != null)
   const final = basis === 'final'
+  const nameOf = programNamer(section.rows)
   const renamed = compared.flatMap((r) => {
     // Hebrew is one row of every class, so its classes' names are no other name for it
     const names = [
@@ -168,11 +169,11 @@ function priorNotes(
     ]
     return r.program_type === 'hebrew' || names.includes(programName(r))
       ? []
-      : [`${programName(r)} is beside ${listed(names)}.`]
+      : [`${nameOf(r)} is beside ${listed(names)}.`]
   })
   const readAtFinal = (r: ApiProgramForecast) =>
     r.prior_year_count != null && r.prior_as_of_date == null
-  const started = final ? [] : section.rows.filter(readAtFinal).map(programName)
+  const started = final ? [] : section.rows.filter(readAtFinal).map(nameOf)
   const said = [
     ...(above === null || (basis !== above && compared.length > 0)
       ? [
@@ -217,7 +218,7 @@ function priorNotes(
                   mark=","
                   items={own.map(
                     (r) =>
-                      `${programName(r)} ${formatLongDate(r.opened_on ?? '')}${
+                      `${nameOf(r)} ${formatLongDate(r.opened_on ?? '')}${
                         r.prior_opened_on ? ` (last year ${formatLongDate(r.prior_opened_on)})` : ''
                       }`
                   )}
@@ -235,15 +236,12 @@ function priorNotes(
 }
 
 function notOfferedNote({ not_offered: gone }: ProgramSectionInView, year: number): Note[] {
-  const seasons = [gone?.prior_parts, gone?.two_year_parts].flatMap((parts, i) =>
-    parts?.length
-      ? [
-          `${String(year - 1 - i)}: ${parts
-            .map((p) => `${programName(p)} (${formatCount(p.prior)})`)
-            .join(', ')}.`,
-        ]
-      : []
-  )
+  const seasons = [gone?.prior_parts, gone?.two_year_parts].flatMap((parts, i) => {
+    if (!parts?.length) return []
+    const nameOf = programNamer(parts)
+    const each = parts.map((p) => `${nameOf(p)} (${formatCount(p.prior)})`)
+    return [`${String(year - 1 - i)}: ${each.join(', ')}.`]
+  })
   if (seasons.length === 0) return []
   return [
     {
@@ -261,6 +259,7 @@ function notOfferedNote({ not_offered: gone }: ProgramSectionInView, year: numbe
 function goalNote(total: ApiProgramForecast, rows: readonly ApiProgramForecast[]): Note[] {
   if (total.goal_enrolled == null || total.goal_enrolled === total.enrolled) return []
   const left = rows.filter((r) => r.enrolled > 0 && !r.participant_goal)
+  const nameOf = programNamer(rows)
   return [
     {
       key: 'goals',
@@ -277,7 +276,7 @@ function goalNote(total: ApiProgramForecast, rows: readonly ApiProgramForecast[]
                 mark=";"
                 items={left.map((r) => (
                   <Fragment key={r.name}>
-                    {programName(r)} <Figure>{formatCount(r.enrolled)}</Figure>
+                    {nameOf(r)} <Figure>{formatCount(r.enrolled)}</Figure>
                   </Fragment>
                 ))}
               />
@@ -316,8 +315,8 @@ function moneyNotes(section: ProgramSectionInView, first: boolean): Note[] {
             key: 'no-fee',
             text: (
               <>
-                <Term>No fee yet:</Term> {listed(free.map(programName))}, so Actual Rev leaves{' '}
-                {free.length === 1 ? 'it' : 'them'} out.
+                <Term>No fee yet:</Term> {listed(free.map(programNamer(section.rows)))}, so Actual
+                Rev leaves {free.length === 1 ? 'it' : 'them'} out.
               </>
             ),
           },
@@ -346,6 +345,7 @@ export function ForecastPrograms({
         const before = sections[i - 1]
         const above = before ? basisOf(before, summerBasis) : null
         const { rows, total, not_offered: gone } = section
+        const nameOf = programNamer(rows)
         const notes = [
           ...peopleNotes(rows),
           ...(rows.some((r) => r.program_type === 'hebrew')
@@ -375,8 +375,8 @@ export function ForecastPrograms({
                   <ProgramRow
                     key={row.session_cm_ids?.join('-') ?? row.name}
                     row={row}
-                    name={programName(row)}
-                    words={rowWords(row)}
+                    name={nameOf(row)}
+                    words={rowWords(row, nameOf(row))}
                     infants={weekend}
                     showPrior={showPrior}
                   />

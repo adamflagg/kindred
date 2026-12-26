@@ -13,7 +13,13 @@ import {
 } from '@headlessui/react'
 import { ChevronDown } from 'lucide-react'
 
-import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from './tokens'
+import {
+  KIT_FIELD_SELECT,
+  KIT_PICKER,
+  KIT_PICKER_CHECK,
+  KIT_PICKER_OPTION,
+  KIT_PICKER_OPTIONS,
+} from './tokens'
 import { matchesSearch } from './table'
 import { useHoldEscape } from './useHoldEscape'
 
@@ -52,8 +58,8 @@ const FACES: Record<
     chevron: 'text-muted-foreground h-5 w-5 flex-shrink-0',
   },
   row: {
-    button:
-      'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none flex cursor-pointer items-center gap-2 text-left',
+    // The app's one field (owner 2026-12-23, #3799): it sits beside the write-in name field.
+    button: `${KIT_FIELD_SELECT} flex items-center gap-2 text-left`,
     words: 'min-w-0 flex-1 truncate',
     chevron: 'text-muted-foreground h-4 w-4 flex-shrink-0',
   },
@@ -259,8 +265,8 @@ export interface FilterListChoice {
 
 /** Sits exactly over the button's words (left-px is its border). The chevron still shows, and still closes the list. */
 const FILTER_INPUT =
-  'placeholder:text-muted-foreground absolute inset-y-0 left-px right-7 bg-transparent px-2 text-sm focus:outline-none'
-const FILTER_OPEN = 'ring-primary/50 ring-2'
+  'placeholder:text-muted-foreground absolute inset-y-0 left-px right-7 bg-transparent px-2 text-[13.5px] focus:outline-none'
+const FILTER_OPEN = 'ring-primary/20 ring-2'
 const FILTER_EMPTY = 'text-muted-foreground px-4 py-1.5 text-sm'
 
 /** Headless takes a combobox's button out of the Tab order, for its input. Ours is hidden until the list opens. */

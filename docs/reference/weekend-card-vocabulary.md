@@ -31,7 +31,23 @@ marks, a 16px Returning/First-time icon beside the name, and four icons the
 card does not have: Accommodation, the staff's Bunking Notes, the adult form's
 Infant in party, and a pink `Cake` after the Returning/First-time icon for
 Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
-The family panel shows the same cake and the whole answer under **Family**.
+The family panel shows the same cake and the whole answer under **Family**. A
+family's two form notes each get their own cut line in Requests, labelled
+**Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
+first note hid the second. On 2024 and 2025 weekends **Reg Form** comes from the
+registration form's earlier box (owner, 2026-12-24). When both are blank, the
+bunk request form (**Bunk Form**) stands in. The side panel uses the long names:
+**Reg Form Bunk Notes**, **Fam Info Form Bunk Notes**, **Bunk Request Form**. Both
+come from one map, `noteLabels.ts`; a family's note never shows CampMinder's
+field name.
+
+**What a family or staff member wrote needs `bunking.manage`** (owner,
+2026-12-24), the same as summer's private camper notes: form notes, "Anything
+else", "Additional adults", the special occasion (so the cake too), the arrival
+time, staff notes, a write-in's note and the hover text on the share marks. The
+server leaves them out of `/api/lodging/roster` for anyone else, and the pages
+show no message, as summer's camper page does. Names, cabins, counts, the share
+marks and the need marks are for every signed-in user.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.
@@ -253,11 +269,14 @@ resolved by an implementer without guessing.
   summer's"). Line 1: the name, `· 34` through `displayCampMinderAge` (months
   drop at 21+), and last year's cabin right-anchored. Line 2: the marks, then
   Returning / First-time bottom-right. When line 1 is tight the cabin is cut
-  short first, with its full name in a tooltip. Marks that do not fit wrap; none
-  is hidden. No headcount badge. A null age or an absent cabin draws nothing,
-  dot included. Deliberately neither summer's card nor the family's. The gate is
+  short first; it and a guest's name too long for the card each show whole when
+  pointed at. Marks that do not fit wrap; none is hidden. No headcount badge. A
+  null age or an absent cabin draws nothing, dot included. Deliberately neither
+  summer's card nor the family's. The gate is
   `isAdultSessionType(sessionType)`: a lone Adult Reg adult on a Family Camp
   board keeps `Age N` and last year's cabin on a line 2 of their own.
+- **A click anywhere on a card opens the party**, except on its marks and its
+  note corner, which answer for themselves. One rule for family and guest cards.
 - **An adult-weekend guest's need glyphs come from the guest's own answers**
   (kindred#2766, owner ruling 2026-09-23): Adult-Bathroom, Adult-CPAP, Housing
   Accomodation, Adult-Opt Out and Adult-Infant, read by an explicit allowlist and parsed by

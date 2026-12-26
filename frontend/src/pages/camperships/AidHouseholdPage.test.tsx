@@ -146,6 +146,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('AidHouseholdPage (§6.3)', () => {
+  it("says the family's income line once, above the request cards (owner answer 138)", () => {
+    const message = 'Adjusted income is above $250,000'
+    const page = householdPage()
+    result.data = {
+      ...page,
+      requests: page.requests.map((r) => ({
+        ...r,
+        row: { ...r.row, notes: [{ code: 'income_above', severity: 'warn' as const, message }] },
+      })),
+    }
+    renderAt('/aid/households/1000001')
+    const line = screen.getByText(message)
+    const firstCard = document.getElementById(`request-${page.requests[0]?.row.request_id ?? ''}`)
+    expect(firstCard).not.toBeNull()
+    expect(line.compareDocumentPosition(firstCard as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+  })
+
   it('names the family in the band, with the totals on its right (D77)', () => {
     renderAt('/aid/households/1000001')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('The Johnson Family')

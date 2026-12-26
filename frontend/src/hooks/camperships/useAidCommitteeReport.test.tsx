@@ -17,7 +17,8 @@ let granted: string[] = ['financial_aid.view']
 vi.mock('../usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
-vi.mock('../useCurrentYear', () => ({ useYear: () => 2027 }))
+let year = 2027
+vi.mock('../useCurrentYear', () => ({ useYear: () => year }))
 
 let client: QueryClient
 let fetchSpy: MockInstance<typeof fetch>
@@ -29,6 +30,7 @@ function wrapper({ children }: { children: ReactNode }) {
 beforeEach(() => {
   client = new QueryClient()
   granted = ['financial_aid.view']
+  year = 2027
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(() =>
@@ -53,6 +55,21 @@ describe('useAidCommitteeReport', () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
     const [url] = fetchSpy.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('/api/financial-aid/reports/2027/committee?received_through=2027-02-15')
+  })
+
+  it('stands the last figures in for a new date, never one season for another', async () => {
+    const { result, rerender } = renderHook(
+      ({ date }: { date: string }) => useAidCommitteeReport({ kind: 'date', date }),
+      { wrapper, initialProps: { date: '2027-02-15' } }
+    )
+    await waitFor(() => expect(result.current.data).toEqual(COMMITTEE))
+    fetchSpy.mockImplementation(() => new Promise<Response>(() => undefined))
+    rerender({ date: '2027-03-15' })
+    expect(result.current.data).toEqual(COMMITTEE)
+    expect(result.current.isPlaceholderData).toBe(true)
+    year = 2026
+    rerender({ date: '2027-03-15' })
+    expect(result.current.data).toBeUndefined()
   })
 
   it('reads nothing without view', async () => {

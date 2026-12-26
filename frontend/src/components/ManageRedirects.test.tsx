@@ -1,4 +1,4 @@
-/** Where /manage and the old /manage/lodging addresses go (#3511: settings live in the module that uses them). */
+/** Where /manage and the old /manage/lodging and /manage/config addresses go (#3511: settings live in the module that uses them). */
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ vi.mock('../hooks/usePermissions', () => ({
 }))
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isLoading: false }) }))
 
-import { LodgingMovedRedirect, ManageRedirect } from './ManageRedirects'
+import { ConfigMovedRedirect, LodgingMovedRedirect, ManageRedirect } from './ManageRedirects'
 
 function Where() {
   const { pathname, search, hash } = useLocation()
@@ -24,6 +24,7 @@ function landsOn(url: string): string | null {
       <Routes>
         <Route path="/manage" element={<ManageRedirect />} />
         <Route path="/manage/lodging/:section?" element={<LodgingMovedRedirect />} />
+        <Route path="/manage/config/:category?" element={<ConfigMovedRedirect />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>
@@ -84,5 +85,23 @@ describe('the old /manage/lodging addresses', () => {
     expect(landsOn('/manage/lodging/jotform?session=1000002&year=2025')).toBe(
       '/weekend/setup/jotform?session=1000002&year=2025'
     )
+  })
+})
+
+describe('the old /manage/config addresses', () => {
+  it.each([
+    ['/solver', 'optimizer'],
+    ['/processing', 'requests'],
+    // Two categories that held no setting. The owner dropped them, and their links open Bunk Optimizer.
+    ['/history', 'optimizer'],
+    ['/general', 'optimizer'],
+    ['', 'optimizer'],
+    ['/no-such-category', 'optimizer'],
+  ])('/manage/config%s opens the %s tab', (category, tab) => {
+    expect(landsOn(`/manage/config${category}`)).toBe(`/summer/setup/${tab}`)
+  })
+
+  it('keeps the season in the link', () => {
+    expect(landsOn('/manage/config/processing?year=2025')).toBe('/summer/setup/requests?year=2025')
   })
 })

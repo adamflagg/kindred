@@ -19,3 +19,11 @@ ACTIVE_ENROLLED_STATUS_ID = 2
 # pattern — status_id = 2 is the single source of truth for enrollment status.
 # Derived from the id above so the two cannot drift apart.
 ACTIVE_ENROLLED_FILTER = f"status_id = {ACTIVE_ENROLLED_STATUS_ID}"
+
+# A bunk request staff merged into another one keeps its row, still `resolved`, so
+# that a split can bring it back; only `merged_into` says it is no longer a request
+# of its own. Every read that decides, counts or draws requests carries this filter.
+# The reads that must still see the row are the jobs that manage rows (both sweeps in
+# pocketbase/sync/bunk_requests.go, reconcile_request_lifecycle.go,
+# target_enrollment_reconcile.py) and the split.
+NOT_MERGED_AWAY_FILTER = "(merged_into = '' || merged_into = null)"

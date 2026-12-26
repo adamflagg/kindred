@@ -11,6 +11,7 @@ The original_bunk_requests table structure (from Go import):
 - field: select (bunk_with, not_bunk_with, bunking_notes, internal_notes, socialize_with)
 - content: raw text from CSV
 - content_hash: MD5 hash of content for change detection
+- content_changed: the text changed since the requests made from it were written, so they are replaced
 - processed: timestamp of last processing (empty if needs processing)
 - created: auto timestamp
 - updated: auto timestamp"""
@@ -20,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
+
+from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -59,6 +62,8 @@ class OriginalRequest:
     created: datetime
     updated: datetime
     school: str | None = None
+    content_hash: str = ""
+    content_changed: bool = False  # replace the requests made from the old text
 
     @property
     def source_field(self) -> str:
@@ -118,6 +123,8 @@ class OriginalRequestsLoader:
         self.session_cm_ids = session_cm_ids  # Target sessions to process
         self._person_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (current year)
         self._person_previous_year_sessions: dict[int, list[int]] = {}  # CM ID -> session CM IDs (previous year)
+        self._loaded_hashes: dict[str, str] = {}  # answer ID -> hash of the text this loader read
+        self._answer_campers: dict[str, str] = {}  # answer ID -> the camper whose answer it is (relation ref)
         self._session_names: dict[int, str] = {}  # session CM ID -> name (current year: CampMinder reuses IDs)
 
         # Session repository for DB-based session queries
@@ -395,6 +402,10 @@ class OriginalRequestsLoader:
             if isinstance(year, str):
                 year = int(year)
 
+            content_hash = getattr(record, "content_hash", None) or ""
+            self._loaded_hashes[record.id] = content_hash
+            self._answer_campers[record.id] = requester_ref
+
             return OriginalRequest(
                 id=record.id,
                 _requester_ref=requester_ref,
@@ -410,6 +421,8 @@ class OriginalRequestsLoader:
                 created=created,
                 updated=updated,
                 school=person_data["school"] or None,
+                content_hash=content_hash,
+                content_changed=getattr(record, "content_changed", False) is True,
             )
 
         except Exception as e:
@@ -508,6 +521,8 @@ class OriginalRequestsLoader:
             "session_names": self._session_names,
             # Track original request IDs for marking processed
             "_original_request_ids": {},
+            # Fields whose old requests go before the new ones are saved
+            "_changed_fields": [r.field for r in person_requests if r.content_changed],
         }
 
         # Add each field's content
@@ -519,6 +534,11 @@ class OriginalRequestsLoader:
 
     def mark_as_processed(self, request_ids: list[str]) -> int:
         """Mark original_bunk_requests as processed.
+
+        A run takes minutes, and an upload can store a new text meanwhile. An answer whose text is no longer
+        the one this loader read stays unprocessed, so the next run reads the new one. So do the camper's other
+        answers: one that asked for the same thing shares the request this run saved, which goes when the next
+        run (or import) replaces the changed answer's requests. Read again, they keep what is already theirs.
 
         Args:
             request_ids: List of PocketBase record IDs to mark
@@ -532,9 +552,31 @@ class OriginalRequestsLoader:
         success_count = 0
         now = datetime.now(tz=UTC).isoformat()
 
+        answers = self.pb.collection("original_bunk_requests")
+        unread: set[str] = set()  # campers with an answer whose new text this run did not read
+        settled: list[str] = []
         for req_id in request_ids:
+            read = self._loaded_hashes.get(req_id)
             try:
-                self.pb.collection("original_bunk_requests").update(req_id, {"processed": now})
+                if read is None or (getattr(answers.get_one(req_id), "content_hash", None) or "") == read:
+                    settled.append(req_id)
+                    continue
+                logger.info(f"Answer {req_id} changed while it was being read; leaving it for the next run")
+            except ClientResponseError as e:
+                if e.status != 404:
+                    logger.error(f"Failed to mark {req_id} as processed: {e}")
+                    continue
+                logger.info(f"Answer {req_id} was removed while it was being read")
+            except Exception as e:
+                logger.error(f"Failed to mark {req_id} as processed: {e}")
+                continue
+            unread.add(self._answer_campers[req_id])
+
+        for req_id in settled:
+            if self._answer_campers.get(req_id) in unread:
+                continue
+            try:
+                answers.update(req_id, {"processed": now, "content_changed": False})
                 success_count += 1
             except Exception as e:
                 logger.error(f"Failed to mark {req_id} as processed: {e}")

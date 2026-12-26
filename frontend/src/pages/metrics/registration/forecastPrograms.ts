@@ -6,27 +6,35 @@ import type {
   ApiProgramForecast,
 } from '../../../types/api-types'
 import { formatCount } from '../../../utils/numberFormat'
-import { sessionName } from '../../../utils/sessionName'
+import { seasonNamer, sessionName } from '../../../utils/sessionName'
 import type { PriorBasis } from './forecastFormat'
 import { csvLine, outsideLabel, type CsvColumns, type CsvLine } from './forecastRows'
 
+type NamedProgram = Pick<ApiProgramForecast, 'name' | 'program_type'>
+
 /** As the summer rows are named. A weekend's theme moves between numbers, so it is in the second line (`rowWords`). */
-export const programName = ({
-  name,
-  program_type,
-}: Pick<ApiProgramForecast, 'name' | 'program_type'>) => sessionName(name, program_type, 'short')
+export const programName = ({ name, program_type }: NamedProgram) =>
+  sessionName(name, program_type, 'short')
+
+/** `programName` over programs of one season: two that would print the same both print in full (kindred#2790). */
+export function programNamer(season: readonly NamedProgram[]): (program: NamedProgram) => string {
+  const typed = ({ name, program_type }: NamedProgram) => ({ name, session_type: program_type })
+  const nameOf = seasonNamer(season.map(typed), 'short')
+  return (program) => nameOf(typed(program))
+}
 
 const counted = (n: number, one: string, many: string) =>
   `${formatCount(n)} ${n === 1 ? one : many}`
 
-/** Under a Family Camp's name: its theme, and the children and adults its people are. */
-export function rowWords(row: ApiProgramForecast): string {
+/** Under a Family Camp's name: its theme, unless `shown` (its name in the row) has it, and its children and adults. */
+export function rowWords(row: ApiProgramForecast, shown: string): string {
   if (row.program_type !== 'family') return ''
   const people =
     row.enrolled > 0
       ? `${counted(row.children ?? 0, 'child', 'children')}, ${counted(row.adults ?? 0, 'adult', 'adults')}`
       : ''
-  return [splitWeekendName(row.name).qualifier, people].filter(Boolean).join(' · ')
+  const theme = shown === row.name ? '' : splitWeekendName(row.name).qualifier
+  return [theme, people].filter(Boolean).join(' · ')
 }
 
 export interface ProgramSectionInView extends ApiForecastProgramSection {
@@ -63,8 +71,9 @@ export function programCsvRows(data: ApiForecastPrograms, columns: CsvColumns): 
     const line = (name: string, figures: ApiProgramForecast) =>
       csvLine(columns, section.total.name, name, figures)
     const gone = section.not_offered
+    const nameOf = programNamer(section.rows)
     return [
-      ...section.rows.map((r) => line(programName(r), r)),
+      ...section.rows.map((r) => line(nameOf(r), r)),
       ...(gone && columns.showPrior
         ? [
             csvLine(columns, section.total.name, outsideLabel('not_offered', data.year), null, {

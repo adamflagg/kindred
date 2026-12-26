@@ -12,6 +12,7 @@ import {
   type IgnoreDraft,
 } from './adultFormModel'
 import type { FormResponseOut, IgnoreKind } from './intakeTypes'
+import { sentWords, type Holder } from './linkedForm'
 
 const KEYS = 'Enter saves · Esc cancels'
 
@@ -19,16 +20,20 @@ const KEYS = 'Enter saves · Esc cancels'
  * Ignore… (adult aid form design §5; mock v2 steps 11–12): a response that is a test, a duplicate or junk leaves
  * Responses to link, with a reason, and is never matched again. The kit's white EditorForm in the opened row's cream
  * (an editor opened from a row takes the whole opened row). Ignore Response stays off, with the reason why, until a
- * reason is picked; Other needs words.
+ * reason is picked; Other needs words. On a form already linked it opens from that form's own panel, and says what
+ * becomes of the request it made.
  */
 export function IgnoreResponseEditor({
   response,
   year,
+  held = null,
   onIgnore,
   onCancel,
 }: {
   response: FormResponseOut
   year: number
+  /** On a form already linked: the person it comes off (owner 2026-12-23). */
+  held?: Holder | null
   /** The write; its refusal shows beside the buttons. */
   onIgnore: (body: { kind: IgnoreKind; reason: string }) => Promise<unknown>
   onCancel: () => void
@@ -59,7 +64,7 @@ export function IgnoreResponseEditor({
     }
   }
   const refusal = problem ?? error
-  const effects = ignoreEffects(response).map((e) => ({
+  const effects = ignoreEffects(response, held).map((e) => ({
     sym: e.sym,
     text: (
       <>
@@ -87,7 +92,7 @@ export function IgnoreResponseEditor({
     >
       <EditorForm
         heading="phead"
-        title={`Ignore a Response · “${response.name_typed}”`}
+        title={`Ignore a Response · “${response.name_typed}”${held === null ? '' : sentWords(response)}`}
         side={<Effects items={effects} />}
         actions={
           <EditorActions>

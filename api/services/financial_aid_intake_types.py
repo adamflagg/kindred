@@ -36,13 +36,6 @@ STAFF_HEADCOUNT_SOURCES: Final = frozenset({HEADCOUNT_DECLARED, HEADCOUNT_OVERRI
 RESOLUTION_STAFF: Final = "staff"
 RESOLUTION_UNMATCHED: Final = "unmatched"
 
-# The registration-ask rule's first season (financial_aid_registration_ask). Deliberately not FIRST_TICKED_SEASON
-# (financial_aid_decisions_service): that one means "the ledger checks Posted from here", and coupling the two would move
-# one with the other. The emergency off is this line. It also gates the resolver's TWR-by-name rule
-# (financial_aid_session_resolver, OD-19): TWR's request comes from the registration ask, so the two start together.
-# Here, not in the rule's module, because the resolver needs it and the rule imports the resolver.
-REGISTRATION_ASK_RULE_FIRST_SEASON: Final = 2027
-
 # The attendee statuses that count as "registered" for an adult weekend, so an
 # adult-weekend request is created from a registration ask (seasons before 2027 only:
 # financial_aid_household.ADULT_WEEKEND_FORM_ONLY_FIRST_SEASON): enrolled (2), applied (4), waitlisted (8),
@@ -90,6 +83,8 @@ RequestKey = tuple[int, int, str, str]
 # text, so a name key would collide with the form's own request within one build (and a later form answer naming the
 # same session must become a second, duplicate_pending request, not the same one).
 ADDITION_SOURCE_STAFF: Final = "staff"
+# Nothing makes one any more (owner 2026-12-25: an amount typed at registration makes no request). One the retired rule
+# left stored is an added request: intake keeps it, staff read it as added and can Remove it.
 ADDITION_SOURCE_REGISTRATION_ASK: Final = "registration_ask"
 # The camp's match for a camper with no aid request of their own: a match-only request, keyed "match:<session_cm_id>".
 ADDITION_SOURCE_MATCH: Final = "campminder_match"
@@ -101,7 +96,6 @@ ADDITION_KEY_PREFIXES: Final[Mapping[str, str]] = {
 # RequestOut.origin: where a request came from, read from its key's prefix.
 ORIGIN_FORM: Final = "form"
 ORIGIN_ADDED: Final = "added"
-ORIGIN_REGISTRATION_ASK: Final = "registration_ask"
 ORIGIN_MATCH: Final = "match"
 
 
@@ -110,14 +104,15 @@ def addition_option_key(source: str, session_cm_id: int) -> str:
 
 
 def request_origin(program_option_key: str) -> str:
-    """form | added | registration_ask | match, from a request's intake key. A form answer's key is its normalised option
+    """form | added | match, from a request's intake key. A form answer's key is its normalised option
     text, which never holds a colon followed by digits alone after one of these prefixes."""
     prefix, sep, rest = program_option_key.partition(":")
     if sep and rest.isdigit():
-        if prefix == ADDITION_KEY_PREFIXES[ADDITION_SOURCE_STAFF]:
+        if prefix in (
+            ADDITION_KEY_PREFIXES[ADDITION_SOURCE_STAFF],
+            ADDITION_KEY_PREFIXES[ADDITION_SOURCE_REGISTRATION_ASK],
+        ):
             return ORIGIN_ADDED
-        if prefix == ADDITION_KEY_PREFIXES[ADDITION_SOURCE_REGISTRATION_ASK]:
-            return ORIGIN_REGISTRATION_ASK
         if prefix == ADDITION_KEY_PREFIXES[ADDITION_SOURCE_MATCH]:
             return ORIGIN_MATCH
     return ORIGIN_FORM
@@ -136,7 +131,7 @@ ANSWERS_SOURCE_GOOGLE_FORM: Final = "google_form"
 
 def form_source(program_option_key: str) -> str | None:
     """Which aid form a form-origin request came from: google_form for an adult aid form response, campminder for
-    CampMinder's aid form. None for an added or rule-made request, which no form made."""
+    CampMinder's aid form. None for an added or match request, which no form made."""
     if request_origin(program_option_key) != ORIGIN_FORM:
         return None
     prefix, sep, _ = program_option_key.partition(":")
@@ -307,8 +302,8 @@ class RequestRecord:
 
 @dataclass(frozen=True)
 class AdditionRecord:
-    """One aid_request_additions row: a request staff (or, 2027 on, the registration-ask rule) added that the aid
-    form never named. Intake makes one request from every LIVE row (retired_at empty)."""
+    """One aid_request_additions row: a request staff added that the aid form never named, or one made for a match
+    CampMinder posted. Intake makes one request from every LIVE row (retired_at empty)."""
 
     id: str
     year: int
@@ -324,17 +319,10 @@ class AdditionRecord:
     retired_at: str = ""
     retired_by: str = ""
     retire_reason: str = ""
-    # Mark Reviewed (owner Q2-A, PR 3): a person checked a rule-made (registration_ask) request. Empty until then.
-    reviewed_at: str = ""
-    reviewed_by: str = ""
 
     @property
     def live(self) -> bool:
         return not self.retired_at
-
-    @property
-    def reviewed(self) -> bool:
-        return bool(self.reviewed_at)
 
     @property
     def option_key(self) -> str:

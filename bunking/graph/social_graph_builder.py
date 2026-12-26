@@ -18,12 +18,14 @@ from api.constants.collections import (
     CAMP_SESSIONS,
     PERSONS,
 )
+from api.constants.filters import NOT_MERGED_AWAY_FILTER
 from api.constants.paging import PB_PAGE_SIZE
 from api.services.camp_calendar import default_season_year
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.graph._types import cast_person
+from bunking.graph.request_lines import edge_request_rows
 from bunking.logging_config import get_logger
 from bunking.satisfaction import BucketCount, RequestBucket, camper_satisfaction
 from bunking.satisfaction.aggregate import bucket_status
@@ -272,8 +274,8 @@ class SocialGraphBuilder:
 
     def _read_last_year_history(
         self, member_cm_ids: list[int], last_year: int
-    ) -> dict[int, tuple[str | None, str | None]]:
-        """Each member's ``(session name, bunk name)`` for ``last_year``.
+    ) -> dict[int, tuple[str | None, str | None, str | None]]:
+        """Each member's ``(session name, session type, bunk name)`` for ``last_year``.
 
         The session-type filter is INSIDE the query, so the database returns only
         eligible rows rather than an arbitrary row that then gets a post-hoc type
@@ -294,7 +296,7 @@ class SocialGraphBuilder:
         ``api/routers/scenarios.py``), so repeated builds agree. A person with no
         eligible row, or a chunk whose read fails, is left out: no history.
         """
-        history: dict[int, tuple[str | None, str | None]] = {}
+        history: dict[int, tuple[str | None, str | None, str | None]] = {}
         type_clause = " || ".join(f'session.session_type = "{pb_escape(t)}"' for t in LAST_YEAR_HISTORY_SESSION_TYPES)
         for cm_chunk in batched(sorted(set(member_cm_ids)), _MEMBER_ID_CHUNK, strict=False):
             cm_id_filter = " || ".join(f"cm_id = {cm_id}" for cm_id in cm_chunk)
@@ -329,6 +331,7 @@ class SocialGraphBuilder:
                         bunk_data = expand.get("bunk")
                         history[cm_id] = (
                             getattr(session_data, "name", None) if session_data else None,
+                            getattr(session_data, "session_type", None) if session_data else None,
                             getattr(bunk_data, "name", None) if bunk_data else None,
                         )
             except Exception as e:
@@ -480,7 +483,9 @@ class SocialGraphBuilder:
                 continue
             try:
                 person = cast_person(person_rec)
-                last_year_session, last_year_bunk = history_by_cm_id.get(person_cm_id, (None, None))
+                last_year_session, last_year_session_type, last_year_bunk = history_by_cm_id.get(
+                    person_cm_id, (None, None, None)
+                )
                 bunk_graph.add_node(
                     person_cm_id,
                     name=f"{person['first_name']} {person['last_name']}",
@@ -489,6 +494,7 @@ class SocialGraphBuilder:
                     gender=person["gender"],
                     bunk_cm_id=bunk_cm_id,
                     last_year_session=last_year_session,
+                    last_year_session_type=last_year_session_type,
                     last_year_bunk=last_year_bunk,
                 )
             except Exception as e:
@@ -511,12 +517,11 @@ class SocialGraphBuilder:
                 query_params={
                     "filter": f"year = {year} && session_id = {session_cm_id} && "
                     f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
-                    f'status = "resolved"'
+                    f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
                 },
             )
 
             logger.info(f"Processing {len(requests)} total resolved requests for year {year}")
-            request_count = 0
 
             # Group by (pair, request_type) so opposite types don't collide.
             # An A→B bunk_with paired with B→A not_bunk_with must NOT collapse
@@ -556,86 +561,25 @@ class SocialGraphBuilder:
                 )
                 is_reciprocal = has_forward and has_backward
 
-                if is_reciprocal:
-                    # Use the first request for properties
-                    request = pair_requests[0]
-                    weight = _confidence_or_default(request)
-
-                    # A reciprocal pair carries TWO requests (one per direction).
-                    # Storing only pair_requests[0] as the edge's requester drops the
-                    # second camper's row in _calculate_node_metrics' per-requester filter,
-                    # leaving them with parent_satisfaction_status="no_requests" instead of
-                    # the correct "satisfied". Carry every pair_request's (requester, id)
-                    # tuple so the metrics pass can reconstruct rows for both campers.
-                    reciprocal_rows = [
-                        {
-                            "request_id": getattr(r, "id", "") or "",
-                            "requester_id": int(getattr(r, "requester_id", 0) or 0),
-                            "requestee_id": int(getattr(r, "requestee_id", 0) or 0),
-                        }
-                        for r in pair_requests
-                    ]
-
-                    # Check if sibling edge exists
-                    if bunk_graph.has_edge(person1, person2):
-                        edge_data = bunk_graph[person1][person2]
-                        if edge_data.get("edge_type") == "sibling":
-                            # Sibling edge exists, add request as secondary
-                            edge_data["secondary_type"] = "request"
-                            edge_data["has_request"] = True
-                            edge_data["request_confidence"] = _confidence_or_default(request)
-                            edge_data["weight"] = max(edge_data["weight"], weight)
-                            edge_data["reciprocal_rows"] = reciprocal_rows
-                            logger.info(
-                                f"Added reciprocal request as secondary type to sibling edge: {person1} <-> {person2}"
-                            )
-                    else:
-                        # Add single reciprocal edge with the pair_key's
-                        # request_type (authoritative — pair_keys include type).
-                        bunk_graph.add_edge(
-                            person1,
-                            person2,
-                            **build_request_edge_attrs(
-                                request,
-                                reciprocal=True,
-                                weight=weight,
-                                # pair_key request_type is authoritative
-                                request_type=request_type,
-                                reciprocal_rows=reciprocal_rows,
-                            ),
-                        )
-                        request_count += 1
-                        logger.info(f"Added reciprocal request edge #{request_count}: {person1} <-> {person2}")
+                # A mutual pair is one edge. Everything else points from the camper who asked.
+                source, target = (person1, person2) if has_forward else (person2, person1)
+                rows = [
+                    build_request_edge_attrs(
+                        request,
+                        reciprocal=is_reciprocal,
+                        weight=_confidence_or_default(request),
+                        # pair_key request_type is authoritative
+                        request_type=request_type,
+                    )
+                    for request in pair_requests
+                ]
+                if bunk_graph.has_edge(source, target):
+                    # The same two campers with the other request type (a wish and a keep-apart).
+                    bunk_graph.edges[source, target]["request_rows"].extend(rows)
                 else:
-                    # Non-reciprocal - add each request as directed edge
-                    for request in pair_requests:
-                        requester = getattr(request, "requester_id", None)
-                        requestee = getattr(request, "requestee_id", None)
-                        weight = _confidence_or_default(request)
+                    bunk_graph.add_edge(source, target, **rows[0], request_rows=rows)
 
-                        # Check if sibling edge exists
-                        if bunk_graph.has_edge(requester, requestee):
-                            edge_data = bunk_graph[requester][requestee]
-                            if edge_data.get("edge_type") == "sibling":
-                                # Sibling edge exists, add request as secondary
-                                edge_data["secondary_type"] = "request"
-                                edge_data["has_request"] = True
-                                edge_data["request_confidence"] = _confidence_or_default(request)
-                                edge_data["weight"] = max(edge_data["weight"], weight)
-                                logger.info(
-                                    f"Added request as secondary type to sibling edge: {requester} -> {requestee}"
-                                )
-                        else:
-                            # No existing edge, create request edge
-                            bunk_graph.add_edge(
-                                requester,
-                                requestee,
-                                **build_request_edge_attrs(request, reciprocal=False, weight=weight),
-                            )
-                            request_count += 1
-                            logger.info(f"Added request edge #{request_count}: {requester} -> {requestee}")
-
-            logger.info(f"Added {request_count} request edges to bunk graph")
+            logger.info(f"Added {bunk_graph.number_of_edges()} request edges to bunk graph")
 
         except Exception as e:
             logger.error(f"Error adding request edges: {e}")
@@ -772,7 +716,7 @@ class SocialGraphBuilder:
             query_params={
                 "filter": f"year = {year} && session_id = {session_cm_id} && "
                 f'(request_type = "bunk_with" || request_type = "not_bunk_with") && '
-                f'status = "resolved"'
+                f'status = "resolved" && {NOT_MERGED_AWAY_FILTER}'
             },
         )
 
@@ -849,12 +793,9 @@ class SocialGraphBuilder:
         }
 
         # Reconstruct per-camper request rows by scanning every request edge once.
-        # We iterate `self.graph.edges(data=True)` rather than per-node adjacency
-        # so reciprocal pairs (which can be stored as a single directed edge in
-        # DiGraph mode) yield one row per direction — `reciprocal_rows` carries
-        # the (request_id, requester_id, requestee_id) tuple for each direction.
-        # Without this, the per-requester filter dropped the second camper's
-        # request whenever a reciprocal pair was collapsed.
+        # One edge can carry several requests (`request_rows`), of both types, from
+        # several sources and, in the cabin graph, from both campers. Each row says
+        # who asked for what, so it is scored for its own requester on its own source.
         parent_status_map: dict[Any, str] = {}
         staff_status_map: dict[Any, str] = {}
         aggregate_status_map: dict[Any, str] = {}
@@ -864,47 +805,35 @@ class SocialGraphBuilder:
         for u, v, data in self.graph.edges(data=True):
             if data.get("edge_type") != "request":
                 continue
-            # age_preference rows need bunkmate_grades the graph doesn't track per-edge;
-            # they're scored by the solver, not surfaced in graph node colors.
-            if data.get("request_type") == "age_preference":
-                continue
-            # Coerce explicit-None request_type to "" so the backfill helper sees a
-            # consistent "missing" signal (matches the call site at line 107-110).
-            # Empty string falls through the helper's mapping and triggers the warning
-            # path → socialize_with (IMMATERIAL bucket), which is the correct
-            # "missing data" treatment (parent_satisfaction_status stays no_requests).
-            raw_request_type = data.get("request_type") or ""
-            resolved_source_field = _backfill_source_field(raw_request_type, data.get("source_field"))
-            # Unknown request_type would crash the predicate (ValueError). The
-            # predicate only handles bunk_with / not_bunk_with / age_preference;
-            # source_field=socialize_with maps onto a bunk_with-shaped row at the
-            # predicate level (its result lands in IMMATERIAL and is discarded by
-            # COUNTED_BUCKETS anyway). Normalize unknowns to bunk_with — the
-            # backfill warning above is the observable signal that this happened.
-            resolved_request_type = (
-                raw_request_type if raw_request_type in {"bunk_with", "not_bunk_with"} else "bunk_with"
-            )
-
-            # Reciprocal pairs carry one tuple per direction so both campers'
-            # requests survive. Non-reciprocal edges fall back to the
-            # single (requester_id, request_id) on the edge itself.
-            edge_rows = data.get("reciprocal_rows") or [
-                {
-                    "request_id": data.get("request_id") or "",
-                    "requester_id": data.get("requester_id"),
-                    "requestee_id": data.get("requestee_id"),
-                }
-            ]
-
-            for row in edge_rows:
+            for row in edge_request_rows(data):
+                # age_preference rows need bunkmate_grades the graph doesn't track per-edge;
+                # they're scored by the solver, not surfaced in graph node colors.
+                if row.get("request_type") == "age_preference":
+                    continue
                 row_requester = row.get("requester_id")
                 if row_requester is None:
                     continue
                 row_requester = int(row_requester)
                 if row_requester not in node_requests:
                     continue
+                # Coerce explicit-None request_type to "" so the backfill helper sees a
+                # consistent "missing" signal (matches build_request_edge_attrs).
+                # Empty string falls through the helper's mapping and triggers the warning
+                # path → socialize_with (IMMATERIAL bucket), which is the correct
+                # "missing data" treatment (parent_satisfaction_status stays no_requests).
+                raw_request_type = row.get("request_type") or ""
+                resolved_source_field = _backfill_source_field(raw_request_type, row.get("source_field"))
+                # Unknown request_type would crash the predicate (ValueError). The
+                # predicate only handles bunk_with / not_bunk_with / age_preference;
+                # source_field=socialize_with maps onto a bunk_with-shaped row at the
+                # predicate level (its result lands in IMMATERIAL and is discarded by
+                # COUNTED_BUCKETS anyway). Normalize unknowns to bunk_with — the
+                # backfill warning above is the observable signal that this happened.
+                resolved_request_type = (
+                    raw_request_type if raw_request_type in {"bunk_with", "not_bunk_with"} else "bunk_with"
+                )
                 row_requestee = row.get("requestee_id")
-                # If requestee is missing on a reciprocal row, derive from the edge's other endpoint.
+                # If the row has no requestee, derive it from the edge's other endpoint.
                 if row_requestee is None:
                     row_requestee = int(v) if int(u) == row_requester else int(u)
                 # PerRequestStatus.request_id has min_length=1 (#7) — synthesize

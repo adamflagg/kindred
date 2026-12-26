@@ -825,7 +825,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'an amber-500 fill at px-3 py-1.5 text-xs',
   },
   forestSaveLg: {
-    origin: [c('admin/ConfigTab.tsx')],
+    origin: [c('admin/SummerSetupPage.tsx')],
     note: "admin's large forest Save at px-6 py-3 with a shadow",
   },
   forestXsIcon: {
@@ -1308,12 +1308,12 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'outline face drawn in admin (User)',
   },
   redTextSm: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: 'text or link face drawn in admin (ConfigTab)',
+    origin: [c('admin/SummerSetupPage.tsx')],
+    note: 'text or link face drawn in admin (SummerSetupPage)',
   },
   mutedOutlineLg: {
-    origin: [c('admin/ConfigTab.tsx')],
-    note: 'outline face drawn in admin (ConfigTab)',
+    origin: [c('admin/SummerSetupPage.tsx')],
+    note: 'outline face drawn in admin (SummerSetupPage)',
   },
   plainOutlineSmProcessRequestOptions: {
     origin: [c('admin/ProcessRequestOptions.tsx')],
@@ -1801,6 +1801,7 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       // The Check Bunking PDF prints 12-hour times (owner, 2026-12-23).
       c('PdfExport/BunkPlanReport.tsx'),
       c('PdfExport/cabinRosters.ts'),
+      c('admin/lodging/SessionAttributionRow.tsx'),
     ],
     note: 'en-US "Jul 4, 4:05 PM" (formatTimestamp swaps in " at ")',
   },

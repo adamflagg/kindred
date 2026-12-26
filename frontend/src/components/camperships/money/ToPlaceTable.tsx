@@ -208,6 +208,7 @@ export function ToPlaceTable({
   toolbarAfterGrouping,
   toolbarStatus,
   toolbarActions,
+  belowToolbar,
 }: {
   data: ApiAidToPlace
   view: AidView
@@ -230,6 +231,8 @@ export function ToPlaceTable({
   toolbarAfterGrouping?: ReactNode
   toolbarStatus?: ReactNode
   toolbarActions?: ReactNode
+  /** A line between the toolbar and the table: a refusal's words, in full. */
+  belowToolbar?: ReactNode
 }) {
   const rows = useMemo(() => data.groups.flatMap((g) => g.lines), [data.groups])
   const columns = useMemo(() => columnsFor(view, marks), [view, marks])
@@ -258,6 +261,7 @@ export function ToPlaceTable({
       toolbarAfterGrouping={toolbarAfterGrouping}
       toolbarStatus={toolbarStatus}
       toolbarActions={toolbarActions}
+      belowToolbar={belowToolbar}
       groupSections={(g) =>
         g.grouped ? (
           <>

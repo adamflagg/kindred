@@ -30,7 +30,7 @@ function ManageLayoutInner() {
         variant="lander"
         icon={ClipboardList}
         title="Management"
-        subtitle="Staff tools, sync operations and configuration"
+        subtitle="Camp-wide: season setup, exports, sync and the audit log"
       />
 
       {/* Tabs — only shown if user has access to 2+ sections */}

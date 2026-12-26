@@ -15,12 +15,14 @@ import { GARCIA_HOUSEHOLD, GRANTS, grantRow } from '../grants/grantsFixtures'
 import { KIT_BTN2 } from '../../../kit/tokens'
 import { GrantLinesGroup } from './GrantLinesGroup'
 
+const SESSION_2 = { cm_id: 1000102, name: 'Session 2' }
+let campSessions: unknown[] = [SESSION_2]
 vi.mock('../../../lib/pocketbase', () => ({
   pb: {
     authStore: { token: 'test-jwt', clear: vi.fn() },
     // The session names (useAidSessionNames): the fixture suggestion's session is 1000102.
     collection: () => ({
-      getFullList: () => Promise.resolve([{ cm_id: 1000102, name: 'Session 2' }]),
+      getFullList: () => Promise.resolve(campSessions),
     }),
   },
 }))
@@ -156,6 +158,7 @@ beforeEach(() => {
   done = []
   granted = ['financial_aid.view', 'financial_aid.casework']
   read = GRANTS
+  campSessions = [SESSION_2]
   stored = null
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const path = String(url)
@@ -382,6 +385,34 @@ describe('To place › Outside grant posted to the family (M5)', () => {
       placements: [{ transaction_cm_id: 4000008, person_cm_id: 2000003, session_cm_id: 1000102 }],
       note: '',
     })
+  })
+
+  it("Another Camper… names the camper's one session by the season, in full where another reads the same", async () => {
+    const twoNights = { name: "Women's Weekend (2 nights)", session_type: 'adult' }
+    campSessions = [
+      SESSION_2,
+      { ...twoNights, cm_id: 1000109 },
+      { cm_id: 1000110, name: "Women's Weekend (3 nights)", session_type: 'adult' },
+    ]
+    read = {
+      ...WITH_SESSIONS,
+      needs_camper: WITH_SESSIONS.needs_camper.map((need) => ({
+        ...need,
+        candidates: need.candidates.map((c) =>
+          c.person_cm_id === 2000010
+            ? { ...c, sessions: [{ ...twoNights, session_cm_id: 1000109 }] }
+            : c
+        ),
+      })),
+    }
+    renderGroup()
+    await userEvent.click(await screen.findByText(CHEN_LINE))
+    const panel = await screen.findByTestId('needs-camper-panel')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Another Camper…' }))
+    const form = within(panel).getByTestId('place-camper-form')
+    await userEvent.click(within(form).getByRole('button', { name: /^Camper:/ }))
+    await userEvent.click(within(form).getByRole('option', { name: 'Riley Chen' }))
+    expect(within(form).getByText(/^Women's Weekend \(2 nights\), the/)).toBeInTheDocument()
   })
 
   it('Another Camper… on a one-session camper names it, shows no picker and sends that session', async () => {

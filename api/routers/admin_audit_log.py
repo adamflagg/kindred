@@ -13,6 +13,7 @@ from api.schemas.admin_audit_log import (
     AuditLogPage,
     FilterType,
 )
+from api.services.admin_audit_log_lines import AuditLogLines
 from api.services.admin_audit_log_service import AdminAuditLogService
 from bunking.auth_middleware import AuthUser
 from bunking.rbac.dependencies import require_admin
@@ -21,9 +22,12 @@ from ..dependencies import pb
 
 router = APIRouter(prefix="/api/admin/audit-log", tags=["admin-audit-log"])
 
+# Kept between requests, so only the first search reads the whole log.
+_LINES = AuditLogLines()
+
 
 def _service() -> AdminAuditLogService:
-    return AdminAuditLogService(pb)
+    return AdminAuditLogService(pb, _LINES)
 
 
 @router.get("", response_model=AuditLogPage)

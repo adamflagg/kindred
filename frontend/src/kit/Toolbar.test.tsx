@@ -155,6 +155,13 @@ describe('ToolbarStatus', () => {
     )
   })
 
+  it('reads whole on two short lines with tone hold, never cut (owner 2026-12-24)', () => {
+    render(<ToolbarStatus tone="hold">Save or cancel the edit first.</ToolbarStatus>)
+    expect(screen.getByText('Save or cancel the edit first.').className).toBe(
+      'w-[84px] shrink-0 text-xs leading-[13px] whitespace-normal text-amber-700 dark:text-amber-400'
+    )
+  })
+
   it('takes a title of its own', () => {
     render(<ToolbarStatus title="The long sentence">Short</ToolbarStatus>)
     expect(screen.getByText('Short')).toHaveAttribute('title', 'The long sentence')

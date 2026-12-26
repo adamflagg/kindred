@@ -11,6 +11,7 @@
  * below, which are the ones the approved mock states on its page.
  */
 
+import type { RetentionRateBarItem } from '../types/metrics'
 import { sessionName } from './sessionName'
 
 /**
@@ -29,17 +30,19 @@ import { sessionName } from './sessionName'
 export const AXIS_LABEL_CHAR_BUDGET = 12
 
 /**
- * A session's chart name: the `short` form, unless that would clip the axis, in
- * which case the `tiny` form ("Taste 2"). A name `tiny` does not shorten (an
- * unmapped quest reads as its identity whole), or shortens to a bare number
- * that would sit beside "Session 5", stays as `short` has it.
+ * A session's axis names, shortest first (`namesApart` climbs them): the `tiny` form when the `short` one would clip
+ * and `tiny` is a real shortening ("Taste 2"), then `short`, then the full name. A name `tiny` does not shorten (an
+ * unmapped quest reads whole), or shortens to a bare number that would sit beside "Session 5", starts at `short`.
  */
-export function sessionChartName(name: string): string {
-  const short = sessionName(name, undefined, 'short')
-  if (short.length <= AXIS_LABEL_CHAR_BUDGET) return short
-  const tiny = sessionName(name, undefined, 'tiny')
-  return tiny && tiny.length < short.length && !/^\d+$/.test(tiny) ? tiny : short
+export function sessionAxisNames({ name, sessionType = '' }: SessionBar): string[] {
+  const short = sessionName(name, sessionType, 'short')
+  const tiny = sessionName(name, sessionType, 'tiny')
+  const useTiny =
+    short.length > AXIS_LABEL_CHAR_BUDGET && tiny.length < short.length && !/^\d+$/.test(tiny)
+  return [...(useTiny ? [tiny] : []), short, name]
 }
+
+type SessionBar = Pick<RetentionRateBarItem, 'name' | 'sessionType'>
 
 /**
  * A school's chart name: drop a trailing " School" (also one just before an
@@ -71,29 +74,14 @@ function keepIfEmpty(name: string, short: string): string {
   return s === '' || /^of\b/i.test(s) ? name : s
 }
 
-/**
- * The axis labels for one chart's names, in order. Each name is shortened,
- * except that names whose labels would read the same keep their full names: the
- * mock's own readout flagged two congregations collapsing into one label, and
- * two bars that read the same are worse than one cut-off label. Repeats until no
- * label is shared, since a kept full name can match another name's short form.
- */
-export function chartAxisLabels(names: string[], shorten: (name: string) => string): string[] {
-  const labels = names.map(shorten)
-  let changed = true
-  while (changed) {
-    const owners = new Map<string, Set<string>>()
-    labels.forEach((label, i) => {
-      owners.set(label, (owners.get(label) ?? new Set<string>()).add(names[i] ?? label))
-    })
-    changed = false
-    labels.forEach((label, i) => {
-      const full = names[i] ?? label
-      if ((owners.get(label)?.size ?? 0) > 1 && label !== full) {
-        labels[i] = full
-        changed = true
-      }
-    })
-  }
-  return labels
-}
+/** A school's axis names, shortest first. */
+export const schoolAxisNames = ({ name }: Pick<RetentionRateBarItem, 'name'>): string[] => [
+  schoolChartName(name),
+  name,
+]
+
+/** A synagogue's axis names, shortest first. */
+export const synagogueAxisNames = ({ name }: Pick<RetentionRateBarItem, 'name'>): string[] => [
+  synagogueChartName(name),
+  name,
+]

@@ -313,6 +313,7 @@ describe('one-line cells (money-grants.html; ★16, ★18, ruling 15)', () => {
       person_cm_id: 0,
       camper_basis: 'household',
       session_name: 'Family Camp 1: Fall Weekend',
+      session_type: 'family',
     })
     expect(sessionWords(fc)).toEqual({ short: 'FC1', full: 'Family Camp 1: Fall Weekend' })
     expect(sessionWords(GARCIA_HOUSEHOLD)).toEqual({ short: '', full: '' })

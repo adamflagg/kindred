@@ -183,5 +183,5 @@ def merge(client: TestClient, *request_ids: str, final_type: str = "bunk_with", 
 
 
 def split(client: TestClient, kept_id: str, *absorbed_ids: str) -> Any:
-    sources = [{"original_request_id": r, "new_type": "bunk_with", "new_target_id": None} for r in absorbed_ids]
+    sources = [{"original_request_id": r} for r in absorbed_ids]
     return client.post("/api/requests/split", json={"request_id": kept_id, "split_sources": sources})

@@ -17,6 +17,7 @@ from typing import Any, Literal, cast
 import networkx as nx
 from pydantic import BaseModel
 
+from bunking.graph.request_lines import request_lines
 from bunking.utils.units import UNIT_NAMES, get_bunks_in_unit, unit_to_slug
 
 
@@ -129,18 +130,17 @@ def apply_scope(
             source_in = source in in_scope_nodes
             target_in = target in in_scope_nodes
             if source_in != target_in:
-                cross_scope_edges.append(
+                cross_scope_edges.extend(
                     CrossScopeEdge(
                         source=source,
                         target=target,
-                        weight=data.get("weight", 1.0),
+                        weight=line.weight,
                         edge_type=data.get("edge_type", "request"),
-                        request_type=data.get("request_type"),
-                        confidence=data.get("confidence"),
-                        # Derived from the full pre-subgraph topology — same approach
-                        # the API router uses for in-scope SocialGraphEdge.reciprocal.
-                        reciprocal=graph.has_edge(target, source),
+                        request_type=line.request_type,
+                        confidence=line.confidence,
+                        reciprocal=line.reciprocal,
                     )
+                    for line in request_lines(graph, source, target)
                 )
                 cross_scope_node_ids.add(target if source_in else source)
 
