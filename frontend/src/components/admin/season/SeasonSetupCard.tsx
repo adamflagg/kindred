@@ -45,11 +45,13 @@ const AID_DEADLINE_TITLE =
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
 
 /** "Goals not saved: <the server's words>. Saved: fees, registration dates." */
-function failureWords({ saved, failed }: SaveOutcome): string {
+function failureWords({ saved, failed, goalsLeft }: SaveOutcome): string {
   if (failed === null) return ''
   // Goals are written in two goes, the lowered ones first
   const partly = saved.includes(failed.part)
-  const rest = saved.filter((part) => part !== failed.part)
+  const rest = saved
+    .filter((part) => part !== failed.part)
+    .map((part) => (part === 'goals' && goalsLeft ? 'some goals' : part))
   const refused = `${partly ? `Some ${failed.part}` : sentence(failed.part)} not saved: ${failed.message}`
   if (rest.length === 0) return refused
   return `${refused.replace(/\.$/, '')}. Saved: ${rest.join(', ')}.`

@@ -78,6 +78,8 @@ export interface SaveOutcome {
   cells: string[]
   saved: Part[]
   failed: { part: Part; message: string } | null
+  /** A failed save left raised goals unwritten: they go last, so any failure stops them. */
+  goalsLeft: boolean
 }
 
 export function useSeasonSetup(year: number) {
@@ -133,7 +135,7 @@ export function useSeasonSetup(year: number) {
    * loaded) stops the save before any goal is written. Fees go first, in one PUT that is all or nothing.
    */
   const save = async (edits: SeasonEdits): Promise<SaveOutcome> => {
-    const outcome: SaveOutcome = { cells: [], saved: [], failed: null }
+    const outcome: SaveOutcome = { cells: [], saved: [], failed: null, goalsLeft: false }
     if (loaded === null) return outcome
     const writes = buildWrites({
       rows: loaded.rows,
@@ -184,6 +186,7 @@ export function useSeasonSetup(year: number) {
         if (!outcome.saved.includes(part)) outcome.saved.push(part)
       } catch (error) {
         outcome.failed = { part, message: error instanceof Error ? error.message : 'Unknown error' }
+        outcome.goalsLeft = writes.goals.length > 0
         break
       }
     }
