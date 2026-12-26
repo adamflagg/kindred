@@ -219,6 +219,7 @@ CITY_ALIASES: dict[str, str] = {
     "millbrae blvd": "Millbrae, CA",
     "la canada flt": "La Cañada Flintridge, CA",
     "west menlo park": "Menlo Park, CA",
+    "ventura ca": "Ventura, CA",
 }
 
 # State suffix pattern (", CA", ", CA 94102", etc.)
@@ -360,6 +361,8 @@ def normalize_city_value(city: str, state: str = "") -> tuple[str, float]:
     # A town by that name exists elsewhere, so it is not a typo of one in this state
     if city_lower in multi_lookup:
         name = multi_lookup[city_lower][0].rpartition(", ")[0]
+        if name.lower() != city_lower:  # The list's other name for its own city, and this one is somewhere else
+            name = city.title()
         return f"{name}, {effective_state}", 0.7
 
     # Fuzzy match against every town name. The closest one has to be in the typed state:
