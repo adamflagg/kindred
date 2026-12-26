@@ -6,7 +6,7 @@
  */
 import type { ApiAidBudget, ApiAidProgramSplit, ApiAidSummary } from '../../../types/api-types'
 import { aidCsvFilename } from '../export/csvName'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 
 /** The two program buckets the server uses for money no program owns (`program_bucket`). */
 const NO_PROGRAM_WORDS: Readonly<Record<string, string>> = {
@@ -104,7 +104,7 @@ export function shareWords(summary: ApiAidSummary): string {
 /** The mock's foot line under the pivot, every figure the server's. */
 export function footWords(summary: ApiAidSummary): string {
   const shares = shareWords(summary)
-  return `Counts toward the budget: ${formatMoney(summary.counts_toward_budget)}${shares === '' ? '' : ` · ${shares}`}. Undated postings: ${String(summary.undated_postings ?? 0)}.`
+  return `Counts toward the budget: ${formatExactMoney(summary.counts_toward_budget)}${shares === '' ? '' : ` · ${shares}`}. Undated postings: ${String(summary.undated_postings ?? 0)}.`
 }
 
 /** Whether to draw the Unclassified column: only a season with a line nobody classified has one. */
@@ -163,13 +163,13 @@ export function gapReachesNotReconciled(t: TieOut, openTotal: number | null): bo
 
 /** The tie-out line in words (the check mark is drawn beside a match, not spelled here). */
 export function tieOutWords(t: TieOut, openCount: number | null): string {
-  const camp = `Camp aid posted ${formatMoney(t.camp)}`
+  const camp = `Camp aid posted ${formatExactMoney(t.camp)}`
   if (t.kind === 'match') {
-    return `${camp} · matches Season › Rounds & budget Posted ${formatMoney(t.posted)}`
+    return `${camp} · matches Season › Rounds & budget Posted ${formatExactMoney(t.posted)}`
   }
   const lines =
     openCount === null ? '' : ` (${String(openCount)} ${openCount === 1 ? 'line' : 'lines'})`
-  return `${camp} · Season › Rounds & budget Posted ${formatMoney(t.posted)} · ${formatMoney(t.apart)} apart → see To place${lines}`
+  return `${camp} · Season › Rounds & budget Posted ${formatExactMoney(t.posted)} · ${formatExactMoney(t.apart)} apart → see To place${lines}`
 }
 
 /** The Unclassified note (mock `NOTE.uncl`): the registry has no entry for it; only its column's season needs it. */

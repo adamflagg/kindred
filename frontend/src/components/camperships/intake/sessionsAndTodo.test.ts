@@ -8,6 +8,7 @@ import { rowFixes } from './rowFixes'
 import { describe, expect, it } from 'vitest'
 
 import type { FormIntakeRowOut, FormResponseOut, IntakeSessionOut } from './intakeTypes'
+import { formatExactMoney } from '../../../kit/money'
 import { became, intakeRow } from './intakeFixtures'
 import { enrolledWords, sessionIndex } from './intakeModel'
 import {
@@ -462,6 +463,10 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
       )
     expect(entered([1200])).toContain('The family entered $1,200 at registration.')
     expect(entered([800, 1200])).toContain('The family entered $1,200 and $800 at registration.')
+    // Two amounts only cents apart keep them, here and where the kids disagree.
+    expect(entered([900.1, 900.4])).toContain('The family entered $900.40 and $900.10')
+    const sam = { ...SAM_FAMILY, family_asks: [{ session_cm_id: FC6, amounts: [900.1, 900.4] }] }
+    expect(todoText(sam, names, programs)).toContain('($900.40 and $900.10)')
     expect(todoText({ ...JOHNSON_FAMILY, family_asks: [] }, names, programs)).toBe(
       "The family is in FC6, but the aid form doesn't list it. Add a request if the family wants aid for it."
     )
@@ -505,6 +510,19 @@ describe('What to do: every other reason in plain words', () => {
     expect(todoText(row, names, programs)).toBe(
       'CampMinder shows $500 of aid on S4 with no request behind it. Add a request for S4 so it counts.'
     )
+  })
+
+  it("keeps the cents of what CampMinder shows; an ask is whole on screen and exact in the CSV's text", () => {
+    const row = look({
+      campminder_aid: [
+        { session_cm_id: S4, amount: 500.28, posted_on: '2027-03-09', on_request: false },
+      ],
+      look_reasons: ['campminder_aid'],
+    })
+    expect(todoText(row, names, programs)).toContain('CampMinder shows $500.28 of aid on S4')
+    const asked = { ...EMMA, answers: (EMMA.answers ?? []).map((a) => ({ ...a, ask: 3000.4 })) }
+    expect(onFormLines(asked, names)[0]?.text).toBe('Session 2 · $3,000')
+    expect(onFormLines(asked, names, {}, formatExactMoney)[0]?.text).toBe('Session 2 · $3,000.40')
   })
 
   it('CampMinder aid on a session the dashboard cannot tell', () => {

@@ -11,7 +11,7 @@ import type {
   ApiAidPastSeasons,
   ApiAidPastSession,
 } from '../../../types/api-types'
-import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { formatMoney, formatMoneyGap, moneyCsv, toCents } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import { aidCellShortName } from '../sessions/sessionShort'
 import type { CsvTable } from './householdModel'
@@ -182,7 +182,7 @@ function moneyNotes(season: ApiAidPastSeason, totals: ApiAidPastFigures): string
 
 const overNote = (totals: ApiAidPastFigures): string[] =>
   isMoney(totals.over_price)
-    ? [`Camp aid and grants came to ${formatMoney(totals.over_price)} more than the price.`]
+    ? [`Camp aid and grants came to ${formatMoneyGap(totals.over_price)} more than the price.`]
     : []
 
 function priceNote(season: ApiAidPastSeason): string[] {

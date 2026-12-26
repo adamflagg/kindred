@@ -47,6 +47,9 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     expect(undo('total_gross_income', '92000.00', '84000.00')).toBe(
       'Test corrected gross income, $92,000 → $84,000'
     )
+    expect(undo('total_gross_income', '92000.00', '92000.40')).toBe(
+      'Test corrected gross income, $92,000 → $92,000.40'
+    )
     expect(undo('non_retirement_savings', '5000.00', '')).toBe(
       'Test corrected savings (not retirement), $5,000 → —'
     )
@@ -215,6 +218,13 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     })
     const amount = edit({ amount: 500 }, { amount: 600 })
     expect(one(amount)).toBe('Test changed a grant, $500 to $600')
+    // Whole dollars, but a change of cents still reads as one.
+    expect(one(edit({ amount: 500.28 }, { amount: 600 }))).toBe(
+      'Test changed a grant, $500 to $600'
+    )
+    expect(one(edit({ amount: 500.28 }, { amount: 500 }))).toBe(
+      'Test changed a grant, $500.28 to $500'
+    )
     const line = historyLines({ ...HISTORY_PAGE, history: [{ ...HISTORY[0]!, ...amount }] })[0]!
     expect(line.parts.filter((p) => p.strong).map((p) => p.text)).toEqual(['$500', '$600'])
     expect(one(edit({ committed_on: '2026-12-09' }, { committed_on: '2026-12-11' }))).toBe(

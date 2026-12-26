@@ -665,6 +665,31 @@ describe('GrantsPostingsPanel (§6.3 item 6; D30, D31, D56, D74, D127)', () => {
     expect(postings.getByText('$1,590')).toBeInTheDocument()
   })
 
+  it("keeps a posting's cents, live and reversed, in both lists: staff read them beside CampMinder", () => {
+    const [grant] = PAGE.grants
+    const [posting] = PAGE.postings
+    if (grant === undefined || posting === undefined) throw new Error('fixture')
+    const line = (id: number, amount: number, reversed: boolean) => ({
+      ...posting,
+      transaction_cm_id: id,
+      amount,
+      is_reversed: reversed,
+      reversal_date: reversed ? '2027-03-20' : '',
+    })
+    const page = {
+      ...PAGE,
+      grants: [{ ...grant, amount: 1204.4, is_reversed: false }],
+      postings: [line(1, 864.72, false), line(2, 640.25, true)],
+    }
+    render(<GrantsPostingsPanel page={page} programNames={{}} />)
+    const postings = within(screen.getByRole('table', { name: 'Postings' }))
+    expect(postings.getByText('$864.72')).toBeInTheDocument()
+    expect(postings.getByText('$640.25').tagName).toBe('S')
+    expect(
+      within(screen.getByRole('table', { name: 'Grants' })).getByText('$1,204.40')
+    ).toBeInTheDocument()
+  })
+
   it('names the program as the rules do, and words the source in sentence case (D31)', () => {
     render(<GrantsPostingsPanel page={PAGE} programNames={{ summer: 'Summer Camp' }} />)
     const postings = within(screen.getByRole('table', { name: 'Postings' }))

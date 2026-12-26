@@ -98,7 +98,7 @@ async def test_unticked_adds_the_request_only() -> None:
 @pytest.mark.parametrize(
     ("amount", "words"),
     [
-        (2000.0, r"\$2,258\.00 on no request for that camper and session, not \$2,000\.00"),
+        (2000.0, r"\$2,258 on no request for that camper and session, not \$2,000"),
         (2258.01, r"not \$2,258\.01"),
     ],
 )
@@ -147,7 +147,8 @@ async def test_a_bulk_load_records_round_1_per_item_and_never_twice_for_one_fami
     assert store.operations == []
     wrong = await casework.add_requests(YEAR, [replace(item, round1_campminder=1.0)], "sitting", ACTOR, dry_run=True)
     assert not wrong.items[0].ok
-    assert "not $1.00" in wrong.items[0].error
+    assert "CampMinder shows $2,258 on no request" in wrong.items[0].error
+    assert wrong.items[0].error.endswith("not $1")
     # A sibling in the same session (follow-up A, coordinator ruling): the money is credited to Liam, so it is his to
     # record, never his sibling's.
     sibling = LIAM + 1
@@ -351,7 +352,7 @@ def credited_siblings() -> FakeAidStore:
 async def test_the_guard_takes_the_campers_own_credited_money_and_refuses_the_family_total() -> None:
     store = credited_siblings()
     casework = FinancialAidCaseworkService(store)
-    with pytest.raises(CaseworkValidationError, match=r"\$1,000\.00 on no request .*, not \$1,500\.00"):
+    with pytest.raises(CaseworkValidationError, match=r"\$1,000 on no request .*, not \$1,500"):
         await casework.add_request(
             YEAR, LIAM_HOUSEHOLD, LIAM, SESSION_2, 1000.0, "Assessed by phone", ACTOR, round1_campminder=1500.0
         )

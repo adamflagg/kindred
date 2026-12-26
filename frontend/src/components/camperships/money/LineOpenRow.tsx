@@ -10,7 +10,7 @@ import {
   KIT_PHEAD,
   KIT_POPEN_META,
 } from '../../../kit/tokens'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { canChangeWhoPays } from './fundersModel'
 import { lastChangeWords } from './sourcesModel'
 import { WhoPaysEditor } from './WhoPaysEditor'
@@ -65,7 +65,7 @@ export function LineOpenRow({
         <p className={KIT_BODY}>{source.description}</p>
         <p className={KIT_POPEN_META}>
           {lines > 0
-            ? `${plural(lines, 'line')} this season · ${formatMoney(source.amount ?? 0)}`
+            ? `${plural(lines, 'line')} this season · ${formatExactMoney(source.amount ?? 0)}`
             : 'No lines this season'}
         </p>
         {change !== '' && <p className={KIT_POPEN_META}>{`Last change: ${change}`}</p>}
