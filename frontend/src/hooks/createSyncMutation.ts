@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
-import { plainSyncRefusal } from '../utils/syncRefusal'
+import { readSyncRefusal } from '../utils/syncRefusal'
+import { syncJobName, type SyncJobId } from '../components/admin/syncTypes'
 import toast from '../kit/toast'
 
 export const SYNC_STARTED_TOAST_OPTIONS = {
@@ -12,9 +13,8 @@ export const SYNC_STARTED_TOAST_OPTIONS = {
 } as const
 
 /**
- * Why a sync press was refused, in words for staff. When those are not the server's own, its words
- * go to the console. Not read by the Sheets tab's export (useSheetsWorkbooks) or Refresh Bunking
- * and Refresh Housing (services/sync), which have readers of their own.
+ * Why a sync press was refused, in words for staff. Refresh Bunking and Refresh Housing don't go
+ * through the PocketBase client; services/sync reads theirs into the same words.
  *
  * The PocketBase client puts the whole answer in `response`. The sync routes answer
  * `{ error: "..." }`, which the client does not read: its own `message` is then "Something went
@@ -25,9 +25,7 @@ export function extractErrorMessage(error: unknown): string {
   if (!(error instanceof Error)) return 'Unknown error'
   const reason = (error as { response?: { error?: unknown } }).response?.error
   const sent = typeof reason === 'string' && reason !== '' ? reason : error.message
-  const shown = plainSyncRefusal(sent)
-  if (shown !== sent) console.warn('Sync refused:', sent)
-  return shown
+  return readSyncRefusal(sent)
 }
 
 interface SyncMutationConfig<TParams> {
@@ -100,4 +98,14 @@ export function createSyncMutation<TParams = void>(config: SyncMutationConfig<TP
       },
     })
   }
+}
+
+/** The Run button of a card whose job has a route of its own and takes the season as `?year=`. */
+export function createJobSync(jobId: SyncJobId) {
+  const name = syncJobName(jobId)
+  return createSyncMutation<number>({
+    endpoint: (year) => `/api/custom/sync/${jobId.replace(/_/g, '-')}?year=${year}`,
+    displayName: name,
+    alreadyRunningMessage: `${name} sync is already running.`,
+  })
 }

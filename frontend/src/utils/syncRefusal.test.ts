@@ -61,18 +61,43 @@ const REWORDED: Array<[sent: string, shown: string, go: string]> = [
     'Multi-workbook export service not available',
   ],
   [
+    'Bunking sync already in progress',
+    'Bunking sync is already running.',
+    'Bunking sync already in progress',
+  ],
+  [
+    'Family camp refresh already in progress',
+    'Housing sync is already running.',
+    'Family camp refresh already in progress',
+  ],
+  [
+    'Session 1000001 is not a family-camp weekend in 2026.',
+    "This weekend isn't a family camp weekend in 2026.",
+    'Session %d is not a family-camp weekend in %d.',
+  ],
+  [
+    'Could not build the 2026 refresh: no season instance for bunks',
+    "The 2026 refresh isn't set up on this server.",
+    'Could not build the %d refresh: ',
+  ],
+  [
+    'Could not resolve family-camp sessions: sql: database is closed',
+    "The server couldn't read the list of weekends.",
+    'Could not resolve family-camp sessions: ',
+  ],
+  [
     'only the live site writes to Google; set GOOGLE_SHEETS_ALLOW_DEV_EXPORT=true to write from a dev checkout on purpose',
     'Only the live site can write to Google Sheets.',
     'only the live site writes to Google; set ',
   ],
   [
     'CAMPMINDER_SEASON_ID invalid: "abc": strconv.Atoi: parsing "abc": invalid syntax',
-    'The season setting on the server is wrong. Ask an admin to fix it.',
+    'The season setting on the server is wrong and has to be fixed there.',
     'CAMPMINDER_SEASON_ID invalid: ',
   ],
   [
     "Run Phase can't read CampMinder until the season setting is fixed: CAMPMINDER_SEASON_ID out of range (2010-2050): 1999",
-    'The season setting on the server is wrong. Ask an admin to fix it.',
+    'The season setting on the server is wrong and has to be fixed there.',
     'CAMPMINDER_SEASON_ID out of range',
   ],
   [

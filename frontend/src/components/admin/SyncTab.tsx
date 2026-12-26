@@ -54,6 +54,7 @@ import {
   Globe,
   SYNC_PHASES,
   getSyncTypesByPhase,
+  syncJobName,
   type SyncPhase,
 } from './syncTypes'
 import clsx from 'clsx'
@@ -62,11 +63,6 @@ import { FoldToggle } from '../../kit/FoldRow'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
-
-/** A job's card name; a job this build has no card for reads as its id, in words. */
-function jobName(jobId: string): string {
-  return ALL_SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
-}
 
 /** Gradient arrow connecting pipeline stages */
 function PipelineConnector({ gradient }: { gradient: string }) {
@@ -142,7 +138,7 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
                 {run.year}
                 {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
               </ToolbarText>{' '}
-              {run.never_ran.map(jobName).join(', ')}
+              {run.never_ran.map(syncJobName).join(', ')}
             </ToolbarText>
           </p>
         ))}
@@ -896,7 +892,7 @@ export function SyncTab() {
                         tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
                         className="flex-shrink-0"
                       >
-                        <span className="text-xs font-medium">{jobName(jobId)}</span>
+                        <span className="text-xs font-medium">{syncJobName(jobId)}</span>
                       </Chip>
                     )
                   })}
