@@ -140,8 +140,7 @@ class SessionAvailabilityService:
 
             # Main / embedded / quest: counted with its all-gender cabins, as Today, Forecast and Overview count it
             cabins = ag_children(sessions, cm_id)
-            cabins_enrolled = sum(count(c, "enrolled_total") for c in cabins)
-            enrolled = count(cm_id, "enrolled_total") + cabins_enrolled
+            enrolled = sum(count(s, "enrolled_total") for s in (cm_id, *cabins))
             limit, missing = session_max(cm_id, sessions, configs, held)
 
             def gender(key: str, sid: int = cm_id, wl: dict[str, Any] = wl) -> GenderAvailability:
@@ -161,13 +160,9 @@ class SessionAvailabilityService:
                     min_grade=cfg.get("min_grade"),
                     max_grade=cfg.get("max_grade"),
                     enrolled=enrolled,
-                    cabins_enrolled=cabins_enrolled,
-                    waitlisted=sum(count(s, "waitlisted_total") for s in (cm_id, *cabins)),
                     max=limit,
                     max_missing=missing,
                     status=max_status(enrolled, limit, threshold),
-                    waitlisted_by_grade=wl.get("by_grade_total", {}),
-                    waitlisted_persons=wl.get("persons_total", []),
                     girls=gender("F"),
                     boys=gender("M"),
                 )

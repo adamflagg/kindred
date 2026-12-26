@@ -10,7 +10,7 @@ const registrationAvailabilityTour: TourDefinition = {
       popover: {
         title: 'Availability Matrix',
         description:
-          'One row a session: its enrolled campers against its Max, the most we would enroll, and the places left. A number under a grade is who is waiting for it.',
+          'One row a session, girls and boys side by side. The color says if the session has room: its enrolled campers against its Max, the most we would enroll. A number is how many are waiting, for that grade or in all under WL. Click it for their names.',
         side: 'bottom',
         align: 'start',
       },
@@ -20,7 +20,7 @@ const registrationAvailabilityTour: TourDefinition = {
       popover: {
         title: 'Status Colors',
         description:
-          'Each session has one status. Green = open, amber = limited, red = full, no color = Max not set, gray = a grade the session does not take.',
+          'A session has one color, the same for girls and boys. Green = open, amber = limited, red = full, no color = Max not set, gray = a grade the session does not take.',
         side: 'top',
         align: 'start',
       },

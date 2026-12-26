@@ -15,7 +15,7 @@ export interface WaitlistedPerson {
 /** How full a session's enrolled campers make its Max; `not_set` while staff have typed none. Never the bunk plan's. */
 export type MaxStatus = 'not_set' | 'open' | 'limited' | 'full'
 
-export interface Waiting {
+interface Waiting {
   waitlisted: number
   waitlisted_by_grade: Record<number, number>
   waitlisted_persons: WaitlistedPerson[]
@@ -27,32 +27,29 @@ interface GenderAvailability extends Waiting {
 }
 
 /** One group judged whole against its typed Max. */
-export interface GroupAvailability extends Waiting {
+interface JudgedByMax {
   session_cm_id: number
   session_name: string
   min_grade: number | null
   max_grade: number | null
   enrolled: number
   max: number | null
-  /** The ones with no Max, when only some of a session and its all-gender cabins have one. */
-  max_missing?: string[] | null
   status: MaxStatus
 }
 
-export interface SessionAvailabilityData extends GroupAvailability {
+/** A session: `enrolled` counts its all-gender cabins, whose waitlists have rows of their own. */
+export interface SessionAvailabilityData extends JudgedByMax {
   session_type: string
   sort_order: number
-  /** How many of `enrolled` are in its all-gender cabins. */
-  cabins_enrolled: number
   girls: GenderAvailability
   boys: GenderAvailability
 }
 
-export interface AGSessionAvailabilityData extends GroupAvailability {
+export interface AGSessionAvailabilityData extends JudgedByMax, Waiting {
   parent_session_name: string | null
 }
 
-export interface TeenSessionAvailabilityData extends GroupAvailability {
+export interface TeenSessionAvailabilityData extends JudgedByMax, Waiting {
   session_type: string
 }
 

@@ -126,7 +126,7 @@ class TestOneMaxAndOneStatusPerSession:
         result = await service.calculate_availability(year=2026)
 
         session, cabin = result.sessions[0], result.ag_sessions[0]
-        assert (session.enrolled, session.cabins_enrolled, session.waitlisted, session.max) == (12, 2, 1, 15)
+        assert (session.enrolled, session.max) == (12, 15)
         assert session.status == "limited"
         assert (cabin.enrolled, cabin.max, cabin.status) == (2, 5, "open")
 
@@ -152,20 +152,6 @@ class TestOneMaxAndOneStatusPerSession:
         result = await service.calculate_availability(year=2026, session_cm_id=1001)
 
         assert [s.max for s in result.sessions] == [15]
-
-    @pytest.mark.asyncio
-    async def test_a_quest_carries_its_waitlist_as_one_group(self, service, mock_repository):
-        mock_repository.fetch_sessions.return_value = {3001: create_mock_session(3001, "Quest", session_type="quest")}
-        mock_repository.fetch_attendees_with_persons.return_value = [
-            create_mock_attendee(101, 3001, gender="F", status="waitlisted", grade=7),
-            create_mock_attendee(102, 3001, gender="M", status="waitlisted", grade=7),
-        ]
-
-        quest = (await service.calculate_availability(year=2026)).sessions[0]
-
-        assert quest.waitlisted == 2
-        assert quest.waitlisted_by_grade == {7: 2}
-        assert {p.person_id for p in quest.waitlisted_persons} == {101, 102}
 
 
 # ============================================================================

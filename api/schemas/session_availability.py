@@ -35,8 +35,6 @@ class SessionAvailability(BaseModel):
     min_grade: int | None = None
     max_grade: int | None = None
     enrolled: int = Field(0, description="Enrolled campers, its all-gender cabins' included")
-    cabins_enrolled: int = Field(0, description="How many of `enrolled` are in its all-gender cabins")
-    waitlisted: int = Field(0, description="Waitlisted campers, its all-gender cabins' included")
     max: int | None = Field(
         None, description="The Max typed for it, its all-gender cabins' added; None when any has none"
     )
@@ -44,11 +42,6 @@ class SessionAvailability(BaseModel):
         None, description="When only some of the session and its cabins have a Max: the ones with none"
     )
     status: MaxStatus = Field("not_set", description="How full `enrolled` makes `max`; not_set without one")
-    waitlisted_by_grade: dict[int, int] = Field(
-        default_factory=dict,
-        description="The session's own waitlist, every gender together (cabins have their own rows)",
-    )
-    waitlisted_persons: list[WaitlistedPerson] = Field(default_factory=list)
     girls: GenderAvailability = Field(default_factory=GenderAvailability)
     boys: GenderAvailability = Field(default_factory=GenderAvailability)
 

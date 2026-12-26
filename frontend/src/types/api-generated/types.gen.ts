@@ -19874,18 +19874,6 @@ export type SessionAvailability = {
    */
   enrolled?: number
   /**
-   * Cabins Enrolled
-   *
-   * How many of `enrolled` are in its all-gender cabins
-   */
-  cabins_enrolled?: number
-  /**
-   * Waitlisted
-   *
-   * Waitlisted campers, its all-gender cabins' included
-   */
-  waitlisted?: number
-  /**
    * Max
    *
    * The Max typed for it, its all-gender cabins' added; None when any has none
@@ -19903,18 +19891,6 @@ export type SessionAvailability = {
    * How full `enrolled` makes `max`; not_set without one
    */
   status?: 'not_set' | 'open' | 'limited' | 'full'
-  /**
-   * Waitlisted By Grade
-   *
-   * The session's own waitlist, every gender together (cabins have their own rows)
-   */
-  waitlisted_by_grade?: {
-    [key: string]: number
-  }
-  /**
-   * Waitlisted Persons
-   */
-  waitlisted_persons?: Array<WaitlistedPerson>
   girls?: GenderAvailability
   boys?: GenderAvailability
 }
