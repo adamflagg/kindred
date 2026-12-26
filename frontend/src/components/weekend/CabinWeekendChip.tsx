@@ -23,11 +23,7 @@ export function CabinWeekendChip({ count, onClick }: CabinWeekendChipProps) {
   if (count === 0) return null
 
   return (
-    <ChipButton
-      onClick={onClick}
-      shape="full-2x0.5-xs-sb+f+cursor-pointer+gap-1+hover-opacity-80+transition-opacity"
-      tone="amber-100.amber-800.d-amber-950_40.amber-300"
-    >
+    <ChipButton onClick={onClick} shape="pill" tone="amber">
       <span aria-hidden="true">⚠</span>
       {count} cabin{count === 1 ? '' : 's'} need{count === 1 ? 's' : ''} a weekend
     </ChipButton>

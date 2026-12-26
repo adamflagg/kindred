@@ -7,6 +7,9 @@ import { Package, FlaskConical } from 'lucide-react'
 
 import { Chip } from '../kit/Chip'
 
+/** Both words take one width, so the scenario picker beside them never moves. */
+const SAME_WIDTH = 'min-w-[64px] justify-center'
+
 interface ModeBadgeProps {
   isProductionMode: boolean
   scenarioName?: string | undefined
@@ -16,12 +19,13 @@ export default function ModeBadge({ isProductionMode, scenarioName }: ModeBadgeP
   if (isProductionMode) {
     return (
       <Chip
-        shape="lg-2.5x1-xs-sb+f+border+gap-1.5+justify-center+w-70"
-        tone="amber-100.amber-700.b-amber-300.d-amber-950_50.amber-300"
+        shape="pill"
+        tone="amber"
+        className={SAME_WIDTH}
         title="Viewing CampMinder data"
         aria-label="Viewing CampMinder data"
       >
-        <Package className="h-3.5 w-3.5 flex-shrink-0" />
+        <Package />
         CM
       </Chip>
     )
@@ -29,12 +33,13 @@ export default function ModeBadge({ isProductionMode, scenarioName }: ModeBadgeP
 
   return (
     <Chip
-      shape="lg-2.5x1-xs-sb+f+border+gap-1.5+justify-center+w-70"
-      tone="emerald-100.emerald-700.b-emerald-300.d-emerald-950_50.emerald-300"
+      shape="pill"
+      tone="ok"
+      className={SAME_WIDTH}
       title={`Draft mode: ${scenarioName ?? 'Untitled Scenario'}`}
       aria-label={`Draft mode: ${scenarioName ?? 'Untitled Scenario'}`}
     >
-      <FlaskConical className="h-3.5 w-3.5 flex-shrink-0" />
+      <FlaskConical />
       Draft
     </Chip>
   )

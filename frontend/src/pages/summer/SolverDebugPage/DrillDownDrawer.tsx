@@ -184,7 +184,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
             </div>
             <div className="flex flex-wrap gap-2 text-sm">
               {Object.entries(s.constraint_type_breakdown).map(([type, count]) => (
-                <Chip key={type} shape="r-3x1-inherit" tone="blue-50.blue-900.nodark">
+                <Chip key={type} shape="pill" tone="sky">
                   {type}: {count.toLocaleString()}
                 </Chip>
               ))}
@@ -199,7 +199,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
             </div>
             <div className="flex flex-wrap gap-2 text-sm">
               {Object.entries(s.soft_constraints_by_module).map(([mod, count]) => (
-                <Chip key={mod} shape="r-3x1-inherit" tone="amber-50.amber-900.nodark">
+                <Chip key={mod} shape="pill" tone="amber">
                   {mod}: {count.toLocaleString()}
                 </Chip>
               ))}
@@ -215,7 +215,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
             </div>
             <div className="flex flex-wrap gap-2 text-sm">
               {Object.entries(s.soft_constraint_penalty_by_module).map(([mod, total]) => (
-                <Chip key={mod} shape="r-3x1-inherit" tone="rose-50.rose-900.nodark">
+                <Chip key={mod} shape="pill" tone="red">
                   {mod}: {total.toLocaleString()}
                 </Chip>
               ))}
@@ -240,11 +240,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
                       <span className="text-gray-400">—</span>
                     ) : (
                       entries.map(([count, campers]) => (
-                        <Chip
-                          key={count}
-                          shape="r-3x1-inherit"
-                          tone="emerald-50.emerald-900.nodark"
-                        >
+                        <Chip key={count} shape="pill" tone="ok">
                           {count}× requests: {campers.toLocaleString()}
                         </Chip>
                       ))
@@ -273,7 +269,7 @@ export function DrillDownDrawer({ run, onClose }: Props) {
                       <span className="text-gray-400">—</span>
                     ) : (
                       entries.map(([reason, count]) => (
-                        <Chip key={reason} shape="r-3x1-inherit" tone="red-50.red-900.nodark">
+                        <Chip key={reason} shape="pill" tone="red">
                           {reason}: {count.toLocaleString()}
                         </Chip>
                       ))

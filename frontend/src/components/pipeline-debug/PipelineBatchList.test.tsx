@@ -225,7 +225,7 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const resolvedBadge = screen.getByText('RESOLVED')
-      expect(resolvedBadge.className).toMatch(/emerald|green/)
+      expect(resolvedBadge.className).toMatch(/forest/)
     })
 
     it('applies amber styling to PENDING status', () => {
@@ -239,14 +239,14 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const declinedBadge = screen.getByText('DECLINED')
-      expect(declinedBadge.className).toMatch(/rose|red/)
+      expect(declinedBadge.className).toMatch(/bg-red/)
     })
 
     it('applies green styling to high confidence (>= 0.85)', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const highConf = screen.getByText('0.95')
-      expect(highConf.className).toMatch(/emerald|green/)
+      expect(highConf.className).toMatch(/forest/)
     })
 
     it('applies amber styling to medium confidence (0.70-0.84)', () => {
@@ -260,7 +260,7 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} />)
 
       const lowConf = screen.getByText('0.35')
-      expect(lowConf.className).toMatch(/rose|red/)
+      expect(lowConf.className).toMatch(/bg-red/)
     })
   })
 
@@ -462,7 +462,7 @@ describe('PipelineBatchList', () => {
       // First row: "exact_match" — resolved (green)
       const dispositionBadge = findBadge(row0, 'exact_match')
       expect(dispositionBadge).not.toBeNull()
-      expect(dispositionBadge!.className).toMatch(/emerald/)
+      expect(dispositionBadge!.className).toMatch(/forest/)
 
       // Second row: "needs_review" — pending (amber)
       const pendingBadge = findBadge(row1, 'needs_review')
@@ -472,7 +472,18 @@ describe('PipelineBatchList', () => {
       // Third row: "target_not_attending" — declined (red)
       const declinedBadge = findBadge(row2, 'target_not_attending')
       expect(declinedBadge).not.toBeNull()
-      expect(declinedBadge!.className).toMatch(/rose/)
+      expect(declinedBadge!.className).toMatch(/bg-red/)
+    })
+
+    it('gives the source and the reason in full on hover, as a narrow column cuts them', () => {
+      const cut = {
+        ...mockItems[0]!,
+        source_field: 'staff_not_bunk_with',
+        disposition_reason: 'requester_not_attending',
+      }
+      render(<PipelineBatchList {...defaultProps} items={[cut]} />)
+      for (const words of ['Do NOT Share Bunk With', 'requester_not_attending'])
+        expect(screen.getByText(words, { selector: 'span' })).toHaveAttribute('title', words)
     })
 
     it('renders is_reciprocal indicator when true', () => {

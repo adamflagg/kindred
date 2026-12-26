@@ -94,7 +94,7 @@ function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: str
   if (satisfied) {
     return (
       <span className="ml-auto" title={tooltip}>
-        <Chip shape="full-2x0.5-xs-m" tone="green-100.green-700.d-green-900_30.green-400">
+        <Chip shape="pill" tone="ok">
           Met
         </Chip>
       </span>
@@ -102,7 +102,7 @@ function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: str
   }
   return (
     <span className="ml-auto" title={tooltip}>
-      <Chip shape="full-2x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
+      <Chip shape="pill" tone="red">
         Unmet
       </Chip>
     </span>
@@ -155,15 +155,12 @@ export function BunkRequestRow({
           />
         </span>
         {isMaterialAgePreference && (
-          <Chip shape="r-1.5x0-10-b+leading-4" tone="amber-100.amber-800.d-amber-900_40.amber-300">
+          <Chip shape="mark" tone="amber">
             P
           </Chip>
         )}
         {staffAgeBadge && (
-          <Chip
-            shape="r-1.5x0-10-b+leading-4"
-            tone="indigo-100.indigo-800.d-indigo-900_40.indigo-300"
-          >
+          <Chip shape="mark" tone="indigo">
             S
           </Chip>
         )}
@@ -243,11 +240,7 @@ export function BunkRequestRow({
 
       {/* Reciprocal badge - only if reciprocal */}
       {request.is_reciprocal && (
-        <Chip
-          shape="full-1.5x0.5-10-m"
-          tone="forest-100.forest-700.d-forest-900_50.forest-300"
-          className="flex-shrink-0"
-        >
+        <Chip shape="pill" tone="ok">
           mutual
         </Chip>
       )}

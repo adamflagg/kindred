@@ -214,11 +214,7 @@ function GroupRows({
               {row.short}
             </button>
             {row.unused && (
-              <Chip
-                shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-                tone="rose-100.rose-700.d-rose-900_30.rose-300"
-                className="ml-1.5"
-              >
+              <Chip shape="pill" tone="red" className="ml-1.5">
                 not checked anywhere
               </Chip>
             )}

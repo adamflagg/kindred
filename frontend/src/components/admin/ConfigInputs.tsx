@@ -229,7 +229,7 @@ export function ImpactBadge({ scaleType, value, metadata }: ImpactBadgeProps) {
   if (!level) return null
 
   return (
-    <Chip shape="r-2x0.5-xs-sb+f+tracking-wide+upper" tone={level.tone}>
+    <Chip shape="pill" tone={level.tone}>
       {level.label}
     </Chip>
   )

@@ -531,7 +531,7 @@ export function LoudCard({
           <h3 className="text-lg font-bold">{title}</h3>
           <p className={`text-sm ${accent}`}>{date}</p>
         </div>
-        <Chip shape="full-2.5x0.5-xs-m" tone="white_20.noink.nodark">
+        <Chip shape="pill" tone="on-dark">
           {chip}
         </Chip>
       </div>

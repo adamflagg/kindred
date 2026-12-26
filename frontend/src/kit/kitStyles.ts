@@ -38,7 +38,7 @@ export const KIT_RULE_GROUP =
 // ── Pills (§4.5; D19, D59) ────────────────────────────────────────────────────
 
 /** One chip size (§11): 11.5/16 600, padding 1px 8px, ONE line, truncating inside a narrow column. */
-const PILL_SHAPE =
+export const PILL_SHAPE =
   'inline-block max-w-full truncate rounded-full px-2 py-px text-[11.5px] leading-4 font-semibold align-middle'
 
 /** A header (or label) that explains itself on hover and click: the dotted underline the journey rows use for a Tooltip trigger, and the help cursor. */
@@ -47,21 +47,31 @@ export const HELP_HEADER =
 export type PillTone =
   'red' | 'amber' | 'ok' | 'emerald' | 'sky' | 'purple' | 'stone' | 'muted' | 'line'
 
-const PILL_OK = `${PILL_SHAPE} ${KIT_OK_BG} ${KIT_OK_INK}`
+/** The chip colours, one shade each (owner, 2026-12-23): `StatusPill` and `Chip` both draw them. */
+export const PILL_PAINT = {
+  red: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+  /** The one green (§9): the forest ok tone. */
+  ok: `${KIT_OK_BG} ${KIT_OK_INK}`,
+  sky: 'bg-sky-100 text-sky-700 dark:bg-sky-900/35 dark:text-sky-300',
+  purple: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+  stone: 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
+  /** Outlined, no fill: a season's basis (P · to date, r) beside its year. */
+  line: 'border-border text-foreground border bg-transparent',
+} as const
 
 export const PILL: Record<PillTone, string> = {
-  red: `${PILL_SHAPE} bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300`,
-  amber: `${PILL_SHAPE} bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300`,
+  red: `${PILL_SHAPE} ${PILL_PAINT.red}`,
+  amber: `${PILL_SHAPE} ${PILL_PAINT.amber}`,
   /** The positive pill (§9): the forest ok tone. */
-  ok: PILL_OK,
+  ok: `${PILL_SHAPE} ${PILL_PAINT.ok}`,
   /** @deprecated Emerald is retired (§9); the old name draws the ok tone until its callers move. */
-  emerald: PILL_OK,
-  sky: `${PILL_SHAPE} bg-sky-100 text-sky-700 dark:bg-sky-900/35 dark:text-sky-300`,
-  purple: `${PILL_SHAPE} bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300`,
-  stone: `${PILL_SHAPE} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`,
+  emerald: `${PILL_SHAPE} ${PILL_PAINT.ok}`,
+  sky: `${PILL_SHAPE} ${PILL_PAINT.sky}`,
+  purple: `${PILL_SHAPE} ${PILL_PAINT.purple}`,
+  stone: `${PILL_SHAPE} ${PILL_PAINT.stone}`,
   muted: `${PILL_SHAPE} bg-muted text-muted-foreground`,
-  /** Outlined, no fill: a season's basis (P · to date, r) beside its year. */
-  line: `${PILL_SHAPE} border-border text-foreground border bg-transparent`,
+  line: `${PILL_SHAPE} ${PILL_PAINT.line}`,
 }
 
 /**

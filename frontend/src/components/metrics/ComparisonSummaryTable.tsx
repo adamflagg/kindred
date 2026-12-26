@@ -289,18 +289,15 @@ export function ComparisonSummaryTable({
                     {row.skipChange ? null : (
                       <span className="flex items-center justify-end gap-1">
                         {unmatched ? (
-                          <Chip shape="r-1.5x0.5-xs-m" tone="gray-100.gray-700.d-gray-800.gray-300">
+                          <Chip shape="pill" tone="stone">
                             {unmatched}
                           </Chip>
                         ) : isNew ? (
-                          <Chip
-                            shape="r-1.5x0.5-xs-m"
-                            tone="forest-100.forest-700.d-forest-900_30.forest-300"
-                          >
+                          <Chip shape="pill" tone="ok">
                             NEW
                           </Chip>
                         ) : isGone ? (
-                          <Chip shape="r-1.5x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
+                          <Chip shape="pill" tone="red">
                             GONE
                           </Chip>
                         ) : (

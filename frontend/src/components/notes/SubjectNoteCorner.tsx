@@ -145,7 +145,7 @@ export function SubjectNoteCorner({ subject, label, containing }: SubjectNoteCor
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center gap-1">
           <div className="font-semibold">{NOTE_LABEL}</div>
-          {mode === 'plan' && <PlanNotePill name={displayScenarioName(scope.scenarioName)} small />}
+          {mode === 'plan' && <PlanNotePill name={displayScenarioName(scope.scenarioName)} />}
         </div>
         <div className="break-words whitespace-pre-wrap">{previewText(lead.body)}</div>
         {more > 0 && <div className="text-muted-foreground">+{more} more</div>}
