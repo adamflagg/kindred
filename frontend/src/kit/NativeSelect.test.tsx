@@ -2,16 +2,15 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { NativeSelect, type NativeSelectLook } from './NativeSelect'
+import { KIT_FIELD_SELECT } from './tokens'
 
 const sorted = (s: string) => s.split(/\s+/).filter(Boolean).sort()
 
 /** [look, select classes, chevron classes] copied from the call sites as they are today. */
 const LOOKS_TODAY: Array<[NativeSelectLook, string, string?]> = [
+  ['field', KIT_FIELD_SELECT],
   ['solverFilter', 'rounded-lg border border-gray-200 bg-white px-3 py-1.5'],
-  ['solverField', 'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm'],
   ['chartZoom', 'border-border bg-card text-foreground rounded border px-2 py-1 text-xs'],
-  ['lodgeInput', 'input-lodge'],
-  ['requestType', 'border-border bg-background rounded-lg border px-3 py-2'],
   [
     'forecastWeek',
     'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-2 py-1 text-sm focus:ring-1 focus:outline-none',
@@ -26,25 +25,8 @@ const LOOKS_TODAY: Array<[NativeSelectLook, string, string?]> = [
     'text-bark-400 pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2',
   ],
   [
-    'traceFilter',
-    'border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  ],
-  [
-    'batchFilter',
-    'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none',
-  ],
-  [
     'runSelect',
     'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none',
-  ],
-  [
-    'processSession',
-    'border-border bg-background text-foreground focus:ring-primary/30 focus:border-primary cursor-pointer appearance-none rounded-lg border px-4 py-2.5 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-    'text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2',
-  ],
-  [
-    'configInput',
-    'border-border bg-background text-foreground focus:border-forest-500 focus:ring-forest-500 rounded-lg border px-3 py-1.5 text-sm focus:ring-1 focus:outline-none',
   ],
   [
     'syncControl',
@@ -53,26 +35,6 @@ const LOOKS_TODAY: Array<[NativeSelectLook, string, string?]> = [
   [
     'auditPerson',
     'bg-background border-border rounded-lg border px-3 py-2 text-sm font-medium focus:outline-none',
-  ],
-  [
-    'lodgingField',
-    'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none',
-  ],
-  [
-    'lodgingFieldSnug',
-    'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none py-1',
-  ],
-  [
-    'lodgingFieldSnugDim',
-    'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none py-1 disabled:opacity-50',
-  ],
-  [
-    'partySize',
-    'border-border bg-background text-foreground focus:border-primary/50 focus:ring-primary/10 rounded-md border px-1.5 py-1 text-sm focus:ring-2 focus:outline-none',
-  ],
-  [
-    'assignField',
-    'border-border bg-background text-foreground focus:border-primary/50 focus:ring-primary/10 rounded-md border px-1.5 py-1 text-sm font-normal focus:ring-2 focus:outline-none',
   ],
 ]
 
@@ -106,7 +68,7 @@ describe('NativeSelect', () => {
     let seen = ''
     const { container } = render(
       <NativeSelect
-        look="configInput"
+        look="field"
         id="s1"
         aria-label="Pick one"
         value="b"
@@ -129,7 +91,7 @@ describe('NativeSelect', () => {
     expect(seen).toBe('')
   })
 
-  it.each(['parseFilter', 'processSession'] as const)(
+  it.each(['parseFilter'] as const)(
     'wraps %s in a relative box, chevron after the select',
     (look) => {
       const { container } = render(

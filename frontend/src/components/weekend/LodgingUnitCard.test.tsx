@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES } from '../../kit/chipLooks'
 import type { LodgingUnitRow, RosterPartyRow, WriteInCoverRow } from '../../types/lodging'
 import type { BoardSlot } from './boardLayout'
 import { mergeDragId, unitDroppableId } from './dragPlacement'
@@ -1403,12 +1404,16 @@ describe('LodgingUnitCard — summer’s type scale', () => {
    * rendered inside this card — a 10px pill in a 12px meta row was the same
    * bug — and it is cut as of this change (vocabulary §3); the sweep is
    * unchanged because it walks whatever the card actually renders.
+   *
+   * A kit pill is the one exception: its 11.5px is the app-wide chip size
+   * (owner, 2026-12-23, #3802), the same on summer's board.
    */
   function arbitraryTextSizes(container: HTMLElement): string[] {
     const card = container.querySelector('[data-unit-card]')
     if (!card) throw new Error('no card rendered')
     return (
       [card, ...card.querySelectorAll('*')]
+        .filter((el) => !CHIP_SHAPES.pill.split(' ').every((cls) => el.classList.contains(cls)))
         .flatMap((el) => Array.from(el.classList))
         // Variant prefixes and rem/em too, not just a bare `text-[Npx]`: a
         // `sm:text-[11px]` is the same divergence wearing a breakpoint, and the
@@ -1518,10 +1523,9 @@ describe('LodgingUnitCard — summer’s type scale', () => {
   // (kindred#2072). Nothing renders in an empty well now, so there is no size
   // to pin; the absence is pinned in the STRUCK describe instead.
 
-  it('sets the surviving meta marks at summer’s meta size', () => {
+  it('draws the surviving meta marks as kit pills', () => {
     // `2 families` was the other half of this assertion and is struck. What
-    // remains of the meta row is `Inactive` and `Reconfirm space`, and the
-    // scale rule they have to meet is unchanged.
+    // remains of the meta row is `Inactive` and `Reconfirm space`.
     render(
       <LodgingUnitCard
         slot={slot({
@@ -1531,8 +1535,8 @@ describe('LodgingUnitCard — summer’s type scale', () => {
         onOpenParty={vi.fn()}
       />
     )
-    expect(screen.getByText('Inactive')).toHaveClass('text-xs')
-    expect(screen.getByText('Reconfirm space')).toHaveClass('text-xs')
+    expect(screen.getByText('Inactive')).toHaveClass(...CHIP_SHAPES.pill.split(' '))
+    expect(screen.getByText('Reconfirm space')).toHaveClass(...CHIP_SHAPES.pill.split(' '))
   })
 })
 

@@ -731,7 +731,7 @@ export function GrantsPostingsPanel({
                     {grant.is_reversed ? (
                       <ReversedAmount value={grant.amount} reversedOn={grant.reversal_date} />
                     ) : (
-                      <Money value={grant.amount} />
+                      <Money exact value={grant.amount} />
                     )}
                   </td>
                   <td className={H.td}>
@@ -789,7 +789,7 @@ export function GrantsPostingsPanel({
                   {posting.is_reversed ? (
                     <ReversedAmount value={posting.amount} reversedOn={posting.reversal_date} />
                   ) : (
-                    <Money value={posting.amount} />
+                    <Money exact value={posting.amount} />
                   )}
                 </td>
               </tr>

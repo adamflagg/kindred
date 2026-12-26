@@ -55,19 +55,15 @@ import {
   Globe,
   SYNC_PHASES,
   getSyncTypesByPhase,
+  syncJobName,
   type SyncPhase,
 } from './syncTypes'
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { FoldToggle } from '../../kit/FoldRow'
-import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { Segmented } from '../../kit/Segmented'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
-
-/** A job's card name; a job this build has no card for reads as its id, in words. */
-function jobName(jobId: string): string {
-  return ALL_SYNC_TYPES.find((type) => type.id === jobId)?.name ?? jobId.replace(/_/g, ' ')
-}
 
 /** Gradient arrow connecting pipeline stages */
 function PipelineConnector({ gradient }: { gradient: string }) {
@@ -143,7 +139,7 @@ function StoppedRunsRow({ runs }: { runs: StoppedRun[] }) {
                 {run.year}
                 {!(sameWhy && sameWhen) && `, ${stoppedWhy(run)} ${stoppedWhen(run)}`}:
               </ToolbarText>{' '}
-              {run.never_ran.map(jobName).join(', ')}
+              {run.never_ran.map(syncJobName).join(', ')}
             </ToolbarText>
           </p>
         ))}
@@ -456,7 +452,7 @@ export function SyncTab() {
               <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs sm:text-sm">
                 {status.dry_run && (
                   // The run computed without writing: its counts are what WOULD have changed.
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-300">
+                  <Chip shape="pill" tone="amber">
                     Dry run
                   </Chip>
                 )}
@@ -629,24 +625,23 @@ export function SyncTab() {
             {/* Selection Group */}
             <ToolbarRow variant="syncWell">
               {/* Mode Toggle */}
-              <div className={SWITCH_WELL.inset}>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'full'}
-                  onClick={() => setSyncMode('full')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Full
-                </SwitchButton>
-                <SwitchButton
-                  look="compact"
-                  on={syncMode === 'phase'}
-                  onClick={() => setSyncMode('phase')}
-                  disabled={unifiedSync.isPending || runPhaseSync.isPending}
-                >
-                  Phase
-                </SwitchButton>
-              </div>
+              <Segmented
+                label="Mode"
+                value={syncMode}
+                options={[
+                  {
+                    value: 'full',
+                    label: 'Full',
+                    disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                  },
+                  {
+                    value: 'phase',
+                    label: 'Phase',
+                    disabled: unifiedSync.isPending || runPhaseSync.isPending,
+                  },
+                ]}
+                onChange={setSyncMode}
+              />
 
               <ToolbarDivider variant="well" />
 
@@ -877,11 +872,7 @@ export function SyncTab() {
                 <>
                   {/* Remaining label with count */}
                   <div className="flex flex-shrink-0 items-center gap-1.5">
-                    <Chip
-                      as="div"
-                      shape="full-0x0-inherit+h-2+w-2"
-                      tone="teal-400.noink.d-teal-500.noink"
-                    />
+                    <Chip as="div" shape="dot" tone="dot-remaining" />
                     <span className="text-xs font-semibold tracking-wide text-teal-600 uppercase dark:text-teal-400">
                       Next ({remainingJobs.length})
                     </span>
@@ -890,14 +881,8 @@ export function SyncTab() {
                   {/* Job chips - show first 4, then "+N more" */}
                   {remainingJobs.slice(0, 4).map((jobId) => {
                     return (
-                      <Chip
-                        as="div"
-                        key={jobId}
-                        shape="md-2x1-inherit+border+flex+gap-1.5"
-                        tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
-                        className="flex-shrink-0"
-                      >
-                        <span className="text-xs font-medium">{jobName(jobId)}</span>
+                      <Chip as="div" key={jobId} shape="pill" tone="teal">
+                        {syncJobName(jobId)}
                       </Chip>
                     )
                   })}
@@ -920,11 +905,7 @@ export function SyncTab() {
                   {/* Queue label - only show if nothing running */}
                   {runningJobs.length === 0 && (
                     <div className="flex flex-shrink-0 items-center gap-1.5">
-                      <Chip
-                        as="div"
-                        shape="full-0x0-inherit+animate-pulse+h-2+w-2"
-                        tone="amber-400.noink.d-amber-500.noink"
-                      />
+                      <Chip as="div" shape="dot-pulse" tone="dot-queued" />
                       <span className="text-xs font-semibold tracking-wide text-amber-600 uppercase dark:text-amber-400">
                         Queued
                       </span>
@@ -941,10 +922,7 @@ export function SyncTab() {
                           'border-amber-200 hover:border-amber-300 dark:border-amber-800 dark:hover:border-amber-700'
                         )}
                       >
-                        <Chip
-                          shape="full-0x0-xs-b+f+h-4+justify-center+tnum+w-4"
-                          tone="amber-200.amber-800.d-amber-800.amber-200"
-                        >
+                        <Chip shape="count" tone="amber">
                           {item.position}
                         </Chip>
                         <span className="text-sm font-medium whitespace-nowrap text-amber-900 dark:text-amber-100">

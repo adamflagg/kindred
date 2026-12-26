@@ -11,8 +11,7 @@
 import { useState } from 'react'
 
 import { useUnitAvailability } from '../../../hooks/useUnitAvailability'
-import { KIT_BTN2, KIT_LINK_SM } from '../../../kit/tokens'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_BTN2, KIT_FIELD, KIT_LINK_SM } from '../../../kit/tokens'
 import { FilterListPicker } from '../../../kit/ListPicker'
 import type {
   JotformActionOutcome,
@@ -94,7 +93,7 @@ export function NewWriteInLine({
       <input
         type="text"
         aria-label={`Write-in name for ${item.submitted_name}`}
-        className={`${KIT_FIELD_LOOKS.lodging} w-56`}
+        className={`${KIT_FIELD} w-56`}
         value={name}
         disabled={busy}
         onChange={(event) => {

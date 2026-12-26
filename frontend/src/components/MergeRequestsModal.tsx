@@ -13,13 +13,22 @@ import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
-import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD_LABEL } from '../kit/tokens'
+
+export interface MergeOffer {
+  /** The request whose camper to keep. */
+  targetId: string
+  type: BunkRequestsRequestTypeOptions
+  /** Staff just picked that camper. A pick approves a request, so the merged one is approved. */
+  approve: boolean
+}
 
 interface MergeRequestsModalProps {
   isOpen: boolean
   onClose: () => void
   requests: BunkRequestsResponse[]
+  /** What an edit that led here asked for, offered first. The requests are still as they were before it. */
+  offer?: MergeOffer | undefined
   onMergeComplete: () => void
   /**
    * Per-open nonce from kindred#2541's useRetainedDialog (kindred#2538).
@@ -71,17 +80,30 @@ export default function MergeRequestsModal({
 
 type MergeRequestsFormProps = Omit<MergeRequestsModalProps, 'nonce' | 'afterLeave'>
 
-function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: MergeRequestsFormProps) {
+function MergeRequestsForm({
+  isOpen,
+  onClose,
+  requests,
+  offer,
+  onMergeComplete,
+}: MergeRequestsFormProps) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
-  const [selectedTargetId, setSelectedTargetId] = useState<string>(requests[0]?.id ?? '')
+  const [selectedTargetId, setSelectedTargetId] = useState<string>(
+    offer?.targetId ?? requests[0]?.id ?? ''
+  )
   // The type of the request being kept, until staff pick one. The merge saves it, so it must not stay on the
   // first request's type when they keep the other.
-  const [pickedType, setPickedType] = useState<BunkRequestsRequestTypeOptions | null>(null)
+  const [pickedType, setPickedType] = useState<BunkRequestsRequestTypeOptions | null>(
+    offer?.type ?? null
+  )
   const finalType =
     pickedType ??
     requests.find((r) => r.id === selectedTargetId)?.request_type ??
     BunkRequestsRequestTypeOptions.bunk_with
+  // The approval is for the camper just picked, so it goes if staff keep the other request's camper instead.
+  const approves = offer?.approve === true && selectedTargetId === offer.targetId
+  const selectedStatus = requests.find((r) => r.id === selectedTargetId)?.status
   const [error, setError] = useState<string | null>(null)
 
   // Compute combined source fields preview
@@ -191,6 +213,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
           request_ids: requests.map((r) => r.id),
           keep_target_from: selectedTargetId,
           final_type: finalType,
+          ...(approves && { status: 'resolved' }),
         }),
       })
 
@@ -265,7 +288,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
                       Request {index + 1}
                     </span>
                     {selectedTargetId === request.id && (
-                      <Chip shape="r-2x0.5-xs" tone="primary.primary-foreground.nodark">
+                      <Chip shape="pill" tone="solid">
                         Selected
                       </Chip>
                     )}
@@ -307,11 +330,11 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
 
         {/* Final type selection */}
         <div>
-          <label htmlFor="final-type" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+          <label htmlFor="final-type" className={`${KIT_FIELD_LABEL} mb-2`}>
             Final Request Type:
           </label>
           <NativeSelect
-            look="requestType"
+            look="field"
             id="final-type"
             aria-label="Final request type"
             value={finalType}
@@ -333,7 +356,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             {combinedSourceFields.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {combinedSourceFields.map((field) => (
-                  <Chip key={field} shape="r-2x1-xs" tone="primary_10.primary.nodark">
+                  <Chip key={field} shape="pill" tone="ok">
                     {formatSourceField(field)}
                   </Chip>
                 ))}
@@ -343,6 +366,15 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             )}
           </div>
         </div>
+
+        {/* Only after a camper pick: any other merge keeps the selected request's status, as it always has. */}
+        {offer?.approve && (
+          <p className="text-sm">
+            {approves
+              ? 'The merged request will be approved, because you just picked this camper.'
+              : `The merged request will be ${selectedStatus === 'resolved' ? 'approved' : selectedStatus}, as the request you selected is now.`}
+          </p>
+        )}
 
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">

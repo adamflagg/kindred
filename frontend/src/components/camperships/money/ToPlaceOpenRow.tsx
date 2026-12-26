@@ -18,7 +18,7 @@ import {
   KIT_POPEN_META,
 } from '../../../kit/tokens'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatExactMoney, toCents } from '../../../kit/money'
 import { PlaceEditor } from './PlaceEditor'
 import { ReasonEditor } from './ReasonEditor'
 import { ReclassifyEditor } from './ReclassifyEditor'
@@ -236,7 +236,7 @@ export function ToPlaceOpenRow({
         <div className={LEFT} data-panel="line">
           <p className={KIT_PHEAD}>The line in CampMinder</p>
           <p>
-            <b>{formatMoney(line.amount)}</b> · {lineWordsBare(line)}
+            <b>{formatExactMoney(line.amount)}</b> · {lineWordsBare(line)}
             {still !== null && <span className="text-muted-foreground"> {still}</span>}
           </p>
           {history !== null && <p className={KIT_POPEN_META}>{history}</p>}
@@ -250,12 +250,12 @@ export function ToPlaceOpenRow({
               <p>
                 {/* What the parts add to: the server builds them over the whole line, so a partly
                     placed line's unplaced figure would understate them (scan #3117 A). */}
-                <b>{`Split ${formatMoney(line.suggestion.parts.reduce((sum, p) => sum + toCents(p.amount), 0) / 100)}`}</b>
+                <b>{`Split ${formatExactMoney(line.suggestion.parts.reduce((sum, p) => sum + toCents(p.amount), 0) / 100)}`}</b>
               </p>
               {line.suggestion.parts.map((p) => (
                 <p
                   key={p.request_id}
-                >{`${formatMoney(p.amount)} → ${suggestedAt(p.request_id)}`}</p>
+                >{`${formatExactMoney(p.amount)} → ${suggestedAt(p.request_id)}`}</p>
               ))}
             </>
           ) : (

@@ -172,8 +172,7 @@ vi.mock('@dnd-kit/sortable', () => ({
 // RequestReviewPanel: a conflict is always on offer, so editing a request's type opens the dialog.
 vi.mock('../../hooks/useOptimisticValidation', () => ({
   useOptimisticValidation: () => ({
-    validateChange: vi.fn(),
-    conflicts: [
+    validateChange: () => [
       {
         conflictingRequest: {
           id: 'conflict-1',

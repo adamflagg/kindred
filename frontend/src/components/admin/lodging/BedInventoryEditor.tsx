@@ -103,7 +103,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
             aria-label below, which is already the query handle tests use
             (kindred#2379). */}
         <NativeSelect
-          look="lodgingFieldSnug"
+          look="field"
           id="bed-type-picker"
           aria-label="Add a bed type"
           value={pending}

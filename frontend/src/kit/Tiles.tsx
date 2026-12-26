@@ -436,6 +436,8 @@ export type BandFigureProps =
       readonly amount: number | null
       readonly label: ReactNode
       readonly ink?: string | undefined
+      /** Keep the cents, as `Money exact` does. */
+      readonly exact?: boolean | undefined
     }
 
 export function BandFigure(props: BandFigureProps) {
@@ -444,6 +446,7 @@ export function BandFigure(props: BandFigureProps) {
       <div className="text-right">
         <Money
           value={props.amount}
+          exact={props.exact}
           className={`font-display block text-lg font-bold sm:text-xl ${props.ink ?? 'text-white'}`}
         />
         <span className="text-forest-300 text-[11px] whitespace-nowrap">{props.label}</span>
@@ -531,7 +534,7 @@ export function LoudCard({
           <h3 className="text-lg font-bold">{title}</h3>
           <p className={`text-sm ${accent}`}>{date}</p>
         </div>
-        <Chip shape="full-2.5x0.5-xs-m" tone="white_20.noink.nodark">
+        <Chip shape="pill" tone="on-dark">
           {chip}
         </Chip>
       </div>

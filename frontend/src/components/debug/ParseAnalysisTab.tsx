@@ -287,7 +287,7 @@ export function ParseAnalysisTab() {
             <div>
               <h3 className="font-display text-foreground text-xl font-bold">Campers</h3>
               {groupedData && groupedData.items.length > 0 && (
-                <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
+                <Chip shape="pill" tone="stone">
                   {groupedData.items.length} total
                 </Chip>
               )}

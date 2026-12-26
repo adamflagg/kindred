@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { Modal } from '../kit/Modal'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
-import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
 
 interface Scenario {
   id: string
@@ -109,7 +107,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="edit-scenario-name" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+        <label htmlFor="edit-scenario-name" className={`${KIT_FIELD_LABEL} mb-2`}>
           Scenario Name
         </label>
         <input
@@ -118,15 +116,12 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g., Option A - Mixed Age Groups"
-          className={`${KIT_FIELD_LOOKS.scenario} w-full`}
+          className={`${KIT_FIELD} w-full`}
         />
       </div>
 
       <div>
-        <label
-          htmlFor="edit-scenario-description"
-          className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
-        >
+        <label htmlFor="edit-scenario-description" className={`${KIT_FIELD_LABEL} mb-2`}>
           Description (Optional)
         </label>
         <textarea
@@ -135,7 +130,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Describe the purpose of this scenario..."
           rows={3}
-          className={`${KIT_FIELD_LOOKS.scenarioArea} w-full`}
+          className={`${KIT_FIELD_AREA} w-full`}
         />
       </div>
 

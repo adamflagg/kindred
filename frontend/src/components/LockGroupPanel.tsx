@@ -24,14 +24,19 @@ import type {
 
 import type { Camper } from '../types/app-types'
 import { queryKeys } from '../utils/queryKeys'
-import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
+import {
+  camperAsMate,
+  groupProblems,
+  MAX_GROUP_SIZE,
+  memberAsMate,
+  needsBed,
+} from '../utils/friendGroupRules'
 import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_GLYPH_BTN, KIT_QUIET_LINK_CELL } from '../kit/tokens'
 import { askConfirm } from '../kit/confirm'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
@@ -133,10 +138,12 @@ function AddMemberPicker({
       ),
     [sessionCampers, getCamperLockGroup, filter]
   )
+  const isFull = members.length >= MAX_GROUP_SIZE
   const eligible = useMemo(() => {
+    if (isFull) return []
     const mates = members.map(memberAsMate)
     return candidates.filter((c) => groupProblems([...mates, camperAsMate(c)]).length === 0)
-  }, [candidates, members])
+  }, [candidates, members, isFull])
 
   // Position recompute — runs on open, on window scroll (capture phase to
   // catch the inner panel scroller), and on resize so the dropdown stays
@@ -232,9 +239,11 @@ function AddMemberPicker({
             <SearchPanelList>
               {eligible.length === 0 ? (
                 <SearchPanelEmpty>
-                  {candidates.length > 0
-                    ? "Nobody else fits this group's gender and session."
-                    : 'All session campers are already in a group.'}
+                  {isFull
+                    ? `This group is full (max ${MAX_GROUP_SIZE}).`
+                    : candidates.length > 0
+                      ? "Nobody else fits this group's gender and session."
+                      : 'All session campers are already in a group.'}
                 </SearchPanelEmpty>
               ) : (
                 eligible.map((c) => (
@@ -341,10 +350,10 @@ function LockGroupPanel({
     enabled: isOpen && groups.length > 0,
   })
 
-  // Group members by group ID. Memoized so its object identity is stable
+  // Enrolled group members by group ID. Memoized so its object identity is stable
   // across renders — sortedGroups and filteredGroups depend on it.
   const membersByGroup = useMemo(
-    () => Object.groupBy(allMembers, (member) => member.group),
+    () => Object.groupBy(allMembers.filter(needsBed), (member) => member.group),
     [allMembers]
   )
 
@@ -584,6 +593,12 @@ function LockGroupPanel({
                 const members = membersByGroup[group.id] ?? []
                 const isExpanded = expandedGroupId === group.id
                 const validationIssues = groupProblems(members.map(memberAsMate))
+                // Nobody can be added past the limit, but a camper who enrolls again is back in a group that filled up
+                if (members.length > MAX_GROUP_SIZE) {
+                  validationIssues.push(
+                    `Too many campers: ${members.length} (max ${MAX_GROUP_SIZE})`
+                  )
+                }
                 const hasIssues = validationIssues.length > 0
 
                 return (
@@ -679,7 +694,7 @@ function LockGroupPanel({
                         <div className="mb-4">
                           <label
                             htmlFor={`group-name-${group.id}`}
-                            className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
+                            className={`${KIT_FIELD_LABEL} mb-2`}
                           >
                             Group Name
                           </label>
@@ -689,7 +704,7 @@ function LockGroupPanel({
                               type="text"
                               defaultValue={group.name || ''}
                               placeholder="Enter group name"
-                              className={`${KIT_FIELD_LOOKS.groupName} flex-1`}
+                              className={`${KIT_FIELD} flex-1`}
                               onBlur={(e) => {
                                 const newName = e.target.value.trim()
                                 if (newName !== (group.name || '')) {
@@ -712,7 +727,7 @@ function LockGroupPanel({
                             group of swatch buttons, not one associated
                             control, so `label` would have no real target. */}
                         <div className="mb-4">
-                          <span className="mb-2 block text-sm font-medium">Group Color</span>
+                          <span className={`${KIT_FIELD_LABEL} mb-2`}>Group Color</span>
                           <div className="flex flex-wrap gap-2">
                             {GROUP_COLORS.map((color) => (
                               <button
@@ -733,7 +748,7 @@ function LockGroupPanel({
                         {/* Members List. `span`, not `label` — this heads a
                             list, not one associated control. */}
                         <div>
-                          <span className="mb-2 block text-sm font-medium">Members</span>
+                          <span className={`${KIT_FIELD_LABEL} mb-2`}>Members</span>
                           {members.length === 0 ? (
                             <StateLine tone="mutedSm">
                               No members yet. Add campers using Ctrl+Click.

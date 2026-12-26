@@ -468,16 +468,22 @@ Per-camper request satisfaction for a session and scenario. Query: `session` (Ca
 ### Request Merge and Split
 
 #### POST /api/requests/merge
-Merge several `bunk_requests` into one. Body: `request_ids` (at least 2), `keep_target_from` (must be one of them), `final_type`. Returns `merged_request_id`, `merged_request_ids` (the soft-deleted ones), `source_fields`, `confidence_score`.
+Merge several `bunk_requests` into one. Body: `request_ids` (at least 2), `keep_target_from` (must be one of them), `final_type`, and optionally `status` (only `resolved`). Returns `merged_request_id`, `merged_request_ids` (the soft-deleted ones), `source_fields`, `confidence_score`.
 
 The result has the target of `keep_target_from` and the type `final_type`. It is one transaction: everything is saved or nothing is. If another of the merged requests already is that result (same target, type and source), that one stays and `merged_request_id` is its id.
+
+The result keeps the status of `keep_target_from`, except that a staff "do not bunk with" in force stays in force. With `status: "resolved"` it is approved: the Requests tab sends that when picking a camper led to the merge, because a pick approves a request.
 
 - **400**: the merge would weaken a staff "do not bunk with" (another type, a source the solver treats as a wish, or another camper), or `final_type` can't come from that source, or it would turn an age preference into a request about a camper or the reverse
 - **409**: one of them was already merged away, a request outside the merge already says exactly this, or someone else changed one of them first
 - **504**: the save may or may not have gone through
 
 #### POST /api/requests/split
-Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge.
+Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge. The request that stays then names only the sources it still has: its own, and those of the requests still merged into it. If the source that counted leaves, the strongest one left counts.
+
+- **400**: the request that stays has a type its remaining source can't have (staff changed the type after the merge)
+- **409**: it would become the same as another request of this camper (same target, type and source), or someone else changed one of them first
+- **504**: the save may or may not have gone through
 
 ---
 

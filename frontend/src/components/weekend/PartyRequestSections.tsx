@@ -18,6 +18,7 @@ import type { ReactNode } from 'react'
 import type { BunkingRequest, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { AllergiesAndDiet } from './AllergiesAndDiet'
+import { filerName } from './bunkingRequest'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { HousingNeedDetails, type AdultRegWordsSource } from './HousingNeedDetails'
 import { namedAdults } from './householdIdentity'
@@ -57,7 +58,11 @@ export function HousingNeedsFold({ children }: { children: ReactNode }) {
 
 const needsFold = (rows: ReactNode) => <HousingNeedsFold>{rows}</HousingNeedsFold>
 
-/** What someone wrote on their Jotform, for a guest or for a write-in linked to a filing. */
+/**
+ * What someone wrote on their Jotform, for a guest or for a write-in linked to a filing. A write-in can
+ * stand for several people with a form each: then each one's request is under their own name (owner,
+ * 2026-12-26), as a guest's is, instead of read as one person changing their mind.
+ */
 export function BunkingRequestFold({
   subject,
   request,
@@ -66,9 +71,27 @@ export function BunkingRequestFold({
   subject: string
   request: BunkingRequest
 }) {
+  const people = request.people ?? []
   return (
     <PanelFold title="Bunking request (Jotform)" icon={MessageSquareQuote} tone="amber">
-      <BunkingRequestPanel key={subject} request={request} />
+      {people.length > 0 ? (
+        <div className="divide-border flex flex-col gap-3 divide-y">
+          {people.map((person, index) => (
+            <div
+              key={`${subject}:${String(index)}`}
+              data-testid="bunking-request-person"
+              className="flex flex-col gap-2 not-last:pb-3"
+            >
+              <span className="text-foreground text-sm font-semibold break-words">
+                {filerName(person.name)}
+              </span>{' '}
+              <BunkingRequestPanel request={person.request} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <BunkingRequestPanel key={subject} request={request} />
+      )}
     </PanelFold>
   )
 }

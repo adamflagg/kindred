@@ -23,7 +23,7 @@ const HEAD = `${KIT_SMALL} border-border border-b leading-[22px] font-semibold`
 const ROW = `${KIT_ROW_RULE} min-h-[30px]`
 /** A box's width, shared with its heading, which sits centered over it (Adam, 2026-12-23). The "$" is outside both. */
 const WIDTH = {
-  cap: 'w-12',
+  max: 'w-12',
   goal: 'w-[52px]',
   campFee: 'w-[74px]',
   fee: 'w-[66px]',
@@ -180,8 +180,8 @@ function CampRow({ row, onChange }: RowProps) {
       <CountBox
         row={row}
         field="capacity_override"
-        word="Cap"
-        width={WIDTH.cap}
+        word="Max"
+        width={WIDTH.max}
         onChange={onChange}
       />
       <GoalBox row={row} onChange={onChange} />
@@ -263,7 +263,7 @@ export function SessionColumns({
           <div className={`${CAMP_GRID} ${HEAD}`}>
             <span>Session</span>
             <span className="text-center">Grades</span>
-            {boxHead('Cap', WIDTH.cap)}
+            {boxHead('Max', WIDTH.max)}
             {boxHead('Goal', WIDTH.goal)}
             {boxHead('Fee', WIDTH.campFee)}
           </div>

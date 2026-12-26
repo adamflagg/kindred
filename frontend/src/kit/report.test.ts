@@ -117,7 +117,7 @@ describe('Copy and CSV carry the as-of and the basis (RPT-33)', () => {
   it('copies values exactly as displayed, tab-separated, each header naming its group', () => {
     expect(copyText(HEADING, COLUMNS, ROWS).split('\n').slice(4)).toEqual([
       'Tier\tRound 1 · Apps\tRound 1 · Awarded\t% of ask',
-      '1\t1,293\t$2,399.72\t42.5%',
+      '1\t1,293\t$2,400\t42.5%',
       'All\t0\t—\t—',
     ])
   })

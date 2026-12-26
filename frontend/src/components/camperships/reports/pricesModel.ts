@@ -9,7 +9,7 @@ import {
   formatPct,
   pctValue,
   textValue,
-  wholeMoneyValue,
+  moneyValue,
   type ReportColumn,
   type ReportHeading,
   type ReportRow,
@@ -97,10 +97,10 @@ function changeValue(pct: number | null): ReportValue {
 
 const cells = (row: ApiAidPricesRow): ReportValue[] => [
   yearCell(row.year, row.to_date),
-  wholeMoneyValue(row.price_per_day),
+  moneyValue(row.price_per_day),
   changeValue(row.price_change_pct),
-  wholeMoneyValue(row.fees),
-  wholeMoneyValue(row.aid),
+  moneyValue(row.fees),
+  moneyValue(row.aid),
   pctValue(row.aid_pct_of_fees),
   pctValue(row.aid_pct_of_recipient_fees),
   pctValue(row.pct_of_campers),

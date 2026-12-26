@@ -71,7 +71,7 @@ function Row({ row, scale }: { row: PaceRow; scale: number }) {
 
 function PaceChip({ swatch, n, label }: { swatch: ReactNode; n: number; label: string }) {
   return (
-    <Chip shape="full-2.5x0.5-xs-m+f+gap-1.5" tone="muted.muted-foreground.nodark">
+    <Chip shape="pill" tone="stone">
       {swatch}
       <b className="text-foreground font-semibold tabular-nums">{n}</b> {label}
     </Chip>

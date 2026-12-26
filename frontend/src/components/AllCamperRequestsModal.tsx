@@ -7,9 +7,12 @@ import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { RequestEditableHeader } from './RequestEditableHeader'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
+import { usePermissions } from '../hooks/usePermissions'
+import { Permission } from '../constants/permissions'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
+import { sentenceCase } from '../kit/words'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { LoadingBlock, StateLine } from '../kit/States'
@@ -31,13 +34,13 @@ export interface AllCamperRequestsModalProps {
 function requestStatusTone(status: string): ChipTone {
   switch (status) {
     case 'pending':
-      return 'amber-100.amber-800.d-amber-900_40.amber-200'
+      return 'amber'
     case 'resolved':
-      return 'forest-100.forest-800.d-forest-900_40.forest-200'
+      return 'ok'
     case 'declined':
-      return 'bark-100.bark-800.d-bark-900_40.bark-200'
+      return 'stone'
     default:
-      return 'muted.muted-foreground.nodark'
+      return 'stone'
   }
 }
 
@@ -50,10 +53,20 @@ function RequestCard({
 }: {
   request: BunkRequestsResponse
   isCurrent?: boolean
-  onAction?: (action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void
-  onUpdate?: (requestId: string, updates: Partial<BunkRequestsResponse>) => void
+  onAction?:
+    ((action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void) | undefined
+  onUpdate?: ((requestId: string, updates: Partial<BunkRequestsResponse>) => void) | undefined
   personMap?: Map<number, PersonsResponse>
 }) {
+  // The server leaves these fields out for anyone without bunking.manage; for staff with it they are
+  // always there, if blank.
+  const wordsSent = [
+    request.original_text,
+    request.source_detail,
+    request.source_fragment,
+    request.parse_notes,
+    request.metadata,
+  ].some((words) => words !== undefined)
   return (
     <Card as="article" surface="flat" className="overflow-hidden">
       <header className="border-border/60 from-forest-50/50 dark:from-forest-900/10 grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-gradient-to-b to-transparent px-4 py-3">
@@ -61,22 +74,23 @@ function RequestCard({
           request={request}
           year={request.year}
           {...(personMap ? { personMap } : {})}
-          onUpdate={(updates) => onUpdate?.(request.id, updates)}
+          onUpdate={onUpdate && ((updates) => onUpdate(request.id, updates))}
           isCurrent={isCurrent}
         />
         <div className="flex items-center gap-2">
-          <Chip
-            shape="full-2.5x1-xs-sb+f+capitalize+gap-1"
-            tone={requestStatusTone(request.status)}
-          >
-            {request.status}
+          <Chip shape="pill" tone={requestStatusTone(request.status)}>
+            {sentenceCase(request.status)}
             {request.disposition_reason ? ` · ${formatReason(request.disposition_reason)}` : ''}
           </Chip>
           {request.staff_touched && (
             <Chip
-              title="A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
-              shape="full-2x0.5-10-m+f+border"
-              tone="muted.muted-foreground.b-border.nodark"
+              title={
+                wordsSent
+                  ? "A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
+                  : 'A staff user has manually edited this request.'
+              }
+              shape="pill"
+              tone="stone"
             >
               Staff edited
             </Chip>
@@ -111,20 +125,22 @@ function RequestCard({
           )}
         </div>
       </header>
-      <div className="grid grid-cols-1 md:grid-cols-2">
-        <section className="border-border/60 border-b p-4 md:border-r md:border-b-0">
+      <div className={wordsSent ? 'grid grid-cols-1 md:grid-cols-2' : undefined}>
+        <section
+          className={
+            wordsSent ? 'border-border/60 border-b p-4 md:border-r md:border-b-0' : 'px-4 pt-3 pb-1'
+          }
+        >
           <h4 className="text-muted-foreground mb-2 flex items-center gap-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
             Source
             {request.source_field && (
-              <Chip
-                shape="r-1.5x0.5-10.5+font-sans+normal-case+tracking-normal"
-                tone="muted.foreground.nodark"
-              >
+              <Chip shape="mark" tone="stone">
                 {formatSourceField(request.source_field)}
               </Chip>
             )}
           </h4>
           {(() => {
+            if (!wordsSent) return null
             const body = request.original_text || request.source_detail || request.source_fragment
             if (!body) {
               return (
@@ -140,14 +156,16 @@ function RequestCard({
             )
           })()}
         </section>
-        <section className="p-4">
-          <h4 className="text-muted-foreground mb-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
-            Processing Notes (AI Generated)
-          </h4>
-          <div className="text-foreground text-sm leading-relaxed">
-            {request.parse_notes || <span className="text-muted-foreground italic">None.</span>}
-          </div>
-        </section>
+        {wordsSent && (
+          <section className="p-4">
+            <h4 className="text-muted-foreground mb-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
+              Processing Notes (AI Generated)
+            </h4>
+            <div className="text-foreground text-sm leading-relaxed">
+              {request.parse_notes || <span className="text-muted-foreground italic">None.</span>}
+            </div>
+          </section>
+        )}
       </div>
       <footer className="bg-muted/40 border-border/60 text-muted-foreground flex items-center gap-3 border-t px-4 py-2 text-xs">
         <span className="font-mono text-[11px]">
@@ -167,6 +185,8 @@ export function AllCamperRequestsModal({
   currentRequestId,
 }: AllCamperRequestsModalProps) {
   const { user, isLoading: isAuthLoading } = useAuth()
+  // PocketBase refuses these writes without it, so the window offers none.
+  const canManage = usePermissions().hasPermission(Permission.BUNKING_MANAGE)
   const queryClient = useQueryClient()
   const headingId = useId()
 
@@ -187,9 +207,6 @@ export function AllCamperRequestsModal({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<BunkRequestsResponse> }) =>
       pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
-      })
       invalidateRequestQueries(queryClient)
       toast.success('Request updated')
       setConfirmPopover(null)
@@ -273,8 +290,9 @@ export function AllCamperRequestsModal({
   // itself handles `isOpen` via <Transition>.
 
   const nonAge = requests.filter((r) => r.request_type !== 'age_preference')
-  const agePref = requests.find((r) => r.request_type === 'age_preference')
-  const isEmpty = !isLoading && !isError && nonAge.length === 0 && !agePref
+  // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
+  const agePrefs = requests.filter((r) => r.request_type === 'age_preference')
+  const isEmpty = !isLoading && !isError && requests.length === 0
 
   const campMinderUrl = `https://system.campminder.com/ui/person/Record#${requesterCmId}:${year}`
   const totalRequests = requests.length
@@ -350,36 +368,35 @@ export function AllCamperRequestsModal({
             No other requests from this camper.
           </StateLine>
         )}
-        {!isLoading && !isError && (nonAge.length > 0 || agePref) && (
+        {!isLoading && !isError && requests.length > 0 && (
           <div className="space-y-3">
             {nonAge.map((req) => (
               <RequestCard
                 key={req.id}
                 request={req}
                 isCurrent={req.id === currentRequestId}
-                onAction={handleAction}
-                onUpdate={handleRequestUpdate}
+                onAction={canManage ? handleAction : undefined}
+                onUpdate={canManage ? handleRequestUpdate : undefined}
                 personMap={personMap}
               />
             ))}
-            {agePref && (
-              <>
-                {nonAge.length > 0 && (
-                  <div className="text-muted-foreground my-5 flex items-center gap-3 font-mono text-[10.5px] tracking-[0.18em] uppercase">
-                    <span className="border-border/60 flex-1 border-t" />
-                    <span>Age preference</span>
-                    <span className="border-border/60 flex-1 border-t" />
-                  </div>
-                )}
-                <RequestCard
-                  request={agePref}
-                  isCurrent={agePref.id === currentRequestId}
-                  onAction={handleAction}
-                  onUpdate={handleRequestUpdate}
-                  personMap={personMap}
-                />
-              </>
+            {agePrefs.length > 0 && nonAge.length > 0 && (
+              <div className="text-muted-foreground my-5 flex items-center gap-3 font-mono text-[10.5px] tracking-[0.18em] uppercase">
+                <span className="border-border/60 flex-1 border-t" />
+                <span>Age preference</span>
+                <span className="border-border/60 flex-1 border-t" />
+              </div>
             )}
+            {agePrefs.map((req) => (
+              <RequestCard
+                key={req.id}
+                request={req}
+                isCurrent={req.id === currentRequestId}
+                onAction={canManage ? handleAction : undefined}
+                onUpdate={canManage ? handleRequestUpdate : undefined}
+                personMap={personMap}
+              />
+            ))}
           </div>
         )}
       </div>

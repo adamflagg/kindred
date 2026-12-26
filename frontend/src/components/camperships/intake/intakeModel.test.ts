@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  AVA,
   CHEN_HH,
   EMMA,
   LIAM,
@@ -28,6 +27,7 @@ import {
   addEffects,
   addProblem,
   addedStatus,
+  askSource,
   amberAid,
   askedTitle,
   becameSession,
@@ -36,7 +36,7 @@ import {
   footerWords,
   inSegment,
   originOf,
-  originTitle,
+  originReason,
   readSegment,
   defaultSegment,
   removeBlock,
@@ -54,8 +54,6 @@ import {
   formEvidence,
   noAidFormWords,
   SEGMENTS,
-  askChangedWords,
-  unreviewed,
 } from './intakeModel'
 
 const names = sessionIndex(SESSIONS)
@@ -252,27 +250,21 @@ describe('cells', () => {
   })
 })
 
-describe('origin marks (owner Q2-A)', () => {
+describe('origin marks (owner Q2-A; 2026-12-24)', () => {
   it('maps a request to its mark, or none for a form request', () => {
     expect(originOf(became({}))).toBeNull()
     expect(originOf(CHEN_HH.became![0]!)).toBe('added')
-    expect(originOf(AVA.became![1]!)).toBe('reg_ask_review')
-    expect(originOf({ ...AVA.became![1]!, reviewed: true })).toBe('reg_ask')
+    expect(originOf(became({ origin: 'match' }))).toBe('match')
   })
 
-  it('titles an added request with who, when and why', () => {
-    expect(originTitle(CHEN_HH.became![0]!)).toBe(
+  it('says in one line who added a request, when and why', () => {
+    expect(originReason(CHEN_HH.became![0]!)).toBe(
       'Added by Jordan Chen, Jan 22: “Called in before the form opened”'
     )
-    expect(
-      originTitle({
-        ...AVA.became![1]!,
-        reviewed: true,
-        reviewed_by: 'Pat Garcia',
-        reviewed_at: '2027-03-03',
-      })
-    ).toContain('Reviewed by Pat Garcia, Mar 3')
-    expect(originTitle(AVA.became![1]!)).toContain('Mark Reviewed if it is right')
+  })
+
+  it('says nothing for a request the aid form made', () => {
+    expect(originReason(became({}))).toBe('')
   })
 })
 
@@ -401,6 +393,21 @@ describe('Add a Request… (the editor)', () => {
     expect(plain.some((e) => e.sym === 'hand')).toBe(false)
   })
 
+  it("keeps the cents of CampMinder's own figure, and shows an ask in whole dollars (D74)", () => {
+    const riley = targetFromRow(RILEY)
+    const target = { ...riley, campminder: new Map([[S3, 2258.4]]), registration_ask: null }
+    const draft = { session: S3, ask: '2500.40', reason: '', recordRound1: true }
+    expect(askSource(target, draft)).toBe('CampMinder posted $2,258.40 here')
+    const [made] = addEffects(target, draft, names, 'Camp & Quest')
+    expect(made?.rest).toBe(', asking $2,500')
+    expect(made?.then).toBe('→ Round 1 $2,258.40, posted: the money counts in Camp & Quest')
+    const [later] = addEffects(target, { ...draft, recordRound1: false }, names, null)
+    expect(later?.then).toContain("CampMinder's $2,258.40 counts once Round 1 is decided")
+    expect(addedStatus(target, S3, 2500.4, 2258.4, names, null)).toContain('$2,258.40 now counts')
+    expect(addedStatus(target, S3, 2500.4, null, names, null)).toContain('$2,258.40 counts once')
+    expect(addedStatus(targetFromRow(EMMA), TWR, 290.4, null, names, null)).toContain('ask $290')
+  })
+
   it('makes no blank application for a registration-ask-only row whose household filed for another bucket', () => {
     // IN-BUCKETS: an adult's adult-weekend ask is registration-ask only even when the household filed the summer
     // form for a child. That household already has its application and income, so Add a Request… makes none.
@@ -467,7 +474,7 @@ describe('the visual audit (2026-10-15)', () => {
       added_at: '2027-03-04 02:00:00.000Z',
       added_reason: 'Assessed by phone',
     })
-    expect(originTitle(added, INTAKE_WORDS)).toBe('Added by Pat, Mar 3: “Assessed by phone”')
+    expect(originReason(added, INTAKE_WORDS)).toBe('Added by Pat, Mar 3: “Assessed by phone”')
   })
 
   it('draws "No aid form: a blank application is made" as a plain line, not a bold lead', () => {
@@ -675,31 +682,5 @@ describe('Form asked for the adult aid form (adult aid form mock v2, K1 a and ca
     expect(askedTitle(grace, adultNames, words)).toBe(
       'Family Camp: Family Camp 4: Labor Day Weekend · $700 · the adult aid form (the Google form)'
     )
-  })
-})
-
-describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', () => {
-  const change = { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false }
-
-  // B3 (owner 2026-12-08): plain words, as the household card says it.
-  it('says the new amount, the day, and what the request is', () => {
-    expect(askChangedWords(change)).toBe(
-      'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
-    )
-  })
-
-  it("ruling 7: says the request's current amount, a correction included", () => {
-    expect(askChangedWords({ ...change, request_ask: 450 })).toBe(
-      'The family changed the amount entered at registration to $600 (Oct 5). This request is $450.'
-    )
-  })
-
-  it('offers Mark Reviewed again on a reviewed request whose ask changed since', () => {
-    const form = AVA.became![0]!
-    const rule = AVA.became![1]!
-    const reviewedChanged = { ...rule, reviewed: true, ask_changed: change }
-    expect(unreviewed({ ...AVA, became: [form, reviewedChanged] })).toBe(reviewedChanged)
-    const seen = { ...reviewedChanged, ask_changed: { ...change, reviewed: true } }
-    expect(unreviewed({ ...AVA, became: [form, seen] })).toBeUndefined()
   })
 })

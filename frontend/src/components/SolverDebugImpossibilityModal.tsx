@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal } from '../kit/Modal'
 import { SortableColumnHeader } from '../kit/SortableColumnHeader'
-import { SwitchButton } from '../kit/SwitchButton'
+import { Segmented } from '../kit/Segmented'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import type { ImpossibilityReport, ImpossibilityReportItem } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
@@ -11,6 +11,7 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
 import { KIT_BTN2 } from '../kit/tokens'
+import type { ChipTone } from '../kit/chipLooks'
 import { ErrorPanel } from '../kit/States'
 
 type Bucket = 'material_parent' | 'immaterial_parent' | 'staff'
@@ -32,25 +33,21 @@ const BUCKET_ROW_LABEL: Record<Bucket, string> = {
   staff: 'STAFF',
 }
 
-const BUCKET_CHIP_STYLE: Record<Bucket, { bg: string; text: string }> = {
-  material_parent: { bg: '#dbeafe', text: '#1e3a8a' },
-  immaterial_parent: { bg: '#ede9fe', text: '#5b21b6' },
-  staff: { bg: '#f1f5f9', text: '#475569' },
+const BUCKET_TONE: Record<Bucket, ChipTone> = {
+  material_parent: 'sky',
+  immaterial_parent: 'purple',
+  staff: 'stone',
 }
 
 const FILTER_STORAGE_KEY = 'solver-debug.impossibility-modal-filter'
 
-const REASON_CHIP_STYLES: Record<string, { bg: string; text: string }> = {
-  grade_compatibility: { bg: '#fef3c7', text: '#92400e' },
-  age_pref_no_eligible_grade: { bg: '#fef3c7', text: '#92400e' },
-  malformed: { bg: '#fef3c7', text: '#92400e' },
-  cross_session: { bg: '#fee2e2', text: '#991b1b' },
-  pair_no_shared_bunk: { bg: '#fee2e2', text: '#991b1b' },
-  target_not_in_solver: { bg: '#fee2e2', text: '#991b1b' },
-}
-
-function reasonChipStyle(code: string) {
-  return REASON_CHIP_STYLES[code] ?? { bg: '#f5f5f4', text: '#57534e' }
+const REASON_TONE: Record<string, ChipTone> = {
+  grade_compatibility: 'amber',
+  age_pref_no_eligible_grade: 'amber',
+  malformed: 'amber',
+  cross_session: 'red',
+  pair_no_shared_bunk: 'red',
+  target_not_in_solver: 'red',
 }
 
 function compactDetail(detail: Record<string, unknown> | null | undefined): string {
@@ -100,36 +97,10 @@ interface Props {
 }
 
 function BucketChip({ bucket }: { bucket: Bucket }) {
-  const style = BUCKET_CHIP_STYLE[bucket]
   return (
-    <Chip shape="full-2x0.5-10-sb" style={{ background: style.bg, color: style.text }}>
+    <Chip shape="pill" tone={BUCKET_TONE[bucket]}>
       {BUCKET_ROW_LABEL[bucket]}
     </Chip>
-  )
-}
-
-function FilterChip({
-  label,
-  count,
-  active,
-  onClick,
-}: {
-  label: string
-  count: number
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <SwitchButton
-      look="stone"
-      on={active}
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      count={count}
-    >
-      {label}
-    </SwitchButton>
   )
 }
 
@@ -170,7 +141,7 @@ export default function SolverDebugImpossibilityModal({
     persistFilter(bucketFilter)
   }, [bucketFilter])
 
-  const handleBucketChipClick = (bucket: Bucket) => {
+  const handleBucketClick = (bucket: BucketFilter) => {
     // Click an inactive bucket → isolate to it. Click the already-isolated
     // bucket → toggle back to all. Click "All" while isolated → reset to all.
     setBucketFilter((prev) => (prev === bucket ? 'all' : bucket))
@@ -307,18 +278,11 @@ export default function SolverDebugImpossibilityModal({
                       />{' '}
                       ({c.cm_id}/g{c.grade}/{c.gender})
                     </span>
-                    {c.reason_codes.map((code) => {
-                      const chip = reasonChipStyle(code)
-                      return (
-                        <Chip
-                          key={code}
-                          shape="full-2x0.5-10-sb"
-                          style={{ background: chip.bg, color: chip.text }}
-                        >
-                          {code}
-                        </Chip>
-                      )
-                    })}
+                    {c.reason_codes.map((code) => (
+                      <Chip key={code} shape="pill" tone={REASON_TONE[code] ?? 'stone'}>
+                        {code}
+                      </Chip>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -330,22 +294,21 @@ export default function SolverDebugImpossibilityModal({
           </div>
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
-              <FilterChip
-                label="All"
-                count={report.total_impossible}
-                active={bucketFilter === 'all'}
-                onClick={() => setBucketFilter('all')}
+            <div className="mb-3 font-sans">
+              <Segmented<BucketFilter>
+                label="Bucket"
+                wrap
+                value={bucketFilter}
+                options={[
+                  { value: 'all', label: 'All', count: report.total_impossible },
+                  ...BUCKET_ORDER.map((b) => ({
+                    value: b,
+                    label: BUCKET_CHIP_LABEL[b],
+                    count: report.by_bucket_count?.[b] ?? 0,
+                  })),
+                ]}
+                onChange={handleBucketClick}
               />
-              {BUCKET_ORDER.map((b) => (
-                <FilterChip
-                  key={b}
-                  label={BUCKET_CHIP_LABEL[b]}
-                  count={report.by_bucket_count?.[b] ?? 0}
-                  active={bucketFilter === b}
-                  onClick={() => handleBucketChipClick(b)}
-                />
-              ))}
             </div>
             <table className={LOOK.table}>
               {/* Column widths: Detail is the long column (k=v lists) so cap
@@ -402,7 +365,6 @@ export default function SolverDebugImpossibilityModal({
               </thead>
               <tbody>
                 {sorted.map((item: ImpossibilityReportItem) => {
-                  const chip = reasonChipStyle(item.reason_code)
                   // Composite key — multi-reason recording in validate_impossibility
                   // can produce multiple flat items per request_id (one per matching
                   // predicate). request_id + reason_code is unique per item.
@@ -416,10 +378,7 @@ export default function SolverDebugImpossibilityModal({
                         )}
                       </td>
                       <td className={LOOK.td}>
-                        <Chip
-                          shape="full-2x0.5-10-sb"
-                          style={{ background: chip.bg, color: chip.text }}
-                        >
+                        <Chip shape="pill" tone={REASON_TONE[item.reason_code] ?? 'stone'}>
                           {item.reason_code}
                         </Chip>
                       </td>

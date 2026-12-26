@@ -40,24 +40,24 @@ function effectiveStatusLabel(status: string | undefined): string {
 function runStatusTone(status?: string): ChipTone {
   switch (status) {
     case 'OPTIMAL':
-      return 'green-100.green-800.nodark'
+      return 'ok'
     case 'FEASIBLE':
-      return 'yellow-100.yellow-800.nodark'
+      return 'amber'
     case 'INFEASIBLE':
     case 'MODEL_INVALID':
-      return 'red-100.red-800.nodark'
+      return 'red'
     case 'pending':
-      return 'gray-200.gray-700.nodark'
+      return 'stone'
     case 'started':
     case 'running':
-      return 'blue-100.blue-800.nodark.pulse'
+      return 'sky'
     case 'success':
-      return 'green-100.green-800.nodark'
+      return 'ok'
     case 'failed':
     case 'error':
-      return 'red-100.red-800.nodark'
+      return 'red'
     default:
-      return 'gray-100.gray-700.nodark'
+      return 'stone'
   }
 }
 
@@ -309,7 +309,15 @@ export function SolverRunsTable({
                         const status = effectiveStatus(run)
                         if (!status) return <span className="text-gray-400">—</span>
                         return (
-                          <Chip shape="r-2x0.5-11-sb" tone={runStatusTone(status)}>
+                          <Chip
+                            shape="pill"
+                            tone={runStatusTone(status)}
+                            className={
+                              status === 'started' || status === 'running'
+                                ? 'animate-pulse'
+                                : undefined
+                            }
+                          >
                             {effectiveStatusLabel(status)}
                           </Chip>
                         )
@@ -537,10 +545,7 @@ export function SolverRunsTable({
                   {showCol('sweep') && (
                     <td className={LOOK.td}>
                       {run.details?.sweep_id ? (
-                        <Chip
-                          shape="full-2x0.5-10+f+border+gap-1"
-                          tone="purple-100.purple-800.b-purple-200.nodark"
-                        >
+                        <Chip shape="pill" tone="purple">
                           <Zap className="h-3 w-3" />{' '}
                           {run.details.sweep_label ?? run.details.sweep_id.slice(0, 8)}
                         </Chip>
@@ -559,7 +564,7 @@ export function SolverRunsTable({
       <div className={LOOK.footer}>
         <span>
           Showing {runs.length} of {totalItems ?? runs.length} runs &nbsp;·&nbsp;
-          <Chip shape="r-1.5x0.5-inherit+f+gap-0.5" tone="yellow-100.yellow-800.nodark">
+          <Chip shape="pill" tone="amber">
             <Zap className="h-3 w-3" /> label
           </Chip>{' '}
           = part of a multi-budget sweep · &quot;manual&quot; = single ad-hoc run

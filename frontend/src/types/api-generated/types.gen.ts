@@ -39,13 +39,13 @@ export type AgSessionAvailability = {
    */
   waitlisted?: number
   /**
-   * Capacity
+   * Max
    */
-  capacity?: number | null
+  max?: number | null
   /**
    * Status
    */
-  status?: string
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   /**
    * Waitlisted By Grade
    */
@@ -348,14 +348,6 @@ export type AdditionOut = {
    * Request Id
    */
   request_id: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
   /**
    * Round1 Posted
    */
@@ -1139,35 +1131,6 @@ export type ApprovedSectionOut = {
 }
 
 /**
- * AskChangedOut
- *
- * OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
- * never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look).
- */
-export type AskChangedOut = {
-  /**
-   * Amount
-   */
-  amount: number
-  /**
-   * Changed On
-   */
-  changed_on: string
-  /**
-   * Made At
-   */
-  made_at: number
-  /**
-   * Reviewed
-   */
-  reviewed: boolean
-  /**
-   * Request Ask
-   */
-  request_ask?: number | null
-}
-
-/**
  * AskIn
  *
  * A family's ask for Round 2 (an appeal) or Round 3, keyed when it arrives (D91, D82). Round 3's
@@ -1854,7 +1817,7 @@ export type BecameOut = {
   /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  origin: 'form' | 'added' | 'match'
   /**
    * Ask
    */
@@ -1884,18 +1847,6 @@ export type BecameOut = {
    */
   added_reason?: string
   /**
-   * Reviewed
-   */
-  reviewed?: boolean | null
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
-  /**
    * Posted Rounds
    */
   posted_rounds?: Array<number>
@@ -1908,7 +1859,6 @@ export type BecameOut = {
    */
   form_source?: 'campminder' | 'google_form' | null
   form_change?: FormChangeOut | null
-  ask_changed?: AskChangedOut | null
   /**
    * Price Missing
    */
@@ -2333,6 +2283,10 @@ export type BunkingRequestSummary = {
    * Director Notes
    */
   director_notes?: string
+  /**
+   * People
+   */
+  people?: Array<JotformWriteInPerson>
 }
 
 /**
@@ -3630,10 +3584,6 @@ export type CorrectionCreate = {
    * Request Id
    */
   request_id?: string
-  /**
-   * Review Addition Id
-   */
-  review_addition_id?: string
 }
 
 /**
@@ -5742,15 +5692,21 @@ export type ForecastLengthRow = {
    */
   pct_of_goal?: number | null
   /**
-   * Beds
+   * Max
    *
-   * Availability's beds added up; None when any session has none planned
+   * The sessions' Maxes added up; None when any has none
    */
-  beds?: number | null
+  max?: number | null
   /**
-   * Prior Beds
+   * Max Enrolled
+   *
+   * On the total: the campers in the sessions with a Max
    */
-  prior_beds?: number | null
+  max_enrolled?: number | null
+  /**
+   * Prior Max
+   */
+  prior_max?: number | null
   /**
    * By Session
    *
@@ -6267,8 +6223,6 @@ export type FormIntakeRowOut = {
     | 'campminder_aid'
     | 'enrolled_no_request'
     | 'session_unclear'
-    | 'registration_ask_unreviewed'
-    | 'registration_ask_changed'
     | 'request_left_session'
     | 'cancelled_no_reason'
     | 'form_changed_after_decision'
@@ -6595,8 +6549,6 @@ export type FormResponseOut = {
     | 'campminder_aid'
     | 'enrolled_no_request'
     | 'session_unclear'
-    | 'registration_ask_unreviewed'
-    | 'registration_ask_changed'
     | 'request_left_session'
     | 'cancelled_no_reason'
     | 'form_changed_after_decision'
@@ -7345,17 +7297,9 @@ export type GapsResponse = {
 /**
  * GenderAvailability
  *
- * Availability data for one gender within a session.
+ * One gender's campers in a session. No Max and no status: those are the whole session's.
  */
 export type GenderAvailability = {
-  /**
-   * Min Grade
-   */
-  min_grade?: number | null
-  /**
-   * Max Grade
-   */
-  max_grade?: number | null
   /**
    * Enrolled
    */
@@ -7364,14 +7308,6 @@ export type GenderAvailability = {
    * Waitlisted
    */
   waitlisted?: number
-  /**
-   * Capacity
-   */
-  capacity?: number | null
-  /**
-   * Status
-   */
-  status?: string
   /**
    * Waitlisted By Grade
    */
@@ -8169,6 +8105,7 @@ export type GridRowOut = {
    */
   ohc_grant_in_lock?: boolean
   award_type?: AwardTypeOut | null
+  came_from?: RequestOriginOut | null
 }
 
 /**
@@ -10562,6 +10499,29 @@ export type JotformWriteInOption = {
 }
 
 /**
+ * JotformWriteInPerson
+ *
+ * One of the several people a board write-in stands for, from their own
+ * linked filings; the housing answers are their latest one's.
+ */
+export type JotformWriteInPerson = {
+  /**
+   * Name
+   */
+  name?: string
+  /**
+   * Submitted At
+   */
+  submitted_at?: string
+  accommodation: JotformAccommodationAnswer
+  /**
+   * Cpap
+   */
+  cpap?: string
+  request: BunkingRequestSummary
+}
+
+/**
  * JumpIndexHousehold
  *
  * One household with aid activity this season: an application, a request or a payer share, a posting
@@ -11020,11 +10980,11 @@ export type LengthOwnComparison = {
    */
   prior_sessions: Array<string>
   /**
-   * Prior Beds
+   * Prior Max
    *
-   * Their beds; None when any of them has none planned
+   * Their Maxes added up; None when any of them has none
    */
-  prior_beds?: number | null
+  prior_max?: number | null
   /**
    * Split With
    *
@@ -11745,6 +11705,10 @@ export type MergeRequestsRequest = {
    * Final Type
    */
   final_type: string
+  /**
+   * Status
+   */
+  status?: 'resolved' | null
 }
 
 /**
@@ -11856,6 +11820,32 @@ export type MoneyLedgerOut = {
    * Outside Grants
    */
   outside_grants: number
+}
+
+/**
+ * NameMove
+ *
+ * What an undo does to one name.
+ */
+export type NameMove = {
+  /**
+   * Name
+   *
+   * The name families wrote, or the one it was listed under
+   */
+  name: string
+  /**
+   * Now
+   *
+   * What it counts as today
+   */
+  now: string
+  /**
+   * After
+   *
+   * What it counts as once undone, through another saved choice. Null: what it was before anyone chose
+   */
+  after: string | null
 }
 
 /**
@@ -17141,20 +17131,15 @@ export type ReportedRecipientsResponse = {
 /**
  * RequestAdditionOut
  *
- * The addition behind an added or rule-made request (Form intake's Became and the household request card share
- * it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
- * can say "Round N is posted: undo Posted first" before it is refused, and whether it is cancelled in Kindred (Remove…
- * is refused then too: Reopen… it first).
+ * The addition behind an added request (Form intake's Became and the household request card share it): who added it,
+ * when and why; the rounds posted on its request, so Remove… can say "Round N is posted: undo Posted first" before it is
+ * refused, and whether it is cancelled in Kindred (Remove… is refused then too: Reopen… it first).
  */
 export type RequestAdditionOut = {
   /**
-   * Addition Id
-   */
-  addition_id: string
-  /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  origin: 'form' | 'added' | 'match'
   /**
    * Added By
    */
@@ -17168,17 +17153,9 @@ export type RequestAdditionOut = {
    */
   added_reason: string
   /**
-   * Reviewed
+   * Addition Id
    */
-  reviewed: boolean | null
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
+  addition_id: string
   /**
    * Posted Rounds
    */
@@ -17203,7 +17180,6 @@ export type RequestAdditionOut = {
    * Retire Reason
    */
   retire_reason?: string
-  ask_changed?: AskChangedOut | null
 }
 
 /**
@@ -17212,6 +17188,32 @@ export type RequestAdditionOut = {
  * Reporting bucket — the scorecard grouping a request rolls into.
  */
 export type RequestBucket = 'material_parent' | 'immaterial_parent' | 'staff'
+
+/**
+ * RequestOriginOut
+ *
+ * What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why. The
+ * Requests grid's `came_from`, and the facts the household card's `addition` starts from, so the mark reads the same on
+ * every page.
+ */
+export type RequestOriginOut = {
+  /**
+   * Origin
+   */
+  origin: 'form' | 'added' | 'match'
+  /**
+   * Added By
+   */
+  added_by: string
+  /**
+   * Added At
+   */
+  added_at: string
+  /**
+   * Added Reason
+   */
+  added_reason: string
+}
 
 /**
  * RequestOut
@@ -17285,7 +17287,7 @@ export type RequestOut = {
   /**
    * Origin
    */
-  origin?: 'form' | 'added' | 'registration_ask' | 'match'
+  origin?: 'form' | 'added' | 'match'
   /**
    * Form Source
    */
@@ -19366,6 +19368,86 @@ export type SaveDraftIn = {
 }
 
 /**
+ * SavedNameItem
+ *
+ * A merge, mapping or rename staff saved, and what undoing it changes.
+ */
+export type SavedNameItem = {
+  /**
+   * Id
+   *
+   * PocketBase record ID
+   */
+  id: string
+  /**
+   * Kind
+   *
+   * merge: one listed name into another; mapping: a name to a listed one; rename: to a new name
+   */
+  kind: 'merge' | 'mapping' | 'rename'
+  /**
+   * Name
+   *
+   * The name that was changed
+   */
+  name: string
+  /**
+   * Becomes
+   *
+   * The name it was given
+   */
+  becomes: string
+  /**
+   * Year
+   *
+   * The season it was saved in; it holds from then on
+   */
+  year: number
+  /**
+   * Saved At
+   *
+   * When it was last saved, ISO 8601 UTC
+   */
+  saved_at: string
+  /**
+   * Replaced
+   *
+   * A later choice about the same name counts instead
+   */
+  replaced: boolean
+  /**
+   * Changes
+   *
+   * By season, newest first; seasons that change alike share an entry
+   */
+  changes: Array<UndoChange>
+  /**
+   * Unchanged Seasons
+   *
+   * Closed seasons it was applied to, which no sync redoes
+   */
+  unchanged_seasons: Array<number>
+  /**
+   * Stays
+   *
+   * Names still counted under `becomes`, or where it leads, by their own choices
+   */
+  stays: Array<string>
+  /**
+   * Drops Name
+   *
+   * The undo also takes `becomes` off the known names: only this rename made it
+   */
+  drops_name: boolean
+  /**
+   * Drops Spot
+   *
+   * The undo also takes `becomes` off the map, at once
+   */
+  drops_spot: boolean
+}
+
+/**
  * SavedScenario
  *
  * Represents a saved bunking scenario
@@ -19558,6 +19640,24 @@ export type ScenarioCompareResponse = {
 }
 
 /**
+ * SchoolAnswer
+ */
+export type SchoolAnswer = {
+  /**
+   * Value
+   */
+  value: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Town
+   */
+  town: string
+}
+
+/**
  * SchoolBreakdown
  *
  * Breakdown of metrics by school (raw value from CampMinder).
@@ -19601,6 +19701,44 @@ export type SchoolEnrollment = {
    * Number of campers
    */
   count: number
+}
+
+/**
+ * SchoolJoin
+ */
+export type SchoolJoin = {
+  /**
+   * Value
+   */
+  value: string
+  /**
+   * Town
+   */
+  town: string
+  /**
+   * Name
+   */
+  name: string
+}
+
+/**
+ * SchoolLevelsRequest
+ */
+export type SchoolLevelsRequest = {
+  /**
+   * Answers
+   */
+  answers: Array<SchoolAnswer>
+}
+
+/**
+ * SchoolLevelsResponse
+ */
+export type SchoolLevelsResponse = {
+  /**
+   * Joins
+   */
+  joins: Array<SchoolJoin>
 }
 
 /**
@@ -19869,7 +20007,7 @@ export type SessionAttributionConflictsResponse = {
 /**
  * SessionAvailability
  *
- * Availability for one non-AG session.
+ * One non-AG session, judged whole: its enrolled campers against its typed Max.
  */
 export type SessionAvailability = {
   /**
@@ -19888,6 +20026,38 @@ export type SessionAvailability = {
    * Sort Order
    */
   sort_order?: number
+  /**
+   * Min Grade
+   */
+  min_grade?: number | null
+  /**
+   * Max Grade
+   */
+  max_grade?: number | null
+  /**
+   * Enrolled
+   *
+   * Enrolled campers, its all-gender cabins' included
+   */
+  enrolled?: number
+  /**
+   * Max
+   *
+   * The Max typed for it, its all-gender cabins' added; None when any has none
+   */
+  max?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Status
+   *
+   * How full `enrolled` makes `max`; not_set without one
+   */
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   girls?: GenderAvailability
   boys?: GenderAvailability
 }
@@ -19949,15 +20119,27 @@ export type SessionBreakdown = {
   /**
    * Capacity
    *
-   * Session capacity (if available)
+   * The session's Max, its all-gender cabins' added, as Availability, Today and Forecast read it. None when not set (never the bunk plan's beds), and on a teen program's later sessions (`max_with`)
    */
   capacity?: number | null
   /**
    * Utilization
    *
-   * Capacity utilization percentage
+   * The enrolled campers as a percent of `capacity`
    */
   utilization?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Max With
+   *
+   * A teen program has one Max for all its sessions. On the row that carries it: the others counted in `utilization`; on each other row: that row's name
+   */
+  max_with?: Array<string> | null
 }
 
 /**
@@ -20064,6 +20246,24 @@ export type SessionForecast = {
    * On a total: the campers in the sessions whose goal is complete, the figure `participant_goal` is compared with (as on Today's total). `enrolled` stays everyone. None on a session row and when no session has a goal
    */
   goal_enrolled?: number | null
+  /**
+   * Max
+   *
+   * The most campers staff would enroll, typed on Manage > Registration. A session's adds its all-gender cabins'; None when any of them has none (`max_missing`), never a partial total or the bunk plan's beds
+   */
+  max?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Max Enrolled
+   *
+   * On a total: the campers in the sessions with a Max, the figure `max` is compared with
+   */
+  max_enrolled?: number | null
   /**
    * Price
    *
@@ -21826,13 +22026,13 @@ export type TeenSessionAvailability = {
    */
   waitlisted?: number
   /**
-   * Capacity
+   * Max
    */
-  capacity?: number | null
+  max?: number | null
   /**
    * Status
    */
-  status?: string
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   /**
    * Waitlisted By Grade
    */
@@ -22643,7 +22843,8 @@ export type TodayResponse = {
 /**
  * TodaySessionPart
  *
- * One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program ("").
+ * One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program (""). The session's Max is
+ * never split between them.
  */
 export type TodaySessionPart = {
   /**
@@ -22664,12 +22865,6 @@ export type TodaySessionPart = {
    * Waitlisted camper-sessions
    */
   waitlisted: number
-  /**
-   * Beds
-   *
-   * Bunk-plan beds (or the places set in Manage); None when none are set
-   */
-  beds: number | null
   /**
    * Prior
    *
@@ -22715,11 +22910,17 @@ export type TodaySessionRow = {
    */
   waitlisted: number
   /**
-   * Beds
+   * Max
    *
-   * Bunk-plan beds or Manage's places; None when none are set
+   * The session's Max, its all-gender cabins' added, as Availability reads it; None when any has none
    */
-  beds: number | null
+  max: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none (`max` is None)
+   */
+  max_missing?: Array<string> | null
   /**
    * Goal
    *
@@ -22813,7 +23014,7 @@ export type TodaySessionsResponse = {
   /**
    * Season Has Goals
    *
-   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on the bunk plan only in a season with none
+   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on Max only in a season with none
    */
   season_has_goals: boolean
   /**
@@ -23255,6 +23456,40 @@ export type UnconfirmedOut = {
 }
 
 /**
+ * UndoChange
+ *
+ * What an undo does in these seasons, once their next sync has run.
+ */
+export type UndoChange = {
+  /**
+   * Seasons
+   *
+   * Newest first
+   */
+  seasons: Array<number>
+  /**
+   * Moves
+   *
+   * Empty when another saved choice decides
+   */
+  moves: Array<NameMove>
+}
+
+/**
+ * UndoSavedNameRequest
+ *
+ * Request body for undoing a saved merge, mapping or rename.
+ */
+export type UndoSavedNameRequest = {
+  /**
+   * Becomes
+   *
+   * The name the undone choice gave, as the list showed it
+   */
+  becomes: string
+}
+
+/**
  * UnitBeds
  *
  * One kind of bed in a unit and how many: ``{"type": "twin_bunk", "count": 6}``.
@@ -23377,8 +23612,8 @@ export type UnpushResponse = {
  * stopped there (short posting, family-level money, a round on hold, awaiting approval, declined by finance or not
  * decided, unmarked by hand, payer shares not covering it, a round decided at $0), or D152 withheld it (changed
  * after posting). A round CampMinder covers in full that tonight's tick posts is none of these (C1:
- * RoundOut.cm_pending). `label` is the pill (UNTICKED_LABELS, one map with Today's breakdown, D21); `message` is in
- * whole sentences (the household page shows it without a pill). `mark_posted`: a hand tick ("Mark posted", POST
+ * RoundOut.cm_pending). `label` is the pill (UNTICKED_LABELS, one map with Today's breakdown, D21); `message` is
+ * read beside it. `mark_posted`: a hand tick ("Mark posted", POST
  * /decisions/{year}/posted) is the way through and would be taken for this round alone (H3: only the request's
  * first unposted round); family-level money is placed in Money › To place instead, and a round not decided yet has
  * nothing to lock. A round here is never in Needs an offer (Q1).
@@ -29399,44 +29634,6 @@ export type RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAddition
 export type RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponse =
   RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponses[keyof RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponses]
 
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostData = {
-  body?: never
-  path: {
-    /**
-     * Year
-     */
-    year: number
-    /**
-     * Addition Id
-     */
-    addition_id: string
-  }
-  query?: never
-  url: '/api/financial-aid/requests/{year}/additions/{addition_id}/review'
-}
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError
-  }
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostError =
-  ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors[keyof ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors]
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: AddedRequestOut
-  }
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponse =
-  ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses[keyof ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses]
-
 export type GetFormIntakeApiFinancialAidIntakeYearFormsGetData = {
   body?: never
   path: {
@@ -34040,6 +34237,78 @@ export type UpdateOverrideApiGeoOverridesOverrideIdPatchResponses = {
 export type UpdateOverrideApiGeoOverridesOverrideIdPatchResponse =
   UpdateOverrideApiGeoOverridesOverrideIdPatchResponses[keyof UpdateOverrideApiGeoOverridesOverrideIdPatchResponses]
 
+export type ListSavedNamesApiGeoSavedNamesGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Category: city, school, or congregation
+     */
+    category: GeoCategory
+    /**
+     * Year
+     *
+     * Season viewed; choices saved in earlier seasons still hold
+     */
+    year: number
+  }
+  url: '/api/geo/saved-names'
+}
+
+export type ListSavedNamesApiGeoSavedNamesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type ListSavedNamesApiGeoSavedNamesGetError =
+  ListSavedNamesApiGeoSavedNamesGetErrors[keyof ListSavedNamesApiGeoSavedNamesGetErrors]
+
+export type ListSavedNamesApiGeoSavedNamesGetResponses = {
+  /**
+   * Response List Saved Names Api Geo Saved Names Get
+   *
+   * Successful Response
+   */
+  200: Array<SavedNameItem>
+}
+
+export type ListSavedNamesApiGeoSavedNamesGetResponse =
+  ListSavedNamesApiGeoSavedNamesGetResponses[keyof ListSavedNamesApiGeoSavedNamesGetResponses]
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostData = {
+  body: UndoSavedNameRequest
+  path: {
+    /**
+     * Override Id
+     */
+    override_id: string
+  }
+  query?: never
+  url: '/api/geo/saved-names/{override_id}/undo'
+}
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostError =
+  UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostErrors[keyof UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostErrors]
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponses = {
+  /**
+   * Successful Response
+   */
+  204: void
+}
+
+export type UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponse =
+  UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponses[keyof UndoSavedNameApiGeoSavedNamesOverrideIdUndoPostResponses]
+
 export type MergeCanonicalApiGeoCanonicalsCanonicalNameMergePostData = {
   body: MergeRequest
   path: {
@@ -34208,6 +34477,33 @@ export type GeoNormalizeApiInternalGeoNormalizePostResponses = {
 
 export type GeoNormalizeApiInternalGeoNormalizePostResponse =
   GeoNormalizeApiInternalGeoNormalizePostResponses[keyof GeoNormalizeApiInternalGeoNormalizePostResponses]
+
+export type SchoolLevelsApiInternalSchoolLevelsPostData = {
+  body: SchoolLevelsRequest
+  path?: never
+  query?: never
+  url: '/api/internal/school-levels'
+}
+
+export type SchoolLevelsApiInternalSchoolLevelsPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SchoolLevelsApiInternalSchoolLevelsPostError =
+  SchoolLevelsApiInternalSchoolLevelsPostErrors[keyof SchoolLevelsApiInternalSchoolLevelsPostErrors]
+
+export type SchoolLevelsApiInternalSchoolLevelsPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: SchoolLevelsResponse
+}
+
+export type SchoolLevelsApiInternalSchoolLevelsPostResponse =
+  SchoolLevelsApiInternalSchoolLevelsPostResponses[keyof SchoolLevelsApiInternalSchoolLevelsPostResponses]
 
 export type ProcessRequestsApiInternalProcessRequestsPostData = {
   body: ProcessRequestsRequest

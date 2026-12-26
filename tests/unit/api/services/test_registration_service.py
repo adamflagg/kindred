@@ -85,8 +85,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -122,8 +120,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -153,8 +149,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -191,8 +185,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         # Filter to only main sessions
@@ -220,8 +212,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025, session_cm_id=1000)
@@ -251,8 +241,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         # Filter to session 1000 - should also include AG session 1001
@@ -281,8 +269,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -317,8 +303,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -352,8 +336,6 @@ class TestRegistrationServiceCalculate:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -410,8 +392,6 @@ class TestRegistrationServiceStatusCategories:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -451,8 +431,6 @@ class TestRegistrationServiceDemographics:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -486,8 +464,6 @@ class TestRegistrationServiceDemographics:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -519,8 +495,6 @@ class TestRegistrationServiceDemographics:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
         # Household→synagogue lookup is no longer consulted (service uses normalized_congregation).
 
         service = RegistrationService(mock_repo)
@@ -558,9 +532,6 @@ class TestRegistrationServiceSummerMetrics:
             1000: MockSession(cm_id=1000, name="S1", session_type="main"),
         }
 
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
-
         # History holds only 2024 for everyone; Summers at Camp must not read it.
         mock_repo.fetch_summer_enrollment_history.return_value = [
             MagicMock(
@@ -595,9 +566,6 @@ class TestRegistrationServiceSummerMetrics:
         mock_repo.fetch_sessions.return_value = {
             1000: MockSession(cm_id=1000, name="S1", session_type="main"),
         }
-
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         # Person 1 started 2022, Person 2 started 2024
         # year=None pins the mock so compute_first_summer_years uses session.start_date.
@@ -650,8 +618,6 @@ class TestRegistrationServiceGenderByGrade:
         }
 
         mock_repo.fetch_summer_enrollment_history.return_value = []
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
 
         service = RegistrationService(mock_repo)
         result = await service.calculate_registration(2025)
@@ -744,8 +710,6 @@ class TestRegistrationTeenCohortGating:
         mock_repo.fetch_sessions.side_effect = self._make_fetch_sessions_side_effect(all_sessions)
         mock_repo.fetch_attendees.return_value = [enrollee]
         mock_repo.fetch_persons.return_value = {201: MockPerson(person_id=201, gender="M", grade=11)}
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
         service = RegistrationService(mock_repo)
@@ -779,8 +743,6 @@ class TestRegistrationTeenCohortGating:
         mock_repo.fetch_sessions.side_effect = self._make_fetch_sessions_side_effect(all_sessions)
         mock_repo.fetch_attendees.return_value = [enrollee]
         mock_repo.fetch_persons.return_value = {202: MockPerson(person_id=202, gender="F", grade=11)}
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
         service = RegistrationService(mock_repo)
@@ -836,8 +798,6 @@ class TestRegistrationTeenCohortGating:
         mock_repo.fetch_sessions.side_effect = self._make_fetch_sessions_side_effect(all_sessions)
         mock_repo.fetch_attendees.return_value = enrollees
         mock_repo.fetch_persons.return_value = persons
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
         service = RegistrationService(mock_repo)
@@ -903,8 +863,6 @@ class TestRegistrationTeenCohortGating:
         mock_repo.fetch_sessions.side_effect = self._make_fetch_sessions_side_effect(all_sessions)
         mock_repo.fetch_attendees.return_value = [enrollee]
         mock_repo.fetch_persons.return_value = {205: MockPerson(person_id=205, gender="M", grade=11)}
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
         service = RegistrationService(mock_repo)
@@ -959,8 +917,6 @@ class TestRegistrationTeenSummers:
         ]
         mock_repo.fetch_persons.return_value = {1: MockPerson(person_id=1)}
         mock_repo.fetch_sessions.side_effect = lambda y, *a, **k: _fetch_sessions_by_year(sessions, y, *a)
-        mock_repo.fetch_bunk_plans.return_value = []
-        mock_repo.fetch_capacity_config.return_value = 12
         mock_repo.fetch_summer_enrollment_history.return_value = history
 
         result = await RegistrationService(mock_repo).calculate_registration(2026, session_types=["scit", "tli"])

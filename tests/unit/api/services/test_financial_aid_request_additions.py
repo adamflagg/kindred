@@ -24,7 +24,6 @@ from api.services.financial_aid_casework_service import (
 )
 from api.services.financial_aid_intake_service import FinancialAidIntakeService, IntakeReport
 from api.services.financial_aid_intake_types import (
-    REGISTRATION_ASK_RULE_FIRST_SEASON,
     AdditionRecord,
     AttendeeRow,
     BillingLine,
@@ -32,6 +31,7 @@ from api.services.financial_aid_intake_types import (
     RequestRecord,
     SessionRow,
 )
+from api.services.financial_aid_session_resolver import TWR_BY_NAME_FIRST_SEASON
 from bunking.financial_aid.decisions.rounds import DecisionEvent
 from tests.unit.api.services.financial_aid_fakes import SESSIONS, YEAR, FakeAidStore, fa_row, intake_rules
 
@@ -223,7 +223,7 @@ async def test_before_2027_an_added_winter_request_takes_the_retreat_out_of_the_
     # Enrolled in an in-training session AND the retreat: before 2027 both count as summer candidates, so the summer
     # answer (which names neither) is "Session unclear" until the retreat has its own request. (From 2027 the retreat
     # is a candidate only for an answer that names it: the next test.)
-    before = REGISTRATION_ASK_RULE_FIRST_SEASON - 1
+    before = TWR_BY_NAME_FIRST_SEASON - 1
     store = make_store(
         fa_row(EMMA, EMMA_HOUSEHOLD, summer="Summer 2027", summer_ask=900.0),
         attendees=enrolled(EMMA, EMMA_HOUSEHOLD, SCIT, WINTER),
@@ -696,8 +696,9 @@ async def test_a_request_names_its_origin() -> None:
     added = added_request(store)
     assert request_out(form, []).origin == "form"
     assert request_out(added, []).origin == "added"
+    # One the retired registration rule left stored is an added request (owner 2026-12-25).
     from_registration = replace(added, program_option_key=f"registration_ask:{WINTER}")
-    assert request_out(from_registration, []).origin == "registration_ask"
+    assert request_out(from_registration, []).origin == "added"
 
 
 @pytest.mark.asyncio

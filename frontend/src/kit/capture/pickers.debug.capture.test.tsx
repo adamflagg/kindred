@@ -14,6 +14,7 @@ import type { PipelineRun } from '../../components/pipeline-debug/types'
 import { SolverFiltersBar } from '../../pages/summer/SolverDebugPage/SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from '../../pages/summer/SolverDebugPage/solverColumns'
 import { SweepPanel } from '../../pages/summer/SolverDebugPage/SweepPanel'
+import { aidPicker } from '../../test/aidPicker'
 import { around, capture, must } from './pickerHelpers'
 
 vi.mock('../../hooks/useSearchPersons', () => ({
@@ -158,12 +159,7 @@ describe('plan 05 capture: debug selects', () => {
     )
     await capture(
       'pipeline-batch-filters',
-      around(
-        must(q('#filter-status'), '#filter-status'),
-        must(q('#filter-source'), '#filter-source'),
-        must(q('#filter-method'), '#filter-method'),
-        must(q('#filter-phase3'), '#filter-phase3')
-      )
+      around(aidPicker('Status'), aidPicker('Source'), aidPicker('Method'), aidPicker('Phase 3'))
     )
   })
 

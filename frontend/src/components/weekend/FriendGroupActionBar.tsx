@@ -50,8 +50,7 @@ import {
   FRIEND_GROUP_COLOR_NAMES,
   FRIEND_GROUP_COLORS,
 } from './friendGroups'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD } from '../../kit/tokens'
 
 export interface FriendGroupActionBarProps {
   /** The households picked so far, in the order they were picked. */
@@ -119,7 +118,7 @@ export function FriendGroupActionBar({
             onNameChange(event.target.value)
           }}
           placeholder={autoName || 'Group name'}
-          className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+          className={`${KIT_FIELD} w-44`}
         />
 
         <ToolbarDivider variant="bar" aria-hidden="true" />

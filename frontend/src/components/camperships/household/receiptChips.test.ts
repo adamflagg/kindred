@@ -97,6 +97,15 @@ describe('receiptChips (household-v4 §2 (B): one line of chips, the Total pinne
     expect(texts(posted)[1]).toBe('R1 70% → $3,500')
   })
 
+  it('says what was posted when it differs from the worked-out award only in cents, both to the cent', () => {
+    const posted = [
+      ...TRACE_ROUND2_CAPPED.slice(0, -1),
+      traceStep('r2_locked', 'Round 2 as posted', '999.75', { worked_out: '1000.00' }, 'locked'),
+      traceStep('total', 'Total award', '4499.75', { r1: '3500.00', r2: '999.75' }),
+    ]
+    expect(texts(posted)[2]).toBe('R2 capped by tier → $1,000 · posted $999.75')
+  })
+
   it('reads a posted round the trace carries only as posted', () => {
     const onlyLocked = [
       ...TRACE_CAPPED_BY_ASK.slice(0, -1),

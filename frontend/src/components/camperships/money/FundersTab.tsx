@@ -386,7 +386,7 @@ export function FundersTab({ view }: { view: AidView }) {
         render: (r) => {
           const amount = amountOf(r)
           if (amount === null) return r.kind === 'not-aid-head' ? '—' : ''
-          return amount !== 0 ? <Money value={amount} /> : '—'
+          return amount !== 0 ? <Money exact value={amount} /> : '—'
         },
         csv: (r) => moneyCsv(amountOf(r)),
       },

@@ -80,8 +80,6 @@ def _repo(sessions: list[_Session], campers: dict[int, int]) -> AsyncMock:
     repo.fetch_sessions.side_effect = fetch_sessions
     repo.fetch_persons.return_value = {i: _Person(i) for i in range(1, pid + 2)}
     repo.fetch_summer_enrollment_history.return_value = []
-    repo.fetch_bunk_plans.return_value = []
-    repo.fetch_capacity_config.return_value = 12
     return repo
 
 

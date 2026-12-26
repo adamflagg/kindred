@@ -100,8 +100,7 @@ import {
   withoutHousehold,
 } from './friendGroups'
 import { Card } from '../../kit/CardSurface'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2, KIT_GLYPH_BTN } from '../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER2, KIT_FIELD, KIT_GLYPH_BTN } from '../../kit/tokens'
 
 /**
  * Sentinel target for the CREATE path's conflict check, straight from
@@ -229,7 +228,7 @@ function FriendGroupCard({
         {/* The seam, made visible. A group a machine proposed must never read
             as one a staff member authored. Nothing writes this today. */}
         {group.source === 'proposed' && (
-          <Chip shape="full-2x0.5-xs" tone="amber-100.amber-800.d-amber-900_50.amber-300">
+          <Chip shape="pill" tone="amber">
             Proposed
           </Chip>
         )}
@@ -353,7 +352,7 @@ function FriendGroupCard({
               setDraftName(event.target.value)
             }}
             placeholder="Group name"
-            className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+            className={`${KIT_FIELD} w-44`}
           />
           <fieldset className="flex items-center gap-1.5">
             {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note groups

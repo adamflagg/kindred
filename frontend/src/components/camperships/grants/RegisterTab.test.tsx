@@ -139,6 +139,14 @@ describe('Grants › Register (§8.2)', () => {
     expect(screen.queryByText(/in CampMinder · Mar 12/)).toBeNull()
   })
 
+  it('keeps the cents in the lines and in the total (D74: each is a line in CampMinder)', async () => {
+    served = { ...GRANTS, grants: GRANTS.grants.map((g) => ({ ...g, amount: g.amount + 0.3 })) }
+    renderTab()
+    await screen.findByRole('group', { name: 'Show' })
+    // Five of the eight count ($10,200).
+    expect(footerCells().join(' ')).toContain('$10,201.50')
+  })
+
   it('has no Cancelled or Counted column: ⊘ before the name, a grey italic amount (ruling 15, ★16)', async () => {
     renderTab()
     await screen.findByRole('group', { name: 'Show' })

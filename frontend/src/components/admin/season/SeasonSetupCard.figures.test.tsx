@@ -100,7 +100,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
   it('names every column, a goal over both halves', async () => {
     renderSeasonSetup()
     await screen.findByText('Starter Camp')
-    for (const head of ['Session', 'Grades', 'Cap'])
+    for (const head of ['Session', 'Grades', 'Max'])
       expect(screen.getByText(head)).toBeInTheDocument()
     // Summer's, and since kindred#3696 Family Camp's
     expect(screen.getAllByText('Goal')).toHaveLength(2)
@@ -112,7 +112,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     await screen.findByText('Starter Camp')
     const width = (el: Element) => /(?:^| )(w-\S+)/.exec(el.className)?.[1]
     for (const [head, name] of [
-      ['Cap', 'Starter Camp Cap'],
+      ['Max', 'Starter Camp Max'],
       ['Goal', 'Starter Camp Goal'],
       ['Fee', 'Starter Camp Fee'],
       ['Infant fee', 'Family Weekend Infant fee'],
@@ -156,7 +156,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     backend.config = []
     renderSeasonSetup()
     await screen.findByText('Starter Camp')
-    for (const column of ['Cap', 'Goal', 'Fee'])
+    for (const column of ['Max', 'Goal', 'Fee'])
       expect(box(`Starter Camp ${column}`)).toHaveValue('')
     expect(gradePicker('Starter Camp Min Grade')).not.toHaveTextContent(/\d/)
   })
@@ -209,16 +209,35 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     renderSeasonSetup()
     await screen.findByText('Starter Camp')
     await pickGrade(user, 'Starter Camp Min Grade', '3rd')
-    await user.type(box('Starter Camp Cap'), '90')
+    await user.type(box('Starter Camp Max'), '110')
     await user.type(box('Starter Camp Goal'), '100')
     await user.click(saveButton())
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2))
     expect(writeOf('session_availability', '1001')?.['value']).toEqual({
       min_grade: 3,
       max_grade: null,
-      capacity_override: 90,
+      capacity_override: 110,
     })
     expect(writeOf('budget', 'session_1001')?.['value']).toEqual({ participant_goal: 100 })
+  })
+
+  it('refuses a Max below the goal in place, and saves once it is not (#2942)', async () => {
+    backend.config = [
+      configRow('budget', 2026, 'session_1001', { participant_goal: 100 }, 'b1'),
+      configRow('session_availability', 2026, '1001', { capacity_override: 110 }, 'm1'),
+    ]
+    const user = userEvent.setup()
+    renderSeasonSetup()
+    await screen.findByText('Starter Camp')
+    await retype(user, 'Starter Camp Max', '90')
+    expect(screen.getByText("Max can't be below the goal")).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+    await retype(user, 'Starter Camp Goal', '80')
+    expect(screen.queryByText("Max can't be below the goal")).toBeNull()
+    await user.click(saveButton())
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    // The goal comes down first: a Max of 90 under the stored goal of 100 is what the server refuses
+    expect(update.mock.calls.map((c) => c[0])).toEqual(['b1', 'm1'])
   })
 
   it('a goal save keeps every other key the row holds (the old fee waits for the carry)', async () => {
@@ -310,7 +329,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     }
   )
 
-  it('a save refreshes the forecast, Today, availability and the Copy panel', async () => {
+  it('a save refreshes every page that reads a Max, and the Copy panel', async () => {
     const user = userEvent.setup()
     const { client } = renderSeasonSetup()
     const spy = vi.spyOn(client, 'invalidateQueries')
@@ -322,7 +341,8 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
     for (const key of [
       ['metrics', 'forecast'],
       ['metrics', 'today'],
-      ['session-availability'],
+      ['metrics', 'registration'], // Overview's Session Details
+      ['metrics', 'session-availability'],
       queryKeys.populateConfigRoot(),
     ])
       expect(invalidatedKeys(spy)).toContainEqual(key)
@@ -401,7 +421,7 @@ describe('SeasonSetupCard: fees', () => {
     // The writer refreshes every read of a fee: the season's facts, the forecast and Today.
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     for (const key of [
-      queryKeys.seasonFacts(2026),
+      queryKeys.seasonFactsPrefix(),
       queryKeys.forecastRoot(),
       queryKeys.todayRoot(),
     ])
@@ -481,7 +501,7 @@ describe('SeasonSetupCard: fees', () => {
     renderSeasonSetup()
     await findBox('Family Weekend Fee')
     expect(screen.queryByRole('button', { name: /Family Weekend.*Grade/ })).toBeNull()
-    expect(screen.queryByRole('textbox', { name: /Family Weekend Cap/ })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: /Family Weekend Max/ })).toBeNull()
   })
 
   // An AG session's fee is its parent's (owner, 2026-12-18): never typed, never saved.

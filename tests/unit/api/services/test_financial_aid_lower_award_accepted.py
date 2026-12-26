@@ -201,8 +201,8 @@ async def test_nothing_is_taken_before_campminder_is_lowered() -> None:
 
 @pytest.mark.asyncio
 async def test_the_card_says_the_award_was_lowered_instead_of_the_offer_standing() -> None:
-    """After the lowering the calculator's late_grant note ("the offer stands") would contradict the card: the request
-    says it was lowered for the cost instead."""
+    """After the lowering the calculator's late_grant note ("not taken off Round 1") would contradict the card: the
+    request says it was lowered for the cost instead."""
     store = _store(lowered_to="1000")
     register = [_late_grant()]
     await _service(store, register=register).ledger_ticks(YEAR)

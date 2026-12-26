@@ -9,11 +9,17 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useGroupConflictConfirm } from '../hooks/useGroupConflictConfirm'
 import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
-import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
+import {
+  camperAsMate,
+  groupProblems,
+  MAX_GROUP_SIZE,
+  memberAsMate,
+  needsBed,
+} from '../utils/friendGroupRules'
 import { newRecordId } from '../utils/recordId'
 import { queryKeys } from '../utils/queryKeys'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_FIELD } from '../kit/tokens'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 
@@ -89,9 +95,16 @@ function LockGroupActionBar({
   const [groupName, setGroupName] = useState('')
 
   // The picked campers, with the group they would join when one is selected
-  const problems = useMemo(() => {
-    const members = selectedGroup ? (membersByGroup[selectedGroup.id] ?? []) : []
-    return groupProblems([...members.map(memberAsMate), ...pendingCampers.map(camperAsMate)])
+  const { problems, isOverLimit } = useMemo(() => {
+    const members = selectedGroup ? (membersByGroup[selectedGroup.id] ?? []).filter(needsBed) : []
+    const attendees = new Set([
+      ...members.map((member) => member.attendee),
+      ...pendingCampers.map((camper) => camper.attendee_id ?? camper.id),
+    ])
+    return {
+      problems: groupProblems([...members.map(memberAsMate), ...pendingCampers.map(camperAsMate)]),
+      isOverLimit: attendees.size > MAX_GROUP_SIZE,
+    }
   }, [pendingCampers, selectedGroup, membersByGroup])
 
   // Generate default name preview for placeholder
@@ -214,9 +227,10 @@ function LockGroupActionBar({
     try {
       let allSucceeded = true
       for (const camper of pendingCampers) {
-        // addCamperToGroup handles conflict-confirm + toasts + invalidations
-        // and returns false on any "didn't happen" outcome (cancellation,
-        // PB failure, etc.). Only clear pending if every add confirmed.
+        // addCamperToGroup handles conflict-confirm + toasts + invalidations,
+        // takes a camper who is in off the picks, and returns false on any
+        // "didn't happen" outcome (cancellation, PB failure, etc.). Only clear
+        // pending if every add confirmed.
         const ok = await addCamperToGroup(camper, selectedGroup.id)
         if (!ok) allSucceeded = false
       }
@@ -232,9 +246,6 @@ function LockGroupActionBar({
     return null
   }
 
-  // Max group size matches standard bunk capacity
-  const maxGroupSize = 12
-  const isOverLimit = pendingCampers.length > maxGroupSize
   const hasValidationErrors = problems.length > 0
   const canCreate =
     pendingCampers.length >= 2 &&
@@ -279,7 +290,7 @@ function LockGroupActionBar({
           {!isAddMode && pendingCampers.length < 2 && (
             <ToolbarText variant="mutedSm">(select at least 2)</ToolbarText>
           )}
-          {isOverLimit && <ToolbarText variant="dangerSm">(max {maxGroupSize})</ToolbarText>}
+          {isOverLimit && <ToolbarText variant="dangerSm">(max {MAX_GROUP_SIZE})</ToolbarText>}
           {hasValidationErrors && (
             <ToolbarText variant="dangerLine">
               <AlertTriangle className="h-4 w-4" />
@@ -298,7 +309,7 @@ function LockGroupActionBar({
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder={defaultName || 'Group name'}
-                className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+                className={`${KIT_FIELD} w-44`}
               />
 
               <ToolbarDivider variant="bar" />
@@ -328,7 +339,7 @@ function LockGroupActionBar({
           {isAddMode && selectedGroup ? (
             <button
               onClick={() => void handleAddToExisting()}
-              disabled={hasValidationErrors || isAddingToExisting}
+              disabled={isOverLimit || hasValidationErrors || isAddingToExisting}
               className={BUTTON_LOOK.solidTextSm}
               style={{ backgroundColor: selectedGroup.color }}
             >

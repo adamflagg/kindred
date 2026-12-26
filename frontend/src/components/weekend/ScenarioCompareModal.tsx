@@ -356,7 +356,7 @@ function PartyRow({
           </>
         )}
       </span>
-      <Chip shape="full-2x0.5-xs-sb+border" tone={VERDICT_CHIP_TONE[verdict]}>
+      <Chip shape="pill" tone={VERDICT_CHIP_TONE[verdict]}>
         {party.both_unassigned === true ? 'Both unassigned' : ROW_LABEL[verdict]}
       </Chip>
     </div>
@@ -459,7 +459,7 @@ function WriteInRow({ building, isAdult }: { building: CompareWriteIn; isAdult: 
         )}
       </span>
       <span className="text-sm">{building.label}</span>
-      <Chip shape="full-2x0.5-xs-sb+border" tone={VERDICT_CHIP_TONE[building.cls]}>
+      <Chip shape="pill" tone={VERDICT_CHIP_TONE[building.cls]}>
         {ROW_LABEL[building.cls]}
       </Chip>
     </div>

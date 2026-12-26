@@ -55,6 +55,14 @@ describe('SetCostForm (cost override v2)', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps the cents when they are all that differs from the cost it replaces', async () => {
+    renderSet({ rules_cost: 1275, rules_cost_from: 'catalog' })
+    await userEvent.type(screen.getByLabelText('Cost'), '1275.40')
+    expect(screen.getByTestId('set-cost-lead')).toHaveTextContent(
+      '$1,275.40 instead of $1,275, the catalog fee'
+    )
+  })
+
   it('says "instead of no price" when the rules can’t price it (Review Focus 4)', async () => {
     renderSet({ rules_cost: null, rules_cost_from: null })
     await userEvent.type(screen.getByLabelText('Cost'), '1800')

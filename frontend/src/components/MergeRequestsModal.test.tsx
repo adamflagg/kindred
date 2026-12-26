@@ -710,4 +710,57 @@ describe('MergeRequestsModal', () => {
       await waitFor(() => expect(personsGetFullList).toHaveBeenCalled())
     })
   })
+
+  // Picking a camper approves a request; when the pick led here, the window says so before staff merge.
+  describe('opened by picking a camper', () => {
+    const edited = createMockRequest({ id: 'edited', requestee_id: 67891 })
+    const picked = createMockRequest({
+      id: 'picked',
+      requestee_id: 67890,
+      status: 'declined' as BunkRequestsResponse['status'],
+    })
+    const open = (approve: boolean) =>
+      renderWithQueryClient(
+        <MergeRequestsModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={[edited, picked]}
+          offer={{ targetId: 'picked', type: BunkRequestsRequestTypeOptions.bunk_with, approve }}
+          onMergeComplete={() => {}}
+        />
+      )
+    const posted = async () => {
+      mockFetchWithAuth.mockResolvedValueOnce({ ok: true, json: async () => ({}) })
+      fireEvent.click(screen.getByRole('button', { name: /merge requests/i }))
+      await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalledTimes(1))
+      const [, { body }] = mockFetchWithAuth.mock.calls[0] as [string, { body: string }]
+      return JSON.parse(body) as Record<string, unknown>
+    }
+    beforeEach(() => mockFetchWithAuth.mockReset())
+
+    it('says the merged request will be approved, and asks for that', async () => {
+      open(true)
+      expect(
+        screen.getByText(
+          'The merged request will be approved, because you just picked this camper.'
+        )
+      ).toBeInTheDocument()
+      expect(await posted()).toMatchObject({ keep_target_from: 'picked', status: 'resolved' })
+    })
+
+    it("does not approve the other request's camper, and says what the result will be", async () => {
+      open(true)
+      fireEvent.click(screen.getAllByRole('radio')[0]!)
+      expect(
+        screen.getByText('The merged request will be pending, as the request you selected is now.')
+      ).toBeInTheDocument()
+      expect(await posted()).not.toHaveProperty('status')
+    })
+
+    it('says and sends nothing about it when no camper was picked', async () => {
+      open(false)
+      expect(screen.queryByText(/The merged request will be/)).toBeNull()
+      expect(await posted()).not.toHaveProperty('status')
+    })
+  })
 })

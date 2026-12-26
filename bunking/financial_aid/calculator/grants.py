@@ -45,7 +45,7 @@ def grants_offset(request: RequestInputs, rules: AidRules) -> tuple[Decimal, lis
                     CalcIssue(
                         code="late_grant",
                         severity="warn",
-                        message="A grant recorded after Round 1 was left out of it; the offer stands",
+                        message="Late grant: not taken off Round 1",
                         step="grants",
                     )
                 )

@@ -317,12 +317,13 @@ async def fetch_lock_groups(
         group_ids = [g.id for g in groups]
         logger.info(f"Found {len(group_ids)} lock groups for scenario {scenario}")
 
-        # Fetch all members for these groups, expanding attendee to get person_id
+        # Fetch the enrolled members of these groups, expanding attendee to get person_id. A camper who moved to another
+        # session of this board is still in the solve, but no longer in the group they were in here.
         group_filter = " || ".join([f'group = "{pb_escape(gid)}"' for gid in group_ids])
         members = await asyncio.to_thread(
             client.collection("locked_group_members").get_full_list,
             query_params={
-                "filter": group_filter,
+                "filter": f"({group_filter}) && attendee.{ACTIVE_ENROLLED_FILTER} && attendee.{LIVE_FILTER}",
                 "expand": "attendee",
             },
         )

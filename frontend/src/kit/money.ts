@@ -3,8 +3,11 @@
  *
  * - "—" is nothing there yet (no decision, nothing posted, not reported, round not open);
  *   "$0" is a real zero. They never look alike.
- * - Whole dollars, with cents only where a figure has them ($2,399.72). Comparisons are exact
- *   to the cent, so a $0.28 gap reads "short $0.28", never a rounded "confirmed".
+ * - Whole dollars on screen and in Copy (`formatMoney`); the cents stay underneath, in every sum, every comparison
+ *   and every CSV. A total is the exact sum rounded once, never a sum of rounded lines (owner 2026-12-24).
+ * - `formatExactMoney` keeps the cents where money is matched to CampMinder: the Money tabs, Grants, a family's
+ *   postings, and the sentences that say what CampMinder holds. A $0.28 gap reads "short $0.28" there, never a
+ *   rounded "confirmed".
  * - Aid is a positive amount everywhere (the server flips CampMinder's credits once, D21).
  * - No "+" on increases. A negative is a true minus sign (U+2212), inked red by the components
  *   (red means negative, not bad: a scenario that saves money is red too).
@@ -33,45 +36,65 @@ export function absDollars(cents: number): string {
   )
 }
 
-/** "—" · "$0" · "$1,800" · "$2,399.72" · "−$1,200". */
+/**
+ * "—" · "$0" · "$1,800" · "$2,400" · "−$1,200": the whole dollar, half away from zero on the cents ($941,978.50 is
+ * "$941,979", −$0.40 is "$0", never "−$0"). Display only: pass it the exact figure and never add up what it returns.
+ */
 export function formatMoney(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
+  const cents = toCents(value)
+  const dollars = Math.round(Math.abs(cents) / 100)
+  if (dollars === 0) return '$0'
+  return (cents < 0 ? MINUS : '') + absDollars(dollars * 100)
+}
+
+/** "—" · "$0" · "$1,800" · "$2,399.72" · "−$0.28": to the cent, where a figure is matched to CampMinder. */
+export function formatExactMoney(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—'
   const cents = toCents(value)
   if (cents === 0) return '$0'
   return cents < 0 ? MINUS + absDollars(cents) : absDollars(cents)
 }
 
-/**
- * "—" · "$0" · "$1,800" · "$941,979" · "−$1,200": the same contract as formatMoney, rounded to the whole dollar,
- * half away from zero on the cents ($941,978.50 is "$941,979", −$0.40 is "$0", never "−$0"). The Scenarios sandbox
- * shows whole dollars everywhere (coordinator ruling, 2026-10-07); the rest of Camperships keeps formatMoney's cents.
- */
-export function formatWholeMoney(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '—'
-  const dollars = Math.round(Math.abs(toCents(value)) / 100)
-  if (dollars === 0) return '$0'
-  const body = '$' + dollars.toLocaleString('en-US')
-  return toCents(value) < 0 ? MINUS + body : body
+/** A line that is drawn only because there is a gap: whole dollars, and "less than $1" where it would read "$0". */
+export function formatMoneyGap(value: number | null | undefined): string {
+  const words = formatMoney(value)
+  return words === '$0' && toCents(value ?? 0) !== 0 ? 'less than $1' : words
 }
+
+/**
+ * The format for figures shown to be told apart (an old value and its new one, two choices): whole dollars, or to the
+ * cent when two different figures would otherwise read the same ("$900.10 → $900.40", never "$900 → $900").
+ */
+export function moneyApart(values: ReadonlyArray<number | null | undefined>): typeof formatMoney {
+  const cents = new Set(values.flatMap((v) => (v === null || v === undefined ? [] : [toCents(v)])))
+  const words = new Set([...cents].map((c) => formatMoney(c / 100)))
+  return words.size === cents.size ? formatMoney : formatExactMoney
+}
+
+/** The name Scenarios and Today call it by, from when only they showed whole dollars. */
+export const formatWholeMoney = formatMoney
 
 /**
  * The Remaining line's figure (D48, spec §7.3; Decision 2, RULED 2026-10-01): "$153k". Thousands
  * round toward zero, so the line never shows more than is left ($1,500 is "$1k", never "$2k").
- * Under $1,000 it is the exact figure ("$840", "$999.60"), so a nearly spent pool never reads "$0k".
+ * Under $1,000 it is the dollars, toward zero too ("$840", "$999"), so a nearly spent pool never reads "$0k".
  */
 export function formatMoneyCompact(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—'
   const cents = toCents(value)
-  if (cents === 0) return '$0'
   const abs = Math.abs(cents)
+  if (abs < 100) return '$0'
   const body =
-    abs < 100_000 ? absDollars(abs) : `$${Math.trunc(abs / 100_000).toLocaleString('en-US')}k`
+    abs < 100_000
+      ? absDollars(abs - (abs % 100))
+      : `$${Math.trunc(abs / 100_000).toLocaleString('en-US')}k`
   return cents < 0 ? MINUS + body : body
 }
 
 /**
- * A figure in a narrow card (Today's week card): "$2,080", "$60", "−$2,000" exact under $10,000, so a small change
- * reads as it is, and formatMoneyCompact from $10,000 up ("$41k"). Rounded to the whole dollar.
+ * A figure in a narrow card (Today's week card): "$2,080", "$60", "−$2,000" in full under $10,000, so a small
+ * change reads as it is, and formatMoneyCompact from $10,000 up ("$41k"). Rounded to the whole dollar.
  */
 export function formatMoneyFigure(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—'
@@ -91,8 +114,12 @@ export function formatMoneyScale(value: number | null | undefined): string {
   return cents < 0 ? MINUS + body : body
 }
 
-export function isNegativeMoney(value: number | null | undefined): boolean {
-  return value !== null && value !== undefined && toCents(value) < 0
+/** Whether the figure READS negative (red ink) in the format that draws it: −$0.28 as whole dollars is a plain "$0". */
+export function isNegativeMoney(
+  value: number | null | undefined,
+  format: (value: number | null | undefined) => string = formatMoney
+): boolean {
+  return format(value).startsWith(MINUS)
 }
 
 /** A money cell in a CSV (§11): "1800", "2399.72", "-1200"; "" for nothing there. */

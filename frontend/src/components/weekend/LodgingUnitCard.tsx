@@ -1653,7 +1653,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
         >
           {needsReconfirm && (
-            <Chip shape="full-1.5x0.5-xs-m+border" tone="nobg.muted-foreground.b-border.nodark">
+            <Chip shape="pill" tone="line">
               Reconfirm space
             </Chip>
           )}
@@ -1661,7 +1661,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               in it — hiding it would drop them. Kept for that unlikely case,
               and parked for staff input along with the sharing chips. */}
           {unit.is_active === false && (
-            <Chip shape="full-1.5x0.5-xs-m" tone="slate-200.slate-800.d-slate-800.slate-200">
+            <Chip shape="pill" tone="stone">
               Inactive
             </Chip>
           )}

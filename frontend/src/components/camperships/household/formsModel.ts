@@ -10,7 +10,7 @@ import type {
   ApiAidIncome,
   ApiAidUseFormOut,
 } from '../../../types/api-types'
-import { answerValue, answerWords, joinNames } from './householdModel'
+import { answerValue, answerWords, answersApart, joinNames } from './householdModel'
 import { conflictsOf, type FieldConflict } from './incomeModel'
 
 /** A form a "Use X's Form" button names: whose it is, and how the page says their name. */
@@ -96,8 +96,9 @@ export function formsDisagreeWords(
       ? [...c.variants].sort((a, b) => prev.indexOf(formsOf(a)) - prev.indexOf(formsOf(b)))
       : c.variants
     order = variants.map(formsOf)
+    const format = answersApart(variants.map((v) => v.value))
     const figures = variants.map((v) => {
-      const value = answerValue(c.field, String(v.value))
+      const value = answerValue(c.field, String(v.value), format)
       return lined
         ? value
         : `${value} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
@@ -202,9 +203,10 @@ export function formsSayWords(
 ): string | null {
   const conflict = conflictsOf(income).find((c) => c.field === answer.field)
   if (conflict === undefined || conflict.variants.length < 2) return null
+  const format = answersApart(conflict.variants.map((v) => v.value))
   const each = conflict.variants.map(
     (v) =>
-      `${answerValue(answer.field, String(v.value))} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
+      `${answerValue(answer.field, String(v.value), format)} (${joinNames(v.personCmIds.map((id) => formOwner(page, id)))})`
   )
   return `the forms say ${joinNames(each)}`
 }
@@ -228,8 +230,9 @@ export function correctionPicks(
 ): CorrectionPick[] {
   const conflict = conflictsOf(income).find((c) => c.field === answer.field)
   if (conflict !== undefined && conflict.variants.length > 1) {
+    const format = answersApart(conflict.variants.map((v) => v.value))
     return conflict.variants.map((v) => ({
-      label: `${joinNames(v.personCmIds.map((id) => `${formOwner(page, id)}'s`))} ${answerValue(answer.field, String(v.value))}`,
+      label: `${joinNames(v.personCmIds.map((id) => `${formOwner(page, id)}'s`))} ${answerValue(answer.field, String(v.value), format)}`,
       value: String(v.value),
       revert: false,
     }))
