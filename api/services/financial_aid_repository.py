@@ -23,6 +23,7 @@ from api.constants.collections import (
     AID_FLAG_DISPOSITIONS,
     AID_FUND_TERMS,
     AID_GRANTORS,
+    AID_GRANTS,
     AID_HOUSEHOLD_LINKS,
     AID_POSTINGS,
     AID_SOURCES,
@@ -208,6 +209,12 @@ class FinancialAidRepository:
 
     async def fetch_links(self, year: int) -> list[Any]:
         return await self._page(AID_HOUSEHOLD_LINKS, {"filter": f"year = {int(year)}", "sort": STABLE_SORT})
+
+    async def fetch_commitment_ids(self, year: int, household_ids: Collection[int]) -> set[str]:
+        """These households' grant commitments this season, whatever their status: a withdrawn one is on no register row,
+        and a posted one is a ledger line there, but the household page's history still tells what staff did with it."""
+        rows = await self._by_ids(AID_GRANTS, f"year = {int(year)}", "household_cm_id", household_ids, {"fields": "id"})
+        return {str(r.id) for r in rows}
 
     async def get_link(self, link_id: str) -> Any | None:
         return await self._one(AID_HOUSEHOLD_LINKS, link_id)

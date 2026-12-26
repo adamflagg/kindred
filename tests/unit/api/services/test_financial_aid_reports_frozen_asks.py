@@ -42,6 +42,9 @@ NOW = datetime(2027, 4, 1, 17, 0, tzinfo=UTC)
 DEADLINE = date(2027, 2, 1)
 CORRECTED = datetime(2027, 3, 1, 18, 0, tzinfo=UTC)  # after the deadline
 RULES = with_levers(intake_rules(), {"milestones.application_deadline": "2027-02-01"})
+# Session 2 at a cost no ask here reaches: Year over year counts an ask at most its session's cost (owner ruling
+# 2026-12-23), and these tests are about which day's ask it reads.
+ROOMY = with_levers(RULES, {"cost.tuition.1000101": "6000"})
 OLD = "reqemma00000000"  # Emma's first answer, which an edit after the deadline replaced
 
 
@@ -49,10 +52,10 @@ async def _no_register(year: int) -> Sequence[RegisterRow]:
     return []
 
 
-def _service(store: FakeDecisionsStore) -> FinancialAidReportsService:
+def _service(store: FakeDecisionsStore, rules: Any = RULES) -> FinancialAidReportsService:
     return FinancialAidReportsService(
         store,
-        FakeRules(approved(RULES)),
+        FakeRules(approved(rules)),
         _no_register,
         FakeReportsStore(),
         clock=lambda: NOW,
@@ -82,7 +85,7 @@ async def test_frozen_round1_asks_reads_each_kept_request_from_the_day() -> None
 
 
 async def test_the_deadline_snapshot_freezes_round_1_asks_as_they_stood_that_day() -> None:
-    out = await _service(_emma_asks_more_after_the_deadline()).committee(YEAR)
+    out = await _service(_emma_asks_more_after_the_deadline(), ROOMY).committee(YEAR)
     camp = _camp(out.applications)
     assert camp.cutoff == DEADLINE
     assert (camp.at_cutoff.apps, camp.at_cutoff.asked) == (2, 6000.0)  # Emma's 4,000 + Liam's 2,000, as on Feb 1
@@ -134,7 +137,7 @@ async def test_an_answer_edited_after_the_cut_freezes_to_the_answer_that_stood()
     ]
     log_update(store, AID_REQUESTS, OLD, {"status": "active"}, {"status": "withdrawn"}, CORRECTED)
     store.requests[OLD] = replace(store.requests[OLD], status="withdrawn")
-    camp = _camp((await _service(store).committee(YEAR)).applications)
+    camp = _camp((await _service(store, ROOMY).committee(YEAR)).applications)
     assert (camp.at_cutoff.apps, camp.at_cutoff.asked) == (2, 6000.0)
     assert camp.asks_basis == "as_of_cutoff"
 
@@ -163,7 +166,7 @@ async def test_a_predecessor_withdrawn_by_the_cut_day_does_not_stand_for_the_fro
 async def test_asks_that_cant_be_rebuilt_fall_back_to_now_and_say_so(monkeypatch: pytest.MonkeyPatch) -> None:
     """D155: when any kept request's ask that day can't be rebuilt (3c-2 lists it in Season.unrebuilt), the whole
     figure keeps asks as they stand now, labelled; never a mix of the two."""
-    service = _service(_emma_asks_more_after_the_deadline())
+    service = _service(_emma_asks_more_after_the_deadline(), ROOMY)
     real = service._decisions.past_season
 
     async def unreplayable(year: int, day: date, axis: Any = "campminder") -> Season:
@@ -177,9 +180,19 @@ async def test_asks_that_cant_be_rebuilt_fall_back_to_now_and_say_so(monkeypatch
     assert camp.asks_reason is not None
     assert "can't be rebuilt" in camp.asks_reason
     cut = await service.statistics(YEAR, table="camp", round_=1, through=DEADLINE)
-    assert (
-        cut.total.asked == CAPPED_ASKED
-    )  # Rule M (owner 10-09): Asked counts at the session cost; live_asked too (owner A5, 2026-10-09)
+    assert cut.total.asked == 7000.0  # Statistics' cut reads asks as they stand now too
+
+
+async def test_the_committee_counts_an_ask_at_most_its_sessions_cost_at_the_cutoff_and_the_seasons_end() -> None:
+    """Owner ruling 2026-12-23, with the service's own costs: Session 2 costs 2,000, so Emma's ask (4,000 on the
+    deadline, 5,000 now) counts 2,000 in both, and Year over year's Asked is Statistics' Round 1 Asked."""
+    service = _service(_emma_asks_more_after_the_deadline())
+    out = await service.committee(YEAR)
+    camp = _camp(out.applications)
+    assert (camp.at_cutoff.asked, camp.season_end.asked) == (CAPPED_ASKED, CAPPED_ASKED)
+    stats = (await service.statistics(YEAR, table=None, round_=1)).total
+    headline = next(r for r in out.round1_pct if r.year == YEAR and r.kind == "headline")
+    assert (headline.asked, headline.pct_of_ask) == (stats.live_asked, stats.pct_of_ask)
 
 
 async def test_a_cut_on_or_after_the_reads_own_day_needs_no_past_read(monkeypatch: pytest.MonkeyPatch) -> None:

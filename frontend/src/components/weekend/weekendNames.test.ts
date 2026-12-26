@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   adultWeekendLabel,
-  familyShortName,
   weekendSubtitle,
   weekendTitle,
   resolveWeekendRef,
@@ -404,18 +403,7 @@ describe('the camper journey mid-shorthand', () => {
   })
 })
 
-describe('#2790 — family short and adult tiny (owner ruling 2026-10-09)', () => {
-  it.each([
-    ['Family Camp 2: Keshet LGBTQ Weekend', 'Family Camp 2'],
-    ['Family Camp 10: Labor Day Weekend', 'Family Camp 10'],
-    ['Family Camp 3', 'Family Camp 3'],
-    ['Ready, Set, Camp', 'Ready, Set, Camp'],
-    ['JFAM Winter Family Camp', 'JFAM Winter Family Camp'],
-    ['Spring Family Camp', 'Spring Family Camp'],
-  ])('familyShortName(%j) → %j: the number, never the theme', (name, expected) => {
-    expect(familyShortName(name)).toBe(expected)
-  })
-
+describe('#2790 — adult tiny (owner ruling 2026-10-09)', () => {
   it.each([
     ["Women's Weekend", 'WW'],
     ['Women\u2019s Weekend (3 nights)', 'WW'],

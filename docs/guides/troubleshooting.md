@@ -281,7 +281,8 @@ uv run python scripts/restore_from_scenario.py --scenario-id [ID]
 export LOG_LEVEL=DEBUG
 uv run python scripts/sync/sync_01_persons.py
 
-# Very verbose debugging (API params, SDK internals)
+# Very verbose debugging (API params, SDK internals). --dry-run writes nothing, but still calls the
+# paid AI for every unprocessed answer; add --test-limit N to read only a few
 export LOG_LEVEL=TRACE
 uv run python -m bunking.sync.bunk_request_processor.process_requests \
     --year 2025 --session all --dry-run

@@ -244,7 +244,7 @@ describe('MetricsLayout', () => {
     it('says what Registration Overview counts, under the current filter', () => {
       renderWithRouter('/analytics/registration/overview')
       expect(line()).toHaveTextContent(
-        "2026 · At Camp — Quests and Teens not counted · counted in campers · Summer only: Family Camp, B*Mitzvah and winter programs aren't in Analytics"
+        '2026 · At Camp — Quests and Teens not counted · counted in campers · Summer only: Family Camp, B*Mitzvah and winter programs are only on Forecast'
       )
       expect(screen.queryByText(/analyze registration data/i)).not.toBeInTheDocument()
     })

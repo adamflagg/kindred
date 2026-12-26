@@ -6,6 +6,7 @@ This router provides endpoints for:
 - Searching canonical entries with source metadata
 - Inspecting raw value sources for a canonical name
 - Managing geo overrides (CRUD)
+- The hand-saved spots the Geographic map draws
 """
 
 from typing import Any
@@ -16,7 +17,7 @@ from starlette.responses import Response
 from api.constants.geo import GeoCategory
 from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
-from bunking.auth_middleware import AuthUser
+from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.pb_ids import PBRecordId
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
@@ -31,6 +32,7 @@ from ..schemas.geo import (
     MergeResponse,
     OverrideCreate,
     OverrideResponse,
+    PlaceCoords,
     RejectRequest,
     RejectResponse,
     SourcesResponse,
@@ -165,6 +167,19 @@ async def list_overrides(
     """List all geo overrides for a category and year."""
     service = _get_service()
     return await service.list_overrides(category, year)
+
+
+@router.get("/place-coords", response_model=list[PlaceCoords])
+async def get_place_coords(
+    year: int = Query(..., description="Season; spots saved in earlier seasons carry over", ge=2000, le=2100),
+    user: AuthUser = Depends(get_current_user),
+) -> list[PlaceCoords]:
+    """Name and spot of every place staff located by hand.
+
+    Open to anyone signed in, like the Geographic page that draws them. The full rows
+    (`/overrides`) need metrics.geo.
+    """
+    return await _get_service().place_coords(year)
 
 
 @router.post("/overrides", response_model=OverrideResponse, status_code=201)

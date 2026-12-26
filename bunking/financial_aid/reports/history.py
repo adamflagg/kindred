@@ -28,6 +28,10 @@ At = Literal["pull", "season_end"]
 Dimension = Literal["pool", "tier", "phase"]
 VIEWS: Final[tuple[ReportView, ...]] = get_args(ReportView)
 ATS: Final[tuple[At, ...]] = get_args(At)
+# HX-2 C (owner 2026-10-29): Development's stored figures up to this season are rebuilt from the season's own sources, so
+# their `total_awards` is this camp's own awards alone, net of cancellations, outside grants left out. A later season's
+# is what development reported, all money.
+LAST_REBUILT_SEASON: Final = 2025
 PHASES: Final[tuple[int, ...]] = (1, 2, 3)  # RPT-1: by the deadline, rolling after it, appeals (Rounds 2 and 3)
 ENTITY_MAX: Final = 64  # aid_change_log.entity_id's limit (1500000187_aid_change_log.js)
 _KEY: Final = re.compile(r"^[a-z][a-z0-9_]{0,59}$")

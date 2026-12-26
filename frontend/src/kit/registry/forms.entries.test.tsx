@@ -106,23 +106,34 @@ describe('forms registry (field)', () => {
     expect(CAPTURED_FAMILIES).toContain('field')
   })
 
-  it('registers every field look, mark and the range field as provisional', () => {
+  it('registers the field looks left, the marks and the range field as provisional', () => {
     const want = [
       ...Object.keys(KIT_FIELD_LOOKS).map((k) => `field.${kebab(k)}`),
       ...Object.keys(KIT_FIELD_MARKS).map((k) => `field.mark-${kebab(k)}`),
       'field.range',
     ]
-    expect(mine.map((e) => e.id).sort()).toEqual(want.sort())
-    expect(mine.every((e) => e.status === 'provisional')).toBe(true)
+    const left = mine.filter((e) => e.status === 'provisional')
+    expect(left.map((e) => e.id).sort()).toEqual(want.sort())
+    expect(left).toHaveLength(12)
+  })
+
+  it('shows the one field as settled: the box, the search box, the text area (#3799)', () => {
+    const settled = mine.filter((e) => e.status === 'final')
+    expect(settled.map((e) => [e.id, e.export])).toEqual([
+      ['field.field', 'KIT_FIELD'],
+      ['field.search', 'KIT_FIELD_SEARCH'],
+      ['field.area', 'KIT_FIELD_AREA'],
+    ])
   })
 
   it('every field entry names a close neighbour that exists, and a real origin', () => {
     const ids = new Set(entries.map((e) => e.id))
-    for (const e of mine) {
+    const captures = mine.filter((e) => e.status === 'provisional')
+    for (const e of captures) {
       for (const n of e.nearest) expect(ids.has(n), `${e.id} -> ${n}`).toBe(true)
       if (e.id !== 'field.range') expect(e.origin.length, e.id).toBeGreaterThan(0)
     }
-    for (const e of mine.filter((m) => m.id !== 'field.range'))
+    for (const e of captures.filter((m) => m.id !== 'field.range'))
       expect(e.nearest.length, e.id).toBeGreaterThan(0)
   })
 
@@ -152,7 +163,10 @@ describe('forms registry (editor)', () => {
       .filter((e) => e.export === 'KIT_CAPTION_LOOKS' || e.export === 'KIT_FORM_SECTION')
       .map((e) => e.id)
     expect(got.sort()).toEqual(want.sort())
-    expect(captions).toHaveLength(13)
+    expect(captions).toHaveLength(2)
+    expect(mine.filter((e) => e.status === 'final').map((e) => [e.id, e.export])).toEqual([
+      ['editor.label', 'KIT_FIELD_LABEL'],
+    ])
     expect(mine.filter((e) => want.includes(e.id)).every((e) => e.status === 'provisional')).toBe(
       true
     )

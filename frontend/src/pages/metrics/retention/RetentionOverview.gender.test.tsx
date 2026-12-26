@@ -62,7 +62,7 @@ vi.mock('../../../hooks/useCompareYearFilter', () => ({
 }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2018 }) }))
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter: setFilterMock, DrilldownModal: () => null }),
+  useDrilldown: () => ({ setFilter: setFilterMock, drilldownModal: null }),
 }))
 vi.mock('../../../components/metrics/RetentionRateLineChart', () => ({
   RetentionRateLineChart: () => null,

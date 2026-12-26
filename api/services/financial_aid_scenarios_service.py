@@ -4,7 +4,8 @@ One draft per person, kept options and the trail, all over one frozen season:
 
 - **Freeze** (`freeze`) records the season's applications as the live season read sees them
   (financial_aid_scenario_pricing). Every scenario is priced on the newest snapshot; freezing an unchanged season
-  writes nothing.
+  writes nothing. Session fees are not frozen: every figure is at the season's fees now, so stored figures are reused
+  only while both the snapshot and the fees they were priced at still stand (`_current`).
 - **The draft** is the person's newest trail row. Releasing a setting (`save_draft`) appends a row with its results,
   who and when; loading an option or any row (`load`) appends one too (neither appends when the draft already is
   that), so nothing is ever lost and nothing asks "discard?" (D38). `evaluate` prices without writing: the live
@@ -75,7 +76,7 @@ from bunking.financial_aid.rules.derived import derive_weights
 from bunking.financial_aid.rules.fixed import reset_fixed_document
 from bunking.financial_aid.rules.lifecycle import changed_sections
 from bunking.financial_aid.rules.schema import SECTION_NAMES
-from bunking.financial_aid.rules.season_facts import with_season_facts
+from bunking.financial_aid.rules.season_facts import SeasonFacts, fees_used, with_season_facts
 from bunking.financial_aid.scenarios import (
     CARD_TITLES,
     SIZING_LEVERS,
@@ -267,7 +268,7 @@ class Draft:
 class KeptOption:
     record: OptionRecord
     label: str
-    stale: bool  # its results are from an older snapshot
+    stale: bool  # its results are from an older snapshot, or from other session fees than the season has now
     promotable: bool = False  # Make it the Rules Draft would copy something (Task 57)
     blocked: str | None = None  # why it can't, in staff words (Task 57)
 
@@ -366,6 +367,18 @@ def _season_of(encoded: Mapping[str, Any]) -> dict[str, Any]:
     season = {key: value for key, value in encoded.items() if key != "frozen_at"}
     season["calls"] = {name: value for name, value in dict(encoded["calls"]).items() if name not in _CLOCK_READS}
     return season
+
+
+def _current(record: OptionRecord | TrailRecord, meta: SnapshotMeta | None, fees: str) -> bool:
+    """Whether a kept option's or a trail row's stored figures are what pricing it now would give: it was priced on the
+    newest snapshot, at the fees the season has now (`fees`: `fees_used`). A row stored before its fees were recorded
+    never is: nothing says which it used."""
+    return (
+        meta is not None
+        and record.snapshot == meta.id
+        and record.results is not None
+        and record.results.fees_used == fees
+    )
 
 
 def _prices(version: RulesVersion) -> bool:
@@ -507,6 +520,9 @@ class FinancialAidScenariosService:
             raise ScenarioRefusedError("Update Applications first: every scenario is priced on the applications held")
         return meta
 
+    async def _fees(self, year: int) -> str:
+        return fees_used(await self._facts.fetch(year))
+
     async def _deadline(self, year: int) -> date | None:
         """The season's aid deadline (#3236): Manage › Registration's, with no approval step."""
         return (await self._facts.fetch(year)).application_deadline
@@ -588,15 +604,22 @@ class FinancialAidScenariosService:
         return projected
 
     async def _pricer(
-        self, meta: SnapshotMeta, request_set: RequestSet | None = None, *, as_if_unposted: bool = False
+        self,
+        meta: SnapshotMeta,
+        request_set: RequestSet | None = None,
+        *,
+        as_if_unposted: bool = False,
+        facts: SeasonFacts | None = None,
     ) -> Pricer:
         """One read's pricing: every document through price_document on the frozen season. Regular pricing replays the
         season as it stands, so a posted round keeps its lock and only unposted requests move. `as_if_unposted` (owner,
         2026-10-10: "as if nothing posted - all, regular - unposted") prices every request from scratch through the same
-        calculator, and its results say so. A view setting: nothing a write stores is priced this way."""
+        calculator, and its results say so. A view setting: nothing a write stores is priced this way. `facts`: the
+        caller's read of the season's facts, when it also checks stored figures against them."""
         snapshot = await self._store.snapshot_inputs(meta.id)
         base = await self._rules.load(meta.year)
-        facts = await self._facts.fetch(meta.year)
+        season_facts = facts if facts is not None else await self._facts.fetch(meta.year)
+        fees = fees_used(season_facts)
         kept: frozenset[str] | None = None
         note: RequestSetNote | None = None
         if request_set is not None:
@@ -605,12 +628,11 @@ class FinancialAidScenariosService:
 
         async def price(document: AidRules) -> Priced:
             # A what-if prices with the season's facts as the live season does: the option's own stored ones never.
-            document = with_season_facts(document, facts)
+            document = with_season_facts(document, season_facts)
             priced = await price_document(snapshot, document, base, requests=kept, as_if_unposted=as_if_unposted)
             requests = list(priced.season.priced.values())
             results = scenario_results(requests, priced.budget, document=document, request_set=note)
-            if as_if_unposted:
-                results = results.model_copy(update={"as_if_unposted": True})
+            results = results.model_copy(update={"as_if_unposted": as_if_unposted, "fees_used": fees})
             return Priced(results, round1_by_request(requests))
 
         return price
@@ -864,11 +886,12 @@ class FinancialAidScenariosService:
         *,
         effect: RulesVersion | None = None,
         options: Mapping[str, OptionRecord] | None = None,
+        facts: SeasonFacts | None = None,
     ) -> Draft:
         """`actor`'s draft: their newest trail row, from its source read now. With no row, the rules in effect,
         unrecorded (§S11.2): the tab opens on them without a write, and the first release records from "rules". A
-        read never refuses for its source (disagreement 16). `effect` and `options` are the caller's reads, when it
-        holds them: the workspace reads each once (plan review, minor 3)."""
+        read never refuses for its source (disagreement 16). `effect`, `options` and `facts` are the caller's reads,
+        when it holds them: the workspace reads each once (plan review, minor 3)."""
         row = await self._store.latest_trail(year, actor)
         effect = effect if effect is not None else await self._in_effect(year)
         options = options if options is not None else await self._options(year)
@@ -880,12 +903,13 @@ class FinancialAidScenariosService:
         results: ScenarioResults | None = None
         projection: Projection | None = None
         too_early: TooEarly | None = None
-        stored = row.results if row is not None and recorded is not None and meta is not None else None
-        if meta is not None and row is not None and row.snapshot == meta.id and stored is not None:
-            results = stored
+        if meta is not None:
+            facts = facts if facts is not None else await self._facts.fetch(year)
+        if row is not None and recorded is not None and facts is not None and _current(row, meta, fees_used(facts)):
+            results = row.results
         elif meta is not None:
             try:
-                results = (await (await self._pricer(meta))(document)).results
+                results = (await (await self._pricer(meta, facts=facts))(document)).results
             except SnapshotError:  # unreadable snapshot: the read still opens, so Update Applications stays reachable
                 results = None
         if results is not None and meta is not None:
@@ -1039,11 +1063,13 @@ class FinancialAidScenariosService:
         last = await self._last_rules(year)
         locked = await self._rules.sections_locked_anywhere(year)
         promotability = await self._promotability(year, options, rules_draft=rules, effect=effect, locked=locked)
+        facts = await self._facts.fetch(year)
+        fees = fees_used(facts)
         kept = [
             KeptOption(
                 option,
                 await self._label(option, options, last),
-                stale=meta is None or option.snapshot != meta.id,
+                stale=not _current(option, meta, fees),
                 promotable=promotability[option.code][0],
                 blocked=promotability[option.code][1],
             )
@@ -1053,7 +1079,7 @@ class FinancialAidScenariosService:
             year,
             rules.version,
             meta,
-            await self._draft(year, actor, effect=effect, options=options),
+            await self._draft(year, actor, effect=effect, options=options, facts=facts),
             tuple(kept),
             pricing_version=pricing.version if pricing is not None else None,
             rules_draft_version=rules.version if rules.document != effect.document else None,
@@ -1141,10 +1167,12 @@ class FinancialAidScenariosService:
         return out
 
     async def trail(self, year: int, *, page: int, per_page: int) -> tuple[tuple[TrailRecord, ...], int]:
-        """A page of everyone's trail, newest first; each row says whether its figures are from an older snapshot."""
+        """A page of everyone's trail, newest first; each row says whether its figures are from an older snapshot
+        or from other session fees than the season has now."""
         rows, total = await self._store.trail_page(year, page, per_page)
         meta = await self._store.latest_snapshot(year)
-        return tuple(replace(row, stale=meta is None or row.snapshot != meta.id) for row in rows), total
+        fees = await self._fees(year)
+        return tuple(replace(row, stale=not _current(row, meta, fees)) for row in rows), total
 
     # --- the draft ----------------------------------------------------------------------------------
 
@@ -1319,6 +1347,7 @@ class FinancialAidScenariosService:
         option = options.get(code)
         if option is None:
             raise ScenarioNotFoundError(f"{year} has no kept option {code}")
+        fees = await self._fees(year)  # before the write: a failed read never answers an error for a rename that landed
         if _fit_name(cleaned) != option.name:
             write = AidWrite(
                 collection=AID_SCENARIO_OPTIONS,
@@ -1335,7 +1364,7 @@ class FinancialAidScenariosService:
         renamed = options[code]
         meta = await self._store.latest_snapshot(year)
         label = await self._label(renamed, options, await self._last_rules(year))
-        return KeptOption(renamed, label, stale=meta is None or renamed.snapshot != meta.id)
+        return KeptOption(renamed, label, stale=not _current(renamed, meta, fees))
 
     # --- compare, fit, sensitivity ------------------------------------------------------------------
 
@@ -1353,11 +1382,12 @@ class FinancialAidScenariosService:
         as_if_unposted: bool = False,
     ) -> Comparison:
         """Columns in §S5 H's fixed order: the rules in effect, last season's rules on these applications, `actor`'s
-        draft, then the kept options asked for, in the order they were kept. Every one is on the current snapshot
-        and counts its changes and its requests up / down against the rules in effect (N3, N4); the rules column's
-        own up / down is None. `draft` defaults on so today's screen is unchanged; PR 12 sends it. `last_season`
-        adds last season's posted money beside them (one live read). `as_if_unposted` prices every column from scratch,
-        as if nothing were posted, so no column reads a kept option's stored figures (they are priced regular)."""
+        draft, then the kept options asked for, in the order they were kept. Every one is on the current snapshot, at
+        the season's fees now, and counts its changes and its requests up / down against the rules in effect (N3, N4);
+        the rules column's own up / down is None. `draft` defaults on so today's screen is unchanged; PR 12 sends it.
+        `last_season` adds last season's posted money beside them (one live read). `as_if_unposted` prices every column
+        from scratch, as if nothing were posted, so no column reads a kept option's stored figures (they are priced
+        regular)."""
         wanted = list(dict.fromkeys(codes))
         if len(wanted) > MAX_COMPARED:
             raise ScenarioRefusedError(f"Compare up to {MAX_COMPARED} kept options beside your draft")
@@ -1367,11 +1397,16 @@ class FinancialAidScenariosService:
             raise ScenarioNotFoundError(f"{year} has no kept option {', '.join(missing)}")
         meta = await self._meta(year)
         chosen = await self._request_set(year, request_set)
-        price = await self._pricer(meta, chosen, as_if_unposted=as_if_unposted)
+        facts = await self._facts.fetch(year)
+        price = await self._pricer(meta, chosen, as_if_unposted=as_if_unposted, facts=facts)
         projector = await self._projector(year, meta, chosen)
-        # A kept option's stored figures were priced regular, on every request of its own snapshot: reused only for a
-        # regular read of all of that snapshot.
-        stored_ok = chosen is None and not as_if_unposted
+        fees = fees_used(facts)
+
+        def reusable(option: OptionRecord) -> bool:
+            # A kept option's stored figures were priced regular, on every request of its own snapshot, at that day's
+            # fees: reused only for a regular read of all of the newest snapshot, while those fees still stand.
+            return chosen is None and not as_if_unposted and _current(option, meta, fees)
+
         effect = await self._in_effect(year)
         last = await self._last_rules(year)
         seen: dict[str, Priced] = {}
@@ -1382,24 +1417,19 @@ class FinancialAidScenariosService:
             return seen[key]
 
         async def of_option(option: OptionRecord) -> Priced:
-            # A kept option's stored figures are on every request of its own snapshot: reused only when both hold,
-            # and only when they carry the committee's rows (SP9b stored none).
+            # Reused only when they also carry the committee's rows (SP9b stored none).
             if option.code not in seen:
                 seen[option.code] = (
                     Priced(option.results, await self._store.option_round1(option.id))
-                    if option.snapshot == meta.id and stored_ok and option.results.committee_rows
+                    if reusable(option) and option.results.committee_rows
                     else await price(option.document)
                 )
             return seen[option.code]
 
-        # A kept option that IS the rules in effect, on this snapshot and every request, stores their figures: the
-        # rules column and the yardstick read them from it, and the rules are priced only when no such option exists.
+        # A kept option that IS the rules in effect, with figures that can be reused, stores theirs: the rules column
+        # and the yardstick read them from it, and the rules are priced only when no such option exists.
         same = next(
-            (
-                option
-                for option in options.values()
-                if option.document == effect.document and option.snapshot == meta.id and stored_ok
-            ),
+            (option for option in options.values() if option.document == effect.document and reusable(option)),
             None,
         )
 

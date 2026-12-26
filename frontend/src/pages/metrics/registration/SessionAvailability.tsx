@@ -12,7 +12,7 @@ import {
   type Waiting,
 } from '../../../hooks/useSessionAvailability'
 import { splitCampAndQuest } from '../../../utils/sessionUtils'
-import { maxGap, placesLeft } from '../../../utils/sessionMax'
+import { maxGap, maxWaits, placesLeft } from '../../../utils/sessionMax'
 import { sessionName } from '../../../utils/sessionName'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import { QueryGuard } from '../../../kit/QueryGuard'
@@ -332,7 +332,7 @@ function AvailabilityTable<T extends GroupAvailability>({
                 <td className={LOOK.tdNumber}>{formatCount(row.enrolled)}</td>
                 {left === null ? (
                   <td colSpan={2} className={LOOK.tdGap}>
-                    {maxGap(row.max_missing)}
+                    {maxGap(maxWaits(row))}
                   </td>
                 ) : (
                   <>
@@ -436,7 +436,7 @@ export default function SessionAvailability() {
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
 
   // Drilldown
-  const { setFilter, DrilldownModal } = useDrilldown({
+  const { setFilter, drilldownModal } = useDrilldown({
     year: currentYear,
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
@@ -574,7 +574,7 @@ export default function SessionAvailability() {
                           rows={ag_sessions}
                           grades={GRADES}
                           headLook={LOOK.thPurple}
-                          nameOf={(row) => sessionName(row.session_name, undefined, 'matrix')}
+                          nameOf={(row) => sessionName(row.session_name, 'ag', 'short')}
                           hover={hover}
                           onOpen={openSession}
                         />
@@ -632,7 +632,7 @@ export default function SessionAvailability() {
               }
             />
 
-            <DrilldownModal />
+            {drilldownModal}
           </div>
         )
       }}

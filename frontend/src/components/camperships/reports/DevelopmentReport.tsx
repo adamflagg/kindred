@@ -23,6 +23,7 @@ import {
   developmentHeading,
   developmentTable,
   groupsFromWords,
+  notPlacedWords,
   noFiguresWords,
   PAST_NOTE_KEY,
   type AsOfPick,
@@ -135,7 +136,9 @@ export function DevelopmentReport({ view }: { view: AidView }) {
         {(read) => {
           const capped = cappedWords(read)
           const groupsFrom = groupsFromWords(read)
-          const lines = [groupsFrom, capped].filter((line): line is string => line !== null)
+          const lines = [groupsFrom, notPlacedWords(read), capped].filter(
+            (line): line is string => line !== null
+          )
           return (
             <ReportTable
               showHeading={false}

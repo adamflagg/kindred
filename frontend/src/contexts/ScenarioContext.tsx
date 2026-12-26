@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { type FC, useState, useEffect, useCallback, useMemo, useEffectEvent, useRef } from 'react'
+import { type FC, useState, useEffect, useCallback, useMemo, useEffectEvent } from 'react'
 import { ScenarioContext, type Scenario, type ScenarioContextType } from '../hooks/useScenario'
 import { useSavedScenarios } from '../hooks/useSavedScenarios'
 import { useCreateScenario, useDeleteScenario } from '../hooks/useSavedScenariosMutation'
@@ -12,21 +12,30 @@ import {
   clearStoredScenarioId,
 } from '../utils/scenarioStorage'
 
+const boardKey = (sessionCmId: number, year: number) => `${year}:${sessionCmId}`
+
 interface ScenarioProviderProps {
   children: ReactNode
 }
 
 export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
-  const [currentScenario, setCurrentScenario] = useState<Scenario | null>(null)
+  // Every session and season keeps its own: the open scenario, null for the CampMinder board, no entry until
+  // its list has loaded. One shared slot would show one session's scenario on another's board while the list
+  // loads, and forget what was open there.
+  const [openBySession, setOpenBySession] = useState<Record<string, Scenario | null>>({})
   const [currentSessionId, setCurrentSessionId] = useState<number | undefined>(undefined)
   const currentYear = useYear()
 
+  const currentScenario = currentSessionId
+    ? (openBySession[boardKey(currentSessionId, currentYear)] ?? null)
+    : null
   const isProductionMode = currentScenario === null
 
   // Use React Query hooks - filter by session and year
   const {
-    data: savedScenarios = [],
+    data: savedScenarios,
     isLoading,
+    isFetching,
     error: queryError,
   } = useSavedScenarios(currentSessionId, currentYear)
   const createScenarioMutation = useCreateScenario()
@@ -35,7 +44,10 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
   const clearScenarioMutation = useClearScenario()
 
   // Convert SavedScenario[] to Scenario[]
-  const scenarios = useMemo(() => savedScenarios.map(savedScenarioToScenario), [savedScenarios])
+  const scenarios = useMemo(
+    () => (savedScenarios ?? []).map(savedScenarioToScenario),
+    [savedScenarios]
+  )
 
   // Combine errors from queries and mutations
   const error =
@@ -61,6 +73,13 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
     // React Query will automatically fetch when sessionId changes
   }, [])
 
+  /** Opens a scenario (null: CampMinder) on one board and remembers it for the next visit. */
+  const choose = useCallback((sessionCmId: number, year: number, scenario: Scenario | null) => {
+    setOpenBySession((open) => ({ ...open, [boardKey(sessionCmId, year)]: scenario }))
+    if (scenario) setStoredScenarioId(sessionCmId, scenario.id, year)
+    else clearStoredScenarioId(sessionCmId, year)
+  }, [])
+
   // Create a new scenario. useCreateScenario already returns Scenario-shaped
   // data (POST /api/scenarios resolves session_cm_id server-side, kindred#2021)
   // — no savedScenarioToScenario unwrap needed, unlike updateScenario below,
@@ -81,25 +100,20 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
         ...(copyOptions !== undefined && { copyOptions }),
       })
 
-      setCurrentScenario(scenario)
+      choose(sessionId, year, scenario)
       return scenario
     },
-    [createScenarioMutation]
+    [createScenarioMutation, choose]
   )
 
   // Select a scenario (null for production mode)
   const selectScenario = useCallback(
     (scenarioId: string | null) => {
-      if (scenarioId === null) {
-        setCurrentScenario(null)
-      } else {
-        const scenario = scenarios.find((s) => s.id === scenarioId)
-        if (scenario) {
-          setCurrentScenario(scenario)
-        }
-      }
+      if (!currentSessionId) return
+      const scenario = scenarioId === null ? null : scenarios.find((s) => s.id === scenarioId)
+      if (scenario !== undefined) choose(currentSessionId, currentYear, scenario)
     },
-    [scenarios]
+    [scenarios, currentSessionId, currentYear, choose]
   )
 
   // Update scenario metadata
@@ -112,12 +126,22 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
 
       const updatedScenario = savedScenarioToScenario(updatedSavedScenario)
 
-      // Update current scenario if it's the one being updated
-      if (currentScenario?.id === scenarioId) {
-        setCurrentScenario(updatedScenario)
-      }
+      // Wherever it is open, show it as saved. An answer without the session relation reads as session 0.
+      setOpenBySession((open) =>
+        Object.fromEntries(
+          Object.entries(open).map(([key, held]) => [
+            key,
+            held?.id === scenarioId
+              ? {
+                  ...updatedScenario,
+                  session_cm_id: updatedScenario.session_cm_id || held.session_cm_id,
+                }
+              : held,
+          ])
+        )
+      )
     },
-    [currentScenario, updateScenarioMutation]
+    [updateScenarioMutation]
   )
 
   // Delete a scenario
@@ -126,11 +150,11 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
       await deleteScenarioMutation.mutateAsync(scenarioId)
 
       // Clear current scenario if it's the one being deleted
-      if (currentScenario?.id === scenarioId) {
-        setCurrentScenario(null)
+      if (currentSessionId && currentScenario?.id === scenarioId) {
+        choose(currentSessionId, currentYear, null)
       }
     },
-    [currentScenario, deleteScenarioMutation]
+    [currentScenario, currentSessionId, currentYear, choose, deleteScenarioMutation]
   )
 
   // Clear all assignments in a scenario. Returns the server's own message
@@ -147,91 +171,23 @@ export const ScenarioProvider: FC<ScenarioProviderProps> = ({ children }) => {
     [clearScenarioMutation]
   )
 
-  // Tracks the sessionId whose restore phase has completed; prevents persist effect from
-  // clearing the stored key before restore runs.
-  const restoreCompletedForSessionRef = useRef<number | undefined>(undefined)
-
-  // Persist current scenario selection to localStorage (per session).
-  // Uses useEffectEvent so currentSessionId / currentScenario are always fresh without
-  // being reactive dependencies (which would cause double-fire loops).
-  const persistScenarioSelection = useEffectEvent(
-    (sessionId: number | undefined, scenarioId: string | null) => {
-      if (!sessionId) return
-
-      if (scenarioId) {
-        // Only write if the scenario belongs to this session — on session switch,
-        // currentScenario still holds the previous session's value for one render cycle.
-        if (currentScenario && currentScenario.session_cm_id !== sessionId) return
-        setStoredScenarioId(sessionId, scenarioId)
-      } else if (restoreCompletedForSessionRef.current === sessionId) {
-        // Only clear once restore has run for this session; null before that is
-        // default React state, not a user "switch to production" action.
-        clearStoredScenarioId(sessionId)
-      }
-    }
-  )
-
-  // Write to localStorage whenever the selected scenario changes.
-  // Depends on currentScenario?.id so it fires on user-driven scenario changes.
+  // When the open board's list arrives or changes, reopen the scenario last used there. Only a finished read may
+  // say one is gone: a list still loading, being refreshed or unread forgets nothing. Nor does an empty one: that is
+  // what PocketBase answers a role that may not see scenarios, such as one an admin is previewing.
+  const listIsFinal = !isFetching && !queryError
+  const reopen = useEffectEvent((list: Scenario[]) => {
+    if (!currentSessionId) return
+    const held = openBySession[boardKey(currentSessionId, currentYear)]
+    if (held === null || list.some((s) => s.id === held?.id)) return
+    const storedId = getStoredScenarioId(currentSessionId, currentYear)
+    const lastUsed = list.find((s) => s.id === storedId)
+    if (lastUsed) choose(currentSessionId, currentYear, lastUsed)
+    else if (listIsFinal && (held || list.length > 0)) choose(currentSessionId, currentYear, null)
+  })
   useEffect(() => {
-    persistScenarioSelection(currentSessionId, currentScenario?.id ?? null)
-  }, [currentScenario?.id, currentSessionId])
-
-  // Restore the last active scenario for the session when scenarios first load.
-  // Uses useEffectEvent to read currentScenario without adding it as a dependency
-  // (which would cause an infinite re-run loop).
-  // Returns the scenario to set (or null to clear), or undefined if no change needed.
-  const getValidatedScenario = useEffectEvent(
-    (availableScenarios: Scenario[]): Scenario | null | undefined => {
-      const storedScenarioId = currentSessionId ? getStoredScenarioId(currentSessionId) : null
-
-      if (currentScenario) {
-        const stillExists = availableScenarios.find((s) => s.id === currentScenario.id)
-        if (!stillExists) {
-          if (storedScenarioId) {
-            const savedScenario = availableScenarios.find((s) => s.id === storedScenarioId)
-            if (savedScenario) {
-              return savedScenario
-            }
-          }
-          return null
-        }
-        // undefined = no change needed
-        return undefined
-      }
-
-      if (storedScenarioId && availableScenarios.length > 0) {
-        const scenario = availableScenarios.find((s) => s.id === storedScenarioId)
-        if (scenario) {
-          return scenario
-        }
-        // Stale key — stored scenario was deleted; clear it.
-        if (currentSessionId) {
-          clearStoredScenarioId(currentSessionId)
-        }
-      }
-
-      // undefined = no change needed
-      return undefined
-    }
-  )
-
-  // Validate / restore scenario when the scenarios list or session changes.
-  // Only depends on scenarios + currentSessionId, not currentScenario (avoids re-run loop).
-  // setState is called here, not inside useEffectEvent.
-  useEffect(() => {
-    const validatedResult = getValidatedScenario(scenarios)
-    // undefined means no change needed; null or a Scenario means update state.
-    if (validatedResult !== undefined) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: syncs scenario state when external data (scenarios list, session) changes; useEffectEvent prevents re-run loops
-      setCurrentScenario(validatedResult)
-    }
-    // Mark restore phase complete for this specific session.
-    // Using the sessionId (not a boolean) prevents Finding 1: the persist effect
-    // checks restoreCompletedForSessionRef.current === sessionId, so a prior
-    // session's completion can't unlock writes for the new session.
-    restoreCompletedForSessionRef.current = currentSessionId
-  }, [scenarios, currentSessionId])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the list is outside data; its arrival is what decides
+    if (savedScenarios) reopen(scenarios)
+  }, [savedScenarios, scenarios, listIsFinal, currentSessionId, currentYear])
 
   const value: ScenarioContextType = {
     currentScenario,

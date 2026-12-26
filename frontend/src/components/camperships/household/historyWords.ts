@@ -24,6 +24,7 @@ import {
   answerWords,
   holdWords,
   householdName,
+  joinNames,
   multiHousehold,
 } from './householdModel'
 
@@ -92,24 +93,37 @@ function roundOf(entry: ApiAidHistoryEntry): number | null {
   return Number.isInteger(n) && n > 0 ? n : null
 }
 
-/** Sign-in → first name, from the receipts that name who ticked or decided a round. */
+/** An `award` that marks an award type (CS-5): it decides no amount, so the receipt's decider is not its author. */
+const marksAwardType = (entry: ApiAidHistoryEntry) =>
+  textOf(field(entry.after, 'decision_type')) !== null
+
+/**
+ * Sign-in → first name, from the receipts that name who ticked or decided a round. A receipt holds one name of
+ * each kind, the one that stands now, so it belongs to the round's latest entry of that kind and to no earlier one:
+ * the tick after an undo may be someone else's, and an approval takes the place of whoever keyed the amount (a
+ * re-keyed amount takes it back).
+ */
 export function staffNames(page: ApiAidHouseholdPage): Map<string, string> {
   const names = new Map<string, string>()
-  for (const entry of page.history) {
-    if (entry.entity !== 'aid_decisions' || entry.actor.startsWith('system:')) continue
-    const round = roundOf(entry)
-    const receipt = page.requests
-      .find((r) => r.row.request_id === entry.request_id)
-      ?.receipts.find((r) => r.round === round)
-    const name =
-      entry.action === 'post' && receipt?.label.lock_source === 'tick'
-        ? receipt.label.ticked_by_name
-        : entry.action === 'award'
-          ? receipt?.label.decided_by_name
-          : null
-    // The latest tick of a round is the one its receipt names: later entries overwrite.
-    if (name !== null && name !== undefined && name.trim() !== '') {
-      names.set(entry.actor, firstWord(name))
+  const learn = (entry: ApiAidHistoryEntry | undefined, name: string | null) => {
+    if (entry === undefined || entry.actor.startsWith('system:')) return
+    if (name !== null && name.trim() !== '') names.set(entry.actor, firstWord(name))
+  }
+  for (const request of page.requests) {
+    for (const { round, label } of request.receipts) {
+      const entries = page.history.filter(
+        (entry) =>
+          entry.entity === 'aid_decisions' &&
+          entry.request_id === request.row.request_id &&
+          roundOf(entry) === round
+      )
+      const posted = entries.findLast((entry) => entry.action === 'post')
+      learn(posted, label.lock_source === 'tick' ? label.ticked_by_name : null)
+      const decided = entries.findLast(
+        (entry) =>
+          entry.action === 'approve' || (entry.action === 'award' && !marksAwardType(entry))
+      )
+      learn(decided, label.decided_by_name)
     }
   }
   return names
@@ -281,6 +295,29 @@ function moveParts(
   }
 }
 
+/** An edited commitment's fields as its form names them; its program is worked out from the camper and session. */
+const GRANT_FIELD_WORDS: ReadonlyArray<readonly [string, string]> = [
+  ['grantor_key', 'grantor'],
+  ['person_cm_id', 'camper'],
+  ['session_cm_id', 'session'],
+  ['committed_on', 'date'],
+  ['note', 'note'],
+]
+
+/** "changed a grant, $500 to $600", "changed a grant's date": the log holds only the fields an edit changed. */
+function grantEditParts(entry: ApiAidHistoryEntry): LinePart[] {
+  const others = joinNames(
+    GRANT_FIELD_WORDS.filter(([key]) => field(entry.after, key) !== undefined).map(([, w]) => w)
+  )
+  const from = money(field(entry.before, 'amount'))
+  const to = money(field(entry.after, 'amount'))
+  if (from === null || to === null) {
+    return [plain(others === '' ? 'changed a grant' : `changed a grant's ${others}`)]
+  }
+  const amounts = [plain('changed a grant, '), from, plain(' to '), to]
+  return others === '' ? amounts : [...amounts, plain(`, and its ${others}`)]
+}
+
 /** An entry's "did what", after the who; null when it has no words here (it reads plainly). */
 function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePart[] | null {
   const camper = camperOf(page, entry.request_id)
@@ -316,8 +353,9 @@ function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePa
       if (entry.action !== 'correct') return null
       const name = textOf(field(entry.after, 'field'))
       if (name === null) return [plain('corrected an answer')]
-      const from = textOf(field(entry.after, 'original_value')) ?? ''
-      const to = textOf(field(entry.after, 'new_value')) ?? ''
+      // The log's own names (casework correct_answer): an undo's `value` is the form's figure, blank when it was.
+      const from = textOf(field(entry.after, 'previous_value')) ?? ''
+      const to = textOf(field(entry.after, 'value')) ?? ''
       return [
         plain(`corrected ${lowerFirst(answerWords(name))}, `),
         strong(answerValue(name, from)),
@@ -348,6 +386,7 @@ function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePa
           ? [plain('recorded a grant')]
           : [plain('recorded a '), amount, plain(' grant')]
       }
+      if (entry.action === 'update') return grantEditParts(entry)
       if (entry.action === 'withdraw') return [plain('withdrew a grant')]
       return null
     }

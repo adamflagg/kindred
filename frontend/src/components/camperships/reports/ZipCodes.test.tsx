@@ -266,3 +266,22 @@ describe('ZipCodes (spec §9.4; owner ruling C)', () => {
     expect(downloadCsv.mock.calls[0]?.[0]).not.toContain('/development/zip')
   })
 })
+
+describe('a season with no approved rules (owner ruling 2026-12-23)', () => {
+  const REASON = "Groups follow 2026's rules until 2027's are approved"
+
+  it('says once, muted, under both tables, whose groups it follows', async () => {
+    answer = () => ({ ...ZIP, not_built: [{ figure: 'groups_from', reason: REASON }] })
+    renderZip()
+    const table = await screen.findByRole('table', { name: 'Campers who got aid · Pool A' })
+    const line = await screen.findByText(`${REASON}.`)
+    expect(table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(line).toHaveClass('text-muted-foreground')
+  })
+
+  it('says nothing when the season has its own groups', async () => {
+    renderZip()
+    await screen.findByRole('table', { name: 'Every camper · Pool A' })
+    expect(document.body.textContent).not.toContain('Groups follow')
+  })
+})

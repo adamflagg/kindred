@@ -86,7 +86,7 @@ from ..social.social_graph import SocialGraph
 from ..validation.request_type_validator import validate_request_type_for_field
 from ..validation.rules.self_reference import SelfReferenceRule
 from .reconciliation import log_obr_reconciliation
-from .target_enrollment_reconcile import run_target_reconcile_phase
+from .target_enrollment_reconcile import reconcile_targets
 
 logger = get_logger(__name__)
 
@@ -312,6 +312,7 @@ class RequestOrchestrator:
             # Phase C bidirectional enrollment reconciliation (#1069, #1375)
             "target_declined_count": 0,
             "target_reopened_count": 0,
+            "target_updated_count": 0,
             "target_declined_errors": 0,
         }
         self._phase1_first_error: str | None = None
@@ -921,6 +922,7 @@ class RequestOrchestrator:
         clear_existing: bool = True,
         progress_callback: Callable[..., Any] | None = None,
         before_ai_parse: Callable[[], Awaitable[None]] | None = None,
+        dry_run: bool = False,
     ) -> dict[str, Any]:
         """Process bunk requests through all three phases.
 
@@ -929,9 +931,12 @@ class RequestOrchestrator:
             clear_existing: Whether to clear existing requests first (default True).
                            Uses granular per-field clearing to only remove requests
                            from source_fields being reprocessed, preserving others.
+                           The requests of an answer whose text changed go either way.
             progress_callback: Optional callback for progress updates
             before_ai_parse: Awaited once before the first AI call, and only when some answer needs
                 AI (dropdown answers do not). It stops the run by raising.
+            dry_run: If True, call the AI as usual but write nothing: no request is cleared,
+                created or updated.
 
         Returns:
             Processing results with statistics
@@ -960,13 +965,16 @@ class RequestOrchestrator:
             await before_ai_parse()
 
         # Clear only once the model check has passed, so a refused model leaves the old requests in place
-        if clear_existing:
-            await self._clear_existing_requests(raw_requests)
+        if not dry_run:
+            if clear_existing:
+                await self._clear_existing_requests(raw_requests)
+            self._clear_changed_answers(raw_requests)
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
             pre_parsed_results=pre_parsed_results,
             progress_callback=progress_callback,
+            dry_run=dry_run,
         )
         result["failed_source_request_ids"] = sorted(self._failed_source_request_ids)
         return result
@@ -1664,31 +1672,13 @@ class RequestOrchestrator:
         # full pipeline math is verifiable from the log alone.
         log_obr_reconciliation(self._stats)
 
-        # Phase C (#1069, #1375): bidirectional enrollment reconciliation.
-        # Forward: sweep non-declined BRs whose requestee is no longer attending
-        # or now in a different session → decline in place.
-        # Reverse: sweep eligible declined BRs whose target is now actively
-        # enrolled in the BR's session → reopen with disposition_reason=
-        # "enrollment_change". Sidecar: usually empty, never fails the pipeline.
-        # Skipped under dry_run since it issues real writes.
+        # Phase C (#1069, #1375): bring every stored request in line with where the camper it
+        # names is enrolled today. A run with no new answers does the same without this pipeline
+        # (process_requests.py). Skipped under dry_run since it issues real writes.
         if dry_run:
             logger.info("=== Skipping Phase C target-reconcile (dry_run=True) ===")
         else:
-            try:
-                target_reconcile_stats = run_target_reconcile_phase(self.pb, self.year)
-                self._stats["target_declined_count"] = target_reconcile_stats.get("declined_count", 0)
-                self._stats["target_reopened_count"] = target_reconcile_stats.get("reopened_count", 0)
-                self._stats["target_declined_errors"] = target_reconcile_stats.get("error_count", 0)
-            except Exception:
-                logger.exception("target_reconcile phase raised; continuing")
-                self._stats["target_declined_errors"] = 1
-                self._stats["target_reopened_count"] = 0
-            logger.info(
-                f"Phase C target-reconcile: "
-                f"declined={self._stats['target_declined_count']}, "
-                f"reopened={self._stats['target_reopened_count']}, "
-                f"errors={self._stats['target_declined_errors']}"
-            )
+            self._stats.update(reconcile_targets(self.pb, self.year))
 
         # Log cache statistics if monitor is available
         if self.cache_monitor:
@@ -2212,6 +2202,26 @@ class RequestOrchestrator:
                 f"{len(person_source_fields)} persons (per-field granular clear)"
             )
 
+    def _clear_changed_answers(self, raw_requests: list[dict[str, Any]]) -> None:
+        """Delete the requests made from the old text of each answer the import marked changed.
+
+        Without this a new friend would be saved beside the old one, and a new age preference refused as already
+        there. Staff's edits of the old requests go with them (owner ruling, 2026-12-18). An answer read again with
+        its text unchanged is not marked, so its requests stay.
+        """
+        cleared = 0
+        for row in raw_requests:
+            requester = int(row["requester_cm_id"])
+            for field in row.get("_changed_fields", []):
+                try:
+                    cleared += self.request_repository.delete_from_answer(requester, field, self.year)
+                except Exception as e:
+                    # What is left would hide the new request, so the answer waits for the next run.
+                    logger.error(f"Could not remove the old {field} requests of {requester}: {e}")
+                    self._failed_source_request_ids.add(self._source_request_ids[(requester, field)])
+        if cleared:
+            logger.info(f"Removed {cleared} requests made from answers that have changed since")
+
     async def _create_bunk_requests(
         self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]
     ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
@@ -2266,9 +2276,9 @@ class RequestOrchestrator:
         for bunk_request in validated_requests:
             try:
                 # Create new request with primary source link. Cross-run DB merge is
-                # intentionally unsupported: duplicate avoidance is handled upstream by
-                # content-hash change detection (clears `processed` on change) plus granular
-                # clear-then-recreate, so the deduplicator never flags a DB match to merge.
+                # intentionally unsupported: duplicate avoidance is handled upstream. The import
+                # marks an answer whose text changed, and _clear_changed_answers removes what the
+                # old text made, so the deduplicator never flags a DB match to merge.
                 outcome = self._save_new_request_with_source_link(bunk_request)
             except Exception as e:
                 logger.error(f"Failed to save bunk request: {e}")

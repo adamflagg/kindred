@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
-import { ConfigTab } from '../../components/admin/ConfigTab'
+import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
 
@@ -56,14 +56,14 @@ vi.mock('../../contexts/AuthContext', () => ({
 }))
 
 describe('button capture 12b: config tab', () => {
-  it('ConfigTab.tsx:254 save all changes (forestSaveLg)', () => {
+  it('SummerSetupPage.tsx:254 save all changes (forestSaveLg)', () => {
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={['/manage/config/solver']}>
+        <MemoryRouter initialEntries={['/summer/setup/optimizer']}>
           <Routes>
-            <Route path="/manage/config/:category" element={<ConfigTab />} />
+            <Route path="/summer/setup/:tab" element={<SummerSetupPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>

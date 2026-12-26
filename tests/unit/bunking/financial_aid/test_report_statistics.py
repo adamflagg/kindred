@@ -3,6 +3,7 @@ fictional received requests (report_fixtures): the camp table's tiers, three fam
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
 from bunking.financial_aid.reports.facts import ReportRequest
@@ -11,6 +12,7 @@ from bunking.financial_aid.reports.statistics import (
     CancelledRow,
     RoundChip,
     StatisticsRow,
+    outcome_kinds,
     outcomes,
     recipients_cancelled,
     statistics,
@@ -206,6 +208,21 @@ def test_outcomes_count_accepted_appealed_and_waiting_per_pool_and_overall() -> 
     assert (camp.appealed, camp.appealed_asked, camp.waiting) == (1, Decimal(600), 1)
     assert (weekend.pool, weekend.waiting) == ("weekend_pool", 1)
     assert (every.pool, every.accepted, every.appealed, every.waiting) == (None, 1, 1, 2)
+
+
+def test_a_round_1_holding_only_the_camps_match_is_not_waiting_for_a_response() -> None:
+    """Nobody has offered these families anything: CampMinder posted the camp's match. The match is still Awarded."""
+    converted = req("form", replace(rnd(1, ask="2000", posted="400"), match_lock_only=True))
+    match_only = replace(req("match", rnd(1, posted="400"), household=1000002, person=1000012), match_only=True)
+    offered = req("offered", rnd(1, ask="2000", posted="900"), household=1000003, person=1000013)
+    assert [outcome_kinds(r) for r in (converted, match_only, offered)] == [
+        frozenset(),
+        frozenset(),
+        frozenset({"waiting"}),
+    ]
+    *_, every = outcomes([converted, match_only, offered])
+    assert every.waiting == 1
+    assert [r.awarded() for r in (converted, match_only)] == [Decimal(400), Decimal(400)]
 
 
 def test_outcomes_name_the_unpooled_requests_apart_from_the_every_request_row() -> None:

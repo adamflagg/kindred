@@ -101,14 +101,11 @@ describe('AppLayout on a Camperships page', () => {
   // Users and Manage left the bar for the user menu, so the divider that ended the
   // section has nothing to separate and is gone.
   // Final audit M-E5: only the Camperships subbar gets the kit's white 26px Season picker.
-  // chrome-m1: the opaque wrapper hid body::before's grid; Camperships alone lets it show.
-  it('lets the page grid show on Camperships only (the wrapper is not opaque there)', () => {
+  // Owner, 2026-12-23 (#3123): the grid and glow are gone, so Camperships' see-through wrapper has nothing to show.
+  it.each(['/aid/requests', '/bunking'])('paints the plain page colour on %s', (route) => {
     granted = [VIEW]
-    const aid = renderAt('/aid/requests')
-    expect(aid.container.firstElementChild).not.toHaveClass('bg-background')
-    aid.unmount()
-    const summer = renderAt('/bunking')
-    expect(summer.container.firstElementChild).toHaveClass('bg-background')
+    const { container } = renderAt(route)
+    expect(container.firstElementChild).toHaveClass('bg-background')
   })
 
   // chrome-4 (owner, every program): the subbar row is 48px and <main> has 20px above, as the mock.

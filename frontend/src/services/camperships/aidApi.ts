@@ -98,6 +98,7 @@ import type {
   ApiAidWithdrawIn,
   ApiAidCommitteeReport,
   ApiAidPastSeasons,
+  ApiAidPrices,
   ApiAidPrograms,
   ApiAidDevelopment,
   ApiAidZip,
@@ -1477,6 +1478,19 @@ export function fetchAidCommitteeReport(
   )
 }
 
+/** Prices beside aid (kindred#3668), seasons 2022 → `year`; live only. `view`. */
+export function fetchAidPricesReport(
+  fetchWithAuth: FetchWithAuth,
+  year: number
+): Promise<ApiAidPrices> {
+  return fetchAidReport<ApiAidPrices>(
+    fetchWithAuth,
+    `${String(year)}/prices`,
+    {},
+    'Failed to load prices beside aid'
+  )
+}
+
 /**
  * The requests behind one Statistics or Programs count (D20; #2974): `GET /reports/{year}/{report}/requests`
  * with the count's address (the same chips, basis and reporting control as its read) and the grid's as-of.
@@ -1595,21 +1609,6 @@ export function addAidRequest(
     `${BASE}/requests/${String(year)}/additions`,
     body,
     "Couldn't add the request"
-  )
-}
-
-/** Mark Reviewed (owner Q2-A; casework): a request the dashboard made from a registration ask is right. */
-export function reviewAidAddition(
-  fetchWithAuth: FetchWithAuth,
-  year: number,
-  additionId: string
-): Promise<AddedRequestOut> {
-  return send<AddedRequestOut>(
-    fetchWithAuth,
-    'POST',
-    `${BASE}/requests/${String(year)}/additions/${encodeURIComponent(additionId)}/review`,
-    undefined,
-    "Couldn't mark it reviewed"
   )
 }
 

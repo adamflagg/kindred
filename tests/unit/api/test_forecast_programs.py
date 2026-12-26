@@ -616,14 +616,38 @@ class TestAllPrograms:
         assert (everyone.budget_revenue, everyone.actual_revenue, everyone.goal_revenue) == (4000, 1980, 1980)
         assert (page.weekend.total.enrolled, page.bay_area.total.enrolled) == (1, 1)
 
+    @pytest.mark.parametrize("goals", [{}, {WEEKEND: 2}])
+    async def test_it_has_no_goal_until_every_section_has_one(self, goals: dict[int | str, int]) -> None:
+        """The owner's mock with no goals entered: summer's goal alone is not a goal for every program."""
+        page = await Seasons(
+            {2027: [app(1, WEEKEND, "2026-11-03"), app(2, YEAR_ONE, "2026-11-03")]},
+            goals=goals,
+            prices={WEEKEND: 700, YEAR_ONE: 300},
+        ).programs(summer=summer(participant_goal=200, goal_enrolled=98, budget_revenue=2000.0, actual_revenue=980.0))
+
+        everyone = page.all_programs
+        assert (everyone.enrolled, everyone.actual_revenue) == (102, 1980)
+        assert (everyone.participant_goal, everyone.goal_enrolled, everyone.pct_of_goal) == (None, None, None)
+        assert (everyone.participants_vs_budget, everyone.budget_revenue, everyone.revenue_delta) == (None, None, None)
+
+    async def test_a_section_with_no_programs_does_not_hold_the_goal_back(self) -> None:
+        page = await Seasons(
+            {2027: [app(1, WEEKEND, "2026-11-03")]},
+            sessions={2027: _sessions(2027, *(spec for spec in EVERYTHING if spec[0] == WEEKEND))},
+            goals={WEEKEND: 2},
+        ).programs(summer=summer(participant_goal=200, goal_enrolled=98))
+
+        assert page.bay_area.rows == []
+        assert page.all_programs.participant_goal == 202
+
     async def test_a_budget_whose_revenue_is_unknown_is_never_compared(self) -> None:
         """An infant with no infant fee: the weekends' revenue is unknown, not 0 against their whole budget."""
         page = await Seasons(
             {2027: [app(1, FC1, "2026-11-03")]},
             born={1: date(2026, 1, 1)},
-            goals={FC1: 10},
+            goals={FC1: 10, YEAR_ONE: 1},
             rates={FC1: FamilyRate(Decimal(500), None)},
-        ).programs(summer=summer(budget_revenue=2000.0, actual_revenue=980.0))
+        ).programs(summer=summer(participant_goal=200, budget_revenue=2000.0, actual_revenue=980.0))
 
         everyone = page.all_programs
         assert (everyone.budget_revenue, everyone.goal_revenue) == (7000, None)

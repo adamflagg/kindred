@@ -100,7 +100,7 @@ class EnrollmentInfo:
     """Enrollment data for a person in a specific year.
 
     Captures both the bunking session and the CampMinder enrollment status,
-    enabling disposition decisions (decline cancelled, keep waitlisted pending).
+    enabling disposition decisions (decline cancelled and waitlisted).
     """
 
     session_cm_id: int

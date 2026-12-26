@@ -1,4 +1,7 @@
-/** A board whose cabins or campers could not be read says so and offers a retry, instead of drawing an empty board. */
+/**
+ * A board whose cabins or campers are not here yet says it is loading, and one whose read failed says so and offers a
+ * retry. Neither is drawn as an empty board.
+ */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,6 +126,9 @@ function failed(): Read {
   }
 }
 
+/** Not answered yet: the first try, or the quiet second one after a failure. */
+const loading = (): Read => ({ data: undefined, refetch: vi.fn() })
+
 beforeEach(() => {
   reads.bunks = { data: [], refetch: vi.fn() }
   reads.campers = { data: [], refetch: vi.fn() }
@@ -178,5 +184,43 @@ describe('SessionView when a read fails', () => {
 
     expect(screen.getByRole('link', { name: 'Campers' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Requests' })).toBeInTheDocument()
+  })
+})
+
+const LOADING = 'Loading the board...'
+
+describe('SessionView while a read is still being tried', () => {
+  it.each([
+    ['bunks', 'campers', 'the board'],
+    ['bunks', 'bunks', 'the board'],
+    ['campers', 'campers', 'the campers table'],
+    ['campers', 'bunks', 'the campers table'],
+  ] as const)('on the %s tab, a pending %s read stands in for %s', (tab, read, content) => {
+    reads[read] = loading()
+    renderTab(tab)
+
+    expect(screen.getByText(LOADING)).toBeVisible()
+    expect(screen.getByText(content)).not.toBeVisible()
+    expect(screen.queryByText('area stats')).not.toBeInTheDocument()
+  })
+
+  it('leaves the other tabs alone, with no number on a tab still being counted', () => {
+    reads.campers = loading()
+    reads.count = loading()
+    renderTab('friends')
+
+    expect(screen.getByText('the graph')).toBeVisible()
+    expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Campers' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Requests' })).toBeInTheDocument()
+  })
+
+  it('says one failed when the other is still loading', () => {
+    reads.campers = failed()
+    reads.bunks = loading()
+    renderTab('bunks')
+
+    expect(screen.getByText(ERROR)).toBeVisible()
+    expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
   })
 })

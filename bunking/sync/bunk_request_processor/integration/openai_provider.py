@@ -514,7 +514,7 @@ class OpenAIProvider(AIProvider):
             target_name=parsed_request.target_name or "",
             requester_name=context.requester_name or "Unknown",
             requester_cm_id=str(context.requester_cm_id),
-            requester_school=ctx.get("requester_school", "Unknown"),
+            requester_school=ctx.get("requester_school") or "Unknown",
             candidates_text=candidates_text,
             local_confidence=str(ctx.get("local_confidence", 0)),
             ambiguity_reason=ctx.get("ambiguity_reason", "multiple matches"),

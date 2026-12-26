@@ -1,9 +1,10 @@
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
-import { maxGap } from '../../utils/sessionMax'
+import { maxGap, maxWaits } from '../../utils/sessionMax'
 import { sameSessionIn } from '../../utils/sessionLineage'
 import {
+  otherLengthTest,
   pairSessions,
   sessionsWithNobody,
   type PairingSeasons,
@@ -35,8 +36,10 @@ export interface SessionDetailRow {
   priorEnrolled: number | null
   /** Current minus prior; a retired row's is minus its prior count. */
   delta: number | null
-  /** A prior-year session with no current match: it was not offered this year. */
+  /** A prior-year session with no current match: it was not offered this year, or not at the picked length. */
   retired: boolean
+  /** `retired`, but only because it runs at another length than the one picked. */
+  otherLength: boolean
   /** A picked split: who this row's comparison counts, or whose row counts this one (Today's words). */
   together: string | null
   /** The campers `delta` compares when that is not `enrolled`: a split's parts together, each camper once. */
@@ -55,11 +58,12 @@ export interface PickedCampers {
   prior: number
 }
 
-function maxWords({ count, capacity, max_missing, max_with }: SessionBreakdown) {
+function maxWords(row: SessionBreakdown) {
+  const { count, capacity, max_with } = row
   const others = max_with?.join(', ') ?? null
   const none = capacity === null && count > 0
   return {
-    noMax: none ? (others === null ? maxGap(max_missing) : `counted with ${others}`) : null,
+    noMax: none ? (others === null ? maxGap(maxWaits(row)) : `counted with ${others}`) : null,
     maxWith: capacity === null ? null : others,
     inMax: capacity !== null || others !== null,
   }
@@ -166,6 +170,9 @@ function applyServerPairs(
  *
  * With one session picked (`picked`) that is several sessions in either year (a split or a merge), the rows are
  * all one program: they compare together, each camper once, on one row, as the cards and Today do (`pairSplit`).
+ *
+ * `run`, the sessions each season ran in the page's scope, tells a retired row that runs at another length than the
+ * picked one from a session not offered.
  */
 export function buildSessionDetailRows(
   currentRows: readonly SessionBreakdown[],
@@ -173,7 +180,8 @@ export function buildSessionDetailRows(
   isComparing: boolean,
   seasons: PairingSeasons | null,
   picked?: PickedCampers,
-  serverPairs?: readonly ApiOverviewPair[]
+  serverPairs?: readonly ApiOverviewPair[],
+  run?: SessionsRun
 ): SessionDetailRow[] {
   const comparing = isComparing && priorRows != null && seasons != null
   const current = comparing ? rollUpTliSessions(currentRows) : currentRows
@@ -201,6 +209,7 @@ export function buildSessionDetailRows(
       priorEnrolled,
       delta: priorEnrolled != null ? session.count - priorEnrolled : null,
       retired: false,
+      otherLength: false,
       together: null,
       compared: null,
       partOfLead: false,
@@ -241,6 +250,7 @@ export function buildSessionDetailRows(
     }
     return rows
   }
+  const atOtherLength = otherLengthTest(currentRows, seasons, run)
   for (const p of retired) {
     if (addedIn.has(p.session_cm_id)) continue
     rows.push({
@@ -257,6 +267,7 @@ export function buildSessionDetailRows(
       priorEnrolled: p.count,
       delta: -p.count,
       retired: true,
+      otherLength: atOtherLength(p),
       together: null,
       compared: null,
       partOfLead: false,

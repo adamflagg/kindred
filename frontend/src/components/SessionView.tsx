@@ -51,7 +51,11 @@ import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { StickyNav } from '../kit/AppNav'
 import { LoadError } from '../kit/QueryGuard'
-import { StateLine } from '../kit/States'
+import { LoadingBlock, StateLine } from '../kit/States'
+import type { Bunk, Camper } from '../types/app-types'
+
+const NO_BUNKS: Bunk[] = []
+const NO_CAMPERS: Camper[] = []
 
 export default function SessionView() {
   const { sessionId, '*': tabPath } = useParams<{
@@ -64,8 +68,7 @@ export default function SessionView() {
   const { isLoading: authLoading } = useAuth()
   const { fetchWithAuth } = useApiWithAuth()
   const {
-    currentScenario,
-    isProductionMode,
+    currentScenario: openScenario,
     scenarios,
     loadScenarios,
     selectScenario,
@@ -88,15 +91,14 @@ export default function SessionView() {
   }, [canManage, activeTab, sessionId, search, navigate])
 
   // Session hierarchy hook - handles session lookups, sub-sessions, AG sessions
-  const {
-    session,
-    allSessionsForLookup,
-    subSessions,
-    agSessions,
-    showAgArea,
-    selectedSession,
-    missing,
-  } = useSessionHierarchy({ sessionId, tabPath: tabPath ?? '' })
+  const { session, allSessionsForLookup, agSessions, showAgArea, selectedSession, missing } =
+    useSessionHierarchy({ sessionId, tabPath: tabPath ?? '' })
+
+  // The provider hears which session this is after the first draw, so what it has open may still belong to the
+  // last one. That reads as CampMinder here, as on a weekend: never passed through (`scenarioForWeekend`).
+  const boardScenarioId = scenarioForWeekend(openScenario, session?.cm_id ?? null)
+  const currentScenario = boardScenarioId === '' ? null : openScenario
+  const isProductionMode = currentScenario === null
 
   // UI state
   // kindred#2538: always-mounted so ui/Modal's 150ms leave can play.
@@ -157,7 +159,7 @@ export default function SessionView() {
   // Data fetching hooks — campers must be available before handleRunSolver
   // so camperNameById (which depends on campers) can be used in the callback.
   const {
-    data: bunks = [],
+    data: loadedBunks,
     error: bunksError,
     isLoadingError: bunksFailed,
     refetch: refetchBunks,
@@ -167,6 +169,7 @@ export default function SessionView() {
     agSessions,
     currentYear,
   })
+  const bunks = loadedBunks ?? NO_BUNKS
 
   // Filtered locked set — only ids that exist in the current session's bunk
   // list. Stale ids from a previously-viewed session (no remount → raw set
@@ -213,7 +216,7 @@ export default function SessionView() {
   })
 
   const {
-    data: campers = [],
+    data: loadedCampers,
     error: campersError,
     isLoadingError: campersFailed,
     refetch: refetchCampers,
@@ -223,6 +226,7 @@ export default function SessionView() {
     currentYear,
     scenarioId: currentScenario?.id,
   })
+  const campers = loadedCampers ?? NO_CAMPERS
 
   // Nothing to draw because a read failed. A later refresh that fails keeps the board it had.
   const boardError = (campersFailed ? campersError : null) ?? (bunksFailed ? bunksError : null)
@@ -230,6 +234,9 @@ export default function SessionView() {
     if (campersFailed) void refetchCampers()
     if (bunksFailed) void refetchBunks()
   }
+  // Or because it is not here yet: the first try, or the quiet second one after a failure.
+  const boardLoading = !boardError && !(loadedCampers && loadedBunks)
+  const boardReady = !boardError && !boardLoading
 
   // #1638 — name map for resolving staff-NBW yield cm_ids to display names.
   const camperNameById = useMemo(
@@ -332,15 +339,12 @@ export default function SessionView() {
     [campers, currentYear]
   )
 
-  const { data: bunkRequestsCount = 0, isLoadingError: requestsCountFailed } = useBunkRequestsCount(
-    {
-      selectedSession,
-      sessionCmId: session?.cm_id,
-      currentYear,
-      subSessions,
-      agSessions,
-    }
-  )
+  const { data: bunkRequestsCount } = useBunkRequestsCount({
+    selectedSession,
+    sessionCmId: session?.cm_id,
+    currentYear,
+    agSessions,
+  })
 
   // Camper movement hook
   const { moveCamper, moveCampers } = useCamperMovement({
@@ -350,18 +354,18 @@ export default function SessionView() {
     fetchWithAuth,
   })
 
-  const openScenarioId = currentScenario?.id ?? null
+  const graphScenarioId = currentScenario?.id ?? null
   // Ask for the session graph on load (only if the session has bunk requests). Nothing here reads the
   // answer: the request fills the API's own cache, which a cabin's graph window is then built from.
   useEffect(() => {
     // Wait for auth to complete before fetching (prevents race condition)
     if (authLoading) return
-    if (!selectedSession || bunkRequestsCount === 0) return
+    if (!selectedSession || !bunkRequestsCount) return
 
     const sessionCmId = parseInt(selectedSession, 10)
     if (!isNaN(sessionCmId)) {
       socialGraphService
-        .getSessionSocialGraph(sessionCmId, currentYear, fetchWithAuth, openScenarioId)
+        .getSessionSocialGraph(sessionCmId, currentYear, fetchWithAuth, graphScenarioId)
         .catch((error) => {
           // Only log actual errors, not empty graphs
           if (!error.message?.includes('no social graph data')) {
@@ -369,7 +373,7 @@ export default function SessionView() {
           }
         })
     }
-  }, [authLoading, selectedSession, currentYear, bunkRequestsCount, fetchWithAuth, openScenarioId])
+  }, [authLoading, selectedSession, currentYear, bunkRequestsCount, fetchWithAuth, graphScenarioId])
 
   // Handle clear dialog close after successful clear
   const onClearAssignments = async () => {
@@ -391,12 +395,6 @@ export default function SessionView() {
   }
 
   const selectedSessionCmId = parseInt(selectedSession ?? '', 10)
-
-  // Board notes: the same scoped selection rule as the weekend board -- a
-  // scenario selected for another session reads as CampMinder live, never
-  // passed through (`scenarioForWeekend`). Computed once so the id passed to
-  // `SubjectNotesScope` and the name gate below it can never disagree.
-  const notesScenarioId = scenarioForWeekend(currentScenario, session.cm_id || null)
 
   return (
     <div>
@@ -441,10 +439,10 @@ export default function SessionView() {
         <SessionTabs
           sessionId={sessionId}
           activeTab={activeTab}
-          camperCount={campersFailed ? undefined : campers.length}
-          requestCount={requestsCountFailed ? undefined : bunkRequestsCount}
+          camperCount={loadedCampers?.length}
+          requestCount={bunkRequestsCount}
           canManage={canManage}
-          sessionCmId={session.cm_id ?? undefined}
+          sessionCmId={session.cm_id}
           agSessionCmIds={agSessions.map((s) => s.cm_id)}
           sessionName={session.name}
           campers={campers}
@@ -452,7 +450,7 @@ export default function SessionView() {
         />
 
         {/* Contextual Bar - Area filter + Stats (Bunks tab only) */}
-        {activeTab === 'bunks' && !boardError && (
+        {activeTab === 'bunks' && boardReady && (
           <AreaFilterBar
             selectedArea={selectedBunkArea}
             onAreaChange={setSelectedBunkArea}
@@ -470,22 +468,24 @@ export default function SessionView() {
         {boardError && (activeTab === 'bunks' || activeTab === 'campers') && (
           <LoadError label="board" error={boardError} onRetry={retryBoard} />
         )}
+        {boardLoading && (activeTab === 'bunks' || activeTab === 'campers') && (
+          <LoadingBlock variant="sessions">Loading the board...</LoadingBlock>
+        )}
 
         {/* Bunks Tab - preserves drag state and complex board state */}
-        <Activity mode={activeTab === 'bunks' && !boardError ? 'visible' : 'hidden'}>
+        <Activity mode={activeTab === 'bunks' && boardReady ? 'visible' : 'hidden'}>
           <BunkRequestProvider sessionCmId={session.cm_id || 0}>
             <CamperHistoryProvider
               sessionCmId={session.cm_id || 0}
               camperPersonIds={campers.map((c) => c.person_cm_id)}
             >
-              {/* Board notes: notesScenarioId above. Notes are editable on
-                  the live view even though summer placement is not (a note
-                  is not a placement). */}
+              {/* Notes are editable on the live view even though summer
+                  placement is not (a note is not a placement). */}
               <SubjectNotesScope
                 year={currentYear}
                 sessionCmId={session.cm_id || 0}
-                scenarioId={notesScenarioId}
-                scenarioName={notesScenarioId === '' ? '' : (currentScenario?.name ?? '')}
+                scenarioId={boardScenarioId}
+                scenarioName={currentScenario?.name ?? ''}
                 canManage={canManage}
               >
                 <BunkingBoardByArea
@@ -510,7 +510,7 @@ export default function SessionView() {
         </Activity>
 
         {/* Campers Tab - preserves filter/sort state */}
-        <Activity mode={activeTab === 'campers' && !boardError ? 'visible' : 'hidden'}>
+        <Activity mode={activeTab === 'campers' && boardReady ? 'visible' : 'hidden'}>
           <CampersView
             sessionId={selectedSession}
             session={session}

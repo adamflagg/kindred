@@ -29,7 +29,7 @@ class GapsResponse(BaseModel):
     """Three-tier gap classification response."""
 
     canonical_no_coords: list[GapItem] = Field(
-        description="Known canonical entries (in static lookup) missing coordinates"
+        description="Known entries (in the static lookup, or approved by staff) missing coordinates"
     )
     non_canonical_grouped: list[GapItem] = Field(
         description="Non-canonical entries with multiple source variants (discovered by clustering)"
@@ -117,6 +117,15 @@ class OverrideResponse(BaseModel):
     nominatim_status: str | None = Field(
         default=None, description="Nominatim lookup status: resolved, no_result, ambiguous"
     )
+
+
+class PlaceCoords(BaseModel):
+    """A place staff located by hand: its name and its spot, and nothing about who saved it or why."""
+
+    category: GeoCategory = Field(description="Category: city, school, or congregation")
+    name: str = Field(description="The canonical name the map looks up")
+    lat: float = Field(description="Latitude coordinate")
+    lng: float = Field(description="Longitude coordinate")
 
 
 class MergeRequest(BaseModel):

@@ -32,7 +32,9 @@ type requestGateFixture struct {
 	csvPath string
 }
 
-func newRequestGateFixture(t *testing.T) *requestGateFixture {
+// newRequestImportTestApp is a season's tables as the whole CSV import (RunSync) reads and writes
+// them: persons, attendees, both request tables and sync_runs with one clean attendee sync.
+func newRequestImportTestApp(t *testing.T) core.App {
 	t.Helper()
 	app := newZombieSweepTestApp(t)
 	addEnrollmentTable(t, app)
@@ -46,17 +48,31 @@ func newRequestGateFixture(t *testing.T) *requestGateFixture {
 	}
 	attendees.Fields.Add(&core.TextField{Name: "status"})
 	attendees.Fields.Add(&core.RelationField{Name: "person", CollectionId: persons.Id, MaxSelect: 1})
+	sessions := core.NewBaseCollection("camp_sessions")
+	sessions.Fields.Add(&core.TextField{Name: "session_type"}, &core.DateField{Name: "end_date"})
+	if err := app.Save(sessions); err != nil {
+		t.Fatalf("save camp_sessions: %v", err)
+	}
+	attendees.Fields.Add(&core.RelationField{Name: "session", CollectionId: sessions.Id, MaxSelect: 1})
 	if err := app.Save(attendees); err != nil {
 		t.Fatalf("save attendees: %v", err)
 	}
+	return app
+}
+
+func newRequestGateFixture(t *testing.T) *requestGateFixture {
+	t.Helper()
+	app := newRequestImportTestApp(t)
 	f := &requestGateFixture{app: app, csvPath: filepath.Join(t.TempDir(), "requests.csv")}
 
 	saveRec(t, app, "persons", map[string]any{"cm_id": gateStayingCM})
 	saveRec(t, app, "persons", map[string]any{"cm_id": gateZombieCM})
 	seedOBR(t, app, gateMissingCM, gateYear)
-	for _, cmID := range []int{gateMissingCM, gateZombieCM} {
+	// The zombie's is from a question this file has no column for: a blank cell would withdraw it
+	// whatever the attendee sync says (withdrawAnswer).
+	for cmID, field := range map[int]string{gateMissingCM: "bunk_request_form", gateZombieCM: "internal_notes"} {
 		seedZombieBR(t, app, cmID, gateYear, "manual", []string{"manual"})
-		seedZombieBR(t, app, cmID, gateYear, "bunk_request_form", []string{"bunk_request_form"})
+		seedZombieBR(t, app, cmID, gateYear, field, []string{field})
 	}
 	f.enroll(t, gateStayingCM)
 
@@ -73,12 +89,18 @@ func newRequestGateFixture(t *testing.T) *requestGateFixture {
 // enroll adds the camper's attendee row, as a full CampMinder feed does.
 func (f *requestGateFixture) enroll(t *testing.T, cmID int) {
 	t.Helper()
-	person, err := f.app.FindFirstRecordByData("persons", "cm_id", cmID)
+	enrollInSeason(t, f.app, cmID, gateYear)
+}
+
+// enrollInSeason gives a stored person an active enrollment in one season.
+func enrollInSeason(t *testing.T, app core.App, cmID, year int) {
+	t.Helper()
+	person, err := app.FindFirstRecordByData("persons", "cm_id", cmID)
 	if err != nil {
 		t.Fatalf("find person %d: %v", cmID, err)
 	}
-	saveRec(t, f.app, "attendees", map[string]any{
-		"person_id": cmID, "person": person.Id, "year": gateYear, "status": "enrolled", "status_id": 2,
+	saveRec(t, app, "attendees", map[string]any{
+		"person_id": cmID, "person": person.Id, "year": year, "status": "enrolled", "status_id": 2,
 	})
 }
 

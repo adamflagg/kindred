@@ -202,3 +202,78 @@ describe('Forecast at Day 1 of an opening', () => {
     expect(asked().at(-1)?.has('opening')).toBe(false)
   })
 })
+
+describe('Forecast, changing seasons with a week in force', () => {
+  const goTo = async (year: number, again: () => void) => {
+    season.year = year
+    again()
+    await waitFor(() => expect(asked().at(-1)?.get('year')).toBe(String(year)))
+  }
+  const liveRead = (year: number) =>
+    waitFor(() =>
+      expect(
+        screen.getByText(`Budget goals and revenue projections for ${String(year)}`)
+      ).toBeInTheDocument()
+    )
+  /** The days the table was asked for in that season; null is the live read. */
+  const daysAsked = (year: number) =>
+    mockFetch.mock.calls
+      .map(([url]) => new URL(String(url), 'http://localhost'))
+      .filter((u) => u.pathname === '/api/metrics/forecast')
+      .filter((u) => u.searchParams.get('year') === String(year))
+      .map((u) => u.searchParams.get('day_offset'))
+
+  it.each([
+    ['mid-week', today],
+    ["on a week's last day", { ...today, day_offset: 34 }],
+  ])('comes back from a past season to Today, %s', async (_when, liveToday) => {
+    weeks[2027] = loaded([liveToday, week(4), week(3)])
+    serve()
+    const { again } = show()
+    await picker()
+    await goTo(2026, again)
+    await waitFor(() => expect(daysAsked(2026)).toContain('34'))
+
+    season.year = 2027
+    again()
+    await liveRead(2027)
+    expect((await picker()).selectedOptions[0]).toHaveTextContent('Week 5 (Today)')
+    // The live read, never this week as it stood on a day
+    expect(daysAsked(2027)).toEqual([null])
+  })
+
+  it('drops the week in a season whose registration has not opened', async () => {
+    season.year = 2026
+    weeks[2027] = loaded([])
+    serve()
+    const { again } = show()
+    await userEvent.selectOptions(await picker(), 'Week 4')
+    await waitFor(() => expect(daysAsked(2026)).toContain('27'))
+
+    await goTo(2027, again)
+    expect(daysAsked(2027)).toEqual([null])
+    await liveRead(2027)
+
+    // Gone for good, not waiting behind the season
+    season.year = 2026
+    again()
+    await liveRead(2026)
+  })
+
+  it.each([
+    ['while its weeks load', { isPending: true }],
+    ['when its weeks fail to load', { isPending: false }],
+  ])('keeps the week %s', async (_when, notLoaded) => {
+    season.year = 2026
+    weeks[2027] = notLoaded
+    serve()
+    const { again } = show()
+    await userEvent.selectOptions(await picker(), 'Week 4')
+    await goTo(2027, again)
+    expect(daysAsked(2027)).toEqual(['27'])
+
+    weeks[2027] = loaded([today, week(4), week(3)])
+    again()
+    expect((await picker()).selectedOptions[0]).toHaveTextContent('Week 4')
+  })
+})

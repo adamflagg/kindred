@@ -8,9 +8,9 @@ and cities with no tidied name, and returners from outside the picked group.
 
 A new clickable figure needs its line in the page's function below: the breakdown type and value its click sends.
 
-Not held here, because which side is right is a question for staff, not for a test: "Enrollment by Session Length" stacks
-sessions, so a camper in two sessions of one length counts twice on its bar and is one row on its list. The bar is held to
-the sessions named on the rows instead.
+One bar is longer than its list on purpose (owner, 2026-12-23): "Enrollment by Session Length" counts a camper once per
+session, as Overview's length table does, so a camper in two sessions of one length counts twice on its bar and is one row
+on its list. On At Camp a line under the bar says so. The bar is held to the sessions named on the rows (`by_session`).
 """
 
 import random

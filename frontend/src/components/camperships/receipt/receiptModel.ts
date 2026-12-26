@@ -120,6 +120,7 @@ const LIMITS: Readonly<Record<string, string>> = {
   cost_unknown: 'cost not known',
   ask_missing: 'no ask entered',
   r1_unknown: 'Round 1 not worked out',
+  match: "lowered by the camp's match",
 }
 const NOT_LIMITS = new Set(['table', 'full_cost'])
 
@@ -177,6 +178,56 @@ function incentiveOf(step: AidTraceStep): number {
   }
   const match = INCENTIVE_NOTE.exec(step.note ?? '')
   return match ? Number(match[1]) : 0
+}
+
+/**
+ * How the camp's match lowered Round 1's potential (engine.py `_potential`), for the words beside the figure:
+ * `equals`: the percentage's own figure less the match (and any grant) is the potential, so "=" is true. The rest
+ * name what set it instead: `minimum`, the season's minimum in full; `part_minimum`, less than that (what the match
+ * leaves of it, or of the cost); `nothing`; and `cost`, a program outside the grants offset, where the match comes
+ * off no award and the regular part only stops at the cost less the match.
+ */
+interface MatchWorking {
+  readonly how: 'equals' | 'minimum' | 'part_minimum' | 'nothing' | 'cost'
+  /** The match, as money. */
+  readonly match: string
+  /** The match comes off the cost, before the percentage (offset mode `reduce_cost_basis`). */
+  readonly offCost: boolean
+}
+
+const sameMoney = (a: number, b: number) => Math.abs(a - b) < 0.005
+
+/** Null when the match lowered nothing: the engine binds the potential by `match` only when it did. */
+function matchWorking(
+  potential: AidTraceStep,
+  trace: readonly AidTraceStep[]
+): MatchWorking | null {
+  const i = potential.inputs ?? {}
+  if (potential.bound !== 'match' || isBlank(i['match']) || isBlank(i['cost'])) return null
+  const [share, cost, grants, minimum, match, value] = [
+    Number(i['pct']) / 100,
+    Number(i['cost']),
+    Number(i['grants'] ?? 0),
+    Number(i['minimum']),
+    Number(i['match']),
+    Number(potential.value),
+  ]
+  // The grants step names the offset mode only for a program grants offset (grants.py).
+  const mode = trace.find((t) => t.key === 'grants')?.inputs?.['offset_mode']
+  const offCost = mode === 'reduce_cost_basis'
+  const figure = offCost
+    ? share * Math.max(cost - grants - match, 0)
+    : share * cost - grants - match
+  const how = isBlank(mode)
+    ? 'cost'
+    : sameMoney(value, figure)
+      ? 'equals'
+      : sameMoney(value, 0)
+        ? 'nothing'
+        : sameMoney(value, minimum)
+          ? 'minimum'
+          : 'part_minimum'
+  return { how, match: money(i['match']), offCost }
 }
 
 const CEILING_HOW = 'adjusted income is above the income ceiling, so there is no award'
@@ -330,6 +381,26 @@ function howBase(
       const reduceCost =
         grants !== 0 &&
         trace.find((t) => t.key === 'grants')?.inputs?.['offset_mode'] === 'reduce_cost_basis'
+      const matched = matchWorking(step, trace)
+      if (matched) {
+        const rate = pct(i['pct'])
+        const cost = money(i['cost'])
+        const theMatch = `the camp's match ${matched.match}`
+        if (matched.how === 'cost') {
+          return { base: `${rate} × ${cost}, limited to the cost less ${theMatch}` }
+        }
+        const less =
+          grants !== 0 ? `less grants ${money(grants)} and ${theMatch}` : `less ${theMatch}`
+        const ended = {
+          equals: '',
+          minimum: `, raised to the ${money(i['minimum'])} minimum`,
+          part_minimum: ', raised to the minimum',
+          nothing: ', which leaves $0',
+        }[matched.how]
+        return {
+          base: `${rate} × ${matched.offCost ? `(${cost} ${less})` : `${cost} ${less}`}${ended}`,
+        }
+      }
       const basis = reduceCost
         ? `(${money(i['cost'])} less grants ${money(grants)})`
         : money(i['cost'])
@@ -569,6 +640,54 @@ export function receiptSentence(trace: readonly AidTraceStep[]): ReceiptSentence
     endRound(n)
   }
 
+  /** Round 1 when the camp's match lowered it: what the match came off, then the figure or the limit it left. */
+  const matchedRound1 = (
+    { how, match, offCost }: MatchWorking,
+    r1: AidTraceStep,
+    share: AidTraceStep,
+    cost: AidTraceStep,
+    potential: AidTraceStep,
+    grants: AidTraceStep | undefined
+  ) => {
+    figure(stepValue(share))
+    plain(offCost ? ' of (' : ' of ')
+    figure(stepValue(cost))
+    if (how === 'cost') {
+      plain(', ')
+      parts.push({ text: `limited to the cost less the camp's match ${match}`, kind: 'bound' })
+      plain(' → ')
+      figure(stepValue(potential))
+    } else {
+      plain(offCost ? ' less ' : ', less ')
+      if (grants) {
+        figure(stepValue(grants))
+        plain(' in grants and ')
+      }
+      plain("the camp's match ")
+      figure(match)
+      if (offCost) plain(')')
+      if (how === 'equals') {
+        plain(offCost ? ' = ' : ', = ')
+        figure(stepValue(potential))
+      } else if (how === 'minimum') {
+        plain(', ')
+        parts.push({ text: `raised to the ${stepValue(potential)} minimum`, kind: 'bound' })
+      } else if (how === 'nothing') {
+        plain(', leaves ')
+        figure(stepValue(potential))
+      } else {
+        plain(', ')
+        parts.push({ text: LIMITS['minimum'] ?? '', kind: 'bound' })
+        plain(' → ')
+        figure(stepValue(potential))
+      }
+    }
+    // The match has been said: only the ask still limits the award here; anything else is rounding or an incentive.
+    if (r1.bound === 'ask') roundTail(r1, 1)
+    else if (incentiveOf(r1) === 0 && stepValue(r1) === stepValue(potential)) endRound(1)
+    else roundTail({ ...r1, bound: null }, 1)
+  }
+
   const adjusted = find('adjusted_income')
   const tier = find('income_tier')
   if (adjusted && tier) {
@@ -592,6 +711,7 @@ export function receiptSentence(trace: readonly AidTraceStep[]): ReceiptSentence
     const cost = find('cost')
     const potential = find('r1_potential')
     if (share && cost && potential) {
+      const matched = matchWorking(potential, trace)
       const grants = find('grants')
       const offset = Number(grants?.value ?? 0) > 0 ? grants : undefined
       const reduceCost = offset?.inputs?.['offset_mode'] === 'reduce_cost_basis'
@@ -611,6 +731,8 @@ export function receiptSentence(trace: readonly AidTraceStep[]): ReceiptSentence
           figure(stepValue(potential))
           roundTail(r1, 1)
         }
+      } else if (matched) {
+        matchedRound1(matched, r1, share, cost, potential, offset)
       } else {
         figure(stepValue(share))
         plain(' of ')

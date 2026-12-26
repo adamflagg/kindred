@@ -349,14 +349,6 @@ export type AdditionOut = {
    */
   request_id: string
   /**
-   * Reviewed At
-   */
-  reviewed_at?: string
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
    * Round1 Posted
    */
   round1_posted?: number | null
@@ -1139,35 +1131,6 @@ export type ApprovedSectionOut = {
 }
 
 /**
- * AskChangedOut
- *
- * OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
- * never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look).
- */
-export type AskChangedOut = {
-  /**
-   * Amount
-   */
-  amount: number
-  /**
-   * Changed On
-   */
-  changed_on: string
-  /**
-   * Made At
-   */
-  made_at: number
-  /**
-   * Reviewed
-   */
-  reviewed: boolean
-  /**
-   * Request Ask
-   */
-  request_ask?: number | null
-}
-
-/**
  * AskIn
  *
  * A family's ask for Round 2 (an appeal) or Round 3, keyed when it arrives (D91, D82). Round 3's
@@ -1854,7 +1817,7 @@ export type BecameOut = {
   /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  origin: 'form' | 'added' | 'match'
   /**
    * Ask
    */
@@ -1884,18 +1847,6 @@ export type BecameOut = {
    */
   added_reason?: string
   /**
-   * Reviewed
-   */
-  reviewed?: boolean | null
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
-  /**
    * Posted Rounds
    */
   posted_rounds?: Array<number>
@@ -1908,7 +1859,6 @@ export type BecameOut = {
    */
   form_source?: 'campminder' | 'google_form' | null
   form_change?: FormChangeOut | null
-  ask_changed?: AskChangedOut | null
   /**
    * Price Missing
    */
@@ -2333,6 +2283,10 @@ export type BunkingRequestSummary = {
    * Director Notes
    */
   director_notes?: string
+  /**
+   * People
+   */
+  people?: Array<JotformWriteInPerson>
 }
 
 /**
@@ -2865,6 +2819,12 @@ export type CancellationSessionBreakdown = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Total Cancelled
    *
@@ -3587,7 +3547,7 @@ export type ConfirmationOut = {
  * ConfirmationStateOut
  *
  * How many requests (or payer shares, on a household card) are in one confirmation state, and their
- * summed gap (in CampMinder minus posted: negative is short). "posted · 1 short $210" (D77, D59).
+ * summed gap (in CampMinder minus what the server expects there: negative is short). "posted · 1 short $210" (D77, D59).
  */
 export type ConfirmationStateOut = {
   /**
@@ -3624,10 +3584,6 @@ export type CorrectionCreate = {
    * Request Id
    */
   request_id?: string
-  /**
-   * Review Addition Id
-   */
-  review_addition_id?: string
 }
 
 /**
@@ -4398,6 +4354,10 @@ export type DevelopmentColumnOut = {
    * Requests Capped
    */
   requests_capped?: number
+  /**
+   * Awards Not Placed
+   */
+  awards_not_placed?: number
 }
 
 /**
@@ -4782,6 +4742,12 @@ export type DrilldownAttendee = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * Session CampMinder ID
@@ -4849,6 +4815,12 @@ export type DrilldownSession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Session Cm Id
    *
@@ -5854,6 +5826,14 @@ export type ForecastResponse = {
    */
   year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Sessions
    *
    * Per-session forecast data
@@ -6198,6 +6178,12 @@ export type FormIntakeRowOut = {
    */
   enrolled_session_cm_ids?: Array<number>
   /**
+   * Adult Reg Session Cm Ids
+   */
+  adult_reg_session_cm_ids?: {
+    [key: string]: number
+  }
+  /**
    * Became
    */
   became?: Array<BecameOut>
@@ -6243,8 +6229,6 @@ export type FormIntakeRowOut = {
     | 'campminder_aid'
     | 'enrolled_no_request'
     | 'session_unclear'
-    | 'registration_ask_unreviewed'
-    | 'registration_ask_changed'
     | 'request_left_session'
     | 'cancelled_no_reason'
     | 'form_changed_after_decision'
@@ -6571,8 +6555,6 @@ export type FormResponseOut = {
     | 'campminder_aid'
     | 'enrolled_no_request'
     | 'session_unclear'
-    | 'registration_ask_unreviewed'
-    | 'registration_ask_changed'
     | 'request_left_session'
     | 'cancelled_no_reason'
     | 'form_changed_after_decision'
@@ -6581,6 +6563,30 @@ export type FormResponseOut = {
     | 'form_choice_unclear'
     | 'form_pull_refused'
   >
+  request?: FormResponseRequestOut | null
+}
+
+/**
+ * FormResponseRequestOut
+ *
+ * The request of a linked response's person that it makes (or would, had another form of theirs not made it), and
+ * what becomes of it if staff Ignore… the response or link it to someone else (financial_aid_google_form.if_unlinked):
+ * withdrawn or repriced on an older form of theirs before a decision, kept and flagged after one, unchanged when it
+ * is priced on another form.
+ */
+export type FormResponseRequestOut = {
+  /**
+   * Request Id
+   */
+  request_id: string
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * If Unlinked
+   */
+  if_unlinked: 'withdrawn' | 'repriced' | 'kept' | 'unchanged'
 }
 
 /**
@@ -7164,6 +7170,10 @@ export type FundingSourcesResponse = {
    * Group Change Warning
    */
   group_change_warning?: string
+  /**
+   * Not Built
+   */
+  not_built?: Array<NotBuiltOut>
 }
 
 /**
@@ -7267,7 +7277,7 @@ export type GapsResponse = {
   /**
    * Canonical No Coords
    *
-   * Known canonical entries (in static lookup) missing coordinates
+   * Known entries (in the static lookup, or approved by staff) missing coordinates
    */
   canonical_no_coords: Array<GapItem>
   /**
@@ -8101,6 +8111,7 @@ export type GridRowOut = {
    */
   ohc_grant_in_lock?: boolean
   award_type?: AwardTypeOut | null
+  came_from?: RequestOriginOut | null
 }
 
 /**
@@ -10491,6 +10502,28 @@ export type JotformWriteInOption = {
    * Linked Filers
    */
   linked_filers?: Array<string>
+}
+
+/**
+ * JotformWriteInPerson
+ *
+ * One of the several people a board write-in stands for, from their own
+ * latest linked filing.
+ */
+export type JotformWriteInPerson = {
+  /**
+   * Name
+   */
+  name?: string
+  /**
+   * Submitted At
+   */
+  submitted_at?: string
+  accommodation: JotformAccommodationAnswer
+  /**
+   * Cpap
+   */
+  cpap?: string
 }
 
 /**
@@ -14446,6 +14479,36 @@ export type PipelineTracesByCamperResponse = {
 }
 
 /**
+ * PlaceCoords
+ *
+ * A place staff located by hand: its name and its spot, and nothing about who saved it or why.
+ */
+export type PlaceCoords = {
+  /**
+   * Category: city, school, or congregation
+   */
+  category: GeoCategory
+  /**
+   * Name
+   *
+   * The canonical name the map looks up
+   */
+  name: string
+  /**
+   * Lat
+   *
+   * Latitude coordinate
+   */
+  lat: number
+  /**
+   * Lng
+   *
+   * Longitude coordinate
+   */
+  lng: number
+}
+
+/**
  * PlaceGrantsIn
  *
  * Confirms the camper (and optionally the session) of grant lines: one, or a class in bulk
@@ -14960,6 +15023,88 @@ export type PreviewShareOut = {
 }
 
 /**
+ * PricesResponse
+ */
+export type PricesResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Figures On
+   */
+  figures_on: string
+  /**
+   * Rows
+   */
+  rows: Array<PricesRowOut>
+}
+
+/**
+ * PricesRowOut
+ *
+ * One season. What each figure counts is bunking/financial_aid/reports/prices.py's header. None: not known.
+ */
+export type PricesRowOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * To Date
+   */
+  to_date: boolean
+  /**
+   * Price Per Day
+   */
+  price_per_day: number | null
+  /**
+   * Price Change Pct
+   */
+  price_change_pct: number | null
+  /**
+   * Fees
+   */
+  fees: number | null
+  /**
+   * Aid
+   */
+  aid: number | null
+  /**
+   * Aid Pct Of Fees
+   */
+  aid_pct_of_fees: number | null
+  /**
+   * Aid Pct Of Recipient Fees
+   */
+  aid_pct_of_recipient_fees: number | null
+  /**
+   * Pct Of Campers
+   */
+  pct_of_campers: number | null
+  /**
+   * Enrolled
+   */
+  enrolled: number | null
+  /**
+   * New
+   */
+  new: number | null
+  /**
+   * Waitlisted
+   */
+  waitlisted: number | null
+  /**
+   * No Spot
+   */
+  no_spot: number | null
+  /**
+   * Unpriced
+   */
+  unpriced: Array<string>
+}
+
+/**
  * PriorSessionPart
  *
  * One session's share of a prior summary that has sessions added in. The figures are the summary's own four.
@@ -15390,6 +15535,12 @@ export type ProgramNotOffered = {
    * Name
    */
   name: string
+  /**
+   * Program Type
+   *
+   * As on the rows, so the page names it as it names them
+   */
+  program_type: string
   /**
    * Prior
    */
@@ -16955,20 +17106,15 @@ export type ReportedRecipientsResponse = {
 /**
  * RequestAdditionOut
  *
- * The addition behind an added or rule-made request (Form intake's Became and the household request card share
- * it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
- * can say "Round N is posted: undo Posted first" before it is refused, and whether it is cancelled in Kindred (Remove…
- * is refused then too: Reopen… it first).
+ * The addition behind an added request (Form intake's Became and the household request card share it): who added it,
+ * when and why; the rounds posted on its request, so Remove… can say "Round N is posted: undo Posted first" before it is
+ * refused, and whether it is cancelled in Kindred (Remove… is refused then too: Reopen… it first).
  */
 export type RequestAdditionOut = {
   /**
-   * Addition Id
-   */
-  addition_id: string
-  /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  origin: 'form' | 'added' | 'match'
   /**
    * Added By
    */
@@ -16982,17 +17128,9 @@ export type RequestAdditionOut = {
    */
   added_reason: string
   /**
-   * Reviewed
+   * Addition Id
    */
-  reviewed: boolean | null
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
+  addition_id: string
   /**
    * Posted Rounds
    */
@@ -17017,7 +17155,6 @@ export type RequestAdditionOut = {
    * Retire Reason
    */
   retire_reason?: string
-  ask_changed?: AskChangedOut | null
 }
 
 /**
@@ -17026,6 +17163,32 @@ export type RequestAdditionOut = {
  * Reporting bucket — the scorecard grouping a request rolls into.
  */
 export type RequestBucket = 'material_parent' | 'immaterial_parent' | 'staff'
+
+/**
+ * RequestOriginOut
+ *
+ * What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why. The
+ * Requests grid's `came_from`, and the facts the household card's `addition` starts from, so the mark reads the same on
+ * every page.
+ */
+export type RequestOriginOut = {
+  /**
+   * Origin
+   */
+  origin: 'form' | 'added' | 'match'
+  /**
+   * Added By
+   */
+  added_by: string
+  /**
+   * Added At
+   */
+  added_at: string
+  /**
+   * Added Reason
+   */
+  added_reason: string
+}
 
 /**
  * RequestOut
@@ -17099,7 +17262,7 @@ export type RequestOut = {
   /**
    * Origin
    */
-  origin?: 'form' | 'added' | 'registration_ask' | 'match'
+  origin?: 'form' | 'added' | 'match'
   /**
    * Form Source
    */
@@ -17574,6 +17737,12 @@ export type RetentionByPriorSession = {
    */
   prior_session: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Session Cm Id
    *
    * The session's CampMinder ID (AG folded into its parent), for lineage pairing
@@ -17655,6 +17824,12 @@ export type RetentionBySession = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Base Count
    *
@@ -18761,6 +18936,10 @@ export type RoundOut = {
    * Match Posted
    */
   match_posted?: number
+  /**
+   * Match Posted On
+   */
+  match_posted_on?: string | null
   /**
    * Match In Campminder
    */
@@ -20447,6 +20626,10 @@ export type ShareLineOut = {
    * Status
    */
   status: 'awaiting_sync' | 'confirmed' | 'short' | 'over' | 'not_in_campminder' | 'reversed' | null
+  /**
+   * Expected
+   */
+  expected?: number | null
 }
 
 /**
@@ -20703,6 +20886,10 @@ export type SocialGraphNode = {
    * Last Year Session
    */
   last_year_session?: string | null
+  /**
+   * Last Year Session Type
+   */
+  last_year_session_type?: string | null
   /**
    * Last Year Bunk
    */
@@ -21013,14 +21200,6 @@ export type SplitSourceConfig = {
    * Original Request Id
    */
   original_request_id: string
-  /**
-   * New Type
-   */
-  new_type: string
-  /**
-   * New Target Id
-   */
-  new_target_id?: number | null
 }
 
 /**
@@ -22678,6 +22857,14 @@ export type TodaySessionsResponse = {
    */
   prior_year: number
   /**
+   * Session Types
+   *
+   * Each session's session_type by its name, for this season and each one it is compared with. The answer lists sessions by name alone in places, and the page prints a name by its type
+   */
+  session_types?: {
+    [key: string]: string
+  }
+  /**
    * Rows
    *
    * This year's sessions in session order (ruling #14)
@@ -23260,8 +23447,8 @@ export type UnpushResponse = {
  * stopped there (short posting, family-level money, a round on hold, awaiting approval, declined by finance or not
  * decided, unmarked by hand, payer shares not covering it, a round decided at $0), or D152 withheld it (changed
  * after posting). A round CampMinder covers in full that tonight's tick posts is none of these (C1:
- * RoundOut.cm_pending). `label` is the pill (UNTICKED_LABELS, one map with Today's breakdown, D21); `message` is in
- * whole sentences (the household page shows it without a pill). `mark_posted`: a hand tick ("Mark posted", POST
+ * RoundOut.cm_pending). `label` is the pill (UNTICKED_LABELS, one map with Today's breakdown, D21); `message` is
+ * read beside it. `mark_posted`: a hand tick ("Mark posted", POST
  * /decisions/{year}/posted) is the way through and would be taken for this round alone (H3: only the request's
  * first unposted round); family-level money is placed in Money › To place instead, and a round not decided yet has
  * nothing to lock. A round here is never in Needs an offer (Q1).
@@ -23741,6 +23928,12 @@ export type WaitlistEnrolledSessionCount = {
    */
   session_name: string
   /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
+  /**
    * Count
    *
    * Number of waitlisted persons enrolled in this session
@@ -23889,6 +24082,12 @@ export type WaitlistSessionBreakdown = {
    * Session name
    */
   session_name: string
+  /**
+   * Session Type
+   *
+   * Its session_type, by which the page prints the name
+   */
+  session_type: string
   /**
    * Waitlisted
    *
@@ -29270,44 +29469,6 @@ export type RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAddition
 export type RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponse =
   RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponses[keyof RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponses]
 
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostData = {
-  body?: never
-  path: {
-    /**
-     * Year
-     */
-    year: number
-    /**
-     * Addition Id
-     */
-    addition_id: string
-  }
-  query?: never
-  url: '/api/financial-aid/requests/{year}/additions/{addition_id}/review'
-}
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError
-  }
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostError =
-  ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors[keyof ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors]
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: AddedRequestOut
-  }
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponse =
-  ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses[keyof ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses]
-
 export type GetFormIntakeApiFinancialAidIntakeYearFormsGetData = {
   body?: never
   path: {
@@ -33219,6 +33380,38 @@ export type GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponse
 export type GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponse =
   GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponses[keyof GetReportDevelopmentApiFinancialAidReportsYearDevelopmentGetResponses]
 
+export type GetReportPricesApiFinancialAidReportsYearPricesGetData = {
+  body?: never
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/financial-aid/reports/{year}/prices'
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetError =
+  GetReportPricesApiFinancialAidReportsYearPricesGetErrors[keyof GetReportPricesApiFinancialAidReportsYearPricesGetErrors]
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: PricesResponse
+}
+
+export type GetReportPricesApiFinancialAidReportsYearPricesGetResponse =
+  GetReportPricesApiFinancialAidReportsYearPricesGetResponses[keyof GetReportPricesApiFinancialAidReportsYearPricesGetResponses]
+
 export type GetReportDevelopmentZipApiFinancialAidReportsYearDevelopmentZipGetData = {
   body?: never
   path: {
@@ -33773,6 +33966,42 @@ export type CreateOverrideApiGeoOverridesPostResponses = {
 
 export type CreateOverrideApiGeoOverridesPostResponse =
   CreateOverrideApiGeoOverridesPostResponses[keyof CreateOverrideApiGeoOverridesPostResponses]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Season; spots saved in earlier seasons carry over
+     */
+    year: number
+  }
+  url: '/api/geo/place-coords'
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetError =
+  GetPlaceCoordsApiGeoPlaceCoordsGetErrors[keyof GetPlaceCoordsApiGeoPlaceCoordsGetErrors]
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponses = {
+  /**
+   * Response Get Place Coords Api Geo Place Coords Get
+   *
+   * Successful Response
+   */
+  200: Array<PlaceCoords>
+}
+
+export type GetPlaceCoordsApiGeoPlaceCoordsGetResponse =
+  GetPlaceCoordsApiGeoPlaceCoordsGetResponses[keyof GetPlaceCoordsApiGeoPlaceCoordsGetResponses]
 
 export type DeleteOverrideApiGeoOverridesOverrideIdDeleteData = {
   body?: never

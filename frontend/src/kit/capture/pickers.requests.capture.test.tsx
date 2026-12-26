@@ -1,5 +1,5 @@
 // Commit A for plan 05, request dialogs: select and search-result looks pinned on the unmigrated code.
-// Mocks follow CreateRequestModal.test.tsx, MergeRequestsModal.test.tsx and SplitRequestModal.test.tsx.
+// Mocks follow CreateRequestModal.test.tsx and MergeRequestsModal.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -41,7 +41,6 @@ vi.mock('../../hooks/useSessionCamperPersons', () => ({
 
 const { default: CreateRequestModal } = await import('../../components/CreateRequestModal')
 const { default: MergeRequestsModal } = await import('../../components/MergeRequestsModal')
-const { default: SplitRequestModal } = await import('../../components/SplitRequestModal')
 
 function withClient(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -115,40 +114,5 @@ describe('plan 05 capture: Summer request dialogs', () => {
       />
     )
     await capture('merge-final-type', q('#final-type')?.parentElement)
-  })
-
-  it('captures split-source-type', async () => {
-    withClient(
-      <SplitRequestModal
-        isOpen
-        onClose={() => {}}
-        request={
-          {
-            id: 'req_merged',
-            collectionId: 'bunk_requests',
-            collectionName: 'bunk_requests',
-            created: '2025-01-01T00:00:00Z',
-            updated: '2025-01-01T00:00:00Z',
-            requester_id: 1000001,
-            requestee_id: 1000002,
-            request_type: 'bunk_with',
-            session_id: 1000001,
-            confidence_score: 0.95,
-            source_field: 'share_bunk_with',
-            source_fields: ['share_bunk_with', 'bunking_notes'],
-            status: 'pending',
-            year: 2025,
-            metadata: { merged_from: ['orig_1', 'orig_2'] },
-          } as never
-        }
-        sourceLinks={[
-          { original_request_id: 'orig_1', source_field: 'share_bunk_with' },
-          { original_request_id: 'orig_2', source_field: 'bunking_notes' },
-        ]}
-        onSplitComplete={() => {}}
-      />
-    )
-    await userEvent.click(screen.getAllByRole('checkbox')[0]!)
-    await capture('split-source-type', q('select[aria-label="New request type"]')?.parentElement)
   })
 })

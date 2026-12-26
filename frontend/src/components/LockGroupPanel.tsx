@@ -24,11 +24,12 @@ import type {
 
 import type { Camper } from '../types/app-types'
 import { queryKeys } from '../utils/queryKeys'
+import { camperAsMate, groupProblems, memberAsMate } from '../utils/friendGroupRules'
+import { normalizeGender } from '../utils/genderUtils'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { askConfirm } from '../kit/confirm'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
@@ -121,30 +122,19 @@ function AddMemberPicker({
   const dropdownRef = useRef<HTMLDivElement>(null)
   const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number } | null>(null)
 
-  // Determine if the group has a homogeneous gender so we can filter the picker.
-  // Gender lives on the attendee, not the person — matches getMemberGender() below.
-  // Mixed-gender groups (AG cabin pattern) or empty groups show all eligible campers.
-  const lockedGender = useMemo<string | null>(() => {
-    const genders = new Set<string>()
-    for (const m of members) {
-      const attendee = m.expand?.attendee
-      const g =
-        attendee && 'gender' in attendee ? (attendee as { gender?: string }).gender : undefined
-      if (g) genders.add(g)
-    }
-    return genders.size === 1 ? (Array.from(genders)[0] ?? null) : null
-  }, [members])
-
-  const eligible = useMemo(
+  const candidates = useMemo(
     () =>
       sessionCampers.filter(
         (c) =>
           !getCamperLockGroup(c.person_cm_id) &&
-          (lockedGender === null || c.gender === lockedGender) &&
           (c.name ?? '').toLowerCase().includes(filter.toLowerCase())
       ),
-    [sessionCampers, getCamperLockGroup, lockedGender, filter]
+    [sessionCampers, getCamperLockGroup, filter]
   )
+  const eligible = useMemo(() => {
+    const mates = members.map(memberAsMate)
+    return candidates.filter((c) => groupProblems([...mates, camperAsMate(c)]).length === 0)
+  }, [candidates, members])
 
   // Position recompute — runs on open, on window scroll (capture phase to
   // catch the inner panel scroller), and on resize so the dropdown stays
@@ -239,7 +229,11 @@ function AddMemberPicker({
             />
             <SearchPanelList>
               {eligible.length === 0 ? (
-                <SearchPanelEmpty>All session campers are already in a group.</SearchPanelEmpty>
+                <SearchPanelEmpty>
+                  {candidates.length > 0
+                    ? "Nobody else fits this group's gender and session."
+                    : 'All session campers are already in a group.'}
+                </SearchPanelEmpty>
               ) : (
                 eligible.map((c) => (
                   <SearchPanelRow key={c.id} onClick={() => handleSelect(c)}>
@@ -433,7 +427,11 @@ function LockGroupPanel({
     }) => {
       return await pb.collection('locked_groups').update(groupId, updates)
     },
-    onSuccess: () => {
+    onError: (error) => {
+      console.error('Failed to update group:', error)
+      toast.error('Failed to save the friend group change')
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
       })
@@ -445,16 +443,8 @@ function LockGroupPanel({
 
   // Delete group mutation
   const deleteGroupMutation = useMutation({
-    mutationFn: async (groupId: string) => {
-      // Delete all members first
-      const members = membersByGroup[groupId] ?? []
-      for (const member of members) {
-        await pb.collection('locked_group_members').delete(member.id)
-      }
-
-      // Then delete the group
-      return await pb.collection('locked_groups').delete(groupId)
-    },
+    // Its members go with it: PocketBase cascades the delete.
+    mutationFn: (groupId: string) => pb.collection('locked_groups').delete(groupId),
     onSuccess: (_data, deletedGroupId) => {
       if (deletedGroupId === selectedGroupId) {
         onGroupSelect?.(null)
@@ -464,7 +454,7 @@ function LockGroupPanel({
       console.error('Failed to delete group:', error)
       toast.error('Failed to delete friend group')
     },
-    // After a failure too: members go one at a time, so some may already be gone.
+    // After a failure too: a lost connection does not say whether the delete landed.
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.lockedGroups(scenarioId, sessionPbId, currentYear),
@@ -486,7 +476,11 @@ function LockGroupPanel({
     mutationFn: async (memberId: string) => {
       return await pb.collection('locked_group_members').delete(memberId)
     },
-    onSuccess: () => {
+    onError: (error) => {
+      console.error('Failed to remove group member:', error)
+      toast.error('Failed to remove the camper from the friend group')
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: ['locked-group-members', scenarioId, sessionPbId],
       })
@@ -507,80 +501,12 @@ function LockGroupPanel({
   const getMemberDisplayName = (member: ExpandedMember): string => {
     const person = member.expand?.attendee?.expand?.person
     if (person) {
-      const firstName = person.preferred_name ?? person.first_name ?? ''
+      // A name that is not on file is '', never missing
+      const firstName = (person.preferred_name ?? '') || (person.first_name ?? '')
       const lastName = person.last_name ?? ''
       return `${firstName} ${lastName}`.trim() || `Camper ${person.cm_id}`
     }
     return `Attendee ${member.attendee}`
-  }
-
-  // Get session info for a member (for cross-session detection)
-  const getMemberSessionInfo = (
-    member: ExpandedMember
-  ): { name: string; type: string; id: string } | null => {
-    const session = member.expand?.attendee?.expand?.session
-    if (session) {
-      return {
-        name: session.name,
-        type: session.session_type,
-        id: session.id,
-      }
-    }
-    return null
-  }
-
-  // Get gender for a member (for cross-gender detection)
-  const getMemberGender = (member: ExpandedMember): string | null => {
-    // Gender is on the attendee, not the person
-    const attendee = member.expand?.attendee
-    if (attendee && 'gender' in attendee) {
-      return (attendee as { gender?: string }).gender ?? null
-    }
-    return null
-  }
-
-  // Detect validation issues in a group
-  const getGroupValidationIssues = (members: ExpandedMember[]): string[] => {
-    const issues: string[] = []
-
-    if (members.length < 2) return issues
-
-    // Check for cross-session issues
-    const sessions = new Map<string, string>()
-    let hasAGSession = false
-
-    for (const member of members) {
-      const sessionInfo = getMemberSessionInfo(member)
-      if (sessionInfo) {
-        sessions.set(sessionInfo.id, sessionInfo.name)
-        if (sessionInfo.type === 'ag') {
-          hasAGSession = true
-        }
-      }
-    }
-
-    if (sessions.size > 1) {
-      const sessionNames = Array.from(sessions.values())
-      issues.push(`Cross-session: ${sessionNames.join(', ')}`)
-    }
-
-    // Check for cross-gender issues (only for non-AG sessions)
-    if (!hasAGSession) {
-      const genders = new Set<string>()
-      for (const member of members) {
-        const gender = getMemberGender(member)
-        if (gender) {
-          genders.add(gender)
-        }
-      }
-
-      if (genders.size > 1 && !genders.has('NB')) {
-        // Has both M and F without being in an AG session
-        issues.push('Cross-gender: cannot bunk M and F campers together')
-      }
-    }
-
-    return issues
   }
 
   const isLoading = groupsLoading || membersLoading
@@ -655,7 +581,7 @@ function LockGroupPanel({
               {filteredGroups.map((group: LockedGroupsResponse) => {
                 const members = membersByGroup[group.id] ?? []
                 const isExpanded = expandedGroupId === group.id
-                const validationIssues = getGroupValidationIssues(members)
+                const validationIssues = groupProblems(members.map(memberAsMate))
                 const hasIssues = validationIssues.length > 0
 
                 return (
@@ -751,7 +677,7 @@ function LockGroupPanel({
                         <div className="mb-4">
                           <label
                             htmlFor={`group-name-${group.id}`}
-                            className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
+                            className={`${KIT_FIELD_LABEL} mb-2`}
                           >
                             Group Name
                           </label>
@@ -761,7 +687,7 @@ function LockGroupPanel({
                               type="text"
                               defaultValue={group.name || ''}
                               placeholder="Enter group name"
-                              className={`${KIT_FIELD_LOOKS.groupName} flex-1`}
+                              className={`${KIT_FIELD} flex-1`}
                               onBlur={(e) => {
                                 const newName = e.target.value.trim()
                                 if (newName !== (group.name || '')) {
@@ -784,7 +710,7 @@ function LockGroupPanel({
                             group of swatch buttons, not one associated
                             control, so `label` would have no real target. */}
                         <div className="mb-4">
-                          <span className="mb-2 block text-sm font-medium">Group Color</span>
+                          <span className={`${KIT_FIELD_LABEL} mb-2`}>Group Color</span>
                           <div className="flex flex-wrap gap-2">
                             {GROUP_COLORS.map((color) => (
                               <button
@@ -805,7 +731,7 @@ function LockGroupPanel({
                         {/* Members List. `span`, not `label` — this heads a
                             list, not one associated control. */}
                         <div>
-                          <span className="mb-2 block text-sm font-medium">Members</span>
+                          <span className={`${KIT_FIELD_LABEL} mb-2`}>Members</span>
                           {members.length === 0 ? (
                             <StateLine tone="mutedSm">
                               No members yet. Add campers using Ctrl+Click.
@@ -813,8 +739,7 @@ function LockGroupPanel({
                           ) : (
                             <div className="space-y-2">
                               {members.map((member: ExpandedMember) => {
-                                const sessionInfo = getMemberSessionInfo(member)
-                                const gender = getMemberGender(member)
+                                const { person, session } = member.expand?.attendee?.expand ?? {}
 
                                 return (
                                   <div
@@ -826,8 +751,8 @@ function LockGroupPanel({
                                         {getMemberDisplayName(member)}
                                       </p>
                                       <p className="text-muted-foreground text-xs">
-                                        {sessionInfo?.name ?? 'Unknown session'}
-                                        {gender && ` • ${gender}`}
+                                        {session?.name ?? 'Unknown session'}
+                                        {person?.gender && ` • ${normalizeGender(person.gender)}`}
                                       </p>
                                     </div>
                                     <button

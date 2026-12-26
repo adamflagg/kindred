@@ -9,7 +9,7 @@ import { formatPct, moneyValue, pctValue, textValue, type ReportValue } from '..
 
 const BASIS_TITLE = {
   P: "P = the dashboard's Posted amounts",
-  r: "r = as reported: finance's own figures, typed once from the committee decks",
+  r: "r = as reported: typed once from finance's committee decks or that season's Campership sheet",
 } as const
 const TO_DATE_TITLE = 'To date: still moving until the last session open to aid has ended'
 
@@ -43,6 +43,23 @@ export function seasonCell(
           </StatusPill>
         ) : toDate ? (
           <StatusPill tone="line" title={TO_DATE_TITLE}>
+            to date
+          </StatusPill>
+        ) : null}
+      </span>
+    ),
+  }
+}
+
+/** A season with no basis of its own (prices beside aid): the year, and "to date" while its summer still runs. */
+export function yearCell(year: number, toDate: boolean): ReportValue {
+  return {
+    ...textValue(`${String(year)}${toDate ? ' · to date' : ''}`),
+    display: (
+      <span className="whitespace-nowrap">
+        <span className={toDate ? 'mr-1.5' : undefined}>{year}</span>
+        {toDate ? (
+          <StatusPill tone="line" title="To date: its last summer session hasn't ended">
             to date
           </StatusPill>
         ) : null}

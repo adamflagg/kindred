@@ -5,6 +5,7 @@
  * Handles gap analysis, canonical search, source inspection, and override CRUD.
  */
 
+import type { PlaceCoords } from '../types/api-generated'
 import { ApiError } from './apiError'
 
 const API_BASE = '/api/geo'
@@ -170,6 +171,21 @@ export async function fetchSources(
 
   if (!response.ok) {
     throw new ApiError('Failed to fetch sources', response.status)
+  }
+  return response.json()
+}
+
+/**
+ * Name and spot of every place staff located by hand, this season or an earlier one.
+ */
+export async function fetchPlaceCoords(
+  year: number,
+  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
+): Promise<PlaceCoords[]> {
+  const response = await fetchWithAuth(`${API_BASE}/place-coords?year=${year}`)
+
+  if (!response.ok) {
+    throw new ApiError('Failed to fetch place coordinates', response.status)
   }
   return response.json()
 }

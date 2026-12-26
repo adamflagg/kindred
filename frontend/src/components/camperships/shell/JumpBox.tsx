@@ -11,7 +11,7 @@ import { searchJumpIndex, type JumpMatch } from './jumpSearch'
 import { Keycap } from '../../../kit/Keycap'
 import { SearchDrop, SearchDropRow } from '../../../kit/SearchPanel'
 import { isPageKey } from '../../../kit/keyboard'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../../../kit/tokens'
 
 const NO_HOUSEHOLDS: readonly ApiAidJumpHousehold[] = []
 
@@ -89,7 +89,7 @@ export function JumpBox() {
 
   return (
     <div className="relative w-[210px] min-w-40 shrink">
-      <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
+      <Search className={KIT_FIELD_GLYPH} />
       <input
         ref={inputRef}
         type="text"
@@ -105,7 +105,7 @@ export function JumpBox() {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className={`${KIT_FIELD_LOOKS.jump} w-full`}
+        className={`${KIT_FIELD_SEARCH} w-full`}
       />
       <Keycap variant="inField">/</Keycap>
       {open && matches.length > 0 && (

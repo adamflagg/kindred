@@ -63,8 +63,11 @@ export function Toolbar({
   )
 }
 
-/** The toolbar's status words (the slot Toolbar draws), muted, amber when a refusal; truncates, words in its title. */
-export type ToolbarStatusTone = 'muted' | 'warn' | 'okStrong' | 'warnStrong'
+/**
+ * The toolbar's status words (the slot Toolbar draws), muted, amber when a refusal; truncates, words in its title.
+ * `hold` says why the page is held: amber on two short lines, never cut (owner 2026-12-24, Season › Rules' jump bar).
+ */
+export type ToolbarStatusTone = 'muted' | 'warn' | 'okStrong' | 'warnStrong' | 'hold'
 
 const STATUS_TONES: Record<ToolbarStatusTone, string> = {
   muted: KIT_TOOLBAR_STATUS,
@@ -77,6 +80,7 @@ const STATUS_TONES: Record<ToolbarStatusTone, string> = {
     'text-muted-foreground',
     'text-amber-700 dark:text-amber-300 font-semibold'
   ),
+  hold: 'w-[84px] shrink-0 text-xs leading-[13px] whitespace-normal text-amber-700 dark:text-amber-400',
 }
 
 export function ToolbarStatus({

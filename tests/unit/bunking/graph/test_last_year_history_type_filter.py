@@ -124,6 +124,8 @@ def test_last_year_history_still_works_with_a_single_eligible_row() -> None:
     node = graph.nodes[CAMPER_ID]
     assert node["last_year_session"] == "Session 1"
     assert node["last_year_bunk"] == "Cabin A-1"
+    # The graph prints the name by its type (#2790)
+    assert node["last_year_session_type"] == "main"
 
 
 def test_last_year_history_none_when_only_ineligible_rows_exist() -> None:

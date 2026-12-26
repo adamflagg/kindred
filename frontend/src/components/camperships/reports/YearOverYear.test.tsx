@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import { pickDay, typeDay } from '../../../test/dayBox'
 import { COMMITTEE } from './committeeFixtures'
+import { PRICES } from './pricesFixtures'
 import { YearOverYear } from './YearOverYear'
 
 const downloadCsv = vi.fn<(content: string, name: string) => void>()
@@ -29,7 +30,9 @@ vi.mock('../../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 let fetchSpy: MockInstance<typeof fetch>
 let committee = COMMITTEE
-let committeeFor = null as ((url: string) => Response) | null
+let committeeFor = null as ((url: string) => Response | Promise<Response>) | null
+let pricesFor: () => Response
+let notesFor: (surface: string) => unknown[]
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const committeeCalls = () =>
   fetchSpy.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/committee'))
@@ -38,13 +41,17 @@ beforeEach(() => {
   downloadCsv.mockClear()
   committee = COMMITTEE
   committeeFor = null
+  pricesFor = () => json(PRICES)
+  notesFor = () => []
   fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation((url) =>
       Promise.resolve(
         String(url).includes('/definitions')
-          ? json({ surface: 'reports-committee', notes: [] })
-          : (committeeFor?.(String(url)) ?? json(committee))
+          ? json({ surface: 'any', notes: notesFor(String(url)) })
+          : String(url).includes('/prices')
+            ? pricesFor()
+            : (committeeFor?.(String(url)) ?? json(committee))
       )
     )
 })
@@ -72,6 +79,7 @@ const PHASES = 'Round 1 phases, year over year'
 const CUTOFF = 'Applications and Round 1 ask at the cutoff'
 const BUDGET = 'Budget against actuals by pool'
 const APPEALS = 'Appeals and % of ask in Round 1'
+const PRICES_TABLE = 'Prices beside aid, year over year'
 const headingRow = (name: string) =>
   screen
     .getByRole('heading', { name: new RegExp(`^${name}`) })
@@ -85,7 +93,9 @@ describe('YearOverYear (spec §9.7; approved final mock reports-yoy.html)', () =
     for (const name of [CUTOFF, BUDGET, APPEALS]) {
       expect(screen.getByRole('table', { name })).toBeInTheDocument()
     }
-    expect(screen.getAllByRole('table')).toHaveLength(4)
+    // and the prices table, from a read of its own
+    await screen.findByRole('table', { name: PRICES_TABLE })
+    expect(screen.getAllByRole('table')).toHaveLength(5)
     expect(screen.queryByRole('table', { name: 'Applications and appeals' })).toBeNull()
     expect(screen.queryByRole('table', { name: '% of ask awarded in Round 1' })).toBeNull()
     expect(committeeCalls()).toHaveLength(1)
@@ -281,7 +291,8 @@ describe('YearOverYear: the one controls row', () => {
   })
 
   // Chromium reports '' at the first '0' of 03/15/2027 and at every Backspace: that is typing, not "back to the deadline".
-  it('keeps the date box open while a day is typed, and an emptied box returns to the last date', async () => {
+  // An emptied box does mean the deadline (release check 2026-12-23), once it is left.
+  it('keeps the date box open while a day is typed, and an emptied box returns to the deadline', async () => {
     renderView('/aid/reports/year-over-year?through=2027-02-15')
     await screen.findByRole('table', { name: PHASES })
     const date = within(toolbar()).getByLabelText('Received through')
@@ -292,9 +303,16 @@ describe('YearOverYear: the one controls row', () => {
     ).not.toBeChecked()
     expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-02-15')
     fireEvent.blur(date)
-    expect(date).toHaveValue('2027-02-15')
-    expect(screen.getByTestId('where')).toHaveTextContent('?through=2027-02-15')
+    expect(screen.getByTestId('where').textContent).toBe('')
+    expect(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    ).toBeChecked()
+    await waitFor(() => expect(date).toHaveValue('2027-02-01'))
+    expect(date).toBeDisabled()
     // Nothing is read for the days it passes through; Enter reads the one that was meant.
+    await userEvent.click(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    )
     const before = committeeCalls().length
     typeDay(date, '2027-03-01')
     typeDay(date, '2027-03-15')
@@ -368,6 +386,111 @@ describe('YearOverYear: the one controls row', () => {
     ])
   })
 
+  it('shows the deadline in the box when the emptied date was the deadline itself', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    await userEvent.click(
+      within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    )
+    const date = within(toolbar()).getByLabelText('Received through')
+    typeDay(date, '')
+    fireEvent.blur(date)
+    expect(screen.getByTestId('where').textContent).toBe('')
+    expect(date).toHaveValue('2027-02-01')
+  })
+
+  // The press leaves the box, which already goes back to the deadline: the click must not then untick it.
+  it('goes to the deadline when the emptied box is left by pressing its checkbox', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PHASES })
+    const box = within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+    await userEvent.click(box)
+    const date = within(toolbar()).getByLabelText('Received through')
+    typeDay(date, '')
+    fireEvent.mouseDown(box)
+    fireEvent.blur(date)
+    fireEvent.click(box)
+    expect(box).toBeChecked()
+    expect(screen.getByTestId('where').textContent).toBe('')
+    // A later press unticks it as ever.
+    await userEvent.click(box)
+    expect(box).not.toBeChecked()
+  })
+
+  describe('while the figures for a new date load', () => {
+    let answer: (response: Response) => void
+    const typeADate = async () => {
+      committeeFor = (url) =>
+        url.includes('2027-03-15')
+          ? new Promise<Response>((resolve) => {
+              answer = resolve
+            })
+          : json(COMMITTEE)
+      renderView('/aid/reports/year-over-year?through=2027-02-15')
+      await screen.findByRole('table', { name: PHASES })
+      const date = within(toolbar()).getByLabelText('Received through')
+      typeDay(date, '2027-03-15')
+      return date
+    }
+
+    it('keeps the old tables, dimmed, and a Download CSV clicked straight away gives the new figures', async () => {
+      const date = await typeADate()
+      const button = within(headingRow(CUTOFF)).getByRole('button', { name: /download csv/i })
+      // The press leaves the box, which writes the day; the click lands on the same button.
+      fireEvent.mouseDown(button)
+      fireEvent.blur(date)
+      await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through=2027-03-15'))
+      expect(button).toBeInTheDocument()
+      expect(button).toBeEnabled()
+      expect(screen.getByRole('table', { name: CUTOFF }).closest('[data-stale]')).toHaveClass(
+        'opacity-60'
+      )
+      fireEvent.click(button)
+      // Never the last date's figures under the new date.
+      expect(downloadCsv).not.toHaveBeenCalled()
+      answer(json({ ...COMMITTEE, figures_on: '2027-04-12' }))
+      await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1))
+      const csv = downloadCsv.mock.calls[0]?.[0] ?? ''
+      expect(csv).toContain('Apr 12, 2027')
+      expect(csv).toContain('through=2027-03-15')
+      expect(document.querySelector('[data-stale]')).toBeNull()
+    })
+
+    it('drops the click when the date is refused: there is nothing to download', async () => {
+      const date = await typeADate()
+      const button = within(headingRow(CUTOFF)).getByRole('button', { name: /download csv/i })
+      fireEvent.blur(date)
+      await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through=2027-03-15'))
+      fireEvent.click(button)
+      answer(json({ detail: 'That date is before the season.' }, 422))
+      await screen.findByText('Nothing to count at Mar 15, 2027:')
+      expect(downloadCsv).not.toHaveBeenCalled()
+    })
+
+    // From the default view the read without a date is cached already, so the refusal never takes the tables down.
+    it.each([PHASES, CUTOFF, BUDGET, APPEALS])(
+      'drops the click on %s when the date is refused and the tables stay up',
+      async (table) => {
+        committeeFor = (url) =>
+          url.includes('received_through')
+            ? new Promise<Response>((resolve) => {
+                answer = resolve
+              })
+            : json(COMMITTEE)
+        renderView()
+        await screen.findByRole('table', { name: PHASES })
+        await userEvent.click(
+          within(toolbar()).getByRole('checkbox', { name: 'Through the R1 deadline' })
+        )
+        await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through='))
+        fireEvent.click(within(headingRow(table)).getByRole('button', { name: /download csv/i }))
+        answer(json({ detail: 'That date is before the season.' }, 422))
+        await screen.findByText('Nothing to count at Feb 1, 2027:')
+        expect(downloadCsv).not.toHaveBeenCalled()
+      }
+    )
+  })
+
   it('says a future date counts to today', async () => {
     renderView('/aid/reports/year-over-year?through=2027-05-01')
     await screen.findByRole('table', { name: PHASES })
@@ -386,11 +509,110 @@ describe('YearOverYear: words and type (R4)', () => {
   it('sets every table heading in the sans card heading, not the display serif', async () => {
     renderView()
     await screen.findByRole('table', { name: PHASES })
+    await screen.findByRole('table', { name: PRICES_TABLE })
     const headings = screen.getAllByRole('heading', { level: 2 })
-    expect(headings).toHaveLength(4)
+    expect(headings).toHaveLength(5)
     for (const h of headings) {
       expect(h.className).toContain(KIT_CARD_HEADING)
       expect(h.className).not.toContain('font-display')
     }
+  })
+})
+
+describe('YearOverYear: prices beside aid (kindred#3668; approved mock 2026-12-23)', () => {
+  it('draws the prices table last, a row a season, with its own Copy and Download CSV', async () => {
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    await screen.findByRole('table', { name: APPEALS })
+    expect(screen.getAllByRole('table').at(-1)).toBe(table)
+    expect(within(table).getAllByRole('row')).toHaveLength(2 + 3) // two header rows, three seasons
+    expect(within(table).getByText('$1,673,576')).toBeInTheDocument()
+    expect(within(table).getByText('to date')).toBeInTheDocument()
+    expect(
+      within(headingRow(PRICES_TABLE)).getByText(
+        'summer programs · what camp costs, and how much of the fees aid covers'
+      )
+    ).toBeInTheDocument()
+    await userEvent.click(
+      within(headingRow(PRICES_TABLE)).getByRole('button', { name: /download csv/i })
+    )
+    const [content, name] = downloadCsv.mock.calls[0] ?? []
+    expect(name).toBe('camperships-reports-year-over-year-prices-2027.csv')
+    expect(content).toContain('1673576.25')
+    expect(content).toContain('Waitlist · No spot at all')
+  })
+
+  it('opens no list: a count is a number, never a link', async () => {
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    expect(within(table).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('reads the prices once, and not again when Pools changes', async () => {
+    renderView()
+    await screen.findByRole('table', { name: PRICES_TABLE })
+    await userEvent.click(within(toolbar()).getByRole('button', { name: 'By pool' }))
+    const reads = fetchSpy.mock.calls.filter(([url]) => String(url).includes('/prices'))
+    expect(reads).toHaveLength(1)
+  })
+
+  it('leaves the other tables standing when the prices fail to load', async () => {
+    pricesFor = () => json({ detail: 'no' }, 422)
+    renderView()
+    await screen.findByRole('table', { name: APPEALS })
+    expect(await screen.findByText(/prices beside aid/i)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: PRICES_TABLE })).toBeNull()
+  })
+
+  it('says under the table which season lacks a price', async () => {
+    const [first, ...rest] = PRICES.rows
+    pricesFor = () =>
+      json({ ...PRICES, rows: [{ ...first, fees: null, unpriced: ['Session 2'] }, ...rest] })
+    renderView()
+    expect(await screen.findByText(/^Blank for want of a price: 2025/)).toBeInTheDocument()
+  })
+
+  const twoSurfaces = (url: string) =>
+    url.includes('reports-prices')
+      ? [
+          {
+            n: 1,
+            key: 'prices_per_day',
+            term: 'Average a day',
+            text: 'Average a day: by the day.',
+          },
+          { n: 2, key: 'prices_fees', term: 'Fees', text: 'Fees: full prices.' },
+        ]
+      : [
+          { n: 1, key: 'finance_budget', term: 'Budget', text: 'Budget: the total.' },
+          { n: 2, key: 'committee_awarded', term: 'Awarded', text: 'Awarded: Posted.' },
+        ]
+
+  it("numbers its notes after the page's own, and folds them, so six at most show at once", async () => {
+    notesFor = twoSurfaces
+    renderView()
+    const table = await screen.findByRole('table', { name: PRICES_TABLE })
+    await waitFor(() =>
+      expect(within(table).getByRole('columnheader', { name: /Average a day/ })).toHaveTextContent(
+        'Average a day3'
+      )
+    )
+    expect(within(table).getByRole('columnheader', { name: /^Fees\s?4?$/ })).toHaveTextContent(
+      'Fees4'
+    )
+    expect(screen.queryByText(/by the day\./)).toBeNull()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Notes on prices beside aid (3 to 4)' })
+    )
+    expect(screen.getAllByRole('listitem').at(-1)).toHaveTextContent('4. Fees: full prices.')
+  })
+
+  it('always says what the seasons cannot show, folded notes or not', async () => {
+    renderView()
+    expect(
+      await screen.findByText(
+        "The seasons show what moved together. They can't show that a price changed who came."
+      )
+    ).toBeInTheDocument()
   })
 })

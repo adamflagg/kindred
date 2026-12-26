@@ -10,7 +10,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 
-import type { ApiAidFund, ApiAidFunds, ApiAidSources } from '../../../types/api-types'
+import type {
+  ApiAidFund,
+  ApiAidFundingSources,
+  ApiAidFunds,
+  ApiAidSources,
+} from '../../../types/api-types'
 import { FundersTab } from './FundersTab'
 import {
   FUND_A,
@@ -68,6 +73,7 @@ let definitionNotes: ReadonlyArray<Record<string, unknown>> = []
 /** A read made to fail (500) or never answer, by route. */
 let failing: 'sources' | 'funding' | null = null
 let hanging: 'sources' | 'funding' | null = null
+let fundingRead: ApiAidFundingSources = FUNDING_SOURCES_2027
 let fetchSpy: MockInstance<typeof fetch>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const writes = () =>
@@ -88,6 +94,7 @@ beforeEach(() => {
   definitionNotes = []
   failing = null
   hanging = null
+  fundingRead = FUNDING_SOURCES_2027
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
     const path = String(url)
     const method = init?.method ?? 'GET'
@@ -100,7 +107,7 @@ beforeEach(() => {
     if (path.includes('/funding-sources')) {
       if (hanging === 'funding') return new Promise<Response>(() => undefined)
       if (failing === 'funding') return Promise.resolve(json({ detail: 'down' }, 500))
-      return Promise.resolve(json(FUNDING_SOURCES_2027))
+      return Promise.resolve(json(fundingRead))
     }
     if (path.includes('/definitions')) {
       return Promise.resolve(json({ surface: 'money-sources', notes: definitionNotes }))
@@ -966,5 +973,28 @@ describe('fix round 1 (review of the Funders tab)', () => {
     const panel = await screen.findByTestId('fund-panel')
     expect(within(panel).queryByRole('button', { name: /Restore/ })).toBeNull()
     expect(within(panel).getByText(/Read only for you/)).toBeInTheDocument()
+  })
+})
+
+describe('a season with no approved rules (owner ruling 2026-12-23)', () => {
+  const REASON = "Groups follow 2026's rules (2025 has no rules of its own)"
+
+  it('says under the table whose groups the Program group column follows', async () => {
+    fundingRead = {
+      ...FUNDING_SOURCES_2027,
+      not_built: [{ figure: 'groups_from', reason: REASON }],
+    }
+    renderTab()
+    const line = await screen.findByText(`${REASON}.`)
+    const table = screen.getByRole('table')
+    expect(table.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(line).toHaveClass('text-muted-foreground')
+  })
+
+  it('says nothing when the season has its own groups', async () => {
+    renderTab()
+    await screen.findByRole('table')
+    await waitFor(() => expect(rowKeys().length).toBeGreaterThan(0))
+    expect(document.body.textContent).not.toContain('Groups follow')
   })
 })

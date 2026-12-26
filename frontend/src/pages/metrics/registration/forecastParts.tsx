@@ -17,6 +17,8 @@ export interface ForecastRead {
   readonly hasPriorDay: boolean
   /** The session length picked. Rows of any other length are out of view. */
   readonly picked: string | null
+  /** The short name of a session the answer lists by name alone, in any of its seasons. */
+  readonly short: (name: string) => string
 }
 
 export function ForecastFrame({ children }: { children: ReactNode }) {
@@ -113,7 +115,7 @@ export function Joined({ items, mark }: { items: readonly ReactNode[]; mark: str
 
 /** No Max typed: said in words, in no colour, never as open space (#2942). */
 export const NoMax = () => (
-  <span className="text-muted-foreground text-xs font-normal">{maxGap(null)}</span>
+  <span className="text-muted-foreground text-xs font-normal">{maxGap()}</span>
 )
 
 /** A note's lead term. */

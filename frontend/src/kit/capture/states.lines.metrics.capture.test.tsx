@@ -38,6 +38,7 @@ const NOTHING = vi.hoisted(() => ({
 vi.mock('../../hooks/useVelocity', () => ({ useVelocity: () => NOTHING }))
 vi.mock('../../hooks/useForecast', () => ({
   useForecast: () => ({ ...NOTHING, data: { sessions: [] } }),
+  useForecastPrograms: () => NOTHING,
 }))
 vi.mock('../../hooks/useMetrics', async (orig) => ({
   ...(await orig<typeof import('../../hooks/useMetrics')>()),

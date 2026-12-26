@@ -77,7 +77,7 @@ const session = (over: object = {}) => ({
 })
 const agCabin = (over: object = {}) => ({
   session_cm_id: 2001,
-  session_name: 'AG Session 2',
+  session_name: 'AG 2',
   parent_session_name: 'Session 2',
   min_grade: 4,
   max_grade: 10,
@@ -348,15 +348,15 @@ describe('SessionAvailability', () => {
 
   it('renders AG sessions section', async () => {
     await show(mockAvailabilityResponse)
-    expect(screen.getByText('AG Session 2')).toBeInTheDocument()
+    expect(screen.getByText('AG 2')).toBeInTheDocument()
     expect(screen.getByText(/ag sessions/i)).toBeInTheDocument()
     expect(cellsOf('AG Session 2').slice(0, 4)).toEqual(['AG Session 2', '10', '24', '14'])
   })
 
-  it('shortens raw AG cabin names to "AG Session N (grades)"', async () => {
+  it('shortens raw AG cabin names to the short form, as Forecast does', async () => {
     const raw = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
     await show(answer({ ag_sessions: [agCabin({ session_name: raw })] }))
-    expect(screen.getByText('AG Session 2 (7th & 8th)')).toBeInTheDocument()
+    expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
     expect(screen.queryByText(raw)).not.toBeInTheDocument()
   })
 

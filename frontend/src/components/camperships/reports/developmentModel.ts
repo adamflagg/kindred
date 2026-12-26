@@ -446,10 +446,29 @@ export function cappedWords(dev: ApiAidDevelopment): string | null {
 /**
  * #53 (owner 2026-10-16, ruling a): while the report year's rules aren't approved, its groups are the newest
  * approved season's, and the read names it (`groups_from`). One muted line under the table says so.
+ * ZIP codes and Money › Funders follow the same groups and say the same line (owner 2026-12-23).
  */
-export function groupsFromWords(dev: ApiAidDevelopment): string | null {
-  const reason = dev.not_built.find((item) => item.figure === 'groups_from')?.reason
+export function groupsFromWords(read: {
+  readonly not_built?: ReadonlyArray<{ readonly figure: string; readonly reason: string }>
+}): string | null {
+  const reason = read.not_built?.find((item) => item.figure === 'groups_from')?.reason
   return reason ? `${reason}.` : null
+}
+
+/**
+ * A past day's column keeps its figures when a posted award can't be placed on that day (CampMinder posted it before
+ * the dashboard had the request), and this line says how many requests it leaves out (owner 2026-12-23), as
+ * Statistics does: never a silent $0.
+ */
+export function notPlacedWords(dev: ApiAidDevelopment): string | null {
+  const clauses = dev.columns
+    .filter((c) => (c.awards_not_placed ?? 0) > 0)
+    .map((c) => {
+      const n = c.awards_not_placed ?? 0
+      const requests = n === 1 ? '1 request' : `${String(n)} requests`
+      return `${c.label} leaves out what CampMinder had posted by then on ${requests}: the dashboard can't place it on that day.`
+    })
+  return clauses.length === 0 ? null : clauses.join(' ')
 }
 
 /** Why a line in no group has none (owner ruling 2026-12-08: an unplaced line takes its funder's one group). */

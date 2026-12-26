@@ -41,11 +41,12 @@ export {
   filterAgBunks,
   deduplicateBunksByName,
   mergeCampers,
-  buildBunkRequestsFilter,
   type UseSessionBunksOptions,
   type UseSessionCampersOptions,
   type UseBunkRequestsCountOptions,
 } from './useSessionData'
+
+export { usePendingRequestCounts } from './pendingRequests'
 
 export { useLockedBunks, type UseLockedBunksResult } from './useLockedBunks'
 

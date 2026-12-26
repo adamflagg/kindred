@@ -451,6 +451,7 @@ Validate current bunking assignments for a session, checking for constraint viol
 - **Flow and level**: `age_flow_inversion`, `level_regression`
 - **Isolation**: `isolation_risk`
 - **Assignment Coverage**: `unassigned_campers`, `stale_assignments`, `no_requests`
+- **Data to fix in CampMinder**: `missing_birthdate`, one per enrolled camper with no birthdate. The age checks leave them out.
 
 **Severity Levels:**
 - `error`: Critical issues that must be resolved (e.g., negative request violations)
@@ -476,7 +477,7 @@ The result has the target of `keep_target_from` and the type `final_type`. It is
 - **504**: the save may or may not have gone through
 
 #### POST /api/requests/split
-Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge: `new_type` and `new_target_id` are accepted and not applied.
+Split a merged request back apart. Body: `request_id`, `split_sources` (at least one). Returns `original_request_id`, `restored_request_ids`, `updated_source_fields`. One transaction, like the merge. Each restored request comes back as it was before the merge.
 
 ---
 

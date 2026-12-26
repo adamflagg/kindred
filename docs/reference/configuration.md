@@ -199,7 +199,7 @@ SOLVER_NUM_WORKERS=8
 
 ## Runtime Configuration (Database)
 
-Runtime configuration is database-driven, not file-driven. Values live in the PocketBase `config` collection (created by `pb_migrations/1500000011_config.js`) and are grouped by `config_sections`. Admins edit them in **Manage > Config** (`/manage/config`, which redirects to `/manage/config/solver`).
+Runtime configuration is database-driven, not file-driven. Values live in the PocketBase `config` collection (created by `pb_migrations/1500000011_config.js`) and are grouped by `config_sections`. Admins edit the solver's and request processing's in **Summer > Setup** (`/summer/setup`, which opens `/summer/setup/optimizer`). The old `/manage/config` addresses redirect there.
 
 Every valid key is declared in `CONFIG_SCHEMA` (`bunking/config/schema.py`) and read through `ConfigLoader` (`bunking/config/loader.py`). An unlisted key is rejected, and a required key missing from the database is an error: there are no hardcoded fallbacks for them.
 
@@ -220,7 +220,7 @@ There is no `config/ai_config.json`, and the `category='ai'` rows were dropped f
 
 - **Provider, key and model** come from the environment: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` (see above).
 - **Match and review thresholds** are the `CONFIDENCE_THRESHOLDS` constant in `bunking/sync/bunk_request_processor/core/constants.py` (for example `auto_accept` 0.95 and `resolved` 0.85). Changing one is a code change.
-- **Name-resolution tuning** is the `smart_local_resolution.*` keys in the `config` table, shown under the Processing category in Manage > Config.
+- **Name-resolution tuning** is the `smart_local_resolution.*` keys in the `config` table, shown in Summer > Setup > Request Processing.
 
 See `docs/architecture/bunk-request-pipeline.md` for how the pipeline uses them.
 
@@ -265,7 +265,7 @@ Target and lib `ES2024`, bundler module resolution, `jsx: react-jsx`, the `@/*` 
 Each kind of value has one home, so there is little to override:
 
 1. **Environment variables**: service wiring, secrets, the optional season pin. Set in `.env` and passed through compose.
-2. **Database configuration** (`config` collection): runtime values, editable in Manage > Config.
+2. **Database configuration** (`config` collection): runtime values, editable in Summer > Setup.
 3. **Code constants**: everything else, such as `bunking/solver/constants.py` and the AI thresholds.
 
 Where a value has both an environment variable and a default (`LOG_LEVEL`, `CAMPMINDER_SEASON_ID`), the variable wins.
@@ -281,7 +281,7 @@ Where a value has both an environment variable and a default (`LOG_LEVEL`, `CAMP
 
 **A `.env` change did not take effect in Docker.** Run `docker compose up -d`, not `restart`.
 
-**A config value is missing or rejected.** Check the key is in `CONFIG_SCHEMA` and seeded by a migration, then look at the row in Manage > Config.
+**A config value is missing or rejected.** Check the key is in `CONFIG_SCHEMA` and seeded by a migration, then look at the row in Summer > Setup.
 
 **OAuth2 not working.** Check `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set, and that `{OIDC_ISSUER}/.well-known/openid-configuration` is reachable from the init container. `scripts/setup/configure_pocketbase_oauth.py` registers the provider in development.
 

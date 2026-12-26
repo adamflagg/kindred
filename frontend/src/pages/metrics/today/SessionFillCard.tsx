@@ -29,8 +29,8 @@ import { countedWith } from '../../../utils/countedWith'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
-import { maxGap } from '../../../utils/sessionMax'
-import { sessionName } from '../../../utils/sessionName'
+import { maxGap, maxWaits } from '../../../utils/sessionMax'
+import { listedSessionName } from '../../../utils/sessionName'
 import { outsideLabel } from '../registration/forecastRows'
 import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
 import {
@@ -63,7 +63,7 @@ interface Props {
 export function SessionFillHead({ data, oneSession: picked, basis, onBasis, notes }: Props) {
   const location = useLocation()
   const oneSession = cabinsOf(data, picked)
-  const rows = scopeRows(data.rows, oneSession !== null)
+  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {})
   const byMax = basis === 'max'
   const maxKnown = data.rows.some((r) => r.max != null)
   const goalsKnown =
@@ -80,10 +80,10 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
         {notes.sessions !== undefined && <DefRef n={notes.sessions} />}
         {byMax &&
           !maxKnown &&
-          ` · ${maxGap(data.rows.length === 1 ? data.rows[0]?.max_missing : null)}`}
+          ` · ${maxGap(data.rows.length === 1 && data.rows[0] ? maxWaits(data.rows[0]) : [])}`}
         {!byMax &&
           !goalsKnown &&
-          ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0]) : 'goal not set yet'}`}
+          ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0], data.session_types ?? {}) : 'goal not set yet'}`}
         {data.duration &&
           data.rows.length > 0 &&
           priorBasisOf(data) === 'same_point' &&
@@ -131,7 +131,7 @@ export function SessionFillTable({
   notes,
 }: Omit<Props, 'onBasis'>) {
   const oneSession = cabinsOf(data, picked)
-  const rows = scopeRows(data.rows, oneSession !== null)
+  const rows = scopeRows(data.rows, oneSession !== null, data.session_types ?? {})
   const total = fillTotal(rows, data.total)
   const groups = fillGroups(rows, data.total?.outside_rows)
   const withTotal = !data.duration || groups.some((g) => g.rows.length + g.outside.length > 1)
@@ -277,7 +277,9 @@ export function SessionFillTable({
                 <td colSpan={colCount - 1} className={LOOK.tdMuted}>
                   {[
                     outsideLabel(r.kind, data.year),
-                    ...(r.prior_parts ?? []).map((p) => sessionName(p.name, undefined, 'short')),
+                    ...(r.prior_parts ?? []).map((p) =>
+                      listedSessionName(p.name, data.session_types ?? {})
+                    ),
                   ].join(' · ')}
                 </td>
                 <td className={TD_NUMBER}>

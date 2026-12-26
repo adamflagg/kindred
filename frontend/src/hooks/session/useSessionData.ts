@@ -7,11 +7,12 @@
  */
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { Camper, BunkRequest, Bunk } from '../../types/app-types'
+import type { Camper, Bunk } from '../../types/app-types'
 import { pb } from '../../lib/pocketbase'
 import { fetchCampersForSession } from '../../utils/pocketbaseDataFetchers'
 import { queryKeys } from '../../utils/queryKeys'
 import { findBoardSession } from './boardYearSessions'
+import { pendingRequestsCountQuery } from './pendingRequests'
 
 // Exported so tests can assert this key shares a prefix with ['bunk-requests']
 // mutations, ensuring React Query prefix-match invalidation covers the count.
@@ -39,7 +40,6 @@ export interface UseBunkRequestsCountOptions {
   selectedSession: string | undefined
   sessionCmId: number | undefined
   currentYear: number
-  subSessions: Array<{ cm_id: number }>
   agSessions: Array<{ cm_id: number }>
 }
 
@@ -84,21 +84,6 @@ export function mergeCampers<T extends { id: string }>(
   const existingIds = new Set(mainCampers.map((c) => c.id))
   const newCampers = additionalCampers.filter((c) => !existingIds.has(c.id))
   return [...mainCampers, ...newCampers]
-}
-
-/**
- * Build filter string for bunk requests query
- */
-export function buildBunkRequestsFilter(
-  sessionCmId: number,
-  year: number,
-  includeAll: boolean
-): string {
-  let filter = `session_id = ${sessionCmId} && year = ${year}`
-  if (!includeAll) {
-    filter += ` && status = "pending"`
-  }
-  return filter
 }
 
 // ============================================================================
@@ -267,55 +252,22 @@ export function useSessionCampers({
 // useBunkRequestsCount
 // ============================================================================
 
+/** The Requests tab's number: the pending requests of the session and, on a main session, of its all-gender ones. */
 export function useBunkRequestsCount({
   selectedSession,
   sessionCmId,
   currentYear,
-  subSessions,
   agSessions,
 }: UseBunkRequestsCountOptions) {
+  // Embedded sessions (Session 2a, Starter Camp 2) have a view and a count of their own, so they
+  // are not in their parent's.
+  const sessionCmIds =
+    selectedSession === sessionCmId?.toString()
+      ? [Number(selectedSession), ...agSessions.map((s) => s.cm_id)]
+      : [Number(selectedSession)]
   return useQuery({
-    // subSessions still listed in the cache key so the query refetches if the
-    // hierarchy changes, even though we no longer aggregate them into the
-    // count — keeps the badge in sync with `relatedSessionIds` on the Requests
-    // tab, which only bundles AG children of the parent.
-    queryKey: queryKeys.bunkRequestsCount(
-      selectedSession ?? '',
-      currentYear,
-      subSessions.map((s) => s.cm_id).sort(),
-      agSessions.map((s) => s.cm_id).sort()
-    ),
-    queryFn: async (): Promise<number> => {
-      if (!selectedSession) return 0
-
-      const getRequestsCount = async (sessionCmId: number): Promise<number> => {
-        const filter = buildBunkRequestsFilter(sessionCmId, currentYear, false)
-        // Count-only query — paginated metadata avoids fetching every row.
-        const page = await pb.collection<BunkRequest>('bunk_requests').getList(1, 1, {
-          filter,
-        })
-        return page.totalItems
-      }
-
-      // For non-main sessions, just return their count
-      if (selectedSession !== sessionCmId?.toString()) {
-        return getRequestsCount(parseInt(selectedSession, 10))
-      }
-
-      // Main session: count = self + AG children only. Embedded sub-sessions
-      // (Session 2a, Starter Camp 2) are independent — they have their own
-      // session view and their own count, so don't double-count them under
-      // the parent. Matches the `relatedSessionIds` scoping on the Requests
-      // tab.
-      let totalCount = await getRequestsCount(parseInt(selectedSession, 10))
-
-      if (agSessions.length > 0) {
-        const agCounts = await Promise.all(agSessions.map((s) => getRequestsCount(s.cm_id)))
-        totalCount += agCounts.reduce((a, b) => a + b, 0)
-      }
-
-      return totalCount
-    },
-    enabled: !!selectedSession,
+    ...pendingRequestsCountQuery(sessionCmIds, currentYear),
+    // Until the session is known, nothing says whether its all-gender sessions count.
+    enabled: !!selectedSession && sessionCmId !== undefined,
   })
 }

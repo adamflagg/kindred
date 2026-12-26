@@ -263,6 +263,11 @@ export function leftOutPairs(
 }
 
 const TEEN_KEY_PREFIX = 'type_'
+/** "SCIT" from `type_scit`; the one goal of every Hebrew class is `type_hebrew`. */
+const typeName = (configKey: string) => {
+  const type = configKey.slice(TEEN_KEY_PREFIX.length)
+  return type === 'hebrew' ? 'Hebrew' : type.toUpperCase()
+}
 
 /**
  * The goal alone: a budget row's old `session_fee` is a retired copy of the price (prices live on the sessions, and
@@ -552,7 +557,7 @@ export function buildPreview(
   for (const prev of prevGradeConfig) {
     if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
     addFigures(prev.value, {
-      sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
+      sessionName: typeName(prev.config_key),
       matchType: 'cm_id',
       previousSessionName: null,
       newConfigKey: prev.config_key, // same key; the target year lives in subcategory
@@ -589,7 +594,7 @@ export function buildPreview(
     })
   }
 
-  // Teen budget config (per session_type, keyed `type_<name>` — no cm_id remap).
+  // Teen and Hebrew budget config (per session_type, keyed `type_<name>` — no cm_id remap).
   for (const prev of prevBudgetConfig) {
     if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
     const carried = carriedBudgetValue(prev.value)
@@ -597,7 +602,7 @@ export function buildPreview(
 
     const newKey = prev.config_key // same key; target year lives in subcategory
     budgetItems.push({
-      sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
+      sessionName: typeName(prev.config_key),
       matchType: 'cm_id',
       previousSessionName: null,
       previousValue: carried,

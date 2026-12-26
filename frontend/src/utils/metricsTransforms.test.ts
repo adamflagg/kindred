@@ -14,10 +14,8 @@ import {
   transformFirstSummerYearData,
   firstSummerYearLabel,
   transformNewVsReturningData,
-  transformRetentionSessionData,
   transformRetentionSummerYearsData,
   transformRetentionFirstSummerYearData,
-  transformPriorSessionData,
   transformDemographicTableData,
   getTrendDirection,
 } from './metricsTransforms'
@@ -276,66 +274,6 @@ describe('transformNewVsReturningData', () => {
 // Retention transforms
 // ============================================================================
 
-describe('transformRetentionSessionData', () => {
-  it('transforms retention session breakdown with retention rate percentage', () => {
-    const input = [
-      {
-        session_name: 'Session 2',
-        base_count: 100,
-        returned_count: 70,
-        retention_rate: 0.7,
-      },
-    ]
-    const dateLookup = { 'Session 2': '2026-06-15' }
-
-    const result = transformRetentionSessionData(input, dateLookup)
-
-    expect(result).toHaveLength(1)
-    expect(result[0]).toHaveProperty('value', 70)
-    expect(result[0]).toHaveProperty('percentage', 70) // retention_rate * 100
-  })
-
-  it('returns empty array for undefined input', () => {
-    expect(transformRetentionSessionData(undefined, {})).toEqual([])
-  })
-
-  it('sorts sessions by date and differentiates Starter Camp sessions', () => {
-    const input = [
-      {
-        session_name: 'Session 2',
-        base_count: 100,
-        returned_count: 70,
-        retention_rate: 0.7,
-      },
-      {
-        session_name: 'Starter Camp 2',
-        base_count: 30,
-        returned_count: 24,
-        retention_rate: 0.8,
-      },
-      {
-        session_name: 'Starter Camp 1',
-        base_count: 25,
-        returned_count: 20,
-        retention_rate: 0.8,
-      },
-    ]
-
-    const dateLookup = {
-      'Starter Camp 1': '2026-06-01',
-      'Starter Camp 2': '2026-06-08',
-      'Session 2': '2026-06-15',
-    }
-
-    const result = transformRetentionSessionData(input, dateLookup)
-
-    // Should be sorted by date, names preserved as-is
-    expect(result[0]!.name).toBe('Starter Camp 1')
-    expect(result[1]!.name).toBe('Starter Camp 2')
-    expect(result[2]!.name).toBe('Session 2')
-  })
-})
-
 describe('transformRetentionSummerYearsData', () => {
   it('transforms retention summer years with singular/plural and retention rate', () => {
     const input = [
@@ -392,66 +330,6 @@ describe('transformRetentionFirstSummerYearData', () => {
 
   it('returns empty array for undefined input', () => {
     expect(transformRetentionFirstSummerYearData(undefined)).toEqual([])
-  })
-})
-
-describe('transformPriorSessionData', () => {
-  it('transforms prior session data with retention rate', () => {
-    const input = [
-      {
-        prior_session: 'Session 2',
-        base_count: 80,
-        returned_count: 64,
-        retention_rate: 0.8,
-      },
-    ]
-    const dateLookup = { 'Session 2': '2026-06-15' }
-
-    const result = transformPriorSessionData(input, dateLookup)
-
-    expect(result).toHaveLength(1)
-    expect(result[0]).toHaveProperty('value', 64)
-    expect(result[0]).toHaveProperty('percentage', 80)
-  })
-
-  it('returns empty array for undefined input', () => {
-    expect(transformPriorSessionData(undefined, {})).toEqual([])
-  })
-
-  it('sorts sessions by date and differentiates Starter Camp sessions', () => {
-    const input = [
-      {
-        prior_session: 'Session 2',
-        base_count: 80,
-        returned_count: 64,
-        retention_rate: 0.8,
-      },
-      {
-        prior_session: 'Starter Camp 2',
-        base_count: 30,
-        returned_count: 24,
-        retention_rate: 0.8,
-      },
-      {
-        prior_session: 'Starter Camp 1',
-        base_count: 25,
-        returned_count: 20,
-        retention_rate: 0.8,
-      },
-    ]
-
-    const dateLookup = {
-      'Starter Camp 1': '2026-06-01',
-      'Starter Camp 2': '2026-06-08',
-      'Session 2': '2026-06-15',
-    }
-
-    const result = transformPriorSessionData(input, dateLookup)
-
-    // Should be sorted by date, names preserved as-is
-    expect(result[0]!.name).toBe('Starter Camp 1')
-    expect(result[1]!.name).toBe('Starter Camp 2')
-    expect(result[2]!.name).toBe('Session 2')
   })
 })
 

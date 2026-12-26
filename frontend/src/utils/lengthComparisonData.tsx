@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react'
 import { hasLength } from './sessionTypePredicates'
 import { lengthPhrase } from './noProgramIn'
-import { sessionName } from './sessionName'
+import { namedRow, seasonSessionNames } from './sessionName'
 import { formatCount, formatSignedCount } from './numberFormat'
 import { compareByDateCampThenQuest } from './sessionUtils'
 import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
@@ -37,17 +37,10 @@ function lengthPoints(
       ? [{ ...row, sessions, total: sessions.reduce((n, s) => n + s.count, 0) }]
       : []
   })
-  // As the session charts name them: two sessions the short form gives one name (the parts of a split)
-  // keep their full names, so each can be told apart.
+  // As the session charts name them: two that would print the same use the next longer name
   const every = rows.flatMap((r) => r.sessions)
-  const short = (name: string) => sessionName(name, undefined, 'chart')
-  const clashing = new Set(
-    every
-      .map((s) => s.session_name)
-      .filter((n, i, all) => all.findIndex((m) => short(m) === short(n)) !== i)
-      .map(short)
-  )
-  const named = (name: string) => (clashing.has(short(name)) ? name : short(name))
+  const names = seasonSessionNames(every.map(namedRow), 'short')
+  const named = new Map(every.map((s, i) => [s.session_name, names[i]]))
   return rows.map((row) => ({
     name: row.length_category,
     value: row.total,
@@ -55,7 +48,7 @@ function lengthPoints(
       .sort((a, b) =>
         compareByDateCampThenQuest(a.session_name, b.session_name, dateLookup, typeLookup)
       )
-      .map((s) => named(s.session_name))
+      .map((s) => named.get(s.session_name))
       .join(' · '),
   }))
 }
@@ -114,6 +107,18 @@ export function lengthSum({
   return `${parts.join(', ')}, make ${signed(total)}`
 }
 
+/**
+ * What a by-length total counts, when that is not the campers Total Enrolled counts: a camper in two sessions is in each,
+ * under the table and on the length bar alike (owner, 2026-12-23). One entry per season shown; null when they all agree.
+ */
+export function camperSessionsLine(
+  seasons: ReadonlyArray<{ places: number; campers: number }>
+): string | null {
+  if (seasons.every((s) => s.places === s.campers)) return null
+  const higher = seasons.every((s) => s.places > s.campers)
+  return `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${listed(seasons.map((s) => formatCount(s.campers)))}).`
+}
+
 export interface LengthNote {
   key: string
   text: ReactNode
@@ -167,16 +172,12 @@ export function lengthTotalNotes({
     })
   }
   const sum = (pick: (r: ComparisonMergedItem) => number) => merged.reduce((n, r) => n + pick(r), 0)
-  const places = [sum((r) => r.primaryValue), sum((r) => r.compareValue)] as const
   if (campers?.primary != null && campers.compare != null) {
-    const people = [campers.primary, campers.compare] as const
-    if (people[0] !== places[0] || people[1] !== places[1]) {
-      const higher = people[0] < places[0] && people[1] < places[1]
-      notes.push({
-        key: 'campers',
-        text: `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${formatCount(people[0])} and ${formatCount(people[1])}).`,
-      })
-    }
+    const text = camperSessionsLine([
+      { places: sum((r) => r.primaryValue), campers: campers.primary },
+      { places: sum((r) => r.compareValue), campers: campers.compare },
+    ])
+    if (text) notes.push({ key: 'campers', text })
   }
   const prior = sum((r) => r.compareValue)
   if (sessionTableCompare != null && sessionTableCompare !== prior) {

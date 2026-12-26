@@ -11,10 +11,10 @@ scenario rename or deletion.
 """
 
 import asyncio
-import re
 from typing import Any
 
 from bunking.logging_config import get_logger
+from bunking.session_name import tiny_session_name
 
 from .config_snapshot import snapshot_solver_config
 from .git_sha import get_git_sha
@@ -22,47 +22,8 @@ from .git_sha import get_git_sha
 logger = get_logger(__name__)
 
 
-def _shorten_session_name(session_name: str) -> str:
-    """Mirror of frontend/src/utils/sessionDisplay.ts:getSessionShorthand.
-
-    Numbered → "2" / "2a"; Quest → "Quest"; Taste → "Taste";
-    AG → parent session number; fallback → first number found, else first word.
-    """
-    if not session_name:
-        return ""
-    lower = session_name.lower()
-    # Order matters: check special types BEFORE the generic "Session N" pattern
-    # (a session named "Quest Session 1" must short to "Quest", not "1").
-    if "quest" in lower:
-        return "Quest"
-    if "taste" in lower:
-        # When the camp runs split cohorts ("Taste of Camp 1" / "Taste of Camp 2"),
-        # preserve the trailing index so solver-debug source labels are distinguishable.
-        # 1-2 digit match (with whitespace prefix) avoids interpreting 4-digit year suffixes as cohorts.
-        m = re.search(r"\s(\d{1,2})\s*$", session_name)
-        if m:
-            return f"Taste {m.group(1)}"
-        return "Taste"
-    m = re.search(r"Session\s*(\d+[a-z]?)", session_name, re.IGNORECASE)
-    if m:
-        return m.group(1)
-    if "all-gender" in lower or "ag session" in lower:
-        for pattern in (
-            r"ag\s*session\s*(\d+)",
-            r"all-gender.*session\s*(\d+)",
-            r"session\s*(\d+).*all-gender",
-        ):
-            m = re.search(pattern, session_name, re.IGNORECASE)
-            if m:
-                return m.group(1)
-    m = re.search(r"(\d+[a-z]?)", session_name)
-    if m:
-        return m.group(1)
-    return session_name.split(" ")[0] if session_name else ""
-
-
 async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> str:
-    """Look up a session's friendly name from PocketBase and shorten it.
+    """Look up a session in PocketBase and give its tiny name ("S2", "AG 2").
 
     Falls back to the raw ``{cm_id}`` (e.g. ``"9235406"``) when the lookup
     fails so the solver run still records — a cosmetic source-label
@@ -82,7 +43,7 @@ async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> 
             session_cm_id,
         )
         return f"{session_cm_id}"
-    return _shorten_session_name(record.name)
+    return tiny_session_name(record.name, record.session_type)
 
 
 # Truncation budget for scenario display names in source_label. Keeps the
@@ -155,7 +116,7 @@ async def build_run_details(
     """Return the dict written to ``solver_runs.details`` for one run.
 
     Takes session_cm_id + year (instead of pre-formatted session_label) so it
-    can look up the friendly short name from PB and compose ``2 · CM``.
+    can look up the friendly short name from PB and compose ``S2 · CM``.
     """
     config_snapshot = await snapshot_solver_config(pb)
     short = await _lookup_session_short_name(pb, session_cm_id, year)

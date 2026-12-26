@@ -17,13 +17,13 @@ vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: 
 vi.mock('../../../hooks/useOverviewPairs', () => ({
   useOverviewPairs: () => ({ data: undefined }),
 }))
-// Kept: 1 (camp), 2 (camp), 5 (a teen program). Only 2027: 3. Only 2026: 4.
+// Kept: 1 (camp), 2 (camp), 5 (a teen program), 6 (camp, at another length in 2027). Only 2027: 3. Only 2026: 4.
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
   const lineages = loadedLineages(
     lineageMap([
-      ...[1, 2, 3].map((n) => ({ year: 2027, cm_id: 9100000 + n })),
-      ...[1, 2, 4].map((n) => ({ year: 2026, cm_id: 9100000 + n })),
+      ...[1, 2, 3, 6].map((n) => ({ year: 2027, cm_id: 9100000 + n })),
+      ...[1, 2, 4, 6].map((n) => ({ year: 2026, cm_id: 9100000 + n })),
       { year: 2027, cm_id: 9100005, type: 'scit' },
       { year: 2026, cm_id: 9100005, type: 'scit' },
     ])
@@ -34,7 +34,7 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: vi.fn(() => ({ currentYear: 2027 })),
 }))
 vi.mock('../../../hooks/useDrilldown', () => ({
-  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), drilldownModal: null })),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
 vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
@@ -51,6 +51,7 @@ const NAMES: Record<number, string> = {
   9100003: 'Session 7',
   9100004: 'Session 8',
   9100005: 'Counselors',
+  9100006: 'Session 9',
 }
 const ran = (...ids: number[]) =>
   ids.map((cm_id) => ({
@@ -92,6 +93,13 @@ const cells = (title: string, name: string) =>
   within(rowOf(title, name) as HTMLElement)
     .getAllByRole('cell')
     .map((c) => c.textContent)
+
+/** The sessions a table lists, top to bottom, by the name each row opens with. */
+const sessionsIn = (title: string) =>
+  within(card(title))
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => r.firstElementChild?.firstChild?.textContent)
 
 /** The compare season's own session list is still loading, or failed. */
 const listsNotIn = (state: { sessionsRunLoading?: boolean; sessionsRunError?: Error }) => {
@@ -185,6 +193,24 @@ describe('Registration › Overview', () => {
     expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
   })
 
+  it('Session Details says a session runs at another length, not that it is not offered, in its copy too', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    // A length is picked: Session 9 ran it last season, and runs another one this season
+    show([enrolled(9100001, 50)], [enrolled(9100006, 7), enrolled(9100004, 3)])
+    const row = rowOf('Session Details', 'Session 9') as HTMLElement
+    expect(within(row).getByText('another length in 2027')).toBeInTheDocument()
+    expect(row).not.toHaveTextContent('not offered')
+    expect(cells('Session Details', 'Session 9').slice(1)).toEqual(['—', '—', '—', '7', '−7'])
+    expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+
+    fireEvent.click(within(card('Session Details')).getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+    const copied = String(writeText.mock.calls[0]?.[0])
+    expect(copied).toContain('Session 9 (another length in 2027)')
+    expect(copied).toContain('Session 8 (not offered in 2027)')
+  })
+
   it('keeps the added rows off the session charts', () => {
     show([enrolled(9100001, 50)], [enrolled(9100001, 40), enrolled(9100005, 6)])
     expect(screen.getByText('2027 Session').closest('.card-lodge')).not.toHaveTextContent(
@@ -255,8 +281,61 @@ describe('Registration › Cancellations', () => {
     show([cancelled(9100001, 4), cancelled(9100003, 2)], [cancelled(9100002, 6)])
     expect(cells('Session Details', 'Session 2').slice(-2)).toEqual(['0', '+4'])
     expect(cells('Session Details', 'Session 7').slice(-2)).toEqual(['—', '—'])
-    // Its own list holds this season's cancellations only
-    expect(rowOf('Session Details', 'Session 3')).toBeUndefined()
+  })
+
+  it('Session Details lists the same sessions as the comparison table, in its order', () => {
+    show(
+      [cancelled(9100003, 2), cancelled(9100001, 4)],
+      [cancelled(9100002, 6), cancelled(9100004, 1)]
+    )
+    expect(sessionsIn('Session Details')).toEqual(sessionsIn(TABLE))
+    // Runs this season with nobody cancelled: a true 0 in every column
+    expect(cells('Session Details', 'Session 3')).toEqual([
+      'Session 3',
+      ...Array<string>(8).fill('0'),
+      '6',
+      '−6',
+    ])
+    // Not offered this season: no figures of its own
+    expect(cells('Session Details', 'Session 8')).toEqual([
+      'Session 8 not offered in 2027',
+      ...Array<string>(8).fill('—'),
+      '1',
+      '−1',
+    ])
+  })
+
+  it('Session Details says a session runs at another length, not that it is not offered', () => {
+    // A length is picked: Session 9 ran it last season, and runs another one this season
+    show([cancelled(9100001, 4)], [cancelled(9100006, 3), cancelled(9100004, 1)])
+    expect(cells('Session Details', 'Session 9')).toEqual([
+      'Session 9 another length in 2027',
+      ...Array<string>(8).fill('—'),
+      '3',
+      '−3',
+    ])
+    expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+  })
+
+  it('keeps both session tables when nobody is on any session this season', () => {
+    show([], [cancelled(9100002, 6)])
+    expect(cells(TABLE, 'Session 3').slice(1)).toEqual(['0', '6', '−6(−100.0%)'])
+    expect(cells('Session Details', 'Session 3').slice(-3)).toEqual(['0', '6', '−6'])
+  })
+
+  it('Session Details adds no row with Compare off', () => {
+    scope()
+    vi.mocked(useMetricsSession).mockReturnValue({
+      ...vi.mocked(useMetricsSession)(),
+      compareYear: null,
+      isComparing: false,
+    })
+    vi.mocked(useComparisonCancellationData).mockReturnValue(
+      loaded(metrics([cancelled(9100001, 4)]), undefined as never)
+    )
+    render(<CancellationAnalysis />)
+    expect(sessionsIn('Session Details')).toEqual(['Session 2'])
+    expect(cells('Session Details', 'Session 2')).toHaveLength(9)
   })
 
   it('is busy until both seasons have listed their sessions', () => {
@@ -310,6 +389,46 @@ describe('Registration › Waitlist', () => {
     const retry = listsNotIn({ sessionsRunError: new Error('no list') })
     show([waitlisted(9100001, 4)], [waitlisted(9100002, 6)])
     expectPairingError(retry)
+  })
+
+  it('Session Details lists the same sessions as the comparison table, in its order', () => {
+    show(
+      [waitlisted(9100003, 2), waitlisted(9100001, 4)],
+      [waitlisted(9100002, 6), waitlisted(9100004, 1)]
+    )
+    expect(sessionsIn('Session Details')).toEqual(sessionsIn(TABLE))
+    // Runs this season with no waitlist: a true 0 in every column
+    expect(cells('Session Details', 'Session 3')).toEqual([
+      'Session 3',
+      ...Array<string>(5).fill('0'),
+      '6',
+      '−6',
+    ])
+    // Not offered this season: no figures of its own
+    expect(cells('Session Details', 'Session 8')).toEqual([
+      'Session 8 not offered in 2027',
+      ...Array<string>(5).fill('—'),
+      '1',
+      '−1',
+    ])
+  })
+
+  it('Session Details says a session runs at another length, not that it is not offered', () => {
+    // A length is picked: Session 9 ran it last season, and runs another one this season
+    show([waitlisted(9100001, 4)], [waitlisted(9100006, 3), waitlisted(9100004, 1)])
+    expect(cells('Session Details', 'Session 9')).toEqual([
+      'Session 9 another length in 2027',
+      ...Array<string>(5).fill('—'),
+      '3',
+      '−3',
+    ])
+    expect(rowOf('Session Details', 'Session 8')).toHaveTextContent('not offered in 2027')
+  })
+
+  it('keeps both session tables when nobody is on any session this season', () => {
+    show([], [waitlisted(9100002, 6)])
+    expect(cells(TABLE, 'Session 3').slice(1)).toEqual(['0', '6', '−6(−100.0%)'])
+    expect(cells('Session Details', 'Session 3').slice(-3)).toEqual(['0', '6', '−6'])
   })
 
   it('pairs a session with no waitlist in one season, and still says NEW for a real one', () => {

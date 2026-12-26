@@ -232,44 +232,6 @@
     letter-spacing: -0.011em;
   }
 
-  /* Ambient Background - Subtle Topographic Lines */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.025;
-    background-image:
-      repeating-linear-gradient(
-        0deg,
-        transparent,
-        transparent 60px,
-        currentColor 60px,
-        currentColor 61px
-      ),
-      repeating-linear-gradient(
-        90deg,
-        transparent,
-        transparent 60px,
-        currentColor 60px,
-        currentColor 61px
-      );
-    mask-image: radial-gradient(ellipse 100% 80% at 50% 20%, black, transparent);
-    z-index: -1;
-  }
-
-  /* Warm gradient overlay */
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse 80% 50% at 20% 100%, hsl(var(--accent) / 0.04), transparent 50%),
-      radial-gradient(ellipse 60% 40% at 80% 10%, hsl(var(--primary) / 0.03), transparent 40%);
-    z-index: -1;
-  }
-
   /* Typography - Display Headings with Character */
   h1,
   h2,

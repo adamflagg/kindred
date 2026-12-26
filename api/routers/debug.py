@@ -92,7 +92,7 @@ from ..schemas.pipeline_debug import (
     RunPhase2Request,
     RunPhase3Request,
 )
-from ..settings import get_settings
+from ..services.camp_calendar import default_season_year
 from ..utils.pb_error import pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.retired import LIVE_FILTER
@@ -146,13 +146,10 @@ def get_session_repository() -> SessionRepository:
 
 
 def get_original_requests_loader() -> OriginalRequestsLoader:
-    """Get an OriginalRequestsLoader instance."""
-    settings = get_settings()
-    # Use current year from settings or default to 2025
-    year = getattr(settings, "current_year", 2025)
-    loader = OriginalRequestsLoader(pb, year)
-    loader.load_persons_cache()
-    return loader
+    """A loader for reading answers by ID, which needs no season. Its enrollments are not loaded: call
+    for_year(answer.year) for those.
+    """
+    return OriginalRequestsLoader(pb, default_season_year())
 
 
 async def get_phase1_debug_service() -> Phase1DebugService:
@@ -1297,6 +1294,14 @@ def _create_phase_runner(
     return PhaseRunner(orchestrator)
 
 
+def _load_original_row(trace_record: Any, year: int) -> dict[str, Any]:
+    """The row the nightly run would build for a trace's answer, for the session the trace was run for."""
+    loader = OriginalRequestsLoader(pb, year)
+    loader.load_persons_cache()
+    originals = loader.load_by_ids([trace_record.original_request])
+    return loader.build_row(originals, trace_record.session_cm_id) if originals else {}
+
+
 def _load_trace_record(trace_id: str) -> Any:
     """Load a full PB trace record by ID.
 
@@ -1498,6 +1503,7 @@ async def run_from_phase(
             trace_data=trace_data,
             dry_run=body.dry_run,
             stop_at_phase=body.stop_at_phase,
+            original_row=_load_original_row(trace_record, body.year) if phase == "phase2" else None,
         )
 
         # Flush traces and get trace_id
@@ -1581,7 +1587,6 @@ async def run_full_trace(
             first = orig.preferred_name or orig.first_name
             requester_name = f"{first} {orig.last_name}".strip()
             session_cm_id = loader.get_session_for_person(orig.requester_cm_id) or 0
-            session_name = f"Session {session_cm_id}" if session_cm_id else "Unknown"
 
             parse_req = ParseRequest(
                 request_text=orig.content,
@@ -1590,9 +1595,9 @@ async def run_full_trace(
                 requester_cm_id=orig.requester_cm_id,
                 requester_grade=str(orig.grade) if orig.grade else "",
                 session_cm_id=session_cm_id,
-                session_name=session_name,
+                session_name="",  # as in the nightly run: the matching step finds the name in the row
                 year=orig.year,
-                row_data={"_original_request_ids": {orig.field: orig.id}},
+                row_data=loader.build_row([orig], session_cm_id),
             )
             parse_requests.append(parse_req)
 

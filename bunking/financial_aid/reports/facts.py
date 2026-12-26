@@ -75,6 +75,9 @@ class RoundFacts:
     # key. Read through `ReportRequest.match_awarded`, which nets it against clawback and a request that is not live.
     match: Decimal = ZERO
     match_fund: str = ""
+    # `locked` is a converted Round 1's match lock alone (N10): CampMinder's money, on a round still to be offered. It is
+    # Awarded as any lock is, but no offer the family has to answer.
+    match_lock_only: bool = False
 
     @property
     def posted(self) -> Decimal | None:
@@ -110,6 +113,8 @@ class ReportRequest:
     # program with no price). Every Asked figure and Development's need count at most it (Rule M). The service fills it
     # (financial_aid_decisions_service.session_cost).
     cost: Decimal | None = None
+    # A request made only because CampMinder posted the camp's match (R-e): nobody offered the family anything.
+    match_only: bool = False
 
     @property
     def live(self) -> bool:
@@ -165,16 +170,6 @@ class ReportRequest:
         RULED 2026-10-02). A later cancellation, withdrawal or clawback never reduces it, so it counts on a request
         that is no longer live; a round outside the budget (D121, `locked` None) is not in it."""
         return sum((facts.locked or ZERO for n in rounds if (facts := self.round(n)) is not None), ZERO)
-
-    def asked_in_budget(self, rounds: Iterable[int] = REPORT_ROUNDS) -> Decimal | None:
-        """`asked`, less any round outside the budget (owner (c), RULED 2026-10-02): % of ask's denominator. A round
-        paid wholly by an outside funder is never awarded, so dividing by its ask would read as a shortfall."""
-        asks = [
-            facts.ask
-            for n in rounds
-            if (facts := self.round(n)) is not None and facts.ask is not None and not facts.outside_budget
-        ]
-        return sum(asks, ZERO) if asks else None
 
     def asked(self, rounds: Iterable[int] = REPORT_ROUNDS) -> Decimal | None:
         """The asks as keyed on the rounds named, summed (D80's "asked $"); None when none of them has one."""

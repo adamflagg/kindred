@@ -86,6 +86,9 @@ const NEW_SESSION = row({
   prior: null,
 })
 
+/** No row here names another session, so there is nothing to look a type up for. */
+const NO_TYPES = {}
+
 describe('basisWords', () => {
   it('reads "vs same day" while the season is live', () => {
     expect(basisWords('same_point', 2026)).toBe('vs same day 2026')
@@ -113,7 +116,7 @@ describe('registrationDayWords', () => {
 
 describe('fillGroups', () => {
   it('names a group only when the scope spans more than one (At Camp, Quests, Teens)', () => {
-    const groups = (...rows: ApiTodaySessionRow[]) => fillGroups(scopeRows(rows, false))
+    const groups = (...rows: ApiTodaySessionRow[]) => fillGroups(scopeRows(rows, false, NO_TYPES))
     expect(groups(TOC, S2).map((g) => g.label)).toEqual([null])
     expect(groups(TOC, S2, QUEST, SCIT).map((g) => [g.label, g.rows.length])).toEqual([
       ['At Camp', 2],
@@ -124,7 +127,7 @@ describe('fillGroups', () => {
 
   it('a grey row sits with its own group, even one this year does not run', () => {
     const gone = [{ kind: 'not_offered' as const, prior_year_count: 9 }]
-    const groups = fillGroups(scopeRows([TOC, S2], false), { camp: gone, quest: gone })
+    const groups = fillGroups(scopeRows([TOC, S2], false, NO_TYPES), { camp: gone, quest: gone })
     expect(groups.map((g) => [g.label, g.rows.length, g.outside])).toEqual([
       ['At Camp', 2, gone],
       ['Quests', 0, gone],
@@ -134,11 +137,14 @@ describe('fillGroups', () => {
 
 describe('scopeRows', () => {
   it('lists the sessions as they come', () => {
-    expect(scopeRows([TOC, S2], false).map((r) => r.name)).toEqual(['Starter Camp', 'Session 2'])
+    expect(scopeRows([TOC, S2], false, NO_TYPES).map((r) => r.name)).toEqual([
+      'Starter Camp',
+      'Session 2',
+    ])
   })
 
   it('one session splits into its cabin groups, whose goal and Max are set per session', () => {
-    const rows = scopeRows([S2], true)
+    const rows = scopeRows([S2], true, NO_TYPES)
     expect(rows.map((r) => [r.name, r.enrolled, r.max, r.prior, r.perSession])).toEqual([
       ['Girls', 134, null, 130, true],
       ['Boys', 131, null, 126, true],
@@ -151,14 +157,18 @@ describe('scopeRows', () => {
 
   it('a session with no Max says so, naming the cabin it waits on', () => {
     const missing = ['All-Gender Cabin-Session 2 (7th & 8th grades)']
-    const gaps = scopeRows([row({ max: null }), row({ max: null, max_missing: missing })], false)
+    const gaps = scopeRows(
+      [row({ max: null }), row({ max: null, max_missing: missing })],
+      false,
+      NO_TYPES
+    )
     expect(gaps.map((r) => r.maxGap)).toEqual(['Max not set', 'Max not set for AG 2 (7-8)'])
   })
 })
 
 describe('fillTotal (every session in both years)', () => {
   it('sums enrolled, Maxes, goals and waitlist', () => {
-    const total = fillTotal(scopeRows([TOC, S2, QUEST], false))
+    const total = fillTotal(scopeRows([TOC, S2, QUEST], false, NO_TYPES))
     expect(total.enrolled).toBe(109 + 277 + 14)
     expect(total.waitlisted).toBe(6 + 28)
     expect(total.max).toBe(120 + 288)
@@ -168,7 +178,7 @@ describe('fillTotal (every session in both years)', () => {
   })
 
   it('compares what the API says, over every session', () => {
-    const total = fillTotal(scopeRows([TOC, S2], false), {
+    const total = fillTotal(scopeRows([TOC, S2], false, NO_TYPES), {
       prior: 400,
       compared_enrolled: 390,
       outside_rows: {},
@@ -177,19 +187,19 @@ describe('fillTotal (every session in both years)', () => {
   })
 
   it('has no Max or goal when none is set', () => {
-    const total = fillTotal(scopeRows([QUEST], false))
+    const total = fillTotal(scopeRows([QUEST], false, NO_TYPES))
     expect(total.max).toBeNull()
     expect(total.goal).toBeNull()
   })
 
   it('has no comparison when nothing matches', () => {
-    expect(fillTotal(scopeRows([NEW_SESSION], false)).prior).toBeNull()
+    expect(fillTotal(scopeRows([NEW_SESSION], false, NO_TYPES)).prior).toBeNull()
   })
 })
 
 describe('openPlaces: the whole session against its Max', () => {
   const at = (enrolled: number, max: number | null, limited = 95) =>
-    openPlaces(scopeRows([row({ enrolled, max })], false)[0]!, limited)
+    openPlaces(scopeRows([row({ enrolled, max })], false, NO_TYPES)[0]!, limited)
 
   it('reads "n left" once past the limited line, "full" at its Max, then how far over', () => {
     expect(at(277, 288)).toEqual({ words: '11 left', full: false })
@@ -203,7 +213,11 @@ describe('openPlaces: the whole session against its Max', () => {
   })
 
   it('says nothing for one cabin group', () => {
-    expect(scopeRows([S2], true).map((r) => openPlaces(r, 95))).toEqual([null, null, null])
+    expect(scopeRows([S2], true, NO_TYPES).map((r) => openPlaces(r, 95))).toEqual([
+      null,
+      null,
+      null,
+    ])
   })
 })
 
@@ -379,13 +393,17 @@ const S2_FOLDED = row({
 
 describe('the embedded add (#15, #50)', () => {
   it('a row and its cabin groups carry their breakdowns', () => {
-    expect(scopeRows([S2_FOLDED], false)[0]?.priorParts?.map((p) => p.prior)).toEqual([268, 58, 66])
-    expect(scopeRows([S2_FOLDED], true).map((r) => r.priorParts?.length ?? 0)).toEqual([3, 3, 0])
-    expect(scopeRows([TOC], false)[0]?.priorParts).toBeNull()
+    expect(scopeRows([S2_FOLDED], false, NO_TYPES)[0]?.priorParts?.map((p) => p.prior)).toEqual([
+      268, 58, 66,
+    ])
+    expect(scopeRows([S2_FOLDED], true, NO_TYPES).map((r) => r.priorParts?.length ?? 0)).toEqual([
+      3, 3, 0,
+    ])
+    expect(scopeRows([TOC], false, NO_TYPES)[0]?.priorParts).toBeNull()
   })
 
   it('a total of every session has no breakdown: nothing is added to it', () => {
-    const total = fillTotal(scopeRows([TOC, S2_FOLDED], false), {
+    const total = fillTotal(scopeRows([TOC, S2_FOLDED], false, NO_TYPES), {
       prior: 104 + 392,
       compared_enrolled: 386,
       outside_rows: {},
@@ -394,7 +412,7 @@ describe('the embedded add (#15, #50)', () => {
   })
 
   it("one session's total names the session and adds up its cabin groups' folds", () => {
-    const total = fillTotal(scopeRows([S2_FOLDED], true))
+    const total = fillTotal(scopeRows([S2_FOLDED], true, NO_TYPES))
     expect(total.prior).toBe(193 + 187 + 12)
     expect(total.priorParts).toEqual([
       { name: 'Session 2', prior: 130 + 126 + 12, folded: false },
@@ -404,11 +422,13 @@ describe('the embedded add (#15, #50)', () => {
   })
 
   it('a total with nothing folded has no breakdown', () => {
-    expect(fillTotal(scopeRows([TOC, S2], false)).priorParts).toBeNull()
+    expect(fillTotal(scopeRows([TOC, S2], false, NO_TYPES)).priorParts).toBeNull()
   })
 
   it("a picked split's total counts its matched session, then each folded one", () => {
-    expect(fillTotal(scopeRows([S2_FOLDED], false)).priorParts?.[0]?.name).toBe('1 matched session')
+    expect(fillTotal(scopeRows([S2_FOLDED], false, NO_TYPES)).priorParts?.[0]?.name).toBe(
+      '1 matched session'
+    )
   })
 
   it('a folded session drops a leading "Session " (wording A: "2b"); the main session keeps its name', () => {
@@ -484,7 +504,7 @@ describe("last year's session in parts (a matched part is not a folded one)", ()
   })
 
   it('one picked in parts counts a second matched part with the matched sessions, not as folded', () => {
-    const total = fillTotal(scopeRows([TOC, S2_PARTS], false))
+    const total = fillTotal(scopeRows([TOC, S2_PARTS], false, NO_TYPES))
     expect(total.prior).toBe(104 + 355)
     expect(total.priorParts).toEqual([
       { name: '2 matched sessions', prior: 104 + 289, folded: false },
@@ -493,7 +513,7 @@ describe("last year's session in parts (a matched part is not a folded one)", ()
   })
 
   it("one session's total names each matched part, then what folded in", () => {
-    const total = fillTotal(scopeRows([S2_PARTS], true))
+    const total = fillTotal(scopeRows([S2_PARTS], true, NO_TYPES))
     expect(total.prior).toBe(173 + 170 + 12)
     expect(total.priorParts).toEqual([
       { name: 'Session 2', prior: 130 + 126 + 12, folded: false },
@@ -503,7 +523,7 @@ describe("last year's session in parts (a matched part is not a folded one)", ()
   })
 
   it('a total with matched parts but nothing folded has no breakdown', () => {
-    expect(fillTotal(scopeRows([TOC, S2_PARTS_ONLY], false)).priorParts).toBeNull()
+    expect(fillTotal(scopeRows([TOC, S2_PARTS_ONLY], false, NO_TYPES)).priorParts).toBeNull()
   })
 })
 
@@ -602,7 +622,7 @@ const SOUTH = row({
 
 describe('a split', () => {
   it('compares its parts together, on the row that carries last year', () => {
-    const [north, south] = scopeRows([NORTH, SOUTH], false)
+    const [north, south] = scopeRows([NORTH, SOUTH], false, NO_TYPES)
     expect([north?.compared, north?.prior, north?.splitWith]).toEqual([
       106,
       100,
@@ -612,13 +632,13 @@ describe('a split', () => {
   })
 
   it('one picked compares its parts as one, and the total says how many where Enrolled is not that', () => {
-    const total = fillTotal(scopeRows([NORTH, SOUTH], false))
+    const total = fillTotal(scopeRows([NORTH, SOUTH], false, NO_TYPES))
     expect([total.enrolled, total.compared, total.prior]).toEqual([60 + 50, 106, 100])
   })
 
   it('one part alone in a one-session scope stays a session, as its cabin groups have no comparison', () => {
     const north = { ...NORTH, parts: S2.parts }
-    expect(scopeRows([north], true).map((r) => r.name)).toEqual(['Session 3 North'])
+    expect(scopeRows([north], true, NO_TYPES).map((r) => r.name)).toEqual(['Session 3 North'])
   })
 
   it('the note explains a split only when one shows', () => {

@@ -2364,6 +2364,8 @@ func newNormalizeGeographicSyncTestApp(t *testing.T) core.App {
 			col.Fields.Add(&core.TextField{Name: f})
 		}
 		col.Fields.Add(&core.NumberField{Name: "year"})
+		// Set by PocketBase on the real tables; a plain date here, so a test can say which row is newer.
+		col.Fields.Add(&core.DateField{Name: "updated"})
 		created(col)
 		if err := app.Save(col); err != nil {
 			t.Fatalf("create %s: %v", name, err)
@@ -3013,7 +3015,7 @@ func TestUpdatePersonsNormalized_SameNamedCities(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildNormalizationLookup: %v", err)
 	}
-	if err := n.updatePersonsNormalized(context.Background(), lookup, data, 2026); err != nil {
+	if err := n.updatePersonsNormalized(context.Background(), lookup, nil, nil, data, 2026); err != nil {
 		t.Fatalf("updatePersonsNormalized: %v", err)
 	}
 

@@ -24,7 +24,7 @@ from api.schemas.financial_aid_surfaces import (
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.camp_calendar import CAMP_TZ
 from api.services.financial_aid_decisions_service import DecisionsStore, FinancialAidDecisionsService, PricingRules
-from api.services.financial_aid_grants_register import RegisterRow
+from api.services.financial_aid_grants_register import HOUSEHOLD_PROGRAM_FAMILIES, RegisterRow
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_household_page import HouseholdLabeler
 from api.services.financial_aid_intake_types import RequestRecord
@@ -36,7 +36,7 @@ from api.services.financial_aid_today import (
     week_start,
 )
 from bunking.financial_aid.change_replay import LogRow
-from bunking.financial_aid.decisions.rounds import DecisionEvent
+from bunking.financial_aid.decisions.rounds import DecisionEvent, offers_nothing
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 
 FEED_SIZE: Final = 6
@@ -93,6 +93,48 @@ def _amount(event: DecisionEvent) -> Decimal:
 
 def _live_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
     return [r for r in register if r.counts and not r.is_reversed and r.recorded_at is not None]
+
+
+def _may_post_a_commitment(live: Iterable[RegisterRow], unplaced: Iterable[RegisterRow]) -> set[int]:
+    """The household lines (transaction ids) that may be the posting of a commitment still counting: each commitment
+    holds back one, its best by the rule Needs attention suggests it with (financial_aid_grants_register
+    ._suggested_commitments). Once staff place the line it takes the commitment's place, so the two are one grant."""
+    lines = list(unplaced)
+    taken: set[int] = set()
+    promised = (c for c in live if c.kind == "commitment" and c.program_family not in HOUSEHOLD_PROGRAM_FAMILIES)
+    for c in sorted(promised, key=lambda c: (c.recorded_on, c.commitment_id)):
+        same = [
+            r
+            for r in lines
+            if r.transaction_cm_id not in taken
+            and r.grantor_key == c.grantor_key
+            and r.household_cm_id == c.household_cm_id
+            and r.recorded_on >= c.recorded_on
+        ]
+        if same:
+            best = min(same, key=lambda r: (r.amount != c.amount, r.recorded_on, r.transaction_cm_id))
+            taken.add(best.transaction_cm_id)
+    return taken
+
+
+def _development_grants(register: Iterable[RegisterRow]) -> list[RegisterRow]:
+    """Development's grants: the live ones above, plus every live outside line CampMinder posted that sits on no camper
+    (`counts` False: a grant to the whole household). It pays for no request yet, but it is money given, and Awards
+    beside it counts it. A line nobody has decided who pays is not outside, so it is not one; a line that may be the
+    posting of a commitment counted here is left out, so one grant never counts twice."""
+    rows = list(register)
+    live = _live_grants(rows)
+    unplaced = [
+        r
+        for r in rows
+        if r.kind == "ledger"
+        and r.side == "outside"
+        and not r.counts
+        and not r.is_reversed
+        and r.recorded_at is not None
+    ]
+    waits = _may_post_a_commitment(live, unplaced)
+    return live + [r for r in unplaced if r.transaction_cm_id not in waits]
 
 
 # A tick -> the undos that take it back. As the fold reads it (rounds._latest_undo): an `unpost` of the round also
@@ -221,7 +263,7 @@ def _development(
     funder_log: Sequence[LogRow],
     awards: Mapping[date, int],
 ) -> list[WeekFigureOut]:
-    outside = [r for r in _live_grants(register) if r.side == "outside"]  # who pays, by the who-pays rule
+    outside = [r for r in _development_grants(register) if r.side == "outside"]  # who pays, by the who-pays rule
     now, before = windows.split(outside, _recorded_day)
     edits, edits_before = windows.split(funder_log, lambda r: _day(r.created))
     one_day = timedelta(days=1)
@@ -372,7 +414,9 @@ class TodayWeekService:
         request_household = {r.id: r.household_cm_id for r in requests}
         request_person = {r.id: r.person_cm_id for r in requests}
 
-        standing = _without_undone(events)
+        # A match CampMinder posted on its own is no offer: Offers posted, Queue cleared, Avg award and the feed leave its
+        # post out. Families helped replays `events` whole, so the family whose money stands stays counted.
+        standing = [e for e in _without_undone(events) if not offers_nothing(e)]
         kept = self._feed(
             windows,
             now,
@@ -520,7 +564,7 @@ class TodayWeekService:
                     )
                 )
         if families or development:  # a caller with no section sees no funder or grant item
-            for row in _live_grants(register):
+            for row in _live_grants(register) if families else _development_grants(register):
                 grantor = grantor_names.get(row.grantor_key, UNMATCHED)
                 at = row.recorded_at or now
                 if families:

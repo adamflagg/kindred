@@ -32,6 +32,7 @@ const (
 	FieldTypeCMIDLookup      // Lookup by CM ID rather than PB ID (for self-references like parent_id)
 	FieldTypeMountainInstant // A stored UTC instant shown as CampMinder's Mountain wall clock
 	FieldTypeCampDay         // A stored UTC instant shown as the camp-local DAY (YYYY-MM-DD)
+	FieldTypeAge             // A number, blank when the row's birthdate is missing (PocketBase stores no age as 0)
 )
 
 // Boolean string constants
@@ -252,7 +253,7 @@ func (r *FieldResolver) ResolveValue(value any, col *ColumnConfig) any {
 	case FieldTypeText:
 		return safeString(value)
 
-	case FieldTypeNumber:
+	case FieldTypeNumber, FieldTypeAge:
 		if f, ok := value.(float64); ok {
 			return int(f)
 		}
@@ -471,6 +472,12 @@ func (r *FieldResolver) resolveMultiSelect(value any) string {
 	return strings.Join(values, ", ")
 }
 
+// hasBirthdate reports whether the record holds a birthdate that reads as a date.
+func hasBirthdate(record map[string]any) bool {
+	_, ok := parseRosterBirthdate(safeString(record["birthdate"]))
+	return ok
+}
+
 // BuildDataMatrix converts records to a 2D array for Google Sheets
 // First row contains headers, subsequent rows contain data
 func BuildDataMatrix(
@@ -493,6 +500,12 @@ func BuildDataMatrix(
 		row := make([]any, len(columns))
 		for i := range columns {
 			col := &columns[i]
+			// With no readable birthdate the stored 0 is "no age", not a newborn. A birthdate in the
+			// future is a typo, not a missing one, and keeps its 0.
+			if col.Type == FieldTypeAge && !hasBirthdate(record) {
+				row[i] = ""
+				continue
+			}
 			// WriteInOverride needs access to full record
 			if col.Type == FieldTypeWriteInOverride {
 				row[i] = resolver.ResolveWriteInOverride(record, col)
@@ -602,7 +615,7 @@ func GetReadableYearExports() []ExportConfig {
 				{Field: "last_name", Header: "Last Name", Type: FieldTypeText},
 				{Field: "preferred_name", Header: "Preferred Name", Type: FieldTypeText},
 				{Field: "birthdate", Header: "Birthdate", Type: FieldTypeText},
-				{Field: "age", Header: "Age", Type: FieldTypeNumber},
+				{Field: "age", Header: "Age", Type: FieldTypeAge},
 				{Field: "grade", Header: "Grade", Type: FieldTypeNumber},
 				// kindred#2779: the number is -1..-4 below K and 0 for both K and
 				// "no grade"; the name is what tells them apart.

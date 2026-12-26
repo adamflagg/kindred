@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ApiAidHistoryEntry } from '../../../types/api-types'
+import type { ApiAidHistoryEntry, ApiAidHouseholdRequest } from '../../../types/api-types'
 import { householdPage, householdRequest, receiptOut } from './householdFixtures'
 import { historyCsv } from './householdModel'
 import { historyLines, historyMeta, lineText, staffNames, whoWords } from './historyWords'
@@ -33,6 +33,23 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     expect(lines[0]!.date).toBe('Feb 2')
     expect(lines[2]!.reason).toBe('Pay stub shows the new salary')
     expect(lines[0]!.reason).toBeNull()
+  })
+
+  it("words an undone correction as the figure going back to the form's, or to blank", () => {
+    const undo = (field: string, previous_value: string, value: string) =>
+      one({
+        action: 'correct',
+        entity: 'aid_application_corrections',
+        request_id: null,
+        actor: 'test@example.com',
+        after: { field, value, previous_value },
+      })
+    expect(undo('total_gross_income', '92000.00', '84000.00')).toBe(
+      'Test corrected gross income, $92,000 → $84,000'
+    )
+    expect(undo('non_retirement_savings', '5000.00', '')).toBe(
+      'Test corrected savings (not retirement), $5,000 → —'
+    )
   })
 
   it('bolds the amounts, as the Season history does', () => {
@@ -183,6 +200,54 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
         action: 'set_headcount',
       })
     ).toBe("Intake set Samuel's number of people")
+  })
+
+  it('says what an edited grant commitment changed, the amount before and after', () => {
+    // The log keeps only the fields that changed (change_log.py change_row).
+    const edit = (before: Record<string, unknown>, after: Record<string, unknown>) => ({
+      entity: 'aid_grants',
+      entity_id: 'grant0000000001',
+      request_id: null,
+      actor: 'test@example.com',
+      action: 'update',
+      before,
+      after,
+    })
+    const amount = edit({ amount: 500 }, { amount: 600 })
+    expect(one(amount)).toBe('Test changed a grant, $500 to $600')
+    const line = historyLines({ ...HISTORY_PAGE, history: [{ ...HISTORY[0]!, ...amount }] })[0]!
+    expect(line.parts.filter((p) => p.strong).map((p) => p.text)).toEqual(['$500', '$600'])
+    expect(one(edit({ committed_on: '2026-12-09' }, { committed_on: '2026-12-11' }))).toBe(
+      "Test changed a grant's date"
+    )
+    expect(
+      one(
+        edit(
+          { grantor_key: 'fund_a', person_cm_id: 1000011, note: '' },
+          { grantor_key: 'fund_b', person_cm_id: 1000012, note: 'New letter' }
+        )
+      )
+    ).toBe("Test changed a grant's grantor, camper and note")
+    expect(
+      one(
+        edit(
+          { amount: 500, committed_on: '2026-12-09' },
+          { amount: 600, committed_on: '2026-12-11' }
+        )
+      )
+    ).toBe('Test changed a grant, $500 to $600, and its date')
+    // A session's change alone can move the program with it: said once, as the session.
+    expect(
+      one(
+        edit(
+          { session_cm_id: 0, program_family: 'summer' },
+          { session_cm_id: 1000201, program_family: 'quest' }
+        )
+      )
+    ).toBe("Test changed a grant's session")
+    expect(one(edit({ program_family: 'summer' }, { program_family: 'quest' }))).toBe(
+      'Test changed a grant'
+    )
   })
 
   it("merges one operation's payer-share rows into one line", () => {
@@ -377,7 +442,7 @@ describe('who: staff by a readable name, the system by its job', () => {
     const page = householdPage({
       requests: [
         householdRequest(ROW_SAMUEL, {
-          receipts: [receiptOut(3, { decided_by_name: 'Jordan Rivera' })],
+          receipts: [receiptOut(3, { decided_by_name: 'Quiana Voss' })],
         }),
       ],
       history: [
@@ -392,7 +457,101 @@ describe('who: staff by a readable name, the system by its job', () => {
         },
       ],
     })
-    expect(staffNames(page).get('staff.one@example.com')).toBe('Jordan')
+    expect(staffNames(page).get('staff.one@example.com')).toBe('Quiana')
+  })
+
+  /** One request's log and receipts: `[action, sign-in, after]`, oldest first. */
+  const paged = (
+    receipts: ApiAidHouseholdRequest['receipts'],
+    log: ReadonlyArray<readonly [string, string, Record<string, unknown>]>
+  ) =>
+    householdPage({
+      requests: [householdRequest(ROW_SAMUEL, { receipts })],
+      history: log.map(([action, actor, after], i) => ({
+        ...HISTORY[0]!,
+        action,
+        entity: 'aid_decisions',
+        entity_id: `reqsamuel000005:${String(after['round'])}`,
+        request_id: 'reqsamuel000005',
+        actor,
+        operation_id: `op${String(i).padStart(13, '0')}`,
+        after,
+      })),
+    })
+
+  it('names the keyer and the approver of a Round 3 amount each as themselves', () => {
+    const page = paged(
+      [receiptOut(3, { decided_by_name: 'Quiana Voss' })],
+      [
+        ['post', 'pilar@example.com', { amount: '1800', round: 1 }],
+        ['award', 'pilar@example.com', { amount: '1000', round: 3 }],
+        ['approve', 'finance@example.com', { round: 3 }],
+      ]
+    )
+    expect(texts(page)).toEqual([
+      "Pilar marked Samuel's Round 1 posted at $1,800",
+      "Pilar entered Samuel's Round 3 amount, $1,000",
+      "Quiana approved Samuel's Round 3",
+    ])
+  })
+
+  it('names the re-keyer, not the approver, when the amount was keyed again after an approval', () => {
+    const page = paged(
+      [receiptOut(3, { decided_by_name: 'Pilar Birdsong' })],
+      [
+        ['award', 'registrar@example.com', { amount: '1000', round: 3 }],
+        ['approve', 'quiana@example.com', { round: 3 }],
+        ['award', 'registrar@example.com', { amount: '900', round: 3 }],
+      ]
+    )
+    expect(texts(page)).toEqual([
+      "Pilar entered Samuel's Round 3 amount, $1,000",
+      "Quiana approved Samuel's Round 3",
+      "Pilar entered Samuel's Round 3 amount, $900",
+    ])
+  })
+
+  it('names only the standing tick from the receipt when a round was unticked and ticked by someone else', () => {
+    const ticked = receiptOut(1, {
+      kind: 'locked',
+      lock_source: 'tick',
+      ticked_by_name: 'Blair Pettigrew',
+    })
+    const page = paged(
+      [ticked],
+      [
+        ['post', 'tariq@example.com', { amount: '1800', round: 1 }],
+        ['unpost', 'tariq@example.com', { round: 1 }],
+        ['post', 'registrar@example.com', { amount: '1800', round: 1 }],
+      ]
+    )
+    expect(texts(page)).toEqual([
+      "Tariq marked Samuel's Round 1 posted at $1,800",
+      "Tariq unchecked Posted on Samuel's Round 1",
+      "Blair marked Samuel's Round 1 posted at $1,800",
+    ])
+  })
+
+  it("gives nobody the receipt's name when the round's latest post is the ledger's", () => {
+    const page = paged(
+      [receiptOut(1, { kind: 'locked', lock_source: 'tick', ticked_by_name: 'Blair Pettigrew' })],
+      [
+        ['post', 'tariq@example.com', { amount: '1800', round: 1 }],
+        ['post', 'system:ledger', { amount: '1800', round: 1 }],
+      ]
+    )
+    expect(staffNames(page).size).toBe(0)
+  })
+
+  it('leaves a marked award type out: it never decides a Round 3 amount', () => {
+    const page = paged(
+      [receiptOut(3, { decided_by_name: 'Quiana Voss' })],
+      [
+        ['approve', 'finance@example.com', { round: 3 }],
+        ['award', 'pilar@example.com', { amount: '0', round: 3, decision_type: 'full_cost_type' }],
+      ]
+    )
+    expect([...staffNames(page)]).toEqual([['finance@example.com', 'Quiana']])
   })
 
   it("falls back to the sign-in's first word, capitalised, never the whole email", () => {

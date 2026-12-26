@@ -28,9 +28,8 @@ vi.mock('../../contexts/ProgramContext', () => ({
   useProgram: () => ({ currentProgram: program, setProgram: vi.fn(), clearProgram: vi.fn() }),
 }))
 const STATUS = {
-  _bunk_requests_upload: {
-    uploaded_at: '2026-07-04T23:30:00Z',
-    filename: 'requests.csv',
+  _bunk_requests_uploads: {
+    2026: { uploaded_at: '2026-07-04T23:30:00Z', filename: 'requests.csv' },
   },
 }
 vi.mock('../../hooks/useSyncStatusAPI', async (importActual) => ({

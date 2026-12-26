@@ -111,6 +111,35 @@ describe('BunkCard ages on a past-year board', () => {
     expect(range.textContent).toBe('Ages: 11.04 - 13.05 ⚠️')
   })
 
+  // Owner, 2026-12-23: no birthdate is a data problem, not an age of 0 beside twelve-year-olds.
+  it('leaves a camper with no birthdate out of the range and the warning', () => {
+    const campers = [
+      camper('Pilar Birdsong', 12.0, '2014-02-10'),
+      camper('Greta Nakagawa', 11.0, '2013-05-10'),
+      camper('Quiana Voss', 0, ''),
+    ]
+    render(<BunkCard bunk={{ ...bunk, campers }} defaultCapacity={12} />)
+    expect(screen.getByText(/^Ages:/).textContent).toBe('Ages: 11.04 - 12.01')
+    expect(screen.getAllByTestId('camper-card')).toHaveLength(3)
+  })
+
+  it('still counts a birthdate after the day shown as age 0: it is wrong, not missing', () => {
+    const campers = [
+      camper('Pilar Birdsong', 12.0, '2014-02-10'),
+      camper('Greta Nakagawa', 11.0, '2013-05-10'),
+      camper('Quiana Voss', 0, '2031-05-10'),
+    ]
+    render(<BunkCard bunk={{ ...bunk, campers }} defaultCapacity={12} />)
+    expect(screen.getByText(/^Ages:/).textContent).toBe('Ages: 0.00 - 12.01 ⚠️')
+  })
+
+  it('shows no range when nobody in the cabin has a birthdate', () => {
+    render(
+      <BunkCard bunk={{ ...bunk, campers: [camper('Quiana Voss', 0, '')] }} defaultCapacity={12} />
+    )
+    expect(screen.queryByText(/^Ages:/)).not.toBeInTheDocument()
+  })
+
   it('lists campers youngest first by display age', () => {
     render(<BunkCard bunk={bunk} defaultCapacity={12} />)
     expect(screen.getAllByTestId('camper-card').map((el) => el.textContent)).toEqual([
@@ -135,11 +164,25 @@ describe('BunkCard ages on a past-year board', () => {
     const ages = saved.csv
       .split('\n')
       .slice(1)
-      .map((line) => [line.split(',')[1], line.split(',')[5]])
+      .map((line) => [line.split(',')[1], ...line.split(',').slice(5, 7)])
     expect(ages).toEqual([
-      ['Emma', '13.05'],
-      ['Olivia', '12.01'],
-      ['Riley', '11.04'],
+      ['Emma', '13', '5'],
+      ['Olivia', '12', '1'],
+      ['Riley', '11', '4'],
     ])
+  })
+})
+
+describe('BunkCard warns past 24 months, counted in whole months as the solver does', () => {
+  // Ages at the 2025-07-06 session start.
+  it.each([
+    ['exactly 24 months', '2011-06-01', '2009-06-01', 'Ages: 14.01 - 16.01'],
+    ['exactly 24 months, younger', '2019-02-01', '2017-02-01', 'Ages: 6.05 - 8.05'],
+    ['25 months', '2011-06-01', '2009-05-01', 'Ages: 14.01 - 16.02 ⚠️'],
+    ['25 months across a year end', '2012-08-01', '2010-07-01', 'Ages: 12.11 - 15.00 ⚠️'],
+  ])('%s', (_gap, youngest, oldest, range) => {
+    const campers = [camper('Priya Greenhalgh', 0, youngest), camper('Greta Nakagawa', 0, oldest)]
+    render(<BunkCard bunk={{ ...bunk, campers }} defaultCapacity={12} />)
+    expect(screen.getByText(/^Ages:/).textContent).toBe(range)
   })
 })

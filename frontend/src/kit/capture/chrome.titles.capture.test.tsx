@@ -52,7 +52,7 @@ vi.mock('../../hooks/useGeoOverrideCoords', () => ({
 }))
 vi.mock('../../hooks/usePickedParts', () => ({ usePickedParts: () => null }))
 vi.mock('../../hooks/useDrilldown', () => ({
-  useDrilldown: () => ({ setFilter: vi.fn(), DrilldownModal: () => null }),
+  useDrilldown: () => ({ setFilter: vi.fn(), drilldownModal: null }),
 }))
 vi.mock('../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({

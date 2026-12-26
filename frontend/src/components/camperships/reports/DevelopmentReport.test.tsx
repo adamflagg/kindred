@@ -374,6 +374,22 @@ describe('the groups-from line (#53)', () => {
     expect(groups.compareDocumentPosition(capped) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('sits with the line for awards a past column leaves out, in the same muted style', async () => {
+    liveAnswer = () =>
+      json({
+        ...DEVELOPMENT_LIVE,
+        columns: DEVELOPMENT_LIVE.columns.map((c, i, all) =>
+          i === all.length - 1 ? { ...c, awards_not_placed: 2 } : c
+        ),
+      })
+    renderReport()
+    const left = await screen.findByText(
+      /leaves out what CampMinder had posted by then on 2 requests/
+    )
+    const capped = await screen.findByText(/Total Requests and % of need met: 1 request above/)
+    expect(left.className).toBe(capped.className)
+  })
+
   it('is absent once the report year has its own groups', async () => {
     renderReport()
     await screen.findByRole('table', { name: 'Development report' })

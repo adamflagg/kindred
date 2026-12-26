@@ -10,11 +10,16 @@ import type {
   ApiTodaySessionRow,
   ApiTodayTotal,
 } from '../../../types/api-types'
-import { sessionName } from '../../../utils/sessionName'
+import {
+  listedSessionName,
+  namedRow,
+  seasonSessionNames,
+  sessionName,
+} from '../../../utils/sessionName'
 import { hasLength } from '../../../utils/sessionTypePredicates'
 import { lengthPhrase, noProgramIn } from '../../../utils/noProgramIn'
 import { lengthSum } from '../../../utils/lengthComparisonData'
-import { maxGap, placesLeft } from '../../../utils/sessionMax'
+import { maxGap, maxWaits, placesLeft } from '../../../utils/sessionMax'
 
 /**
  * PM-8 A: Today compares with last year at the same registration day all year and never with its
@@ -114,16 +119,26 @@ export interface FillRow {
   readonly splitLength: string | null
 }
 
+/** Each session's type by its name, this season and last (`session_types`). */
+export type SessionTypes = Readonly<Record<string, string>>
+
 const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: 'AG cabins' }
 
 /** Why a session has no goal to show. */
-export function goalGap(row: Pick<ApiTodaySessionRow, 'goal_missing'>): string {
-  const names = row.goal_missing?.map((name) => sessionName(name, undefined, 'short'))
+export function goalGap(
+  row: Pick<ApiTodaySessionRow, 'goal_missing'>,
+  types: SessionTypes
+): string {
+  const names = row.goal_missing?.map((name) => listedSessionName(name, types))
   return `goal not set yet${names?.length ? ` for ${names.join(', ')}` : ''}`
 }
 
 /** The table's rows: each session, or, for a one-session scope, that session's cabin groups (the mock). */
-export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boolean): FillRow[] {
+export function scopeRows(
+  rows: readonly ApiTodaySessionRow[],
+  oneSession: boolean,
+  types: SessionTypes
+): FillRow[] {
   const only = rows[0]
   // A split's parts compare together, so a part has no comparison by cabin group and stays one row
   if (oneSession && rows.length === 1 && only && only.parts.length > 1 && !only.split_with) {
@@ -155,9 +170,9 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
     enrolled: r.enrolled,
     waitlisted: r.waitlisted,
     max: r.max,
-    maxGap: maxGap(r.max_missing),
+    maxGap: maxGap(maxWaits(r)),
     goal: r.goal,
-    goalGap: goalGap(r),
+    goalGap: goalGap(r, types),
     perSession: false,
     prior: r.prior,
     priorParts: r.prior_parts ?? null,
@@ -304,17 +319,6 @@ export interface LengthFill {
   readonly picked: string | null
 }
 
-const short = (name: string) => sessionName(name, undefined, 'short')
-
-/** Session names as staff say them; two that would read the same keep their full names. */
-function sessionNames(names: readonly string[]): string[] {
-  const shorts = names.map(short)
-  return names.map((name, i) => {
-    const said = shorts[i] ?? name
-    return shorts.indexOf(said) !== shorts.lastIndexOf(said) ? name : said
-  })
-}
-
 /** The sum of a length's figures, or null while any session has none. */
 function whole(values: ReadonlyArray<number | null>): number | null {
   const known = values.filter((v) => v !== null)
@@ -328,21 +332,26 @@ function whole(values: ReadonlyArray<number | null>): number | null {
 export function lengthFill(data: {
   rows: readonly ApiTodaySessionRow[]
   lengths?: ApiTodayLengths | null | undefined
+  session_types?: SessionTypes | undefined
   duration?: string | null | undefined
   year: number
 }): LengthFill | null {
   const lengths = data.lengths
   if (!lengths) return null
+  const types = data.session_types ?? {}
+  const short = (r: ApiTodaySessionRow) => sessionName(r.session_name, r.session_type, 'short')
   const camp = data.rows.filter((r) => hasLength(r.session_type))
   const rows = lengths.rows.map((l): LengthFillRow => {
     const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))
-    const names = sessionNames(here.map((r) => r.session_name))
+    const names = seasonSessionNames(here.map(namedRow), 'short')
     const waiting = (has: (r: ApiTodaySessionRow) => boolean) => here.filter((r) => !has(r))
     const noMax = waiting((r) => r.max != null)
-    const maxWaits = noMax.flatMap((r) => r.max_missing ?? [r.session_name])
+    const waitsOnMax = noMax.flatMap((r) => (r.max_missing ? maxWaits(r) : [short(r)]))
     const maxNamed = noMax.length < here.length || noMax.some((r) => r.max_missing?.length)
     const noGoal = waiting((r) => r.goal != null)
-    const goalWaits = noGoal.flatMap((r) => r.goal_missing?.map(short) ?? [short(r.session_name)])
+    const goalWaits = noGoal.flatMap(
+      (r) => r.goal_missing?.map((name) => listedSessionName(name, types)) ?? [short(r)]
+    )
     const goalNamed =
       noGoal.length < here.length || noGoal.some((r) => (r.goal_missing?.length ?? 0) > 0)
     return {
@@ -353,15 +362,18 @@ export function lengthFill(data: {
       enrolled: sum(here.map((r) => r.enrolled)),
       max: whole(here.map((r) => r.max)),
       goal: whole(here.map((r) => r.goal)),
-      maxGap: maxGap(maxNamed ? maxWaits : null),
+      maxGap: maxGap(maxNamed ? waitsOnMax : []),
       goalGap: `goal not set yet${goalNamed ? ` for ${goalWaits.join(', ')}` : ''}`,
       prior: l.prior,
       priorParts: l.prior_sessions.length > 1 ? l.prior_sessions : null,
-      priorSessions: sessionNames(l.prior_sessions.map((p) => p.name)).join(' · '),
+      priorSessions: seasonSessionNames(
+        l.prior_sessions.map((p) => ({ name: p.name, session_type: types[p.name] ?? '' })),
+        'short'
+      ).join(' · '),
     }
   })
   const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
-  const fill = fillTotal(scopeRows(camp, false))
+  const fill = fillTotal(scopeRows(camp, false, types))
   const total = { ...fill, compared: fill.enrolled, prior: ran.length ? sum(ran) : null }
   const picked = data.duration ?? null
   return {

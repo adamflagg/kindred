@@ -17,6 +17,7 @@ from bunking.financial_aid.reports.committee import (
     native_phases,
 )
 from bunking.financial_aid.reports.history import ReportedFigure
+from bunking.financial_aid.reports.statistics import statistics
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules
 from tests.unit.bunking.financial_aid.report_fixtures import req, rnd
 
@@ -205,6 +206,116 @@ def test_a_typed_seasons_pool_row_reads_its_own_budget_and_its_share_of_the_seas
     assert (pool.pool_share, headline.pool_share) == (Decimal("25.0"), None)
 
 
+def _sheet_awards(value: str, *, year: int = 2024, pool: str = "", metric: str = "total_awards") -> ReportedFigure:
+    """A figure stored for the Development report: up to 2025, `total_awards` is this camp's own awards alone."""
+    return replace(_typed(metric, value, year=year, pool=pool), view="development")
+
+
+def test_a_past_seasons_awarded_is_the_camps_own_awards_the_development_report_stores() -> None:
+    """Finance typed only a budget for these seasons. The stored awards fill Awarded, per pool and in total, and the
+    money the season holds in no pool (a Family School award) has its own row, so the pools add up. Rounds stay blank."""
+    figures = [
+        _typed("budget", "500000", year=2024),
+        _sheet_awards("400000"),
+        _sheet_awards("300000", pool="camp_pool"),
+        _sheet_awards("99000", pool="weekend_pool"),
+    ]
+    rows = committee_tables([], figures).budget
+    assert [(r.year, r.basis, r.kind, r.pool, r.budget, r.awarded) for r in rows] == [
+        (2024, "r", "pool", "camp_pool", None, Decimal(300000)),
+        (2024, "r", "pool", "weekend_pool", None, Decimal(99000)),
+        (2024, "r", "no_pool", None, None, Decimal(1000)),
+        (2024, "r", "headline", None, Decimal(500000), Decimal(400000)),
+    ]
+    assert [r.pool_share for r in rows] == [Decimal("75.0"), Decimal("24.8"), Decimal("0.3"), None]
+    assert (rows[3].variance, rows[3].side, rows[3].pct_of_budget) == (Decimal(-100000), "under", Decimal("80.0"))
+    assert {(r.rounds, r.rounds_pct) for r in rows} == {(None, None)}
+
+
+def test_a_past_season_whose_pools_hold_all_its_awards_has_no_no_pool_row() -> None:
+    budget = _typed("budget", "500000", year=2024)
+    even = [budget, _sheet_awards("400000"), _sheet_awards("400000", pool="camp_pool")]
+    assert [r.kind for r in committee_tables([], even).budget] == ["pool", "headline"]
+    # Pools above the season are a mistake in the stored figures, never a negative row (as Development reads them).
+    above = [budget, _sheet_awards("400000"), _sheet_awards("400001", pool="camp_pool")]
+    assert [r.kind for r in committee_tables([], above).budget] == ["pool", "headline"]
+    # With no pool stored, nothing says which money is in none.
+    unsplit = [budget, _sheet_awards("400000")]
+    assert [r.kind for r in committee_tables([], unsplit).budget] == ["headline"]
+    # One dollar outside the pools is still a row; a season with nothing stored keeps its budget, awarded blank.
+    one_dollar = [budget, _sheet_awards("400000"), _sheet_awards("399999", pool="camp_pool")]
+    assert [r.kind for r in committee_tables([], one_dollar).budget] == ["pool", "no_pool", "headline"]
+    assert [(r.kind, r.awarded) for r in committee_tables([], [budget]).budget] == [("headline", None)]
+
+
+def test_a_past_seasons_pools_without_a_season_total_have_no_no_pool_row() -> None:
+    figures = [_typed("budget", "500000", year=2024), _sheet_awards("300000", pool="camp_pool")]
+    pool, headline = committee_tables([], figures).budget
+    assert (pool.awarded, pool.pool_share, headline.awarded) == (Decimal(300000), None, None)
+
+
+def test_a_past_seasons_total_and_pools_come_from_its_latest_stored_set() -> None:
+    """A corrected set stored under a later date stands beside the first (the date is part of the key), as Development's
+    two columns do. The two are never mixed: a mix invents money in no pool, or keeps a pool the correction dropped."""
+    later = date(2025, 3, 1)
+    first = [
+        _sheet_awards("400000"),
+        _sheet_awards("300000", pool="camp_pool"),
+        _sheet_awards("100000", pool="weekend_pool"),
+    ]
+    budget = _typed("budget", "500000", year=2024)
+    corrected = [
+        replace(_sheet_awards("410000"), as_of=later),
+        replace(_sheet_awards("410000", pool="camp_pool"), as_of=later),
+        # another Development figure on a later date still says nothing about the awards
+        replace(_sheet_awards("7", metric="awards"), as_of=date(2025, 6, 1)),
+    ]
+    for figures in ([budget, *first, *corrected], [budget, *corrected, *first]):
+        rows = committee_tables([], figures).budget
+        assert [(r.kind, r.pool, r.awarded) for r in rows] == [
+            ("pool", "camp_pool", Decimal(410000)),
+            ("headline", None, Decimal(410000)),
+        ]
+
+
+def test_finances_own_awarded_figure_wins_over_the_stored_awards() -> None:
+    """One season never mixes the two sources: with any awarded figure of finance's own, the stored awards stay out."""
+    figures = [
+        _typed("budget", "500000", year=2024),
+        _typed("awarded", "390000", year=2024),
+        _sheet_awards("400000"),
+        _sheet_awards("300000", pool="camp_pool"),
+    ]
+    [row] = committee_tables([], figures).budget
+    assert (row.kind, row.awarded) == ("headline", Decimal(390000))
+    by_pool = [
+        _typed("budget", "500000", year=2024),
+        _typed("awarded", "290000", year=2024, pool="camp_pool"),
+        _sheet_awards("400000"),
+        _sheet_awards("99000", pool="weekend_pool"),
+    ]
+    rows = committee_tables([], by_pool).budget
+    assert [(r.pool, r.awarded) for r in rows] == [("camp_pool", Decimal(290000)), (None, None)]
+
+
+def test_a_season_after_the_rebuilt_ones_never_reads_developments_stored_awards() -> None:
+    """From 2026 a stored `total_awards` is ALL money, outside grants included (D87), so it can't sit beside Posted."""
+    figures = [
+        *(_typed("budget", "500000", year=year) for year in (2025, 2026)),
+        *(_sheet_awards("400000", year=year) for year in (2025, 2026)),
+    ]
+    rows = committee_tables([], figures).budget
+    assert [(r.year, r.awarded) for r in rows] == [(2025, Decimal(400000)), (2026, None)]
+
+
+def test_the_stored_awards_reach_the_budget_table_alone() -> None:
+    """No other committee table reads Development's figures, and a season finance typed no figure for adds no row."""
+    figures = [_typed("budget", "500000", year=2024), _sheet_awards("400000"), _sheet_awards("7", metric="awards")]
+    tables = committee_tables([], figures)
+    assert (tables.phases, tables.applications, tables.appeals, tables.round1_pct) == ((), (), (), ())
+    assert committee_tables([], [_sheet_awards("400000")]).budget == ()
+
+
 def test_a_pools_awarded_splits_by_round_and_each_round_carries_its_share_of_awarded() -> None:
     """#3542: how each pool's awarded money divided between Rounds 1, 2 and 3. The rounds sum to Awarded in every row."""
     rows = [r for r in committee_tables([SEASON], []).budget if r.basis == "P"]
@@ -295,6 +406,95 @@ def test_round_1_percent_of_ask_leaves_an_outside_budget_round_out_of_its_denomi
         Decimal(4000),
         Decimal("37.5"),
     )
+
+
+def _with_a_mistyped_ask() -> NativeSeason:
+    """One ask keyed with extra digits, hundreds of times its session's cost, beside an ordinary one."""
+    return _season(
+        req("reqemma00000001", rnd(1, ask="1500000", posted="1500"), received_at=EARLY, cost="3000"),
+        req("reqliam00000001", rnd(1, ask="2000", posted="1000"), household=1000002, received_at=LATE, cost="3000"),
+    )
+
+
+def test_a_round_1_ask_counts_at_most_its_sessions_cost_in_the_applications_table() -> None:
+    """Owner ruling 2026-12-23: Year over year counts each family's Round 1 ask at no more than its session's cost,
+    as Statistics does (A1/A5), so one mistyped ask can't swamp a season's Asked and Avg ask."""
+    season = _with_a_mistyped_ask()
+    headline = next(r for r in committee_tables([season], []).applications if r.kind == "headline")
+    assert headline.at_cutoff is not None
+    assert (headline.at_cutoff.asked, headline.at_cutoff.average) == (Decimal(3000), Decimal("3000.00"))
+    assert headline.since is not None
+    assert headline.since.asked == Decimal(2000)
+    assert headline.season_end is not None
+    assert (headline.season_end.asked, headline.season_end.average) == (Decimal(5000), Decimal("2500.00"))
+
+
+def test_an_ask_frozen_at_the_cutoff_counts_at_most_the_cost_too() -> None:
+    """The at-cutoff cell reads the ask as it stood that day: a slip corrected since is still capped there."""
+    now = req("reqemma00000001", rnd(1, ask="2500", posted="1500"), received_at=EARLY, cost="3000")
+    then = req("reqemma00000001", rnd(1, ask="2500000"), received_at=EARLY, cost="3000")
+    season = replace(_season(now), cutoff_requests=(then,))
+    headline = next(r for r in committee_tables([season], []).applications if r.kind == "headline")
+    assert headline.at_cutoff is not None
+    assert headline.season_end is not None
+    assert (headline.at_cutoff.asked, headline.season_end.asked) == (Decimal(3000), Decimal(2500))
+
+
+def test_round_1_percent_of_ask_counts_each_ask_at_most_its_sessions_cost() -> None:
+    """Owner ruling 2026-12-23: 2,500 awarded of 5,000 asked is half, not the 0.2% a mistyped ask made it read. A
+    round an outside funder pays in full stays out of the denominator, capped or not (owner (c))."""
+    headline = committee_tables([_with_a_mistyped_ask()], []).round1_pct[-1]
+    assert (headline.asked, headline.asked_in_budget, headline.pct_of_ask) == (
+        Decimal(5000),
+        Decimal(5000),
+        Decimal("50.0"),
+    )
+    outside = req(
+        "reqnoah00000001", rnd(1, ask="900000", outside_budget=True), household=1000003, received_at=EARLY, cost="3000"
+    )
+    season = _with_a_mistyped_ask()
+    headline = committee_tables([replace(season, requests=(*season.requests, outside))], []).round1_pct[-1]
+    assert (headline.asked, headline.asked_in_budget, headline.pct_of_ask) == (
+        Decimal(8000),
+        Decimal(5000),
+        Decimal("50.0"),
+    )
+
+
+def test_an_appeals_ask_never_enters_the_round_1_figures() -> None:
+    """Owner 49: Round 1 asks only. With a Round 2 ask on top, the request's whole need is 2,400 (the 1,500 award plus
+    the 900 appeal); its Round 1 ask is still 2,000."""
+    season = _season(
+        req("reqemma00000001", rnd(1, ask="2000", posted="1500"), rnd(2, ask="900"), received_at=EARLY, cost="3000")
+    )
+    tables = committee_tables([season], [])
+    end = next(r for r in tables.applications if r.kind == "headline").season_end
+    assert end is not None
+    assert end.asked == Decimal(2000)
+    pct_row = tables.round1_pct[-1]
+    assert (pct_row.asked, pct_row.asked_in_budget, pct_row.pct_of_ask) == (
+        Decimal(2000),
+        Decimal(2000),
+        Decimal("75.0"),
+    )
+
+
+def test_year_over_years_round_1_figures_are_statistics_round_1_figures() -> None:
+    """The two tabs read the same requests by the same rule, so they never disagree."""
+    season = _with_a_mistyped_ask()
+    tables = committee_tables([season], [])
+    stats = statistics(season.requests, RULES, table=None, round_=1).total
+    end = next(r for r in tables.applications if r.kind == "headline").season_end
+    assert end is not None
+    assert (end.asked, end.average) == (stats.asked, stats.average_ask)
+    assert tables.round1_pct[-1].pct_of_ask == stats.pct_of_ask
+
+
+def test_a_typed_seasons_asks_stay_as_typed() -> None:
+    """Owner ruling 2026-12-23: the older typed seasons come from the decks and are never capped."""
+    typed = [_typed("r1_apps", "2"), _typed("r1_asked", "1502000"), _typed("r1_awarded", "2500")]
+    tables = committee_tables([_with_a_mistyped_ask()], typed)
+    assert next(r for r in tables.round1_pct if r.basis == "r").asked == Decimal(1502000)
 
 
 def test_a_typed_round_1_row_divides_by_its_typed_ask() -> None:

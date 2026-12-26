@@ -295,6 +295,31 @@ describe('per-share confirmation (D81)', () => {
   })
 })
 
+describe("a share's short or over amount is the server's", () => {
+  // Round 2 is in CampMinder and waits for tonight's tick: it is expected there, and not in Posted yet.
+  const share = {
+    household_cm_id: 1000001,
+    chip: 1,
+    share_pct: 60,
+    decided: 1080,
+    posted: 900,
+    in_campminder: 1100,
+    status: 'over' as const,
+  }
+
+  it('reads it against what the server expected of the share, never against Posted', () => {
+    expect(shareConfirmation({ ...share, expected: 1080 })).toMatchObject({
+      locked: 1080,
+      in_campminder: 1100,
+      gap: 20,
+    })
+  })
+
+  it('still draws nothing for a share with no posted figure', () => {
+    expect(shareConfirmation({ ...share, posted: null, expected: 1080 })).toBeNull()
+  })
+})
+
 describe('fix round 1 model (review of Task 20)', () => {
   it('carries a clawed-back round, and no round line carries a would-change figure (I1; D54; owner Decision 1)', () => {
     const row = gridRow({

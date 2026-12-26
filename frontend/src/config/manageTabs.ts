@@ -5,10 +5,6 @@ import {
   FileSpreadsheet,
   GitBranch,
   RefreshCw,
-  Sliders,
-  Workflow,
-  Database,
-  Settings2,
   ScrollText,
 } from 'lucide-react'
 import { Permission } from '../constants/permissions'
@@ -37,7 +33,7 @@ export function canSeeTab(
 }
 
 export interface ManageTabConfig {
-  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'sync' | 'config' | 'audit'
+  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'sync' | 'audit'
   label: string
   path: string
   icon: LucideIcon
@@ -81,13 +77,6 @@ export const MANAGE_TABS: ManageTabConfig[] = [
     access: { kind: 'admin' },
   },
   {
-    id: 'config',
-    label: 'Configuration',
-    path: '/manage/config',
-    icon: Sliders,
-    access: { kind: 'admin' },
-  },
-  {
     // Who changed access, roles, settings or anything behind the app. Admin
     // only; under "view as" an admin is not an admin, so a preview hides it.
     id: 'audit',
@@ -95,44 +84,5 @@ export const MANAGE_TABS: ManageTabConfig[] = [
     path: '/manage/audit',
     icon: ScrollText,
     access: { kind: 'admin' },
-  },
-]
-
-export interface ConfigCategoryDef {
-  id: string
-  name: string
-  path: string
-  icon: LucideIcon
-  description: string
-}
-
-export const CONFIG_CATEGORIES: ConfigCategoryDef[] = [
-  {
-    id: 'solver',
-    name: 'Bunk Optimizer',
-    path: '/manage/config/solver',
-    icon: Sliders,
-    description: 'Cabin assignment rules',
-  },
-  {
-    id: 'processing',
-    name: 'Request Processing',
-    path: '/manage/config/processing',
-    icon: Workflow,
-    description: 'AI-powered request pipeline',
-  },
-  {
-    id: 'history',
-    name: 'Data & History',
-    path: '/manage/config/history',
-    icon: Database,
-    description: 'Historical context & tracking',
-  },
-  {
-    id: 'general',
-    name: 'General',
-    path: '/manage/config/general',
-    icon: Settings2,
-    description: 'UI and display preferences',
   },
 ]

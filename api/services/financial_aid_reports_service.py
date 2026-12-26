@@ -168,7 +168,8 @@ NOT_BUILT: Final[Mapping[str, str]] = {
         "Round 1 % of ask at the start of the season is Scenarios › Compare's rules column, on the frozen snapshot"
     ),
     "rebuild_history": (
-        "Seasons before the dashboard's decisions show finance's typed figures only. The dashboard's approximate "
+        "Seasons before the dashboard's decisions show finance's typed figures, and through 2025 the awards on that "
+        "season's Campership sheet in the budget table; nothing else. The dashboard's approximate "
         "rebuild (≈) is deferred: demand and application counts from the aid form mirror need an outlier-ask rule, "
         "and money by pool needs the 2017–2024 ledger backfill"
     ),
@@ -728,6 +729,8 @@ class FinancialAidReportsService:
         tables = committee_tables(natives, figures)
         documents = {n.year: n.document for n in natives}
         latest = next((d for d in reversed(list(documents.values())) if d is not None), None)
+        if latest is None:
+            latest = await self._pools_from(year)
 
         def label(row_year: int, pool: str | None, kind: str = "pool") -> str:
             if kind == "reconciliation":
@@ -765,6 +768,17 @@ class FinancialAidReportsService:
             ],
             not_built=[NotBuiltOut(figure=k, reason=v) for k, v in NOT_BUILT.items()],
         )
+
+    async def _pools_from(self, year: int) -> AidRules | None:
+        """The rules that name and order the pools when no season shown has any (a picked past season, whose pools are
+        stored figures; 2026 before its decisions load): the season's own, else the newest approved before it, else the
+        nearest after. The seasons Development borrows its groups from (`_groups_from`); only names come from it here."""
+        ahead = range(year + 1, max(self._today().year, year) + 2)
+        for season in (*range(year, FIRST_REQUEST_SEASON - 1, -1), *ahead):
+            found = await self._rules.latest_approved(season, ["programs", "budget"])
+            if found is not None:
+                return found.document
+        return None
 
     # --- finance's typed history ------------------------------------------------------------------------------
 

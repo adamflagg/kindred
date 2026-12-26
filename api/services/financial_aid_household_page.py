@@ -71,7 +71,6 @@ from api.services.financial_aid_grant_hold import waits_outside
 from api.services.financial_aid_grants_register import RegisterRow, counts_as_outside, outside_grants_by_request
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_intake_types import (
-    ADDITION_SOURCE_REGISTRATION_ASK,
     STATUS_DUPLICATE_PENDING,
     AdditionRecord,
     PayerShareRecord,
@@ -88,13 +87,6 @@ from api.services.financial_aid_payer_shares import share_status
 from api.services.financial_aid_queues import close_row
 from api.services.financial_aid_reconciliation import (
     page_scope as page_scope,  # re-exported: it lives in the light module
-)
-from api.services.financial_aid_registration_ask import (
-    REGISTRATION_ASK_RULE_FIRST_SEASON,
-    AskChange,
-    AskHistoryRow,
-    AttendeeDates,
-    ask_changes,
 )
 from api.services.financial_aid_request_overrides import DEFAULT_REASON_CODES
 from api.services.financial_aid_requesters import requester_names
@@ -122,30 +114,33 @@ def _cancelled_in_kindred(cancellation: Cancellation | None) -> bool:
 
 def _share_state(
     row: GridRowOut, household_cm_id: int, adds_up: bool
-) -> tuple[Decimal | None, ConfirmationStatusOut | None]:
-    """A payer's money in CampMinder and its state: its own share's when the request is split (main spec
+) -> tuple[Decimal | None, Decimal | None, ConfirmationStatusOut | None]:
+    """A payer's money in CampMinder, what the server expected there, and its state: its own share's when the request is split (main spec
     §11), else the request's: one payer, or a reversed request (nothing is left in CampMinder for any payer).
     Shares that don't add up to 100% (the same test `split` makes, so it yields no parts either) have no share
     of their own to show, one payer or several: the request's whole figure is never one payer's."""
     c = row.confirmation
     if c is None:
-        return None, None
+        return None, None, None
     if not c.shares:
-        return (dollars(c.in_campminder), c.status) if adds_up else (None, None)
+        return (dollars(c.in_campminder), dollars(c.locked), c.status) if adds_up else (None, None, None)
     share = next((s for s in c.shares if s.household_cm_id == household_cm_id), None)
     if share is None:
-        return None, None
-    return dollars(share.in_campminder), share.status
+        return None, None, None
+    return dollars(share.in_campminder), dollars(share.expected), share.status
 
 
 def share_lines(row: GridRowOut, shares: Sequence[PayerShareRecord], chips: Mapping[int, int]) -> list[ShareLineOut]:
+    """A request's payers, each with its part of the money. Decided is split as the band and the request card count it
+    (band_decided: an owed late match included on a request in the band), so the parts add up to both."""
     shares = payers(row.request_id, row.household_cm_id, shares)
-    decided = split(dollars(row.total_decided), shares, row.household_cm_id)
+    total = band_decided(row) if included(row) else dollars(row.total_decided)
+    decided = split(total, shares, row.household_cm_id)
     posted = split(dollars(row.total_posted), shares, row.household_cm_id)
     adds_up = share_status(shares) == "complete"
     out = []
     for share in sorted(shares, key=lambda s: (chips.get(s.household_cm_id, len(chips) + 1), s.household_cm_id)):
-        held, status = _share_state(row, share.household_cm_id, adds_up)
+        held, expected, status = _share_state(row, share.household_cm_id, adds_up)
         mine_decided = decided.get(share.household_cm_id)
         mine_posted = posted.get(share.household_cm_id)
         out.append(
@@ -157,6 +152,7 @@ def share_lines(row: GridRowOut, shares: Sequence[PayerShareRecord], chips: Mapp
                 posted=money(mine_posted) if mine_posted is not None else None,
                 in_campminder=money(held) if held is not None else None,
                 status=status,
+                expected=money(expected) if expected is not None else None,
             )
         )
     return out
@@ -340,7 +336,8 @@ def household_money(
     chips: Mapping[int, int],
 ) -> HouseholdMoneyOut:
     """A card's money line (D32, D59): this household's payer share of decided and posted over the page's
-    included requests, and its shares' confirmation states."""
+    included requests, and its shares' confirmation states. A state's gap is the server's (`expected`, _share_state), as
+    the band's is, never CampMinder's figure less Posted: the two part while a round waits for tonight's tick."""
     decided: list[Decimal] = []
     posted: list[Decimal] = []
     held: list[Decimal] = []
@@ -358,9 +355,7 @@ def household_money(
             if line.in_campminder is not None:
                 held.append(Decimal(str(line.in_campminder)))
             if line.status is not None:
-                mine_posted = Decimal(str(line.posted)) if line.posted is not None else _ZERO
-                mine_held = Decimal(str(line.in_campminder)) if line.in_campminder is not None else _ZERO
-                states.append((line.status, mine_held - mine_posted))
+                states.append((line.status, (dollars(line.in_campminder) or _ZERO) - (dollars(line.expected) or _ZERO)))
     return HouseholdMoneyOut(
         decided=money(sum(decided, _ZERO)) if decided else None,
         posted=money(sum(posted, _ZERO)) if posted else None,
@@ -390,6 +385,7 @@ class HouseholdLedgerReads(Protocol):
     async def fetch_persons(self, year: int, cm_ids: Collection[int]) -> list[Any]: ...
     async def fetch_household_members(self, year: int, household_ids: Collection[int]) -> list[Any]: ...
     async def fetch_links(self, year: int) -> list[Any]: ...
+    async def fetch_commitment_ids(self, year: int, household_ids: Collection[int]) -> set[str]: ...
     async def fetch_user_names(self, emails: Collection[str]) -> dict[str, str]: ...
 
 
@@ -715,10 +711,6 @@ def _link_row(link: Any, household: Any | None, naming: _Naming) -> HouseholdPag
     )
 
 
-# OD-19 ruling 3: the season's dated camper registration asks and its registrations (any status), as intake reads them.
-RegistrationAskReads = Callable[[int], Awaitable[tuple[Sequence[AskHistoryRow], Sequence[AttendeeDates]]]]
-
-
 class HistoryReads(Protocol):
     async def fetch_entity_log(
         self, year: int, *, exact: Collection[str], containing: Collection[str]
@@ -817,7 +809,6 @@ class HouseholdPageService:
         ledger: HouseholdLedgerReads,
         history: HistoryReads,
         additions: Callable[[int], Awaitable[Sequence[AdditionRecord]]] | None = None,
-        registration_asks: RegistrationAskReads | None = None,
         clock: Callable[[], datetime] | None = None,
         season_cache: AidSeasonCache | None = None,
         season_done: SeasonDoneRead | None = None,
@@ -825,8 +816,6 @@ class HouseholdPageService:
         self._store = store
         self._season_done = season_done  # CLOSED-SEASONS-DONE: a done season's cards read as history (close_row)
         self._additions = additions  # PR 3: the season's aid_request_additions, for each added request's card
-        # OD-19 ruling 3: the season's dated registration asks and registrations, for a rule-made card's changed ask.
-        self._registration_asks = registration_asks
         self._pricing = pricing
         self._grants = grants
         self._casework = casework
@@ -871,6 +860,7 @@ class HouseholdPageService:
             details,
             contacts,
             payers,
+            commitment_ids,
         ) = await asyncio.gather(
             asyncio.gather(
                 self._store.fetch_names(
@@ -888,29 +878,18 @@ class HouseholdPageService:
             asyncio.gather(*(_income(self._casework, year, h) for h in scope.households)),
             self._store.fetch_fa_contacts(year),
             self._ledger.fetch_payer_index(),
+            self._ledger.fetch_commitment_ids(year, scope.households),
         )
         # The household's lines in the Ledger, each with who pays it (who-pays spec §5): a line decided never aid is
         # synced now, but is no aid on this page, as it was never in the ledger before.
         postings = aid_lines(all_postings, payers, year)
-        season_additions = await self._additions(year) if self._additions is not None else []
-        additions = additions_by_request_key(season_additions)
-        changes: Mapping[str, AskChange] = {}
-        rule_made_here = any(
-            a.live and a.source == ADDITION_SOURCE_REGISTRATION_ASK and a.household_cm_id in households
-            for a in season_additions
-        )
-        # A done season's cards are history (CLOSED-SEASONS-DONE): a changed ask is no to-do there, as on Form intake.
-        if (
-            self._registration_asks is not None
-            and year >= REGISTRATION_ASK_RULE_FIRST_SEASON
-            and rule_made_here
-            and not done
-        ):
-            history, dated = await self._registration_asks(year)
-            changes = ask_changes(season_additions, history, dated)
+        additions = additions_by_request_key(await self._additions(year) if self._additions is not None else [])
         requesters = requester_names(contacts, season.requests.values())
         # A done season's Undo Posted is refused (_OPEN_YEAR), so its cards name no undo_to and price nothing again.
-        rows = [decisions.row_of(season, names, rid, requesters, with_undo_to=not done) for rid in scope.request_ids]
+        rows = [
+            decisions.row_of(season, names, rid, requesters, additions, with_undo_to=not done)
+            for rid in scope.request_ids
+        ]
         if done:  # CLOSED-SEASONS-DONE: history; no figure moves
             rows = [close_row(row) for row in rows]
         grant_rows = [
@@ -947,7 +926,10 @@ class HouseholdPageService:
                 exact={
                     *(r.application_id for r in season.requests.values() if r.household_cm_id in households),
                     *_correction_ids(incomes),
-                    *(g.commitment_id for g in grant_rows if g.commitment_id),
+                    # The scope households' commitments, withdrawn and posted ones too, and those on a grant row: a
+                    # grant on a request in scope can belong to a household outside it.
+                    *commitment_ids,
+                    *(c for g in grant_rows for c in (g.commitment_id, g.fulfils_commitment_id)),
                     *(str(ln.id) for ln in family_links),
                 }
                 - {""},
@@ -1053,11 +1035,6 @@ class HouseholdPageService:
                     additions,
                     season.rounds.get(row.request_id, {}),
                     cancelled=_cancelled_in_kindred(season.cancellations.get(row.request_id)),
-                    # Any cancellation, CampMinder's too, takes the request out of play: no changed-ask note.
-                    out_of_play=season.cancellations.get(row.request_id) is not None,
-                    ask_changes=changes,
-                    # Ruling 7: "This request is $X" is the card's own effective ask, a correction included.
-                    current_ask=_effective_money(own.ask) if own is not None else None,
                 ),
             )
 

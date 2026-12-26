@@ -108,8 +108,8 @@ def _bunk_with_rules(
         return Disposition(RequestStatus.DECLINED, "target_not_attending", 1)
     if not target_has_bunking_session:
         return Disposition(RequestStatus.DECLINED, "target_not_enrolled", 2)
-    if target_waitlisted:
-        return Disposition(RequestStatus.PENDING, "target_waitlisted", 3)
+    if target_waitlisted:  # not enrolled yet (owner ruling, 2026-12-23); reopened when the friend gets in
+        return Disposition(RequestStatus.DECLINED, "target_not_attending", 3)
     if not session_match:
         return Disposition(RequestStatus.DECLINED, "session_mismatch", 4)
 
@@ -136,7 +136,7 @@ def _not_bunk_with_rules(
     if target_is_inactive or not target_has_bunking_session:
         return Disposition(RequestStatus.DECLINED, "target_not_attending", 1)
     if target_waitlisted:
-        return Disposition(RequestStatus.PENDING, "target_waitlisted", 2)
+        return Disposition(RequestStatus.DECLINED, "target_not_attending", 2)
     if not session_match and match_confidence >= NOT_BUNK_WITH_THRESHOLD:
         return Disposition(RequestStatus.RESOLVED, "cross_session_satisfied", 3)
     if match_confidence >= NOT_BUNK_WITH_THRESHOLD:
