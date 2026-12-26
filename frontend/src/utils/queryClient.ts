@@ -131,6 +131,11 @@ const SYNC_DEPENDENT_PREFIXES = [
   // The camper record's current-year rows (CR #4, kindred#2753) — reads live
   // attendees/bunks, so a completed sync must invalidate it too.
   'camper-current-year-rows',
+  // Friend groups: staff's own records, but only campers who are enrolled show in one.
+  // 'locked-groups' is also Compare's camper -> group pairs.
+  'locked-groups',
+  'locked-group-members',
+  'locked-group-members-panel',
   // Bunks (Tier 1)
   'bunks',
   'bunk-assignments',

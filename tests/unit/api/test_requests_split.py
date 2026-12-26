@@ -10,6 +10,7 @@ instead of original_bunk_request IDs from source links.
 import sys
 from collections.abc import Generator
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -21,7 +22,7 @@ project_root = test_dir.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from bunking.auth_middleware import AuthUser, get_current_user
-from tests.unit.api.request_store_fake import OTHER_TARGET, FakeRequestStore, client_for, merge, split
+from tests.unit.api.request_store_fake import OTHER_TARGET, TARGET, FakeRequestStore, client_for, merge, split
 
 
 def _override_auth(app: FastAPI) -> None:
@@ -224,6 +225,200 @@ class TestSplitEndpointSuccess:
         split(client, form, note)
 
         assert store.row(form)["metadata"]["merged_from"] == [internal]
+
+
+class TestWhatTheKeptRequestStillComesFrom:
+    """A merge gives the kept request the strongest source of all of them. A split takes away what leaves with it."""
+
+    @pytest.fixture
+    def store(self) -> FakeRequestStore:
+        return FakeRequestStore()
+
+    @pytest.fixture
+    def client(self, store: FakeRequestStore, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+        return client_for(store, monkeypatch)
+
+    def test_a_staff_note_is_a_staff_note_again(self, store: FakeRequestStore, client: TestClient) -> None:
+        note = store.request("note", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, note, form).status_code == 200
+        assert store.row(note)["source_field"] == "bunk_request_form"
+
+        response = split(client, note, form)
+
+        assert response.status_code == 200, response.text
+        assert store.row(note)["source_field"] == "bunking_notes"
+        assert store.row(note)["source_fields"] == ["bunking_notes"]
+        assert response.json()["updated_source_fields"] == ["bunking_notes"]
+        assert store.row(form)["source_field"] == "bunk_request_form"
+
+    def test_the_strongest_source_left_counts(self, store: FakeRequestStore, client: TestClient) -> None:
+        note = store.request("note", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        by_hand = store.request("byhand", "manual", requestee_id=0, linked=False)
+        assert merge(client, note, form, by_hand).status_code == 200
+
+        assert split(client, note, form).status_code == 200
+
+        assert store.row(note)["source_field"] == "manual"
+        assert store.row(note)["source_fields"] == ["bunking_notes", "manual"]
+
+    def test_of_two_equally_strong_sources_its_own_counts(self, store: FakeRequestStore, client: TestClient) -> None:
+        internal = store.request("internal", "internal_notes")
+        note = store.request("note", "bunking_notes", requestee_id=0)
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, note, internal, form, keep=internal).status_code == 200
+
+        assert split(client, internal, form).status_code == 200
+
+        assert store.row(internal)["source_field"] == "internal_notes"
+        assert store.row(internal)["source_fields"] == ["bunking_notes", "internal_notes"]
+
+    def test_its_own_source_stays_when_another_request_from_it_leaves(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Every source is one of a merged-in request, so only the kept request's own link tells which is its own."""
+        note = store.request("note", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        second_note = store.request("second", "bunking_notes", requestee_id=OTHER_TARGET)
+        assert merge(client, note, form, second_note).status_code == 200
+
+        assert split(client, note, form, second_note).status_code == 200
+
+        assert store.row(note)["source_field"] == "bunking_notes"
+        assert store.row(note)["source_fields"] == ["bunking_notes"]
+
+    def test_a_source_of_its_own_that_no_other_request_has_beats_its_link(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Merged away and split off again, the note has lost its link. The next merge links it to the form's answer,
+        because that is the first source in its list. The list still says what is its own."""
+        note = store.request("note", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        by_hand = store.request("byhand", "manual", requestee_id=0, linked=False)
+        internal = store.request("internal", "internal_notes", requestee_id=0)
+        assert merge(client, form, note, keep=note).status_code == 200
+        assert merge(client, by_hand, note).status_code == 200
+        assert split(client, by_hand, note).status_code == 200
+        assert merge(client, note, internal).status_code == 200
+        assert ("bunk_request_form", True) in store.links_of(note)
+
+        assert split(client, note, form).status_code == 200
+
+        assert store.row(note)["source_field"] == "bunking_notes"
+        assert store.row(note)["source_fields"] == ["bunking_notes", "internal_notes"]
+
+    def test_a_source_that_is_still_there_goes_on_counting(self, store: FakeRequestStore, client: TestClient) -> None:
+        """An age preference keeps its own source when merged with a stronger one (see _pick_survivor)."""
+        ages: dict[str, Any] = {"request_type": "age_preference", "requestee_id": 0}
+        note = store.request("note", "bunking_notes", **ages)
+        form = store.request("form", "bunk_request_form", **ages)
+        dropdown = store.request("dropdown", "socialize_with", **ages)
+        assert merge(client, note, form, dropdown, final_type="age_preference").status_code == 200
+        assert store.row(note)["source_field"] == "bunking_notes"
+
+        response = split(client, note, dropdown)
+
+        assert response.status_code == 200, response.text
+        assert store.row(note)["source_field"] == "bunking_notes"
+        assert store.row(note)["source_fields"] == ["bunking_notes", "bunk_request_form"]
+
+    def test_without_a_link_it_stays_as_it_was(self, store: FakeRequestStore, client: TestClient) -> None:
+        """Nothing stored says which of the two sources was the kept request's own."""
+        both: dict[str, Any] = {"source_fields": ["bunking_notes", "bunk_request_form"], "linked": False}
+        kept = store.request("kept", "bunk_request_form", **both)
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET, merged_into=kept, linked=False)
+        note = store.request("note", "bunking_notes", requestee_id=0, merged_into=kept, linked=False)
+
+        assert split(client, kept, form, note).status_code == 200
+
+        assert store.row(kept)["source_field"] == "bunk_request_form"
+        assert store.row(kept)["source_fields"] == ["bunk_request_form"]
+
+    def test_a_split_that_cannot_read_the_links_changes_nothing(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        note = store.request("note", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        second_note = store.request("second", "bunking_notes", requestee_id=OTHER_TARGET)
+        assert merge(client, note, form, second_note).status_code == 200
+        before = store.everything()
+        store.unreadable.add("bunk_request_sources")
+
+        response = split(client, note, form)
+
+        assert response.status_code == 502, response.text
+        assert store.everything() == before
+
+    def test_a_split_that_would_leave_two_of_the_same_request_is_refused(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """The note was read again after the merge and made its own request, so the kept one can't go back to it."""
+        note = store.request("note", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, note, form).status_code == 200
+        store.request("again", "bunking_notes")
+        before = store.everything()
+
+        response = split(client, note, form)
+
+        assert response.status_code == 409
+        detail = response.json()["detail"]
+        assert "nothing was changed" in detail
+        assert "then split again" in detail
+        assert "split it off first" not in detail
+        assert store.everything() == before
+
+    def test_splitting_off_more_is_not_advised_when_it_cannot_help(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """The other note stays in the way, merged in or split off: this request goes back to being a note about the
+        same person. With its type from before the merge it is not the same one."""
+        note = store.request("note", "bunking_notes", "not_bunk_with")
+        second_note = store.request("second", "bunking_notes")
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, note, second_note, form).status_code == 200
+
+        alone = split(client, note, form)
+        both = split(client, note, form, second_note)
+
+        assert (alone.status_code, both.status_code) == (409, 409)
+        assert "split it off as well" not in alone.json()["detail"]
+        assert "Change this request's type, then split again" in alone.json()["detail"]
+        store.row(note)["request_type"] = "not_bunk_with"
+        assert split(client, note, form).status_code == 200
+
+    def test_splitting_off_the_same_one_too_is_advised_when_it_helps(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Only the merged-in request typed by hand makes this one the same as it."""
+        note = store.request("note", "bunking_notes")
+        by_hand = store.request("byhand", "manual", linked=False)
+        form = store.request("form", "bunk_request_form", requestee_id=OTHER_TARGET)
+        assert merge(client, form, note, by_hand, keep=note).status_code == 200
+
+        alone = split(client, note, form)
+
+        assert alone.status_code == 409
+        assert "split it off as well" in alone.json()["detail"]
+        assert split(client, note, form, by_hand).status_code == 200
+        assert store.row(note)["source_field"] == "bunking_notes"
+
+    def test_a_split_that_would_leave_a_type_its_source_cannot_have_is_refused(
+        self, store: FakeRequestStore, client: TestClient
+    ) -> None:
+        """Staff can change the type after a merge. The solver has no rule for this pair, and scoring would fail."""
+        dropdown = store.request("dropdown", "socialize_with", "age_preference", requestee_id=0)
+        form = store.request("form", "bunk_request_form", "age_preference", requestee_id=OTHER_TARGET)
+        assert merge(client, dropdown, form, final_type="age_preference").status_code == 200
+        store.row(dropdown).update(request_type="bunk_with", requestee_id=TARGET)
+        before = store.everything()
+
+        response = split(client, dropdown, form)
+
+        assert response.status_code == 400
+        assert "can't be 'bunk with'" in response.json()["detail"]
+        assert store.everything() == before
 
 
 class TestSplitEndpointErrors:

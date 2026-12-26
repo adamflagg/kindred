@@ -34,7 +34,8 @@ const filterYearParam = "year = {:year}"
 //  1. Loading attendees with person+session data (school/city from persons,
 //     congregation from person_custom_values, state/country from household),
 //     then geo_overrides (alias, merge, rejected) up to the current year
-//  2. Building normalization lookup via Python geo_normalizer (RapidFuzz, static lookups)
+//  2. Building normalization lookup via Python geo_normalizer (RapidFuzz, static lookups),
+//     then joining schools typed without their level to the one near the camper
 //  3. Creating person+session mappings (applying alias/merge overrides)
 //  4. Preloading existing normalized_mappings for upsert comparison
 //  5. Upserting to normalized_mappings with (person, session, category) keys,
@@ -177,6 +178,11 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 	normalizedLookup, err := n.buildNormalizationLookup(ctx, attendeeData)
 	if err != nil {
 		return fmt.Errorf("building normalization lookup: %w", err)
+	}
+	err = n.joinSchoolLevels(
+		ctx, normalizedLookup, attendeeData, aliasOverrides, mergeOverrides, rejectedOverrides, year)
+	if err != nil {
+		return fmt.Errorf("joining schools typed without their level: %w", err)
 	}
 
 	// Step 3: Create person+session mappings
@@ -605,6 +611,7 @@ type normalizationLookup struct {
 	city         map[string]normalizedEntry // cityLookupKey(city, state, country) → {canonical, confidence}
 	cityByState  map[string]normalizedEntry // cityLookupKey(city, state, "") → entry, only where every country agrees
 	school       map[string]normalizedEntry
+	schoolByTown map[schoolTownKey]string // the listed school near that town, where the answer is one (joinSchoolLevels)
 	congregation map[string]normalizedEntry
 }
 
@@ -871,8 +878,8 @@ func (n *NormalizeGeographicSync) createPersonSessionMappings(
 		d := &data[i]
 		// School mapping
 		if d.School != "" {
-			normalized, confidence := resolveValue(
-				d.School, categorySchool, lookup.school, aliasOverrides, mergeOverrides)
+			town := lookup.cityName(d.City, d.AddressState, d.AddressCountry, aliasOverrides, mergeOverrides)
+			normalized, confidence := lookup.schoolName(d.School, town, aliasOverrides, mergeOverrides)
 			if normalized != "" {
 				mappings = append(mappings, &personSessionMapping{
 					personPBID:      d.PersonPBID,
@@ -1193,6 +1200,7 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 			}
 
 			// City
+			town := ""
 			if city := record.GetString("address_city"); city != "" {
 				// Country is not a persons column; take it from the attendee row
 				// the mapping step used, so both resolve the same key. A person
@@ -1200,22 +1208,20 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 				// country, so it falls back to the (city, state) match, used
 				// only when every country agrees on one canonical.
 				state := record.GetString("address_state")
-				cities, key := lookup.cityByState, cityLookupKey(city, state, "")
 				if g := geoByPerson[record.Id]; g != nil && g.City == city {
-					ownKey := cityLookupKey(city, state, g.AddressCountry)
-					if _, ok := lookup.city[ownKey]; ok {
-						cities, key = lookup.city, ownKey
-					}
+					town = lookup.cityName(city, state, g.AddressCountry, aliasOverrides, mergeOverrides)
 				}
-				name, _ := resolveValueKeyed(city, key, categoryCity, cities, aliasOverrides, mergeOverrides)
-				setResolved("normalized_city", name)
+				if town == "" {
+					town = lookup.cityNameAnyCountry(city, state, aliasOverrides, mergeOverrides)
+				}
+				setResolved("normalized_city", town)
 			} else if clearCity {
 				set("normalized_city", "")
 			}
 
 			// School
 			if school := record.GetString("school"); school != "" {
-				name, _ := resolveValue(school, categorySchool, lookup.school, aliasOverrides, mergeOverrides)
+				name, _ := lookup.schoolName(school, town, aliasOverrides, mergeOverrides)
 				setResolved("normalized_school", name)
 			} else if clearSchool {
 				set("normalized_school", "")
