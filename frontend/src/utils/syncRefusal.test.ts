@@ -4,8 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 import { NO_REASON, plainSyncRefusal } from './syncRefusal'
 
-const goSource = ['sync/api.go', 'sync/orchestrator.go', 'sync/year.go', 'google/writes.go']
-  .map((file) => readFileSync(resolve(__dirname, '../../../pocketbase', file), 'utf-8'))
+// Whole paths: the CI filter test reads them to know which Go files must run this suite.
+const goSource = [
+  '../../../pocketbase/sync/api.go',
+  '../../../pocketbase/sync/orchestrator.go',
+  '../../../pocketbase/sync/year.go',
+  '../../../pocketbase/google/writes.go',
+]
+  .map((file) => readFileSync(resolve(__dirname, file), 'utf-8'))
   .join('\n')
 
 /** What the server sends, what staff read, and the piece of the Go source that sends it. */
