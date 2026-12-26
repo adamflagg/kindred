@@ -290,8 +290,9 @@ export function AllCamperRequestsModal({
   // itself handles `isOpen` via <Transition>.
 
   const nonAge = requests.filter((r) => r.request_type !== 'age_preference')
-  const agePref = requests.find((r) => r.request_type === 'age_preference')
-  const isEmpty = !isLoading && !isError && nonAge.length === 0 && !agePref
+  // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
+  const agePrefs = requests.filter((r) => r.request_type === 'age_preference')
+  const isEmpty = !isLoading && !isError && requests.length === 0
 
   const campMinderUrl = `https://system.campminder.com/ui/person/Record#${requesterCmId}:${year}`
   const totalRequests = requests.length
@@ -367,7 +368,7 @@ export function AllCamperRequestsModal({
             No other requests from this camper.
           </StateLine>
         )}
-        {!isLoading && !isError && (nonAge.length > 0 || agePref) && (
+        {!isLoading && !isError && requests.length > 0 && (
           <div className="space-y-3">
             {nonAge.map((req) => (
               <RequestCard
@@ -379,24 +380,23 @@ export function AllCamperRequestsModal({
                 personMap={personMap}
               />
             ))}
-            {agePref && (
-              <>
-                {nonAge.length > 0 && (
-                  <div className="text-muted-foreground my-5 flex items-center gap-3 font-mono text-[10.5px] tracking-[0.18em] uppercase">
-                    <span className="border-border/60 flex-1 border-t" />
-                    <span>Age preference</span>
-                    <span className="border-border/60 flex-1 border-t" />
-                  </div>
-                )}
-                <RequestCard
-                  request={agePref}
-                  isCurrent={agePref.id === currentRequestId}
-                  onAction={canManage ? handleAction : undefined}
-                  onUpdate={canManage ? handleRequestUpdate : undefined}
-                  personMap={personMap}
-                />
-              </>
+            {agePrefs.length > 0 && nonAge.length > 0 && (
+              <div className="text-muted-foreground my-5 flex items-center gap-3 font-mono text-[10.5px] tracking-[0.18em] uppercase">
+                <span className="border-border/60 flex-1 border-t" />
+                <span>Age preference</span>
+                <span className="border-border/60 flex-1 border-t" />
+              </div>
             )}
+            {agePrefs.map((req) => (
+              <RequestCard
+                key={req.id}
+                request={req}
+                isCurrent={req.id === currentRequestId}
+                onAction={canManage ? handleAction : undefined}
+                onUpdate={canManage ? handleRequestUpdate : undefined}
+                personMap={personMap}
+              />
+            ))}
           </div>
         )}
       </div>
