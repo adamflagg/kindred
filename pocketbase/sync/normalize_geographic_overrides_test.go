@@ -3,7 +3,9 @@ package sync
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -23,8 +25,9 @@ type geoSeason struct {
 	session *core.Record
 	saves   int // overrides saved so far; each is a minute newer than the last
 	apiURL  string
-	joins   map[string]string // what /school-levels answers: "typed|town" -> listed school
-	asked   []schoolAnswer    // what /school-levels was asked
+	joins   map[string]string      // what /school-levels answers: "typed|town" -> listed school
+	asked   []schoolAnswer         // what /school-levels was asked
+	known   map[string][]knownName // the names the matcher was last sent, by category
 }
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
@@ -32,16 +35,24 @@ type geoSeason struct {
 // city always gets its state, as the real matcher does.
 func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	t.Helper()
-	s := &geoSeason{t: t}
+	s := &geoSeason{t: t, known: map[string][]knownName{}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == schoolLevelsPath {
 			s.answerSchoolLevels(w, r)
 			return
 		}
+		var fields map[string]json.RawMessage
 		var req geoNormalizeRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		body, err := io.ReadAll(r.Body)
+		if err = errors.Join(err, json.Unmarshal(body, &fields), json.Unmarshal(body, &req)); err != nil {
 			t.Errorf("decoding request: %v", err)
 		}
+		for field, value := range fields {
+			if string(value) == "null" { // FastAPI answers 422: a list may be left out or empty, never null
+				t.Errorf("%s %s sent as null", req.Category, field)
+			}
+		}
+		s.known[req.Category] = req.Names
 		resp := make(map[string]pythonNormalizedResult)
 		for _, v := range req.Values {
 			name := v.Value

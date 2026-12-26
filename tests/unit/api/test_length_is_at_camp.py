@@ -50,8 +50,6 @@ def _repo() -> AsyncMock:
     repo.fetch_attendees.side_effect = lambda _year, status=None: enrolled if status in (None, ["enrolled"]) else []
     repo.fetch_attendees_with_persons.return_value = enrolled
     repo.fetch_persons.return_value = persons
-    repo.fetch_bunk_plans.return_value = []
-    repo.fetch_capacity_config.return_value = 12
     repo.fetch_summer_enrollment_history.return_value = []
     return repo
 

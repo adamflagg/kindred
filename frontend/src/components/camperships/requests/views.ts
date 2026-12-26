@@ -12,7 +12,7 @@ import type {
 import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
 import { formatGap } from '../money/formatGap'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, toCents } from '../../../kit/money'
 import type { PillTone } from '../../../kit/kitStyles'
 import type { CellValue, FitContent } from '../../../kit/table'
 import { camperLabel } from './cells'
@@ -310,11 +310,11 @@ export function confirmationDetail(confirmation: ApiAidConfirmation): string {
       return `✓ confirmed${on}`
     case 'short':
     case 'over':
-      return `CampMinder shows ${formatMoney(confirmation.in_campminder)}; ${
+      return `CampMinder shows ${formatExactMoney(confirmation.in_campminder)}; ${
         formatGap(confirmation.locked, confirmation.in_campminder) ?? confirmation.status
       }`
     case 'not_in_campminder':
-      return `Posted ${formatMoney(confirmation.locked)}; the last sync found nothing in CampMinder for it.`
+      return `Posted ${formatExactMoney(confirmation.locked)}; the last sync found nothing in CampMinder for it.`
     case 'reversed':
       return `reversed${on}`
     case 'awaiting_sync':
@@ -350,6 +350,17 @@ export function cmDetail(row: ApiAidGridRow): string | null {
 
 /** The CM ✓ header's explanation (owner ruling, batch 4), verbatim but for the pending word. */
 export const CM_CHECK_HELP = `CampMinder check: did the money posted in CampMinder match what was checked Posted? ✓ = matched; short/over = CampMinder's ledger differs; missing = nothing in CampMinder for it; reversed = the posting was reversed; ${CM_PENDING_WORD} = waiting for tonight's sync.`
+
+/** Needs attention as text: the pill, and the fact behind it when it has one. */
+function attentionText(
+  row: ApiAidGridRow,
+  { view, today, cancelledOnShown }: ColumnContext,
+  money: typeof formatMoney = formatMoney
+): string | null {
+  const found = attentionFor(row, view, today, cancelledOnShown, money)
+  if (!found) return null
+  return found.item.fact === '' ? found.item.pill : `${found.item.pill}: ${found.item.fact}`
+}
 
 export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
   // T3 (LOCKED): who filed the aid form, by name only (#2993's `requested_by`; null when the server
@@ -537,11 +548,9 @@ export const GRID_COLUMNS: Readonly<Record<GridColumnKey, GridColumnSpec>> = {
     pinnedRight: true,
     // §8 (the mock's attW): never under 84 (owner LOCKED batch 4) and never under its own header, ~112.
     fitContent: { pad: 18, min: 112 },
-    value: (r, { view, today, cancelledOnShown }) => {
-      const found = attentionFor(r, view, today, cancelledOnShown)
-      if (!found) return null
-      return found.item.fact === '' ? found.item.pill : `${found.item.pill}: ${found.item.fact}`
-    },
+    value: (r, ctx) => attentionText(r, ctx),
+    // The cell's sentence with its cents (D74: Download CSV stays exact).
+    csv: (r, ctx) => attentionText(r, ctx, formatExactMoney) ?? '',
   },
 }
 

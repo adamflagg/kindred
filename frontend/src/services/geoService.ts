@@ -249,23 +249,7 @@ export async function updateOverride(
 }
 
 /**
- * Delete a geo override.
- */
-export async function deleteOverride(
-  overrideId: string,
-  fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
-): Promise<void> {
-  const response = await fetchWithAuth(`${API_BASE}/overrides/${encodeURIComponent(overrideId)}`, {
-    method: 'DELETE',
-  })
-
-  if (!response.ok) {
-    throw new Error('Failed to delete override')
-  }
-}
-
-/**
- * The merges, mappings and renames staff saved up to this season, and what undoing each changes.
+ * What staff chose about names up to this season, and what undoing each changes.
  */
 export async function fetchSavedNames(
   category: string,

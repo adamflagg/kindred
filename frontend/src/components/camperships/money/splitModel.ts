@@ -6,7 +6,7 @@
  */
 import type { ApiAidPlaceLineIn, ApiAidToPlaceLine } from '../../../types/api-types'
 import { parseMoneyInput } from '../editor/editor'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatExactMoney, toCents } from '../../../kit/money'
 import { candidateLabel, exactAmount } from './toPlaceModel'
 
 /** What is typed for each candidate, by request id. Blank means no part on that request. */
@@ -61,17 +61,17 @@ export function readSplit(line: ApiAidToPlaceLine, inputs: SplitInputs): SplitRe
   if (parts.length > MAX_PARTS) {
     return { ok: false, problem: `At most ${String(MAX_PARTS)} parts` }
   }
-  const total = formatMoney(cents / 100)
+  const total = formatExactMoney(cents / 100)
   if (cents !== toCents(line.amount)) {
     return {
       ok: false,
-      problem: `Parts add to ${total}: they must make ${formatMoney(line.amount)}`,
+      problem: `Parts add to ${total}: they must make ${formatExactMoney(line.amount)}`,
     }
   }
   return {
     ok: true,
     body: { parts, note: '' },
-    words: `Parts add to ${total} of ${formatMoney(line.amount)}`,
+    words: `Parts add to ${total} of ${formatExactMoney(line.amount)}`,
   }
 }
 

@@ -144,6 +144,7 @@ from api.services.financial_aid_session_resolver import PROGRAM_SESSION_TYPES
 from bunking.financial_aid.change_diff import values_equal
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, new_record_id
 from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, DecisionEvent, fold_rounds
+from bunking.financial_aid.money import dollars
 from bunking.financial_aid.rules.schema import AidRules
 from bunking.logging_config import get_logger
 
@@ -488,10 +489,6 @@ class _AdditionContext:
     recorded: set[tuple[int, int, int]] = dataclass_field(default_factory=set)
 
 
-def _cents(amount: Decimal) -> str:
-    return f"${amount:,.2f}"
-
-
 @dataclass
 class _PlannedAddition:
     addition: AdditionRecord
@@ -537,7 +534,7 @@ def _campminder_post(
                 "added": {"addition": addition_id, "transactions": sorted(line.transaction_cm_id for line in lines)},
                 **match,
             },
-            note=f"Recorded at CampMinder's posted {_cents(amount)} when the request was added",
+            note=f"Recorded at CampMinder's posted {dollars(amount)} when the request was added",
         ),
         reason=reason,
     )
@@ -1359,7 +1356,7 @@ class FinancialAidCaseworkService:
         given = Decimal(str(item.round1_campminder)).quantize(Decimal("0.01"))
         if amount.quantize(Decimal("0.01")) != given:
             raise CaseworkValidationError(
-                f"CampMinder shows {_cents(amount)} on no request for {whose} and session, not {_cents(given)}"
+                f"CampMinder shows {dollars(amount)} on no request for {whose} and session, not {dollars(given)}"
             )
         return amount, found, key
 

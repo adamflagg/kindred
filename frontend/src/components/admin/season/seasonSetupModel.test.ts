@@ -12,6 +12,7 @@ import {
   setSeasonValue,
   shownRows,
   type ConfigRow,
+  type RowField,
   type SeasonEdits,
   type SetupFacts,
   type SetupRow,
@@ -486,6 +487,37 @@ describe('the season line (dates, deadline, limited at)', () => {
 })
 
 describe('buildWrites', () => {
+  // The server checks each write against the other figure it holds, so the pair must be good halfway too
+  it('writes a lowered goal before the Max, and any other goal after it (#2942)', () => {
+    const gradeRecords = [{ id: 'm', config_key: '1001', value: { capacity_override: 110 } }]
+    const budgetRecords = [
+      { id: 'g', config_key: 'session_1001', value: { participant_goal: 100 } },
+    ]
+    const rows = buildRows(SESSIONS, gradeRecords, budgetRecords, facts())
+    const written = (goal: number | null, max: number) => {
+      const edits = type(
+        rows,
+        type(rows, {}, 'session_1001', 'participant_goal', goal),
+        'session_1001',
+        'capacity_override',
+        max
+      )
+      const w = buildWrites({
+        rows,
+        edits,
+        year: 2027,
+        stored: { records: [], deadline: null },
+        gradeRecords,
+        budgetRecords,
+        thresholdId: undefined,
+      })
+      return [w.loweredGoals.length, w.grades.length, w.goals.length]
+    }
+    expect(written(80, 90)).toEqual([1, 1, 0])
+    expect(written(null, 90)).toEqual([1, 1, 0])
+    expect(written(120, 130)).toEqual([0, 1, 1])
+  })
+
   const grade = (config_key: string, value: unknown, id: string): ConfigRow => ({
     id,
     config_key,
@@ -582,6 +614,25 @@ describe('problems', () => {
     expect(
       problem(rows, type(rows, {}, 'session_4003', 'family_rate_standard', 450), 'session_4003')
     ).toBe('Family Camp needs a fee and an infant fee, or neither')
+  })
+
+  it('refuses a Max below the goal, whichever of the two was typed (#2942)', () => {
+    const saved = (goal: number | null, max: number | null) =>
+      rowsOf([], false, [
+        { id: 'g', config_key: 'session_1001', value: { participant_goal: goal } },
+        { id: 'm', config_key: '1001', value: { capacity_override: max } },
+      ])
+    const after = (rows: SetupRow[], field: RowField, value: number | null) =>
+      problem(rows, type(rows, {}, 'session_1001', field, value), 'session_1001')
+    const words = "Max can't be below the goal"
+    expect(after(saved(100, 110), 'capacity_override', 99)).toBe(words)
+    expect(after(saved(100, 110), 'participant_goal', 111)).toBe(words)
+    expect(after(saved(100, 110), 'participant_goal', 110)).toBeNull()
+    // A blank Max is always allowed, and so is a 0, which reads as blank
+    expect(after(saved(100, 110), 'capacity_override', null)).toBeNull()
+    expect(after(saved(100, 110), 'capacity_override', 0)).toBeNull()
+    // A pair already wrong stops no other save
+    expect(after(saved(100, 90), 'max_grade', 5)).toBeNull()
   })
 
   it('a fee of 0 reads as blank', () => {

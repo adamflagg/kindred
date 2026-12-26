@@ -5,7 +5,7 @@
  */
 import type { ApiAidBudget, ApiAidBudgetPool } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
-import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, moneyCsv, toCents } from '../../../kit/money'
 import {
   budgetRows,
   cellCount,
@@ -221,12 +221,13 @@ function ledgerRow(
     unconfirmed: empty
       ? null
       : {
-          words: unc == null ? (view.asOf.kind === 'past' ? '—' : '$0') : formatMoney(unc.amount),
+          words:
+            unc == null ? (view.asOf.kind === 'past' ? '—' : '$0') : formatExactMoney(unc.amount),
           href: opts.links ? confirmedHref(row, view) : null,
           ...(amber
             ? {
                 amber: true,
-                title: `${formatMoney(amount)} of ${opts.who}'s posted ${where} isn't in CampMinder's camp aid yet. Remaining still subtracts all of Posted.`,
+                title: `${formatExactMoney(amount)} of ${opts.who}'s posted ${where} isn't in CampMinder's camp aid yet. Remaining still subtracts all of Posted.`,
               }
             : {}),
         },

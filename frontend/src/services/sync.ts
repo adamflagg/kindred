@@ -3,7 +3,22 @@
  * Provides methods for triggering syncs and uploading data
  */
 
+import { NO_REASON, readSyncRefusal } from '../utils/syncRefusal'
+
 const API_BASE = '/api/custom/sync'
+
+/**
+ * Why a refresh was refused, in the words the Sync cards use. The sync routes answer
+ * `{ error }`, PocketBase's own refusals (sign-in, permission) `{ message }`.
+ */
+async function refreshRefusal(response: Response): Promise<Error> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: string
+    message?: string
+  } | null
+  const shown = readSyncRefusal(body?.error ?? body?.message ?? NO_REASON)
+  return new Error(shown === NO_REASON ? 'the server did not start the refresh' : shown)
+}
 
 export interface UploadResponse {
   message: string
@@ -39,8 +54,7 @@ export const syncService = {
       method: 'POST',
     })
     if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { error?: string } | null
-      throw new Error(body?.error ?? 'the server did not start the refresh')
+      throw await refreshRefusal(response)
     }
     return response.json()
   },
@@ -71,7 +85,7 @@ export const syncService = {
       method: 'POST',
     })
     if (!response.ok) {
-      throw new Error('Failed to refresh family camp housing')
+      throw await refreshRefusal(response)
     }
     return response.json()
   },

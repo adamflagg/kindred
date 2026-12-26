@@ -85,7 +85,7 @@ describe('SheetsTab', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Full Export' }))
 
     await waitFor(() => {
-      expect(toastError).toHaveBeenCalledWith('Multi-workbook export is already running.')
+      expect(toastError).toHaveBeenCalledWith('Sheets Export sync is already running.')
     })
   })
 

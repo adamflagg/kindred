@@ -389,6 +389,7 @@ export function ForecastPrograms({
                       two_year_prior_count: gone.two_year_prior_count ?? null,
                     }}
                     read={{ year }}
+                    withMax={false}
                   />
                 )}
               </tbody>

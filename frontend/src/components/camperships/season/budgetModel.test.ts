@@ -733,6 +733,15 @@ describe('the confirmed share under Posted (D153; owner ruling 2026-10-02)', () 
     expect(confirmedWords(row(rows, 'total'))).toBe('6 not yet confirmed · $7,000')
   })
 
+  it('keeps the cents: it is how far Posted is from CampMinder', () => {
+    const r1 = row(rows, 'pool_a:1')
+    const cents = {
+      ...r1,
+      cell: { ...r1.cell, unconfirmed: { count: 1, families: 1, amount: 0.28 } },
+    }
+    expect(confirmedWords(cents)).toBe('1 not yet confirmed · $0.28')
+  })
+
   it('says nothing when the read sends none, or a count of 0', () => {
     expect(confirmedWords(row(rows, 'pool_a:3'))).toBeNull()
     const zero = { ...row(rows, 'pool_a:1') }

@@ -481,7 +481,7 @@ def test_a_posted_tick_reads_its_requests_families_and_the_total_it_locked() -> 
     (op,) = _ops(*rows)
     f = figures(op, SUBJECTS, {r.id: r.after for r in rows})
     assert f == Figures(requests=3, families=2, locked=Decimal("2400.50"), round3_entered=None, asked=None)
-    assert summary_words(f) == "3 requests · 2 families · $2,400.50 locked"
+    assert summary_words(f) == "3 requests · 2 families · $2,401 locked"
 
 
 def test_each_amount_keeps_its_own_basis_and_none_is_added_to_another() -> None:
@@ -535,7 +535,7 @@ async def test_the_list_and_the_opened_line_say_the_same_figures() -> None:
     reads = _Reads(*_tick(), _rules_save(), subjects=SEASON)
     page = await SeasonHistoryService(reads).page(2027, HistoryFilter(rules=True), page=1, per_page=50)
     line = next(o for o in page.operations if o.operation_id == OP_T)
-    assert line.summary == "3 requests · 2 families · $2,400.50 locked"
+    assert line.summary == "3 requests · 2 families · $2,401 locked"
     assert (line.figures.requests, line.figures.families, line.figures.locked) == (3, 2, 2400.5)
     assert next(o for o in page.operations if o.operation_id == OP_R).summary == ""
     # One recorded read for the whole page, and only for the lines that carry money rows.
@@ -554,7 +554,7 @@ async def test_a_registrar_reads_the_tick_with_its_locks_by_its_decisions_alone(
     service = SeasonHistoryService(_Reads(*_tick(), lock, subjects=SEASON))
     (registrar,) = (await service.page(2027, HistoryFilter(), page=1, per_page=50)).operations
     (finance,) = (await service.page(2027, HistoryFilter(rules=True), page=1, per_page=50)).operations
-    assert registrar.summary == finance.summary == "3 requests · 2 families · $2,400.50 locked"
+    assert registrar.summary == finance.summary == "3 requests · 2 families · $2,401 locked"
     assert (registrar.rows, finance.rows) == (3, 4)
 
 
@@ -966,7 +966,7 @@ async def test_a_registrar_never_sees_an_approvals_effect() -> None:
     (line,) = (
         await SeasonHistoryService(_Reads(*mixed, subjects=SEASON)).page(2027, HistoryFilter(), page=1, per_page=50)
     ).operations
-    assert (line.effect, line.summary) == (None, "3 requests · 2 families · $2,400.50 locked")
+    assert (line.effect, line.summary) == (None, "3 requests · 2 families · $2,401 locked")
     assert (line.rows, [c.entity for c in line.counts], line.figures.locked) == (3, ["aid_decisions"], 2400.5)
     assert ENTITY_KINDS[RULES_EFFECT_ENTITY] == "rules"
     # Nor can a registrar's search reach it, by the effect row's own text or by the family names beside it.

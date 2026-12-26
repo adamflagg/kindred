@@ -1023,6 +1023,7 @@ export default function RequestReviewPanel({
       openMergeFor(selectedIds, {
         targetId: keepEdited ? id : conflictingRequest.id,
         type: updates.request_type ?? request.request_type,
+        approve: updates.status === 'resolved', // what a camper pick would have saved
       })
       clearConflicts()
       setPendingUpdate(null)

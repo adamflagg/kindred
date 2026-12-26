@@ -145,16 +145,6 @@ def test_the_geo_override_schema_patch_is_refused(
 
 
 @pytest.mark.parametrize("bad_id", BAD_IDS)
-def test_the_geo_override_collection_delete_is_refused(
-    client: TestClient, pb_requests: list[tuple[str, str]], bad_id: str
-) -> None:
-    response = client.delete(f"/api/geo/overrides/{bad_id}")
-
-    assert response.status_code == 422
-    assert pb_requests == []
-
-
-@pytest.mark.parametrize("bad_id", BAD_IDS)
 def test_the_friend_group_collection_rename_is_refused(
     client: TestClient, pb_requests: list[tuple[str, str]], bad_id: str
 ) -> None:

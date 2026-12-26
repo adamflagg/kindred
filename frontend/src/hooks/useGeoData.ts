@@ -172,10 +172,6 @@ export function useUpdateOverride() {
   })
 }
 
-export function useDeleteOverride() {
-  return useGeoSave({ save: geoService.deleteOverride })
-}
-
 export function useBatchResolveCoords(category: string, year: number) {
   return useGeoSave({
     save: (_nothing: undefined, fetchWithAuth) =>

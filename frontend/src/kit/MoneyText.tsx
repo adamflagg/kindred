@@ -1,48 +1,44 @@
 import { NEGATIVE_INK, POOL_NEGATIVE_INK } from './moneyInk'
 import { campDay, formatShortDate } from './dates'
-import { formatMoney, formatMoneyCompact, formatWholeMoney, isNegativeMoney } from './money'
+import { formatExactMoney, formatMoney, formatMoneyCompact, isNegativeMoney } from './money'
 
 interface MoneyProps {
   value: number | null | undefined
   className?: string | undefined
   /** A pool's Remaining: its negative reads amber (D74 amended), every other negative red. */
   tone?: 'pool' | undefined
-  /** Round to the whole dollar (a Reports figure the mock draws without cents); the value itself is untouched. */
-  whole?: boolean | undefined
+  /** Keep the cents: a figure staff match to CampMinder (the Money tabs, Grants, a family's postings). */
+  exact?: boolean | undefined
 }
 
-function classes(
-  value: number | null | undefined,
-  className: string | undefined,
-  tone: MoneyProps['tone']
-): string {
-  const negative = isNegativeMoney(value)
+function figure(format: typeof formatMoney, { value, className, tone }: Omit<MoneyProps, 'exact'>) {
+  const negative = isNegativeMoney(value, format)
     ? tone === 'pool'
       ? POOL_NEGATIVE_INK
       : NEGATIVE_INK
     : ''
-  return ['tabular-nums', negative, className ?? ''].filter(Boolean).join(' ')
-}
-
-/** A money figure as D74 rules: "—" or "$0" or "$1,800", a negative in red (a pool's in amber). */
-export function Money({ value, className, tone, whole = false }: MoneyProps) {
   return (
-    <span className={classes(value, className, tone)}>
-      {whole ? formatWholeMoney(value) : formatMoney(value)}
+    <span className={['tabular-nums', negative, className ?? ''].filter(Boolean).join(' ')}>
+      {format(value)}
     </span>
   )
 }
 
-/** The Remaining line's "$153k" (Decision 2). */
-export function MoneyCompact({ value, className, tone }: MoneyProps) {
-  return <span className={classes(value, className, tone)}>{formatMoneyCompact(value)}</span>
+/** A money figure as D74 rules: "—" or "$0" or "$1,800", a negative in red (a pool's in amber). */
+export function Money({ exact = false, ...rest }: MoneyProps) {
+  return figure(exact ? formatExactMoney : formatMoney, rest)
 }
 
-/** D74, D54: a reversed line stays one row, its amount struck through, left out of every net. */
+/** The Remaining line's "$153k" (Decision 2). */
+export function MoneyCompact(props: Omit<MoneyProps, 'exact'>) {
+  return figure(formatMoneyCompact, props)
+}
+
+/** D74, D54: a reversed posting stays one row, its amount (to the cent) struck through, left out of every net. */
 export function ReversedAmount({ value, reversedOn }: { value: number; reversedOn: string }) {
   return (
     <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-      <s className="tabular-nums">{formatMoney(value)}</s>
+      <s className="tabular-nums">{formatExactMoney(value)}</s>
       <span className="text-muted-foreground text-xs">
         reversed {formatShortDate(campDay(reversedOn))}
       </span>

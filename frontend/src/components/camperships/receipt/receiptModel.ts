@@ -8,7 +8,7 @@
 import { aidHref, type AidView } from '../view/asOf'
 import { formatShortDate } from '../../../kit/dates'
 import type { ReceiptLabelOut, TraceStep } from '../../../types/api-generated'
-import { MINUS, formatMoney, isNegativeMoney } from '../../../kit/money'
+import { MINUS, formatMoney, isNegativeMoney, moneyApart } from '../../../kit/money'
 
 export type TraceValue = string | number | boolean | null
 
@@ -80,8 +80,17 @@ function signed(n: number): string {
   return n > 0 ? `+${String(n)}` : n < 0 ? `${MINUS}${String(Math.abs(n))}` : '0'
 }
 
+/** The money format for lines read beside each other: to the cent when that is all that sets two of them apart. */
+export function stepsApart(steps: readonly AidTraceStep[]): typeof formatMoney {
+  return moneyApart(
+    steps.map(({ value }) =>
+      isBlank(value) || !Number.isFinite(Number(value)) ? null : Number(value)
+    )
+  )
+}
+
 /** A line's value: a tier as a number, a shift signed, a percentage, otherwise money. */
-export function stepValue(step: AidTraceStep): string {
+export function stepValue(step: AidTraceStep, money: typeof formatMoney = formatMoney): string {
   const value = step.value
   if (value === null || value === undefined) return '—'
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
@@ -95,7 +104,7 @@ export function stepValue(step: AidTraceStep): string {
       return pct(value)
   }
   const n = Number(value)
-  return Number.isFinite(n) ? formatMoney(n) : String(value)
+  return Number.isFinite(n) ? money(n) : String(value)
 }
 
 /** Lines whose amount a limit can decide or zero. */

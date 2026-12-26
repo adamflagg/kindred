@@ -11,7 +11,7 @@ import pytest
 
 from api.schemas.geo import OverrideCreate
 from api.services.geo_service import geocode_location
-from tests.unit.api.test_geo_overrides_apply import FakePB, mapping, override, service
+from tests.unit.api.test_geo_overrides_apply import EDITOR, FakePB, mapping, override, service
 
 pytestmark = pytest.mark.asyncio
 
@@ -209,7 +209,7 @@ class TestAnAnswerFromElsewhereIsRefused:
             year=2026,
         )
 
-        saved = await service(FakePB()).create_override(typed)
+        saved = await service(FakePB()).create_override(typed, EDITOR)
 
         assert (saved.lat, saved.lng) == (42.37, -71.1)
         assert "q" not in asked(geocoder)
@@ -229,7 +229,7 @@ class TestAnAnswerFromElsewhereIsRefused:
             year=2026,
         )
 
-        await service(FakePB()).create_override(typed)
+        await service(FakePB()).create_override(typed, EDITOR)
 
         assert (asked(geocoder)["city"], asked(geocoder)["state"]) == ("Oakdale Springs", "CA")
 
@@ -244,7 +244,7 @@ class TestAnAnswerFromElsewhereIsRefused:
             year=2026,
         )
 
-        saved = await service(FakePB()).create_override(typed)
+        saved = await service(FakePB()).create_override(typed, EDITOR)
 
         assert (saved.lat, saved.lng) == (52.2, 0.12)
 

@@ -27,6 +27,7 @@ import {
   addEffects,
   addProblem,
   addedStatus,
+  askSource,
   amberAid,
   askedTitle,
   becameSession,
@@ -390,6 +391,21 @@ describe('Add a Request… (the editor)', () => {
     const plain = addEffects(targetFromRow(EMMA), { ...draft, session: TWR }, names, null)
     expect(plain[0]?.then).toBe('→ Needs an offer, Round 1')
     expect(plain.some((e) => e.sym === 'hand')).toBe(false)
+  })
+
+  it("keeps the cents of CampMinder's own figure, and shows an ask in whole dollars (D74)", () => {
+    const riley = targetFromRow(RILEY)
+    const target = { ...riley, campminder: new Map([[S3, 2258.4]]), registration_ask: null }
+    const draft = { session: S3, ask: '2500.40', reason: '', recordRound1: true }
+    expect(askSource(target, draft)).toBe('CampMinder posted $2,258.40 here')
+    const [made] = addEffects(target, draft, names, 'Camp & Quest')
+    expect(made?.rest).toBe(', asking $2,500')
+    expect(made?.then).toBe('→ Round 1 $2,258.40, posted: the money counts in Camp & Quest')
+    const [later] = addEffects(target, { ...draft, recordRound1: false }, names, null)
+    expect(later?.then).toContain("CampMinder's $2,258.40 counts once Round 1 is decided")
+    expect(addedStatus(target, S3, 2500.4, 2258.4, names, null)).toContain('$2,258.40 now counts')
+    expect(addedStatus(target, S3, 2500.4, null, names, null)).toContain('$2,258.40 counts once')
+    expect(addedStatus(targetFromRow(EMMA), TWR, 290.4, null, names, null)).toContain('ask $290')
   })
 
   it('makes no blank application for a registration-ask-only row whose household filed for another bucket', () => {

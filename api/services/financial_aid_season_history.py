@@ -76,7 +76,7 @@ from api.services.financial_aid_rules_effect import RULES_EFFECT_ENTITY
 from bunking.financial_aid.change_diff import field_changes
 from bunking.financial_aid.decisions import DecisionEvent
 from bunking.financial_aid.errors import FinancialAidError
-from bunking.financial_aid.money import dollars
+from bunking.financial_aid.money import whole_dollars
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.rules.lifecycle import SectionStatusMissingError, status_from_json, status_to_json
 
@@ -390,11 +390,11 @@ def summary_words(f: Figures) -> str:
     if f.families:
         parts.append(_count(f.families, "family", "families"))
     if f.locked is not None:
-        parts.append(f"{dollars(f.locked)} locked")
+        parts.append(f"{whole_dollars(f.locked)} locked")
     if f.round3_entered is not None:
-        parts.append(f"{dollars(f.round3_entered)} entered for Round 3")
+        parts.append(f"{whole_dollars(f.round3_entered)} entered for Round 3")
     if f.asked is not None:
-        parts.append(f"{dollars(f.asked)} asked")
+        parts.append(f"{whole_dollars(f.asked)} asked")
     return " · ".join(parts)
 
 

@@ -43,7 +43,7 @@ func TestInternalCallsCarryTheSharedSecret(t *testing.T) {
 	})
 	t.Run("geo-normalize", func(t *testing.T) {
 		srv, seen := headerRecorder(t, `{}`)
-		_, _ = callGeoNormalizeAPI(context.Background(), srv.URL, "city", nil)
+		_, _ = callGeoNormalizeAPI(context.Background(), srv.URL, "city", nil, nil)
 		requireSecretSent(t, seen)
 	})
 	t.Run("financial-aid season jobs", func(t *testing.T) {

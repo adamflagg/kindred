@@ -436,6 +436,8 @@ export type BandFigureProps =
       readonly amount: number | null
       readonly label: ReactNode
       readonly ink?: string | undefined
+      /** Keep the cents, as `Money exact` does. */
+      readonly exact?: boolean | undefined
     }
 
 export function BandFigure(props: BandFigureProps) {
@@ -444,6 +446,7 @@ export function BandFigure(props: BandFigureProps) {
       <div className="text-right">
         <Money
           value={props.amount}
+          exact={props.exact}
           className={`font-display block text-lg font-bold sm:text-xl ${props.ink ?? 'text-white'}`}
         />
         <span className="text-forest-300 text-[11px] whitespace-nowrap">{props.label}</span>

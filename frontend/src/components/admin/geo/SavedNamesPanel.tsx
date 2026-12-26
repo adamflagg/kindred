@@ -1,6 +1,6 @@
 /**
- * The merges, mappings and renames staff saved for one category, with Undo on each. A name leaves the lists above once
- * it is mapped, so this is where a wrong one is found again. Nothing saved: nothing shown.
+ * The merges, mappings, renames, approvals and rejections staff saved for one category, with Undo on each. A name leaves
+ * the lists above once it is decided, so this is where a wrong choice is found again. Nothing saved: nothing shown.
  */
 import { useState } from 'react'
 import { History, Search } from 'lucide-react'
@@ -68,7 +68,8 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
           <div key={item.id} data-testid="saved-name" className="flex items-center gap-3 px-3 py-2">
             <div className="min-w-0 flex-1">
               <div className="text-foreground text-sm [overflow-wrap:anywhere]">
-                {item.name} → <span className="font-medium">{item.becomes}</span>
+                {item.name !== item.becomes && `${item.name} → `}
+                <span className="font-medium">{item.becomes}</span>
               </div>
               <div className={KIT_SMALL}>
                 {savedLine(item)}

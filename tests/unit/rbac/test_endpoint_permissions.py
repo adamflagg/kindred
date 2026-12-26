@@ -260,11 +260,6 @@ class TestGeoPermissions:
 
         _assert_endpoint_has_permission_dep(update_override, Permission.METRICS_GEO)
 
-    def test_delete_override_requires_metrics_geo(self) -> None:
-        from api.routers.geo import delete_override
-
-        _assert_endpoint_has_permission_dep(delete_override, Permission.METRICS_GEO)
-
 
 class TestDebugPermissions:
     """debug.py endpoints require admin (admin-level debug tools)."""

@@ -67,18 +67,43 @@ const REWORDED: Array<[sent: string, shown: string, go: string]> = [
     'Multi-workbook export service not available',
   ],
   [
+    'Bunking sync already in progress',
+    'A sync this refresh needs is already running. Try again when it finishes.',
+    'Bunking sync already in progress',
+  ],
+  [
+    'Family camp refresh already in progress',
+    'A sync this refresh needs is already running. Try again when it finishes.',
+    'Family camp refresh already in progress',
+  ],
+  [
+    'Session 1000001 is not a family-camp weekend in 2026.',
+    "This weekend isn't a family camp weekend in 2026.",
+    'Session %d is not a family-camp weekend in %d.',
+  ],
+  [
+    'Could not build the 2026 refresh: no season instance for bunks',
+    "The 2026 refresh isn't set up on this server.",
+    'Could not build the %d refresh: ',
+  ],
+  [
+    'Could not resolve family-camp sessions: sql: database is closed',
+    "The server couldn't read the list of weekends.",
+    'Could not resolve family-camp sessions: ',
+  ],
+  [
     'only the live site writes to Google; set GOOGLE_SHEETS_ALLOW_DEV_EXPORT=true to write from a dev checkout on purpose',
     'Only the live site can write to Google Sheets.',
     'only the live site writes to Google; set ',
   ],
   [
     'CAMPMINDER_SEASON_ID invalid: "abc": strconv.Atoi: parsing "abc": invalid syntax',
-    'The season setting on the server is wrong. Ask an admin to fix it.',
+    'The season setting on the server is wrong and has to be fixed there.',
     'CAMPMINDER_SEASON_ID invalid: ',
   ],
   [
     "Run Phase can't read CampMinder until the season setting is fixed: CAMPMINDER_SEASON_ID out of range (2010-2050): 1999",
-    'The season setting on the server is wrong. Ask an admin to fix it.',
+    'The season setting on the server is wrong and has to be fixed there.',
     'CAMPMINDER_SEASON_ID out of range',
   ],
   [
@@ -117,6 +142,11 @@ describe('plainSyncRefusal', () => {
     'Hourly sync already in progress',
   ])('leaves a plain sentence as it is: %s', (sent) => {
     expect(plainSyncRefusal(sent)).toBe(sent)
+  })
+
+  // PocketBase's stock sentence for a 400 or 500 with nothing to say.
+  it('takes a stock "went wrong" sentence as no reason', () => {
+    expect(plainSyncRefusal('Something went wrong while processing your request.')).toBe(NO_REASON)
   })
 
   it('drops the job id from "already in progress"', () => {

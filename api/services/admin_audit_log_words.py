@@ -50,6 +50,13 @@ _LINEAGE_EDIT: dict[str, tuple[str, str]] = {
     "clear_marker": ("cleared the marker on", ""),
     "set_season": ("changed the season", "counts toward"),
 }
+_GEO_DID = {
+    "merge": "merged",
+    "mapping": "mapped",
+    "rename": "renamed",
+    "approval": "approved",
+    "rejection": "rejected",
+}
 _FEE_WORD = {"price": "fee", "family_rate_standard": "fee", "family_rate_infant": "infant fee"}
 
 
@@ -154,12 +161,25 @@ def _deadline(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     return f"{did} the {_said(detail.get('year'))} aid deadline {around}"
 
 
+def _geo(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
+    kind, category = _said(detail.get("kind")) or "change", _said(detail.get("category"))
+    did = (
+        f"undid the {category} {kind} of"
+        if entry.action == "geo_undo"
+        else f"{_GEO_DID.get(kind, 'changed')} the {category}"
+    )
+    to = "" if kind in ("approval", "rejection") else "into" if kind == "merge" else "to"
+    return f"{did} {entry.target_label or entry.record_id} {to} ({_said(detail.get('year'))})"
+
+
 def _settings(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     match entry.action:
         case "session_fee":
             return _fee(entry, detail)
         case "aid_deadline":
             return _deadline(entry, detail)
+        case "geo_save" | "geo_undo":
+            return _geo(entry, detail)
         case "sync_run":
             return _sync_run(detail)
         case "session_lineage":
