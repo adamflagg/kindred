@@ -47,7 +47,7 @@ import { HH_AMBER_NOTE, HH_CARD, HH_NOTE } from '../../../kit/kitStyles'
 import { HH_LINK_CM } from './householdStyles'
 import { ReceiptDetailsButton, ReceiptVersions } from './ReceiptVersions'
 import { useReceiptDetails } from './useReceiptDetails'
-import { KIT_LINK_INLINE, KIT_QUIET_LINK_SM } from '../../../kit/tokens'
+import { KIT_LINK_INLINE, KIT_QUIET_LINK_SM_DOTTED } from '../../../kit/tokens'
 
 /**
  * A CampMinder link (N7): "Person" in Title Case (CampMinder has no household record; Decision 2), drawn as the summer camper panel
@@ -293,7 +293,7 @@ export function RequestCard({
               <span className={HH_NOTE}>·</span>
               <button
                 type="button"
-                className={KIT_QUIET_LINK_SM}
+                className={KIT_QUIET_LINK_SM_DOTTED}
                 onClick={() => setCostDetail((now) => !now)}
               >
                 {`set by staff (${costReasonLower(override.reason_code)})`}

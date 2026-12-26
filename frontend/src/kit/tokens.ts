@@ -128,6 +128,9 @@ const LINK_INK = 'text-primary font-medium hover:underline'
 export const KIT_LINK = `${LINK_INK} text-[13.5px]`
 export const KIT_LINK_SM = `${LINK_INK} text-xs`
 export const KIT_LINK_CELL = `${LINK_INK} text-sm`
+/** KIT_LINK_SM in red, for the one that takes something away (Weekend status: Cancel, beside a green Reinstate). */
+export const KIT_LINK_SM_DANGER =
+  'text-red-700 dark:text-red-300 font-medium hover:underline text-xs'
 /** The one link with no size: a few words inside a sentence, drawn at the sentence's (the household card's 12.5px lines). */
 export const KIT_LINK_INLINE = LINK_INK
 /** The same in grey, for a small action that isn't the point of its line (Add member, Back to batch view). */
@@ -135,6 +138,9 @@ const QUIET_LINK_INK =
   'text-muted-foreground hover:text-foreground cursor-pointer font-medium hover:underline disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:no-underline'
 export const KIT_QUIET_LINK_SM = `${QUIET_LINK_INK} text-xs`
 export const KIT_QUIET_LINK_CELL = `${QUIET_LINK_INK} text-sm`
+/** KIT_QUIET_LINK_SM with a dotted line at rest: words that read as a note but open something ('set by staff'). */
+export const KIT_QUIET_LINK_SM_DOTTED =
+  'text-muted-foreground hover:text-foreground cursor-pointer border-b border-dotted border-current text-xs font-medium'
 /**
  * A person's name in a list of people, each opening that person (the guest panel's cabin-mates, owner
  * 2026-12-23): plain ink until pointed at, so a list of names doesn't read as a column of green links. 14px.

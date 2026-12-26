@@ -374,6 +374,21 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     })
   })
 
+  it('a link that takes something away is the red of the second danger button, underlined on hover', () => {
+    expect(classes(cs.KIT_LINK_SM_DANGER)).toEqual(
+      expect.arrayContaining(['text-red-700', 'dark:text-red-300', 'hover:underline', 'text-xs'])
+    )
+    expect(classes(cs.KIT_LINK_SM_DANGER)).not.toContain('text-primary')
+  })
+
+  it('a grey link that opens something in place has a dotted line under it at rest, and one line only', () => {
+    const dotted = classes(cs.KIT_QUIET_LINK_SM_DOTTED)
+    expect(dotted).toEqual(
+      expect.arrayContaining(['text-muted-foreground', 'text-xs', 'border-b', 'border-dotted'])
+    )
+    expect(dotted).not.toContain('hover:underline')
+  })
+
   it('§19: every link carries a size', () => {
     expect(classes(cs.KIT_LINK)).toContain('text-[13.5px]')
     expect(classes(cs.KIT_LINK_SM)).toContain('text-xs')
