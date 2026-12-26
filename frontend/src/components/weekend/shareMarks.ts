@@ -65,10 +65,10 @@
  *     state (owner ruling 2026-08-22 — staff know the answer wordings, so the
  *     verbatim sentence is noise and `preference_raw` renders nowhere), with
  *     the reg-form text (Shared-request, or its 2024 and 2025 predecessor)
- *     appended as `: <content>` on yes/maybe. The dotted `unanswered` mark is a lone hover target with no
- *     neighbouring caption, so its entry spells out what is missing —
- *     `'Share question not answered'` — rather than reusing the terser chip
- *     word, which would read as cut off in isolation.
+ *     appended as `: <content>` on yes/maybe. The dotted `unanswered` mark is
+ *     a lone hover target with no neighbouring caption, so its entry spells
+ *     out what is missing — `'Share question not answered'` — rather than
+ *     reusing the terser chip word, which would read as cut off in isolation.
  *   - `ANCHOR_ARIA_LABEL` is the test-query handle (`frontend/CLAUDE.md`'s a11y
  *     policy: an `aria-label` exists only when a test needs one, never for
  *     assistive tech). It is copied VERBATIM from `SharePreferenceChip`'s
@@ -277,6 +277,9 @@ export function resolveShareAnchor(party: RosterPartyRow): ShareAnchorSpec | nul
   // comments" box); the Information form's names text (206286) belongs to the
   // cluster icons, never here. On 2024 and 2025 weekends the same box was
   // 240598, so it stands in when 274133 says nothing (owner ruling 2026-12-26).
+  // Families who answered No could write in 240598, so there the gate does real
+  // work. It reads the household's one winning answer: when siblings' answers
+  // differ, the text can still be the No child's, and the panel names its writer.
   if (state === 'yes' || state === 'maybe') {
     const regFormText =
       requestBlockText(party.share, SHARED_REQUEST_SOURCE) ||
