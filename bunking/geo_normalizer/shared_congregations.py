@@ -22,11 +22,6 @@ from bunking.geo_normalizer.normalizer import (
 )
 from bunking.geo_normalizer.school_levels import NEAR_KM, Coords, school_map
 
-# How far from the family's town a synagogue is still near: 12 miles. It is measured like a
-# school's distance, but twice as far: families drive further to a synagogue, and here doubt
-# takes away a match that is right most of the time, where a school just stays as it is.
-SYNAGOGUE_NEAR_KM = 20.0
-
 # The names that more than one town in California has, kept by hand, with the towns of those
 # that are not on the list. A family near one of these may mean that one.
 SHARED_NAMES: dict[str, tuple[str, ...]] = {
@@ -104,7 +99,7 @@ def congregation_near(typed: str, name: str, town: str) -> str | None:
     if town.endswith(", CA"):  # every listed synagogue is in California
         if school_map().spot_of(town) is None:
             return None  # no telling where that town is
-        near = _near(town, _places_of(shared))
+        near = [place for place in _places_of(shared) if school_map().km_from(town, place.at) <= NEAR_KM]
     if len({place.town for place in near}) == 1:
         listed = [place.listed for place in near if place.listed]
         if listed:
@@ -114,12 +109,3 @@ def congregation_near(typed: str, name: str, town: str) -> str | None:
     if name not in _load_congregation_lookup()[0].values():
         return None
     return f"{shared} ({town})"
-
-
-def _near(town: str, places: list[_Place]) -> list[_Place]:
-    """The ones a family in `town` may mean. With one in the town itself, another has to be as near as a school."""
-    in_town = [place for place in places if f"{place.town}, CA".lower() == town.lower()]
-    reach = NEAR_KM if in_town else SYNAGOGUE_NEAR_KM
-    return in_town + [
-        place for place in places if place not in in_town and school_map().km_from(town, place.at) <= reach
-    ]

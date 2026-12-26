@@ -7,7 +7,7 @@ import pytest
 
 from bunking.geo_normalizer.names import congregation_words
 from bunking.geo_normalizer.normalizer import _load_congregation_entries, normalize_congregation_value
-from bunking.geo_normalizer.shared_congregations import SHARED_NAMES, congregation_near, where_else
+from bunking.geo_normalizer.shared_congregations import SHARED_NAMES, _places_of, congregation_near, where_else
 
 
 def _near(typed: str, town: str, name: str | None = None) -> str | None:
@@ -41,10 +41,10 @@ class TestTheOneNearTheFamily:
         ("typed", "town"),
         [
             ("Temple Isaiah", "Lafayette, CA"),
-            ("Temple Isaiah", "Danville, CA"),  # 13 km: a family drives further to a synagogue than to a school
-            ("Emanu-El", "Mill Valley, CA"),
-            ("Emanu-El", "Greenbrae, CA"),  # the list of towns lacks it
+            ("Temple Isaiah", "Walnut Creek, CA"),
+            ("Emanu-El", "Daly City, CA"),
             ("Beth El", "Berkeley, CA"),
+            ("Beth El", "San Francisco, CA"),  # Berkeley's is 6 miles away, San Mateo's 12
             ("Temple Sinai", "Oakland, CA"),
             ("Beth Am", "Palo Alto, CA"),
             ("Congregation Beth Sholom", "San Francisco, CA"),
@@ -60,6 +60,10 @@ class TestAFamilyFromElsewhere:
         [
             ("B'nai Israel", "Petaluma, CA", "B'nai Israel (Petaluma, CA)"),
             ("Congregation Bnai Israel", "Petaluma, CA", "B'nai Israel (Petaluma, CA)"),
+            # Near is 6 miles, as for a school, and these are 7 to 12 from the listed one.
+            ("Temple Isaiah", "Danville, CA", "Temple Isaiah (Danville, CA)"),
+            ("Emanu-El", "Mill Valley, CA", "Emanu-El (Mill Valley, CA)"),
+            ("Emanu-El", "Greenbrae, CA", "Emanu-El (Greenbrae, CA)"),  # the list of towns lacks it
             # The list has no spot for these towns, but it has schools in them.
             ("Temple Beth El", "La Jolla, CA", "Beth El (La Jolla, CA)"),
             ("Temple Beth Hillel", "Valley Village, CA", "Beth Hillel (Valley Village, CA)"),
@@ -73,12 +77,17 @@ class TestAFamilyFromElsewhere:
         assert _near(typed, town) == stored
 
     def test_one_the_list_lacks_is_near_too(self) -> None:
-        """San Leandro has a Beth Sholom of its own, so an Alameda family may mean that one."""
+        """San Leandro's Beth Sholom is the only one near Alameda, and it is not on the list."""
         assert _near("Temple Beth Sholom", "Alameda, CA") == "Beth Sholom (Alameda, CA)"
 
-    def test_two_listed_ones_near(self) -> None:
-        """Berkeley's and San Mateo's Beth El are both within reach of San Francisco."""
-        assert _near("Beth El", "San Francisco, CA") == "Beth El (San Francisco, CA)"
+    def test_two_near(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """No town has two of one name near it today, so this puts another Beth El beside Berkeley's."""
+        monkeypatch.setitem(SHARED_NAMES, "Beth El", ("Emeryville",))
+        _places_of.cache_clear()
+        try:
+            assert _near("Beth El", "Berkeley, CA") == "Beth El (Berkeley, CA)"
+        finally:
+            _places_of.cache_clear()
 
     def test_an_answer_that_matched_nothing_stays_as_it_is(self) -> None:
         assert _near("Beth Shalom", "Napa, CA") is None

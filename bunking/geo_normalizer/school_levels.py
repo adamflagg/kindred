@@ -32,9 +32,9 @@ from bunking.geo_normalizer.normalizer import (
 
 type Coords = tuple[float, float]
 
-# How far from the camper's town a school is still near: 6 miles. The town reaches from its
-# centre to every listed school in it, so a large one is near more than a small one. Most
-# campers whose school is known for certain live within this of it.
+# How far from the camper's town a school or a synagogue is still near: 6 miles. The town
+# reaches from its centre to every listed school in it, so a large one is near more than a
+# small one. Most campers whose school is known for certain live within this of it.
 NEAR_KM = 10.0
 # A school in another town could just as well be one a little further on, so there the name
 # has to be the only one within this.
