@@ -1,4 +1,27 @@
-import type { BunkRequestsResponse } from '../types/pocketbase-types'
+import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
+
+/** The camper or age preference a request asks for, as staff read it. Null when it names none. */
+export function requestTargetText(
+  request: {
+    requestType: string
+    requesteeId?: number | null | undefined
+    requestedPersonName?: string | undefined
+    agePreferenceTarget?: string | undefined
+  },
+  personMap?: Map<number, PersonsResponse>
+): string | null {
+  if (request.requestType === 'age_preference') {
+    if (request.agePreferenceTarget === 'older') return 'Prefers older'
+    if (request.agePreferenceTarget === 'younger') return 'Prefers younger'
+    return null
+  }
+  const id = request.requesteeId
+  if (id && id > 0) {
+    const person = personMap?.get(id)
+    return person ? `${person.first_name} ${person.last_name}` : `Person ${id}`
+  }
+  return request.requestedPersonName ? `${request.requestedPersonName} (unresolved)` : null
+}
 
 export function computeTypeUpdate(
   newType: BunkRequestsResponse['request_type']
