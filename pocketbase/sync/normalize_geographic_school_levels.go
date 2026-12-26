@@ -101,17 +101,17 @@ func (n *NormalizeGeographicSync) joinSchoolLevels(
 		questions.ask(p.School, lookup.cityNameAnyCountry(p.City, p.State, aliasOverrides, mergeOverrides))
 	}
 	lookup.schoolByTown, err = n.namesByTown(
-		ctx, schoolLevelsPath, categorySchool, &questions, aliasOverrides, mergeOverrides, rejectedOverrides)
+		ctx, schoolLevelsPath, categorySchool, &questions, aliasOverrides, mergeOverrides, rejectedOverrides[categorySchool])
 	return err
 }
 
-// namesByTown sends the questions and returns the names that change, without those staff rejected.
+// namesByTown sends the questions and returns the names that change, without the rejected ones.
 func (n *NormalizeGeographicSync) namesByTown(
 	ctx context.Context,
 	path, category string,
 	questions *townQuestions,
 	aliasOverrides, mergeOverrides map[string]map[string]string,
-	rejectedOverrides map[string]map[string]bool,
+	rejected map[string]bool,
 ) (map[answerTownKey]string, error) {
 	names := make(map[answerTownKey]string)
 	if len(questions.asked) == 0 {
@@ -126,7 +126,6 @@ func (n *NormalizeGeographicSync) namesByTown(
 		return nil, err
 	}
 
-	rejected := rejectedOverrides[category]
 	for _, j := range joins {
 		stored := followOverrides(j.Name, category, aliasOverrides, mergeOverrides)
 		if !rejected[strings.ToLower(j.Name)] && !rejected[strings.ToLower(stored)] {

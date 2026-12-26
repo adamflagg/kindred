@@ -102,12 +102,6 @@ func TestCongregationsNear_StaffsWordIsTheLastOne(t *testing.T) {
 			},
 			"Quillfeather Shul",
 		},
-		"the one near it rejected": {
-			func(s *geoSeason) {
-				s.override("rejected", categoryCongregation, map[string]any{"canonical_name": "Temple Quillfeather Ambervale"})
-			},
-			sharedTemple,
-		},
 		// The registrar puts other spellings under the listed name all the time. That says nothing
 		// about the families from elsewhere who wrote the name itself.
 		"another one merged into it": {
@@ -141,6 +135,54 @@ func TestCongregationsNear_StaffsWordIsTheLastOne(t *testing.T) {
 			s.expect("camper", camper, "normalized_congregation", tc.want)
 		})
 	}
+}
+
+// Without the name for its town the answer would be the listed one far away again, so a rejected
+// name stays on the camper, as any rejected name does, and only leaves Geo Data.
+func TestCongregationsNear_ARejectedNameIsNotTheListedOneAgain(t *testing.T) {
+	t.Parallel()
+	for town, name := range map[string]string{
+		"Ambervale": "Temple Quillfeather Ambervale",
+		"Larkmoor":  "Quillfeather (Larkmoor, CA)",
+	} {
+		t.Run(town, func(t *testing.T) {
+			t.Parallel()
+			s := newTempleSeason(t)
+			camper := s.templeFamily(town, sharedTemple)
+			s.mustSync()
+			s.override("rejected", categoryCongregation, map[string]any{"canonical_name": name})
+
+			s.mustSync()
+
+			s.expect("camper", camper, "normalized_congregation", name)
+			mapped, err := s.app.FindRecordsByFilter("normalized_mappings",
+				"person = '"+camper.Id+"' && normalized_value = '"+sharedTemple+"'", "", 0, 0)
+			if err != nil || len(mapped) != 0 {
+				t.Errorf("%d mappings to the listed one (%v), want 0", len(mapped), err)
+			}
+		})
+	}
+}
+
+// Without a state the town is a guess ("Lafayette" becomes Louisiana's), so the answer stays as it is.
+// Abroad there is no state to leave out.
+func TestCongregationsNear_ATownWithoutItsStateIsNotAskedAbout(t *testing.T) {
+	t.Parallel()
+	s := newTempleSeason(t)
+	s.near[sharedTemple+"|Ambervale, "] = "Quillfeather (Ambervale)"
+	s.near[sharedTemple+"|Foxhollow, "] = "Quillfeather (Foxhollow)"
+	noState := s.camper(map[string]any{"address_city": "Ambervale"})
+	household := s.save("households", map[string]any{
+		"cm_id": 900, "year": overrideYear, "billing_city": "Foxhollow", "billing_country": "GB",
+	})
+	abroad := s.camper(map[string]any{"address_city": "Foxhollow", "household": household.Id})
+	s.congregation(noState, sharedTemple)
+	s.congregation(abroad, sharedTemple)
+
+	s.mustSync()
+
+	s.expect("no state", noState, "normalized_congregation", sharedTemple)
+	s.expect("abroad", abroad, "normalized_congregation", "Quillfeather (Foxhollow)")
 }
 
 func TestCongregationsNear_AFailedAnswerEndsTheRunBeforeAnyWrite(t *testing.T) {

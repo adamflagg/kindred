@@ -185,8 +185,7 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("joining schools typed without their level: %w", err)
 	}
-	err = n.placeSharedCongregations(
-		ctx, normalizedLookup, attendeeData, aliasOverrides, mergeOverrides, rejectedOverrides, year)
+	err = n.placeSharedCongregations(ctx, normalizedLookup, attendeeData, aliasOverrides, mergeOverrides, year)
 	if err != nil {
 		return fmt.Errorf("finding the synagogue near each family: %w", err)
 	}
