@@ -397,11 +397,11 @@ jobs:
             - 'bunking/satisfaction/test_fixtures/predicate_cases.json'
             - 'bunking/gender_identity.py'
             - 'bunking/financial_aid/definitions.py'
-            # The Go files whose refusals syncRefusal.test.ts looks for.
+            # The sync refusals the frontend rewords, read from the Go that sends them.
+            - 'pocketbase/google/writes.go'
             - 'pocketbase/sync/api.go'
             - 'pocketbase/sync/orchestrator.go'
             - 'pocketbase/sync/year.go'
-            - 'pocketbase/google/writes.go'
             # The runtime pin for tsc, eslint, vitest and the vite build -- the
             # toolchain .nvmrc actually governs, constrained by
             # frontend/package.json's engines.node. See the note in `goLint`.
