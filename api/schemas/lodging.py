@@ -1267,7 +1267,8 @@ class BunkingRequestSummary(BaseModel):
     submitted: list[str] = Field(default_factory=list)
     staff_linked: bool = False
     jotform_says: list[JotformNeedAnswer] = Field(default_factory=list)
-    # The latest filing's (owner ruling 2026-09-24), `None` with no filing.
+    # The latest filing's (owner ruling 2026-09-24), `None` with no filing or
+    # with `people`.
     accommodation: JotformAccommodationAnswer | None = None
     # Q48, "anything else you would like to share with the directors", from
     # the latest filing, verbatim and trimmed.
@@ -1276,8 +1277,8 @@ class BunkingRequestSummary(BaseModel):
     # request and housing answers, in the order they first filed. Empty for a
     # guest and for a write-in with one filer, whose answers are the fields
     # above. With people, `state`, `changed` and `coming_with` stand for all of
-    # them together, and the text, versions, change and director's note are
-    # empty: each is somebody's, and is read from theirs.
+    # them together, and the text, versions, change, director's note and housing
+    # answers are empty: each is somebody's, and is read from theirs.
     people: list[JotformWriteInPerson] = Field(default_factory=list)
 
 

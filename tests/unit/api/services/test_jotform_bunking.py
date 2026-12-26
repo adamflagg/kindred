@@ -955,6 +955,14 @@ class TestWriteInPeople:
         assert summary.coming_with == ["solo", "friends"]
         assert summary.director_notes == ""
 
+    def test_nobodys_housing_answers_stand_for_the_whole_write_in(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"22": "No", "29": "No"}),
+            ("r2", "08-20", "Bruno", "Rook", {"22": "Yes", "29": "Yes"}),
+        )
+        assert [(p.accommodation.answer, p.cpap) for p in summary.people] == [("No", "No"), ("Yes", "Yes")]
+        assert (summary.accommodation, summary.jotform_says) == (None, [])
+
     def test_a_guests_own_forms_never_list_people(self) -> None:
         filings = [
             JotformFiling(submission_id="1", submitted_at="2026-08-03 09:00:00", first_name="Naomi", last_name="Rook"),

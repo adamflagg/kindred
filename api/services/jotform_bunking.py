@@ -693,5 +693,7 @@ def build_write_in_request(filings: Sequence[JotformFiling]) -> BunkingRequestSu
             "versions": [],
             "change": None,
             "director_notes": "",
+            "accommodation": None,
+            "jotform_says": [],
         }
     )
