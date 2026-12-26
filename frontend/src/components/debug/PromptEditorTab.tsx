@@ -344,7 +344,7 @@ export function PromptEditorTab() {
           <div className="flex items-center gap-3 text-sm">
             {selectedPromptMeta && (
               <>
-                <Chip shape="md-2x0.5-xs+mono" tone="bark-100.bark-600.d-bark-700.bark-300">
+                <Chip shape="pill" tone="stone">
                   {selectedPromptMeta.filename}
                 </Chip>
                 <span className="text-muted-foreground flex items-center gap-1.5">

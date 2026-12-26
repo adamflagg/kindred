@@ -22,6 +22,7 @@ export const EARLIER_REG_SOURCE = 'FAM CAMP-Share Comments'
 /** The bunk request form, from the bunking CSV. */
 export const BUNK_FORM_SOURCE = 'Share Bunk With'
 export const BUNKING_NOTES_SOURCE = 'BunkingNotes Notes'
+export const INTERNAL_NOTES_SOURCE = 'Internal Bunk Notes'
 
 const REG_FORM = { panel: 'Reg Form Bunk Notes', roster: 'Reg Form' }
 

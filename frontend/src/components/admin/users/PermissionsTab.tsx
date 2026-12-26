@@ -188,11 +188,7 @@ function PermissionsBody({
                         {code}
                       </code>
                       {m.entry.screens.length === 0 && (
-                        <Chip
-                          shape="md-1.5x0-xs-m+f+leading-18+nowrap"
-                          tone="rose-100.rose-700.d-rose-900_30.rose-300"
-                          className="mt-1"
-                        >
+                        <Chip shape="pill" tone="red" className="mt-1">
                           Not checked anywhere
                         </Chip>
                       )}
@@ -235,15 +231,12 @@ function PermissionsBody({
                         <div className="flex items-start gap-1.5 text-sm">
                           <span className="flex-1">{m.description}</span>
                           {canEdit && m.edited && (
-                            <Chip shape="full-1.5xpx-10.5-m" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               Edited
                             </Chip>
                           )}
                           {canEdit && m.defaultChanged && (
-                            <Chip
-                              shape="full-1.5xpx-10.5-m"
-                              tone="amber-100.amber-800.d-amber-900_40.amber-300"
-                            >
+                            <Chip shape="pill" tone="amber">
                               Default changed
                             </Chip>
                           )}
@@ -296,8 +289,8 @@ function PermissionsBody({
                       {roles.map((r) => (
                         <ChipButton
                           key={r.id}
-                          shape="md-2x0.5-12.5-m+leading-18+nowrap"
-                          tone="primary_12.primary.nodark.hov"
+                          shape="role"
+                          tone="ok"
                           onClick={() => url.setTab('roles', r.id)}
                         >
                           {r.name}

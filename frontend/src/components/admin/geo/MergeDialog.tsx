@@ -149,11 +149,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
                       </div>
                     )}
                   </div>
-                  <Chip
-                    shape="r-1.5x0.5-xs-m"
-                    tone={geoSourceTone(entry.source)}
-                    className="shrink-0"
-                  >
+                  <Chip shape="pill" tone={geoSourceTone(entry.source)}>
                     {sourceLabel(entry.source)}
                   </Chip>
                   <span className="text-muted-foreground shrink-0 text-xs tabular-nums">

@@ -51,15 +51,15 @@ export const HH_EYEBROW =
 // ── The decision panel's round line (D6–D10; O1) ──────────────────────────────
 
 /**
- * The round-state pill's tone per state (the mock's .pill): the kit's `Chip` draws the shape
- * (11.5px bold, padding 1/9, fully round); this map only says which meaning tone each state wears.
+ * The round-state pill's tone per state (the mock's .pill): the kit's `Chip` draws the pill;
+ * this map only says which meaning tone each state wears.
  */
 export const HH_ROUND_TONE: Readonly<Record<RoundStateTone, ChipTone>> = {
-  posted: 'forest-200_60.forest-900.d-forest-800_60.forest-100',
-  offer: 'sky-200_60.sky-900.d-sky-900_50.sky-100',
-  finance: 'amber-100.amber-800.b-amber-300.d-amber-900_40.amber-200.bw',
-  hold: 'red-200_70.red-800.d-red-900_50.red-200',
-  stone: 'stone-200.stone-700.d-stone-800.stone-300',
+  posted: 'ok',
+  offer: 'sky',
+  finance: 'amber',
+  hold: 'red',
+  stone: 'stone',
 }
 
 // round 3 · receipt versions (household-v3.html section 1 (B)) ─────────────────────────────────
