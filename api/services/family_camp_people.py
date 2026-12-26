@@ -3,8 +3,9 @@
 - The children enrolled on it.
 - The adults each of their families says are coming (``Total Adults-FC``, asked once per child). Siblings' forms can
   differ: only those of the children on the weekend are read and a 0 says nothing. When they still differ, the family's
-  named adults on file count (owner, 2026-12-26). A family that gave no number uses its adults on file, then its adults who began an Adult Reg sign-up of their own for the weekend, whatever
-  became of it. Only a family that hasn't filled in its form is left with none; it is counted, so a page can say so.
+  named adults on file count (owner, 2026-12-26). A family that gave no number uses its adults on file, then its adults
+  who began an Adult Reg sign-up of their own for the weekend, whatever became of it. Only a family that hasn't filled in
+  its form is left with none; it is counted, so a page can say so.
 - The adults who signed up on their own.
 
 An adult who has a place of their own while their children are enrolled too is one of the adults their family gives, not
@@ -54,15 +55,15 @@ def _words(text: str) -> str:
     plain = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
     plain = re.sub(r"\([^)]*\)", " ", plain).replace("'", "").replace("’", "")
     plain = re.sub(r"[\n;]", ",", re.sub(r"[&+/]", " and ", plain))
-    return re.sub(r"\s+", " ", re.sub(r"[^\w,]", " ", plain)).replace(" ,", ",").strip()
+    return re.sub(r"[\s,]*,[\s,]*", ", ", re.sub(r"\s+", " ", re.sub(r"[^\w,]", " ", plain))).strip()
 
 
 def is_named(names: Iterable[tuple[str, str]], text: str) -> bool:
     """Whether a typed answer names someone who goes by any of these (first, last) names. "Bianca and Tariq Quesada" names
-    two Quesadas; "Bianca Lomax and Tariq Quesada" names one."""
+    two Quesadas; "Bianca Lomax and Tariq Quesada" names one. One middle name or initial is passed over."""
     said = _words(text)
     return any(
-        re.search(rf"\b{re.escape(first)}(?:(?:,? and|,) \w+)* {re.escape(last)}\b", said)
+        re.search(rf"\b{re.escape(first)}(?: (?!and\b)\w+|(?:(?:,? and|,) \w+)*) {re.escape(last)}\b", said)
         for first, last in ((_words(first), _words(last)) for first, last in names)
         if first and last
     )
@@ -95,8 +96,9 @@ class SeasonFamilies:
         """A family's ``said`` adults less the ones it names who have a place of their own. A number can leave those out
         already ("2" from two parents who also name a grandmother), so its other named adults always stay."""
         listed = self.on_file.get(household, ())
-        text = "\n".join([*listed, *(self.more.get(child, "") for child in on_weekend)])
-        named = [names for person in own_place if is_named(names := self.called.get(person, ()), text)]
+        texts = {*listed, *(self.more.get(child, "") for child in on_weekend)}
+        own = [self.called.get(person, ()) for person in own_place]
+        named = [names for names in own if any(is_named(names, text) for text in texts)]
         others = sum(not any(is_named(names, adult) for names in named) for adult in listed)
         return min(said, max(said - len(named), others))
 
@@ -155,12 +157,14 @@ def weekend_people(
     families: SeasonFamilies,
     began: Collection[int] = frozenset(),
     already_in: Collection[int] = frozenset(),
+    placed: Collection[int] = frozenset(),
 ) -> WeekendPeople:
     """The people on one weekend. ``enrolled``: on the weekend itself. ``alone``: by its Adult Reg. ``began``: everyone who
     ever began an Adult Reg for it.
 
     ``already_in`` are households with someone on the weekend, for counting who waits: a sibling on the waitlist brings no
-    adult to it, and an adult waits only by their own sign-up.
+    adult to it, and an adult waits only by their own sign-up. ``placed`` are the adults with a place by its Adult Reg: a
+    waiting family that names one waits for the rest.
     """
 
     def grown_up(person: int) -> bool:
@@ -187,7 +191,7 @@ def weekend_people(
         said = 0
         if household in coming:
             if said := families.given_for(household, coming[household]):
-                others = (p for home, people in own_place.items() if home != household for p in people)
+                others = {p for home, people in own_place.items() if home != household for p in people} | set(placed)
                 said = families.without(said, household, coming[household], others)
             else:
                 said = len(sign_ups.get(household, ()))

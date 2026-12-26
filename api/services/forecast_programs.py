@@ -164,7 +164,12 @@ class _Season:
         return self.held(program.sessions, day), self.held(program.alone, day)
 
     def _people(
-        self, program: _Program, enrolled: set[int], alone: set[int], already_in: Iterable[int] = ()
+        self,
+        program: _Program,
+        enrolled: set[int],
+        alone: set[int],
+        already_in: Iterable[int] = (),
+        placed: Iterable[int] = (),
     ) -> WeekendPeople:
         return weekend_people(
             enrolled,
@@ -173,6 +178,7 @@ class _Season:
             families=self.families,
             began={person for sid in program.alone for person in self.applicants.get(sid, ())},
             already_in=frozenset(already_in),
+            placed=frozenset(placed),
         )
 
     def count(self, program: _Program, day: ReadDay) -> int:
@@ -195,11 +201,17 @@ class _Season:
             return self._people(program, set(), waits(program.sessions) - inside, homes).total
         # An adult whose family is on the weekend is in its number, whatever became of a sign-up of their own
         with_family = {self.families.household(person) for person in enrolled}
-        own = {p for p in waits(program.alone) - inside if self.families.household(p) not in with_family}
-        # Nor is one the family's form names, when its number counts them: their own place would add nobody
-        here = self._people(program, enrolled, alone).total
-        own = {p for p in own if self._people(program, enrolled, alone | {p}).total > here}
-        return self._people(program, waits(program.sessions) - inside, own, homes).total
+        asked = {p for p in waits(program.alone) - inside if self.families.household(p) not in with_family}
+        # Nor is one the family's form names, when its number counts them: their own place would add nobody. One after
+        # another, because a number can hold one of the two it names and not both
+        own: set[int] = set()
+        let_in, here = alone, self._people(program, enrolled, alone).total
+        for person in sorted(asked):
+            let_in = let_in | {person}
+            before, here = here, self._people(program, enrolled, let_in).total
+            if here > before:
+                own.add(person)
+        return self._people(program, waits(program.sessions) - inside, own, homes, alone).total
 
     def genders(self, program: _Program, day: ReadDay) -> tuple[int | None, int | None]:
         """(boys, girls) among the enrolled, each once per group; (None, None) when no one has a gender on file."""

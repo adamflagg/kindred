@@ -121,6 +121,10 @@ class TestIsNamed:
             "My mother Bianca Quesada",
             "Greta Nakagawa\nBianca Quesada",
             "Biánca Quesada",
+            "Bianca Marie Quesada",
+            "Bianca M. Quesada (grandma)",
+            "Bianca,Tariq Quesada",
+            "Bianca\nTariq Quesada",
         ],
     )
     def test_an_answer_that_names_her(self, text: str) -> None:
@@ -133,6 +137,8 @@ class TestIsNamed:
             "Bianca",
             "Tariq Quesada",
             "Bianca Lomax and Tariq Quesada",  # her first name and another person's last
+            "Bianca Lomax, Tariq Quesada",
+            "Bianca Lomax\nTariq Quesada",
             "Bianca Quesadas",
             "Quesada",
         ],
@@ -190,6 +196,17 @@ class TestAnAdultAFamilyNamesWhoSignedUpOnTheirOwn:
         file = {LOMAX_HOME: ["Bianca Quesada", "Tariq Quesada"]}
 
         assert self.named(3, more="", on_file=file, called=two, alone={QUESADA, 32}) == 3
+
+    def test_a_first_name_on_one_form_never_takes_the_last_name_on_another(self) -> None:
+        people = count(
+            {VOSS_1, VOSS_2},
+            {QUESADA},
+            given={VOSS_HOME: {VOSS_1: 3, VOSS_2: 3}},
+            more={VOSS_1: "Bianca", VOSS_2: "Tariq Quesada"},
+            called=self.CALLED,
+        )
+
+        assert people.adults == 4
 
     def test_only_a_form_of_a_child_on_the_weekend_names_anyone(self) -> None:
         people = count(

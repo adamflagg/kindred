@@ -353,6 +353,37 @@ class TestTheTwoSections:
         assert await shown("3") == (4, 0)
         assert await shown("") == (1, 1)  # no number, so nobody has counted him
 
+    async def test_but_one_more_than_their_familys_number_holds_is_waiting(self) -> None:
+        """A number with room for one of the two adults it names."""
+        page = await Seasons(
+            {
+                2027: [
+                    app(1, FC1, "2026-11-03"),
+                    app(2, ALONE_1, "2026-11-10", status=WAITLISTED),
+                    app(3, ALONE_1, "2026-11-10", status=WAITLISTED),
+                ]
+            },
+            homes={1: 10, 2: 20, 3: 30},
+            answers={2027: {1: "1"}},
+            more_adults={1: "Cedric Lomax and Bianca Quesada"},
+            names={2: ("Cedric", "Lomax", ""), 3: ("Bianca", "Quesada", "")},
+        ).programs()
+
+        weekend = row(page.weekend, "Family Camp 1: Memorial Day")
+        assert (weekend.enrolled, weekend.waitlisted) == (2, 1)
+
+    async def test_a_waiting_familys_number_leaves_out_an_adult_who_has_a_place(self) -> None:
+        page = await Seasons(
+            {2027: [app(1, FC1, "2026-11-03", status=WAITLISTED), app(2, ALONE_1, "2026-11-10")]},
+            homes={1: 10, 2: 20},
+            answers={2027: {1: "3"}},
+            more_adults={1: "Cedric Lomax"},
+            names={2: ("Cedric", "Lomax", "")},
+        ).programs()
+
+        weekend = row(page.weekend, "Family Camp 1: Memorial Day")
+        assert (weekend.enrolled, weekend.waitlisted) == (1, 3)  # the child and two adults still wait
+
 
 @pytest.mark.asyncio
 class TestLastYear:
