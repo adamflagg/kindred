@@ -21,13 +21,12 @@ const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
   pill: 'rule-row',
   sub: 'sub-well',
   'on-band': 'on-band',
-  'on-band-icon': 'on-band-well',
   fold: 'fold',
   jump: 'jump',
 }
 
 const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band']
-const WITH_ICON: readonly PageTabLook[] = ['pill', 'sub', 'on-band', 'on-band-icon']
+const WITH_ICON: readonly PageTabLook[] = ['pill', 'sub', 'on-band']
 
 /** Three tabs, the second on, in the bar its call sites use. */
 function tabs(look: PageTabLook): ReactNode {
@@ -69,23 +68,13 @@ function look(
   }
 }
 
-/** The bars of the two settled rows, and of the jump bar (C2). */
-const SETTLED_BARS: readonly PageTabBarLook[] = [
-  'row',
-  'rule-row',
-  'sub-rule',
-  'sub-well',
-  'jump-bar',
-  'jump',
-]
-
 function bar(key: PageTabBarLook, origin: string[], nearest: string[], note: string): KitEntry {
   return {
     id: `page-tabs.bar-${key}`,
     family: 'page-tabs',
     export: 'PAGE_TAB_BAR',
     variant: key,
-    status: SETTLED_BARS.includes(key) ? 'final' : 'provisional',
+    status: 'final',
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -112,7 +101,7 @@ function part(
     family: 'page-tabs',
     export: 'PAGE_TAB_PART',
     variant: key,
-    status: key === 'jumpLabel' ? 'final' : 'provisional',
+    status: 'final',
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -152,24 +141,17 @@ export const entries: KitEntry[] = [
   ),
   look(
     'on-band',
-    'provisional',
-    ['components/Users.tsx'],
-    ['page-tabs.on-band-icon'],
-    'white on a forest band, count at 500'
-  ),
-  look(
-    'on-band-icon',
-    'provisional',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['page-tabs.on-band'],
-    'label hidden below sm'
+    'final',
+    ['components/Users.tsx', 'pages/ScenarioComparisonPage.tsx'],
+    ['page-tabs.pill'],
+    'one white tab on the green band, for a page where vertical space matters (owner, 2026-12-23)'
   ),
   look(
     'fold',
-    'provisional',
+    'final',
     ['components/camperships/household/HouseholdTabs.tsx'],
     ['page-tabs.pill'],
-    'toggles closed; draws its own caret; 13.5px bold'
+    'toggles closed; draws its own caret; 13.5px at 600 (owner, 2026-12-23)'
   ),
   look(
     'jump',
@@ -216,15 +198,9 @@ export const entries: KitEntry[] = [
   ),
   bar(
     'on-band',
-    ['components/Users.tsx'],
-    ['page-tabs.bar-on-band-well'],
+    ['components/Users.tsx', 'pages/ScenarioComparisonPage.tsx'],
+    ['page-tabs.bar-row'],
     'row of tabs on the forest band'
-  ),
-  bar(
-    'on-band-well',
-    ['pages/ScenarioComparisonPage.tsx'],
-    ['page-tabs.bar-on-band'],
-    'translucent white well on the forest band'
   ),
   bar(
     'fold',

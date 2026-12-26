@@ -93,7 +93,7 @@ export function BulkPlaceDialog({
       onClose={close}
       closeDisabled={busy}
       // The final mock's `.cf-modal` (ux3 to-place-2): a 560px card near the top on a plain scrim, a 15px sans title
-      // (§19: serif only on the band), no close X, and a muted footer band.
+      // (as the mock drew it), no close X, and a muted footer band.
       header={
         <div
           id="bulk-place-title"
