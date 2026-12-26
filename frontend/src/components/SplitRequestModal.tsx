@@ -333,10 +333,7 @@ function SplitRequestForm({
                           )}
                         </label>
                         {isPrimary && (
-                          <Chip
-                            shape="r-1.5x0.5-xs-m+f+gap-1"
-                            tone="amber-500_10.amber-600.d-nobg.amber-400"
-                          >
+                          <Chip shape="pill" tone="amber">
                             <Star className="h-3 w-3" />
                             Primary (cannot split)
                           </Chip>

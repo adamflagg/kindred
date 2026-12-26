@@ -18,10 +18,10 @@ import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** Tone per source field; a field with no entry draws no colour (as before). */
 const LIST_SOURCE_TONE: Partial<Record<string, ChipTone>> = {
-  [SourceField.BUNK_REQUEST_FORM]: 'forest-100.forest-700.d-forest-900_40.forest-400',
-  [SourceField.STAFF_NOT_BUNK_WITH]: 'rose-100.rose-700.d-rose-900_40.rose-400',
-  [SourceField.BUNKING_NOTES]: 'amber-100.amber-700.d-amber-900_40.amber-400',
-  [SourceField.INTERNAL_NOTES]: 'violet-100.violet-700.d-violet-900_40.violet-400',
+  [SourceField.BUNK_REQUEST_FORM]: 'ok',
+  [SourceField.STAFF_NOT_BUNK_WITH]: 'red',
+  [SourceField.BUNKING_NOTES]: 'amber',
+  [SourceField.INTERNAL_NOTES]: 'purple',
 }
 
 interface ParseAnalysisListProps {
@@ -101,25 +101,17 @@ export function ParseAnalysisList({
                     </span>
                     {/* Parse status badge */}
                     {item.has_debug_result ? (
-                      <Chip
-                        shape="r-1.5x0.5-10-sb+f+gap-1"
-                        tone="amber-100.amber-700.d-amber-900_40.amber-400"
-                        title="Debug result available"
-                      >
+                      <Chip shape="mark" tone="amber" title="Debug result available">
                         <FlaskConical className="h-2.5 w-2.5" />
                       </Chip>
                     ) : item.has_production_result ? (
-                      <Chip
-                        shape="r-1.5x0.5-10-sb+f+gap-1"
-                        tone="forest-100.forest-700.d-forest-900_40.forest-400"
-                        title="Production result available"
-                      >
+                      <Chip shape="mark" tone="ok" title="Production result available">
                         <Database className="h-2.5 w-2.5" />
                       </Chip>
                     ) : null}
                   </div>
                   <div className="mt-1 flex items-center gap-2">
-                    <Chip shape="md-2x0.5-10-sb+f" tone={LIST_SOURCE_TONE[item.source_field]}>
+                    <Chip shape="mark" tone={LIST_SOURCE_TONE[item.source_field]}>
                       {sourceLabel}
                     </Chip>
                     {!hasAnyResult && (

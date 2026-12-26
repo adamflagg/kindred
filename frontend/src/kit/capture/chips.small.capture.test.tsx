@@ -60,14 +60,13 @@ describe('chip capture 03a: small sites', () => {
     expectFixture('chip', 'bunking-legend-guide-open', normalisedHtml(document.body))
   })
 
-  it('components/notes/PlanNotePill.tsx:11 small and default', () => {
+  it('components/notes/PlanNotePill.tsx:12', () => {
     const { container } = render(
       <div>
-        <PlanNotePill name="Spring Plan" small />
         <PlanNotePill name="Spring Plan" />
       </div>
     )
-    expectFixture('chip', 'plan-note-pill-small-and-default', normalisedHtml(container))
+    expectFixture('chip', 'plan-note-pill', normalisedHtml(container))
   })
 
   it('components/FreshnessChip.tsx synced, uploaded, warn, suffix', () => {

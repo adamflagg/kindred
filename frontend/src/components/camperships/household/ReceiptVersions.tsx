@@ -91,20 +91,12 @@ function Line({
       <span>
         {step.label}
         {diff.mark === 'new' && (
-          <Chip
-            shape="r-1x0-10.5-b+align-1+border+border-current"
-            tone="nobg.green-700.d-nobg.green-300"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="ok" className="ml-1.5">
             new
           </Chip>
         )}
         {diff.mark === 'gone' && (
-          <Chip
-            shape="r-1x0-10.5-b+align-1+border+border-current"
-            tone="nobg.red-600.d-nobg.red-400"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="red" className="ml-1.5">
             gone
           </Chip>
         )}

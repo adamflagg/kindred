@@ -139,19 +139,13 @@ function DrawerBody({
   const tag = (r: RoleLike) => {
     if (diff.added.includes(r))
       return (
-        <Chip
-          shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-          tone="emerald-600_15.emerald-700.d-nobg.emerald-400"
-        >
+        <Chip shape="mark" tone="ok">
           adding
         </Chip>
       )
     if (diff.removed.includes(r))
       return (
-        <Chip
-          shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
-          tone="rose-100.rose-700.d-rose-900_30.rose-300"
-        >
+        <Chip shape="mark" tone="red">
           removing
         </Chip>
       )
@@ -160,7 +154,7 @@ function DrawerBody({
 
   const chips = (r: RoleLike) =>
     r.permissions.map((p) => (
-      <Chip key={p} shape="r-1.5x0.5-10.5" tone="muted.muted-foreground.nodark">
+      <Chip key={p} shape="mark" tone="stone">
         {shortOf(p)}
       </Chip>
     ))

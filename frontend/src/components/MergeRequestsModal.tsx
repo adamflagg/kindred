@@ -283,7 +283,7 @@ function MergeRequestsForm({
                       Request {index + 1}
                     </span>
                     {selectedTargetId === request.id && (
-                      <Chip shape="r-2x0.5-xs" tone="primary.primary-foreground.nodark">
+                      <Chip shape="pill" tone="solid">
                         Selected
                       </Chip>
                     )}
@@ -351,7 +351,7 @@ function MergeRequestsForm({
             {combinedSourceFields.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {combinedSourceFields.map((field) => (
-                  <Chip key={field} shape="r-2x1-xs" tone="primary_10.primary.nodark">
+                  <Chip key={field} shape="pill" tone="ok">
                     {formatSourceField(field)}
                   </Chip>
                 ))}
