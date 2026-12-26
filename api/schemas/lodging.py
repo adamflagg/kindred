@@ -15,7 +15,8 @@ Permission.LODGING_PHI, and kindred#2398 stopped calling that a PHI boundary
 -- there is one permission here, not two). Not every endpoint on that router
 is gated: `/sessions`, `/summary`, `/roster` and the household journey are
 open to any authenticated user, which is the point -- a thing here is either
-behind `bunking.manage` or it is not. Every other model exposes booleans
+behind `bunking.manage` or it is not. On `/roster` the notes families and
+staff wrote are behind it, and the rest is not. Every other model exposes booleans
 derived from PRESENCE of a value, never its content (spec §5).
 
 Vocabularies below mirror the Go ingest's, not a second set invented here. The
@@ -1013,11 +1014,9 @@ class ShareRequestSummary(BaseModel):
     # renders if these blocks ever come back empty against a non-empty join:
     # losing a family's ask is worse than losing its provenance.
     #
-    # The two STAFF-authored blocks (`BunkingNotes Notes`, `Internal Bunk
-    # Notes`) are present only for a caller holding `bunking.manage` -- they
-    # are `original_bunk_requests` rows, and that table is gated. The
-    # family-authored blocks and `request_text` are not gated. See
-    # `_may_read_staff_notes` in api/routers/lodging.py.
+    # Every note here is present only for a caller holding `bunking.manage`,
+    # families' and staff's alike: `request_text`, these blocks and the three
+    # answers below. See `_may_read_private_notes` in api/routers/lodging.py.
     #
     # Ordered by `REQUEST_TEXT_SOURCES` -- a staff-specified order (kindred#2476,
     # owner ruling 2026-08-21), NOT derived from authorship or volume. `Share
@@ -1028,7 +1027,7 @@ class ShareRequestSummary(BaseModel):
     # The Family Camp registration's "Anything else" answer (kindred#2857), ""
     # when nobody said anything (`anything_else_text`). A panel row and nothing
     # more: not a request block, so no card mark or requests column reads it,
-    # and it sets no need. Ungated, as the family's other words are.
+    # and it sets no need. Needs `bunking.manage`, as the family's other words do.
     anything_else: str = ""
     # The registration's "Additional Adults" answer (kindred#2624): adults the
     # family says are coming who have not registered. Same rules as
