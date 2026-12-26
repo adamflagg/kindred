@@ -22,6 +22,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import type { PushBuildingReport, PushPreview, PushRowPayload } from '../../services/lodgingApi'
 import { PushWriteInsEntry } from './PushWriteInsEntry'
 
@@ -157,6 +158,28 @@ describe('PushWriteInsEntry — the push write-ins button beside the stats line'
   it('asks for no preview where it does not render', () => {
     renderEntry({ scenario: '' })
     expect(mockFetchPushPreview).not.toHaveBeenCalled()
+  })
+
+  it("wears the Summer board header's button, greyed when there is nothing to push", async () => {
+    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    mockFetchPushPreview.mockResolvedValue(
+      preview([building('yurt-5', 'add', [], [row('yurt-5', 'Kitchen crew')])])
+    )
+    const { unmount } = renderEntry()
+    await waitFor(() => {
+      expect(pushButton()).toHaveTextContent('1')
+    })
+    expect(pushButton().className).toBe(`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`)
+    unmount()
+
+    client.clear()
+    mockFetchPushPreview.mockResolvedValue(preview([]))
+    renderEntry()
+    await waitFor(() => {
+      expect(pushButton().className).toBe(
+        `${BUTTON_LOOK.lodgeSecondaryIcon} text-muted-foreground flex-shrink-0`
+      )
+    })
   })
 
   it('is present with both', () => {

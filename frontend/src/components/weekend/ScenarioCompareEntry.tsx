@@ -30,7 +30,7 @@ import { GitCompare } from 'lucide-react'
 import { useState } from 'react'
 
 import { ScenarioCompareModal } from './ScenarioCompareModal'
-import { KIT_BTN2 } from '../../kit/tokens'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface ScenarioCompareEntryProps {
   year: number
@@ -61,7 +61,8 @@ export function ScenarioCompareEntry({
         onClick={() => {
           setOpen(true)
         }}
-        className={KIT_BTN2}
+        // The Summer board header's button until the owner picks that header's look (#3596).
+        className={`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`}
       >
         <GitCompare className="h-4 w-4" />
         Compare with CampMinder

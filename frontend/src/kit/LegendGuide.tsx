@@ -110,7 +110,7 @@ export function LegendGuideButton({
   look,
 }: {
   sections: readonly LegendGuideSection[]
-  /** The Summer board's header keeps its captured buttons until the owner picks its look (#3596). */
+  /** A board's header, Summer's or Weekend's, keeps its captured buttons until the owner picks its look (#3596). */
   look?: 'boardHeader'
 }) {
   const [isOpen, setIsOpen] = useState(false)

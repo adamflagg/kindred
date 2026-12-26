@@ -381,7 +381,11 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'the bare global btn-primary',
   },
   lodgePrimaryNav: {
-    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    origin: [
+      'frontend/src/layouts/AppLayout.tsx',
+      c('weekend/RefreshHousingButton.tsx'),
+      c('weekend/RefreshJotformButton.tsx'),
+    ],
     note: 'btn-primary in the nav bar, icon-only below sm',
   },
   lodgeSplitMain: {
@@ -401,7 +405,11 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'btn-secondary in the nav bar, icon-only below sm',
   },
   lodgeSecondaryIcon: {
-    origin: [c('session/SessionHeader.tsx')],
+    origin: [
+      c('session/SessionHeader.tsx'),
+      c('weekend/PushWriteInsEntry.tsx'),
+      c('weekend/ScenarioCompareEntry.tsx'),
+    ],
     note: 'btn-secondary with an icon at px-3 py-2 text-sm',
   },
   lodgeSecondaryIconDim: {
@@ -411,10 +419,10 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   lodgeGhostSm: { origin: [c('admin/SyncTab.tsx')], note: 'btn-ghost at text-sm' },
   lodgeGhostIcon: {
     origin: ['frontend/src/kit/LegendGuide.tsx'],
-    note: "btn-ghost at p-2: the Summer board header's guide button",
+    note: "btn-ghost at p-2: a board header's guide button, Summer's and Weekend's",
   },
   lodgeGhostIconMuted: {
-    origin: [c('session/SessionHeader.tsx')],
+    origin: [c('session/SessionHeader.tsx'), c('weekend/WeekendScenarioPicker.tsx')],
     note: 'btn-ghost icon at p-1.5 in muted ink',
   },
   lodgeAccentIcon: {

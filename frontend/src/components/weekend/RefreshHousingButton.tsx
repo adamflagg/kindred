@@ -48,6 +48,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { seasonToSync } from '../../utils/syncSeason'
 import { weekendHousingSyncedAt } from './weekendFreshness'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 /** The running readout — whole minutes, because it is a moving estimate. */
@@ -153,7 +154,8 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
-        className={`${KIT_BTN} nav-btn-icon-only`}
+        // The season bar's button until the owner picks the board header's look (#3596).
+        className={BUTTON_LOOK.lodgePrimaryNav}
         title="Refresh family camp housing from CampMinder"
       >
         <RefreshCw className="h-4 w-4 flex-shrink-0" />

@@ -279,6 +279,7 @@
     "components/weekend/HouseholdYearMembersModal.tsx": 1,
     "components/weekend/panelRows.tsx": 1,
     "components/weekend/PushDecisionDeck.tsx": 9,
+    "components/weekend/PushWriteInsEntry.tsx": 1,
     "components/weekend/RosterExportButton.tsx": 1,
     "components/weekend/WeekendFriendGroups.tsx": 1,
     "layouts/AppLayout.tsx": 2,

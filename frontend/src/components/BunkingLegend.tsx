@@ -592,6 +592,9 @@ const WEEKEND_BOARD_SECTIONS: LegendGuideSection[] = [
  */
 export function WeekendLegendButton({ view }: { view?: string }) {
   return (
-    <LegendGuideButton sections={view === 'housing' ? WEEKEND_BOARD_SECTIONS : WEEKEND_SECTIONS} />
+    <LegendGuideButton
+      sections={view === 'housing' ? WEEKEND_BOARD_SECTIONS : WEEKEND_SECTIONS}
+      look="boardHeader"
+    />
   )
 }

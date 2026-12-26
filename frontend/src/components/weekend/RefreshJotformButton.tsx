@@ -13,6 +13,7 @@ import { useState } from 'react'
 
 import { useYear } from '../../hooks/useCurrentYear'
 import { useJotformPull } from '../../hooks/useJotformAdmin'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 import { Modal } from '../../kit/Modal'
 import { Spinner } from '../../kit/States'
@@ -48,7 +49,8 @@ export function RefreshJotformButton() {
     <>
       <button
         onClick={() => setIsModalOpen(true)}
-        className={`${KIT_BTN} nav-btn-icon-only`}
+        // The season bar's button until the owner picks the board header's look (#3596).
+        className={BUTTON_LOOK.lodgePrimaryNav}
         title="Pull the latest adult weekend submissions from Jotform"
       >
         <RefreshCw className="h-4 w-4 flex-shrink-0" />

@@ -26,7 +26,7 @@ interface BunkRequestsUploadProps {
    * The default keeps summer's strings byte-identical.
    */
   label?: string
-  /** The summer season bar keeps its captured buttons until the owner picks the board header's look (#3596). */
+  /** The season bar, Summer's or Weekend's, keeps its captured buttons until the owner picks the board header's look (#3596). */
   look?: 'seasonBar'
 }
 
