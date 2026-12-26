@@ -201,6 +201,9 @@ def test_a_named_phrase_and_another_change_in_the_same_section_each_read() -> No
     """Regression guard: restates the removed sizing-file label cases under §S11.6's words."""
     awards = with_levers(RULES, {"awards.minimum": "150", "awards.ask_cap": False})
     assert describe(RULES, awards) == "Minimum $150 · Minimum award and named awards: 1 change"
+    # The minimum is named only when it moved.
+    cap_only = with_lever(RULES, "awards.ask_cap", False)
+    assert describe(RULES, cap_only) == "Minimum award and named awards: 1 change"
     tiers = with_lever(widen_bands(RULES, Decimal(1000)), "tiers.floor_tier", 2)
     assert describe(RULES, tiers) == "Band width $41,000 · Income tiers: 1 change"
     assert describe(RULES, widen_bands(RULES, Decimal(-1000))) == "Band width $39,000"
