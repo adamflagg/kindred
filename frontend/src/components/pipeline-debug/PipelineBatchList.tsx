@@ -291,6 +291,8 @@ export function PipelineBatchList({
           right={
             <ToolbarSearch
               variant="kitForm"
+              // the list filters as staff type; Enter must not reload the page and lose the run
+              form={{ onSubmit: (event) => event.preventDefault() }}
               type="text"
               placeholder="Search names..."
               value={searchText}

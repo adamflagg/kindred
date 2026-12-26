@@ -549,9 +549,12 @@ const SEARCHES: ReadonlyArray<
   ],
   [
     'kitForm',
-    ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
+    [
+      'frontend/src/components/camperships/season/HistoryFilters.tsx',
+      'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
+    ],
     ['toolbar.search-kit-fixed', 'table.data-table'],
-    'Camperships history search: a form carrying the grid search look',
+    'Camperships history and pipeline batch search: a form carrying the grid search look',
   ],
   [
     'kitFixed',

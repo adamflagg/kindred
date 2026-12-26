@@ -501,6 +501,24 @@ describe('PipelineBatchList', () => {
       expect(searchInput).toBeInTheDocument()
     })
 
+    it('stays on the page when Enter is pressed in it: the run and the filters are not lost', async () => {
+      const user = userEvent.setup()
+      const submits: boolean[] = []
+      const note = (event: Event) => {
+        submits.push(event.defaultPrevented)
+        event.preventDefault() // jsdom has no page to go to
+      }
+      document.addEventListener('submit', note)
+      try {
+        render(<PipelineBatchList {...defaultProps} />)
+        await user.type(screen.getByPlaceholderText(/search/i), 'Emma{Enter}')
+      } finally {
+        document.removeEventListener('submit', note)
+      }
+      expect(submits).not.toContain(false)
+      expect(screen.getByPlaceholderText(/search/i)).toHaveValue('Emma')
+    })
+
     it('filters the visible list by requester_name as the user types', async () => {
       const user = userEvent.setup()
       render(<PipelineBatchList {...defaultProps} />)
