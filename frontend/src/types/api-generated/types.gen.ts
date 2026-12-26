@@ -11714,6 +11714,10 @@ export type MergeRequestsRequest = {
    * Final Type
    */
   final_type: string
+  /**
+   * Status
+   */
+  status?: 'resolved' | null
 }
 
 /**

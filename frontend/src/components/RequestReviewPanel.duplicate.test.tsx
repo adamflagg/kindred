@@ -160,13 +160,18 @@ describe('an edit that repeats another request', () => {
       })
     })
 
-    it('offers the camper just picked, not the one before', async () => {
-      renderPanel([row('a', 201, 103, 'bunk_with'), row('b', 201, 102, 'bunk_with')])
+    // Picking a camper approves a request, so the merge it leads to does too (owner, 2026-12-26).
+    it('offers the camper just picked, not the one before, and approves the result', async () => {
+      renderPanel([
+        row('a', 201, 103, 'bunk_with'),
+        { ...row('b', 201, 102, 'bunk_with'), status: 'pending' },
+      ])
       fireEvent.click((await screen.findAllByText('Pick 102'))[0]!)
       expect(await mergeAsOffered()).toEqual({
         request_ids: ['a', 'b'],
         keep_target_from: 'b',
         final_type: 'bunk_with',
+        status: 'resolved',
       })
     })
   })
