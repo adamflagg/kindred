@@ -1084,11 +1084,11 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
           }
         : r
     )
-    const added = gridRow({ request_id: 'reqnew000000009', camper_name: 'Aaron Adams' })
+    const added = gridRow({ request_id: 'reqnew000000009', camper_name: 'Alistair Bhatt' })
     grid = { ...grid, data: { ...LIVE, rows: [added, ...rows] } }
     await refetch()
 
-    expect(sessionCell('Aaron Adams')).toBeInTheDocument()
+    expect(sessionCell('Alistair Bhatt')).toBeInTheDocument()
     expect(screen.getByLabelText('Round 2 ask')).toHaveValue('13')
     expect(screen.getByLabelText('Note')).toHaveValue('Family emailed (Apr 1), and called')
     expect(screen.getByLabelText('Note')).toHaveFocus()
