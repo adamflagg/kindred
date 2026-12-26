@@ -643,11 +643,13 @@ class RequestTextSource(NamedTuple):
 # 93/94 people, a median 181d before the Information form — and `COVID-19
 # Bunking Requests` (206286) is the Information form's names box. The prior
 # order only LOOKED reg-first because the friendly labels were attributed
-# backwards.
+# backwards. `FAM CAMP-Share Comments` is the registration box `Shared-request`
+# replaced, so it leads the Information form's box on 2024 and 2025 weekends
+# too (owner ruling 2026-12-26).
 REQUEST_TEXT_SOURCES: tuple[RequestTextSource, ...] = (
     RequestTextSource("Shared-request", "family"),
-    RequestTextSource("COVID-19 Bunking Requests", "family"),
     RequestTextSource("FAM CAMP-Share Comments", "family"),
+    RequestTextSource("COVID-19 Bunking Requests", "family"),
     RequestTextSource("BunkingNotes Notes", "staff"),
     RequestTextSource("Internal Bunk Notes", "staff"),
     RequestTextSource("Share Bunk With", "family"),
