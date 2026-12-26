@@ -178,16 +178,16 @@ describe('AllCamperRequestsModal cards', () => {
         id: 'req1',
         request_type: 'bunk_with',
         requestee_id: 1000002,
-        requested_person_name: 'Liam Garcia',
+        requested_person_name: 'Tariq Castellanos',
         status: 'resolved',
         confidence_score: 0.98,
         source_field: 'internal_notes',
         year: 2026,
       },
     ]
-    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Tariq', last_name: 'Castellanos', year: 2026 }]
     renderModal()
-    expect(await screen.findByText('Liam Garcia')).toBeInTheDocument()
+    expect(await screen.findByText('Tariq Castellanos')).toBeInTheDocument()
     expect(screen.getByText('Internal Notes')).toBeInTheDocument()
     expect(screen.getByText('98%')).toBeInTheDocument()
     expect(screen.queryByText('No source text captured.')).toBeNull()
@@ -196,7 +196,7 @@ describe('AllCamperRequestsModal cards', () => {
   })
 
   it.each([
-    ['sent', { original_text: 'Liam please', parse_notes: '' }, true],
+    ['sent', { original_text: 'Tariq please', parse_notes: '' }, true],
     ['left out', {}, false],
   ])(
     'the Staff edited chip names the source and notes only when they are %s',
@@ -206,7 +206,7 @@ describe('AllCamperRequestsModal cards', () => {
           id: 'req1',
           request_type: 'bunk_with',
           requestee_id: 1000002,
-          requested_person_name: 'Liam Garcia',
+          requested_person_name: 'Tariq Castellanos',
           status: 'resolved',
           source_field: 'internal_notes',
           staff_touched: true,
@@ -229,7 +229,7 @@ describe('AllCamperRequestsModal cards', () => {
         id: 'req1',
         request_type: 'bunk_with',
         requestee_id: 1000002,
-        requested_person_name: 'Liam Garcia',
+        requested_person_name: 'Tariq Castellanos',
         status: 'resolved',
         source_field: 'internal_notes',
         original_text: '',
@@ -753,7 +753,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
       id: 'req1',
       request_type: 'bunk_with',
       requestee_id: 1000002,
-      requested_person_name: 'Liam Garcia',
+      requested_person_name: 'Tariq Castellanos',
       status: 'resolved',
       year: 2026,
     },
@@ -761,7 +761,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
       id: 'req2',
       request_type: 'not_bunk_with',
       requestee_id: 0,
-      requested_person_name: 'Olivia Chen',
+      requested_person_name: 'Pilar Birdsong',
       status: 'pending',
       year: 2026,
     },
@@ -776,7 +776,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
 
   beforeEach(() => {
     bunkRequestsFixture = requests
-    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Tariq', last_name: 'Castellanos', year: 2026 }]
   })
 
   it.each([
@@ -785,7 +785,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
   ])('offers nothing but Close to someone with %s', async (_, user) => {
     userFixture = user
     renderModal()
-    await screen.findByText('Liam Garcia')
+    await screen.findByText('Tariq Castellanos')
     const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
     expect(buttons).toEqual(['Close modal'])
   })
@@ -793,12 +793,12 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
   it('reads the kind and the target of each request as plain text', async () => {
     userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
     renderModal()
-    await screen.findByText('Liam Garcia')
+    await screen.findByText('Tariq Castellanos')
     for (const text of [
       'Bunk With',
-      'Liam Garcia',
+      'Tariq Castellanos',
       'Not Bunk With',
-      'Olivia Chen (unresolved)',
+      'Pilar Birdsong (unresolved)',
       'Age Preference',
       'Prefers older',
     ]) {
@@ -821,7 +821,7 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
   it('keeps every control for an admin', async () => {
     userFixture = { id: 'u3', is_admin: true, cached_permissions: [] }
     renderModal()
-    await screen.findByText('Liam Garcia')
+    await screen.findByText('Tariq Castellanos')
     expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(3)
     expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(3)
     expect(screen.getByRole('button', { name: 'Bunk With' })).toBeInTheDocument()
