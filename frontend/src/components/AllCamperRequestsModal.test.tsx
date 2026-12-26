@@ -165,6 +165,52 @@ describe('AllCamperRequestsModal cards', () => {
     expect(await screen.findByText(/Explicit name match/)).toBeTruthy()
   })
 
+  // The server leaves these fields out for anyone without bunking.manage
+  // (pocketbase/bunk_requests/private_words.go). The page says nothing about it.
+  it('shows the request without a word of its source or notes when the server left them out', async () => {
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        request_type: 'bunk_with',
+        requestee_id: 1000002,
+        requested_person_name: 'Liam Garcia',
+        status: 'resolved',
+        confidence_score: 0.98,
+        source_field: 'internal_notes',
+        year: 2026,
+      },
+    ]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+    renderModal()
+    expect(await screen.findByText('Liam Garcia')).toBeInTheDocument()
+    expect(screen.getByText('Internal Notes')).toBeInTheDocument()
+    expect(screen.getByText('98%')).toBeInTheDocument()
+    expect(screen.queryByText('No source text captured.')).toBeNull()
+    expect(screen.queryByText(/Processing Notes/)).toBeNull()
+    expect(screen.queryByText('None.')).toBeNull()
+  })
+
+  it('still says so when a request a manager reads has no source text or notes', async () => {
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        request_type: 'bunk_with',
+        requestee_id: 1000002,
+        requested_person_name: 'Liam Garcia',
+        status: 'resolved',
+        source_field: 'internal_notes',
+        original_text: '',
+        source_detail: '',
+        source_fragment: '',
+        parse_notes: '',
+        year: 2026,
+      },
+    ]
+    renderModal()
+    expect(await screen.findByText('No source text captured.')).toBeInTheDocument()
+    expect(screen.getByText('None.')).toBeInTheDocument()
+  })
+
   it('never renders a "Current request" chip inside the modal', async () => {
     bunkRequestsFixture = [
       {

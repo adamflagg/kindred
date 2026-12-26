@@ -56,7 +56,8 @@ var anyAuthReadGaps = []string{
 	"attendees",
 	"attendee_status_history",
 
-	// Summer bunking: who asked to bunk with whom, and where each camper sleeps.
+	// Summer bunking: who asked to bunk with whom, and where each camper sleeps. The words
+	// behind a request are hidden (main_bunk_request_words_migrations_test.go).
 	"bunk_requests",
 	"bunk_assignments",
 

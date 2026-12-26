@@ -54,6 +54,15 @@ function RequestCard({
   onUpdate?: (requestId: string, updates: Partial<BunkRequestsResponse>) => void
   personMap?: Map<number, PersonsResponse>
 }) {
+  // The server leaves these fields out for anyone without bunking.manage; for staff with it they are
+  // always there, if blank.
+  const wordsSent = [
+    request.original_text,
+    request.source_detail,
+    request.source_fragment,
+    request.parse_notes,
+    request.metadata,
+  ].some((words) => words !== undefined)
   return (
     <Card as="article" surface="flat" className="overflow-hidden">
       <header className="border-border/60 from-forest-50/50 dark:from-forest-900/10 grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-gradient-to-b to-transparent px-4 py-3">
@@ -111,8 +120,12 @@ function RequestCard({
           )}
         </div>
       </header>
-      <div className="grid grid-cols-1 md:grid-cols-2">
-        <section className="border-border/60 border-b p-4 md:border-r md:border-b-0">
+      <div className={wordsSent ? 'grid grid-cols-1 md:grid-cols-2' : undefined}>
+        <section
+          className={
+            wordsSent ? 'border-border/60 border-b p-4 md:border-r md:border-b-0' : 'px-4 pt-3 pb-1'
+          }
+        >
           <h4 className="text-muted-foreground mb-2 flex items-center gap-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
             Source
             {request.source_field && (
@@ -125,6 +138,7 @@ function RequestCard({
             )}
           </h4>
           {(() => {
+            if (!wordsSent) return null
             const body = request.original_text || request.source_detail || request.source_fragment
             if (!body) {
               return (
@@ -140,14 +154,16 @@ function RequestCard({
             )
           })()}
         </section>
-        <section className="p-4">
-          <h4 className="text-muted-foreground mb-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
-            Processing Notes (AI Generated)
-          </h4>
-          <div className="text-foreground text-sm leading-relaxed">
-            {request.parse_notes || <span className="text-muted-foreground italic">None.</span>}
-          </div>
-        </section>
+        {wordsSent && (
+          <section className="p-4">
+            <h4 className="text-muted-foreground mb-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
+              Processing Notes (AI Generated)
+            </h4>
+            <div className="text-foreground text-sm leading-relaxed">
+              {request.parse_notes || <span className="text-muted-foreground italic">None.</span>}
+            </div>
+          </section>
+        )}
       </div>
       <footer className="bg-muted/40 border-border/60 text-muted-foreground flex items-center gap-3 border-t px-4 py-2 text-xs">
         <span className="font-mono text-[11px]">
