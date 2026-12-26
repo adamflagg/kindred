@@ -70,7 +70,8 @@ type BunkRequestsSync struct {
 	answersWithRequests map[answerKey]bool
 	// enrollmentHold is enrollmentDeleteHold as it stood before the enrolled list was read.
 	enrollmentHold string
-	// summerOver is the campers whose requests a cleared answer no longer deletes.
+	// summerOver is the campers whose stored answers and requests an upload leaves alone: their last
+	// summer session has ended, so these are the record of it (owner, 2026-12-24 and 2026-12-26).
 	summerOver map[int]bool
 	now        func() time.Time
 }
@@ -399,7 +400,9 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			existingHash := existing.GetString("content_hash")
 
 			// Use hash comparison for change detection (more reliable than content comparison)
-			if existingHash != newHash {
+			// After the summer the old text stays, with its requests. The hash stays too, so a camper who
+			// signs up for a later session has the new text read on the next import.
+			if existingHash != newHash && !s.summerOver[personID] {
 				existing.Set("content", content)
 				existing.Set("content_hash", newHash)
 				// Clear processed timestamp so Python processor knows to reprocess
@@ -594,6 +597,12 @@ func campersWhoseSummerIsOver(app core.App, year int, now time.Time) (map[int]bo
 	return over, nil
 }
 
+// withSummerAhead drops the campers in summerOver from those a sweep is about to delete. A camper who is
+// no longer enrolled is never in summerOver, so theirs still go.
+func (s *BunkRequestsSync) withSummerAhead(personCMIDs []int) []int {
+	return slices.DeleteFunc(personCMIDs, func(id int) bool { return s.summerOver[id] })
+}
+
 // loadAnswersWithRequests fills answersWithRequests, once a run.
 func (s *BunkRequestsSync) loadAnswersWithRequests(year int) error {
 	if s.answersWithRequests != nil {
@@ -628,7 +637,8 @@ func findOrphanedPersonIDs(csvPersonIDs map[int]bool, existingOBRPersonIDs []int
 }
 
 // purgeOrphanedRequests deletes OBRs and BRs for persons no longer in the CSV.
-// Called after CSV sync to clean up data from campers who have cancelled/unenrolled.
+// Called after CSV sync to clean up data from campers who have cancelled/unenrolled. A camper still
+// enrolled whose summer is over keeps theirs (withSummerAhead).
 // Returns the set of OBR person cm_ids (post-purge) for use by the zombie BR sweep, or nil when
 // this run must not sweep at all; RunSync then skips the zombie sweep as well.
 func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error) {
@@ -716,7 +726,7 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	for cmID := range obrsByPerson {
 		existingPersonIDs = append(existingPersonIDs, cmID)
 	}
-	orphanedIDs := findOrphanedPersonIDs(s.csvPersonIDs, existingPersonIDs)
+	orphanedIDs := s.withSummerAhead(findOrphanedPersonIDs(s.csvPersonIDs, existingPersonIDs))
 
 	if len(orphanedIDs) == 0 {
 		slog.Info("No orphaned requests to purge")
@@ -858,7 +868,8 @@ func findZombieBRPersonIDs(csvPersonIDs, obrPersonIDs map[int]bool, brRequesterI
 // purgeZombieBRs deletes BRs whose requesters have no OBRs and are not in the CSV.
 // This runs AFTER the OBR-based purge to catch BRs that survived because their OBRs
 // were already deleted in a prior purge cycle. Requests staff made by hand are kept
-// while the camper is enrolled this year (see enrolledThisYear).
+// while the camper is enrolled this year (see enrolledThisYear), and every request of a camper whose
+// summer is over (withSummerAhead).
 func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) error {
 	// Query all BR requester_ids for this year
 	brs, err := s.App.FindRecordsByFilter(
@@ -885,7 +896,7 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 		brsByRequester[id] = append(brsByRequester[id], br)
 	}
 
-	zombieIDs := findZombieBRPersonIDs(s.csvPersonIDs, obrPersonIDs, brRequesterIDs)
+	zombieIDs := s.withSummerAhead(findZombieBRPersonIDs(s.csvPersonIDs, obrPersonIDs, brRequesterIDs))
 	if len(zombieIDs) == 0 {
 		return nil
 	}

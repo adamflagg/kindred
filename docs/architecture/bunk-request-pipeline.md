@@ -169,6 +169,7 @@ For each CSV row:
             ├─ IF existing record found:
             │   ├─ Compare content_hash values
             │   ├─ SAME hash → SKIP (no change detected)
+            │   ├─ DIFFERENT hash, camper's last bunking session has ended → SKIP
             │   └─ DIFFERENT hash → UPDATE record:
             │       ├─ Set new content + content_hash, content_changed = true
             │       └─ CLEAR processed timestamp → triggers reprocessing
@@ -592,7 +593,7 @@ The system has **two layers of delta detection**:
 
 **A new answer can replace requests too.** When an answer was cleared while the processor was reading it, its request is saved with no answer behind it. If the family answers again before the next import has removed that request, the new answer is stored with `content_changed` set. Not once the camper's summer is over.
 
-**A cleared answer deletes nothing once the camper's summer is over** (owner, 2026-12-24; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. The answer stays too. This covers a blank cell only: a changed answer still replaces its requests, and a camper missing from the file still loses theirs.
+**An upload changes no stored answer and deletes nothing once the camper's summer is over** (owner, 2026-12-24 and 2026-12-26; `campersWhoseSummerIsOver`). The requests are then the record of that summer, and an answer often goes blank only because the family signed up for another program. An answer names no session, so a camper with several is done when the last of them has ended: the day after its end date, camp time. Only active enrollments in main, embedded and all-gender sessions count, so a fall weekend changes nothing. This covers a blank cell, an answer that reads differently (the old text stays) and a camper missing from the file. An answer to a question that had none stored is still added and read. A camper no longer enrolled is not covered: theirs still go.
 
 **Deleting a merged request frees the other one** (`pocketbase/bunk_requests/merged_away.go`). Staff merge two requests by hiding one behind the other (`merged_into`). When the kept one is deleted, the hidden one is shown again; when the hidden one is deleted, its question leaves the kept one's `source_fields`.
 

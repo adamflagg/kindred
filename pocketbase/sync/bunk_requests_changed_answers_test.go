@@ -184,6 +184,90 @@ func TestBunkRequestsSync_AClearedAnswerDeletesNothingOnceTheSessionHasEnded(t *
 	}
 }
 
+// A finished summer is left alone in the other two cases as well (owner, 2026-12-26): an answer that reads
+// differently in a later file, and a camper that file leaves out. During the season both still replace
+// or remove what was stored.
+func TestBunkRequestsSync_ALaterFileLeavesAFinishedSummerAlone(t *testing.T) {
+	t.Parallel()
+	const enrolled, canceled = 2, 4
+	morning := time.Date(2026, 7, 20, 9, 0, 0, 0, campLocation())
+	const over, toCome = "2026-07-19", "2026-08-01"
+	for name, tc := range map[string]struct {
+		sessions map[string]int // last day -> status
+		now      time.Time
+		stays    bool
+	}{
+		"before it ends": {map[string]int{toCome: enrolled}, morning, false},
+		// Already the next day in UTC.
+		"the evening of its last day":     {map[string]int{"2026-07-20": enrolled}, morning.Add(12 * time.Hour), false},
+		"the morning after":               {map[string]int{over: enrolled}, morning, true},
+		"one over, one to come":           {map[string]int{over: enrolled, toCome: enrolled}, morning, false},
+		"over, with a later one canceled": {map[string]int{over: enrolled, toCome: canceled}, morning, true},
+		"canceled, and it is over":        {map[string]int{over: canceled}, morning, false},
+	} {
+		// The camper with a changed answer, one the file leaves out, and one it leaves out with no answer stored.
+		setup := func(t *testing.T) *uploadFixture {
+			t.Helper()
+			f := newUploadFixture(t)
+			f.now = tc.now
+			f.importCSV(t, newerCSV)
+			for lastDay, status := range tc.sessions {
+				session := saveRec(t, f.app, "camp_sessions", map[string]any{"session_type": "main", "end_date": lastDay})
+				for _, cmID := range []int{uploadStaysCM, uploadNewCM, uploadZombieCM} {
+					saveRec(t, f.app, "attendees", map[string]any{
+						"person_id": cmID, "year": uploadYear, "status_id": status, "session": session.Id,
+					})
+				}
+			}
+			seedZombieBR(t, f.app, uploadStaysCM, uploadYear, "bunking_notes", []string{"bunking_notes"})
+			f.seedRequests(t)
+			return f
+		}
+		t.Run("a changed answer, "+name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			before := f.answer(t, uploadStaysCM, "bunking_notes")
+			before.Set("processed", "2026-07-01 10:00:00.000Z")
+			if err := f.app.Save(before); err != nil {
+				t.Fatal(err)
+			}
+
+			f.importCSV(t, strings.Replace(newerCSV, "bottom bunk", "top bunk", 1))
+
+			after := f.answer(t, uploadStaysCM, "bunking_notes")
+			if kept := strings.Contains(after.GetString("content"), "bottom bunk"); kept != tc.stays {
+				t.Errorf("the old answer is still stored: %v, want %v", kept, tc.stays)
+			}
+			// Either of these has the processor replace the requests made from it.
+			if after.GetBool("content_changed") == tc.stays || (after.GetString("processed") == "") == tc.stays {
+				t.Errorf("content_changed = %v, processed = %q; want it read again: %v",
+					after.GetBool("content_changed"), after.GetString("processed"), !tc.stays)
+			}
+			f.wantRequests(t, "after the import", uploadStaysCM, map[string]int{"bunking_notes": 1})
+		})
+		t.Run("a camper the file leaves out, "+name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+
+			f.importCSV(t, strings.Replace(newerCSV, "9001,Birdsong,Pilar,wants to bunk with Quiana Voss,\n", "", 1))
+			s := f.night(t, uploadYear)
+
+			want := 0
+			if tc.stays {
+				want = 1
+			}
+			if stays := f.answer(t, uploadNewCM, "bunk_request_form") != nil; stays != tc.stays {
+				t.Errorf("the answer stays: %v, want %v", stays, tc.stays)
+			}
+			f.wantRequests(t, "after two nights", uploadNewCM, map[string]int{"bunk_request_form": want})
+			f.wantRequests(t, "with no answer stored", uploadZombieCM, map[string]int{"bunk_request_form": want})
+			if s.Stats.Deleted != 0 {
+				t.Errorf("the second night deleted %d, want 0", s.Stats.Deleted)
+			}
+		})
+	}
+}
+
 // Two answers that ask for the same thing are saved as one request, under the stronger question, and
 // so is a staff merge. When that answer changes or goes, the request goes with it, so the other
 // answer has to be read again or what it asked for is lost for good.
