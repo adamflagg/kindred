@@ -6,7 +6,13 @@ name staff saved a season ago no longer finds it.
 
 import pytest
 
-from bunking.geo_normalizer.normalizer import KnownName, KnownNameKind, normalize_values
+from bunking.geo_normalizer.normalizer import (
+    CITY_ALIASES,
+    KnownName,
+    KnownNameKind,
+    _load_city_location,
+    normalize_values,
+)
 
 
 def known(kind: KnownNameKind, *names: str, country: str = "") -> list[KnownName]:
@@ -90,6 +96,9 @@ class TestWhoWins:
 class TestTowns:
     def test_a_real_place_before_a_name_last_season_had(self) -> None:
         assert named("city", ["Oaklnd"], known("last_season", "Oaklnd, CA")) == {"Oaklnd": "Oakland, CA"}
+
+    def test_a_short_form_reads_as_a_place_on_the_list(self) -> None:
+        assert [town for town in CITY_ALIASES.values() if town not in _load_city_location()] == []
 
     def test_a_town_never_takes_a_name_from_another_state(self) -> None:
         assert named("city", ["Quillfeather Hill"], known("last_season", "Quillfeather Hills, CO")) == {

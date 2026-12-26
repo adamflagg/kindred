@@ -217,7 +217,7 @@ CITY_ALIASES: dict[str, str] = {
     "philly": "Philadelphia, PA",
     "chi": "Chicago, IL",
     "millbrae blvd": "Millbrae, CA",
-    "la canada flt": "La Canada Flintridge, CA",
+    "la canada flt": "La Cañada Flintridge, CA",
     "west menlo park": "Menlo Park, CA",
 }
 
