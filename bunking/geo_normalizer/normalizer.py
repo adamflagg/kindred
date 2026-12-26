@@ -8,10 +8,11 @@ Uses token_sort_ratio which:
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Sequence
 from importlib.resources import files
 from itertools import chain
-from typing import NamedTuple, TypedDict
+from typing import Literal, NamedTuple, TypedDict
 
 from rapidfuzz import fuzz, process
 
@@ -36,6 +37,23 @@ class NormalizedResult(TypedDict):
 
     canonical: str
     confidence: float
+
+
+KnownNameKind = Literal["approved", "saved", "last_season", "one_spelling"]
+
+
+class KnownName(NamedTuple):
+    """A name a group of spellings may already go by.
+
+    approved: staff said the group's name is right.
+    saved: any other name in a choice staff saved: what a group was renamed to or merged into, or was called before.
+    last_season: what a group was called a season ago.
+    one_spelling: not a group's name. Staff gave this one typed spelling another name.
+    """
+
+    name: str
+    kind: KnownNameKind
+    country: str = ""
 
 
 # Default fuzzy matching threshold (0-100)
@@ -199,7 +217,7 @@ CITY_ALIASES: dict[str, str] = {
     "philly": "Philadelphia, PA",
     "chi": "Chicago, IL",
     "millbrae blvd": "Millbrae, CA",
-    "la canada flt": "La Canada Flintridge, CA",
+    "la canada flt": "La Cañada Flintridge, CA",
     "west menlo park": "Menlo Park, CA",
 }
 
@@ -570,136 +588,115 @@ def normalize_congregation_value(congregation: str) -> str:
     return exact or _match_congregation(congregation) or congregation
 
 
-def cluster_similar_values(
-    values: list[str],
-    threshold: int = DEFAULT_THRESHOLD,
-) -> dict[str, NormalizedResult]:
-    """Cluster similar values using RapidFuzz token_sort_ratio.
+def _plainness(value: str, real_words: Collection[str] = ()) -> tuple[int, int, int, int, str]:
+    """How a spelling sorts, plainest first."""
+    words = split_words(value)
+    misspelled = sum(len(word) for word in words if word not in real_words) if real_words else 0
+    odd_capitals = sum(word != word.capitalize() for word in value.split())
+    # Of two equal ones, the one that keeps its spaces and apostrophe
+    marks = len(words) + value.count("'")
+    return misspelled, sum(map(len, words)), odd_capitals, -marks, value
 
-    token_sort_ratio handles:
-    - Word reordering ("Temple Beth Israel" vs "Beth Israel Temple")
-    - Case differences ("Oakland" vs "oakland")
-    - Partial matches
 
-    Args:
-        values: List of values to cluster
-        threshold: Minimum similarity score (0-100) to consider a match
+class _GroupNames(NamedTuple):
+    """The names unlisted groups already go by, first choice first, and what they change for the others."""
 
-    Returns:
-        Dict mapping original values to {canonical, confidence}
-    """
-    if not values:
-        return {}
+    saved: list[str]
+    last_season: list[str]
+    held: dict[str, str]  # a listed name -> the approved name its group had before the list knew it
 
-    # Count frequency of each value (for canonical selection)
-    frequency: dict[str, int] = {}
-    for v in values:
-        if v:
-            frequency[v] = frequency.get(v, 0) + 1
 
-    # Deduplicate
-    unique: list[str] = list(frequency.keys())
+NO_NAMES = _GroupNames([], [], {})
 
-    if not unique:
-        return {}
 
-    # Sort by frequency descending, then alphabetically for ties
-    # This ensures the most common spelling becomes canonical (not a rare typo)
-    unique.sort(key=lambda x: (-frequency[x], x))
-
-    # Build clusters: canonical -> list of members
-    clusters: dict[str, list[tuple[str, float]]] = {}
-
-    for value in unique:
-        if not clusters:
-            # First value becomes first canonical
-            clusters[value] = [(value, 100.0)]
-            continue
-
-        # Find best matching cluster using token_sort_ratio
-        match = process.extractOne(
-            value,
-            list(clusters.keys()),
-            scorer=fuzz.token_sort_ratio,
-        )
-
-        if match and match[1] >= threshold:
-            # Add to existing cluster
-            canonical, score, _ = match
-            clusters[canonical].append((value, score))
-        else:
-            # Create new cluster
-            clusters[value] = [(value, 100.0)]
-
-    # Build result: original -> {canonical, confidence}
-    result: dict[str, NormalizedResult] = {}
-    for canonical, members in clusters.items():
-        for original, score in members:
-            result[original] = NormalizedResult(
-                canonical=canonical,
-                confidence=score / 100.0,  # Convert to 0.0-1.0 scale
-            )
-
-    return result
+def _group_names(names: Sequence[KnownName], listed: Callable[[str], str | None]) -> _GroupNames:
+    """`names` without the ones the list speaks for. `listed` gives the listed name a name reads as, if any."""
+    here = [known for known in names if known.kind != "one_spelling" and _is_us(known.country)]
+    place = {known.name: listed(known.name) for known in here}
+    last_season = {known.name for known in here if known.kind == "last_season"}
+    held: dict[str, str] = {}
+    for name in sorted(known.name for known in here if known.kind == "approved"):
+        listed_name = place[name]
+        # A listed name that had campers of its own last season keeps them
+        if listed_name and listed_name != name and listed_name not in last_season:
+            held.setdefault(listed_name, name)
+    saved = {*held.values(), *(k.name for k in here if k.kind in ("approved", "saved") and not place[k.name])}
+    return _GroupNames(
+        saved=sorted(saved),
+        last_season=sorted(name for name in last_season if name in saved or not place[name]),
+        held=held,
+    )
 
 
 def cluster_same_names(
-    values: list[str],
+    values: Sequence[str],
     threshold: int,
     *,
     key: Callable[[str], str],
     is_same: Callable[[str, str], bool],
+    order: Callable[[str], tuple[int | str, ...]] = _plainness,
     conflicts: Callable[[str, str], bool] = lambda a, b: False,
-    real_words: Collection[str] = (),
+    names: _GroupNames = NO_NAMES,
 ) -> dict[str, NormalizedResult]:
-    """Group spellings of one unlisted school or synagogue under its plainest spelling.
+    """Group the spellings of one unlisted place under one name.
 
     The similarity score of the keys shortlists; is_same decides against the
-    label. conflicts is asked of every member too: a label without a level must
-    not bring a middle and a high school together. The plainest
-    spelling is the label because each season is clustered on its own, and it is
-    the one most likely to turn up in all of them.
+    name. conflicts is asked of every member too: a name without a level must
+    not bring a middle and a high school together.
+
+    A group goes by the name staff saved for it, else last season's, else its
+    first spelling in `order`. That is the plainest, because it is the one most
+    likely to turn up in every season.
     """
-
-    def plainness(value: str) -> tuple[int, int, int, int, str]:
-        words = split_words(value)
-        misspelled = sum(len(word) for word in words if word not in real_words) if real_words else 0
-        odd_capitals = sum(word != word.capitalize() for word in value.split())
-        # Of two equal ones, the one that keeps its spaces and apostrophe
-        marks = len(words) + value.count("'")
-        return misspelled, sum(map(len, words)), odd_capitals, -marks, value
-
-    result: dict[str, NormalizedResult] = {}
-    label_keys: dict[str, str] = {}
+    # Names by first choice; the last ones are this season's own
+    ranks: tuple[dict[str, str], ...] = ({name: key(name) for name in names.saved}, {}, {})
+    exact = {name.lower(): name for name in reversed(names.saved)}
     members: dict[str, list[str]] = {}
-    for value in sorted(set(values), key=plainness):
-        value_key = key(value)
-        shortlist = process.extract(
-            value_key, label_keys, scorer=fuzz.token_sort_ratio, score_cutoff=threshold, limit=None
-        )
-        match = next(
+
+    def best(value: str, keys: dict[str, str]) -> tuple[str, float] | None:
+        shortlist = process.extract(key(value), keys, scorer=fuzz.token_sort_ratio, score_cutoff=threshold, limit=None)
+        return next(
             (
-                (label, score)
-                for _, score, label in shortlist
-                if is_same(value, label) and not any(conflicts(value, member) for member in members[label])
+                (name, score)
+                for _, score, name in shortlist
+                if is_same(value, name) and not any(conflicts(value, member) for member in members.get(name, ()))
             ),
             None,
         )
+
+    # Two names of last season stay two. One that staff's new name covers is that group's old name.
+    new_names = {name: own for name, own in ranks[0].items() if name not in names.last_season}
+    for name in names.last_season:
+        if name.lower() not in exact and not best(name, new_names):
+            ranks[1][name] = key(name)
+            exact[name.lower()] = name
+
+    result: dict[str, NormalizedResult] = {}
+    for value in sorted(set(values), key=order):
+        match = (exact[value.lower()], 100.0) if value.lower() in exact else None
+        for keys in ranks:
+            match = match or best(value, keys)
         if match is None:
-            label_keys[value] = value_key
+            ranks[2][value] = key(value)
             match = (value, 100.0)
         members.setdefault(match[0], []).append(value)
         result[value] = NormalizedResult(canonical=match[0], confidence=match[1] / 100.0)
     return result
 
 
+def _state_of(town: str) -> str:
+    return town.rpartition(", ")[2] if ", " in town else ""
+
+
 def normalize_cities(
     values: list[str] | list[dict[str, str]],
+    names: Sequence[KnownName] = (),
 ) -> dict[str, NormalizedResult]:
     """Normalize city values with optional state context.
 
     Args:
         values: List of city names (strings) or dicts with {value, state}.
+        names: What groups of spellings already go by. A town only takes one from its own state.
     """
     if not values:
         return {}
@@ -712,19 +709,37 @@ def normalize_cities(
     canonical_values: set[str] = set()
     unknown_values: list[str] = []
 
-    for original, item_state in items:
-        canonical, confidence = normalize_city_value(original, state=item_state)
+    def is_place(typed: str, canonical: str) -> bool:
+        """A listed town, or a town's name in a state the list lacks it in, is not a spelling to group."""
+        bare = STATE_SUFFIX_PATTERN.sub("", preprocess_value(typed)).strip().lower()
+        return canonical in location or bare in multi_lookup
+
+    def listed(name: str) -> str | None:
+        canonical, _ = normalize_city_value(name)
+        return canonical if is_place(name, canonical) else None
+
+    read = {original: normalize_city_value(original, state=state) for original, state in items}
+    states = {_state_of(canonical) for canonical, _ in read.values()}
+    known = _group_names([known for known in names if _state_of(known.name) in states], listed)
+    for original, (canonical, confidence) in read.items():
         if canonical:
+            canonical = known.held.get(canonical, canonical)
             normalized_map[original] = (canonical, confidence)
-            # A listed town, or a town's name in a state the list lacks it in, is not a spelling to group
-            bare = STATE_SUFFIX_PATTERN.sub("", preprocess_value(original)).strip().lower()
-            if canonical in location or bare in multi_lookup:
+            if is_place(original, canonical):
                 canonical_values.add(canonical)
             else:
                 unknown_values.append(canonical)
 
-    # Only cluster unknown values
-    unknown_clusters = cluster_similar_values(unknown_values)
+    # Only cluster unknown values, the spelling most typed ones read as first
+    frequency = Counter(unknown_values)
+    unknown_clusters = cluster_same_names(
+        unknown_values,
+        DEFAULT_THRESHOLD,
+        key=str,
+        is_same=lambda a, b: _state_of(a) == _state_of(b),
+        order=lambda name: (-frequency[name], name),
+        names=known,
+    )
 
     result: dict[str, NormalizedResult] = {}
     for original, (canonical, confidence) in normalized_map.items():
@@ -744,6 +759,7 @@ def normalize_cities(
 
 def normalize_schools(
     values: list[str] | list[dict[str, str]],
+    names: Sequence[KnownName] = (),
 ) -> dict[str, NormalizedResult]:
     """Normalize a list of school values with optional state context.
 
@@ -759,6 +775,7 @@ def normalize_schools(
 
     Args:
         values: List of school names (strings) or dicts with {value, state}.
+        names: What groups of spellings already go by.
 
     Returns:
         Dict mapping original values to {canonical, confidence}
@@ -770,6 +787,12 @@ def normalize_schools(
 
     lookup, _ = _load_school_lookup()
 
+    def listed(name: str) -> str | None:
+        normalized = normalize_school_value(name)
+        return normalized if normalized.lower() in lookup or _is_canonical_match(normalized, lookup) else None
+
+    known = _group_names(names, listed)
+
     # Step 1: Normalize each value and track which came from canonical lookup
     normalized_map: dict[str, str] = {}  # original -> normalized
     canonical_values: dict[str, str] = {}  # normalized -> canonical (from lookup)
@@ -779,6 +802,7 @@ def normalize_schools(
         normalized = normalize_school_value(original)
         if not normalized:
             continue
+        normalized = known.held.get(normalized, normalized)
         normalized_map[original] = normalized
 
         # Check if this normalized value came from a canonical lookup match
@@ -795,7 +819,8 @@ def normalize_schools(
         key=school_key,
         is_same=_is_same_school,
         conflicts=is_other_level,
-        real_words=_load_school_words(),
+        order=lambda name: _plainness(name, _load_school_words()),
+        names=known,
     )
 
     # Step 3: Build final result
@@ -825,6 +850,7 @@ def _is_canonical_match(value: str, lookup: dict[str, str]) -> bool:
 
 def normalize_congregations(
     values: list[str] | list[dict[str, str]],
+    names: Sequence[KnownName] = (),
 ) -> dict[str, NormalizedResult]:
     """Normalize a list of congregation values with optional state context.
 
@@ -836,6 +862,7 @@ def normalize_congregations(
 
     Args:
         values: List of congregation names (strings) or dicts with {value, state}.
+        names: What groups of spellings already go by.
 
     Returns:
         Dict mapping original values to {canonical, confidence}
@@ -846,17 +873,23 @@ def normalize_congregations(
     lookup, _ = _load_congregation_lookup()
     listed = set(lookup.values())
 
+    def listed_name(name: str) -> str | None:
+        normalized = normalize_congregation_value(name)
+        return normalized if normalized in listed else None
+
+    known = _group_names(names, listed_name)
     normalized_map: dict[str, str] = {}
     for original, _state in _extract_items(values):
         normalized = normalize_congregation_value(original)
         if normalized:
-            normalized_map[original] = normalized
+            normalized_map[original] = known.held.get(normalized, normalized)
 
     unknown_clusters = cluster_same_names(
         [normalized for normalized in normalized_map.values() if normalized not in listed],
         DEFAULT_THRESHOLD,
         key=lambda name: " ".join(congregation_words(name)),
         is_same=is_same_congregation,
+        names=known,
     )
 
     return {
@@ -865,9 +898,15 @@ def normalize_congregations(
     }
 
 
+def _is_us(country: str) -> bool:
+    """A blank country is taken for the US."""
+    return country.strip().upper() in ("", "US", "USA", "UNITED STATES")
+
+
 def normalize_values(
     category: str | GeoCategory,
     values: Sequence[str | dict[str, str]],
+    names: Sequence[KnownName] = (),
 ) -> dict[str, NormalizedResult]:
     """Normalize values based on category.
 
@@ -876,6 +915,7 @@ def normalize_values(
         values: List of values to normalize. Each can be:
             - A plain string (backwards compatible, treated as US)
             - A dict with keys: value, state, country
+        names: What groups of spellings already go by: staff's names for them, and last season's
 
     Returns:
         Dict mapping original values to {canonical, confidence}
@@ -892,11 +932,7 @@ def normalize_values(
     us_items: list[dict[str, str]] = []
     intl_items: list[dict[str, str]] = []
     for item in normalized_input:
-        country = item.get("country", "").strip().upper()
-        if country and country not in ("US", "USA", "UNITED STATES"):
-            intl_items.append(item)
-        else:
-            us_items.append(item)
+        (us_items if _is_us(item.get("country", "")) else intl_items).append(item)
 
     result: dict[str, NormalizedResult] = {}
 
@@ -908,14 +944,14 @@ def normalize_values(
     if category not in ("city", "school", "congregation"):
         raise ValueError(f"Unknown category: {category}")
 
-    # US items go through normal category-specific matching (pass full dicts for state context)
-    if us_items:
-        if category == "city":
-            us_result = normalize_cities(us_items)
-        elif category == "school":
-            us_result = normalize_schools(us_items)
-        else:  # congregation
-            us_result = normalize_congregations(us_items)
-        result.update(us_result)
+    # US items go through category-specific matching (pass full dicts for state context)
+    normalize = {"city": normalize_cities, "school": normalize_schools, "congregation": normalize_congregations}[
+        category
+    ]
+    apart = {known.name.lower() for known in names if known.kind == "one_spelling"}
+    result.update(normalize([item for item in us_items if item["value"].lower() not in apart], names))
+    for item in us_items:
+        if item["value"].lower() in apart:
+            result.update(normalize([item]))
 
     return result

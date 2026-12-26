@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 
@@ -324,6 +324,63 @@ describe('AllCamperRequestsModal cards', () => {
     expect(
       divider.compareDocumentPosition(ageCardButton) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
+  })
+
+  it('draws a card for each age preference when the answers disagree', async () => {
+    // As the sync leaves them: the dropdown answer stands, the one from the family's words waits.
+    bunkRequestsFixture = [
+      {
+        id: 'req1',
+        request_type: 'bunk_with',
+        requestee_id: 1000002,
+        requested_person_name: 'Tariq Castellanos',
+        status: 'resolved',
+        source_field: 'bunk_with',
+        year: 2026,
+      },
+      {
+        id: 'reqOlder',
+        request_type: 'age_preference',
+        age_preference_target: 'older',
+        status: 'resolved',
+        source_field: 'socialize_with',
+        original_text: 'Kids their own grade and one grade above',
+        year: 2026,
+      },
+      {
+        id: 'reqYounger',
+        request_type: 'age_preference',
+        age_preference_target: 'younger',
+        status: 'pending',
+        source_field: 'bunk_request_form',
+        original_text: 'With the younger kids please',
+        year: 2026,
+      },
+    ]
+    personsFixture = [{ cm_id: 1000002, first_name: 'Tariq', last_name: 'Castellanos', year: 2026 }]
+    renderModal({ currentRequestId: 'reqYounger' })
+    expect(await screen.findByText('3 requests')).toBeInTheDocument()
+
+    const cards = screen.getAllByRole('article')
+    expect(cards).toHaveLength(3)
+    const [, older, younger] = cards.map((card) => within(card))
+    expect(older!.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
+    expect(older!.getByText('Kids their own grade and one grade above')).toBeInTheDocument()
+    expect(older!.queryByText('Viewing')).toBeNull()
+    expect(younger!.getByRole('button', { name: 'Prefers younger' })).toBeInTheDocument()
+    expect(younger!.getByText('With the younger kids please')).toBeInTheDocument()
+    expect(younger!.getByText('Viewing')).toBeInTheDocument()
+    // One heading for the pair, above both.
+    expect(screen.getAllByText('Age preference', { selector: 'span' })).toHaveLength(1)
+
+    fireEvent.click(younger!.getByRole('button', { name: 'Approve' }))
+    fireEvent.click(await screen.findByRole('button', { name: /confirm/i }))
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith('reqYounger', {
+        status: 'resolved',
+        staff_touched: true,
+      })
+    )
   })
 })
 
@@ -816,6 +873,30 @@ describe('AllCamperRequestsModal without bunking.manage', () => {
     await screen.findByText('1 request')
     expect(screen.queryByText(/^Select /)).toBeNull()
     expect(screen.queryByText('→')).toBeNull()
+  })
+
+  it('reads both age preferences as plain text, with no words and no buttons', async () => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    bunkRequestsFixture = [
+      ...requests,
+      {
+        id: 'req4',
+        request_type: 'age_preference',
+        age_preference_target: 'younger',
+        status: 'pending',
+        year: 2026,
+      },
+    ]
+    renderModal()
+    await screen.findByText('4 requests')
+    expect(screen.getAllByRole('article')).toHaveLength(4)
+    for (const text of ['Prefers older', 'Prefers younger']) {
+      expect(screen.getByText(text).closest('button')).toBeNull()
+    }
+    const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual(['Close modal'])
+    expect(screen.queryByText(/Processing Notes/)).toBeNull()
+    expect(screen.queryByText('No source text captured.')).toBeNull()
   })
 
   it('keeps every control for an admin', async () => {

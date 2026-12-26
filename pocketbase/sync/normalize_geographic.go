@@ -33,7 +33,8 @@ const filterYearParam = "year = {:year}"
 // Orchestrates normalization by:
 //  1. Loading attendees with person+session data (school/city from persons,
 //     congregation from person_custom_values, state/country from household),
-//     then geo_overrides (alias, merge, rejected) up to the current year
+//     then geo_overrides (alias, merge, rejected) up to the current year, and the
+//     names groups already go by (normalize_geographic_known_names.go)
 //  2. Building normalization lookup via Python geo_normalizer (RapidFuzz, static lookups),
 //     then joining schools typed without their level to the one near the camper, and
 //     synagogue names that several towns have to the one near the family
@@ -151,47 +152,17 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 		"dry_run", n.DryRun,
 	)
 
-	// Step 1: Load enrolled attendees with geographic data
-	attendeeData, err := n.loadAttendeeGeoData(ctx, year)
+	// Steps 1 to 3: work out every camper's names
+	season, err := n.nameSeason(ctx, year)
 	if err != nil {
-		return fmt.Errorf("loading attendee geo data: %w", err)
+		return err
 	}
-
-	if len(attendeeData) == 0 {
+	if season == nil {
 		slog.Info("No enrolled attendees found for year", "year", year)
 		n.SyncSuccessful = true
 		return nil
 	}
-
-	slog.Info("Loaded attendee geographic data",
-		"attendees", len(attendeeData),
-	)
-
-	// Step 1b: Load geo_overrides (alias + merge + rejected) up to current year
-	// Going on without them would write every merge and rename back to the old name,
-	// and bring rejected names back, so a failed load ends the run before any write.
-	aliasOverrides, mergeOverrides, rejectedOverrides, err := n.loadGeoOverrides(year)
-	if err != nil {
-		return err
-	}
-
-	// Step 2: Build normalization lookup maps from all unique values
-	normalizedLookup, err := n.buildNormalizationLookup(ctx, attendeeData)
-	if err != nil {
-		return fmt.Errorf("building normalization lookup: %w", err)
-	}
-	err = n.joinSchoolLevels(
-		ctx, normalizedLookup, attendeeData, aliasOverrides, mergeOverrides, rejectedOverrides, year)
-	if err != nil {
-		return fmt.Errorf("joining schools typed without their level: %w", err)
-	}
-	err = n.placeSharedCongregations(ctx, normalizedLookup, attendeeData, aliasOverrides, mergeOverrides, year)
-	if err != nil {
-		return fmt.Errorf("finding the synagogue near each family: %w", err)
-	}
-
-	// Step 3: Create person+session mappings
-	mappings := n.createPersonSessionMappings(attendeeData, normalizedLookup, aliasOverrides, mergeOverrides, year)
+	mappings := season.mappings
 
 	// Count mappings by category for debugging
 	categoryCount := make(map[string]int)
@@ -218,13 +189,13 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 	}
 
 	// Step 5: Upsert normalized_mappings
-	if err := n.upsertPersonSessionMappings(ctx, mappings, existingMappings, year, rejectedOverrides); err != nil {
+	if err := n.upsertPersonSessionMappings(ctx, mappings, existingMappings, year, season.rejected); err != nil {
 		return fmt.Errorf("upserting normalized mappings: %w", err)
 	}
 
 	// Step 6: Update the persons.normalized_* columns Analytics and the camper lists read
 	if err := n.updatePersonsNormalized(
-		ctx, normalizedLookup, aliasOverrides, mergeOverrides, attendeeData, year,
+		ctx, season.lookup, season.aliases, season.merges, season.attendees, year,
 	); err != nil {
 		return fmt.Errorf("updating persons normalized: %w", err)
 	}
@@ -260,6 +231,63 @@ func (n *NormalizeGeographicSync) Sync(ctx context.Context) error {
 	)
 
 	return nil
+}
+
+// namedSeason is one season's campers and the names they come to. Nothing of it is stored yet.
+type namedSeason struct {
+	attendees []attendeeGeoData
+	lookup    *normalizationLookup
+	aliases   map[string]map[string]string
+	merges    map[string]map[string]string
+	rejected  map[string]map[string]bool
+	mappings  []*personSessionMapping
+}
+
+// nameSeason works out a season's names from what families typed and what staff saved, and writes nothing.
+// It returns nil for a season with nobody enrolled.
+func (n *NormalizeGeographicSync) nameSeason(ctx context.Context, year int) (*namedSeason, error) {
+	// Step 1: Load enrolled attendees with geographic data
+	var season namedSeason
+	var err error
+	season.attendees, err = n.loadAttendeeGeoData(ctx, year)
+	if err != nil {
+		return nil, fmt.Errorf("loading attendee geo data: %w", err)
+	}
+	if len(season.attendees) == 0 {
+		return nil, nil //nolint:nilnil // nobody enrolled is an answer, not an error
+	}
+
+	// Step 1b: Load geo_overrides (alias + merge + rejected) up to current year
+	// Going on without them would write every merge and rename back to the old name,
+	// and bring rejected names back, so a failed load ends the run before any write.
+	season.aliases, season.merges, season.rejected, err = n.loadGeoOverrides(year)
+	if err != nil {
+		return nil, err
+	}
+	names, err := n.knownNames(ctx, year)
+	if err != nil {
+		return nil, err
+	}
+
+	// Step 2: Build normalization lookup maps from all unique values
+	season.lookup, err = n.buildNormalizationLookup(ctx, season.attendees, names)
+	if err != nil {
+		return nil, fmt.Errorf("building normalization lookup: %w", err)
+	}
+	err = n.joinSchoolLevels(
+		ctx, season.lookup, season.attendees, season.aliases, season.merges, season.rejected, year)
+	if err != nil {
+		return nil, fmt.Errorf("joining schools typed without their level: %w", err)
+	}
+	err = n.placeSharedCongregations(ctx, season.lookup, season.attendees, season.aliases, season.merges, year)
+	if err != nil {
+		return nil, fmt.Errorf("finding the synagogue near each family: %w", err)
+	}
+
+	// Step 3: Create person+session mappings
+	season.mappings = n.createPersonSessionMappings(
+		season.attendees, season.lookup, season.aliases, season.merges, year)
+	return &season, nil
 }
 
 // loadAttendeeGeoData loads enrolled attendees with their geographic data
@@ -632,15 +660,17 @@ type pythonNormalizedResult struct {
 type geoNormalizeRequest struct {
 	Category string             `json:"category"`
 	Values   []valueWithContext `json:"values"`
+	Names    []knownName        `json:"names,omitempty"`
 }
 
 // callGeoNormalizeAPI calls the FastAPI geo-normalize endpoint
 func callGeoNormalizeAPI(
-	ctx context.Context, apiURL, category string, values []valueWithContext,
+	ctx context.Context, apiURL, category string, names []knownName, values []valueWithContext,
 ) (map[string]pythonNormalizedResult, error) {
 	reqBody := geoNormalizeRequest{
 		Category: category,
 		Values:   values,
+		Names:    names,
 	}
 
 	bodyBytes, err := json.Marshal(reqBody)
@@ -680,7 +710,7 @@ func callGeoNormalizeAPI(
 
 // normalizeWithPython calls the FastAPI geo-normalize endpoint for fuzzy matching.
 func (n *NormalizeGeographicSync) normalizeWithPython(
-	ctx context.Context, valuesWithContext map[geoLookupKey]geoContext, category string,
+	ctx context.Context, valuesWithContext map[geoLookupKey]geoContext, category string, names []knownName,
 ) (map[string]normalizedEntry, error) {
 	if len(valuesWithContext) == 0 {
 		return make(map[string]normalizedEntry), nil
@@ -690,7 +720,7 @@ func (n *NormalizeGeographicSync) normalizeWithPython(
 	contextValues := sortedContextValues(valuesWithContext)
 
 	apiURL := n.apiBaseURL()
-	results, err := callGeoNormalizeAPI(ctx, apiURL, category, contextValues)
+	results, err := callGeoNormalizeAPI(ctx, apiURL, category, names, contextValues)
 	if err != nil {
 		return nil, err
 	}
@@ -736,7 +766,7 @@ func cityLookupKey(city, state, country string) string {
 // on map iteration order. The service clusters unknown spellings within one
 // request, so that clustering now runs per (state, country) group.
 func (n *NormalizeGeographicSync) normalizeCitiesByContext(
-	ctx context.Context, cities map[geoLookupKey]geoContext,
+	ctx context.Context, cities map[geoLookupKey]geoContext, names []knownName,
 ) (map[string]normalizedEntry, error) {
 	result := make(map[string]normalizedEntry)
 	if len(cities) == 0 {
@@ -760,7 +790,7 @@ func (n *NormalizeGeographicSync) normalizeCitiesByContext(
 
 	apiURL := n.apiBaseURL()
 	for _, geoCtx := range contexts {
-		results, err := callGeoNormalizeAPI(ctx, apiURL, categoryCity, sortedContextValues(groups[geoCtx]))
+		results, err := callGeoNormalizeAPI(ctx, apiURL, categoryCity, names, sortedContextValues(groups[geoCtx]))
 		if err != nil {
 			return nil, err
 		}
@@ -799,7 +829,7 @@ func cityStateIndex(
 // buildNormalizationLookup builds lookup maps from unique values
 // Uses Python RapidFuzz for advanced fuzzy matching
 func (n *NormalizeGeographicSync) buildNormalizationLookup(
-	ctx context.Context, data []attendeeGeoData,
+	ctx context.Context, data []attendeeGeoData, names map[string][]knownName,
 ) (*normalizationLookup, error) {
 	// Collect unique values per category keyed by (value, state, country)
 	// so that "Springfield, IL" and "Springfield, MO" are separate entries.
@@ -843,7 +873,7 @@ func (n *NormalizeGeographicSync) buildNormalizationLookup(
 	}
 
 	if len(uniqueCities) > 0 {
-		result, err := n.normalizeCitiesByContext(ctx, uniqueCities)
+		result, err := n.normalizeCitiesByContext(ctx, uniqueCities, names[categoryCity])
 		if err != nil {
 			return nil, fmt.Errorf("normalizing cities: %w", err)
 		}
@@ -852,7 +882,7 @@ func (n *NormalizeGeographicSync) buildNormalizationLookup(
 	}
 
 	if len(uniqueSchools) > 0 {
-		result, err := n.normalizeWithPython(ctx, uniqueSchools, categorySchool)
+		result, err := n.normalizeWithPython(ctx, uniqueSchools, categorySchool, names[categorySchool])
 		if err != nil {
 			return nil, fmt.Errorf("normalizing schools: %w", err)
 		}
@@ -860,7 +890,7 @@ func (n *NormalizeGeographicSync) buildNormalizationLookup(
 	}
 
 	if len(uniqueCongregations) > 0 {
-		result, err := n.normalizeWithPython(ctx, uniqueCongregations, categoryCongregation)
+		result, err := n.normalizeWithPython(ctx, uniqueCongregations, categoryCongregation, names[categoryCongregation])
 		if err != nil {
 			return nil, fmt.Errorf("normalizing congregations: %w", err)
 		}

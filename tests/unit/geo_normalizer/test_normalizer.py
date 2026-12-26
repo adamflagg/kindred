@@ -689,11 +689,11 @@ class TestCityAliases:
         assert result["Millbrae Blvd"]["canonical"] == "Millbrae, CA"
 
     def test_la_canada_flt_alias(self) -> None:
-        """'La Canada Flt' should normalize to 'La Canada Flintridge, CA'."""
+        """'La Canada Flt' should normalize to the town's own name, with its ñ."""
         from bunking.geo_normalizer import normalize_cities
 
         result = normalize_cities(["La Canada Flt"])
-        assert result["La Canada Flt"]["canonical"] == "La Canada Flintridge, CA"
+        assert result["La Canada Flt"]["canonical"] == "La Cañada Flintridge, CA"
 
     def test_west_menlo_park_alias(self) -> None:
         """'West Menlo Park' should normalize to 'Menlo Park, CA'."""

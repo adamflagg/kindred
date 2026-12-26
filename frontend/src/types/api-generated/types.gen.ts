@@ -39,13 +39,13 @@ export type AgSessionAvailability = {
    */
   waitlisted?: number
   /**
-   * Capacity
+   * Max
    */
-  capacity?: number | null
+  max?: number | null
   /**
    * Status
    */
-  status?: string
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   /**
    * Waitlisted By Grade
    */
@@ -5692,15 +5692,21 @@ export type ForecastLengthRow = {
    */
   pct_of_goal?: number | null
   /**
-   * Beds
+   * Max
    *
-   * Availability's beds added up; None when any session has none planned
+   * The sessions' Maxes added up; None when any has none
    */
-  beds?: number | null
+  max?: number | null
   /**
-   * Prior Beds
+   * Max Enrolled
+   *
+   * On the total: the campers in the sessions with a Max
    */
-  prior_beds?: number | null
+  max_enrolled?: number | null
+  /**
+   * Prior Max
+   */
+  prior_max?: number | null
   /**
    * By Session
    *
@@ -7291,17 +7297,9 @@ export type GapsResponse = {
 /**
  * GenderAvailability
  *
- * Availability data for one gender within a session.
+ * One gender's campers in a session. No Max and no status: those are the whole session's.
  */
 export type GenderAvailability = {
-  /**
-   * Min Grade
-   */
-  min_grade?: number | null
-  /**
-   * Max Grade
-   */
-  max_grade?: number | null
   /**
    * Enrolled
    */
@@ -7310,14 +7308,6 @@ export type GenderAvailability = {
    * Waitlisted
    */
   waitlisted?: number
-  /**
-   * Capacity
-   */
-  capacity?: number | null
-  /**
-   * Status
-   */
-  status?: string
   /**
    * Waitlisted By Grade
    */
@@ -7500,6 +7490,24 @@ export type GenderHistoryGap = {
 export type GeoCategory = 'city' | 'school' | 'congregation'
 
 /**
+ * GeoKnownName
+ */
+export type GeoKnownName = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Kind
+   */
+  kind: 'approved' | 'saved' | 'last_season' | 'one_spelling'
+  /**
+   * Country
+   */
+  country?: string
+}
+
+/**
  * GeoNormalizeRequest
  */
 export type GeoNormalizeRequest = {
@@ -7508,6 +7516,10 @@ export type GeoNormalizeRequest = {
    * Values
    */
   values: Array<GeoValue>
+  /**
+   * Names
+   */
+  names?: Array<GeoKnownName>
 }
 
 /**
@@ -10512,7 +10524,7 @@ export type JotformWriteInOption = {
  * JotformWriteInPerson
  *
  * One of the several people a board write-in stands for, from their own
- * latest linked filing.
+ * linked filings; the housing answers are their latest one's.
  */
 export type JotformWriteInPerson = {
   /**
@@ -10528,6 +10540,7 @@ export type JotformWriteInPerson = {
    * Cpap
    */
   cpap?: string
+  request: BunkingRequestSummary
 }
 
 /**
@@ -10989,11 +11002,11 @@ export type LengthOwnComparison = {
    */
   prior_sessions: Array<string>
   /**
-   * Prior Beds
+   * Prior Max
    *
-   * Their beds; None when any of them has none planned
+   * Their Maxes added up; None when any of them has none
    */
-  prior_beds?: number | null
+  prior_max?: number | null
   /**
    * Split With
    *
@@ -11714,6 +11727,10 @@ export type MergeRequestsRequest = {
    * Final Type
    */
   final_type: string
+  /**
+   * Status
+   */
+  status?: 'resolved' | null
 }
 
 /**
@@ -19375,7 +19392,7 @@ export type SaveDraftIn = {
 /**
  * SavedNameItem
  *
- * A merge, mapping or rename staff saved, and what undoing it changes.
+ * A choice staff saved about a name, and what undoing it changes.
  */
 export type SavedNameItem = {
   /**
@@ -19387,19 +19404,19 @@ export type SavedNameItem = {
   /**
    * Kind
    *
-   * merge: one listed name into another; mapping: a name to a listed one; rename: to a new name
+   * merge: one listed name into another; mapping: a name to a listed one; rename: to a new name; approval: the name is right; rejection: it is off the page
    */
-  kind: 'merge' | 'mapping' | 'rename'
+  kind: 'merge' | 'mapping' | 'rename' | 'approval' | 'rejection'
   /**
    * Name
    *
-   * The name that was changed
+   * The name the choice is about
    */
   name: string
   /**
    * Becomes
    *
-   * The name it was given
+   * The name it was given. An approval and a rejection keep the name
    */
   becomes: string
   /**
@@ -19415,11 +19432,23 @@ export type SavedNameItem = {
    */
   saved_at: string
   /**
+   * Saved By
+   *
+   * Who saved it last. Null when that was before saves were logged
+   */
+  saved_by: string | null
+  /**
    * Replaced
    *
    * A later choice about the same name counts instead
    */
   replaced: boolean
+  /**
+   * Kept From
+   *
+   * From this season on another saved choice approves or rejects the name too, so the undo changes nothing there. Null when none does
+   */
+  kept_from: number | null
   /**
    * Changes
    *
@@ -19441,7 +19470,7 @@ export type SavedNameItem = {
   /**
    * Drops Name
    *
-   * The undo also takes `becomes` off the known names: only this rename made it
+   * The undo also takes `becomes` off the known names: only this choice made it
    */
   drops_name: boolean
   /**
@@ -19956,7 +19985,7 @@ export type SessionAttributionConflictsResponse = {
 /**
  * SessionAvailability
  *
- * Availability for one non-AG session.
+ * One non-AG session, judged whole: its enrolled campers against its typed Max.
  */
 export type SessionAvailability = {
   /**
@@ -19975,6 +20004,38 @@ export type SessionAvailability = {
    * Sort Order
    */
   sort_order?: number
+  /**
+   * Min Grade
+   */
+  min_grade?: number | null
+  /**
+   * Max Grade
+   */
+  max_grade?: number | null
+  /**
+   * Enrolled
+   *
+   * Enrolled campers, its all-gender cabins' included
+   */
+  enrolled?: number
+  /**
+   * Max
+   *
+   * The Max typed for it, its all-gender cabins' added; None when any has none
+   */
+  max?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Status
+   *
+   * How full `enrolled` makes `max`; not_set without one
+   */
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   girls?: GenderAvailability
   boys?: GenderAvailability
 }
@@ -20036,15 +20097,27 @@ export type SessionBreakdown = {
   /**
    * Capacity
    *
-   * Session capacity (if available)
+   * The session's Max, its all-gender cabins' added, as Availability, Today and Forecast read it. None when not set (never the bunk plan's beds), and on a teen program's later sessions (`max_with`)
    */
   capacity?: number | null
   /**
    * Utilization
    *
-   * Capacity utilization percentage
+   * The enrolled campers as a percent of `capacity`
    */
   utilization?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Max With
+   *
+   * A teen program has one Max for all its sessions. On the row that carries it: the others counted in `utilization`; on each other row: that row's name
+   */
+  max_with?: Array<string> | null
 }
 
 /**
@@ -20151,6 +20224,24 @@ export type SessionForecast = {
    * On a total: the campers in the sessions whose goal is complete, the figure `participant_goal` is compared with (as on Today's total). `enrolled` stays everyone. None on a session row and when no session has a goal
    */
   goal_enrolled?: number | null
+  /**
+   * Max
+   *
+   * The most campers staff would enroll, typed on Manage > Registration. A session's adds its all-gender cabins'; None when any of them has none (`max_missing`), never a partial total or the bunk plan's beds
+   */
+  max?: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none
+   */
+  max_missing?: Array<string> | null
+  /**
+   * Max Enrolled
+   *
+   * On a total: the campers in the sessions with a Max, the figure `max` is compared with
+   */
+  max_enrolled?: number | null
   /**
    * Price
    *
@@ -21913,13 +22004,13 @@ export type TeenSessionAvailability = {
    */
   waitlisted?: number
   /**
-   * Capacity
+   * Max
    */
-  capacity?: number | null
+  max?: number | null
   /**
    * Status
    */
-  status?: string
+  status?: 'not_set' | 'open' | 'limited' | 'full'
   /**
    * Waitlisted By Grade
    */
@@ -22730,7 +22821,8 @@ export type TodayResponse = {
 /**
  * TodaySessionPart
  *
- * One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program ("").
+ * One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program (""). The session's Max is
+ * never split between them.
  */
 export type TodaySessionPart = {
   /**
@@ -22751,12 +22843,6 @@ export type TodaySessionPart = {
    * Waitlisted camper-sessions
    */
   waitlisted: number
-  /**
-   * Beds
-   *
-   * Bunk-plan beds (or the places set in Manage); None when none are set
-   */
-  beds: number | null
   /**
    * Prior
    *
@@ -22802,11 +22888,17 @@ export type TodaySessionRow = {
    */
   waitlisted: number
   /**
-   * Beds
+   * Max
    *
-   * Bunk-plan beds or Manage's places; None when none are set
+   * The session's Max, its all-gender cabins' added, as Availability reads it; None when any has none
    */
-  beds: number | null
+  max: number | null
+  /**
+   * Max Missing
+   *
+   * When only some of the session and its cabins have a Max: the ones with none (`max` is None)
+   */
+  max_missing?: Array<string> | null
   /**
    * Goal
    *
@@ -22900,7 +22992,7 @@ export type TodaySessionsResponse = {
   /**
    * Season Has Goals
    *
-   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on the bunk plan only in a season with none
+   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on Max only in a season with none
    */
   season_has_goals: boolean
   /**
@@ -23422,7 +23514,7 @@ export type UndoChange = {
 /**
  * UndoSavedNameRequest
  *
- * Request body for undoing a saved merge, mapping or rename.
+ * Request body for undoing a saved choice about a name.
  */
 export type UndoSavedNameRequest = {
   /**
@@ -34111,38 +34203,6 @@ export type GetPlaceCoordsApiGeoPlaceCoordsGetResponses = {
 
 export type GetPlaceCoordsApiGeoPlaceCoordsGetResponse =
   GetPlaceCoordsApiGeoPlaceCoordsGetResponses[keyof GetPlaceCoordsApiGeoPlaceCoordsGetResponses]
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteData = {
-  body?: never
-  path: {
-    /**
-     * Override Id
-     */
-    override_id: string
-  }
-  query?: never
-  url: '/api/geo/overrides/{override_id}'
-}
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteError =
-  DeleteOverrideApiGeoOverridesOverrideIdDeleteErrors[keyof DeleteOverrideApiGeoOverridesOverrideIdDeleteErrors]
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteResponses = {
-  /**
-   * Successful Response
-   */
-  204: void
-}
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteResponse =
-  DeleteOverrideApiGeoOverridesOverrideIdDeleteResponses[keyof DeleteOverrideApiGeoOverridesOverrideIdDeleteResponses]
 
 export type UpdateOverrideApiGeoOverridesOverrideIdPatchData = {
   /**

@@ -28,9 +28,8 @@ export interface SlideInPanelProps {
   /** Optional element before the title block (the user drawer's avatar). */
   leading?: ReactNode
   /**
-   * Sets the title in the bold sans the subtitle uses, not the global serif
-   * h2 (`styles/fonts.css`, unlayered, hence the `!`). The Users page drawers
-   * opt in.
+   * Sets the title in the bold sans the subtitle uses, not the serif an h2
+   * has by default. The Users page drawers opt in.
    */
   sansTitle?: boolean
   /** A small line above the title: what kind of thing this is. */
@@ -114,7 +113,7 @@ export function SlideInPanel({
             <h2
               className={
                 sansTitle
-                  ? 'truncate !font-sans text-lg font-bold !tracking-normal'
+                  ? 'truncate font-sans text-lg font-bold tracking-normal'
                   : 'truncate text-lg font-bold'
               }
             >

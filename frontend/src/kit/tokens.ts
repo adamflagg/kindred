@@ -97,13 +97,12 @@ export const KIT_CARD = HH_CARD
 /** cs-card-title 13.5/700: inside KIT_CARD, which sets 13.5. */
 export const KIT_CARD_TITLE = 'font-bold'
 /**
- * cs-card-title on a real h3/h2: fonts.css and index.css style bare headings OUTSIDE any cascade layer, so they
- * beat Tailwind's layered utilities (Fraunces, 30px). The important modifiers win until the app-wide fix (#2954).
+ * cs-card-title on a real h2, h3 or h4. The bare heading rules sit in the base layer (index.css), so these classes win.
  */
-export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} !font-sans !text-[13.5px] !leading-normal !tracking-[inherit]`
+export const KIT_CARD_HEADING = `${KIT_CARD_TITLE} font-sans text-[13.5px] leading-normal tracking-[inherit]`
 /** Today's hero (design-language section 13 "The hero bar"): a 16/22 bold title and a 24/28 headline figure. */
 export const KIT_HERO_TITLE =
-  '!text-[16px] !leading-[22px] !font-bold !font-sans !tracking-[inherit] text-foreground'
+  'text-[16px] leading-[22px] font-bold font-sans tracking-[inherit] text-foreground'
 export const KIT_HERO_FIG =
   'text-[24px] leading-[28px] font-bold tabular-nums tracking-[-0.01em] text-foreground'
 export const KIT_HERO_CARD = 'rounded-xl border border-border bg-card px-[18px] pt-3.5 pb-3'
@@ -282,12 +281,22 @@ export const KIT_FCHIP_WARN =
 // ── The segmented switcher (§18; .cf-seg): every single-choice view filter, counts inside ──
 export const KIT_SEG_WELL =
   'border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** The same well where its choices may not fit on one line: it grows a row instead of overflowing. */
+export const KIT_SEG_WELL_WRAP =
+  'border-border box-border inline-flex min-h-[26px] max-w-full flex-wrap gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]'
+/** On a phone every button is 44px tall (index.css): the one-line well grows around them, and may wrap. */
+export const KIT_SEG_PHONE = 'max-sm:h-auto max-sm:max-w-full max-sm:flex-wrap'
 export const KIT_SEG_BUTTON =
   'inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap'
+/** A choice that is only an icon and its count: closer sides, so a row of them fits a narrow list. */
+export const KIT_SEG_BUTTON_ICON =
+  'inline-flex h-5 cursor-pointer items-center rounded-md px-1.5 text-xs leading-4 font-medium whitespace-nowrap'
 export const KIT_SEG_ON = 'bg-primary text-primary-foreground'
 export const KIT_SEG_OFF = 'text-muted-foreground hover:text-foreground bg-transparent'
 /** A choice's count, inside its segment, 3px off its label (a flex button drops the space; mock `.ct`). */
 export const KIT_SEG_COUNT = 'ml-[3px] tabular-nums opacity-75'
+/** A choice's icon, before its label or its count. */
+export const KIT_SEG_ICON = 'mr-1 h-3.5 w-3.5 flex-none'
 /** A choice's second, amber count (the to-link flag): beside the count, never replacing it. */
 export const KIT_SEG_FLAG =
   'ml-1 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[10px] leading-none font-bold'

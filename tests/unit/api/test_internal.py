@@ -63,6 +63,19 @@ class TestGeoNormalize:
         )
         assert response.status_code == 422
 
+    @pytest.mark.asyncio
+    async def test_a_group_keeps_the_name_it_is_sent_with(self, client):
+        response = await client.post(
+            "/api/internal/geo-normalize",
+            json={
+                "category": "school",
+                "values": [{"value": "Quillfeather Academy", "state": "CA", "country": "US"}],
+                "names": [{"name": "The Quillfeather Academy School", "kind": "last_season", "country": "US"}],
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["Quillfeather Academy"]["canonical"] == "The Quillfeather Academy School"
+
 
 class TestCongregationsNear:
     """Tests for POST /api/internal/congregations-near."""

@@ -80,7 +80,7 @@ const SESSIONS: ApiTodaySessions = {
   prior_basis: 'same_point',
   day_offset: 90,
   as_of_date: '2026-02-09',
-  // Pinned on Bunk plan: beds, open places and the overbooked stripes
+  // Pinned on Max: its open places and the overbooked stripes
   season_has_goals: false,
   rows: [
     {
@@ -89,13 +89,13 @@ const SESSIONS: ApiTodaySessions = {
       session_type: 'embedded',
       enrolled: 109,
       waitlisted: 6,
-      beds: 120,
+      max: 120,
       goal: 115,
       prior: 104,
       parts: [
-        { label: 'Girls', enrolled: 51, waitlisted: 2, beds: 54, prior: 50 },
-        { label: 'Boys', enrolled: 47, waitlisted: 4, beds: 54, prior: 54 },
-        { label: 'AG', enrolled: 11, waitlisted: 0, beds: 12, prior: 0 },
+        { label: 'Girls', enrolled: 51, waitlisted: 2, prior: 50 },
+        { label: 'Boys', enrolled: 47, waitlisted: 4, prior: 54 },
+        { label: 'AG', enrolled: 11, waitlisted: 0, prior: 0 },
       ],
     },
     {
@@ -104,13 +104,13 @@ const SESSIONS: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 300,
       waitlisted: 28,
-      beds: 288,
+      max: 288,
       goal: null,
       prior: 268,
       parts: [
-        { label: 'Girls', enrolled: 150, waitlisted: 10, beds: 138, prior: 130 },
-        { label: 'Boys', enrolled: 138, waitlisted: 16, beds: 138, prior: 126 },
-        { label: 'AG', enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
+        { label: 'Girls', enrolled: 150, waitlisted: 10, prior: 130 },
+        { label: 'Boys', enrolled: 138, waitlisted: 16, prior: 126 },
+        { label: 'AG', enrolled: 12, waitlisted: 2, prior: 12 },
       ],
     },
     {
@@ -119,7 +119,7 @@ const SESSIONS: ApiTodaySessions = {
       session_type: 'main',
       enrolled: 96,
       waitlisted: 0,
-      beds: null,
+      max: null,
       goal: null,
       prior: 90,
       parts: [],

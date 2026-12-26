@@ -1234,13 +1234,16 @@ class JotformAccommodationAnswer(BaseModel):
 
 class JotformWriteInPerson(BaseModel):
     """One of the several people a board write-in stands for, from their own
-    latest linked filing."""
+    linked filings; the housing answers are their latest one's."""
 
     # First and last name as they typed them; "" when the form carries neither.
     name: str = ""
     submitted_at: str = ""
     accommodation: JotformAccommodationAnswer
     cpap: str = ""  # "Yes" | "No" | "" (unanswered)
+    # Their own bunking request, read from their filings alone, so only a
+    # person who filed twice has a change (owner, 2026-12-26).
+    request: BunkingRequestSummary
 
 
 class BunkingRequestSummary(BaseModel):
@@ -1264,14 +1267,18 @@ class BunkingRequestSummary(BaseModel):
     submitted: list[str] = Field(default_factory=list)
     staff_linked: bool = False
     jotform_says: list[JotformNeedAnswer] = Field(default_factory=list)
-    # The latest filing's (owner ruling 2026-09-24), `None` with no filing.
+    # The latest filing's (owner ruling 2026-09-24), `None` with no filing or
+    # with `people`.
     accommodation: JotformAccommodationAnswer | None = None
     # Q48, "anything else you would like to share with the directors", from
     # the latest filing, verbatim and trimmed.
     director_notes: str = ""
     # A board write-in whose filings come from MORE THAN ONE person: each one's
-    # housing answers, in the order they first filed. Empty for a guest and for
-    # a write-in with one filer, whose answers are the fields above.
+    # request and housing answers, in the order they first filed. Empty for a
+    # guest and for a write-in with one filer, whose answers are the fields
+    # above. With people, `state`, `changed` and `coming_with` stand for all of
+    # them together, and the text, versions, change, director's note and housing
+    # answers are empty: each is somebody's, and is read from theirs.
     people: list[JotformWriteInPerson] = Field(default_factory=list)
 
 
