@@ -6,6 +6,8 @@ real list, which is public.
 
 import pytest
 
+from bunking.geo_normalizer.known_schools import ALSO_CALLED
+from bunking.geo_normalizer.normalizer import _load_school_lookup
 from bunking.geo_normalizer.school_levels import Place, SchoolMap, school_near
 
 TOWNS = {
@@ -137,6 +139,41 @@ class TestAnyDoubtLeavesTheAnswerAsItIs:
         assert _near([_at("Foxhollow", "Ambervale")], "Foxhollow School") is None
 
 
+class TestAShorterNameThanTheList:
+    """ "Pearmain" where the list has the "Rosalind B. Pearmain Middle" (question 165)."""
+
+    LONG = "Rosalind B. Pearmain Middle"
+
+    def _near(self, typed: str, *others: Place, town: str = "Ambervale, CA") -> str | None:
+        places = [_at(self.LONG, "Ambervale"), *others]
+        short = {self.LONG: ("Pearmain Middle", "Pearmain Junior High")}
+        return SchoolMap(places, TOWNS, short).name_near(typed, typed, town)
+
+    @pytest.mark.parametrize(
+        "typed", ["Pearmain", "Pearmain Middle", "Pearmain Middle School", "pearmain ms", "Pearmain Junior High"]
+    )
+    def test_with_or_without_its_level_it_is_stored_under_the_listed_name(self, typed: str) -> None:
+        assert self._near(typed) == self.LONG
+
+    def test_not_without_the_hand_kept_line(self) -> None:
+        assert _near([_at(self.LONG, "Ambervale")], "Pearmain") is None
+
+    @pytest.mark.parametrize("typed", ["Pearmain Elementary", "Pearmain High", "Pearmain Day", "The Pearmain School"])
+    def test_another_level_or_another_name(self, typed: str) -> None:
+        assert self._near(typed) is None
+
+    def test_a_family_from_elsewhere(self) -> None:
+        assert self._near("Pearmain Middle", town="Coldwater Bend, CA") is None
+
+    def test_another_school_of_the_name_near(self) -> None:
+        assert self._near("Pearmain", _at("Pearmain High", "Bramblewick")) is None
+
+    def test_a_far_school_that_has_the_short_name_itself(self) -> None:
+        far = _at("Pearmain Middle", "Coldwater Bend")
+        assert self._near("Pearmain Middle", far) == self.LONG
+        assert self._near("Pearmain Middle", far, town="Coldwater Bend, CA") is None
+
+
 class TestOnTheRealList:
     """The state's list, with every place of a name it repeats."""
 
@@ -151,6 +188,21 @@ class TestOnTheRealList:
             # The list has an academy there and nothing else.
             ("Malcolm X", "San Francisco, CA", None),
             ("Rosa Parks", "Seattle, WA", None),
+            # The list has these under a longer name.
+            ("Bacich", "Kentfield, CA", "Anthony G. Bacich Elementary"),
+            ("Bacich Elementary", "Kentfield, CA", "Anthony G. Bacich Elementary"),
+            # The list of towns lacks this one.
+            ("Bacich", "Greenbrae, CA", "Anthony G. Bacich Elementary"),
+            ("Peabody Elementary", "San Francisco, CA", "Peabody (George) Elementary"),
+            ("Peabody", "Santa Barbara, CA", None),
+            ("Urban", "San Francisco, CA", "Urban School Of San Francisco"),
+            ("Donald Rheem", "Moraga, CA", "Donald L. Rheem Elementary"),
+            ("Rheem Elementary", "Moraga, CA", "Donald L. Rheem Elementary"),
+            ("Wood", "Alameda, CA", "Will C. Wood Middle"),
+            # Placentia has a "Melrose Elementary".
+            ("Melrose Elementary", "Beverly Hills, CA", "Melrose Avenue Elementary"),
+            # The one on the list goes to eighth grade, and Berkeley High has a program of the name too.
+            ("Berkeley Independent Study", "Berkeley, CA", None),
             # Hand-kept as a school of its own, so it is no slip for the Fairmont Elementary next to Richmond.
             ("Fairmount", "Richmond, CA", None),
             # A slip for the one next to Richmond is not stored under the other one's name either.
@@ -164,6 +216,10 @@ class TestOnTheRealList:
     )
     def test_school_near(self, typed: str, town: str, stored: str | None) -> None:
         assert school_near(typed, typed, town) == stored
+
+    def test_every_school_with_a_shorter_name_is_on_the_list(self) -> None:
+        lookup, _ = _load_school_lookup()
+        assert {name for name in ALSO_CALLED if lookup.get(name.lower()) != name} == set()
 
     def test_the_far_namesake_a_long_name_used_to_resemble(self) -> None:
         """Main gives "Robert Louis Stevenson" to a school in another county, wherever the family lives."""

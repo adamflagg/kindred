@@ -43,6 +43,7 @@ class TestTheOneNearTheFamily:
             ("Temple Isaiah", "Lafayette, CA"),
             ("Temple Isaiah", "Danville, CA"),  # 13 km: a family drives further to a synagogue than to a school
             ("Emanu-El", "Mill Valley, CA"),
+            ("Emanu-El", "Greenbrae, CA"),  # the list of towns lacks it
             ("Beth El", "Berkeley, CA"),
             ("Temple Sinai", "Oakland, CA"),
             ("Beth Am", "Palo Alto, CA"),
@@ -107,7 +108,7 @@ class TestLeftAlone:
             ("", "Los Angeles, CA"),
             # No telling where the family lives.
             ("Temple Isaiah", ""),
-            ("Emanu-El", "Greenbrae, CA"),
+            ("Emanu-El", "Nowhere, CA"),
         ],
     )
     def test_stored_as_without_this(self, typed: str, town: str) -> None:
