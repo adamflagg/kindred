@@ -34,7 +34,7 @@ from api.services.financial_aid_rules_service import AidRulesRepository, Financi
 from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.errors import FinancialAidError
-from bunking.geo_normalizer.normalizer import normalize_values
+from bunking.geo_normalizer.normalizer import KnownName, KnownNameKind, normalize_values
 from bunking.geo_normalizer.school_levels import school_near
 from bunking.logging_config import TRACE, get_logger
 from bunking.sync.bunk_request_processor.data.repositories import SessionRepository
@@ -81,9 +81,16 @@ class GeoValue(BaseModel):
     country: str = ""
 
 
+class GeoKnownName(BaseModel):
+    name: str
+    kind: KnownNameKind
+    country: str = ""
+
+
 class GeoNormalizeRequest(BaseModel):
     category: GeoCategory
     values: list[GeoValue]
+    names: list[GeoKnownName] = []  # what groups already go by: staff's names, and last season's
 
 
 @router.post("/geo-normalize")
@@ -101,7 +108,8 @@ async def geo_normalize(body: GeoNormalizeRequest) -> dict[str, Any]:
 
     logger.info(f"Normalizing {len(values_list)} {body.category} values")
 
-    result = normalize_values(body.category, values_list)
+    names = [KnownName(n.name, n.kind, n.country) for n in body.names]
+    result = normalize_values(body.category, values_list, names)
 
     logger.info(f"Normalized {len(result)} values")
     return result

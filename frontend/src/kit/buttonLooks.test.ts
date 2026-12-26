@@ -51,7 +51,7 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['amberGlyph', 'cursor-pointer text-amber-600 dark:text-amber-400'],
   [
     'reportTitleFold',
-    'font-bold !font-sans !text-[13.5px] !leading-normal !tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
+    'font-bold font-sans text-[13.5px] leading-normal tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
   ],
   ['labelLink', 'text-left hover:underline'],
   ['pointerBlock', 'block cursor-pointer text-left'],

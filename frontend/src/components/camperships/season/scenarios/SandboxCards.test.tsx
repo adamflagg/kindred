@@ -32,13 +32,12 @@ describe('the three cards’ titles (V F7)', () => {
         <SandboxIncomeCard binding={binding} />
       </>
     )
-    // fonts.css styles h3 outside any layer (Fraunces, 30px), so only an important class beats it (#2954).
     for (const name of ['Tiers & Round 1', 'Equity', 'Income counting']) {
       expect(screen.getByRole('heading', { name })).toHaveClass(
-        '!font-sans',
-        '!text-[13.5px]',
-        '!leading-normal',
-        '!tracking-[inherit]'
+        'font-sans',
+        'text-[13.5px]',
+        'leading-normal',
+        'tracking-[inherit]'
       )
     }
   })
