@@ -23,20 +23,16 @@ import { Permission } from '../../constants/permissions'
 import { useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useHouseholdMedical } from '../../hooks/useWeekendRoster'
+import { PILL_PAINT } from '../../kit/kitStyles'
 import { Tooltip } from '../../kit/Tooltip'
 import { needExplainTexts, type NeedKey, type ResolvedNeedGlyph } from './needGlyphs'
 
 /**
- * The warn ink, owned here because the GLYPH is what defines it (N2) and a
- * word chip merely borrows it.
- *
- * `FamilyCard`'s `CHIP_TONE.warn` reads this constant rather than repeating
- * the string: the glyph replaced the `No power` chip that used to sit beside
- * it, and two reds for one meaning is how a palette stops meaning anything.
- * A complete literal, because Tailwind scans raw source text and a composed
- * class name emits no rule at all (#1894).
+ * The warn ink (N2): the kit's one red, the same as the word chip beside it
+ * (`PartyMarks`). Two reds for one meaning is how a palette stops meaning
+ * anything.
  */
-export const WARN_TONE = 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
+const WARN_TONE = PILL_PAINT.red
 
 /**
  * The unmet glyph: warn fill, warn BORDER, warn icon.
@@ -44,9 +40,9 @@ export const WARN_TONE = 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-r
  * The border is what distinguishes it from a word chip wearing the same fill —
  * an icon-only mark is small, and a fill alone at this size reads as a smudge.
  * The review mock sets `border-color: var(--warn-fg)`, which is this
- * `text-red-800` step on the light side and `red-300` on the dark.
+ * `text-red-700` step on the light side and `red-300` on the dark.
  */
-const GLYPH_UNMET = `${WARN_TONE} border-red-800 dark:border-red-300`
+const GLYPH_UNMET = `${WARN_TONE} border-red-700 dark:border-red-300`
 
 /**
  * The icon-only chip is a GEOMETRY, not a seventh tone.
@@ -57,11 +53,10 @@ const GLYPH_UNMET = `${WARN_TONE} border-red-800 dark:border-red-300`
  * `rounded-full`: a circle around a 12px glyph reads as a bullet, and the
  * shape difference is what says "this is a need, not a preference".
  *
- * ⚠️ 20px IS THE WORD CHIPS' OWN HEIGHT, and matching it is the point. This
- * was `p-0.5`, which is 18px — two pixels shorter than every chip it shares a
- * line with, which reads as a misalignment rather than as a smaller mark. The
- * review artifact reaches 20 with 3px of padding; `h-5 w-5` reaches it on
- * Tailwind's own scale, with `justify-center` doing what the padding did.
+ * ⚠️ 20px IS THE SHARE MARK'S OWN HEIGHT, and matching it is the point. This
+ * was `p-0.5`, which is 18px — two pixels shorter than the round marks it
+ * shares a line with, which reads as a misalignment rather than as a smaller
+ * mark. The word pill beside them is 18px and centres on the same line.
  *
  * It also closes a 2px overlap: `ui/Tooltip`'s invisible 24px hit target
  * overhung an 18px glyph by 3px a side against a 4px gap, so adjacent glyphs'
@@ -155,7 +150,7 @@ export function NeedGlyphMark({
   const { Icon, label, hueClassName, isUnmet } = glyph
   const sentence = isUnmet ? `${label} — the cabin does not meet it` : label
   const icon = (
-    <Icon className={`h-3 w-3 ${isUnmet ? 'text-red-800 dark:text-red-300' : hueClassName}`} />
+    <Icon className={`h-3 w-3 ${isUnmet ? 'text-red-700 dark:text-red-300' : hueClassName}`} />
   )
   const className = `${GLYPH_BASE} ${isUnmet ? GLYPH_UNMET : 'border-border bg-transparent'}`
 

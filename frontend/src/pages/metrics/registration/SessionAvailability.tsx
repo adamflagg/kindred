@@ -232,8 +232,8 @@ function SessionRow({
       <td className={LOOK.td}>
         {hasWaitlist ? (
           <ChipButton
-            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
-            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            shape="pill"
+            tone="amber"
             onMouseEnter={(e) =>
               onHover?.(e, genderData.waitlisted, gender, genderData.waitlisted_persons)
             }
@@ -315,8 +315,8 @@ function AGSessionRow({
       <td className={LOOK.td}>
         {hasWaitlist ? (
           <ChipButton
-            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
-            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            shape="pill"
+            tone="amber"
             onMouseEnter={(e) => onHover?.(e, session.waitlisted, '', session.waitlisted_persons)}
             onMouseMove={(e) => onMove?.(e)}
             onMouseLeave={() => onLeave?.()}
@@ -384,8 +384,8 @@ function TeenSessionRow({
       <td className={LOOK.td}>
         {hasWaitlist ? (
           <ChipButton
-            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
-            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            shape="pill"
+            tone="amber"
             onMouseEnter={(e) => onHover?.(e, session.waitlisted, '', session.waitlisted_persons)}
             onMouseMove={(e) => onMove?.(e)}
             onMouseLeave={() => onLeave?.()}
@@ -429,10 +429,7 @@ function Legend() {
         {
           key: 'total',
           swatch: (
-            <Chip
-              shape="full-1.5x0-10-b+f+border+justify-center"
-              tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
-            >
+            <Chip shape="pill" tone="amber">
               12
             </Chip>
           ),

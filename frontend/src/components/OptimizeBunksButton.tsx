@@ -121,18 +121,18 @@ const warmthStyles = {
 
 // The time chip's pick by warmth; `warmthStyles` stays because the level card reads it too.
 const WARMTH_CHIP_TONE = {
-  cool: 'blue-50.blue-600.d-blue-950_30.blue-400',
-  warm: 'green-50.green-600.d-green-950_30.green-400',
-  hot: 'orange-50.orange-600.d-orange-950_30.orange-400',
-  blazing: 'red-50.red-600.d-red-950_30.red-400',
+  cool: 'sky',
+  warm: 'ok',
+  hot: 'orange',
+  blazing: 'red',
 } as const satisfies Record<keyof typeof warmthStyles, ChipTone>
 
 // The selected level's dot, by warmth (hot and blazing pulse).
 const WARMTH_DOT_TONE = {
-  cool: 'blue-500.noink.nodark',
-  warm: 'green-500.noink.nodark',
-  hot: 'orange-500.noink.nodark.pulse',
-  blazing: 'red-500.noink.nodark.pulse',
+  cool: 'dot-cool',
+  warm: 'dot-warm',
+  hot: 'dot-hot-pulse',
+  blazing: 'dot-blazing-pulse',
 } as const satisfies Record<keyof typeof warmthStyles, ChipTone>
 
 function formatTime(seconds: number): string {
@@ -364,12 +364,8 @@ export default function OptimizeBunksButton({
                           {level.name}
                         </span>
                         <Chip
-                          shape="r-1.5x0.5-xs+mono"
-                          tone={
-                            isSelected
-                              ? WARMTH_CHIP_TONE[level.warmth]
-                              : 'muted.muted-foreground.nodark'
-                          }
+                          shape="pill"
+                          tone={isSelected ? WARMTH_CHIP_TONE[level.warmth] : 'stone'}
                         >
                           {formatTime(level.timeLimit)}
                         </Chip>
@@ -381,7 +377,7 @@ export default function OptimizeBunksButton({
                     {isSelected && (
                       <Chip
                         as="div"
-                        shape="full-0x0-inherit+h-2+w-2"
+                        shape="dot"
                         tone={WARMTH_DOT_TONE[level.warmth]}
                         className="flex-shrink-0"
                       />
