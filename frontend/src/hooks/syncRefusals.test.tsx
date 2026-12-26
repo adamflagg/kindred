@@ -28,8 +28,10 @@ import { useRunOnDemandSync } from './useRunOnDemandSync'
 import { useRunPhaseSync } from './useRunPhaseSync'
 import { useStaffApplicationsSync } from './useStaffApplicationsSync'
 import { useStaffSkillsSync } from './useStaffSkillsSync'
+import { useMultiWorkbookExport } from './useSheetsWorkbooks'
 import { useStaffVehicleInfoSync } from './useStaffVehicleInfoSync'
 import { useUnifiedSync } from './useUnifiedSync'
+import { YEAR_SYNC_TYPES } from '../components/admin/syncTypes'
 
 vi.mock('../lib/pocketbase', async () => {
   const { default: PocketBase } = await import('pocketbase')
@@ -70,7 +72,7 @@ function refuseWith(status: number, body: unknown) {
   answer = { status, body: typeof body === 'string' ? body : JSON.stringify(body) }
 }
 
-async function toastAfter(usePress: Press): Promise<string> {
+async function pressIt(usePress: Press) {
   const client = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -79,6 +81,10 @@ async function toastAfter(usePress: Press): Promise<string> {
   await act(async () => {
     await result.current.mutateAsync().catch(() => undefined)
   })
+}
+
+async function toastAfter(usePress: Press): Promise<string> {
+  await pressIt(usePress)
   const calls = (toast.error as Mock).mock.calls
   expect(calls).toHaveLength(1)
   return calls[0]?.[0] as string
@@ -119,6 +125,7 @@ const BUTTONS: Array<[string, Press]> = [
   ['Process Requests', processRequests],
   ['Run Phase', runPhase],
   ['Run Sync', runAll],
+  ['Export on the Sheets tab', press(useMultiWorkbookExport, {})],
   ['cancel a waiting sync', press(useCancelQueuedSync, 'q1')],
   ['cancel the running sync', press(useCancelRunningSync, undefined)],
 ]
@@ -140,12 +147,12 @@ describe('a sync that is already running', () => {
     ['Sync already in progress', 'Persons sync is already running.', runCard('persons')],
     [
       'sync already in progress: person_custom_values',
-      'Person Custom Values sync is already running.',
+      'Person CV sync is already running.',
       press(useRunOnDemandSync, { syncType: 'person_custom_values' }),
     ],
     [
       'sync already in progress: process_requests',
-      'Request processing is already running',
+      'Process Requests sync is already running.',
       processRequests,
     ],
     [
@@ -158,9 +165,55 @@ describe('a sync that is already running', () => {
       'Sheets Export sync is already running.',
       runCard('multi_workbook_export'),
     ],
+    [
+      'Multi-workbook export already in progress',
+      'Sheets Export sync is already running.',
+      press(useMultiWorkbookExport, {}),
+    ],
   ])('%s reads as: %s', async (error, shown, usePress) => {
     refuseWith(409, { error, status: 'running' })
     expect(await toastAfter(usePress)).toBe(shown)
+  })
+})
+
+// Every button whose press runs one job, by that job's id.
+const JOB_BUTTONS: Array<[string, Press]> = [
+  ['aid_postings', press(useAidPostingsSync, YEAR)],
+  ['camper_dietary', press(useCamperDietarySync, YEAR)],
+  ['camper_transportation', press(useCamperTransportationSync, YEAR)],
+  ['family_camp_derived', press(useFamilyCampDerivedSync, YEAR)],
+  ['financial_aid_applications', press(useFinancialAidApplicationsSync, YEAR)],
+  ['household_demographics', press(useHouseholdDemographicsSync, YEAR)],
+  ['lodging_assignments', press(useLodgingAssignmentsSync, YEAR)],
+  ['quest_registrations', press(useQuestRegistrationsSync, YEAR)],
+  ['staff_applications', press(useStaffApplicationsSync, YEAR)],
+  ['staff_skills', press(useStaffSkillsSync, YEAR)],
+  ['staff_vehicle_info', press(useStaffVehicleInfoSync, YEAR)],
+  ['bunk_assignments', runCard('bunk_assignments')],
+  ['financial_transactions', runCard('financial_transactions')],
+  ['household_custom_values', press(useRunOnDemandSync, { syncType: 'household_custom_values' })],
+  ['process_requests', processRequests],
+  ['multi_workbook_export', press(useMultiWorkbookExport, {})],
+]
+
+describe("a message calls the job by its card's name", () => {
+  const cardName = (id: string) => YEAR_SYNC_TYPES.find((type) => type.id === id)?.name
+
+  it.each(JOB_BUTTONS)('%s, when it is already running', async (id, usePress) => {
+    refuseWith(409, { error: 'Sync already in progress' })
+    expect(await toastAfter(usePress)).toBe(`${cardName(id)} sync is already running.`)
+  })
+
+  it('on a card with a hook of its own, when the job starts', async () => {
+    answer = { status: 200, body: JSON.stringify({ status: 'started' }) }
+    await pressIt(press(useFamilyCampDerivedSync, YEAR))
+    expect((toast as unknown as Mock).mock.calls[0]?.[0]).toBe('Weekend Programs sync started')
+  })
+
+  it('on the Sheets tab, when the export starts', async () => {
+    answer = { status: 200, body: JSON.stringify({ status: 'started' }) }
+    await pressIt(press(useMultiWorkbookExport, {}))
+    expect((toast as unknown as Mock).mock.calls[0]?.[0]).toBe('Sheets Export sync started')
   })
 })
 

@@ -1,65 +1,16 @@
 import { useEffect, useRef } from 'react'
 import toast from '../kit/toast'
 import { useSyncStatusAPI, type SyncStatus, type SyncStatusResponse } from './useSyncStatusAPI'
+import { SYNC_TYPES } from '../components/admin/syncTypes'
 import { invalidateSyncData } from '../utils/queryClient'
 import { formatStatsText, personsSubEntityLines } from '../utils/syncStatsText'
 
-// Map sync type IDs to display names. Exported so kindred#2593's coverage guard
-// (useSyncCompletionToasts.test.ts) can compare its keys against the backend's own
-// statusSyncTypes() (pocketbase/sync/api.go) -- a job absent from this map gets no
-// completion toast and no invalidateSyncData() call on completion.
-export const SYNC_DISPLAY_NAMES: Record<string, string> = {
-  // Global sync types (cross-year)
-  person_tag_defs: 'Tag Definitions',
-  custom_field_defs: 'Field Definitions',
-  staff_lookups: 'Staff Lookups',
-  financial_lookups: 'Financial Lookups',
-  // Current year sync types
-  session_groups: 'Session Groups',
-  sessions: 'Sessions',
-  divisions: 'Divisions',
-  attendees: 'Attendees',
-  persons: 'Persons',
-  bunks: 'Bunks',
-  bunk_plans: 'Bunk Plans',
-  bunk_assignments: 'Assignments',
-  staff: 'Staff',
-  financial_transactions: 'Financial Transactions',
-  // Daily-cron-only jobs (kindred#2591/#2593): no manual trigger, but their status still
-  // transitions running -> success/failed on the payload, so they still need a display name
-  // for the toast and still need invalidateSyncData() to fire on completion.
-  person_custom_values_family_camp: 'Person CV (Family Camp)',
-  household_custom_values_family_camp: 'Household CV (Family Camp)',
-  reconcile_request_lifecycle: 'Reconcile Request Lifecycle',
-  bunk_requests: 'Intake Requests',
-  jotform_submissions: 'Jotform Submissions',
-  aid_google_form_responses: 'Adult Aid Form',
-  process_requests: 'Process Requests',
-  // Transform phase (derived tables)
-  family_camp_derived: 'Weekend Programs',
-  lodging_assignments: 'Lodging Assignments',
-  staff_skills: 'Staff Skills',
-  financial_aid_applications: 'FA Applications',
-  aid_postings: 'Aid Ledger',
-  grant_placements: 'Grant Placements',
-  household_demographics: 'Demographics',
-  camper_dietary: 'Dietary',
-  camper_transportation: 'Transportation',
-  quest_registrations: 'Quest Registrations',
-  staff_applications: 'Staff Applications',
-  staff_vehicle_info: 'Staff Vehicles',
-  normalize_geographic: 'Normalize Geo',
-  enrollment_snapshots: 'Enrollment Snapshots',
-  // kindred#2593: pre-existing gap the coverage guard below caught -- present as a card
-  // (syncTypes.ts) with a working Run button since #1416/#1417, but never listed here, so it
-  // has never fired a completion toast or an invalidateSyncData() call on its own.
-  stranded_assignment_cleanup: 'Stranded Assignment Cleanup',
-  // Export phase
-  multi_workbook_export: 'Sheets Export',
-  // On-demand sync types
-  person_custom_values: 'Person Custom Values',
-  household_custom_values: 'Household Custom Values',
-}
+// Every job with a card, by the card's name. A job absent from this map gets no completion toast
+// and no invalidateSyncData() call on completion, so useSyncCompletionToasts.test.ts compares its
+// keys against the backend's own statusSyncTypes() (pocketbase/sync/api.go, kindred#2593).
+export const SYNC_DISPLAY_NAMES: Record<string, string> = Object.fromEntries(
+  SYNC_TYPES.map((type) => [type.id, type.name])
+)
 
 // formatStatsText moved to utils/syncStatsText.ts so the Sync card can share it without
 // importing this hook; re-exported here for its existing callers and tests.

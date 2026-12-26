@@ -4,7 +4,7 @@ import { AidWriteError } from '../../../services/camperships/aidApi'
 import type { ApiAidGridRow } from '../../../types/api-types'
 import { INTAKE_WORDS, originReason } from '../intake/intakeModel'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { AttentionChip } from './NeedsAttentionCell'
 import { attentionFor, OPEN_REQUEST, type NextStep } from './attention'
 import { householdLabelOf } from './cells'
@@ -94,7 +94,7 @@ function MarkPostedStep({
           mark(amount)
         }}
       >
-        {`${label} · locks ${formatMoney(amount)}`}
+        {`${label} · locks ${formatExactMoney(amount)}`}
       </button>
       {offer !== null && (
         <button
@@ -106,7 +106,7 @@ function MarkPostedStep({
             mark(offer)
           }}
         >
-          {`${label} at ${formatMoney(offer)}`}
+          {`${label} at ${formatExactMoney(offer)}`}
         </button>
       )}
     </span>

@@ -5,7 +5,7 @@ import type { ApiAidToPlaceLine } from '../../../types/api-types'
 import { Modal } from '../../../kit/Modal'
 import { KIT_BTN, KIT_BTN2, KIT_POPEN_META } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { bulkBody, estimateLocked, MAX_BULK_LINES, type BulkPlan } from './bulkPlaceModel'
 import { refusalWords } from './refusal'
 import {
@@ -60,7 +60,7 @@ export function BulkPlaceDialog({
   const marked = estimateLocked(plan)
   const marking =
     marked > 0
-      ? `marks ${formatMoney(marked)} Posted`
+      ? `marks ${formatExactMoney(marked)} Posted`
       : 'places the money; Posted stays to check by hand'
   const close = () => {
     if (inFlight.current) return
@@ -173,7 +173,7 @@ export function BulkPlaceDialog({
               className="truncate"
               title={`${familyOf(line)}: ${lineWords(line)} → ${suggestionWords(line).replace(/^Place on /, '')}`}
             >
-              {`${familyOf(line)}: ${formatMoney(line.amount)} → ${suggestionShort(line).replace(/^Place on /, '')}`}
+              {`${familyOf(line)}: ${formatExactMoney(line.amount)} → ${suggestionShort(line).replace(/^Place on /, '')}`}
               {hidden ? ' (hidden by the search)' : ''}
             </li>
           ))}

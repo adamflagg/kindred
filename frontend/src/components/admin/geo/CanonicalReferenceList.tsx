@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
 import { EmptyPanel, ErrorPanel, StateLine } from '../../../kit/States'
-import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
+import { Segmented } from '../../../kit/Segmented'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
@@ -97,26 +97,15 @@ export function CanonicalReferenceList({
           )}
           <div className="flex-1" />
           {/* Sort toggle */}
-          <div className={SWITCH_WELL.tint}>
-            <SwitchButton
-              look="tint-left"
-              type="button"
-              on={sortMode === 'popular'}
-              onClick={() => setSortMode('popular')}
-              icon={ArrowDownWideNarrow}
-            >
-              Popular
-            </SwitchButton>
-            <SwitchButton
-              look="tint-right"
-              type="button"
-              on={sortMode === 'alpha'}
-              onClick={() => setSortMode('alpha')}
-              icon={ArrowDownAZ}
-            >
-              A-Z
-            </SwitchButton>
-          </div>
+          <Segmented
+            label="Sort"
+            value={sortMode}
+            options={[
+              { value: 'popular', label: 'Popular', icon: ArrowDownWideNarrow },
+              { value: 'alpha', label: 'A-Z', icon: ArrowDownAZ },
+            ]}
+            onChange={setSortMode}
+          />
         </div>
       )}
 

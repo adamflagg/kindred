@@ -7,6 +7,8 @@ import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { RequestEditableHeader } from './RequestEditableHeader'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
+import { usePermissions } from '../hooks/usePermissions'
+import { Permission } from '../constants/permissions'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
@@ -51,10 +53,20 @@ function RequestCard({
 }: {
   request: BunkRequestsResponse
   isCurrent?: boolean
-  onAction?: (action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void
-  onUpdate?: (requestId: string, updates: Partial<BunkRequestsResponse>) => void
+  onAction?:
+    ((action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void) | undefined
+  onUpdate?: ((requestId: string, updates: Partial<BunkRequestsResponse>) => void) | undefined
   personMap?: Map<number, PersonsResponse>
 }) {
+  // The server leaves these fields out for anyone without bunking.manage; for staff with it they are
+  // always there, if blank.
+  const wordsSent = [
+    request.original_text,
+    request.source_detail,
+    request.source_fragment,
+    request.parse_notes,
+    request.metadata,
+  ].some((words) => words !== undefined)
   return (
     <Card as="article" surface="flat" className="overflow-hidden">
       <header className="border-border/60 from-forest-50/50 dark:from-forest-900/10 grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-gradient-to-b to-transparent px-4 py-3">
@@ -62,7 +74,7 @@ function RequestCard({
           request={request}
           year={request.year}
           {...(personMap ? { personMap } : {})}
-          onUpdate={(updates) => onUpdate?.(request.id, updates)}
+          onUpdate={onUpdate && ((updates) => onUpdate(request.id, updates))}
           isCurrent={isCurrent}
         />
         <div className="flex items-center gap-2">
@@ -72,7 +84,11 @@ function RequestCard({
           </Chip>
           {request.staff_touched && (
             <Chip
-              title="A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
+              title={
+                wordsSent
+                  ? "A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
+                  : 'A staff user has manually edited this request.'
+              }
               shape="pill"
               tone="stone"
             >
@@ -109,8 +125,12 @@ function RequestCard({
           )}
         </div>
       </header>
-      <div className="grid grid-cols-1 md:grid-cols-2">
-        <section className="border-border/60 border-b p-4 md:border-r md:border-b-0">
+      <div className={wordsSent ? 'grid grid-cols-1 md:grid-cols-2' : undefined}>
+        <section
+          className={
+            wordsSent ? 'border-border/60 border-b p-4 md:border-r md:border-b-0' : 'px-4 pt-3 pb-1'
+          }
+        >
           <h4 className="text-muted-foreground mb-2 flex items-center gap-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
             Source
             {request.source_field && (
@@ -120,6 +140,7 @@ function RequestCard({
             )}
           </h4>
           {(() => {
+            if (!wordsSent) return null
             const body = request.original_text || request.source_detail || request.source_fragment
             if (!body) {
               return (
@@ -135,14 +156,16 @@ function RequestCard({
             )
           })()}
         </section>
-        <section className="p-4">
-          <h4 className="text-muted-foreground mb-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
-            Processing Notes (AI Generated)
-          </h4>
-          <div className="text-foreground text-sm leading-relaxed">
-            {request.parse_notes || <span className="text-muted-foreground italic">None.</span>}
-          </div>
-        </section>
+        {wordsSent && (
+          <section className="p-4">
+            <h4 className="text-muted-foreground mb-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
+              Processing Notes (AI Generated)
+            </h4>
+            <div className="text-foreground text-sm leading-relaxed">
+              {request.parse_notes || <span className="text-muted-foreground italic">None.</span>}
+            </div>
+          </section>
+        )}
       </div>
       <footer className="bg-muted/40 border-border/60 text-muted-foreground flex items-center gap-3 border-t px-4 py-2 text-xs">
         <span className="font-mono text-[11px]">
@@ -162,6 +185,8 @@ export function AllCamperRequestsModal({
   currentRequestId,
 }: AllCamperRequestsModalProps) {
   const { user, isLoading: isAuthLoading } = useAuth()
+  // PocketBase refuses these writes without it, so the window offers none.
+  const canManage = usePermissions().hasPermission(Permission.BUNKING_MANAGE)
   const queryClient = useQueryClient()
   const headingId = useId()
 
@@ -349,8 +374,8 @@ export function AllCamperRequestsModal({
                 key={req.id}
                 request={req}
                 isCurrent={req.id === currentRequestId}
-                onAction={handleAction}
-                onUpdate={handleRequestUpdate}
+                onAction={canManage ? handleAction : undefined}
+                onUpdate={canManage ? handleRequestUpdate : undefined}
                 personMap={personMap}
               />
             ))}
@@ -366,8 +391,8 @@ export function AllCamperRequestsModal({
                 <RequestCard
                   request={agePref}
                   isCurrent={agePref.id === currentRequestId}
-                  onAction={handleAction}
-                  onUpdate={handleRequestUpdate}
+                  onAction={canManage ? handleAction : undefined}
+                  onUpdate={canManage ? handleRequestUpdate : undefined}
                   personMap={personMap}
                 />
               </>

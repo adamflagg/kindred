@@ -191,6 +191,35 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     )
   })
 
+  it('keeps the cents wherever a sentence is checked against CampMinder (D74)', () => {
+    const base = ROW_SAMUEL.confirmation!
+    const reconciling = (over: Partial<typeof base>) =>
+      gridRow({
+        confirmation: { ...base, reconciled: false, ...over },
+        queues: ['not_reconciled'],
+      })
+    const short = reconciling({ status: 'short', locked: 865, in_campminder: 864.72, gap: -0.28 })
+    expect(attentionFor(short, 'not_reconciled', TODAY)?.item).toMatchObject({
+      pill: 'Short $0.28',
+      fact: 'CampMinder shows $864.72.',
+    })
+    const missing = reconciling({ status: 'not_in_campminder', locked: 864.72, in_campminder: 0 })
+    expect(attentionFor(missing, 'not_reconciled', TODAY)?.item.fact).toBe(
+      'Posted $864.72; the last sync found nothing for it.'
+    )
+    const live = {
+      ...ROW_RILEY,
+      confirmation: { ...ROW_RILEY.confirmation!, in_campminder: 1290.4 },
+    }
+    expect(attentionFor(live, 'to_reverse', TODAY, true)?.item.fact).toContain(
+      '$1,290.40 still live in CampMinder'
+    )
+    const lower = gridRow({ todos: [{ code: 'lower_award', message: '', amount: 87.72 }] })
+    expect(attentionFor(lower, 'all', TODAY)?.item.pill).toBe('Lower award $87.72')
+    const refund = gridRow({ todos: [{ code: 'refund_grant', message: '', amount: 1500.5 }] })
+    expect(attentionFor(refund, 'all', TODAY)?.item.pill).toBe('Refund $1,500.50')
+  })
+
   it("says how much CampMinder still holds on a request to reverse, from the ledger's own figure", () => {
     // The server's To reverse means live ledger lines remain: the amount is what CampMinder holds,
     // not the lock (Ruling 2026-10-01 (plan review), number-meaning fix 2).

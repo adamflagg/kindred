@@ -21,7 +21,7 @@ import {
   KIT_POPEN_META,
 } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { previewRefusalWords, refusalWords } from './refusal'
 import { initialInputs, readSplit, wholeLineOn, type SplitInputs } from './splitModel'
 import {
@@ -161,8 +161,8 @@ export function PlaceEditor({
 
   const head =
     mode === 'split'
-      ? `Split ${formatMoney(line.amount)}`
-      : `Place all ${formatMoney(line.amount)} on one request`
+      ? `Split ${formatExactMoney(line.amount)}`
+      : `Place all ${formatExactMoney(line.amount)} on one request`
   // The dependent choice, in the right column and always on screen: switched off, not hidden, until
   // there is something to preview (§24).
   const side = (

@@ -21,7 +21,7 @@ import type { ReportHeading } from '../../../kit/report'
 import {
   countValue,
   averageValue,
-  wholeMoneyValue,
+  moneyValue,
   pctValue,
   textValue,
   type ReportColumn,
@@ -95,9 +95,9 @@ export function programColumns(noteOf: NoteOf): ReportColumn[] {
 function sixCells(block: ApiAidRoundBlock): ReportValue[] {
   return [
     countValue(block.apps),
-    wholeMoneyValue(block.requested),
-    wholeMoneyValue(block.requested_as_typed),
-    wholeMoneyValue(block.awarded),
+    moneyValue(block.requested),
+    moneyValue(block.requested_as_typed),
+    moneyValue(block.awarded),
     averageValue(block.average_request),
     averageValue(block.average_award),
     pctValue(block.pct_awarded),
@@ -136,8 +136,8 @@ function cells(label: ReportValue, row: ApiAidProgramRow): ReportValue[] {
     ...sixCells(row.round1),
     ...sixCells(row.round2),
     countValue(row.round3.apps),
-    wholeMoneyValue(row.round3.awarded),
-    wholeMoneyValue(row.total_awarded),
+    moneyValue(row.round3.awarded),
+    moneyValue(row.total_awarded),
   ]
 }
 

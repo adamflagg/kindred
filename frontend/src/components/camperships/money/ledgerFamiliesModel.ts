@@ -7,7 +7,7 @@ import { sessionName } from '../../../utils/sessionName'
 import type { ApiAidLedgerLevel, ApiAidLedgerTotal } from '../../../types/api-types'
 import { asOfQuery, type AidAsOf } from '../view/asOf'
 import { aidCsvFilename } from '../export/csvName'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import type { PillTone } from '../../../kit/kitStyles'
 import type { PickerOption } from '../../../kit/pickerWords'
 
@@ -177,7 +177,7 @@ export function unclassifiedNote(
   if (!unclassified || unclassified <= 0) return null
   return filtered
     ? 'Outside grants may include money needing a decision'
-    : `Outside grants incl. ${formatMoney(unclassified)} needing a decision`
+    : `Outside grants incl. ${formatExactMoney(unclassified)} needing a decision`
 }
 
 /** What the total row's hint says about the totals (mock `TIP`), in the label's title. */
@@ -212,7 +212,7 @@ export function linesHeading(
 ): { title: string; desc: string } {
   const reversedWords = reversed === 0 ? '' : `, ${String(reversed)} reversed (struck, not counted)`
   return {
-    title: `${LEDGER_TOTAL_WORDS[total]} ${formatMoney(amount)}`,
+    title: `${LEDGER_TOTAL_WORDS[total]} ${formatExactMoney(amount)}`,
     desc: `the ${String(lines)} ${lines === 1 ? 'line' : 'lines'} behind it${reversedWords}`,
   }
 }

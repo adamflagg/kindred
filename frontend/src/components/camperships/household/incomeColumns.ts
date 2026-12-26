@@ -11,7 +11,7 @@
 import type { ApiAidAnswer, ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { isRetired } from '../../../utils/retired'
 import { formOwner } from './formsModel'
-import { answerValue } from './householdModel'
+import { answerValue, answersApart } from './householdModel'
 import { conflictsOf, type FieldConflict, type Variant } from './incomeModel'
 
 const HOLD_CODE = 'household_income_conflict'
@@ -84,7 +84,11 @@ export function formFigure(
   const variant = conflict.variants.find((v) => v.personCmIds.includes(personCmId))
   if (variant === undefined) return { text: '—', struck: false }
   return {
-    text: answerValue(answer.field, String(variant.value)),
+    text: answerValue(
+      answer.field,
+      String(variant.value),
+      answersApart(conflict.variants.map((v) => v.value))
+    ),
     struck: answer.corrected && variant.value !== Number(answer.effective),
   }
 }

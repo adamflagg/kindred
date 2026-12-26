@@ -1,10 +1,6 @@
-import { createSyncMutation } from './createSyncMutation'
+import { createJobSync } from './createSyncMutation'
 
 /**
  * Hook for running the financial aid applications computation sync.
  */
-export const useFinancialAidApplicationsSync = createSyncMutation<number>({
-  endpoint: (year) => `/api/custom/sync/financial-aid-applications?year=${year}`,
-  displayName: 'FA Applications',
-  alreadyRunningMessage: 'FA Applications sync is already running.',
-})
+export const useFinancialAidApplicationsSync = createJobSync('financial_aid_applications')

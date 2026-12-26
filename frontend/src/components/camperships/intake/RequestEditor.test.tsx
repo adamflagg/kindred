@@ -121,6 +121,16 @@ describe("a session chip's request (B4)", () => {
     expect(screen.getByText(words)).toBeInTheDocument()
   })
 
+  it('keeps the cents beside the old amount when they are all that changes', async () => {
+    renderEditor(EMMA, 'reqemma0000001')
+    await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
+    const amount = screen.getByLabelText('Amount')
+    await userEvent.clear(amount)
+    await userEvent.type(amount, '3000.40')
+    expect(screen.getByText('was $3,000')).toBeInTheDocument()
+    expect(screen.getByText('Saving makes the request $3,000.40.')).toBeInTheDocument()
+  })
+
   it('Correct… switches to the amount, says what it was and what saving does, and saves a correction', async () => {
     const { onSaved } = renderEditor(EMMA, 'reqemma0000001')
     await userEvent.click(screen.getByRole('button', { name: 'Correct…' }))
