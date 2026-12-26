@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '../test/testUtils'
 import userEvent from '@testing-library/user-event'
 import { BunkRequestRow } from './BunkRequestRow'
+import { CHIP_SHAPES, CHIP_TONES } from '../kit/chipLooks'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
 function makeRequest(overrides: Partial<BunkRequestsResponse> = {}): BunkRequestsResponse {
@@ -109,7 +110,7 @@ describe('BunkRequestRow', () => {
     expect(screen.getByText(/Olivia Chen/)).toBeInTheDocument()
   })
 
-  it('renders the mutual badge (full-1.5x0.5-10-m shape, forest tone) when is_reciprocal is true', () => {
+  it('renders the mutual badge (the kit pill, green) when is_reciprocal is true', () => {
     render(
       <BunkRequestRow
         request={makeRequest({
@@ -122,20 +123,7 @@ describe('BunkRequestRow', () => {
     )
     const badge = screen.getByText('mutual')
     expect(badge).toBeInTheDocument()
-    for (const token of [
-      'bg-forest-100',
-      'dark:bg-forest-900/50',
-      'text-forest-700',
-      'dark:text-forest-300',
-      'flex-shrink-0',
-      'rounded-full',
-      'px-1.5',
-      'py-0.5',
-      'text-[10px]',
-      'font-medium',
-    ]) {
-      expect(badge).toHaveClass(token)
-    }
+    expect(badge).toHaveClass(...`${CHIP_SHAPES.pill} ${CHIP_TONES.ok}`.split(' '))
   })
 
   it('does not render mutual badge when is_reciprocal is false', () => {

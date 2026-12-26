@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES } from '../kit/chipLooks'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 
@@ -141,6 +142,20 @@ beforeEach(() => {
     pending(1000005),
   ]
   return () => vi.useRealTimers()
+})
+
+describe("SessionList's pills at the end of a row", () => {
+  it('draws the review number and the campers without a cabin at the roomier row size', async () => {
+    state.attendees = [
+      { id: 'a1', session: 's2', person: 'p1', expand: { person: { gender: 'F' } } },
+    ]
+    renderList()
+    const session = within(await row('Session 2'))
+    const review = await session.findByText('3 review')
+    expect(review).toHaveClass(...CHIP_SHAPES.row.split(' '))
+    expect(review.previousElementSibling).toHaveTextContent(/^1$/)
+    expect(review.previousElementSibling).toHaveClass(...CHIP_SHAPES.row.split(' '))
+  })
 })
 
 describe("SessionList's review number", () => {

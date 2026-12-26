@@ -6,6 +6,9 @@ import type { Camper } from '../types/app-types'
 import { normalizeGender } from './genderUtils'
 import { isAgSession } from './sessionTypePredicates'
 
+/** What a cabin sleeps. The solver places nobody when a group is larger than that. */
+export const MAX_GROUP_SIZE = 12
+
 interface MateSession {
   cm_id: number
   name: string
@@ -18,11 +21,26 @@ export interface GroupMate {
   session: MateSession | undefined
 }
 
+interface EnrolmentRow {
+  expand?: { attendee?: { status_id?: number | null; retired_at?: string | null } }
+}
+
 /** A saved member's row. Gender is on the person, in CampMinder's codes: attendees has none. */
 export interface GroupMemberRow {
   expand?: {
-    attendee?: { expand?: { person?: { gender?: string }; session?: Partial<MateSession> } }
+    attendee?: {
+      expand?: { person?: { gender?: string }; session?: Partial<MateSession> }
+    }
   }
+}
+
+/**
+ * Whether a saved member is shown and counted. One who cancelled, or is gone from CampMinder, is left out everywhere,
+ * as on the board and in the solver. Their row is never deleted: if they enroll again they are back in the group.
+ */
+export function needsBed({ expand }: EnrolmentRow): boolean {
+  const { status_id: status, retired_at: retiredAt } = expand?.attendee ?? {}
+  return (status ?? 2) === 2 && !retiredAt
 }
 
 export function memberAsMate(member: GroupMemberRow): GroupMate {

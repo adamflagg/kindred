@@ -1,6 +1,7 @@
 import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
+import { ownSourceField } from '../utils/ownSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { liveRequestsFilter } from '../hooks/session/pendingRequests'
@@ -472,6 +473,18 @@ export default function RequestReviewPanel({
     enabled: !isAuthLoading && !!user && !!requestToSplit,
   })
 
+  // Which source was the kept request's own: the merge wrote over it with the strongest one.
+  const { data: ownSourceLinks, isLoading: isLoadingOwnSourceLink } = useQuery({
+    queryKey: queryKeys.ownSourceLink(requestToSplit?.id),
+    queryFn: async () => {
+      if (!requestToSplit) return []
+      return pb.collection('bunk_request_sources').getFullList<{ source_field: string }>({
+        filter: `bunk_request = "${requestToSplit.id}" && is_primary = true`,
+      })
+    },
+    enabled: !isAuthLoading && !!user && !!requestToSplit,
+  })
+
   // Transform absorbed requests + kept request into source links format for SplitRequestModal
   // The "primary" entry is the kept request itself, absorbed requests are non-primary
   const sourceLinks = useMemo(() => {
@@ -493,7 +506,9 @@ export default function RequestReviewPanel({
       const metadata = requestToSplit.metadata as Record<string, unknown> | null
       links.push({
         original_request_id: requestToSplit.id,
-        source_field: requestToSplit.source_field || 'Unknown',
+        source_field:
+          ownSourceField(requestToSplit, absorbedRequestsData, ownSourceLinks?.[0]?.source_field) ||
+          'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
@@ -519,10 +534,10 @@ export default function RequestReviewPanel({
     }
 
     return links
-  }, [requestToSplit, absorbedRequestsData])
+  }, [requestToSplit, absorbedRequestsData, ownSourceLinks])
 
   // Loading state includes both the request itself and absorbed requests
-  const isLoadingSourceLinks = isLoadingAbsorbedRequests
+  const isLoadingSourceLinks = isLoadingAbsorbedRequests || isLoadingOwnSourceLink
 
   // Track which merged request rows need source links loaded (lazy loading)
   const [expandedMergedRequestId, setExpandedMergedRequestId] = useState<string | null>(null)
@@ -1070,7 +1085,7 @@ export default function RequestReviewPanel({
             <Filter className="text-primary h-5 w-5" />
             <ToolbarText variant="requestsTitle">Requests</ToolbarText>
             {reviewCount > 0 && (
-              <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
+              <Chip shape="pill" tone="amber">
                 {reviewCount}
               </Chip>
             )}
@@ -1292,6 +1307,12 @@ export default function RequestReviewPanel({
                       request.requestee_id > 0 ? personMap.get(request.requestee_id) : undefined
                     const isExpanded = expandedRows.has(request.id)
                     const rowHasMultipleSources = hasMultipleSources(request)
+                    // After a split the links stay on this request, so its source list says which still count.
+                    const contributingSources = expandedSourceLinks.filter(
+                      (link) =>
+                        !Array.isArray(request.source_fields) ||
+                        request.source_fields.includes(link.source_field)
+                    )
 
                     return (
                       <div
@@ -1338,9 +1359,9 @@ export default function RequestReviewPanel({
                                         <LoadingBlock variant="inline">
                                           Loading source details...
                                         </LoadingBlock>
-                                      ) : expandedSourceLinks.length > 0 ? (
+                                      ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
-                                          {expandedSourceLinks.map((source, idx) => {
+                                          {contributingSources.map((source, idx) => {
                                             return (
                                               <div
                                                 key={source.original_request_id || idx}
@@ -1356,10 +1377,7 @@ export default function RequestReviewPanel({
                                                     {formatSourceField(source.source_field)}
                                                   </span>
                                                   {source.is_primary && (
-                                                    <Chip
-                                                      shape="r-1.5x0.5-xs-m+f+gap-1"
-                                                      tone="primary_10.primary.nodark"
-                                                    >
+                                                    <Chip shape="pill" tone="ok">
                                                       <Star className="h-3 w-3" />
                                                       Primary
                                                     </Chip>
@@ -1523,19 +1541,13 @@ export default function RequestReviewPanel({
               <div>
                 <p className="mb-1.5 font-medium">Confidence:</p>
                 <div className="flex flex-wrap gap-2">
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50.forest-700.d-forest-900_30.forest-300"
-                  >
-                    <CheckCheck className="mr-1 h-3 w-3" /> 95%+ Auto-resolved
+                  <Chip shape="pill" tone="ok">
+                    <CheckCheck /> 95%+ Auto-resolved
                   </Chip>
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50_70.forest-600.d-forest-900_20.forest-400"
-                  >
-                    <CheckCircle className="mr-1 h-3 w-3" /> 85-94% Spot-check
+                  <Chip shape="pill" tone="ok">
+                    <CheckCircle /> 85-94% Spot-check
                   </Chip>
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-50.amber-700.d-amber-900_30.amber-300">
+                  <Chip shape="pill" tone="amber">
                     &lt;85% Review needed
                   </Chip>
                 </div>
@@ -1545,16 +1557,12 @@ export default function RequestReviewPanel({
                 <div className="flex flex-wrap gap-2">
                   {(['exact_match', 'needs_review', 'target_not_attending', 'other'] as const).map(
                     (reason) => (
-                      <Chip key={reason} shape="r-1.5x0.5-10-sb+f" tone={dispositionTone(reason)}>
+                      <Chip key={reason} shape="mark" tone={dispositionTone(reason)}>
                         {formatDispositionReason(reason)}
                       </Chip>
                     )
                   )}
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="forest-100.forest-700.d-forest-900_50.forest-300"
-                    className="flex-shrink-0"
-                  >
+                  <Chip shape="pill" tone="ok">
                     mutual
                   </Chip>
                 </div>

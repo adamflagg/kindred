@@ -43,7 +43,16 @@ const row = (id: string, name: string, mergedInto = ''): Row => ({
   metadata: {},
 })
 
+interface Link {
+  bunk_request: string
+  original_request: string
+  source_field: string
+  is_primary: boolean
+}
+
 let stored: Row[]
+/** Which answers stand behind each request. */
+let links: Link[]
 /** Resolves the read of the Split window's list; a test swaps it to hold that read back. */
 let listGate: Promise<void>
 
@@ -53,6 +62,11 @@ const ok = (body: object) => ({ ok: true, json: async () => body })
 function serve() {
   collection.mockImplementation((name: string) => ({
     getFullList: async ({ filter = '' }: { filter?: string } = {}) => {
+      if (name === 'bunk_request_sources') {
+        const requestId = /bunk_request = "(\w+)"/.exec(filter)?.[1]
+        const primaryOnly = filter.includes('is_primary = true')
+        return links.filter((l) => l.bunk_request === requestId && (l.is_primary || !primaryOnly))
+      }
       if (name !== 'bunk_requests') return []
       const keptId = /merged_into = "(\w+)"/.exec(filter)?.[1]
       if (keptId) await listGate
@@ -143,6 +157,7 @@ describe("the Split window's list", () => {
   beforeEach(() => {
     window.localStorage.clear()
     listGate = Promise.resolve()
+    links = []
     stored = [
       { ...row('kept', 'Pilar Birdsong'), metadata: { merged_from: ['first', 'second'] } },
       row('first', 'Quiana Voss', 'kept'),
@@ -203,5 +218,50 @@ describe("the Split window's list", () => {
     expect(ticks()).toEqual({ first: false, second: true })
     arrive()
     await waitFor(() => expect(ticks()).toEqual({ first: false, second: true, third: true }))
+  })
+})
+
+describe('a staff note that two other requests were merged into', () => {
+  /** The merge gave the note the form's source, because a family's request counts for more. */
+  beforeEach(() => {
+    window.localStorage.clear()
+    listGate = Promise.resolve()
+    stored = [
+      {
+        ...row('kept', 'Pilar Birdsong'),
+        source_fields: ['bunking_notes', 'bunk_request_form'],
+        metadata: { merged_from: ['form', 'note'] },
+      },
+      row('form', 'Quiana Voss', 'kept'),
+      { ...row('note', 'Bianca Quesada', 'kept'), source_field: 'bunking_notes' },
+    ]
+    links = [
+      { original_request: 'onote', source_field: 'bunking_notes', is_primary: true },
+      { original_request: 'oform', source_field: 'bunk_request_form', is_primary: false },
+    ].map((link) => ({ bunk_request: 'kept', ...link }))
+  })
+
+  const remaining = () => screen.getByText(/^Remaining sources:/).textContent
+
+  it('says what is left before the split: the note', async () => {
+    serve()
+    await openSplit()
+
+    await waitFor(() => expect(remaining()).toBe('Remaining sources: Bunking Notes'))
+    await userEvent.click(box('form'))
+    expect(remaining()).toBe('Remaining sources: Bunking Notes, Bunk Request Form')
+  })
+
+  it('no longer lists the answer of a request that was split off', async () => {
+    // As the server leaves it: the form's link stays, its source is off the list.
+    stored = stored
+      .filter((r) => r.id !== 'form')
+      .map((r) => (r.id === 'kept' ? { ...r, source_fields: ['bunking_notes'] } : r))
+    serve()
+    await userEvent.click(await screen.findByTestId('request-row-expand-button'))
+
+    const sources = (await screen.findByText('Contributing Sources')).parentElement as HTMLElement
+    expect(await within(sources).findByText('Bunking Notes')).toBeInTheDocument()
+    expect(within(sources).queryByText('Bunk Request Form')).not.toBeInTheDocument()
   })
 })
