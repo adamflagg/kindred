@@ -567,8 +567,8 @@ class TestSessionMax:
         [{}, {9100022: None}, {9100022: 0}, {9100002: None, 9100021: None, 9100022: None}],
         ids=["all", "a cabin's", "a cabin's 0", "none"],
     )
-    async def test_every_page_reads_one_max(self, changed: dict[int, int | None]) -> None:
-        typed = {**ALL_MAXES, **changed}
+    async def test_every_page_reads_one_max(self, changed: dict[int | str, int | None]) -> None:
+        typed: dict[int | str, int | None] = {**ALL_MAXES, **changed}
         world = whole_summer(maxes={2027: {k: v for k, v in typed.items() if v is not None}})
         today = {r.session_name: (r.enrolled, r.max, r.max_missing) for r in (await world.today()).rows}
         forecast = {r.session_name: (r.enrolled, r.max, r.max_missing) for r in top_rows(await world.forecast())}
