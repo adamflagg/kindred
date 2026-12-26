@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  KIT_AMBER_NOTE,
-  KIT_FLABEL,
-  KIT_FIELD,
-  KIT_LINK_SM,
-  KIT_SMALL,
-} from '../../../../kit/tokens'
+import { KIT_AMBER_NOTE, KIT_FIELD, KIT_FIELD_LABEL, KIT_LINK_SM } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { bandsOf, countNote, evenOf, type Band } from './tierGrid'
 
@@ -87,7 +81,7 @@ export function TiersEditor({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
           Start $
           <input
             aria-label="Start"
@@ -96,7 +90,7 @@ export function TiersEditor({
             onChange={(e) => setStart(e.target.value)}
           />
         </label>
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
+        <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
           Band width $
           <input
             aria-label="Band width"
@@ -107,19 +101,20 @@ export function TiersEditor({
             onChange={(e) => setWidth(e.target.value)}
           />
         </label>
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
-          Tiers
-          <input
-            aria-label="Tiers"
-            className={`${KIT_FIELD} w-14 text-right`}
-            value={count}
-            onChange={(e) => setCount(e.target.value)}
-          />
-          {count !== String(was) && (
-            <span className="text-amber-700 dark:text-amber-400">{`was ${String(was)}`}</span>
-          )}
-        </label>
-        <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
+        {/* The "was" sits beside the label, not in it, so it does not turn bold with it. */}
+        <span className="inline-flex items-center gap-1.5">
+          <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
+            Tiers
+            <input
+              aria-label="Tiers"
+              className={`${KIT_FIELD} w-14 text-right`}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+            />
+          </label>
+          {count !== String(was) && <span className={KIT_AMBER_NOTE}>{`was ${String(was)}`}</span>}
+        </span>
+        <label className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1.5`}>
           Income ceiling
           <DefRef n={3} /> $
           <input
@@ -135,7 +130,7 @@ export function TiersEditor({
       {byHand && (
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: Math.max(0, Number(count) - 1) }, (_, i) => (
-            <label key={i} className={`${KIT_SMALL} inline-flex items-center gap-1`}>
+            <label key={i} className={`${KIT_FIELD_LABEL} inline-flex items-center gap-1`}>
               {`Tier ${String(i + 1)} top $`}
               <input
                 aria-label={`Tier ${String(i + 1)} top`}

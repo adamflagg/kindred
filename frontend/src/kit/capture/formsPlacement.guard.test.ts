@@ -45,7 +45,8 @@ const KIT_FIELD_COMPOSITION = /\$\{(KIT_FIELD(?:_SEARCH|_AREA|_LABEL)?)\}\s+([^`
 const FIELD_EXTRAS: Readonly<Record<string, RegExp>> = {
   KIT_FIELD: /^(?:text-right|text-center|tabular-nums)$/,
   KIT_FIELD_AREA: /^(?:field-sizing-content|max-h-\S+)$/,
-  KIT_FIELD_LABEL: /^(?:flex|items-center|gap-\S+|whitespace-nowrap)$/,
+  KIT_FIELD_LABEL:
+    /^(?:flex|inline-flex|flex-col|flex-\[\S+\]|items-center|gap-\S+|whitespace-nowrap)$/,
 }
 
 const PLACEMENT =
@@ -142,10 +143,8 @@ describe('forms placement', () => {
         (match) => `${String(match[1])}:${String(match[2]).trim()}`
       )
     )
-    // AssignFamilyModal's two placement tokens.
-    expect(read).toContain('column:w-[5.5rem] shrink-0')
-    // SandboxIncomeCard's bare className={KIT_CAPTION_LOOKS.kv} is not a composition.
-    expect(read.filter((entry) => entry.startsWith('kv:'))).toEqual([])
+    // The one caption look left is SandboxIncomeCard's bare className={KIT_CAPTION_LOOKS.kv}, not a composition.
+    expect(read).toEqual([])
   })
 
   it('caption-look compositions append only placement', () => {

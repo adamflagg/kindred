@@ -24,6 +24,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { KIT_FIELD_LABEL } from '../../kit/tokens'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { AssignFamilyModal } from './AssignFamilyModal'
 import { unplacedFilterGroupsFor } from './unplacedFilters'
@@ -1689,6 +1690,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // actually renders.
     const labels = Array.from(row.querySelectorAll('label'))
     expect(labels).toHaveLength(2)
+    for (const label of labels) expect(label).toHaveClass(...KIT_FIELD_LABEL.split(' '))
     expect(row.className).toContain('flex')
     // `querySelectorAll` walks in document order, so this is a direct read of
     // which field the row draws first. Matched by the CONTROL each label owns,

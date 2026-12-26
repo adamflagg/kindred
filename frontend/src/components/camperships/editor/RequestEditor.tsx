@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_AREA } from '../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from '../requests/statusTone'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'
@@ -438,7 +438,11 @@ export function RequestEditor(props: RequestEditorProps) {
   const amountField = grid ? (
     <EditorField label={props.amountLabel}>{amountInput}</EditorField>
   ) : (
-    <label className={frame ? frame.label : 'flex items-center gap-2 whitespace-nowrap'}>
+    <label
+      className={
+        frame ? frame.label : `${KIT_FIELD_LABEL} flex items-center gap-2 whitespace-nowrap`
+      }
+    >
       {props.amountLabel}
       {amountInput}
     </label>
@@ -484,10 +488,10 @@ export function RequestEditor(props: RequestEditorProps) {
           frame
             ? frame.label
             : props.layout === 'card'
-              ? 'flex items-center gap-2'
+              ? `${KIT_FIELD_LABEL} flex items-center gap-2`
               : props.layout === 'panel'
-                ? 'flex min-w-0 flex-[1_1_12.5rem] items-center gap-2'
-                : 'flex min-w-[16rem] flex-1 items-center gap-2'
+                ? `${KIT_FIELD_LABEL} flex min-w-0 flex-[1_1_12.5rem] items-center gap-2`
+                : `${KIT_FIELD_LABEL} flex min-w-[16rem] flex-1 items-center gap-2`
         }
       >
         {props.policy.label}

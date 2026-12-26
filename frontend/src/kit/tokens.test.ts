@@ -231,6 +231,13 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     )
   })
 
+  it("an editor grid's label is the one field label, on one line (owner 2026-12-26)", () => {
+    expect(classes(cs.KIT_FGRID_LABEL)).toEqual([
+      ...classes(cs.KIT_FIELD_LABEL),
+      'whitespace-nowrap',
+    ])
+  })
+
   it('§1: a card form label (the Sandbox cards) keeps its pre-kit 14px foreground look', () => {
     expect(classes(cs.KIT_CLABEL)).toEqual(['text-foreground', 'text-sm'])
   })

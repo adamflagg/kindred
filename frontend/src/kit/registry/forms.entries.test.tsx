@@ -163,7 +163,7 @@ describe('forms registry (editor)', () => {
       .filter((e) => e.export === 'KIT_CAPTION_LOOKS' || e.export === 'KIT_FORM_SECTION')
       .map((e) => e.id)
     expect(got.sort()).toEqual(want.sort())
-    expect(captions).toHaveLength(2)
+    expect(captions).toHaveLength(1)
     expect(mine.filter((e) => e.status === 'final').map((e) => [e.id, e.export])).toEqual([
       ['editor.label', 'KIT_FIELD_LABEL'],
     ])
