@@ -20,10 +20,15 @@ const TABLES: Record<string, unknown[]> = {
   locked_groups: [
     { id: 'g1', name: 'Pond pals', color: '#f00', scenario: 'd1', session: 's1', year: 2027 },
   ],
-  locked_group_members: [101, 102].map((cm_id) => ({
+  locked_group_members: [
+    [101, 2],
+    [102, 2],
+    // Cancelled: saved in the group, shown nowhere
+    [103, 32],
+  ].map(([cm_id, status_id]) => ({
     id: `m${String(cm_id)}`,
     group: 'g1',
-    expand: { attendee: { person_id: cm_id, expand: { person: { cm_id } } } },
+    expand: { attendee: { person_id: cm_id, status_id, expand: { person: { cm_id } } } },
   })),
 }
 
@@ -133,4 +138,13 @@ it.each([1, 31])('keeps the locks on the board after Compare, opened %i s later'
 
   fireEvent.click(screen.getByText('Back to the board'))
   expect(screen.getByTestId('board')).toHaveTextContent('locked, 2 together')
+})
+
+it('leaves a camper who cancelled out of the group on Compare', async () => {
+  openApp()
+  fireEvent.click(screen.getByText('Compare'))
+  await pickDraft()
+  const mark = await screen.findByLabelText('Friend group: Pond pals')
+  fireEvent.mouseEnter(mark.closest('[data-testid="camper-pill"]') as Element)
+  expect(screen.getAllByTestId('friend-group-member')).toHaveLength(2)
 })
