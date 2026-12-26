@@ -38,9 +38,14 @@ def session_configs(records: Iterable[Any]) -> dict[int | str, dict[str, Any]]:
 
 
 def own_max(configs: SessionConfigs, key: int | str) -> int | None:
-    """The Max typed for one session, all-gender cabin or teen program; a blank or a 0 is none."""
+    """The Max typed for one session or teen program; a blank or a 0 is none."""
+    return cabin_max(configs, key) or None
+
+
+def cabin_max(configs: SessionConfigs, key: int | str) -> int | None:
+    """The Max typed for one all-gender cabin. A 0 is no places, so one nobody will sleep in can say so."""
     value = (configs.get(key) or {}).get("capacity_override")
-    return int(value) if value else None
+    return None if value is None or value == "" else int(value)
 
 
 def session_max(
@@ -50,13 +55,18 @@ def session_max(
 
     ``held`` is a cabin's campers: an empty one CampMinder no longer returns does not blank its session's Max.
     """
-    cabins = [c for c in ag_children(sessions, sid) if not never_ran(sessions[c], own_max(configs, c), held(c))]
-    return goal_with_cabins((str(getattr(sessions[s], "name", "")), own_max(configs, s)) for s in (sid, *cabins))
+
+    def typed(s: int) -> int | None:
+        read = cabin_max if getattr(sessions[s], "session_type", "") == "ag" else own_max
+        return read(configs, s)
+
+    cabins = [c for c in ag_children(sessions, sid) if not never_ran(sessions[c], typed(c), held(c))]
+    return goal_with_cabins((str(getattr(sessions[s], "name", "")), typed(s)) for s in (sid, *cabins))
 
 
 def max_status(enrolled: int, limit: int | None, threshold_pct: int) -> MaxStatus:
     """One status for a session: how full its enrolled campers make its Max. A waitlist never changes it."""
-    if not limit:
+    if limit is None:
         return "not_set"
     if enrolled >= limit:
         return "full"
