@@ -55,6 +55,8 @@ APPLICATION_FORM_FIELDS: tuple[str, ...] = ("CA-Donation amount", "CA-FinancialA
 # How many adults a family says are coming to Family Camp, asked once per child and answered in free text
 # (`family_camp_people.adults_given` reads it).
 TOTAL_ADULTS_FIELD = "Total Adults-FC"
+# The adults it names besides the two parents, in free text (`family_camp_people.is_named` looks for someone in it).
+ADDITIONAL_ADULTS_FIELD = "Family Camp-Additional Adults"
 
 # Every table either metrics repository reads (this one's collections and expands, MetricsSQLRepository's FROM and
 # JOIN), and so every table a metrics_cache entry is built from: every metrics service reads through one of the two.
@@ -575,9 +577,16 @@ class MetricsRepository:
     async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
         """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
         holds it (``family_camp_people.py``)."""
+        return await self._form_answers(year, TOTAL_ADULTS_FIELD)
+
+    async def fetch_additional_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults a Family Camp form names besides the parents, as typed, by the same child's CampMinder id."""
+        return await self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
+
+    async def _form_answers(self, year: int, field: str) -> dict[int, str]:
         defs = await asyncio.to_thread(
             self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list,
-            query_params={"filter": f'name = "{pb_escape(TOTAL_ADULTS_FIELD)}"', "fields": "id"},
+            query_params={"filter": f'name = "{pb_escape(field)}"', "fields": "id"},
         )
         if not defs:  # with no field to name, the filter below would match every custom value of the season
             return {}

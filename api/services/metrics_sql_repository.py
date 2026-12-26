@@ -26,6 +26,7 @@ from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 from .metrics_repository import (
+    ADDITIONAL_ADULTS_FIELD,
     APPLICATION_FORM_FIELDS,
     PERSON_FIELDS,
     TOTAL_ADULTS_FIELD,
@@ -751,13 +752,20 @@ class MetricsSQLRepository:
     async def fetch_total_adults_answers(self, year: int) -> dict[int, str]:
         """The adults each family says are coming to Family Camp, as typed, by the CampMinder id of the child whose form
         holds it (``family_camp_people.py``)."""
+        return self._form_answers(year, TOTAL_ADULTS_FIELD)
+
+    async def fetch_additional_adults_answers(self, year: int) -> dict[int, str]:
+        """The adults a Family Camp form names besides the parents, as typed, by the same child's CampMinder id."""
+        return self._form_answers(year, ADDITIONAL_ADULTS_FIELD)
+
+    def _form_answers(self, year: int, field: str) -> dict[int, str]:
         rows = self._query(
             """SELECT p.cm_id, v.value
                FROM person_custom_values v
                JOIN persons p ON p.id = v.person
                WHERE v.year = ? AND v.value != ''
                  AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name = ?)""",
-            (year, TOTAL_ADULTS_FIELD),
+            (year, field),
         )
         return {int(r["cm_id"]): r["value"] for r in rows}
 

@@ -107,6 +107,10 @@ class Seasons:
     homes: Mapping[int, int] = field(default_factory=dict)
     born: Mapping[int, date] = field(default_factory=dict)
     answers: Mapping[int, dict[int, str]] = field(default_factory=dict)
+    more_adults: Mapping[int, str] = field(default_factory=dict)
+    """Child → the adults their form names besides the parents."""
+    names: Mapping[int, tuple[str, str, str]] = field(default_factory=dict)
+    """Person → (first, last, preferred)."""
     goals: Mapping[int | str, int] = field(default_factory=dict)
     prices: Mapping[int, int] = field(default_factory=dict)
     rates: Mapping[int, FamilyRate] = field(default_factory=dict)
@@ -135,6 +139,13 @@ class Seasons:
         async def persons(year: int) -> dict[int, Any]:
             return {
                 r.person_id: SimpleNamespace(
+                    **dict(
+                        zip(
+                            ("first_name", "last_name", "preferred_name"),
+                            self.names.get(r.person_id, ("", "", "")),
+                            strict=True,
+                        )
+                    ),
                     household_id=self.homes.get(r.person_id),
                     birthdate=born.isoformat() if (born := self.born.get(r.person_id)) else None,
                 )
@@ -161,6 +172,7 @@ class Seasons:
         repo.fetch_registration_dates.side_effect = dates
         repo.fetch_first_charges.side_effect = charges
         repo.fetch_total_adults_answers.side_effect = answers
+        repo.fetch_additional_adults_answers.return_value = dict(self.more_adults)
         repo.fetch_family_camp_adult_names.return_value = {}
         repo.fetch_billed_infants.return_value = set()
         repo.fetch_application_times.return_value = {}
@@ -309,6 +321,37 @@ class TestTheTwoSections:
 
         weekend = row(page.weekend, "Family Camp 1: Memorial Day")
         assert (weekend.enrolled, weekend.waitlisted) == (4, 1)
+
+    async def test_an_adult_the_familys_form_names_counts_once_when_they_sign_up_themselves(self) -> None:
+        """A child, two parents and an uncle, by the name he goes by."""
+        page = await Seasons(
+            {2027: [app(1, FC1, "2026-11-03"), app(2, ALONE_1, "2026-11-10")]},
+            homes={1: 10, 2: 20},
+            born={1: date(2019, 1, 1), 2: date(1980, 1, 1)},
+            answers={2027: {1: "3"}},
+            more_adults={1: "Cy Lomax (uncle)"},
+            names={2: ("Cedric", "Lomax", "Cy")},
+        ).programs()
+
+        weekend = row(page.weekend, "Family Camp 1: Memorial Day")
+        assert (weekend.children, weekend.adults) == (1, 3)
+
+    async def test_nor_are_they_waiting_for_a_place_their_family_already_counts(self) -> None:
+        family = [app(1, FC1, "2026-11-03"), app(2, ALONE_1, "2026-11-10", status=WAITLISTED)]
+
+        async def shown(number: str) -> tuple[int, int | None]:
+            page = await Seasons(
+                {2027: family},
+                homes={1: 10, 2: 20},
+                answers={2027: {1: number}},
+                more_adults={1: "Cedric Lomax"},
+                names={2: ("Cedric", "Lomax", "")},
+            ).programs()
+            weekend = row(page.weekend, "Family Camp 1: Memorial Day")
+            return weekend.enrolled, weekend.waitlisted
+
+        assert await shown("3") == (4, 0)
+        assert await shown("") == (1, 1)  # no number, so nobody has counted him
 
 
 @pytest.mark.asyncio

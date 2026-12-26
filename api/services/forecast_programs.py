@@ -63,6 +63,12 @@ def _name(session: Any) -> str:
     return str(getattr(session, "name", "") or "")
 
 
+def _names_of(person: Any) -> set[tuple[str, str]]:
+    """The (first, last) names someone goes by."""
+    first, preferred, last = (str(getattr(person, f"{part}_name", "") or "") for part in ("first", "preferred", "last"))
+    return {(first, last), (preferred, last)}
+
+
 def _first_day(session: Any) -> date | None:
     try:
         return date.fromisoformat(str(getattr(session, "start_date", "") or "")[:10])
@@ -190,6 +196,9 @@ class _Season:
         # An adult whose family is on the weekend is in its number, whatever became of a sign-up of their own
         with_family = {self.families.household(person) for person in enrolled}
         own = {p for p in waits(program.alone) - inside if self.families.household(p) not in with_family}
+        # Nor is one the family's form names, when its number counts them: their own place would add nobody
+        here = self._people(program, enrolled, alone).total
+        own = {p for p in own if self._people(program, enrolled, alone | {p}).total > here}
         return self._people(program, waits(program.sessions) - inside, own, homes).total
 
     def genders(self, program: _Program, day: ReadDay) -> tuple[int | None, int | None]:
@@ -455,9 +464,10 @@ class ForecastProgramsService:
         if not any(s.session_type in _FAMILY_CAMP for s in sessions.values()):
             return SeasonFamilies({}, {}, {}, {})
         repo = self.repository
-        persons, answers, names, billed = await asyncio.gather(
+        persons, answers, more, names, billed = await asyncio.gather(
             repo.fetch_persons(year),
             repo.fetch_total_adults_answers(year),
+            repo.fetch_additional_adults_answers(year),
             repo.fetch_family_camp_adult_names(year),
             repo.fetch_billed_infants(year),
         )
@@ -472,6 +482,8 @@ class ForecastProgramsService:
             answers,
             names,
             billed,
+            more,
+            {pid: _names_of(p) for pid, p in persons.items()},
         )
 
     async def _read_prior(self, year: int, lineages: SessionLineages | None, read: _Read) -> _Season | None:

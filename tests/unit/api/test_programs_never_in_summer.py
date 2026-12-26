@@ -70,6 +70,7 @@ def _repo(*, with_programs: bool) -> Any:
     }
     repo.has_pre_anchor_enrollments.return_value = False
     repo.fetch_total_adults_answers.return_value = {}
+    repo.fetch_additional_adults_answers.return_value = {}
     repo.fetch_family_camp_adult_names.return_value = {}
     repo.fetch_billed_infants.return_value = set()
     repo.fetch_family_rates.return_value = {}
