@@ -4,6 +4,7 @@ import { clearCache, queryClient, invalidateSyncData } from './queryClient'
 import { pb } from '../lib/pocketbase'
 import { goToLogin } from './loginRedirect'
 import { queryKeys } from './queryKeys'
+import { childPlanCountsQuery } from '../hooks/session/boardYearSessions'
 
 // The redirect itself, address and all, is loginRedirect.test.ts's.
 vi.mock('./loginRedirect', () => ({ goToLogin: vi.fn() }))
@@ -136,6 +137,47 @@ describe('invalidateSyncData', () => {
     )
     expect(invalidatedPrefixes).toContain('weekend-roster')
     expect(invalidatedPrefixes).toContain('weekend-summary')
+  })
+})
+
+describe('a completed sync and the reads already on file', () => {
+  afterEach(() => queryClient.clear())
+
+  const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated
+
+  // Built with the readers' own factories: a prefix in the list that no reader uses refreshes nothing.
+  it.each<[string, readonly unknown[]]>([
+    ['the camper side panel', queryKeys.camperDetails('1000001', 2026)],
+    [
+      "a camper's siblings and their cabins",
+      queryKeys.camperSiblings(7001, 1000001, 2026, 'child'),
+    ],
+    ["Compare Scenarios' CampMinder column", queryKeys.productionAssignments([1000002], 2026)],
+    ['who is enrolled, for Compare Scenarios', queryKeys.enrolledAttendeeCmIds([1000002], 2026)],
+    ['which all-gender sessions have cabins', childPlanCountsQuery(2026, null, []).queryKey],
+    ['the Geographic Data page', queryKeys.geoAllCanonicals('city', 2026)],
+    ["the Summer sessions page's counts", queryKeys.sessionStats('session-1', 'main')],
+    ["Check Bunking's impossible requests", queryKeys.preCheck(1000002, 2026)],
+    ['Session Availability', queryKeys.sessionAvailability(2027)],
+    // What Process Requests rewrites, on the Requests tab, the camper page and the side panel.
+    ['the Requests tab', queryKeys.bunkRequestsCount('1000002', 2026)],
+    ["the camper page's requests", queryKeys.personAllBunkRequests(1000001, 2026)],
+    ["the side panel's requests", queryKeys.personBunkRequests(1000001, 2026)],
+    ["the camper's original answers", queryKeys.originalBunkRequestsByRequesterCmId(1000001, 2026)],
+    ["an expanded row's request summary", queryKeys.camperRequestSummary(1000001, 2026)],
+    ['the Check Bunking report', queryKeys.postCheck(1000002, 2026, undefined)],
+  ])('reads %s again', (_what, key) => {
+    queryClient.setQueryData(key, {})
+    invalidateSyncData('process_requests')
+    expect(stale(key)).toBe(true)
+  })
+
+  it('reads each of them once, so an open list does not start over', () => {
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    invalidateSyncData('process_requests')
+    const keys = spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))
+    spy.mockRestore()
+    expect(keys.filter((key, i) => keys.indexOf(key) !== i)).toEqual([])
   })
 })
 

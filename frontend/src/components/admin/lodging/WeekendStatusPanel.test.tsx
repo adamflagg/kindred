@@ -122,6 +122,19 @@ describe('WeekendStatusPanel', () => {
     })
   })
 
+  it('has Manage › Registration read its seasons again, this one and the one Copy reads', async () => {
+    const user = userEvent.setup()
+    const facts = [queryKeys.seasonFacts(2026), queryKeys.seasonFacts(2027)]
+    for (const key of facts) client.setQueryData(key, { prices: [] })
+    renderPanel(<WeekendStatusPanel />)
+
+    await user.click(screen.getByRole('button', { name: /cancel Women's Weekend/i }))
+
+    await waitFor(() => {
+      for (const key of facts) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    })
+  })
+
   it('invalidates the weekend surfaces, not only this panel', async () => {
     // The status is projected into /api/lodging/sessions AND /summary, whose
     // queries inherit the app's 30-minute staleTime. Invalidating a local key

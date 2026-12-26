@@ -9,7 +9,7 @@ interface EditableRequestTypeProps {
   disabled?: boolean
 }
 
-// Memoized component - only re-renders when value or disabled changes
+// Memoized component - only re-renders when a prop changes
 const EditableRequestType = memo(
   function EditableRequestType({ value, onChange, disabled }: EditableRequestTypeProps) {
     const [isOpen, setIsOpen] = useState(false)
@@ -55,8 +55,12 @@ const EditableRequestType = memo(
     )
   },
   (prevProps, nextProps) => {
-    // Custom comparison - only re-render if value or disabled changes
-    return prevProps.value === nextProps.value && prevProps.disabled === nextProps.disabled
+    // onChange too: an older one checks the edit against the requests as they were back then
+    return (
+      prevProps.value === nextProps.value &&
+      prevProps.disabled === nextProps.disabled &&
+      prevProps.onChange === nextProps.onChange
+    )
   }
 )
 

@@ -342,7 +342,7 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
       ['metrics', 'forecast'],
       ['metrics', 'today'],
       ['metrics', 'registration'], // Overview's Session Details
-      ['session-availability'],
+      ['metrics', 'session-availability'],
       queryKeys.populateConfigRoot(),
     ])
       expect(invalidatedKeys(spy)).toContainEqual(key)
@@ -421,7 +421,7 @@ describe('SeasonSetupCard: fees', () => {
     // The writer refreshes every read of a fee: the season's facts, the forecast and Today.
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     for (const key of [
-      queryKeys.seasonFacts(2026),
+      queryKeys.seasonFactsPrefix(),
       queryKeys.forecastRoot(),
       queryKeys.todayRoot(),
     ])
