@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { KIT_FIELD_LABEL } from '../../../kit/tokens'
 import type { LinkCandidatesOut } from './intakeTypes'
 import {
   ADULT_SESSIONS,
@@ -257,6 +258,7 @@ describe('Link…', () => {
       const { search, onLink } = renderEditor()
       type('Ochoa')
       const box = screen.getByLabelText('Someone else')
+      expect(screen.getByText('Someone else')).toHaveClass(...KIT_FIELD_LABEL.split(' '))
       // The browser submits a form on Enter unless the key is stopped.
       expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
       expect(search).toHaveBeenCalledTimes(1)

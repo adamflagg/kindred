@@ -37,12 +37,23 @@ describe('one field, one label', () => {
     expect(Object.keys(KIT_FIELD_LOOKS)).toHaveLength(7)
   })
 
-  it('only the two arrangements still use a captured caption look', () => {
+  it("only the Sandbox's ruled rows still use a captured caption look", () => {
     expect([...new Set(uses(/className=\{`?\$?\{?KIT_CAPTION_LOOKS\.(\w+)/g))]).toEqual([
-      'column components/weekend/AssignFamilyModal.tsx',
       'kv components/camperships/season/scenarios/SandboxIncomeCard.tsx',
     ])
-    expect(Object.keys(KIT_CAPTION_LOOKS)).toHaveLength(2)
+    expect(Object.keys(KIT_CAPTION_LOOKS)).toEqual(['kv'])
+  })
+
+  // Owner 2026-12-26: the label over or beside a box staff fill in is never the toolbar's grey one.
+  it("no field's label is the toolbar's grey caption: only checkbox words, units and a filter's dates are", () => {
+    expect(uses(/className=\{(?:`\$\{)?(KIT_FLABEL)\b/g)).toEqual([
+      'KIT_FLABEL components/admin/season/SeasonSetupCard.tsx', // "% full", the unit after its box
+      'KIT_FLABEL components/camperships/money/FundersTab.tsx', // Show archived
+      'KIT_FLABEL components/camperships/season/HistoryFilters.tsx', // From and Through, inside the Dates filter
+      'KIT_FLABEL components/camperships/season/HistoryFilters.tsx', // a checkbox
+      'KIT_FLABEL components/camperships/season/rules/ApproveForm.tsx', // the sections' checkboxes
+      'KIT_FLABEL components/pipeline-debug/PipelineBatchList.tsx', // the dash between Min and Max
+    ])
   })
 
   it('no text area takes the 30px box, which would cut it to one line', () => {
