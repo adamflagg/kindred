@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/pocketbase/pocketbase/core"
@@ -31,7 +32,7 @@ type geoSeason struct {
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
 // typed value -> group name. A value not in it comes back as typed, and a US
-// city always gets its state, as the real matcher does.
+// city gets its state, as the real matcher does, unless its group name has one.
 func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	t.Helper()
 	s := &geoSeason{t: t}
@@ -54,7 +55,7 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 			if group, ok := groups[v.Value]; ok {
 				name = group
 			}
-			if req.Category == categoryCity {
+			if req.Category == categoryCity && !strings.Contains(name, ", ") {
 				name += ", " + v.State
 			}
 			resp[v.Value] = pythonNormalizedResult{Canonical: name, Confidence: 0.9}

@@ -926,8 +926,8 @@ func (n *NormalizeGeographicSync) createPersonSessionMappings(
 
 		// Congregation mapping
 		if d.Congregation != "" {
-			town := lookup.cityName(d.City, d.AddressState, d.AddressCountry, aliasOverrides, mergeOverrides)
-			normalized, confidence := lookup.congregationName(d.Congregation, town, aliasOverrides, mergeOverrides)
+			normalized, confidence := lookup.congregationName(
+				d.Congregation, lookup.congregationTown(d), aliasOverrides, mergeOverrides)
 			if normalized != "" {
 				mappings = append(mappings, &personSessionMapping{
 					personPBID:      d.PersonPBID,
@@ -1235,7 +1235,8 @@ func (n *NormalizeGeographicSync) updatePersonsNormalized(
 
 			// Congregation (from person_custom_values via attendee data)
 			if congregation, ok := congregationByPerson[record.Id]; ok {
-				name, _ := lookup.congregationName(congregation, town, aliasOverrides, mergeOverrides)
+				familyTown := lookup.congregationTown(geoByPerson[record.Id])
+				name, _ := lookup.congregationName(congregation, familyTown, aliasOverrides, mergeOverrides)
 				setResolved("normalized_congregation", name)
 			} else if clearCongregation && geoByPerson[record.Id] != nil {
 				// Nobody else's answer is read, so a parent's blank means nothing.

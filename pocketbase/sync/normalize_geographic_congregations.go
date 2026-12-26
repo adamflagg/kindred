@@ -28,16 +28,33 @@ func (n *NormalizeGeographicSync) placeSharedCongregations(
 	}
 	questions := townQuestions{stored: lookup.congregation, decided: decided, asked: make(map[answerTownKey]townAnswer)}
 	for i := range data {
-		d := &data[i]
-		if strings.TrimSpace(d.AddressState) == "" && isUSOrUnknown(d.AddressCountry) {
-			continue // the state in the town's name would be a guess: "Lafayette" is Louisiana's
-		}
-		town := lookup.cityName(d.City, d.AddressState, d.AddressCountry, aliasOverrides, mergeOverrides)
-		questions.ask(d.Congregation, town)
+		questions.ask(data[i].Congregation, lookup.congregationTown(&data[i]))
 	}
 	lookup.congregationByTown, err = n.namesByTown(
 		ctx, congregationsNearPath, categoryCongregation, &questions, aliasOverrides, mergeOverrides, nil)
 	return err
+}
+
+// congregationTown is the town a family's synagogue answer is asked about with, or "" when its
+// state would be a guess: "Lafayette" is Louisiana's.
+//
+// It is the address's own town, before staff renamed or merged it: the town is part of the stored
+// name, and the registrar's merges of that name would be lost with a new one.
+func (l *normalizationLookup) congregationTown(d *attendeeGeoData) string {
+	if isNoState(d.AddressState) && isUSOrUnknown(d.AddressCountry) {
+		return ""
+	}
+	return l.city[cityLookupKey(d.City, d.AddressState, d.AddressCountry)].Canonical
+}
+
+// isNoState reports whether the state box names no place (_clean_state in normalizer.py).
+func isNoState(state string) bool {
+	state = strings.ToLower(strings.Join(strings.Fields(state), " "))
+	switch strings.ReplaceAll(state, ".", "") {
+	case "", "please select", "not applicable", "n/a", "none", "null", "na", "---", "-":
+		return true
+	}
+	return false
 }
 
 // isUSOrUnknown reports whether an address is normalized as one in the US (normalize_values in normalizer.py).
@@ -49,7 +66,7 @@ func isUSOrUnknown(country string) bool {
 	return false
 }
 
-// congregationName is the name a typed synagogue is stored under for a family in this town.
+// congregationName is the name a typed synagogue is stored under for a family in this town (congregationTown).
 func (l *normalizationLookup) congregationName(
 	congregation, town string, aliasOverrides, mergeOverrides map[string]map[string]string,
 ) (name string, confidence float64) {

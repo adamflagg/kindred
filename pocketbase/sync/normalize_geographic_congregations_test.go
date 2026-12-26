@@ -185,6 +185,46 @@ func TestCongregationsNear_ATownWithoutItsStateIsNotAskedAbout(t *testing.T) {
 	s.expect("abroad", abroad, "normalized_congregation", "Quillfeather (Foxhollow)")
 }
 
+// The guess can be a town that other families are asked about, and their answer is not for this one.
+func TestCongregationsNear_AGuessedStateNeverTakesTheNeighborsAnswer(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"", ".", "Please select", "not applicable", "N/A", "none"} {
+		t.Run("state "+state, func(t *testing.T) {
+			t.Parallel()
+			s := newGeoSeason(t, map[string]string{"Ambervale": "Ambervale, CA"})
+			s.near = map[string]string{sharedTemple + "|Ambervale, CA": "Temple Quillfeather Ambervale"}
+			noState := s.camper(map[string]any{"address_city": "Ambervale", "address_state": state})
+			s.congregation(noState, sharedTemple)
+			neighbor := s.templeFamily("Ambervale", sharedTemple)
+
+			s.mustSync()
+
+			s.expect("no state", noState, "normalized_congregation", sharedTemple)
+			s.expectMapped("no state", noState, categoryCongregation, sharedTemple)
+			s.expect("neighbor", neighbor, "normalized_congregation", "Temple Quillfeather Ambervale")
+		})
+	}
+}
+
+// Staff may rename a town or put it under another one at any time. The registrar's merges name the
+// town as it was, and a town renamed without its state would look like one abroad.
+func TestCongregationsNear_ATownStaffRenamedKeepsItsAnswers(t *testing.T) {
+	t.Parallel()
+	s := newTempleSeason(t)
+	near := s.templeFamily("Ambervale", sharedTemple)
+	elsewhere := s.templeFamily("Larkmoor", sharedTemple)
+	s.merge(categoryCongregation, "Quillfeather (Larkmoor, CA)", "Quillfeather Shul")
+	s.alias(categoryCity, "Ambervale, CA", "Ambervale")
+	s.merge(categoryCity, "Larkmoor, CA", "Coldwater Bend, CA")
+
+	s.mustSync()
+
+	s.expect("town", elsewhere, "normalized_city", "Coldwater Bend, CA")
+	s.expect("near", near, "normalized_congregation", "Temple Quillfeather Ambervale")
+	s.expect("elsewhere", elsewhere, "normalized_congregation", "Quillfeather Shul")
+	s.expectMapped("elsewhere", elsewhere, categoryCongregation, "Quillfeather Shul")
+}
+
 func TestCongregationsNear_AFailedAnswerEndsTheRunBeforeAnyWrite(t *testing.T) {
 	t.Parallel()
 	s := newTempleSeason(t)

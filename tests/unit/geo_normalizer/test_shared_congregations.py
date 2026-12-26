@@ -32,6 +32,7 @@ class TestTheOneNearTheFamily:
             # Not listed without its town, because the name is Sacramento's too.
             ("Beth Shalom", "San Francisco, CA", "Congregation Beth Sholom"),
             ("Congregation Beth Shalom (member)", "Sacramento, CA", "Congregation Beth Shalom Sacramento"),
+            ("Beth Shalom", "Citrus Heights, CA", "Congregation Beth Shalom Sacramento"),
         ],
     )
     def test_the_listed_one_near_the_family(self, typed: str, town: str, listed: str) -> None:
@@ -44,10 +45,14 @@ class TestTheOneNearTheFamily:
             ("Temple Isaiah", "Walnut Creek, CA"),
             ("Emanu-El", "Daly City, CA"),
             ("Beth El", "Berkeley, CA"),
-            ("Beth El", "San Francisco, CA"),  # Berkeley's is 6 miles away, San Mateo's 12
             ("Temple Sinai", "Oakland, CA"),
             ("Beth Am", "Palo Alto, CA"),
             ("Congregation Beth Sholom", "San Francisco, CA"),
+            # Near the building, which is not in the middle of its town.
+            ("Temple Beth Am", "Beverly Hills, CA"),
+            ("Beth Jacob", "San Carlos, CA"),
+            ("Congregation Sinai", "Los Gatos, CA"),
+            ("Congregation Beth David", "Mountain View, CA"),
         ],
     )
     def test_the_one_it_has_already(self, typed: str, town: str) -> None:
@@ -64,6 +69,7 @@ class TestAFamilyFromElsewhere:
             ("Temple Isaiah", "Danville, CA", "Temple Isaiah (Danville, CA)"),
             ("Emanu-El", "Mill Valley, CA", "Emanu-El (Mill Valley, CA)"),
             ("Emanu-El", "Greenbrae, CA", "Emanu-El (Greenbrae, CA)"),  # the list of towns lacks it
+            ("Beth El", "San Francisco, CA", "Beth El (San Francisco, CA)"),  # Berkeley's is just over 6 miles away
             # The list has no spot for these towns, but it has schools in them.
             ("Temple Beth El", "La Jolla, CA", "Beth El (La Jolla, CA)"),
             ("Temple Beth Hillel", "Valley Village, CA", "Beth Hillel (Valley Village, CA)"),
