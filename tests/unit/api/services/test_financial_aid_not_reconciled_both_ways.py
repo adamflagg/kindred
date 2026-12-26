@@ -87,7 +87,7 @@ SHORT_TEXT = (
 SHARES_TEXT = (
     "The paying families have $600 of Round 1's $1,500 posted so far. This clears on its own once the rest is posted."
 )
-# Owner answer 138 (2026-12-24), shorter: it reads after its pill, "Money to place: $3,000 in CampMinder, ...".
+# Owner answer 138 (2026-12-24, 12-26), shorter: it reads after its pill, "Money to place".
 FAMILY_TEXT = "$3,000 in CampMinder for this family, not on a request yet"
 HELD_TEXT = (
     "CampMinder already has $1,500 for this request, but Round 1 is on hold. This clears once the round is decided."
