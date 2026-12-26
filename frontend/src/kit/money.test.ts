@@ -8,11 +8,13 @@ import {
   MINUS,
   formatExactMoney,
   formatMoney,
+  formatMoneyGap,
   formatWholeMoney,
   formatMoneyCompact,
   formatMoneyFigure,
   formatMoneyScale,
   isNegativeMoney,
+  moneyApart,
   moneyCsv,
   toCents,
 } from './money'
@@ -63,6 +65,29 @@ describe('formatExactMoney (Money, Grants, postings and the check against CampMi
     [-0.28, `${MINUS}$0.28`],
   ])('%s reads %s', (value, expected) => {
     expect(formatExactMoney(value)).toBe(expected)
+  })
+})
+
+describe('formatMoneyGap (a line drawn because there is a gap)', () => {
+  it.each([
+    [0.28, 'less than $1'],
+    [-0.49, 'less than $1'],
+    [0.5, '$1'],
+    [0, '$0'],
+    [1200.28, '$1,200'],
+    [-1200, `${MINUS}$1,200`],
+    [null, '—'],
+  ])('%s reads %s', (value, expected) => {
+    expect(formatMoneyGap(value)).toBe(expected)
+  })
+})
+
+describe('moneyApart (an old value and a new one, or two choices)', () => {
+  it('shows whole dollars, and the cents only when two different figures would read the same', () => {
+    expect([900, 1200.4].map(moneyApart([900, 1200.4]))).toEqual(['$900', '$1,200'])
+    expect([900.1, 900.4].map(moneyApart([900.1, 900.4]))).toEqual(['$900.10', '$900.40'])
+    expect(moneyApart([900.4, 900.4])(900.4)).toBe('$900')
+    expect(moneyApart([null, undefined, 900.4])(900.4)).toBe('$900')
   })
 })
 

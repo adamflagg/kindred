@@ -229,6 +229,20 @@ describe('HouseholdTotals (D77; household-totals.html B2)', () => {
       expect(screen.getAllByText('·')).toHaveLength(3)
     })
 
+    it('never says a gap of "$0": one under 50 cents reads "less than $1"', () => {
+      const totals = { ...base, cost: 864.72, decided: 865, grants: 0, grants_applied: 0 }
+      render(
+        <HouseholdTotals
+          totals={{ ...totals, family_share: 0, aid_over_cost: 0.28, grants_beyond_owed: 0.28 }}
+          numberOf={numberOf}
+        />
+      )
+      expect(
+        screen.getByText('aid is less than $1 over cost, so the share is shown as $0')
+      ).toBeInTheDocument()
+      expect(screen.getByText('less than $1 in grants beyond what was owed')).toBeInTheDocument()
+    })
+
     it('says "+$X in grants beyond what was owed" only when it is above zero', () => {
       const totals = {
         ...base,

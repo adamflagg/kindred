@@ -223,6 +223,22 @@ describe('Add a Request…', () => {
     )
   })
 
+  it('tells apart two amounts that differ only in cents', () => {
+    renderEditor({
+      ...OKAFOR_HH,
+      campminder_aid: [],
+      gap_sessions: [{ session_cm_id: WFC, program_key: 'family_camp', campminder_amount: null }],
+      why_not: 'registration_ask_ambiguous' as const,
+      why_not_detail: 'family_asks_differ' as const,
+      family_asks: [{ session_cm_id: WFC, amounts: [900.4, 900.1] }],
+    })
+    const buttons = within(screen.getByRole('group', { name: 'The kids entered' })).getAllByRole(
+      'button'
+    )
+    expect(buttons.map((b) => b.textContent)).toEqual(['$900.40', '$900.10'])
+    expect(buttons[0]).toHaveAttribute('title', 'One of the kids entered $900.40 at registration')
+  })
+
   it("follows the Session picker: another weekend offers that weekend's amounts (B4 review)", async () => {
     const two = {
       ...OKAFOR_HH,

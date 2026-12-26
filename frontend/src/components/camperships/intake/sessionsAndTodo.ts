@@ -4,7 +4,7 @@
  * line per session: the CampMinder registration (`RegStatusMark`), the session, and whether it has a request. What to
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
  */
-import { formatExactMoney, formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney, moneyApart } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'
@@ -433,6 +433,8 @@ export function todoParts(
     const where = andList(gaps.map(tiny))
     const reg = row.registration_ask ?? null
     const amount = reg === null ? null : money(reg.amount)
+    // Two amounts only cents apart keep them, or the sentence would name one figure twice.
+    const apart = (list: readonly number[]) => (money === formatMoney ? moneyApart(list) : money)
     switch (row.why_not) {
       case 'registration_ask_ambiguous': {
         if (row.why_not_detail === 'family_asks_differ') {
@@ -447,7 +449,7 @@ export function todoParts(
             const bolds: TodoPart[] = []
             amounts.forEach((x, i) => {
               if (i > 0) bolds.push(i === amounts.length - 1 ? ' and ' : ', ')
-              bolds.push({ bold: money(x) })
+              bolds.push({ bold: apart(amounts)(x) })
             })
             say(
               `The kids entered different amounts for ${where} at registration (`,
@@ -501,8 +503,7 @@ export function todoParts(
               .filter((f) => gaps.includes(f.session_cm_id))
               .flatMap((f) => f.amounts)
           : []
-        const entered =
-          amount ?? andList([...new Set(kids)].sort((x, y) => y - x).map((x) => money(x)))
+        const entered = amount ?? andList([...new Set(kids)].sort((x, y) => y - x).map(apart(kids)))
         say(
           `${who(row, true)} is in ${where}, but the aid form doesn't list ${gaps.length === 1 ? 'it' : 'them'}.${entered === '' ? '' : ` The family entered ${entered} at registration.`} Add a request if the family wants aid for ${gaps.length === 1 ? 'it' : 'them'}.`
         )

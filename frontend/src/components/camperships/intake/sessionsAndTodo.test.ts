@@ -463,6 +463,10 @@ describe("What to do (B3): the six rows, in the mock's words", () => {
       )
     expect(entered([1200])).toContain('The family entered $1,200 at registration.')
     expect(entered([800, 1200])).toContain('The family entered $1,200 and $800 at registration.')
+    // Two amounts only cents apart keep them, here and where the kids disagree.
+    expect(entered([900.1, 900.4])).toContain('The family entered $900.40 and $900.10')
+    const sam = { ...SAM_FAMILY, family_asks: [{ session_cm_id: FC6, amounts: [900.1, 900.4] }] }
+    expect(todoText(sam, names, programs)).toContain('($900.40 and $900.10)')
     expect(todoText({ ...JOHNSON_FAMILY, family_asks: [] }, names, programs)).toBe(
       "The family is in FC6, but the aid form doesn't list it. Add a request if the family wants aid for it."
     )

@@ -56,6 +56,22 @@ export function formatExactMoney(value: number | null | undefined): string {
   return cents < 0 ? MINUS + absDollars(cents) : absDollars(cents)
 }
 
+/** A line that is drawn only because there is a gap: whole dollars, and "less than $1" where it would read "$0". */
+export function formatMoneyGap(value: number | null | undefined): string {
+  const words = formatMoney(value)
+  return words === '$0' && toCents(value ?? 0) !== 0 ? 'less than $1' : words
+}
+
+/**
+ * The format for figures shown to be told apart (an old value and its new one, two choices): whole dollars, or to the
+ * cent when two different figures would otherwise read the same ("$900.10 → $900.40", never "$900 → $900").
+ */
+export function moneyApart(values: ReadonlyArray<number | null | undefined>): typeof formatMoney {
+  const cents = new Set(values.flatMap((v) => (v === null || v === undefined ? [] : [toCents(v)])))
+  const words = new Set([...cents].map((c) => formatMoney(c / 100)))
+  return words.size === cents.size ? formatMoney : formatExactMoney
+}
+
 /** The name Scenarios and Today call it by, from when only they showed whole dollars. */
 export const formatWholeMoney = formatMoney
 

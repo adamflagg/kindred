@@ -5,7 +5,15 @@ from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 import pytest
 
-from bunking.financial_aid.money import dollars, floor_dollars, pct_of, round_dollars, whole_dollars, zero_if_blank
+from bunking.financial_aid.money import (
+    dollars,
+    dollars_apart,
+    floor_dollars,
+    pct_of,
+    round_dollars,
+    whole_dollars,
+    zero_if_blank,
+)
 
 
 @pytest.mark.parametrize(
@@ -75,3 +83,18 @@ def test_a_figure_that_is_not_a_finite_number_is_not_widened(helper: Callable[[D
 def test_a_figure_reads_exact_beside_campminder_and_whole_elsewhere(amount: str, exact: str, whole: str) -> None:
     assert dollars(Decimal(amount)) == exact
     assert whole_dollars(Decimal(amount)) == whole
+
+
+@pytest.mark.parametrize(
+    ("amounts", "words"),
+    [
+        (("900", "1200.40"), ["$900", "$1,200"]),
+        (("900.10", "900.40"), ["$900.10", "$900.40"]),
+        (("900.40", "900.40"), ["$900", "$900"]),
+    ],
+)
+def test_figures_told_apart_keep_their_cents_only_when_they_would_read_the_same(
+    amounts: tuple[str, ...], words: list[str]
+) -> None:
+    figures = [Decimal(a) for a in amounts]
+    assert [dollars_apart(figures)(f) for f in figures] == words

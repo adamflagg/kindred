@@ -8,6 +8,7 @@ exactly .50 over an even dollar -- 59 rows of the 2026 sheet do.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Context, Decimal, DefaultContext
 
 # Digits beyond the integer part of a figure; any spare amount quantizes the same, so it is not a tested value.
@@ -59,3 +60,10 @@ def dollars(amount: Decimal) -> str:
 def whole_dollars(amount: Decimal) -> str:
     """$1,801 for $1,800.50: Camperships shows whole dollars and keeps the cents underneath (owner 2026-12-24)."""
     return f"${round_dollars(amount):,}"
+
+
+def dollars_apart(amounts: Iterable[Decimal]) -> Callable[[Decimal], str]:
+    """`whole_dollars`, or `dollars` when two different amounts would read the same: a sentence that sets
+    figures beside each other never says "$900 and $900"."""
+    figures = set(amounts)
+    return whole_dollars if len({whole_dollars(a) for a in figures}) == len(figures) else dollars

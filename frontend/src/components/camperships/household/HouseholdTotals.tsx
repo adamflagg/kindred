@@ -1,6 +1,6 @@
 import type { ApiAidHouseholdTotals } from '../../../types/api-types'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatMoneyGap, toCents } from '../../../kit/money'
 import { BandFigure } from '../../../kit/Tiles'
 import { postedLabel } from './householdModel'
 import { FAMILY_SHARE_INK } from './householdStyles'
@@ -92,13 +92,14 @@ export function HouseholdTotals({
       {overCost > 0 && (
         <p className="text-forest-200 text-[11px]">
           {totals.family_share === 0
-            ? `aid is ${formatMoney(overCost)} over cost, so the share is shown as $0`
-            : `aid is ${formatMoney(overCost)} over cost where it passes a request's cost, so those shares are shown as $0`}
+            ? `aid is ${formatMoneyGap(overCost)} over cost, so the share is shown as $0`
+            : `aid is ${formatMoneyGap(overCost)} over cost where it passes a request's cost, so those shares are shown as $0`}
         </p>
       )}
       {beyond > 0 && (
         <p className="text-forest-200 text-[11px]">
-          +{formatMoney(beyond)} in grants beyond what was owed
+          {toCents(beyond) < 50 ? '' : '+'}
+          {formatMoneyGap(beyond)} in grants beyond what was owed
         </p>
       )}
     </div>
