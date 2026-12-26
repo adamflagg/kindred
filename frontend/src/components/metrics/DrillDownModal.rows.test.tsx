@@ -76,6 +76,7 @@ function camper(overrides: Partial<DrilldownAttendee>): DrilldownAttendee {
     grade: 6,
     gender: 'F',
     session_name: 'Session 2',
+    session_type: 'main',
     session_cm_id: 1001,
     status: 'enrolled',
     is_returning: false,
@@ -95,12 +96,14 @@ function threeCampers(): DrilldownAttendee[] {
       sessions: [
         {
           session_name: 'Session 2',
+          session_type: 'main',
           session_cm_id: 1001,
           effective_date: '2025-11-11 00:00:00.000Z',
           enrollment_date: '2025-11-12 17:00:00.000Z', // Nov 12
         },
         {
           session_name: 'Session 3',
+          session_type: 'main',
           session_cm_id: 1002,
           effective_date: '2026-03-01 00:00:00.000Z',
           enrollment_date: '2026-04-10 18:00:00.000Z', // Apr 10
@@ -114,6 +117,7 @@ function threeCampers(): DrilldownAttendee[] {
       sessions: [
         {
           session_name: 'Session 2',
+          session_type: 'main',
           session_cm_id: 1001,
           effective_date: '2026-01-31 00:00:00.000Z',
           enrollment_date: '2026-04-10 18:00:00.000Z',
@@ -129,6 +133,7 @@ function threeCampers(): DrilldownAttendee[] {
       sessions: [
         {
           session_name: 'Session 4',
+          session_type: 'main',
           session_cm_id: 1003,
           effective_date: '2025-12-04 00:00:00.000Z',
           enrollment_date: '2025-12-04 19:00:00.000Z',

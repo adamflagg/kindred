@@ -17,14 +17,14 @@ import pytest
 
 from api.schemas.financial_aid_form_intake import FormIntakeRowOut
 from api.services.financial_aid_form_intake import FormIntakeService
-from api.services.financial_aid_registration_ask import AttendeeDates, registration_ask_additions
+from api.services.financial_aid_intake_types import AdditionRecord
+from api.services.financial_aid_registration_ask import AttendeeDates
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore
 from tests.unit.api.services.test_financial_aid_registration_ask import (
     EMMA,
     JOHNSON,
     NOAH,
     QUEST,
-    SEASON_SESSIONS,
     SESSION_2,
     TASTE_1,
     ask,
@@ -58,35 +58,33 @@ async def _row(store: FakeAidStore, person: int, household: int = JOHNSON) -> Fo
     return next(r for r in rows if (r.household_cm_id, r.person_cm_id) == (household, person))
 
 
-def _made_under_the_household_reading(store: FakeAidStore) -> None:
-    """The rule-made request Noah's ask made BEFORE per-camper filing (owner 2026-12-09), when Emma's summer answer filed
-    for the whole household: the rule run as it read then (his filing standing in for hers). No cleanup was ruled, so
-    such a request still stands and Form intake still says what to do about its session; today's rule never makes it
-    again (its slot is taken) and never makes one like it."""
-    (addition,) = registration_ask_additions(
-        YEAR,
-        fa_rows=[summer(NOAH, JOHNSON, "Session 2")],
-        sessions=SEASON_SESSIONS,
-        attendees=store.attendee_dates,
-        history=store.ask_history,
-        additions=[],
-        requests=[],
-    ).additions
-    store.additions[addition.id] = addition
+def _add_noahs_taste_request(store: FakeAidStore) -> None:
+    """Noah's Starter Camp 1 request, one staff added: no form of his names a session, so nothing re-resolves it."""
+    store.additions["addnoah00000001"] = AdditionRecord(
+        id="addnoah00000001",
+        year=YEAR,
+        household_cm_id=JOHNSON,
+        person_cm_id=NOAH,
+        program_key="summer",
+        session_cm_id=TASTE_1,
+        ask=1500.0,
+        source="staff",
+        reason="Called in",
+        actor="registrar@example.com",
+    )
 
 
 def _dropped_backup() -> FakeAidStore:
-    """Noah's ask made a Starter Camp 1 request (under the household reading: _made_under_the_household_reading); he
-    then cleared Quest's waitlist and cancelled Starter Camp 1. Per camper his own summer form would hold a summer
-    session of his, and a staff-held request's whole summer program says whether CampMinder cancelled it, so only a
-    request made before the ruling can be left with nothing in summer holding him."""
+    """Staff added Noah's Starter Camp 1 request; he then cleared Quest's waitlist and cancelled Starter Camp 1. Per camper
+    his own summer form would hold a summer session of his, and a staff-held request's whole summer program says whether
+    CampMinder cancelled it, so only an added request can be left with nothing in summer holding him."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day="2026-10-01")
     register(store, NOAH, JOHNSON, TASTE_1, day=ASK_DAY)
     register(store, NOAH, JOHNSON, QUEST, day=ASK_DAY, status=8)
     ask(store, NOAH, 1500.0, ASK_AT)
-    _made_under_the_household_reading(store)
+    _add_noahs_taste_request(store)
     return store
 
 
@@ -145,7 +143,7 @@ async def test_a_household_row_carries_each_campers_amount_when_the_asks_differ(
 
 
 @pytest.mark.asyncio
-async def test_a_household_row_carries_both_campers_amounts_behind_a_rule_made_request() -> None:
+async def test_a_household_row_carries_both_campers_amounts_when_they_agree() -> None:
     store = _two_fc_store((EMMA, 1200.0, FC6_DAY), (NOAH, 1200.0, "2027-03-01T18:05:00.000+00:00"))
     await build(store)
     family = await _row(store, 0)

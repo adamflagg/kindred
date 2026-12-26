@@ -14,6 +14,7 @@ from a new GET, fails without anyone listing it.
 
 import re
 from collections.abc import Generator
+from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -264,9 +265,9 @@ def _weekend_routers() -> list[Any]:
     return [lodging, friend_groups, jotform, subject_notes]
 
 
-@pytest.fixture
-def client_for() -> Generator[Any]:
-    fake = _pb(_tables())
+@contextmanager
+def _serving(tables: dict[str, list[Any]]) -> Generator[Any]:
+    fake = _pb(tables)
     with (
         patch("api.routers.lodging.pb", fake),
         patch("api.routers.lodging_friend_groups.pb", fake),
@@ -281,6 +282,43 @@ def client_for() -> Generator[Any]:
             app.dependency_overrides[get_current_user] = lambda: user
             return TestClient(app)
 
+        yield build
+
+
+@pytest.fixture
+def client_for() -> Generator[Any]:
+    with _serving(_tables()) as build:
+        yield build
+
+
+@pytest.fixture
+def client_for_two_filers() -> Generator[Any]:
+    """The adult weekend's write-in stands for two people, with a form each."""
+    tables = _tables()
+    questions = {
+        "housing_accommodation": "24",
+        "accommodation_details": "22",
+        "cpap": "25",
+        "first_name": "31",
+        "last_name": "32",
+    }
+    tables["jotform_forms"] = [SimpleNamespace(id="form_1", session_cm_id=ADULT_WEEKEND, field_map=questions)]
+    filers = {"sub_one": ("Tariq", "Castellanos"), "sub_two": ("Pilar", "Birdsong")}
+    tables["jotform_submissions"] = [
+        _filing(submission, match_status="write_in", write_in_key=WRITE_IN_KEY) for submission in filers
+    ]
+    tables["jotform_answers"] = [
+        SimpleNamespace(submission=submission, question_id=questions[role], answer_text=text, answer_json=None)
+        for submission, (first, last) in filers.items()
+        for role, text in {
+            "housing_accommodation": "Yes",
+            "accommodation_details": _note(f"{submission} housing"),
+            "cpap": "Yes",
+            "first_name": first,
+            "last_name": last,
+        }.items()
+    ]
+    with _serving(tables) as build:
         yield build
 
 
@@ -345,6 +383,35 @@ def test_an_adult_weekend_carries_every_jotform_answer_with_it(
         _note("write-in"),
         *(_note(f"sub_write_in {role}") for role in JOTFORM_WORDS),
     }
+
+
+@pytest.mark.parametrize("board", BOARDS)
+@pytest.mark.parametrize("user", WITH)
+def test_each_persons_housing_answers_on_a_write_in_come_with_it(
+    client_for_two_filers: Any, user: AuthUser, board: dict[str, str]
+) -> None:
+    body = _roster(client_for_two_filers(user), session_cm_id=ADULT_WEEKEND, **board)
+
+    [write_in] = body["units"][0]["write_ins"]
+    assert [
+        (person["name"], person["accommodation"]["answer"], person["accommodation"]["details"], person["cpap"])
+        for person in write_in["bunking_request"]["people"]
+    ] == [
+        ("Tariq Castellanos", "Yes", _note("sub_one housing"), "Yes"),
+        ("Pilar Birdsong", "Yes", _note("sub_two housing"), "Yes"),
+    ]
+
+
+@pytest.mark.parametrize("board", BOARDS)
+@pytest.mark.parametrize("user", WITHOUT)
+def test_no_housing_answer_on_a_write_in_travels_without_it(
+    client_for_two_filers: Any, user: AuthUser, board: dict[str, str]
+) -> None:
+    """The whole filing stays behind: a picked Yes to CPAP carries no mark to look for."""
+    body = _roster(client_for_two_filers(user), session_cm_id=ADULT_WEEKEND, **board)
+
+    assert [write_in["bunking_request"] for write_in in body["units"][0]["write_ins"]] == [None]
+    assert _marked(body) == set()
 
 
 def test_the_roster_itself_reads_the_same_without_the_permission(client_for: Any) -> None:

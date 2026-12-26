@@ -32,6 +32,7 @@ import (
 	"github.com/camp/kindred/pocketbase/logging"
 	"github.com/camp/kindred/pocketbase/oidclogout"
 	"github.com/camp/kindred/pocketbase/rbac"
+	"github.com/camp/kindred/pocketbase/seasonfacts"
 	"github.com/camp/kindred/pocketbase/sync"
 	"github.com/camp/kindred/pocketbase/version"
 )
@@ -327,6 +328,13 @@ func main() {
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		lineage.RegisterRoutes(e)
 		lineage.RegisterEditRoute(e)
+		return e.Next()
+	})
+
+	// Where FastAPI saves a session fee or the aid deadline for a person, with its audit row
+	// (pocketbase/seasonfacts). Kindred's service account only.
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		seasonfacts.RegisterRoutes(e)
 		return e.Next()
 	})
 

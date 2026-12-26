@@ -152,7 +152,7 @@ interface PanelRow {
 
 /** What one Jotform line under a need says. `registration` is set only where
  *  the two disagree; `answer` is `''` for an unanswered question. */
-interface JotformLine {
+export interface JotformLine {
   need: JotformNeedAnswerRow['need']
   answer: string
   registration?: string | undefined
@@ -200,6 +200,39 @@ function JotformSays({ line }: { line: JotformLine }) {
         </p>
       )}
     </>
+  )
+}
+
+/**
+ * A need only the Jotform speaks to, as a row of its own: a guest's, where registration has no such row,
+ * and a write-in's (`WriteInDetailsPanel`), who has no registration for the row to name.
+ */
+export function JotformNeedRow({
+  label,
+  person,
+  line,
+  registrationTag,
+}: {
+  label: string
+  /** Whose need it is, where one panel holds several people's. */
+  person?: string | undefined
+  line: JotformLine
+  registrationTag?: string | undefined
+}) {
+  return (
+    <li data-testid={`need-row-jotform-${line.need}`} className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 text-sm">
+        <span className="text-muted-foreground font-semibold">{label}</span>
+        {person !== undefined && (
+          <>
+            {' '}
+            <span className="text-foreground min-w-0 font-semibold break-words">{person}</span>{' '}
+          </>
+        )}
+        {registrationTag !== undefined && <ProvenanceTag>{registrationTag}</ProvenanceTag>}
+      </div>
+      <JotformSays line={line} />
+    </li>
   )
 }
 
@@ -515,19 +548,14 @@ export function HousingNeedDetails({
         </li>
       ))}
       {orphans.map((orphan) => (
-        <li
+        <JotformNeedRow
           key={`jotform-${orphan.line.need}`}
-          data-testid={`need-row-jotform-${orphan.line.need}`}
-          className="flex flex-col gap-1"
-        >
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground font-semibold">{orphan.label}</span>
-            {sourceTag !== undefined && (
-              <ProvenanceTag>{`${sourceTag}: ${orphan.registration}`}</ProvenanceTag>
-            )}
-          </div>
-          <JotformSays line={orphan.line} />
-        </li>
+          label={orphan.label}
+          line={orphan.line}
+          registrationTag={
+            sourceTag === undefined ? undefined : `${sourceTag}: ${orphan.registration}`
+          }
+        />
       ))}
     </ul>
   )

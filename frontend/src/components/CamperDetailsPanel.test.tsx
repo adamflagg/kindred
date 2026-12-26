@@ -1234,6 +1234,26 @@ describe('CamperDetailsPanel', () => {
       expect(screen.getByText('Siblings')).toBeInTheDocument()
     })
 
+    // The camper has no birthdate either: both say so, and neither reads as 0 years old.
+    it.each([true, false])(
+      'says No birthdate for camper and sibling (embedded: %s)',
+      async (embedded) => {
+        const none = { age: 0, birthdate: '' }
+        mockGetListPersons.mockResolvedValue({ items: [{ ...EMMA_H, ...none }], totalItems: 1 })
+        mockGetFullListPersons.mockImplementation((opts: { filter?: string } = {}) =>
+          Promise.resolve(
+            (opts.filter ?? '').includes(`household_id = ${String(HOUSEHOLD)}`)
+              ? [{ ...SAM, ...none }]
+              : [{ ...EMMA_H, ...none }]
+          )
+        )
+        render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} embedded={embedded} />)
+        await screen.findByText('Sam Johnson')
+        expect(screen.getAllByText('No birthdate')).toHaveLength(2)
+        expect(screen.queryByText('0 years')).toBeNull()
+      }
+    )
+
     it('leaves out a waitlisted sibling and a parent', async () => {
       render(<CamperDetailsPanel camperId="100" onClose={mockOnClose} />)
       await screen.findByText('Sam Johnson')
@@ -1477,7 +1497,7 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 4', 'main', 'title')
+      const sessionLabel = sessionName('Session 4', 'main', 'short')
       const sessionEl = within(row).getByText(sessionLabel)
       const cabinEl = within(row).getByText('Bunk 12')
       expect(sessionEl).toBeInTheDocument()
@@ -1513,8 +1533,8 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 3a', 'main', 'title')
-      const familyLabel = sessionName('Family Camp 1', 'family', 'title')
+      const sessionLabel = sessionName('Session 3a', 'main', 'short')
+      const familyLabel = sessionName('Family Camp 1', 'family', 'short')
       const lines = row.querySelectorAll('[class*="mt-0.5"]')
       const line2Text = lines[lines.length - 1]?.textContent ?? ''
 
@@ -1542,8 +1562,8 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const sessionLabel = sessionName('Session 5', 'main', 'title')
-      const tliLabel = sessionName('TLI', 'tli', 'title')
+      const sessionLabel = sessionName('Session 5', 'main', 'short')
+      const tliLabel = sessionName('TLI', 'tli', 'short')
       const lines = row.querySelectorAll('[class*="mt-0.5"]')
       const line2Text = lines[lines.length - 1]?.textContent ?? ''
 
@@ -1582,7 +1602,7 @@ describe('CamperDetailsPanel', () => {
       const row = nameEl.closest('a')
       if (!row) throw new Error('sibling row anchor not found')
 
-      const familyLabel = sessionName('Family Camp 2', 'family', 'title')
+      const familyLabel = sessionName('Family Camp 2', 'family', 'short')
       expect(within(row).queryByText(familyLabel)).not.toBeInTheDocument()
       expect(row.querySelector('.lucide-calendar')).not.toBeInTheDocument()
       expect(row.querySelector('.lucide-home')).not.toBeInTheDocument()

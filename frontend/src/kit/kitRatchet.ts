@@ -5,8 +5,7 @@
  * total from rising against main. A part joins only once the kit offers its replacement.
  */
 
-import ts from 'typescript'
-
+import ts from '../test/typescriptApi'
 import type { KitEntry } from './registry/types'
 
 export type SourceMeasure =
@@ -250,7 +249,16 @@ function blankComments(file: ts.SourceFile, source: string): string {
     for (const range of ranges)
       for (let i = range.pos; i < range.end; i++) if (chars[i] !== '\n') chars[i] = ' '
   }
+  // Listing a node's tokens scans its text again, so skip every node whose text opens no comment.
+  const opensBefore = new Uint32Array(source.length + 1)
+  for (let i = 0; i < source.length; i++) {
+    const opens = source[i] === '/' && (source[i + 1] === '/' || source[i + 1] === '*')
+    opensBefore[i + 1] = Number(opensBefore[i]) + (opens ? 1 : 0)
+  }
+  const mayHoldComment = (node: ts.Node) =>
+    Number(opensBefore[node.end]) > Number(opensBefore[node.pos])
   const visit = (node: ts.Node) => {
+    if (!mayHoldComment(node)) return
     // A JSDoc node is the comment itself (its trivia is blanked through the next token); JSX text starts
     // at its own pos, so scanning it for comments would read text as one.
     if (ts.isJSDoc(node) || node.kind === ts.SyntaxKind.JsxText) return
@@ -529,6 +537,8 @@ function bindsConfirm(file: ts.SourceFile): boolean {
 
 /** Calls to the browser's confirm box: window.confirm(…) and globalThis.confirm(…), plus a bare confirm(…) the file does not bind. */
 function countWindowConfirm(file: ts.SourceFile): number {
+  // Every hit spells the name out, and most files never do.
+  if (!file.text.includes('confirm')) return 0
   const bare = !bindsConfirm(file)
   let count = 0
   const visit = (node: ts.Node) => {

@@ -75,10 +75,10 @@ class AttendeeData:
     session_cm_id: int
 
 
-def calculate_age(birthdate_str: str) -> float:
-    """Calculate age in CampMinder format (years.months)."""
+def calculate_age(birthdate_str: str) -> float | None:
+    """Calculate age in CampMinder format (years.months); None with no readable birthdate, never 0."""
     if not birthdate_str:
-        return 0.0
+        return None
     try:
         birthdate = datetime.fromisoformat(birthdate_str).date()
         today = pacific_today()
@@ -99,8 +99,8 @@ def calculate_age(birthdate_str: str) -> float:
         return years + (months / 100)
     except Exception as e:
         # Neither the value nor str(e) (which repeats it) goes to the log: a birthdate is PII.
-        logger.error("Error calculating age from birthdate (%s); using age 0", type(e).__name__)
-        return 0.0
+        logger.error("Error calculating age from birthdate (%s); using no age", type(e).__name__)
+        return None
 
 
 def _build_validator_bunks(bunks_data: list[Any]) -> list[Bunk]:

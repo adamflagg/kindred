@@ -187,3 +187,37 @@ describe('Pull Now', () => {
     expect(invalidate).not.toHaveBeenCalled()
   })
 })
+
+describe('taking a linked form off its person (owner 2026-12-23)', () => {
+  const intakeReads = (spy: MockInstance) =>
+    spy.mock.calls.filter(
+      ([f]) => JSON.stringify(f) === JSON.stringify({ queryKey: ['financial-aid', 'intake'] })
+    ).length
+
+  // The server starts the form's own read after either write, and that read puts an earlier form of theirs back.
+  it('reads again as the re-pick lands, when an earlier form takes its place', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const link = renderHook(() => useAidLinkResponse(), { wrapper })
+    const ignore = renderHook(() => useAidIgnoreResponse(), { wrapper })
+    const after = async (write: () => Promise<unknown>) => {
+      await act(async () => {
+        await write()
+      })
+      invalidate.mockClear()
+      act(() => {
+        vi.advanceTimersByTime(PULL_REFRESH_MS.at(-1)!)
+      })
+      return intakeReads(invalidate)
+    }
+    const body = { kind: 'test', reason: '' } as const
+    const linked = { year: 2027, id: 'rec1', personCmId: 1000111 }
+    const ignored = { year: 2027, id: 'rec1', body }
+    expect(await after(() => link.result.current.mutateAsync({ ...linked, repicks: true }))).toBe(3)
+    expect(
+      await after(() => ignore.result.current.mutateAsync({ ...ignored, repicks: true }))
+    ).toBe(3)
+    expect(await after(() => link.result.current.mutateAsync(linked))).toBe(0)
+    expect(await after(() => ignore.result.current.mutateAsync(ignored))).toBe(0)
+  })
+})

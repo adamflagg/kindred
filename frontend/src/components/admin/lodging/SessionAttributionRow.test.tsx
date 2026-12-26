@@ -51,6 +51,29 @@ describe('SessionAttributionRow', () => {
     expect(screen.getByText(/2000001/)).toBeInTheDocument()
   })
 
+  it('says when it was last checked in camp time, not UTC', () => {
+    // 5 PM on Aug 23 in California: the stored UTC day is already Aug 24.
+    render(
+      <SessionAttributionRow
+        item={itemFixture({ lastSeen: '2026-08-24 00:00:00.000Z' })}
+        onConfirm={vi.fn()}
+        isConfirming={false}
+      />
+    )
+    expect(screen.getByText(/last checked Aug 23, 5:00 PM$/)).toBeInTheDocument()
+  })
+
+  it('says nothing about when it was last checked if that was never recorded', () => {
+    render(
+      <SessionAttributionRow
+        item={itemFixture({ lastSeen: '' })}
+        onConfirm={vi.fn()}
+        isConfirming={false}
+      />
+    )
+    expect(screen.getByText(/seen 3×$/)).toBeInTheDocument()
+  })
+
   it('shows the person id instead when the row is person-scoped', () => {
     render(
       <SessionAttributionRow

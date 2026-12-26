@@ -26,11 +26,13 @@ export function AddedInLine({
   rows,
   year,
   priorYear,
+  note,
   className = 'mt-2',
 }: {
   rows: readonly AddedInRow[]
   year: number
   priorYear: number
+  note?: string | undefined
   className?: string
 }) {
   if (rows.length === 0) return null
@@ -48,6 +50,7 @@ export function AddedInLine({
       {one
         ? `, which ran during the same dates and isn’t offered in ${String(year)}.`
         : `. They ran during the same dates and aren’t offered in ${String(year)}.`}
+      {note && ` ${note}`}
     </p>
   )
 }
@@ -60,16 +63,18 @@ export interface AddedInSeason {
 
 /**
  * The same line where a page shows several earlier seasons (Trends > Overview): each season's added sessions, the newest
- * first. With one such season it is `AddedInLine`'s own sentence.
+ * first. With one such season it is `AddedInLine`'s own sentence. `note` ends it, where the page's own figures need one.
  */
 export function AddedInSeasonsLine({
   name,
   year,
   seasons,
+  note,
 }: {
   name: string
   year: number
   seasons: readonly AddedInSeason[]
+  note?: string
 }) {
   const adding = seasons.filter((s) => s.added.length > 0).sort((a, b) => b.year - a.year)
   const [first] = adding
@@ -80,6 +85,7 @@ export function AddedInSeasonsLine({
         rows={[{ cmId: 0, name, added: first.added }]}
         year={year}
         priorYear={first.year}
+        note={note}
         className=""
       />
     )
@@ -92,6 +98,7 @@ export function AddedInSeasonsLine({
       {` also count sessions that ran during the same dates and aren’t offered in ${String(year)}: ${each
         .slice(0, -1)
         .join(', ')}, and ${String(each.at(-1))}.`}
+      {note && ` ${note}`}
     </p>
   )
 }

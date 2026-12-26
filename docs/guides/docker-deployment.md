@@ -99,7 +99,8 @@ TZ=America/Los_Angeles
 
 `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD` name **Kindred's service superuser**: the
 account FastAPI, the sync and `kindred-init` use. The admin audit log (Manage > Audit Log) never
-records that account, except when it impersonates someone, and records everything any other
+records that account, except when it impersonates someone (a change it makes for a person is logged
+as that person's), and records everything any other
 superuser does, so it must not be a person's account. People sign in to the PocketBase admin (`/_/`) with their own superuser.
 
 - `docker/init-entrypoint.sh` runs `pocketbase superuser upsert` for the env account on every

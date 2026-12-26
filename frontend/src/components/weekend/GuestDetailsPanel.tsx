@@ -78,6 +78,7 @@ function CabinMatesSection({
                 onClick={() => {
                   onOpenParty(mate)
                 }}
+                title={mate.display_name}
                 className={`${KIT_LINK_NAME} min-w-0 truncate text-left`}
               >
                 {mate.display_name}
@@ -90,7 +91,10 @@ function CabinMatesSection({
         })}
         {writeIns.map((writeIn, index) => (
           <div key={`write-in-${String(index)}`} className="flex min-w-0 items-baseline gap-1">
-            <span className="text-foreground min-w-0 truncate text-sm font-medium">
+            <span
+              title={writeIn.name}
+              className="text-foreground min-w-0 truncate text-sm font-medium"
+            >
               {writeIn.name}
             </span>
             {writeIn.people > 1 && (
@@ -143,6 +147,12 @@ export function GuestDetailsPanel({
   const weekends = journey.isLoading ? 0 : journey.counts.adultWeekends
   const isReturning = party.is_returning === true
 
+  // The guest's own ROOM and the part of camp, as `FamilyDetailsPanel` words them, both from the plan
+  // being viewed. `mates.cabin` is the whole building's card when a building is drawn as one: right for
+  // who shares it, but it does not say which room.
+  const unitName = party.unit_name ?? ''
+  const areaName = unit?.area_name ?? ''
+
   return (
     <SlideOverPanel
       identity={partyKey(party)}
@@ -165,12 +175,14 @@ export function GuestDetailsPanel({
       strip={
         <PanelFactStrip testId="guest-strip">
           {homeCity !== '' && <PanelFact icon={MapPin}>{homeCity}</PanelFact>}
-          {mates === null ? (
+          {unitName === '' ? (
             <PanelFact icon={Home} amber>
               No cabin yet
             </PanelFact>
           ) : (
-            <PanelFact icon={Home}>{mates.cabin}</PanelFact>
+            <PanelFact icon={Home}>
+              {areaName === '' ? unitName : `${unitName} · ${areaName}`}
+            </PanelFact>
           )}
           {isReturning ? (
             <>

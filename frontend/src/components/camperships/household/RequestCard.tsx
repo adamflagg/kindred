@@ -16,13 +16,7 @@ import { ConfirmationState, OriginMark } from '../marks/RequestMarks'
 import { StatusPill } from '../../../kit/Pills'
 import { RetiredMark } from '../../../kit/RetiredMark'
 import { isRetired } from '../../../utils/retired'
-import {
-  addedByWords,
-  askChangedWords,
-  originOf,
-  originTitle,
-  type OriginWords,
-} from '../intake/intakeModel'
+import { addedByWords, originOf, originReason, type OriginWords } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
 import { TO_PLACE_STEP, TODO_LOWER_AWARD, TODO_REFUND_GRANT } from '../requests/attention'
 import { requestStage } from '../requests/stage'
@@ -244,10 +238,12 @@ export function RequestCard({
   const [costDetail, setCostDetail] = useState(false)
   const override = row.cost_override ?? null
   const names = staffNames(page)
-  // PR 3 (design rule 9): an added or rule-made request carries its origin mark; staff read by name, the day at camp.
+  // PR 3 (design rule 9): an added or match request carries its origin mark and its reason; staff read by name,
+  // the day at camp.
   const addition = request.addition ?? null
   const origin = addition === null ? null : originOf(addition)
   const originWords: OriginWords = { who: (actor) => whoWords(actor, names), day: costDay }
+  const reason = addition === null ? '' : originReason(addition, originWords)
   return (
     <div id={`request-${row.request_id}`} className={`${HH_CARD} space-y-1.5`}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -272,9 +268,7 @@ export function RequestCard({
             <StatusPill tone="sky">{row.award_type.label}</StatusPill>
           </span>
         )}
-        {addition !== null && origin !== null && (
-          <OriginMark origin={origin} title={originTitle(addition, originWords)} />
-        )}
+        {addition !== null && origin !== null && <OriginMark origin={origin} title={reason} />}
         {applied && (
           <>
             <span className={HH_NOTE}>applied by</span>
@@ -317,6 +311,12 @@ export function RequestCard({
           {addition.retire_reason ?? ''}” · its decisions are kept
         </p>
       )}
+      {addition !== null && addition.live && addition.origin !== 'added' && reason !== '' && (
+        // The same line the request's opened row on Requests says. Not on a removed one: it says what to do next.
+        <p data-testid="origin-reason" className={HH_NOTE}>
+          {reason}
+        </p>
+      )}
       {addition !== null && origin === 'added' && (
         // Set Cost's grammar ("Set by Name, date: “note”"), the name bold; the mark's title says the same.
         <p data-testid="added-by" className={HH_NOTE} title={addedByWords(addition, originWords)}>
@@ -325,12 +325,6 @@ export function RequestCard({
             {addition.added_by ? whoWords(addition.added_by, names) : 'staff'}
           </b>
           {addition.added_at ? `, ${costDay(addition.added_at)}` : ''}: “{addition.added_reason}”
-        </p>
-      )}
-      {addition?.ask_changed && addition.live !== false && (
-        // OD-19 ruling 3: shown, never applied. Staff decide; Mark Reviewed on Form intake clears its look.
-        <p data-testid="ask-changed" className={HH_AMBER_NOTE}>
-          {askChangedWords(addition.ask_changed)}
         </p>
       )}
       {row.cancellation && (

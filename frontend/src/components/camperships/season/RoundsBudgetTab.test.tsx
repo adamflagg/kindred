@@ -534,6 +534,48 @@ describe('Rounds & budget (spec §5)', () => {
       expect(screen.queryByLabelText('Total')).toBeNull()
     })
 
+    it('says to save again, and keeps the typing, when the change that got in first was to another section', async () => {
+      const view = render(page())
+      await openPlan()
+      await typeTotal('1010000')
+      // Their Awards save started the next version; this screen still holds the one before it.
+      saveSection.mockImplementation((_vars: unknown, on: { onError: (error: Error) => void }) =>
+        on.onError(new AidWriteError('Version 4 is not the rules draft any more', 409))
+      )
+      await save()
+      // The write's own refetch reads their version: the budget in it is the one that was opened.
+      draft = { ...draft, version: draft.version + 1 }
+      serverHolds('fp-opened')
+      view.rerender(page())
+      expect(
+        screen.getByText(
+          'Not saved yet: someone else changed another section first. Your typing is kept: press Save again.'
+        )
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/Cancel, then Edit Plan…/)).toBeNull()
+      expect(screen.getByLabelText('Total')).toHaveValue('1010000')
+      await save()
+      expect(screen.queryByLabelText('Total')).toBeNull()
+    })
+
+    it('asks to start over when that change started a new version of the budget itself', async () => {
+      const view = render(page())
+      await openPlan()
+      await typeTotal('1010000')
+      saveSection.mockImplementation((_vars: unknown, on: { onError: (error: Error) => void }) =>
+        on.onError(new AidWriteError('Version 4 is not the rules draft any more', 409))
+      )
+      await save()
+      const theirs = budgetDraft('1000000', '80', 'fp-theirs')
+      draft = { ...theirs, version: theirs.version + 1 }
+      view.rerender(page())
+      expect(
+        screen.getByText(
+          'Someone else changed the rules draft. Nothing was saved: Cancel, then Edit Plan… again to see their change.'
+        )
+      ).toBeInTheDocument()
+    })
+
     it("keeps the plan and its pools as opened when someone else's change arrives", async () => {
       const view = render(page())
       await openPlan()

@@ -136,6 +136,7 @@ export interface BunkGraphNodeInput {
   community?: number | null
   first_year?: boolean
   last_year_session?: string | null
+  last_year_session_type?: string | null
   last_year_bunk?: string | null
   /** Current bunk name — populated for cross-scope ghost nodes so the label can
    *  show which bunk an out-of-bunk camper is actually assigned to. */
@@ -228,7 +229,7 @@ export function buildBunkGraphElements(
         id: nodeId,
         label: `${node.name} (${formatGradeOrdinal(node.grade)})${
           node.last_year_bunk && node.last_year_session
-            ? `\n${sessionName(node.last_year_session, undefined, 'tiny')}: ${node.last_year_bunk}`
+            ? `\n${sessionName(node.last_year_session, node.last_year_session_type ?? '', 'tiny')}: ${node.last_year_bunk}`
             : ''
         }`,
         fullName: node.name,

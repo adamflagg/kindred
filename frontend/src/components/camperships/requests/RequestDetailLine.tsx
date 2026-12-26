@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { AidWriteError } from '../../../services/camperships/aidApi'
 import type { ApiAidGridRow } from '../../../types/api-types'
+import { INTAKE_WORDS, originReason } from '../intake/intakeModel'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'
 import { AttentionChip } from './NeedsAttentionCell'
@@ -213,6 +214,8 @@ export function RequestDetailLine({
   // §15: a household-level request says so, with the household's label, where a camper would be.
   const household = householdLabelOf(row)
   const step = stepOf(next, row, links, onTick, onMarkPosted)
+  // Why it is here though the aid form did not make it: one plain line, the household card's.
+  const reason = row.came_from ? originReason(row.came_from, INTAKE_WORDS) : ''
   const left = (
     <div data-detail-left="" className="flex min-w-0 flex-col gap-1">
       <div>
@@ -247,6 +250,11 @@ export function RequestDetailLine({
           </>
         )}
       </div>
+      {reason !== '' && (
+        <div data-origin-reason="" className="text-xs">
+          {reason}
+        </div>
+      )}
       {fundLines(row).map((line) => (
         <div key={line} data-fund-line="" className="text-xs">
           {line.slice(0, -OUTSIDE_WORD.length)}

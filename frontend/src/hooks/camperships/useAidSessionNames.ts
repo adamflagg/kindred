@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../contexts/AuthContext'
 import { pb } from '../../lib/pocketbase'
 import { queryKeys } from '../../utils/queryKeys'
+import type { TypedSessionName } from '../../utils/sessionName'
 import { orderSessions } from '../../utils/sessionOrder'
 
 /**
@@ -12,7 +13,22 @@ import { orderSessions } from '../../utils/sessionOrder'
  * rule: no reason to opt down). A completed sync refreshes it (`camp-sessions` is in
  * SYNC_DEPENDENT_PREFIXES), since a sync is what adds or renames a session. Decision 28; Ruling 2026-10-01 (plan review) M6.
  */
-export function useAidSessionNames(year: number): ReadonlyMap<number, string> | undefined {
+export const useAidSessionNames = (year: number): ReadonlyMap<number, string> | undefined =>
+  useSeasonSessions(year, namesOf)
+
+/** The same read with each session's type beside its name, for a page that shortens it. */
+export const useAidSessionRecords = (year: number): SessionRecords | undefined =>
+  useSeasonSessions(year, recordsOf)
+
+/** The season's sessions by CampMinder id. */
+export type SessionRecords = ReadonlyMap<number, TypedSessionName>
+
+// Module-level, so TanStack Query runs each only when the read changes and the map keeps its identity.
+const recordsOf = (records: SessionRecords): SessionRecords => records
+const namesOf = (records: SessionRecords): ReadonlyMap<number, string> =>
+  new Map([...records].map(([id, s]) => [id, s.name] as const))
+
+function useSeasonSessions<T>(year: number, select: (records: SessionRecords) => T): T | undefined {
   const { isLoading } = useAuth()
   return useQuery({
     queryKey: queryKeys.campSessionNames(year),
@@ -39,8 +55,11 @@ export function useAidSessionNames(year: number): ReadonlyMap<number, string> | 
         end_date: s.end_date ?? '',
         parent_cm_id: s.parent_id ?? 0,
       }))
-      return new Map(ordered.map((s) => [s.cm_id, s.name] as const))
+      return new Map(
+        ordered.map((s) => [s.cm_id, { name: s.name, session_type: s.session_type ?? '' }] as const)
+      )
     },
     enabled: year > 0 && !isLoading,
+    select,
   }).data
 }

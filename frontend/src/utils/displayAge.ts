@@ -29,6 +29,7 @@ import {
   todayCalendarDay,
   type CalendarDay,
 } from './ageCalculator'
+import { NO_BIRTHDATE } from './age'
 import { isSummerCampSessionType } from './sessionTypePredicates'
 
 export interface PersonWithAge {
@@ -69,8 +70,9 @@ export function getDisplayAge(
     return months < 0 ? null : monthsToCampMinderAge(months)
   }
 
-  // Approximate fallback: the snapshot, shifted by the year gap.
-  if (person.age !== undefined) {
+  // Approximate fallback: the snapshot, shifted by the year gap. PocketBase stores a missing number as 0, so 0 is
+  // no age (the 0 of a camper with no birthdate), not a newborn.
+  if (person.age) {
     const adjustedAge = person.age - (today.year - viewingYear)
     return Math.round(adjustedAge * 100) / 100
   }
@@ -87,6 +89,37 @@ export function getDisplayAgeForYear(
   sessionStart?: string | null
 ): number | null {
   return getDisplayAge(person, viewingYear, sessionStart)
+}
+
+/**
+ * The age a page shows, as a number; null only with no birthdate and no stored age. A birthdate after the day shown is
+ * wrong, not missing, so it counts as 0 and still sets off the age warnings.
+ */
+export function shownAge(
+  person: PersonWithAge,
+  viewingYear: number,
+  sessionStart?: string | null
+): number | null {
+  return (
+    getDisplayAge(person, viewingYear, sessionStart) ??
+    (parseCalendarDay(person.birthdate) ? 0 : null)
+  )
+}
+
+/**
+ * A camper's age as the page writes it, or "No birthdate" when CampMinder sent neither a birthdate nor an age.
+ * Files leave that age blank instead: they write the number.
+ *
+ * @param format - How this page writes an age, its word included ("11.06 yrs", "Age 11.06")
+ */
+export function ageText(
+  person: PersonWithAge,
+  viewingYear: number,
+  sessionStart: string | null | undefined,
+  format: (age: number) => string
+): string {
+  const age = shownAge(person, viewingYear, sessionStart)
+  return age === null ? NO_BIRTHDATE : format(age)
 }
 
 interface SessionStart {

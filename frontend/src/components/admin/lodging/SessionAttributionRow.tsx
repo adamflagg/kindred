@@ -51,6 +51,7 @@ import type {
 } from '../../../hooks/useSessionAttributionQueue'
 import { Card } from '../../../kit/CardSurface'
 import { Chip, ChipButton } from '../../../kit/Chip'
+import { formatDateLook } from '../../../kit/dateFormats'
 
 export interface SessionAttributionRowProps {
   item: SessionAttributionQueueItem
@@ -167,7 +168,9 @@ export function SessionAttributionRow({
               ) : (
                 partyLabel
               )}{' '}
-              · seen {item.occurrences}× · last checked {item.lastSeen}
+              · seen {item.occurrences}×
+              {item.lastSeen !== '' &&
+                ` · last checked ${formatDateLook(new Date(item.lastSeen), 'usMonthDayTime')}`}
             </p>
           </div>
           <div className="text-right">

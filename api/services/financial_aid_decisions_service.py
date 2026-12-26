@@ -106,6 +106,7 @@ from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.camp_calendar import CAMP_TZ
+from api.services.financial_aid_addition_view import additions_by_request_key, additions_on, origin_view
 from api.services.financial_aid_award_type import (
     FIRST_AWARD_TYPE_SEASON,
     SUMMER,
@@ -184,6 +185,7 @@ from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
     FLAG_SESSION_DIFFERS,
     INTAKE_ACTOR,
+    ORIGIN_FORM,
     ORIGIN_MATCH,
     SHARE_SOURCE_INTAKE,
     STATUS_ACTIVE,
@@ -197,6 +199,7 @@ from api.services.financial_aid_intake_types import (
     CorrectionRecord,
     EquityAnswers,
     PayerShareRecord,
+    RequestKey,
     RequestRecord,
     SessionRow,
     request_origin,
@@ -751,6 +754,9 @@ class Season:
     gapped: Mapping[str, str] = field(default_factory=dict)
     grants_unplaced: bool = False
     deleted: frozenset[str] = frozenset()  # past read: requests deleted since, which can't be shown or priced
+    # Past read: each request's key as it is today. A camper's change of household moves an addition in place, so the
+    # one behind a request that then stood on the old household is found by this key (_additions).
+    keys_now: Mapping[str, RequestKey] = field(default_factory=dict)
     # Sub-project 10b-2: the cancelled live requests (D101); on a past read, as of the day (Decision 11).
     cancellations: Mapping[str, Cancellation] = field(default_factory=dict)
     # Owner ruling 2026-10-02 (⚠, via the lead): the requests whose registration CampMinder cancelled (by the day, on a
@@ -3107,6 +3113,7 @@ class FinancialAidDecisionsService:
             shares_unknown=bad_shares,
             grants_unplaced=grants_unplaced,
             deleted=deleted,
+            keys_now={r.id: r.key for r in today},
             cost_overrides=cost_overrides,
             cancelled_in_campminder=cancelled_now,
             past_ledger=past_ledger,
@@ -3312,8 +3319,9 @@ class FinancialAidDecisionsService:
         (season, families, campers), contacts, done = await asyncio.gather(
             load(), self._store.fetch_fa_contacts(year), self.is_done(year)
         )
+        additions = await self._additions(season)
         requesters = requester_names(contacts, season.requests.values())
-        rows = [self.row_of(season, (families, campers), rid, requesters) for rid in season.priced]
+        rows = [self.row_of(season, (families, campers), rid, requesters, additions) for rid in season.priced]
         rows = await self._with_household_labels(year, rows)
         if season.as_of is not None:
             # 3c-2: a row is exact unless a gap reaches its request; then it keeps 3c-1's figures. Every past
@@ -3372,6 +3380,23 @@ class FinancialAidDecisionsService:
             else [],
         )
 
+    async def _additions(self, season: Season) -> dict[RequestKey, AdditionRecord]:
+        """The additions behind the season's added requests, for each one's origin mark: one read, and only when a request
+        did not come from the aid form. A past read shows them as they stood that day (additions_on), and finds the
+        addition of a request whose camper has changed household since (Season.keys_now)."""
+        if all(request_origin(r.program_option_key) == ORIGIN_FORM for r in season.requests.values()):
+            return {}
+        added = await self._store.fetch_request_additions(season.year)
+        if season.as_of is None:
+            return additions_by_request_key(added)
+        by_key = additions_by_request_key(additions_on(added, season.as_of))
+        moved = {
+            request.key: by_key[now]
+            for rid, request in season.requests.items()
+            if (now := season.keys_now.get(rid, request.key)) != request.key and now in by_key
+        }
+        return by_key | moved
+
     async def _with_household_labels(self, year: int, rows: list[GridRowOut]) -> list[GridRowOut]:
         """A household-level row (no camper) reads the household's label as Money and Grants name it, the tie-break
         scoped to the grid's household-level rows; with no label read it falls back to its family name. A camper row
@@ -3400,6 +3425,7 @@ class FinancialAidDecisionsService:
         names: Names,
         request_id: str,
         requesters: Mapping[str, str | None] | None = None,
+        additions: Mapping[RequestKey, AdditionRecord] | None = None,
         *,
         with_undo_to: bool = False,
     ) -> GridRowOut:
@@ -3517,6 +3543,7 @@ class FinancialAidDecisionsService:
                 "payer_shares": grid_shares(row, paying, families),
                 "campminder_description": description,
                 "requested_by": (requesters or {}).get(request_id),
+                "came_from": origin_view(request, additions or {}),
                 "cost_override": (
                     CostOverrideOut(
                         amount=money(parsed.amount),

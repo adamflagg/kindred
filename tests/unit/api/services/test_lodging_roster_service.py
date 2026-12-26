@@ -1775,6 +1775,25 @@ class TestAdultRegOnFamilyBoard:
         assert lone.placement_household_cm_id == 0
 
     @pytest.mark.asyncio
+    async def test_a_family_card_reads_the_row_of_its_household_relation(self) -> None:
+        # Bug 57: the ingest and the draft cleanup key a placement by the same
+        # household (`pocketbase/sync/lodging_two_households.go`). A row under
+        # the child's legacy `household_id` would leave the family unplaced.
+        child = _child()
+        child.expand["person"].household_id = 2000009
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_units=[_unit("u1", "ridge-a", "Ridge A", sleeps=5)],
+            fetch_households={"hh_1": _household(), "hh_9": _household("hh_9", 2000009, "The Garcia Family")},
+            fetch_attendees_for_session=[child],
+            fetch_assignments=[_placement_row(household_cm_id=2000001)],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert [(p.household_cm_id, p.unit_code) for p in roster.parties] == [(2000001, "ridge-a")]
+
+    @pytest.mark.asyncio
     async def test_a_lone_card_carries_its_household_relation_row(self) -> None:
         # The household card it used to be was keyed by the RELATION's
         # household, so that is the row it keeps -- not the legacy column's.
@@ -11146,6 +11165,27 @@ def _write_in_jotform_rows(key: str, text: str, session_cm_id: int = 1000002) ->
     )
 
 
+def _two_peoples_rows(session_cm_id: int) -> JotformBunkingRows:
+    """Two people's filings linked to one write-in: one needs a room, one an outlet."""
+    rows = _write_in_jotform_rows("k1", "", session_cm_id)
+    rows.forms[0].field_map.update({"housing_accommodation": "22", "cpap": "29", "first_name": "4", "last_name": "5"})
+    first = rows.submissions[0]
+    rows.submissions.append(_rec(**{**vars(first), "id": "sub_x", "submitted_at": "2026-09-02 09:00:00"}))
+
+    def answer(submission: str, question_id: str, text: str) -> SimpleNamespace:
+        return _rec(submission=submission, question_id=question_id, answer_text=text, answer_json=None)
+
+    rows.answers.extend([answer("sub_w", "22", "Yes"), answer("sub_x", "29", "Yes")])
+    return rows._replace(
+        names=[
+            answer("sub_w", "4", "Naomi"),
+            answer("sub_w", "5", "Trujillo"),
+            answer("sub_x", "4", "Bruno"),
+            answer("sub_x", "5", "Rook"),
+        ]
+    )
+
+
 class TestWriteInBunkingRequest:
     """A board write-in linked to a Jotform filing carries that filing's
     bunking request, for a `bunking.manage` caller on an adult weekend only."""
@@ -11184,6 +11224,61 @@ class TestWriteInBunkingRequest:
         roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
 
         assert all(c.bunking_request is None for c in roster.units[0].write_ins)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("may_read", [True, False])
+    async def test_the_housing_answer_travels_with_the_request_and_only_with_it(self, may_read: bool) -> None:
+        """What a write-in's side panel shows of their need: a `bunking.manage`
+        caller gets the answer and every word, anyone else gets neither."""
+        words = "A ground-floor room, please"
+        rows = _write_in_jotform_rows("k1", "Emma Johnson")
+        rows.forms[0].field_map.update({"housing_accommodation": "22", "accommodation_details": "24"})
+        rows.answers.extend(
+            _rec(submission="sub_w", question_id=qid, answer_text=text, answer_json=None)
+            for qid, text in (("22", "Yes"), ("24", words))
+        )
+        repo = _repo(
+            fetch_session=ADULT_SESSION,
+            fetch_units=[_unit("u1", "cedar-3", "Cedar 3", sleeps=4)],
+            fetch_write_ins=[_rec(unit="u1", occupant_name="Pat Doe", note="", party_size=0, write_in_key="k1")],
+            fetch_jotform_bunking_rows=rows,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002, include_bunking_request=may_read)
+
+        request = roster.units[0].write_ins[0].bunking_request
+        if may_read:
+            assert request is not None
+            assert request.accommodation is not None
+            assert (request.accommodation.answer, request.accommodation.details) == ("Yes", words)
+        else:
+            assert request is None
+            assert words not in roster.model_dump_json()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("may_read", [True, False])
+    async def test_a_write_in_for_several_people_carries_each_ones_answers_by_name(self, may_read: bool) -> None:
+        """Under the permission the rest of the filing has, and no other."""
+        rows = _two_peoples_rows(1000002)
+        repo = _repo(
+            fetch_session=ADULT_SESSION,
+            fetch_units=[_unit("u1", "cedar-3", "Cedar 3", sleeps=4)],
+            fetch_write_ins=[_rec(unit="u1", occupant_name="Kitchen crew", note="", party_size=2, write_in_key="k1")],
+            fetch_jotform_bunking_rows=rows,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002, include_bunking_request=may_read)
+
+        request = roster.units[0].write_ins[0].bunking_request
+        if may_read:
+            assert request is not None
+            assert [(p.name, p.accommodation.answer, p.cpap) for p in request.people] == [
+                ("Naomi Trujillo", "Yes", ""),
+                ("Bruno Rook", "", "Yes"),
+            ]
+        else:
+            assert request is None
+            assert "Trujillo" not in roster.model_dump_json()
 
     @pytest.mark.asyncio
     async def test_a_family_weekend_write_in_never_carries_one(self) -> None:

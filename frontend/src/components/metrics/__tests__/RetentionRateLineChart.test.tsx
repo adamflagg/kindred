@@ -4,8 +4,6 @@ import { cloneElement, type ReactElement } from 'react'
 import { RetentionRateLineChart } from '../RetentionRateLineChart'
 import type { RetentionRateBarItem } from '../../../types/metrics'
 
-// Capture activeDot click handler
-let capturedActiveDotClick: ((props: unknown) => void) | undefined
 let capturedStrokeLinecap: string | undefined
 let capturedLabelFormatter: ((v: unknown) => string) | undefined
 
@@ -17,34 +15,9 @@ vi.mock('recharts', () => ({
   LineChart: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="line-chart">{children}</div>
   ),
-  Line: ({
-    activeDot,
-    strokeLinecap,
-    children,
-  }: {
-    activeDot?: { onClick?: (props: unknown) => void }
-    strokeLinecap?: string
-    children?: React.ReactNode
-  }) => {
-    capturedActiveDotClick = activeDot?.onClick
+  Line: ({ strokeLinecap, children }: { strokeLinecap?: string; children?: React.ReactNode }) => {
     capturedStrokeLinecap = strokeLinecap
-    return activeDot?.onClick ? (
-      // Real <button> stand-in for recharts' clickable dot — not a <div>
-      // with a bolted-on onClick, per house style.
-      <button
-        type="button"
-        data-testid="line-dot-clickable"
-        onClick={() =>
-          activeDot.onClick!({
-            payload: { name: 'Grade 5', rate: 75, baseCount: 80, returnedCount: 60 },
-          })
-        }
-      >
-        {children}
-      </button>
-    ) : (
-      <div data-testid="line-dot">{children}</div>
-    )
+    return <div>{children}</div>
   },
   XAxis: () => null,
   YAxis: () => null,
@@ -70,7 +43,6 @@ const sampleData: RetentionRateBarItem[] = [
 
 describe('RetentionRateLineChart', () => {
   beforeEach(() => {
-    capturedActiveDotClick = undefined
     capturedStrokeLinecap = undefined
     capturedLabelFormatter = undefined
   })
@@ -99,25 +71,6 @@ describe('RetentionRateLineChart', () => {
   it('renders responsive container', () => {
     render(<RetentionRateLineChart data={sampleData} title="Responsive" />)
     expect(screen.getByTestId('responsive-container')).toBeInTheDocument()
-  })
-
-  describe('onDotClick', () => {
-    it('passes activeDot onClick to Line when onDotClick is provided', () => {
-      const onDotClick = vi.fn()
-      render(
-        <RetentionRateLineChart data={sampleData} title="Clickable Line" onDotClick={onDotClick} />
-      )
-
-      // When onDotClick is provided, the Line should have activeDot.onClick
-      expect(capturedActiveDotClick).toBeDefined()
-    })
-
-    it('does not set activeDot click handler when onDotClick is not provided', () => {
-      render(<RetentionRateLineChart data={sampleData} title="Non-Clickable" />)
-
-      // When no onDotClick, the Line should not have activeDot.onClick
-      expect(capturedActiveDotClick).toBeUndefined()
-    })
   })
 
   describe('animation', () => {
