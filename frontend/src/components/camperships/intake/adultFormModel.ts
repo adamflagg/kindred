@@ -5,7 +5,7 @@
  */
 import type { PillTone } from '../../../kit/kitStyles'
 import { formatCampDateTime } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatMoney, moneyApart } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type {
   BecameOut,
@@ -120,15 +120,16 @@ export function figureRows(
 ): FigureRow[] {
   return PRICED.map(({ field, label }) => {
     const f = figureOf(r, field)
-    const value = f === undefined || f.value === null ? null : formatMoney(f.value)
     const later = flagged === null ? undefined : figureOf(flagged, field)
+    const money = moneyApart([f?.value, later?.value])
+    const value = f === undefined || f.value === null ? null : money(f.value)
     const differs =
       later !== undefined && later.value !== null && later.value !== (f?.value ?? null)
     // Only the parse note and the flagged one: the read sends no words for what the rules make of a figure.
     const notes = [
       f?.note ?? '',
       differs && flagged !== null
-        ? `the ${day(flagged.submitted_at)} response says ${formatMoney(later.value ?? 0)}: flagged, not applied`
+        ? `the ${day(flagged.submitted_at)} response says ${money(later.value ?? 0)}: flagged, not applied`
         : '',
     ].filter((n) => n !== '')
     return { label: label(year), value, note: notes.join(' · ') }

@@ -89,6 +89,20 @@ describe('figureRows (the opened row: five priced figures, the parse note beside
     expect(figureRows(JORDAN, 2027, JORDAN_2)[0]?.note).toBe('')
   })
 
+  it('keeps the cents when they are all a flagged second response changes', () => {
+    const later = {
+      ...JORDAN_2,
+      figures: (JORDAN_2.figures ?? []).map((f) =>
+        f.value === 58000 ? { ...f, value: 62000.4 } : f
+      ),
+    }
+    expect(figureRows(JORDAN, 2027, later)[1]).toEqual({
+      label: '2026 gross income',
+      value: '$62,000',
+      note: 'the Nov 10 response says $62,000.40: flagged, not applied',
+    })
+  })
+
   it('reads an unread figure as unknown, never $0, its note beside it', () => {
     const expected = figureRows(HANNAH, 2027)[2]
     expect(expected).toEqual({

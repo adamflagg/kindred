@@ -148,22 +148,46 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
     const line = (in_campminder: number, status: 'over' | 'confirmed') =>
       householdRequest({
         ...ROW_SAMUEL,
+        total_decided: 864.72,
         total_posted: 864.72,
         confirmation: { ...ROW_SAMUEL.confirmation!, status, locked: 864.72, in_campminder },
       })
     const { unmount } = renderCard(line(865, 'over'))
     expect(screen.getByText('CampMinder shows $865')).toBeInTheDocument()
     expect(screen.getByText('over $0.28')).toBeInTheDocument()
-    expect(screen.getByText(/^Decided/)).toHaveTextContent('Posted $864.72')
+    // The same amount decided and posted: never "Decided $865 · Posted $864.72".
+    expect(screen.getByText(/^Decided/)).toHaveTextContent('Decided $864.72 · Posted $864.72')
     unmount()
     renderCard(line(864.72, 'confirmed'))
-    expect(screen.getByText(/^Decided/)).toHaveTextContent('Posted $865')
+    expect(screen.getByText(/^Decided/)).toHaveTextContent('Decided $865 · Posted $865')
   })
 
   it('shows one money line for one payer, with the confirmation beside Posted (D59)', () => {
     renderCard(PAGE.requests[1])
     expect(screen.getByText('CampMinder shows $1,590')).toBeInTheDocument()
     expect(screen.getByText('short $210')).toBeInTheDocument()
+  })
+
+  it("keeps a payer's Decided to the cent with its Posted beside a gap", () => {
+    const share = { household_cm_id: 1000001, chip: 1, share_pct: 60, in_campminder: 1080 }
+    const request = householdRequest(ROW_SAMUEL, {
+      shares: [
+        { ...share, decided: 1080.28, posted: 1080.28, status: 'short' },
+        {
+          ...share,
+          household_cm_id: 1000003,
+          chip: 2,
+          decided: 720.28,
+          posted: 720.28,
+          in_campminder: 720.28,
+          status: 'confirmed',
+        },
+      ],
+    })
+    renderCard(request, SPLIT_PAGE)
+    const shares = screen.getByRole('table', { name: 'Payer shares' })
+    expect(within(shares).getAllByText('$1,080.28')).toHaveLength(2)
+    expect(within(shares).getAllByText('$720')).toHaveLength(2)
   })
 
   it('shows a share table for several payers, each with its own confirmation (D81)', () => {

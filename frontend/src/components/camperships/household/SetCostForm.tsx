@@ -6,7 +6,7 @@ import { Picker } from '../../../kit/Picker'
 import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { costReasonOptions } from './costReasons'
 import { parseMoneyInput } from '../editor/editor'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatMoney, moneyApart, toCents } from '../../../kit/money'
 import { FormShell } from './CaseworkForms'
 import { HH_EDITOR_SIDE_LEAD, HH_EDITOR_SIDE_NOTE, HH_EDITOR_SIDE_WARN } from './householdStyles'
 import { HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_MONEY } from './gridFields'
@@ -24,11 +24,11 @@ function anyPosted(request: ApiAidHouseholdRequest): boolean {
 }
 
 /** What the rules price the request at, and where from; null when they can't price it. */
-function rulesPrice(request: ApiAidHouseholdRequest): { amount: string; source: string } | null {
+function rulesPrice(request: ApiAidHouseholdRequest): { amount: number; source: string } | null {
   const { rules_cost: cost, rules_cost_from: from } = request.row
   if (cost === null || cost === undefined) return null
   return {
-    amount: formatMoney(cost),
+    amount: cost,
     source: from === 'per_person' ? 'from the per-person fee' : 'the catalog fee',
   }
 }
@@ -57,16 +57,18 @@ export function SetCostForm({ request, page, onDone }: FormProps) {
   const { busy, error, attempt } = useSubmit()
   const typed = parseMoneyInput(cost)
   const price = rulesPrice(request)
-  const was =
-    set !== null
-      ? `${formatMoney(set.amount)} (set by staff)`
-      : price === null
-        ? null
-        : `${price.amount}, ${price.source}`
   // Left at the cost staff already set, "instead of" that same cost reads as nothing: compare it with
   // what the rules say, and with nothing to compare, say nothing.
   const unchanged =
     typed.kind === 'ok' && set !== null && toCents(typed.amount) === toCents(set.amount)
+  const replaced = set !== null && !unchanged ? set.amount : (price?.amount ?? null)
+  const money = moneyApart([typed.kind === 'ok' ? typed.amount : null, replaced])
+  const was =
+    set !== null
+      ? `${money(set.amount)} (set by staff)`
+      : price === null
+        ? null
+        : `${money(price.amount)}, ${price.source}`
   const perPersonHeadcount = reason === 'headcount' && row.rules_cost_from === 'per_person'
 
   const submit = () =>
@@ -101,9 +103,9 @@ export function SetCostForm({ request, page, onDone }: FormProps) {
           {typed.kind === 'ok' ? (
             unchanged && price === null ? null : (
               <div data-testid="set-cost-lead" className={HH_EDITOR_SIDE_LEAD}>
-                <b>{formatMoney(typed.amount)}</b> instead of{' '}
+                <b>{money(typed.amount)}</b> instead of{' '}
                 {unchanged && price !== null
-                  ? `${price.amount} from the rules`
+                  ? `${money(price.amount)} from the rules`
                   : (was ?? 'no price')}
               </div>
             )
@@ -205,7 +207,7 @@ export function ClearCostForm({ request, onDone }: FormProps) {
               'Back to no fee yet'
             ) : (
               <>
-                Back to <b>{price.amount}</b>, {price.source}
+                Back to <b>{formatMoney(price.amount)}</b>, {price.source}
               </>
             )}
           </div>

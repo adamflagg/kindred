@@ -104,6 +104,12 @@ def test_the_note_reads_in_whole_dollars() -> None:
     assert [n.message for n in notes] == ["Siblings asked $900 and $1,201; using $1,201"]
 
 
+def test_a_corrected_ask_cents_off_a_sibling_s_is_not_read_as_theirs() -> None:
+    notes = _row(_flags_of(500.0, 600.0), r1_ask="500.4").notes
+    assert notes is not None
+    assert [n.message for n in notes] == ["Siblings asked $500 and $600; using $500.40"]
+
+
 def test_asks_that_differ_only_in_cents_keep_them_so_the_note_still_shows_a_difference() -> None:
     notes = _row(_flags_of(900.1, 900.4), r1_ask="900.4").notes
     assert notes is not None

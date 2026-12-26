@@ -257,6 +257,18 @@ describe('what a draft changed', () => {
       'Minimum award: $100 → $150'
     )
   })
+
+  it('keeps the cents of a change that is only cents, whatever words the screen uses', () => {
+    const cents = {
+      path: ['minimum'],
+      kind: 'changed' as const,
+      before: '150',
+      after: '150.25',
+    }
+    expect(changeWords(cents)).toBe('Minimum award: $150 → $150.25')
+    expect(changeWords(cents, undefined, () => '$150')).toBe('Minimum award: $150 → $150.25')
+    expect(changeWords({ ...cents, after: '151.25' })).toBe('Minimum award: $150 → $151')
+  })
 })
 
 describe("the rules' own keys read in the document's words, never as codes (#15)", () => {

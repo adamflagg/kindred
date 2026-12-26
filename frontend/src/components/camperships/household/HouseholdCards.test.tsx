@@ -148,7 +148,7 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
         {
           ...SPLIT_PAGE.households[0]!,
           money: {
-            decided: 710,
+            decided: 710.28,
             posted: 500.28,
             in_campminder: 290,
             states: [{ status: 'short' as const, count: 1, gap: -210.28 }],
@@ -164,7 +164,9 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
     // D14: what CampMinder shows, beside the amber gap pill.
     expect(within(johnson).getByText('CampMinder shows $290')).toBeInTheDocument()
     expect(within(johnson).getByText('short $210.28')).toHaveClass('bg-amber-100')
-    expect(within(johnson).getByText('Decided', { exact: false })).toHaveTextContent('Decided $710')
+    expect(within(johnson).getByText('Decided', { exact: false })).toHaveTextContent(
+      'Decided $710.28'
+    )
     expect(within(johnson).getByText('Posted', { exact: false })).toHaveTextContent(
       'Posted $500.28'
     )

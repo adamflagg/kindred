@@ -71,6 +71,28 @@ describe('diffMarks: a version against the one before it, matched by step key', 
     expect(marks.get('cost')).toEqual({ mark: 'same', was: null })
   })
 
+  it('marks a value that moved only in cents, and keeps the cents of both', () => {
+    const now = withValues(TRACE_CAPPED_BY_ASK, { adjusted_income: '120000.40' })
+    expect(diffMarks(TRACE_CAPPED_BY_ASK, now).get('adjusted_income')).toEqual({
+      mark: 'changed',
+      was: '$120,000',
+      exact: true,
+    })
+    expect(diffMarks(now, TRACE_CAPPED_BY_ASK).get('adjusted_income')).toEqual({
+      mark: 'changed',
+      was: '$120,000.40',
+      exact: true,
+    })
+  })
+
+  it("calls a lock line new when it is cents off the earlier version's award", () => {
+    const marks = diffMarks(
+      TRACE_CAPPED_BY_ASK,
+      withValues(TRACE_ROUND1_LOCKED, { r1_locked: '1499.75' })
+    )
+    expect(marks.get('r1_locked')).toEqual({ mark: 'new', was: null, exact: true })
+  })
+
   it('matches lines by key, not position', () => {
     const reordered = [...TRACE_CAPPED_BY_ASK].reverse()
     const marks = diffMarks(TRACE_CAPPED_BY_ASK, reordered)

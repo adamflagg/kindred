@@ -1006,8 +1006,9 @@ def sibling_ask_note(flags: Iterable[Mapping[str, Any]], using: Decimal | None =
         asks = sorted({Decimal(str(a)) for a in raw if isinstance(a, int | float) and a > 0})
         if len(asks) < 2:
             continue
-        # Asks only cents apart would read the same in whole dollars: then the note keeps their cents.
-        words = dollars_apart(asks)
+        # Figures only cents apart (an ask staff corrected too) would read the same in whole dollars: then the note
+        # keeps their cents.
+        words = dollars_apart(asks if using is None else [*asks, using])
         shown = [words(a) for a in asks]
         used = words(using) if using is not None else shown[-1]
         message = f"Siblings asked {', '.join(shown[:-1])} and {shown[-1]}; using {used}"
