@@ -5,8 +5,8 @@
  * It wears the frame a guest's and a family's panel have (owner, 2026-12-23), so staff learn one panel,
  * and holds only what a write-in has: a name, a cabin, and the filing's bunking request and housing
  * answers (owner, 2026-12-23), accommodation and CPAP, each person's by name when it stands for several
- * (owner, 2026-12-24). There is no CampMinder record behind it, so no first-timer,
- * registered needs, journey or links. Its note stays on the board.
+ * (owner, 2026-12-24; the bunking request too, 2026-12-26). There is no CampMinder record behind it, so
+ * no first-timer, registered needs, journey or links. Its note stays on the board.
  *
  * Nothing here checks a permission, as nothing does for a guest's Jotform answers: the server sends the
  * filing to a `bunking.manage` caller only, and without it a write-in has no panel to open.
@@ -17,6 +17,7 @@ import { PanelFact, PanelFactStrip, PanelFoot, PanelHeadSubject } from '../../ki
 import { SlideOverPanel } from '../../kit/SlideOverPanel'
 import type { BunkingRequest } from '../../types/lodging'
 import { getInitial } from '../../utils/avatarUtils'
+import { filerName } from './bunkingRequest'
 import { JotformNeedRow, type JotformLine } from './HousingNeedDetails'
 import { BunkingRequestFold, HousingNeedsFold } from './PartyRequestSections'
 
@@ -73,11 +74,7 @@ function WriteInHousingNeeds({ request }: { request: BunkingRequest }) {
   const rows =
     people.length > 0
       ? people.flatMap(({ name, accommodation, cpap: answer = '', submitted_at = '' }) =>
-          needRows(
-            accommodation,
-            { answer, submittedAt: submitted_at },
-            name?.trim() ? name : 'No name on the form'
-          )
+          needRows(accommodation, { answer, submittedAt: submitted_at }, filerName(name))
         )
       : needRows(request.accommodation, {
           answer: cpap?.jotform ?? '',

@@ -653,25 +653,47 @@ def filer_key(first: str, last: str) -> tuple[str, str] | None:
 
 
 def _people(filings: Sequence[JotformFiling]) -> list[JotformWriteInPerson]:
-    """Each person's housing answers from their own latest filing, in the order
-    they first filed; [] when one person filed them all. `filings` oldest first."""
-    latest: dict[object, JotformFiling] = {}
+    """Each person's request and housing answers from their own filings, in the
+    order they first filed; [] when one person filed them all. `filings` oldest first."""
+    theirs: dict[object, list[JotformFiling]] = defaultdict(list)
     for index, filing in enumerate(filings):
-        latest[filer_key(filing.first_name, filing.last_name) or index] = filing
-    if len(latest) < 2:
+        theirs[filer_key(filing.first_name, filing.last_name) or index].append(filing)
+    if len(theirs) < 2:
         return []
     return [
         JotformWriteInPerson(
-            name=f"{filing.first_name} {filing.last_name}".strip(),
-            submitted_at=filing.submitted_at,
-            accommodation=jotform_accommodation(filing, {}),
-            cpap=_yes_no(filing.cpap),
+            name=f"{own[-1].first_name} {own[-1].last_name}".strip(),
+            submitted_at=own[-1].submitted_at,
+            accommodation=jotform_accommodation(own[-1], {}),
+            cpap=_yes_no(own[-1].cpap),
+            request=build_bunking_request(own),
         )
-        for filing in latest.values()
+        for own in theirs.values()
     ]
 
 
 def build_write_in_request(filings: Sequence[JotformFiling]) -> BunkingRequestSummary:
     """A board write-in's `bunking_request` block. It can stand for several
-    people with a form each, so everybody's housing answers travel, by name."""
-    return build_bunking_request(filings).model_copy(update={"people": _people(filings)})
+    people with a form each: then each one's request and housing answers travel
+    by name, and two people's forms are never read as one person's change."""
+    summary = build_bunking_request(filings)
+    people = _people(filings)
+    if not people:
+        return summary
+    requests = [person.request for person in people]
+    ticked = {token for request in requests for token in request.coming_with}
+    return summary.model_copy(
+        update={
+            "people": people,
+            "state": "request" if any(request.state == "request" for request in requests) else "none",
+            "changed": any(request.changed for request in requests),
+            "coming_with": [token for token, _ in _COMING_PATTERNS if token in ticked],
+            # Each of these is one person's, never the write-in's.
+            "current_text": "",
+            "versions": [],
+            "change": None,
+            "director_notes": "",
+            "accommodation": None,
+            "jotform_says": [],
+        }
+    )

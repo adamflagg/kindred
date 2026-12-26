@@ -43,6 +43,67 @@ describe('resolveBunkingRequestRuns', () => {
     )
   })
 
+  describe('a write-in for several people, with a form each', () => {
+    type Person = NonNullable<BunkingRequest['people']>[number]
+    const person = (name: string, own: Partial<BunkingRequest>): Person => ({
+      name,
+      accommodation: { answer: '', registration: 'blank', details: '', submitted_at: '' },
+      request: request(own),
+    })
+    const naomi = person('Naomi Trujillo', { current_text: 'Pilar Birdsong' })
+    const odette = person('Odette Ivanchuk', { state: 'none', current_text: '' })
+    const bruno = person('Bruno Rook', { current_text: 'Tobias Lindqvist' })
+    const anchor = (overrides: Partial<BunkingRequest>) =>
+      resolveBunkingRequestRuns(request({ current_text: '', ...overrides }))[0]
+
+    it('names each person who asked, one line each', () => {
+      const run = anchor({ people: [naomi, odette, bruno] })
+      expect(run?.hot).toBe(true)
+      expect(run?.dotTestId).toBeUndefined()
+      expect(run?.marks[0]?.tooltip).toEqual([
+        'Bunking requests',
+        'Naomi Trujillo: Pilar Birdsong',
+        'Bruno Rook: Tobias Lindqvist',
+      ])
+    })
+
+    it('says which person changed their request, a withdrawal included', () => {
+      const versions = [
+        { submitted_at: '2026-08-03 09:00:00', text: 'Pilar Birdsong' },
+        { submitted_at: '2026-08-31 09:00:00', text: '' },
+      ]
+      const withdrew = person('Odette Ivanchuk', {
+        state: 'none',
+        current_text: '',
+        changed: true,
+        versions,
+      })
+      const run = anchor({ changed: true, people: [naomi, withdrew] })
+      expect(run?.dotTestId).toBe('bunking-request-changed-dot')
+      expect(run?.marks[0]?.tooltip).toEqual([
+        'Bunking requests',
+        'Naomi Trujillo: Pilar Birdsong',
+        'Odette Ivanchuk: no request · Changed across 2 submissions',
+      ])
+    })
+
+    it('says so when a form carries no name', () => {
+      const run = anchor({
+        people: [person('', { current_text: 'Pilar Birdsong' }), odette],
+      })
+      expect(run?.marks[0]?.tooltip).toEqual([
+        'Bunking requests',
+        'No name on the form: Pilar Birdsong',
+      ])
+    })
+
+    it('reads as no request when none of them asked', () => {
+      const run = anchor({ state: 'none', people: [odette, odette] })
+      expect(run?.hot).toBe(false)
+      expect(run?.marks[0]?.tooltip).toEqual(['Submitted, no bunking request'])
+    })
+  })
+
   it('dots the anchor when the request changed, never when re-filed identically', () => {
     const changed = request({
       changed: true,
