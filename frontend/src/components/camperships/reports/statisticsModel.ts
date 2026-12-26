@@ -17,7 +17,7 @@ import type { ReportHeading } from '../../../kit/report'
 import {
   averageValue,
   countValue,
-  wholeMoneyValue,
+  moneyValue,
   pctValue,
   textValue,
   type ReportColumn,
@@ -191,17 +191,17 @@ const VARIES_FEE = 'Each award table sets its own fee share: pick one to see it'
 function figureCells(row: ApiAidStatisticsRow, decided: boolean): ReportValue[] {
   return [
     countValue(row.apps),
-    wholeMoneyValue(row.asked),
-    wholeMoneyValue(row.asked_as_typed),
+    moneyValue(row.asked),
+    moneyValue(row.asked_as_typed),
     countValue(row.asks),
     averageValue(row.average_ask),
     // Posted alone on either basis (#2974): the screen never subtracts decided from `amount`
-    wholeMoneyValue(row.awarded),
-    ...(decided ? [wholeMoneyValue(row.decided)] : []),
+    moneyValue(row.awarded),
+    ...(decided ? [moneyValue(row.decided)] : []),
     averageValue(row.average_award),
     countValue(row.awarded_count),
     // % of ask's denominator, as sent (owner B4a (c)): never Asked, never computed here
-    wholeMoneyValue(row.live_asked),
+    moneyValue(row.live_asked),
     pctValue(row.pct_of_ask),
     pctValue(row.pct_of_ask_with_grants),
   ]
@@ -252,10 +252,8 @@ export function tierRows(
     kind: row.tier === null ? 'end' : 'body',
     cells: [
       textValue(row.tier === null ? 'No tier' : String(row.tier)),
-      wholeMoneyValue(row.income_from),
-      row.income_to === null && row.tier !== null
-        ? textValue('and up')
-        : wholeMoneyValue(row.income_to),
+      moneyValue(row.income_from),
+      row.income_to === null && row.tier !== null ? textValue('and up') : moneyValue(row.income_to),
       feeCell(row.fee_pct, varies, VARIES_FEE),
       ...figureCells(row, decided),
     ],
@@ -335,7 +333,7 @@ export function cancelledRows(
       textValue(row.pool_label),
       textValue(`Round ${String(row.round)}`),
       countValue(row.requests),
-      wholeMoneyValue(row.posted),
+      moneyValue(row.posted),
     ],
     links: {
       3: linkOf(
@@ -429,7 +427,7 @@ export function tierAppealsRows(
           textValue(''),
           countValue(row.appeals),
           textValue(''),
-          wholeMoneyValue(row.round3_awarded),
+          moneyValue(row.round3_awarded),
           pctValue(row.appeal_rate),
         ],
         links: appealsLinks(choice, { part: 'total_appeals' }, linkOf),
@@ -440,10 +438,10 @@ export function tierAppealsRows(
       kind: row.tier === null ? 'end' : 'body',
       cells: [
         textValue(row.tier === null ? 'No tier' : String(row.tier)),
-        wholeMoneyValue(row.income_from),
+        moneyValue(row.income_from),
         row.income_to === null && row.tier !== null
           ? textValue('and up')
-          : wholeMoneyValue(row.income_to),
+          : moneyValue(row.income_to),
         countValue(row.round1_apps),
         feeCell(row.round1_fee_pct, allTables, 'Each award table sets its own fee share'),
         countValue(row.appeals),
@@ -452,7 +450,7 @@ export function tierAppealsRows(
           allTables,
           'Blank on All award tables: each table has its own Round 2 caps'
         ),
-        wholeMoneyValue(row.round3_awarded),
+        moneyValue(row.round3_awarded),
         pctValue(row.appeal_rate),
       ],
       // the "no tier" row is the route's tier-absent row
@@ -518,9 +516,9 @@ export function outcomeRows(
       cells: [
         textValue(row.pool_label),
         countValue(row.accepted),
-        wholeMoneyValue(row.accepted_amount),
+        moneyValue(row.accepted_amount),
         countValue(row.appealed),
-        wholeMoneyValue(row.appealed_asked),
+        moneyValue(row.appealed_asked),
         countValue(row.waiting),
       ],
       links,

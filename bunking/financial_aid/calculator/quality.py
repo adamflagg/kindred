@@ -20,7 +20,7 @@ from bunking.financial_aid.calculator.income import IncomeResult, household_inco
 from bunking.financial_aid.calculator.inputs import ApplicationInputs, IncomeOverride, RequestInputs
 from bunking.financial_aid.calculator.result import CalcIssue
 from bunking.financial_aid.calculator.tiers import income_tier as tier_of
-from bunking.financial_aid.money import ZERO, dollars
+from bunking.financial_aid.money import ZERO, whole_dollars
 from bunking.financial_aid.rules.schema import AidRules, DecisionType, ProgramProfile, QualityCheck, QualityCheckKey
 
 FULL_COST_SHARE_MISSING: Final = "full_cost_share_missing"
@@ -60,10 +60,10 @@ def run_quality_checks(
         and adjusted is not None
         and adjusted > check.threshold
     ):
-        fire("income_above", check, f"Adjusted income is above {dollars(check.threshold)}")
+        fire("income_above", check, f"Adjusted income is above {whole_dollars(check.threshold)}")
     largest_expense = max(income.medical_excess, income.education_excess, income.dependent_reduction)
     if (check := active("expense_above")) and check.threshold is not None and largest_expense > check.threshold:
-        fire("expense_above", check, f"A counted expense or reduction is above {dollars(check.threshold)}")
+        fire("expense_above", check, f"A counted expense or reduction is above {whole_dollars(check.threshold)}")
     if (check := active("multiple_grants")) and len(request.grants_applicable) > 1:
         fire("multiple_grants", check, "More than one outside grant")
     # Absent gross figures are unknown, not 0: a household with only a staff override or only
@@ -76,7 +76,7 @@ def run_quality_checks(
             fire(
                 "placeholder_income",
                 check,
-                f"Reported income is at or below {dollars(check.threshold)}; it may be a placeholder",
+                f"Reported income is at or below {whole_dollars(check.threshold)}; it may be a placeholder",
             )
     # Always on and always a hold, whatever the season lists. A full_cost decision type's named
     # extra_amount is a deliberate lever (Round 1 = cost - grants + extra, by design), so it

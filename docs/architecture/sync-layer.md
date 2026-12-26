@@ -161,7 +161,8 @@ anything up.
 | File                            | Action                                                                     |
 | ------------------------------- | -------------------------------------------------------------------------- |
 | `components/admin/syncTypes.ts` | Add to `YEAR_SYNC_TYPES` or `GLOBAL_SYNC_TYPES` with id, name, icon, color |
-| `hooks/useRunIndividualSync.ts` | Add to `SYNC_TYPE_NAMES` map for toast display                             |
+
+Every message about the job takes its name from this entry (`syncJobName`); there is no second list of names.
 
 ### 6. Frontend Special Handling (if needed)
 
@@ -169,7 +170,7 @@ anything up.
 
 | File                           | Action                                                                             |
 | ------------------------------ | ---------------------------------------------------------------------------------- |
-| `hooks/use{JobName}Sync.ts`    | Custom hook that passes year to endpoint (copy from `useFamilyCampDerivedSync.ts`) |
+| `hooks/use{JobName}Sync.ts`    | Custom hook that passes year to endpoint: `createJobSync('job_name')`              |
 | `components/admin/SyncTab.tsx` | Add conditional case: `syncType.id === 'job_name' ? ... : ...` with custom hook    |
 
 Example pattern from `useFamilyCampDerivedSync.ts`:

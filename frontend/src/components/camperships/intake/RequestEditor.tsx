@@ -13,7 +13,7 @@ import {
 } from '../../../kit/tokens'
 import { parseMoneyInput } from '../editor/editor'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
-import { formatMoney } from '../../../kit/money'
+import { formatMoney, moneyApart } from '../../../kit/money'
 import type { BecameOut, FormIntakeRowOut } from './intakeTypes'
 import {
   camperLabel,
@@ -114,8 +114,8 @@ export function RequestEditor({
   }
 
   const title = editing ? `Update Amount · ${who} · ${tiny}` : `Request · ${who} · ${tiny}`
-  const saves =
-    parsed.kind === 'ok' ? `Saving makes the request ${formatMoney(parsed.amount)}.` : null
+  const money = moneyApart([current, parsed.kind === 'ok' ? parsed.amount : null])
+  const saves = parsed.kind === 'ok' ? `Saving makes the request ${money(parsed.amount)}.` : null
   const household =
     row.household_cm_id > 0 ? (
       <Link to={householdHref(view, row.household_cm_id)} className={KIT_LINK_SM}>
@@ -196,7 +196,7 @@ export function RequestEditor({
                       setError(null)
                     }}
                   />
-                  <span className={KIT_POPEN_META}>{`was ${formatMoney(current)}`}</span>
+                  <span className={KIT_POPEN_META}>{`was ${money(current)}`}</span>
                 </span>
               </EditorField>
               <EditorField label="Reason (optional)" htmlFor={reasonId} wide>

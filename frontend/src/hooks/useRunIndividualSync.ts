@@ -2,55 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
 import toast from '../kit/toast'
+import { hasManualTrigger, SYNC_TYPES } from '../components/admin/syncTypes'
 import { extractErrorMessage, SYNC_STARTED_TOAST_OPTIONS } from './createSyncMutation'
 import { seasonToSync } from '../utils/syncSeason'
 
-// Map of sync types to their display names
-// Note: "persons" is a combined sync that populates persons and households tables
-// from a single API call (tags are stored as multi-select relation on persons)
-// Note: "divisions" is global (no year field) - runs in weekly sync
-export const SYNC_TYPE_NAMES: Record<string, string> = {
-  // Weekly syncs (global definitions)
-  person_tag_defs: 'Tags',
-  custom_field_defs: 'Custom Fields',
-  staff_lookups: 'Staff Lookups', // Global: positions, org_categories, program_areas
-  financial_lookups: 'Financial Lookups', // Global: financial_categories, payment_methods
-  divisions: 'Divisions', // Global: division definitions (no year field)
-  // Daily syncs
-  session_groups: 'Session Groups',
-  sessions: 'Sessions',
-  attendees: 'Attendees',
-  persons: 'Persons', // Combined sync: persons + households (includes division relation)
-  bunks: 'Bunks',
-  bunk_plans: 'Bunk Plans',
-  bunk_assignments: 'Bunk Assignments',
-  staff: 'Staff', // Year-scoped staff records
-  financial_transactions: 'Financial Transactions', // Year-scoped financial data
-  family_camp_derived: 'Weekend Programs Derived', // Computed from custom values
-  lodging_assignments: 'Lodging Assignments', // Derived from the cabin custom fields
-  staff_skills: 'Staff Skills', // Derived from person_custom_values Skills- fields
-  financial_aid_applications: 'FA Applications', // Derived from person_custom_values FA- fields
-  aid_postings: 'Aid Ledger', // Derived from financial-aid transactions
-  household_demographics: 'Household Demographics', // Computed from HH- fields
-  camper_transportation: 'Camper Transportation', // Extracted from BUS- custom fields
-  camper_dietary: 'Camper Dietary', // Extracted from Family Medical- custom fields
-  quest_registrations: 'Quest Registrations', // Extracted from Quest-/Q- custom fields
-  staff_applications: 'Staff Applications', // Extracted from App- custom fields
-  staff_vehicle_info: 'Staff Vehicle Info', // Extracted from SVI- custom fields
-  normalize_geographic: 'Normalize Geographic', // Normalizes geographic columns to standard format
-  enrollment_snapshots: 'Enrollment Snapshots', // Captures daily enrollment counts per session
-  stranded_assignment_cleanup: 'Stranded Assignment Cleanup', // Auto-unassigns scenario-draft assignments stranded by bunk_plan changes
-  bunk_requests: 'Intake Requests',
-  jotform_submissions: 'Jotform Submissions', // Adult-weekend Jotform pull (kindred#2759)
-  aid_google_form_responses: 'Adult Aid Form', // The adult aid Google Form pull
-  process_requests: 'Process Requests',
-  // Export phase (kindred#2593: had a working POST route the whole time, but no card and so
-  // no way to reach this validation until syncTypes.ts gained one)
-  multi_workbook_export: 'Sheets Export',
-  // On-demand syncs (not part of daily sync)
-  person_custom_values: 'Person Custom Values',
-  household_custom_values: 'Household Custom Values',
-}
+/** The jobs that can be run on their own, and what a message calls each: its card's name. */
+export const SYNC_TYPE_NAMES: Record<string, string> = Object.fromEntries(
+  SYNC_TYPES.filter(hasManualTrigger).map((type) => [type.id, type.name])
+)
 
 // Convert sync type ID to API endpoint (snake_case -> kebab-case)
 const toEndpoint = (syncType: string): string => syncType.replace(/_/g, '-')

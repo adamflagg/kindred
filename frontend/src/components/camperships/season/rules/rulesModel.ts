@@ -14,7 +14,7 @@ import type {
 } from '../../../../types/api-types'
 import type { PillTone } from '../../../../kit/kitStyles'
 import { campToday, formatLongDate } from '../../../../kit/dates'
-import { formatMoney } from '../../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../../kit/money'
 import { codeWords } from '../../requests/attention'
 
 // ── Sections ──────────────────────────────────────────────────────────────────
@@ -763,7 +763,15 @@ export function changeWords(
       : `${where}: removed`
   }
   if (!isCellValue(change.before) || !isCellValue(change.after)) return `${where}: changed`
-  return `${where}: ${show(change.before)} → ${show(change.after)}`
+  const [before, after] = [show(change.before), show(change.after)]
+  // A change of only cents would read the same twice in whole dollars, so both sides keep them.
+  const exact =
+    before === after &&
+    unitOf(change.path) === 'money' &&
+    [change.before, change.after].every((v) => v !== '' && Number.isFinite(Number(v ?? NaN)))
+  return exact
+    ? `${where}: ${formatExactMoney(Number(change.before))} → ${formatExactMoney(Number(change.after))}`
+    : `${where}: ${before} → ${after}`
 }
 
 /**

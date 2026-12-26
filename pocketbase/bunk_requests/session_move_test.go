@@ -15,7 +15,7 @@ import (
 const movedRequestID = "movedrequest001"
 
 // setupStaffWritableRequests is bunk_requests with the fields a staff save and the session-move
-// job share, writable by anyone signed in.
+// job share. PocketBase hides `metadata`, as in 1500000291.
 func setupStaffWritableRequests(t testing.TB, app core.App) {
 	t.Helper()
 	col := core.NewBaseCollection("bunk_requests")
@@ -26,7 +26,8 @@ func setupStaffWritableRequests(t testing.TB, app core.App) {
 		col.Fields.Add(&core.TextField{Name: name})
 	}
 	col.Fields.Add(&core.BoolField{Name: "is_reciprocal"}, &core.BoolField{Name: "staff_touched"})
-	col.Fields.Add(&core.JSONField{Name: "metadata", MaxSize: 2000000}, &core.JSONField{Name: "source_fields"})
+	col.Fields.Add(&core.JSONField{Name: "metadata", Hidden: true, MaxSize: 2000000})
+	col.Fields.Add(&core.JSONField{Name: "source_fields"})
 	col.UpdateRule = types.Pointer(`@request.auth.id != ""`)
 	if err := app.Save(col); err != nil {
 		t.Fatalf("save bunk_requests: %v", err)
@@ -36,6 +37,14 @@ func setupStaffWritableRequests(t testing.TB, app core.App) {
 	col.Fields.Add(&core.RelationField{Name: "merged_into", CollectionId: col.Id, MaxSelect: 1})
 	if err := app.Save(col); err != nil {
 		t.Fatalf("add merged_into: %v", err)
+	}
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatalf("find users: %v", err)
+	}
+	users.Fields.Add(&core.JSONField{Name: "cached_permissions"})
+	if err := app.Save(users); err != nil {
+		t.Fatalf("add cached_permissions: %v", err)
 	}
 }
 
@@ -161,6 +170,9 @@ func signIn(t testing.TB, app core.App, superuser bool) string {
 	account := core.NewRecord(col)
 	account.SetEmail("staff@example.com")
 	account.SetPassword("a-test-password")
+	if !superuser {
+		account.Set("cached_permissions", []string{permBunkingManage})
+	}
 	if err = app.Save(account); err != nil {
 		t.Fatalf("save account: %v", err)
 	}

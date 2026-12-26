@@ -569,6 +569,22 @@ describe('a household card, trued to the mock (D14, D15)', () => {
     })
   })
 
+  it('keeps the cents: a 28 cent gap is a gap, never a "short $0" (D74)', () => {
+    const cents = householdCard({
+      money: {
+        decided: 865,
+        posted: 865,
+        in_campminder: 864.72,
+        states: [{ status: 'short', count: 1, gap: -0.28 }],
+      },
+    })
+    expect(cardConfirmation(cents)).toEqual({
+      shows: 'CampMinder shows $864.72',
+      pills: [{ tone: 'amber', text: 'short $0.28' }],
+    })
+    expect(postedLabel(cents.money.states)).toBe('posted · 1 short $0.28')
+  })
+
   it('counts the requests once a household has several', () => {
     const mixed = householdCard({
       money: {

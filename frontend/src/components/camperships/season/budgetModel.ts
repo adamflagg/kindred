@@ -14,7 +14,7 @@ import type {
 } from '../../../types/api-types'
 import { aidHref, type AidView } from '../view/asOf'
 import { aidCsvFilename } from '../export/csvName'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, toCents } from '../../../kit/money'
 import { figureLink } from '../requests/seasonFigure'
 import { REQUEST_VIEWS, type RequestViewKey } from '../requests/views'
 
@@ -313,7 +313,7 @@ export function cellCount(row: BudgetRow, column: BudgetColumn): ApiAidCount | n
 export function confirmedWords(row: BudgetRow): string | null {
   const unconfirmed = row.cell.unconfirmed
   if (row.kind === 'pending' || unconfirmed == null || unconfirmed.count === 0) return null
-  return `${String(unconfirmed.count)} not yet confirmed · ${formatMoney(unconfirmed.amount)}`
+  return `${String(unconfirmed.count)} not yet confirmed · ${formatExactMoney(unconfirmed.amount)}`
 }
 
 /**

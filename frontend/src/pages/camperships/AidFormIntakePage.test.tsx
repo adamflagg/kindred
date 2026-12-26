@@ -264,6 +264,25 @@ describe('Requests › Form intake', () => {
     expect(within(rowOf('Emma Johnson')).getByText('Not on the form: At Camp')).toBeInTheDocument()
   })
 
+  it('shows an ask in whole dollars and writes its cents to the CSV, in the words that carry it', async () => {
+    forms = formsRead([
+      {
+        ...EMMA,
+        answers: (EMMA.answers ?? []).map((a) => ({ ...a, ask: 3000.4 })),
+        campminder_aid: [
+          { session_cm_id: 0, amount: 500.28, posted_on: '2027-03-09', on_request: false },
+        ],
+      },
+    ])
+    renderAt()
+    await screen.findByText('Emma Johnson')
+    expect(within(rowOf('Emma Johnson')).getByText(/ · \$3,000$/)).toBeInTheDocument()
+    saved.length = 0
+    await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
+    expect(saved[0]).toContain(' · $3,000.40')
+    expect(saved[0]).toContain('500.28')
+  })
+
   it('offers Add a Request… and Mark Reviewed on a gap row, for casework only', async () => {
     renderAt()
     await screen.findByText('Emma Johnson')

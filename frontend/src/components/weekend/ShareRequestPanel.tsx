@@ -185,11 +185,12 @@ import { BedDouble, Handshake, Lock, MessageSquare, type LucideIcon } from 'luci
 import { useCallback, useState } from 'react'
 
 import type { RequestTextBlockRow, RosterPartyRow, ShareRequest } from '../../types/lodging'
-import { BUNK_FORM_SOURCE, EARLIER_REG_SOURCE, panelNoteLabel } from './noteLabels'
+import { BUNK_FORM_SOURCE, panelNoteLabel } from './noteLabels'
 import { ChipCapsule, ChoiceRow, NoteRow, NOTE_CHIP_CLASS, RowChip, RowText } from './panelRows'
 import { BUNKING_NOTES } from './rosterRequests'
 import {
   CAP_CLASSES,
+  EARLIER_REG_SOURCE,
   NAMES_SOURCE,
   resolveShareAnchor,
   resolveShareCluster,

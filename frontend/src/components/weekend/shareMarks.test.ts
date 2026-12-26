@@ -46,6 +46,13 @@ const sharedRequestBlock = (text: string) => ({
   entries: [{ text, contributors: [] }],
 })
 
+/** The registration form's comments box in 2024 and 2025. */
+const earlierRegBlock = (text: string) => ({
+  source_field: 'FAM CAMP-Share Comments',
+  authorship: 'family' as const,
+  entries: [{ text, contributors: [] }],
+})
+
 // ── Rule 1 ───────────────────────────────────────────────────────────────────
 
 describe('rule 1 — grain guard: adult weekends render no share marks at all', () => {
@@ -220,7 +227,52 @@ describe('rule 3 — anchor tooltip: a fixed short prefix per state, never the v
       )
       expect(a?.tooltip).toBe('Yes, Share Cabin')
     })
-    it('ignores a COVID-19 Bunking Requests block for the anchor append — Shared-request only', () => {
+    it.each([
+      ['yes_share', 'Yes, Share Cabin: the Martinez family'],
+      ['maybe_mutual', 'Maybe Share Cabin: the Martinez family'],
+    ] as const)(
+      'appends the 2024 and 2025 registration note to a %s tooltip, never the names box',
+      (preference, tooltip) => {
+        const a = resolveShareAnchor(
+          party({
+            share: {
+              preference,
+              request_blocks: [
+                earlierRegBlock('the Martinez family'),
+                namesBlock('the Yoder family'),
+              ],
+            },
+          })
+        )
+        expect(a?.tooltip).toBe(tooltip)
+      }
+    )
+    it.each([
+      ['no_share', "Don't Share Cabin"],
+      ['unknown', 'Share question not answered'],
+    ] as const)('never appends the earlier registration note for %s', (preference, tooltip) => {
+      const a = resolveShareAnchor(
+        party({ share: { preference, request_blocks: [earlierRegBlock('the Patel family')] } })
+      )
+      expect(a?.tooltip).toBe(tooltip)
+    })
+    it('falls back to the earlier registration note only when Shared-request says nothing', () => {
+      const withBoth = (sharedRequest: string) =>
+        resolveShareAnchor(
+          party({
+            share: {
+              preference: 'yes_share',
+              request_blocks: [
+                sharedRequestBlock(sharedRequest),
+                earlierRegBlock('the Nguyen family'),
+              ],
+            },
+          })
+        )?.tooltip
+      expect(withBoth('the Garcia family')).toBe('Yes, Share Cabin: the Garcia family')
+      expect(withBoth('  ')).toBe('Yes, Share Cabin: the Nguyen family')
+    })
+    it('ignores a COVID-19 Bunking Requests block for the anchor append — registration form only', () => {
       const a = resolveShareAnchor(
         party({
           share: {
