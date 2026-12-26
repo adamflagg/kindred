@@ -37,11 +37,10 @@ import { BUTTON_LOOK } from '../kit/buttonLooks'
 // Bunk area color based on bunk prefix with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
   if (!bunkName) return undefined
-  if (bunkName.startsWith('B-')) return 'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300'
-  if (bunkName.startsWith('G-')) return 'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300'
-  if (bunkName.startsWith('AG-'))
-    return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
-  return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
+  if (bunkName.startsWith('B-')) return 'sky'
+  if (bunkName.startsWith('G-')) return 'pink'
+  if (bunkName.startsWith('AG-')) return 'purple'
+  return 'stone'
 }
 
 interface CampersViewProps {
@@ -404,7 +403,7 @@ export default function CampersView({
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
                             <Chip
-                              shape="full-1.5x0.5-xs"
+                              shape="soft"
                               tone={genderChipTone(getGenderCategory(genderIdentity))}
                             >
                               {genderIdentity}
@@ -416,10 +415,7 @@ export default function CampersView({
                       {/* Bunk Badge / Unassigned */}
                       <div className="w-28 flex-shrink-0 text-center">
                         {camper.bunkName ? (
-                          <Chip
-                            shape="lg-3x1.5-sm-sb+f+border+gap-1.5"
-                            tone={bunkAreaTone(camper.bunkName)}
-                          >
+                          <Chip shape="list" tone={bunkAreaTone(camper.bunkName)}>
                             <Home className="h-3.5 w-3.5" />
                             {camper.bunkName}
                           </Chip>

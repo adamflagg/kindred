@@ -5,6 +5,7 @@ import {
   GRID_ROWS,
   gridRow,
   roundOut,
+  ROW_AVERY,
   ROW_EMMA,
   ROW_LIAM,
   ROW_OLIVIA,
@@ -1049,5 +1050,96 @@ describe("Needs an offer's new total (⚠ Decision 40, ruled)", () => {
       total_decided: 1500,
     })
     expect(GRID_COLUMNS.newTotal.value(reversed, CTX)).toBe(1500)
+  })
+})
+
+/** Requests with a match recorded after Round 1 posted (row_late_match_to_offer in financial_aid_queues.py). */
+describe('a late match in Needs an offer', () => {
+  const view = requestView('needs-offer')
+  const ctx = columnContext(view, '2027-04-01')
+  const cell = (
+    row: ReturnType<typeof gridRow>,
+    key: 'round' | 'decided' | 'newTotal' | 'attention'
+  ) => GRID_COLUMNS[key].value(row, ctx)
+  const [r1] = ROW_AVERY.rounds
+
+  it('reads R1 and the match’s own amount, never the posted award', () => {
+    expect(cell(ROW_AVERY, 'round')).toBe('R1')
+    expect(cell(ROW_AVERY, 'decided')).toBe(500)
+    expect(cell(ROW_AVERY, 'newTotal')).toBeNull()
+    expect(cell(ROW_AVERY, 'attention')).toMatch(/^Late match: /)
+    expect(reasonGroup(view, '2027-04-01')(ROW_AVERY)).toEqual({ id: 'r1', heading: 'Round 1' })
+  })
+
+  it('is under R1 in the round filter, as Season counts its money in Round 1', () => {
+    const under = (round: RoundFilter) =>
+      filterRows([ROW_AVERY], 'needs_offer', { ...NO_FILTERS, round })
+    expect(under(1)).toEqual([ROW_AVERY])
+    expect(under(2)).toEqual([])
+  })
+
+  it('gives way to a round that needs an offer: that round and its amount are the row’s', () => {
+    const appeal = gridRow({
+      ...ROW_AVERY,
+      rounds: [r1!, roundOut(2, 'needs_offer', { ask: 1200, decided: 780 })],
+      total_decided: 1580,
+      queues: ['needs_offer', 'waiting_on_family', 'appeals'],
+    })
+    expect(cell(appeal, 'round')).toBe('R2')
+    expect(cell(appeal, 'decided')).toBe(780)
+    expect(cell(appeal, 'newTotal')).toBe(1580)
+    expect(cell(appeal, 'attention')).toMatch(/^Late match: /)
+  })
+
+  it('is the row under the R1 filter, whatever later round is to offer too: R1, the match and Round 1', () => {
+    const appeal = gridRow({
+      ...ROW_AVERY,
+      rounds: [r1!, roundOut(2, 'needs_offer', { ask: 1200, decided: 780 })],
+      total_decided: 1580,
+      queues: ['needs_offer', 'waiting_on_family', 'appeals'],
+    })
+    const read = (round: RoundFilter) => {
+      const filtered = columnContext(view, '2027-04-01', round)
+      return (['round', 'decided', 'newTotal'] as const).map((key) =>
+        GRID_COLUMNS[key].value(appeal, filtered)
+      )
+    }
+    expect(read(1)).toEqual(['R1', 500, null])
+    expect(reasonGroup(view, '2027-04-01', 1)(appeal).heading).toBe('Round 1')
+    expect(read(2)).toEqual(['R2', 780, 1580])
+    expect(reasonGroup(view, '2027-04-01', 2)(appeal).heading).toBe('Round 2')
+  })
+
+  it('leaves alone a match the server does not list: covered tonight, refused, clawed back or posted', () => {
+    const owed = r1!.late_match!
+    const rows = [
+      { ...ROW_AVERY, rounds: [{ ...r1!, late_match: { ...owed, cm_pending: true } }] },
+      { ...ROW_AVERY, rounds: [{ ...r1!, clawed_back: true }] },
+      { ...ROW_AVERY, rounds: [{ ...r1!, late_match: { ...owed, status: 'posted' as const } }] },
+      {
+        ...ROW_AVERY,
+        unticked: [
+          {
+            round: 1,
+            code: 'withheld' as const,
+            message: 'The amount moved.',
+            mark_posted: true,
+            label: 'Changed after posting',
+          },
+        ],
+      },
+    ].map((over) => gridRow(over))
+    for (const row of rows) {
+      expect(cell(row, 'round')).toBeNull()
+      expect(cell(row, 'decided')).toBeNull()
+      expect(filterRows([row], 'needs_offer', { ...NO_FILTERS, round: 1 })).toEqual([])
+    }
+  })
+
+  it('sits under Needs an offer on All, by reason', () => {
+    expect(reasonGroup(requestView('all'), '2027-04-01')(ROW_AVERY)).toEqual({
+      id: 'needs_offer',
+      heading: 'Needs an offer',
+    })
   })
 })

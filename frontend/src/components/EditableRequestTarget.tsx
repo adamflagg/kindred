@@ -8,7 +8,7 @@ import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../kit/tokens'
 import { StateLine } from '../kit/States'
 
 interface EditableRequestTargetProps {
@@ -348,14 +348,14 @@ export default function EditableRequestTarget({
           {/* Search input */}
           <div className="border-border border-b p-2">
             <div className="relative">
-              <Search className="text-muted-foreground absolute top-1/2 left-2 h-4 w-4 -translate-y-1/2 transform" />
+              <Search className={KIT_FIELD_GLYPH} />
               <input
                 ref={searchInputRef}
                 type="text"
                 placeholder="Search by name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.targetSearch} w-full`}
+                className={`${KIT_FIELD_SEARCH} w-full`}
               />
             </div>
           </div>

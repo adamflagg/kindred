@@ -146,6 +146,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('AidHouseholdPage (§6.3)', () => {
+  it("says the family's income line once, above the request cards (owner answer 138)", () => {
+    const message = 'Adjusted income is above $250,000'
+    const page = householdPage()
+    result.data = {
+      ...page,
+      requests: page.requests.map((r) => ({
+        ...r,
+        row: { ...r.row, notes: [{ code: 'income_above', severity: 'warn' as const, message }] },
+      })),
+    }
+    renderAt('/aid/households/1000001')
+    const line = screen.getByText(message)
+    const firstCard = document.getElementById(`request-${page.requests[0]?.row.request_id ?? ''}`)
+    expect(firstCard).not.toBeNull()
+    expect(line.compareDocumentPosition(firstCard as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+  })
+
   it('names the family in the band, with the totals on its right (D77)', () => {
     renderAt('/aid/households/1000001')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('The Johnson Family')
@@ -752,6 +771,51 @@ describe('the walk stands aside for an open editor (F2 4)', () => {
       { requestId: 'reqolivia000003', body: expect.objectContaining({ round: 2, amount: 1300 }) },
       expect.anything()
     )
+
+  // The hourly sync refreshes this page during the working day (useAidSyncInvalidation), whatever is half typed.
+  const again = () => {
+    result = {
+      ...result,
+      data: householdPage({
+        household_cm_id: 1000005,
+        requests: [
+          householdRequest(gridRow({ request_id: 'reqnew000000009', household_cm_id: 1000005 })),
+          householdRequest({ ...ROW_OLIVIA, cost: 4321 }),
+        ],
+      }),
+    }
+  }
+  const page = () => (
+    <MemoryRouter initialEntries={[OLIVIA]}>
+      <Routes>
+        <Route path="/aid/households/:householdCmId" element={<AidHouseholdPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
+
+  it('keeps a half-typed amount and note when a sync brings the page again', async () => {
+    const { rerender } = render(page())
+    await typeAppeal()
+    await userEvent.type(screen.getByLabelText('Note'), ', and called')
+    const note = screen.getByLabelText<HTMLInputElement>('Note').value
+    again()
+    rerender(page())
+    expect(document.getElementById('request-reqnew000000009')).not.toBeNull()
+    expect(screen.getByLabelText('Round 2 ask')).toHaveValue('1300')
+    expect(note).toContain(', and called')
+    expect(screen.getByLabelText('Note')).toHaveValue(note)
+    expect(keyAskMutate).not.toHaveBeenCalled()
+  })
+
+  it('keeps a half-typed hold reason when a sync brings the page again', async () => {
+    const { rerender } = render(page())
+    await userEvent.click(screen.getByRole('button', { name: 'Put on Hold…' }))
+    await userEvent.type(screen.getByRole('textbox'), 'Waiting for the')
+    again()
+    rerender(page())
+    expect(document.getElementById('request-reqnew000000009')).not.toBeNull()
+    expect(screen.getByRole('textbox')).toHaveValue('Waiting for the')
+  })
 
   it('saves first and then steps on ]', async () => {
     renderAt(OLIVIA)

@@ -1,6 +1,7 @@
 import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
+import { ownSourceField } from '../utils/ownSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { liveRequestsFilter } from '../hooks/session/pendingRequests'
@@ -35,7 +36,7 @@ import CreateRequestModal from './CreateRequestModal'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import { CamperRequestSummary } from './CamperRequestSummary'
-import MergeRequestsModal from './MergeRequestsModal'
+import MergeRequestsModal, { type MergeOffer } from './MergeRequestsModal'
 import SplitRequestModal from './SplitRequestModal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
@@ -178,7 +179,10 @@ export default function RequestReviewPanel({
   // from `selectedRequests` -- so the success path's `setSelectedRequests(new
   // Set())` flipped the gate false and yanked the dialog out mid-fade. The
   // snapshot holds the pair being merged through the close.
-  const mergeDialog = useRetainedDialog<BunkRequestsResponse[]>()
+  const mergeDialog = useRetainedDialog<{
+    requests: BunkRequestsResponse[]
+    offer?: MergeOffer | undefined
+  }>()
   // kindred#2538: always-mounted, on the retained SNAPSHOT.
   //
   // This is the dialog whose obvious conversion was refuted (#2538's ⛔
@@ -469,6 +473,18 @@ export default function RequestReviewPanel({
     enabled: !isAuthLoading && !!user && !!requestToSplit,
   })
 
+  // Which source was the kept request's own: the merge wrote over it with the strongest one.
+  const { data: ownSourceLinks, isLoading: isLoadingOwnSourceLink } = useQuery({
+    queryKey: queryKeys.ownSourceLink(requestToSplit?.id),
+    queryFn: async () => {
+      if (!requestToSplit) return []
+      return pb.collection('bunk_request_sources').getFullList<{ source_field: string }>({
+        filter: `bunk_request = "${requestToSplit.id}" && is_primary = true`,
+      })
+    },
+    enabled: !isAuthLoading && !!user && !!requestToSplit,
+  })
+
   // Transform absorbed requests + kept request into source links format for SplitRequestModal
   // The "primary" entry is the kept request itself, absorbed requests are non-primary
   const sourceLinks = useMemo(() => {
@@ -490,7 +506,9 @@ export default function RequestReviewPanel({
       const metadata = requestToSplit.metadata as Record<string, unknown> | null
       links.push({
         original_request_id: requestToSplit.id,
-        source_field: requestToSplit.source_field || 'Unknown',
+        source_field:
+          ownSourceField(requestToSplit, absorbedRequestsData, ownSourceLinks?.[0]?.source_field) ||
+          'Unknown',
         original_content: metadata?.['original_text'] as string | undefined,
         created: requestToSplit.created,
         parse_notes: metadata?.['parse_notes'] as string | undefined,
@@ -516,10 +534,10 @@ export default function RequestReviewPanel({
     }
 
     return links
-  }, [requestToSplit, absorbedRequestsData])
+  }, [requestToSplit, absorbedRequestsData, ownSourceLinks])
 
   // Loading state includes both the request itself and absorbed requests
-  const isLoadingSourceLinks = isLoadingAbsorbedRequests
+  const isLoadingSourceLinks = isLoadingAbsorbedRequests || isLoadingOwnSourceLink
 
   // Track which merged request rows need source links loaded (lazy loading)
   const [expandedMergedRequestId, setExpandedMergedRequestId] = useState<string | null>(null)
@@ -653,7 +671,7 @@ export default function RequestReviewPanel({
   }, [])
 
   // Optimistic validation for conflict detection
-  const { validateChange, conflicts, clearConflicts } = useOptimisticValidation(requests)
+  const { validateChange, clearConflicts } = useOptimisticValidation(requests)
   const [conflictingRequest, setConflictingRequest] = useState<BunkRequestsResponse | null>(null)
   const [pendingUpdate, setPendingUpdate] = useState<{
     id: string
@@ -926,29 +944,24 @@ export default function RequestReviewPanel({
           updates.requestee_id !== undefined ? updates.requestee_id : request.requestee_id
         const newType = updates.request_type ?? request.request_type
 
-        validateChange({
+        const conflict = validateChange({
           requestId: request.id,
           requesterId: request.requester_id,
           newRequesteeId,
           newType,
           sessionId: request.session_id,
-        })
-
-        // Check if validation found conflicts
-        if (conflicts.length > 0) {
-          const conflict = conflicts[0]
-          if (conflict) {
-            setConflictingRequest(conflict.conflictingRequest)
-            setPendingUpdate({ id: request.id, updates, request })
-            return // Don't proceed with update, show conflict dialog instead
-          }
+        })[0]
+        if (conflict) {
+          setConflictingRequest(conflict.conflictingRequest)
+          setPendingUpdate({ id: request.id, updates, request })
+          return // Don't proceed with update, show conflict dialog instead
         }
       }
 
       // No conflict, proceed with update
       updateRequestMutation.mutate({ id: request.id, updates })
     },
-    [validateChange, conflicts, updateRequestMutation]
+    [validateChange, updateRequestMutation]
   )
 
   // Handle conflict resolution - proceed with update despite conflict
@@ -978,13 +991,14 @@ export default function RequestReviewPanel({
   // list directly would let an active search hide a legitimate member and open
   // a one-item dialog.
   const openMergeFor = useCallback(
-    (ids: Set<string>) => {
-      mergeDialog.open(
-        orderByTablePosition(
+    (ids: Set<string>, offer?: MergeOffer) => {
+      mergeDialog.open({
+        requests: orderByTablePosition(
           requests.filter((r) => ids.has(r.id)),
           sortedRequests
-        )
-      )
+        ),
+        offer,
+      })
     },
     [requests, sortedRequests, mergeDialog]
   )
@@ -1001,7 +1015,15 @@ export default function RequestReviewPanel({
       // reading it in this same handler would snapshot the PREVIOUS selection.
       // The conditional mount this replaced was immune because it mounted a
       // render later, after the memo had recomputed.
-      openMergeFor(selectedIds)
+      // The edit was never saved, so the window is told what it asked for: the camper just picked is on the
+      // other request; a type just picked goes on the edited one. The merge keeps that one's status, so a declined
+      // one gives way to the other: it names the same camper, and a live request must not end up hidden behind it.
+      const { id, updates, request } = pendingUpdate
+      const keepEdited = updates.requestee_id === undefined && request.status !== 'declined'
+      openMergeFor(selectedIds, {
+        targetId: keepEdited ? id : conflictingRequest.id,
+        type: updates.request_type ?? request.request_type,
+      })
       clearConflicts()
       setPendingUpdate(null)
       setConflictingRequest(null)
@@ -1063,7 +1085,7 @@ export default function RequestReviewPanel({
             <Filter className="text-primary h-5 w-5" />
             <ToolbarText variant="requestsTitle">Requests</ToolbarText>
             {reviewCount > 0 && (
-              <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
+              <Chip shape="pill" tone="amber">
                 {reviewCount}
               </Chip>
             )}
@@ -1281,6 +1303,12 @@ export default function RequestReviewPanel({
                       request.requestee_id > 0 ? personMap.get(request.requestee_id) : undefined
                     const isExpanded = expandedRows.has(request.id)
                     const rowHasMultipleSources = hasMultipleSources(request)
+                    // After a split the links stay on this request, so its source list says which still count.
+                    const contributingSources = expandedSourceLinks.filter(
+                      (link) =>
+                        !Array.isArray(request.source_fields) ||
+                        request.source_fields.includes(link.source_field)
+                    )
 
                     return (
                       <div
@@ -1327,9 +1355,9 @@ export default function RequestReviewPanel({
                                         <StateLine loading as="div">
                                           Loading source details...
                                         </StateLine>
-                                      ) : expandedSourceLinks.length > 0 ? (
+                                      ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
-                                          {expandedSourceLinks.map((source, idx) => {
+                                          {contributingSources.map((source, idx) => {
                                             return (
                                               <div
                                                 key={source.original_request_id || idx}
@@ -1345,10 +1373,7 @@ export default function RequestReviewPanel({
                                                     {formatSourceField(source.source_field)}
                                                   </span>
                                                   {source.is_primary && (
-                                                    <Chip
-                                                      shape="r-1.5x0.5-xs-m+f+gap-1"
-                                                      tone="primary_10.primary.nodark"
-                                                    >
+                                                    <Chip shape="pill" tone="ok">
                                                       <Star className="h-3 w-3" />
                                                       Primary
                                                     </Chip>
@@ -1512,19 +1537,13 @@ export default function RequestReviewPanel({
               <div>
                 <p className="mb-1.5 font-medium">Confidence:</p>
                 <div className="flex flex-wrap gap-2">
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50.forest-700.d-forest-900_30.forest-300"
-                  >
-                    <CheckCheck className="mr-1 h-3 w-3" /> 95%+ Auto-resolved
+                  <Chip shape="pill" tone="ok">
+                    <CheckCheck /> 95%+ Auto-resolved
                   </Chip>
-                  <Chip
-                    shape="full-2x0.5-xs-m+f"
-                    tone="forest-50_70.forest-600.d-forest-900_20.forest-400"
-                  >
-                    <CheckCircle className="mr-1 h-3 w-3" /> 85-94% Spot-check
+                  <Chip shape="pill" tone="ok">
+                    <CheckCircle /> 85-94% Spot-check
                   </Chip>
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-50.amber-700.d-amber-900_30.amber-300">
+                  <Chip shape="pill" tone="amber">
                     &lt;85% Review needed
                   </Chip>
                 </div>
@@ -1534,16 +1553,12 @@ export default function RequestReviewPanel({
                 <div className="flex flex-wrap gap-2">
                   {(['exact_match', 'needs_review', 'target_not_attending', 'other'] as const).map(
                     (reason) => (
-                      <Chip key={reason} shape="r-1.5x0.5-10-sb+f" tone={dispositionTone(reason)}>
+                      <Chip key={reason} shape="mark" tone={dispositionTone(reason)}>
                         {formatDispositionReason(reason)}
                       </Chip>
                     )
                   )}
-                  <Chip
-                    shape="full-1.5x0.5-10-m"
-                    tone="forest-100.forest-700.d-forest-900_50.forest-300"
-                    className="flex-shrink-0"
-                  >
+                  <Chip shape="pill" tone="ok">
                     mutual
                   </Chip>
                 </div>
@@ -1597,8 +1612,8 @@ export default function RequestReviewPanel({
 
         {/* Merge Requests Modal — gated on the SNAPSHOT, not on `canMerge`
             (kindred#2538). An explicit null check, per useRetainedDialog: the
-            payload is an array, and `{data && …}` would be a truthiness test
-            on it. Clearing the selection on success no longer empties the card
+            hook's payload can be falsy, and `{data && …}` would be a truthiness
+            test on it. Clearing the selection on success no longer empties the card
             grid mid-fade, because the dialog is reading the snapshot. */}
         {mergeDialog.data !== null && (
           <MergeRequestsModal
@@ -1606,7 +1621,8 @@ export default function RequestReviewPanel({
             nonce={mergeDialog.nonce}
             afterLeave={mergeDialog.afterLeave}
             onClose={() => mergeDialog.close()}
-            requests={mergeDialog.data}
+            requests={mergeDialog.data.requests}
+            offer={mergeDialog.data.offer}
             onMergeComplete={() => {
               mergeDialog.close()
               setSelectedRequests(new Set())

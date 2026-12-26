@@ -218,10 +218,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
       <>
         <LegendGuideEntry
           icon={
-            <Chip
-              shape="lg-2x0.5-xs-sb+f+border+gap-1"
-              tone="emerald-100.emerald-700.b-emerald-300.d-emerald-950_50.emerald-300"
-            >
+            <Chip shape="pill" tone="ok">
               Draft
             </Chip>
           }
@@ -235,10 +232,7 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
 
         <LegendGuideEntry
           icon={
-            <Chip
-              shape="lg-2x0.5-xs-sb+f+border+gap-1"
-              tone="amber-100.amber-700.b-amber-300.d-amber-950_50.amber-300"
-            >
+            <Chip shape="pill" tone="amber">
               Live
             </Chip>
           }

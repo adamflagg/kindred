@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { CHIP_TONES } from '../../kit/chipLooks'
 import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
+
+/** The hue a class string's fill names. */
+const hue = (classes: string) => /bg-([a-z]+)/.exec(classes)?.[1]
 
 describe('VERDICT_CHIP_TONE', () => {
   it.each(['add', 'match', 'conflict', 'remove'] as Verdict[])(
-    'draws %s in the same colour as its tile',
+    'draws %s as a kit chip in the hue of its tile',
     (verdict) => {
-      expect(CHIP_TONES[VERDICT_CHIP_TONE[verdict]]).toBe(VERDICT_TONE[verdict])
+      expect(VERDICT_CHIP_TONE[verdict]).toBe(
+        { add: 'ok', match: 'stone', conflict: 'amber', remove: 'red' }[verdict]
+      )
+      expect(hue(VERDICT_TONE[verdict])).toBe(
+        { add: 'emerald', match: 'muted', conflict: 'amber', remove: 'red' }[verdict]
+      )
     }
   )
 })

@@ -22,8 +22,8 @@ export default function GraphFilterStatus({
   return (
     <ChipButton
       onClick={onClick}
-      shape="full-3x1-xs-sb+hover-opacity-90+shadow-md+transition"
-      tone="primary.primary-foreground.nodark"
+      shape="pill"
+      tone="solid"
       className="absolute top-2 left-1/2 z-20 -translate-x-1/2"
     >
       {text}

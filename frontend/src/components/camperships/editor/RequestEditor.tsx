@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
-import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from '../requests/statusTone'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'
@@ -252,8 +251,6 @@ function Framed({
 
 /** A reason limit above this is a statement, not a line: it gets a text area. */
 const LONG_TEXT = 2000
-/** 'panel': the mock's 4px-padded fields, so the one line stays as low as the detail text beside it. */
-const FIELD_PANEL = FIELD_INLINE.replace('py-1.5', 'py-1')
 
 interface Baseline {
   amount: number | null
@@ -435,17 +432,17 @@ export function RequestEditor(props: RequestEditorProps) {
         props.onAmountChange(next.kind === 'ok' ? next.amount : null)
       }}
       onKeyDown={onKeyDown}
-      className={
-        frame
-          ? frame.amount
-          : `${props.layout === 'panel' ? FIELD_PANEL : FIELD_INLINE} w-28 text-right tabular-nums`
-      }
+      className={frame ? frame.amount : `${KIT_FIELD} w-28 text-right tabular-nums`}
     />
   )
   const amountField = grid ? (
     <EditorField label={props.amountLabel}>{amountInput}</EditorField>
   ) : (
-    <label className={frame ? frame.label : 'flex items-center gap-2 whitespace-nowrap'}>
+    <label
+      className={
+        frame ? frame.label : `${KIT_FIELD_LABEL} flex items-center gap-2 whitespace-nowrap`
+      }
+    >
       {props.amountLabel}
       {amountInput}
     </label>
@@ -464,7 +461,7 @@ export function RequestEditor(props: RequestEditorProps) {
           setReason(event.target.value)
         }}
         onKeyDown={onKeyDown}
-        className={frame ? frame.area : `${FIELD} field-sizing-content max-h-48 min-h-[3.25rem]`}
+        className={frame ? frame.area : `${KIT_FIELD_AREA} field-sizing-content max-h-48 w-full`}
       />
     ) : (
       <input
@@ -477,9 +474,7 @@ export function RequestEditor(props: RequestEditorProps) {
           setReason(event.target.value)
         }}
         onKeyDown={onKeyDown}
-        className={
-          frame ? frame.text : props.layout === 'panel' ? `${FIELD_PANEL} w-full min-w-0` : FIELD
-        }
+        className={frame ? frame.text : `${KIT_FIELD} w-full min-w-0`}
       />
     )
   const noteField =
@@ -493,10 +488,10 @@ export function RequestEditor(props: RequestEditorProps) {
           frame
             ? frame.label
             : props.layout === 'card'
-              ? 'flex items-center gap-2'
+              ? `${KIT_FIELD_LABEL} flex items-center gap-2`
               : props.layout === 'panel'
-                ? 'flex min-w-0 flex-[1_1_12.5rem] items-center gap-2'
-                : 'flex min-w-[16rem] flex-1 items-center gap-2'
+                ? `${KIT_FIELD_LABEL} flex min-w-0 flex-[1_1_12.5rem] items-center gap-2`
+                : `${KIT_FIELD_LABEL} flex min-w-[16rem] flex-1 items-center gap-2`
         }
       >
         {props.policy.label}

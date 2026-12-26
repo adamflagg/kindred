@@ -95,10 +95,10 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
 
   return (
     <div className="shadow-lodge border-forest-200 rounded-xl border-2 bg-white">
-      <div className="sticky top-0 z-10 flex items-center gap-3 rounded-t-xl border-b border-gray-100 bg-white/95 px-5 py-3 backdrop-blur">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-t-xl border-b border-gray-100 bg-white/95 px-5 py-3 backdrop-blur">
         <span className="text-forest-700 text-sm font-semibold">📌 Comparing 2 pinned runs</span>
         {drift ? (
-          <Chip shape="r-2x0.5-xs+border" tone="amber-50.amber-700.b-amber-200.nodark">
+          <Chip shape="pill" tone="amber">
             ⚠ attendee count differs ({aCount} vs {bCount}) — comparisons may not be
             apples-to-apples
           </Chip>

@@ -365,9 +365,9 @@ function UnmatchedItem({
 // A repeat filer whose request changed is the one staff need to read, so it
 // carries the amber pill and sorts first; an identical re-filing is muted.
 const CHANGE_PILL: Readonly<Record<string, { label: string; tone: ChipTone }>> = {
-  identical: { label: 'Identical', tone: 'muted.muted-foreground.nodark' },
-  list: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
-  prose: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
+  identical: { label: 'Identical', tone: 'stone' },
+  list: { label: 'Changed', tone: 'amber' },
+  prose: { label: 'Changed', tone: 'amber' },
 }
 
 const changedFirst = (kind: string | null | undefined) =>
@@ -385,7 +385,7 @@ function DuplicateGroup({ group }: { group: JotformDuplicateGroupRow }) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-foreground truncate font-semibold">{group.guest_name}</span>
         {pill !== undefined && (
-          <Chip shape="full-2x0.5-xs-m" tone={pill.tone} className="shrink-0">
+          <Chip shape="pill" tone={pill.tone}>
             {pill.label}
           </Chip>
         )}

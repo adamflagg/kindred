@@ -10,6 +10,7 @@ import { GeoManagementPage } from '../../components/admin/geo/GeoManagementPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
+vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [] }) }))
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: vi.fn(() => ({
     data: {

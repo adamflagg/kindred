@@ -359,7 +359,7 @@ function CapacityCard({ issue }: { issue: ParsedCapacityIssue }) {
           </div>
         </div>
       </div>
-      <Chip shape="full-2.5x1-xs-sb" tone="destructive_15.destructive.nodark">
+      <Chip shape="pill" tone="red">
         +{issue.over} over
       </Chip>
     </div>

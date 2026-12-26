@@ -47,6 +47,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { needsBed } from '../utils/friendGroupRules'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
@@ -134,7 +135,7 @@ async function fetchGroupEntries(
   for (const g of groups) {
     summaryById.set(g.id, { id: g.id, name: g.name, color: g.color, memberCmIds: [] })
   }
-  for (const m of members) {
+  for (const m of members.filter(needsBed)) {
     // Use the double-expanded person.cm_id — the expand key is 'attendee,attendee.person',
     // so cm_id is guaranteed present on the typed expand (unlike person_id which is a
     // top-level field whose PocketBase serialization is version-specific).
@@ -373,7 +374,7 @@ export default function ScenarioComparisonPage() {
 
   // Fetch production assignments (bunk_assignments)
   const productionRead = useQuery({
-    queryKey: ['production-assignments', coveredCmIds, currentYear],
+    queryKey: queryKeys.productionAssignments(coveredCmIds, currentYear),
     queryFn: async () => {
       const results = await Promise.all(
         coveredCmIds.map((cmId) =>
@@ -1178,10 +1179,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="amber-100.amber-700.d-amber-900_30.amber-400"
-                                >
+                                <Chip shape="pill" tone="amber">
                                   <ArrowLeftRight className="h-3 w-3" />
                                   Moved
                                 </Chip>
@@ -1197,10 +1195,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="forest-100.forest-700.d-forest-900_30.forest-400"
-                                >
+                                <Chip shape="pill" tone="ok">
                                   <CheckCircle2 className="h-3 w-3" />
                                   Assigned
                                 </Chip>
@@ -1216,10 +1211,7 @@ export default function ScenarioComparisonPage() {
                                 {formatGradeOrdinal(change.camper.grade)}
                               </td>
                               <td className={LOOK.td}>
-                                <Chip
-                                  shape="lg-2x1-xs-m+f+gap-1.5"
-                                  tone="bark-100.bark-700.d-bark-800_30.bark-400"
-                                >
+                                <Chip shape="pill" tone="stone">
                                   <AlertTriangle className="h-3 w-3" />
                                   Unassigned
                                 </Chip>
@@ -1450,7 +1442,7 @@ function BunkComparisonCard({
           <Home className="text-muted-foreground h-5 w-5" />
           <h3 className="text-lg font-semibold">{comparison.bunkName}</h3>
           {hasChanges && (
-            <Chip shape="full-2x0.5-xs-m" tone="amber-200.amber-800.d-amber-800.amber-200">
+            <Chip shape="pill" tone="amber">
               Changed
             </Chip>
           )}

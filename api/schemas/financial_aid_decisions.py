@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
-from api.schemas.financial_aid_intake import IssueOut
+from api.schemas.financial_aid_intake import IssueOut, RequestOriginOut
 from api.services.camp_calendar import CAMP_TZ
 from bunking.financial_aid.calculator.result import TraceStep
 
@@ -196,8 +196,8 @@ class UntickedMoneyOut(BaseModel):
     stopped there (short posting, family-level money, a round on hold, awaiting approval, declined by finance or not
     decided, unmarked by hand, payer shares not covering it, a round decided at $0), or D152 withheld it (changed
     after posting). A round CampMinder covers in full that tonight's tick posts is none of these (C1:
-    RoundOut.cm_pending). `label` is the pill (UNTICKED_LABELS, one map with Today's breakdown, D21); `message` is in
-    whole sentences (the household page shows it without a pill). `mark_posted`: a hand tick ("Mark posted", POST
+    RoundOut.cm_pending). `label` is the pill (UNTICKED_LABELS, one map with Today's breakdown, D21); `message` is
+    read beside it. `mark_posted`: a hand tick ("Mark posted", POST
     /decisions/{year}/posted) is the way through and would be taken for this round alone (H3: only the request's
     first unposted round); family-level money is placed in Money › To place instead, and a round not decided yet has
     nothing to lock. A round here is never in Needs an offer (Q1)."""
@@ -422,6 +422,9 @@ class GridRowOut(BaseModel):
     ohc_grant_in_lock: bool = False
     # CS-5: the full-cost award type the request is marked with (None: normal tables).
     award_type: AwardTypeOut | None = None
+    # Who or what made the request, for the mark by its session (financial_aid_addition_view.origin_view); None for one
+    # the aid form made. A past read shows the additions as they stood that day.
+    came_from: RequestOriginOut | None = None
 
 
 class RequestsGridResponse(BaseModel):

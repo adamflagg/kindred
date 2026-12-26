@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { bandsOf } from './tierGrid'
 import { TiersEditor } from './TiersEditor'
+import { KIT_FIELD_LABEL } from '../../../../kit/tokens'
 
 const OPENED = { bands: bandsOf(0, 35000, 11), income_ceiling: null, floor_tier: 1 }
 
@@ -44,6 +45,17 @@ describe('the tiers editor (spec §6.2 E.2; Review Focus 2)', () => {
     const content = reported()
     expect(content.bands).toHaveLength(12)
     expect(content.bands[11]).toEqual({ lower: '385001', upper: null })
+  })
+
+  it('names every box with the dark field label, by hand too, and "was 11" is not bold', async () => {
+    render(<Harness />)
+    await userEvent.clear(screen.getByLabelText('Tiers'))
+    await userEvent.type(screen.getByLabelText('Tiers'), '9')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit bands by hand ›' }))
+    const boxes = screen.getAllByRole('textbox')
+    expect(boxes).toHaveLength(12)
+    for (const box of boxes) expect(box.closest('label')).toHaveClass(...KIT_FIELD_LABEL.split(' '))
+    expect(screen.getByText('was 11').closest('label')).toBeNull()
   })
 
   it('notes what saving drops on fewer tiers', async () => {

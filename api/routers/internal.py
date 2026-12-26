@@ -35,6 +35,7 @@ from api.services.season_facts_repository import SeasonFactsRepository
 from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.geo_normalizer.normalizer import normalize_values
+from bunking.geo_normalizer.school_levels import school_near
 from bunking.logging_config import TRACE, get_logger
 from bunking.sync.bunk_request_processor.data.repositories import SessionRepository
 from bunking.sync.bunk_request_processor.process_requests import (
@@ -104,6 +105,42 @@ async def geo_normalize(body: GeoNormalizeRequest) -> dict[str, Any]:
 
     logger.info(f"Normalized {len(result)} values")
     return result
+
+
+class SchoolAnswer(BaseModel):
+    value: str  # as the family typed it
+    name: str  # what /geo-normalize stores it under
+    town: str  # "City, ST"
+
+
+class SchoolLevelsRequest(BaseModel):
+    answers: list[SchoolAnswer]
+
+
+class SchoolJoin(BaseModel):
+    value: str
+    town: str
+    name: str
+
+
+class SchoolLevelsResponse(BaseModel):
+    joins: list[SchoolJoin]
+
+
+@router.post("/school-levels")
+def school_levels(body: SchoolLevelsRequest) -> SchoolLevelsResponse:
+    """Which of these school answers are a listed school near the camper, with its level left off or added.
+
+    Called by PocketBase's normalize_geographic sync after /geo-normalize, because it needs each
+    camper's town. An answer that stays as it is, is not in the reply.
+    """
+    joins = [
+        SchoolJoin(value=a.value, town=a.town, name=name)
+        for a in body.answers
+        if (name := school_near(a.value, a.name, a.town)) and name != a.name
+    ]
+    logger.info(f"Joined {len(joins)} of {len(body.answers)} school answers to a school near the camper")
+    return SchoolLevelsResponse(joins=joins)
 
 
 # --- Process Requests ---
