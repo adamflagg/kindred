@@ -131,6 +131,13 @@ func TestSchoolLevels_ANameStaffDecidedIsLeftAlone(t *testing.T) {
 		"the listed name merged": {
 			func(s *geoSeason) { s.merge(categorySchool, "Pearmain Middle", "Pearmain Academy") }, "Pearmain Academy",
 		},
+		"the name it was merged into rejected": {
+			func(s *geoSeason) {
+				s.merge(categorySchool, "Pearmain Middle", "Pearmain Academy")
+				s.override("rejected", categorySchool, map[string]any{"canonical_name": "Pearmain Academy"})
+			},
+			"Pearmain",
+		},
 		// A town's or a synagogue's name is another matter.
 		"a town of the name": {func(s *geoSeason) { s.alias(categoryCity, "Pearmain", "Larkmoor") }, "Pearmain Middle"},
 	} {

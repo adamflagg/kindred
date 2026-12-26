@@ -31,14 +31,17 @@ from bunking.geo_normalizer.normalizer import (
 type Coords = tuple[float, float]
 
 # How far from the camper's town a school is still near: 6 miles. The town reaches from its
-# centre to every listed school in it, so a large one is near more than a small one. Of the
-# campers whose school is known for certain, nine in ten live within this of it.
+# centre to every listed school in it, so a large one is near more than a small one. Most
+# campers whose school is known for certain live within this of it.
 NEAR_KM = 10.0
 # A school in another town could just as well be one a little further on, so there the name
 # has to be the only one within this.
 NEAR_ANOTHER_TOWN_KM = 20.0
 # A listed school further than this from its town's centre has a wrong spot on the list.
 TOWN_REACH_KM = 40.0
+# A wrong spot can be closer than that, but it stands alone: a large town reaches from its centre
+# to its edge in steps no longer than this, from one school to the next.
+TOWN_STEP_KM = 8.0
 
 # The list's "Parks (Rosa) Elementary"
 _LAST_NAME_FIRST = re.compile(r"^([^(]+) \(([^)]+)\)(.*)$")
@@ -90,13 +93,16 @@ class SchoolMap:
             not words
             or town not in self._towns
             or answer in EITHER_OF_TWO
-            or answer.lower() == town_name.lower()  # the town, and not the school named after it
+            # The town ("Mill Valley School"), and not the one school named after it
+            or (not levels and words == split_school(town_name)[0])
             or preprocess_value(typed).lower().startswith("the ")  # a full name, so nothing was left off
         ):
             return None
 
         away = {i: self._km_from(town_name, self._towns[town], self._places[i].at) for i in self._carrying(words)}
-        fits = [i for i, km in away.items() if km <= NEAR_KM and self._is_called(i, words)]
+        fits = [
+            i for i, km in away.items() if km <= NEAR_KM and self._is_called(i, words) and self._is_surely_near(town, i)
+        ]
         if not fits:
             return None
         fit = fits[0]
@@ -136,6 +142,26 @@ class SchoolMap:
         schools = self._schools_in.get(town_name.lower(), ())
         return min(_km(at, spot) for spot in (centre, *(at for at in schools if _km(centre, at) <= TOWN_REACH_KM)))
 
+    def _is_surely_near(self, town: str, i: int) -> bool:
+        """In the town, or near it without counting a school of the town that may have a wrong spot.
+
+        Only for the school that fits. Another one of the name is a reason for doubt from any spot.
+        """
+        place = self._places[i]
+        return place.town.lower() == town.rpartition(", ")[0].lower() or any(
+            _km(place.at, spot) <= NEAR_KM for spot in self._sure_spots(town)
+        )
+
+    @cache  # noqa: B019 -- one map for the life of the process
+    def _sure_spots(self, town: str) -> list[Coords]:
+        centre = self._towns[town]
+        schools = self._schools_in.get(town.rpartition(", ")[0].lower(), ())
+        spots, rest = [centre], [at for at in schools if _km(centre, at) <= TOWN_REACH_KM]
+        for spot in spots:  # grows as it goes
+            spots += [at for at in rest if _km(spot, at) <= TOWN_STEP_KM]
+            rest = [at for at in rest if _km(spot, at) > TOWN_STEP_KM]
+        return spots
+
 
 def _stored_name(listed: str, answer: str, levels: set[str]) -> str:
     """The name the school's other spellings are stored under, so that this one lands on the same row."""
@@ -143,7 +169,7 @@ def _stored_name(listed: str, answer: str, levels: set[str]) -> str:
     for level in sorted(levels):
         # What a family that did write the level gets
         stored = normalize_school_value(f"{answer} {level}")
-        if stored.lower() in lookup and is_same_school(stored, listed):
+        if stored.lower() in lookup and is_same_school(stored, listed, _load_school_words()):
             return stored
     return normalize_school_value(listed)
 

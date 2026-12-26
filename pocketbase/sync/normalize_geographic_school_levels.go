@@ -110,7 +110,8 @@ func (n *NormalizeGeographicSync) joinSchoolLevels(
 	rejected := rejectedOverrides[categorySchool]
 	lookup.schoolByTown = make(map[schoolTownKey]string, len(joins))
 	for _, j := range joins {
-		if !rejected[strings.ToLower(j.Name)] {
+		stored := followOverrides(j.Name, categorySchool, aliasOverrides, mergeOverrides)
+		if !rejected[strings.ToLower(j.Name)] && !rejected[strings.ToLower(stored)] {
 			lookup.schoolByTown[schoolTownKey{j.Value, j.Town}] = j.Name
 		}
 	}

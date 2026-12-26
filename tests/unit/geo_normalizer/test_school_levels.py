@@ -105,6 +105,15 @@ class TestAnyDoubtLeavesTheAnswerAsItIs:
         assert _near([_at("Pearmain Middle", "Ambervale"), misplaced, far], "Pearmain") == "Pearmain Middle"
         assert _near([misplaced, far], "Pearmain") is None
 
+    def test_a_wrong_spot_in_the_county_does_not_make_a_far_school_near(self) -> None:
+        """The list has a Redwood City school at a spot in San Francisco, 36 km off."""
+        misplaced = _at("Saltbox Middle", "Ambervale", 0.32)
+        assert _near([misplaced, Place("Pearmain High", "Yarrowdale", (38.32, -122.00))], "Pearmain") is None
+
+    def test_a_large_town_reaches_from_school_to_school(self) -> None:
+        schools = [_at(f"Saltbox {i} Middle", "Ambervale", north) for i, north in enumerate((0.20, 0.07, 0.14))]
+        assert _near([*schools, Place("Pearmain High", "Yarrowdale", (38.27, -122.00))], "Pearmain") == "Pearmain High"
+
     def test_the_words_the_other_way_round(self) -> None:
         assert _near([_at("Vale Thornbury Elementary", "Ambervale")], "Thornbury Vale") is None
 
@@ -115,6 +124,7 @@ class TestAnyDoubtLeavesTheAnswerAsItIs:
     def test_a_name_that_is_the_family_s_own_town(self) -> None:
         places = [_at("Ambervale Middle", "Ambervale")]
         assert _near(places, "Ambervale") is None
+        assert _near(places, "Ambervale School") is None
         assert _near(places, "Ambervale", "Bramblewick, CA") == "Ambervale Middle"
 
     def test_a_name_that_starts_with_the_is_a_full_name(self) -> None:
@@ -143,6 +153,11 @@ class TestOnTheRealList:
             ("Rosa Parks", "Seattle, WA", None),
             # Hand-kept as a school of its own, so it is no slip for the Fairmont Elementary next to Richmond.
             ("Fairmount", "Richmond, CA", None),
+            # A slip for the one next to Richmond is not stored under the other one's name either.
+            ("Fairmoun", "Richmond, CA", "Fairmont Elementary"),
+            # San Francisco's, which one wrong spot on the list would make a Redwood City school.
+            ("Lowell", "Redwood City, CA", None),
+            ("Mill Valley School", "Mill Valley, CA", None),
             # The high school's words, and the college's.
             ("San Francisco University", "San Francisco, CA", None),
         ],
