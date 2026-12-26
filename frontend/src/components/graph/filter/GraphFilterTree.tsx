@@ -21,7 +21,7 @@ import { UNIT_NAMES, getUnitForBunk } from '../../../utils/unitMapping'
 import { bunkToCode, type BunkSummary } from '../graphFilter'
 import { Chip } from '../../../kit/Chip'
 import { Checkbox } from '../../../kit/Checkbox'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD } from '../../../kit/tokens'
 import { StateLine } from '../../../kit/States'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
@@ -188,7 +188,7 @@ export default function GraphFilterTree({
           placeholder="Search units or bunks..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className={`${KIT_FIELD_LOOKS.graphSearch} w-full`}
+          className={`${KIT_FIELD} w-full`}
         />
       </div>
 

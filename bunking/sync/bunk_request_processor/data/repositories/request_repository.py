@@ -426,7 +426,7 @@ class RequestRepository:
             source_fields: Every source field that now contributes to it
             metadata: The whole metadata dict to store
             confidence_score: The highest score of the merged requests
-            source_field: The source that counts (the highest-priority one)
+            source_field: The source that counts
             staff_changes: What staff changed about the request itself (its type, its status). Marks the row
                 `staff_touched`, as an edit in the review table does.
         """

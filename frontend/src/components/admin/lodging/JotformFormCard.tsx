@@ -213,7 +213,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
                   {!edited && <RoleBadge meta={meta[role]} />}
                 </span>
                 <NativeSelect
-                  look="lodgingField"
+                  look="field"
                   className="w-full"
                   aria-label={`${label} question for ${row.session_name}`}
                   value={fieldMap[role] ?? ''}
