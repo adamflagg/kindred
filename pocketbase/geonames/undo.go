@@ -82,7 +82,9 @@ func isSpot(record *core.Record) bool {
 }
 
 func (s savedName) detail(record *core.Record) map[string]any {
-	return map[string]any{"kind": s.kind, categoryField: record.GetString(categoryField), yearField: record.GetInt(yearField)}
+	return map[string]any{
+		"kind": s.kind, categoryField: record.GetString(categoryField), yearField: record.GetInt(yearField),
+	}
 }
 
 func handleUndo(e *core.RequestEvent) error {

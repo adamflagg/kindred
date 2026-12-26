@@ -137,26 +137,29 @@ class UndoChange(BaseModel):
 
 
 class SavedNameItem(BaseModel):
-    """A merge, mapping or rename staff saved, and what undoing it changes."""
+    """A choice staff saved about a name, and what undoing it changes."""
 
     id: str = Field(description="PocketBase record ID")
-    kind: Literal["merge", "mapping", "rename"] = Field(
-        description="merge: one listed name into another; mapping: a name to a listed one; rename: to a new name"
+    kind: Literal["merge", "mapping", "rename", "approval", "rejection"] = Field(
+        description="merge: one listed name into another; mapping: a name to a listed one; rename: to a new name; "
+        "approval: the name is right; rejection: it is off the page"
     )
-    name: str = Field(description="The name that was changed")
-    becomes: str = Field(description="The name it was given")
+    name: str = Field(description="The name the choice is about")
+    becomes: str = Field(description="The name it was given. An approval and a rejection keep the name")
     year: int = Field(description="The season it was saved in; it holds from then on")
     saved_at: str = Field(description="When it was last saved, ISO 8601 UTC")
+    saved_by: str | None = Field(description="Who saved it last. Null when that was before saves were logged")
     replaced: bool = Field(description="A later choice about the same name counts instead")
+    kept: bool = Field(description="Another saved choice approves or rejects the name too, so the undo changes nothing")
     changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
     unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
     stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")
-    drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this rename made it")
+    drops_name: bool = Field(description="The undo also takes `becomes` off the known names: only this choice made it")
     drops_spot: bool = Field(description="The undo also takes `becomes` off the map, at once")
 
 
 class UndoSavedNameRequest(BaseModel):
-    """Request body for undoing a saved merge, mapping or rename."""
+    """Request body for undoing a saved choice about a name."""
 
     becomes: str = Field(description="The name the undone choice gave, as the list showed it", min_length=1)
 
