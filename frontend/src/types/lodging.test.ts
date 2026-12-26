@@ -332,6 +332,15 @@ const _exhaustiveBunkingRequest: Required<BunkingRequest> = {
     submitted_at: '2026-08-03 09:00:00',
   },
   director_notes: '',
+  // A write-in for several people: each one's housing answers, by name.
+  people: [
+    {
+      name: 'Naomi Trujillo',
+      submitted_at: '2026-08-03 09:00:00',
+      accommodation: { answer: 'Yes' },
+      cpap: 'Yes',
+    },
+  ],
 }
 void _exhaustiveBunkingRequest
 

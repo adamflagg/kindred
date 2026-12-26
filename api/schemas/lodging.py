@@ -1233,6 +1233,17 @@ class JotformAccommodationAnswer(BaseModel):
     submitted_at: str = ""
 
 
+class JotformWriteInPerson(BaseModel):
+    """One of the several people a board write-in stands for, from their own
+    latest linked filing."""
+
+    # First and last name as they typed them; "" when the form carries neither.
+    name: str = ""
+    submitted_at: str = ""
+    accommodation: JotformAccommodationAnswer
+    cpap: str = ""  # "Yes" | "No" | "" (unanswered)
+
+
 class BunkingRequestSummary(BaseModel):
     """`state`: `request` (a non-empty current filing), `none` (filed, no
     request), `no_form` (enrolled, nothing filed or matched yet)."""
@@ -1259,6 +1270,10 @@ class BunkingRequestSummary(BaseModel):
     # Q48, "anything else you would like to share with the directors", from
     # the latest filing, verbatim and trimmed.
     director_notes: str = ""
+    # A board write-in whose filings come from MORE THAN ONE person: each one's
+    # housing answers, in the order they first filed. Empty for a guest and for
+    # a write-in with one filer, whose answers are the fields above.
+    people: list[JotformWriteInPerson] = Field(default_factory=list)
 
 
 class GuestIdentity(BaseModel):

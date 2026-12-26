@@ -152,7 +152,7 @@ interface PanelRow {
 
 /** What one Jotform line under a need says. `registration` is set only where
  *  the two disagree; `answer` is `''` for an unanswered question. */
-interface JotformLine {
+export interface JotformLine {
   need: JotformNeedAnswerRow['need']
   answer: string
   registration?: string | undefined
@@ -209,10 +209,13 @@ function JotformSays({ line }: { line: JotformLine }) {
  */
 export function JotformNeedRow({
   label,
+  person,
   line,
   registrationTag,
 }: {
   label: string
+  /** Whose need it is, where one panel holds several people's. */
+  person?: string | undefined
   line: JotformLine
   registrationTag?: string | undefined
 }) {
@@ -220,6 +223,12 @@ export function JotformNeedRow({
     <li data-testid={`need-row-jotform-${line.need}`} className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground font-semibold">{label}</span>
+        {person !== undefined && (
+          <>
+            {' '}
+            <span className="text-foreground min-w-0 font-semibold break-words">{person}</span>{' '}
+          </>
+        )}
         {registrationTag !== undefined && <ProvenanceTag>{registrationTag}</ProvenanceTag>}
       </div>
       <JotformSays line={line} />

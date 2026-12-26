@@ -2283,6 +2283,10 @@ export type BunkingRequestSummary = {
    * Director Notes
    */
   director_notes?: string
+  /**
+   * People
+   */
+  people?: Array<JotformWriteInPerson>
 }
 
 /**
@@ -10502,6 +10506,28 @@ export type JotformWriteInOption = {
    * Linked Filers
    */
   linked_filers?: Array<string>
+}
+
+/**
+ * JotformWriteInPerson
+ *
+ * One of the several people a board write-in stands for, from their own
+ * latest linked filing.
+ */
+export type JotformWriteInPerson = {
+  /**
+   * Name
+   */
+  name?: string
+  /**
+   * Submitted At
+   */
+  submitted_at?: string
+  accommodation: JotformAccommodationAnswer
+  /**
+   * Cpap
+   */
+  cpap?: string
 }
 
 /**
