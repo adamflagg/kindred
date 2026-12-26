@@ -162,6 +162,12 @@ class TestAPastDateCountsEnrolled:
 
         assert (result.sessions[0].prior_year_count, result.sessions[0].two_year_prior_count) == (1, 2)
 
+    async def test_the_answer_types_every_session_it_can_name(self) -> None:
+        """The notes list sessions by name alone, last year's too; the page prints a name by its type (#2790)."""
+        result = await Seasons({2026: [camper(1, "2025-11-12", "2025-11-18")]}).forecast()
+
+        assert result.session_types == {"Session 1": "main", "Quest 1": "quest", "Counselor In-Training": "scit"}
+
     async def test_todays_entry_is_the_live_count(self) -> None:
         """Whatever its dates say: a record saved after today's camp day began is enrolled all the same."""
         seasons = Seasons({2027: [camper(1, "2026-11-03", "2026-12-23")]})

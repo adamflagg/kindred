@@ -13,11 +13,13 @@ import { useSiblings } from './useSiblings'
 const mockPersons = vi.fn()
 const mockAttendees = vi.fn()
 const mockAssignments = vi.fn()
+const mockSessions = vi.fn()
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: vi.fn((name: string) => {
       if (name === 'persons') return { getFullList: mockPersons }
       if (name === 'attendees') return { getFullList: mockAttendees }
+      if (name === 'camp_sessions') return { getFullList: mockSessions }
       if (name === 'bunk_assignments') return { getFullList: mockAssignments }
       throw new Error(`Unexpected collection: ${name}`)
     }),
@@ -53,6 +55,7 @@ const enrolment = (sessionName: string, sessionType: string, startDate = '2026-0
 beforeEach(() => {
   vi.clearAllMocks()
   mockAssignments.mockResolvedValue([])
+  mockSessions.mockResolvedValue([])
 })
 
 describe('useSiblings', () => {
@@ -105,6 +108,59 @@ describe('useSiblings', () => {
     const { result } = renderHook(() => useSiblings(555, 3000001, 2026, 'child'), { wrapper })
     await waitFor(() => expect(result.current.siblings).toHaveLength(1))
     expect(result.current.siblings[0]?.additionalSessions).toHaveLength(1)
+  })
+
+  // Owner, 2026-12-23 (#2790): decided on the record's parent_id, never from the words in the cabin's name.
+  describe('an all-gender cabin reads as its parent session', () => {
+    const CABIN = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
+    const cabin = {
+      status: 'enrolled',
+      expand: {
+        session: {
+          id: 's-ag',
+          cm_id: 1000201,
+          parent_id: 1000200,
+          name: CABIN,
+          session_type: 'ag',
+          start_date: '2026-06-01',
+        },
+      },
+    }
+    const read = async () => {
+      mockPersons.mockResolvedValue([member(3000002, { grade: 7 })])
+      const { result } = renderHook(() => useSiblings(555, 3000001, 2026, 'child'), { wrapper })
+      await waitFor(() => expect(result.current.siblings).toHaveLength(1))
+      return result.current.siblings[0]
+    }
+
+    it('as the first session, with the cabin still looked up on its own session', async () => {
+      mockAttendees.mockResolvedValue([cabin])
+      mockSessions.mockResolvedValue([{ year: 2026, cm_id: 1000200, name: 'Second Session' }])
+      mockAssignments.mockResolvedValue([{ expand: { bunk: { name: 'AG-7' } } }])
+      const sibling = await read()
+      expect(sibling?.session?.name).toBe('Second Session')
+      expect(sibling?.bunkName).toBe('AG-7')
+      expect(String(mockAssignments.mock.calls[0]?.[0]?.filter)).toContain('session = "s-ag"')
+    })
+
+    it('as a second session too', async () => {
+      mockAttendees.mockResolvedValue([enrolment('Session 1', 'main', '2026-05-01'), cabin])
+      mockSessions.mockResolvedValue([{ year: 2026, cm_id: 1000200, name: 'Second Session' }])
+      expect((await read())?.additionalSessions?.map((s) => s.name)).toEqual(['Second Session'])
+    })
+
+    it('keeps its own name when the parent cannot be read, and asks nothing for a member with no cabin', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      mockAttendees.mockResolvedValue([cabin])
+      mockSessions.mockRejectedValue(new Error('down'))
+      expect((await read())?.session?.name).toBe(CABIN)
+      error.mockRestore()
+
+      mockSessions.mockClear()
+      mockAttendees.mockResolvedValue([enrolment('Session 1', 'main')])
+      await read()
+      expect(mockSessions).not.toHaveBeenCalled()
+    })
   })
 
   // Owner ruling 2026-09-24: a past year's sibling age is read at the

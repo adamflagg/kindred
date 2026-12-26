@@ -50,7 +50,7 @@ import {
   FRIEND_GROUP_COLOR_NAMES,
   FRIEND_GROUP_COLORS,
 } from './friendGroups'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_FIELD } from '../../kit/tokens'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface FriendGroupActionBarProps {
@@ -119,7 +119,7 @@ export function FriendGroupActionBar({
             onNameChange(event.target.value)
           }}
           placeholder={autoName || 'Group name'}
-          className={`${KIT_FIELD_LOOKS.groupName} w-44`}
+          className={`${KIT_FIELD} w-44`}
         />
 
         <ToolbarDivider variant="bar" aria-hidden="true" />

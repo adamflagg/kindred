@@ -91,9 +91,7 @@ class TestRequestRepositorySoftDelete:
         merged_req_2.metadata = {}
         merged_req_2.merged_into = "kept_req_456"
 
-        mock_result = Mock()
-        mock_result.items = [merged_req_1, merged_req_2]
-        mock_collection.get_list.return_value = mock_result
+        mock_collection.get_full_list.return_value = [merged_req_1, merged_req_2]
 
         result = repository.get_merged_requests(kept_request_id="kept_req_456")
 
@@ -102,7 +100,7 @@ class TestRequestRepositorySoftDelete:
         assert result[1].id == "merged_2"
 
         # Verify query filtered by merged_into
-        call_args = mock_collection.get_list.call_args
+        call_args = mock_collection.get_full_list.call_args
         filter_str = call_args[1]["query_params"]["filter"]
         assert 'merged_into = "kept_req_456"' in filter_str
 
@@ -112,9 +110,7 @@ class TestRequestRepositorySoftDelete:
         """Test that get_merged_requests returns empty list when no merged requests."""
         _, mock_collection = mock_pb_client
 
-        mock_result = Mock()
-        mock_result.items = []
-        mock_collection.get_list.return_value = mock_result
+        mock_collection.get_full_list.return_value = []
 
         result = repository.get_merged_requests(kept_request_id="kept_req_456")
 

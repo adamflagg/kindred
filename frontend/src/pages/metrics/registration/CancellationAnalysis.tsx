@@ -44,7 +44,8 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairedSummaryItems, uncomparedRows } from '../../../utils/sessionPairing'
+import { PairedSessionName } from '../../../components/metrics/PairedSessionName'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -66,6 +67,17 @@ import { CHART_HUE } from '../../../kit/charts/chartLook'
 import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportCompact
+
+/** A session that runs with nobody cancelled: the server has no row for it. */
+const NOBODY_CANCELLED = {
+  total_cancelled: 0,
+  was_enrolled: 0,
+  was_waitlisted: 0,
+  was_applied: 0,
+  other_prior_status: 0,
+  has_other_sessions: 0,
+  no_other_sessions: 0,
+}
 
 const CANCEL_SEGMENTS: StackedSegment[] = [
   { key: 'was_enrolled', label: 'Was Enrolled', color: CHART_HUE.blue },
@@ -99,7 +111,7 @@ export function transformCancelSessionData(
       (item.other_prior_status ?? 0)
     return {
       // The shared short form (board 6), not CampMinder's raw name.
-      name: sessionName(item.session_name, sessionTypeLookup[item.session_name], 'short'),
+      name: sessionName(item.session_name, item.session_type, 'short'),
       total: item.total_cancelled,
       was_enrolled: item.was_enrolled,
       was_waitlisted: item.was_waitlisted,
@@ -254,6 +266,8 @@ export default function CancellationAnalysis() {
         : null,
     [seasons, primarySession, compSessionData, sessionsRun]
   )
+  // Session Details lists the sessions of the comparison table above it
+  const detailRows = sessionSummary?.rows ?? uncomparedRows(primarySession?.sorted ?? [])
 
   const primaryGrade = useMemo(() => (data ? transformCancelGradeData(data.by_grade) : []), [data])
   const compGrade = useMemo(
@@ -525,56 +539,54 @@ export default function CancellationAnalysis() {
 
             {/* Session Chart */}
             {data.by_session.length > 0 && primarySession && (
-              <>
-                <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <StackedHorizontalBarChart
-                    data={primarySession.data}
-                    segments={CANCEL_SEGMENTS}
-                    title={
-                      comparing
-                        ? `${currentYear} Cancellations by Session`
-                        : 'Cancellations by Session'
+              <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
+                <StackedHorizontalBarChart
+                  data={primarySession.data}
+                  segments={CANCEL_SEGMENTS}
+                  title={
+                    comparing
+                      ? `${currentYear} Cancellations by Session`
+                      : 'Cancellations by Session'
+                  }
+                  labelWidth={SESSION_LABEL_WIDTH}
+                  height={cancelSessionChartHeight(primarySession.data.length)}
+                  onBarClick={(item) => {
+                    // Bars carry the short name; find the row by position, not by name.
+                    const session = primarySession.sorted[primarySession.data.indexOf(item)]
+                    if (session) {
+                      setFilter({
+                        type: 'cancellation_total',
+                        value: String(session.session_cm_id),
+                        label: item.name,
+                      })
                     }
+                  }}
+                />
+                {comparing && compSessionData && (
+                  <StackedHorizontalBarChart
+                    data={compSessionData.data}
+                    segments={CANCEL_SEGMENTS}
+                    title={`${compareYear} Cancellations by Session`}
                     labelWidth={SESSION_LABEL_WIDTH}
-                    height={cancelSessionChartHeight(primarySession.data.length)}
-                    onBarClick={(item) => {
-                      // Bars carry the short name; find the row by position, not by name.
-                      const session = primarySession.sorted[primarySession.data.indexOf(item)]
-                      if (session) {
-                        setFilter({
-                          type: 'cancellation_total',
-                          value: String(session.session_cm_id),
-                          label: item.name,
-                        })
-                      }
-                    }}
-                  />
-                  {comparing && compSessionData && (
-                    <StackedHorizontalBarChart
-                      data={compSessionData.data}
-                      segments={CANCEL_SEGMENTS}
-                      title={`${compareYear} Cancellations by Session`}
-                      labelWidth={SESSION_LABEL_WIDTH}
-                      height={cancelSessionChartHeight(
-                        Math.max(primarySession.data.length, compSessionData.data.length)
-                      )}
-                    />
-                  )}
-                </div>
-                {compareYear !== null && sessionSummary && (
-                  <ComparisonSummaryTable
-                    title="Cancellations by Session Comparison"
-                    sortable
-                    sentiment="inverse"
-                    primaryYear={currentYear}
-                    compareYear={compareYear}
-                    primaryData={sessionSummary.primaryData}
-                    compareData={sessionSummary.compareData}
-                    matchKey="pairKey"
-                    categoryLabel="Session"
+                    height={cancelSessionChartHeight(
+                      Math.max(primarySession.data.length, compSessionData.data.length)
+                    )}
                   />
                 )}
-              </>
+              </div>
+            )}
+            {compareYear !== null && sessionSummary && detailRows.length > 0 && (
+              <ComparisonSummaryTable
+                title="Cancellations by Session Comparison"
+                sortable
+                sentiment="inverse"
+                primaryYear={currentYear}
+                compareYear={compareYear}
+                primaryData={sessionSummary.primaryData}
+                compareData={sessionSummary.compareData}
+                matchKey="pairKey"
+                categoryLabel="Session"
+              />
             )}
 
             {/* Grade + Gender Charts Row */}
@@ -697,7 +709,7 @@ export default function CancellationAnalysis() {
             )}
 
             {/* Session Details Table */}
-            {data.by_session.length > 0 && (
+            {detailRows.length > 0 && (
               <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
@@ -744,83 +756,66 @@ export default function CancellationAnalysis() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sortSessionDataByCampThenQuest(
-                        data.by_session,
-                        sessionDateLookup,
-                        sessionTypeLookup
-                      ).map((session: CancellationSessionBreakdown) => (
-                        <tr key={session.session_cm_id} className={LOOK.row}>
-                          <td className={LOOK.tdLabel}>
-                            {session.session_name}
-                            {isComparing &&
-                              compData &&
-                              (() => {
-                                // "was" when the one match is named differently.
-                                const matched = sessionSummary?.priorOf.get(session)
-                                return matched && matched.session_name !== session.session_name ? (
-                                  <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {matched.session_name})
-                                  </span>
-                                ) : null
-                              })()}
-                          </td>
-                          <td className={`${LOOK.tdNum} text-blue-600 dark:text-blue-400`}>
-                            {formatCount(session.was_enrolled)}
-                          </td>
-                          <td className={`${LOOK.tdNum} text-amber-600 dark:text-amber-400`}>
-                            {formatCount(session.was_waitlisted)}
-                          </td>
-                          <td className={`${LOOK.tdNum} text-purple-600 dark:text-purple-400`}>
-                            {formatCount(session.was_applied ?? 0)}
-                          </td>
-                          <td className={LOOK.tdMuted}>
-                            {formatCount(session.other_prior_status ?? 0)}
-                          </td>
-                          <td className={LOOK.tdMuted}>
-                            {formatCount(
-                              session.total_cancelled -
-                                session.was_enrolled -
-                                session.was_waitlisted -
-                                (session.was_applied ?? 0) -
-                                (session.other_prior_status ?? 0)
-                            )}
-                          </td>
-                          <td
-                            className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
-                          >
-                            {formatCount(session.has_other_sessions)}
-                          </td>
-                          <td className={LOOK.tdNum}>
-                            <span
-                              className={
-                                session.no_other_sessions > 0
-                                  ? 'font-semibold text-red-600 dark:text-red-400'
-                                  : ''
-                              }
+                      {detailRows.map((row) => {
+                        const session = row.current ?? (row.offered ? NOBODY_CANCELLED : null)
+                        const unknown =
+                          session &&
+                          session.total_cancelled -
+                            session.was_enrolled -
+                            session.was_waitlisted -
+                            (session.was_applied ?? 0) -
+                            (session.other_prior_status ?? 0)
+                        const compTotal = row.prior?.value ?? null
+                        const delta =
+                          compTotal !== null ? (session?.total_cancelled ?? 0) - compTotal : null
+                        return (
+                          <tr key={row.key} className={LOOK.row}>
+                            <td className={LOOK.tdLabel}>
+                              <PairedSessionName row={row} year={currentYear} />
+                            </td>
+                            <td className={`${LOOK.tdNum} text-blue-600 dark:text-blue-400`}>
+                              {formatCount(session?.was_enrolled)}
+                            </td>
+                            <td className={`${LOOK.tdNum} text-amber-600 dark:text-amber-400`}>
+                              {formatCount(session?.was_waitlisted)}
+                            </td>
+                            <td className={`${LOOK.tdNum} text-purple-600 dark:text-purple-400`}>
+                              {formatCount(session && (session.was_applied ?? 0))}
+                            </td>
+                            <td className={LOOK.tdMuted}>
+                              {formatCount(session && (session.other_prior_status ?? 0))}
+                            </td>
+                            <td className={LOOK.tdMuted}>{formatCount(unknown)}</td>
+                            <td
+                              className={`${LOOK.tdNumRuled} text-emerald-600 dark:text-emerald-400`}
                             >
-                              {formatCount(session.no_other_sessions)}
-                            </span>
-                          </td>
-                          <td className={LOOK.tdStrongRuled}>
-                            {formatCount(session.total_cancelled)}
-                          </td>
-                          {isComparing &&
-                            compData &&
-                            (() => {
-                              const compTotal = sessionSummary?.priorOf.get(session)?.value ?? null
-                              const delta =
-                                compTotal !== null ? session.total_cancelled - compTotal : null
-                              return (
-                                <>
-                                  <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
-                                  <td className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'up-bad')}`}>
-                                    {delta !== null ? formatSignedCount(delta) : '\u2014'}
-                                  </td>
-                                </>
-                              )
-                            })()}
-                        </tr>
-                      ))}
+                              {formatCount(session?.has_other_sessions)}
+                            </td>
+                            <td className={LOOK.tdNum}>
+                              <span
+                                className={
+                                  session && session.no_other_sessions > 0
+                                    ? 'font-semibold text-red-600 dark:text-red-400'
+                                    : ''
+                                }
+                              >
+                                {formatCount(session?.no_other_sessions)}
+                              </span>
+                            </td>
+                            <td className={LOOK.tdStrongRuled}>
+                              {formatCount(session?.total_cancelled)}
+                            </td>
+                            {isComparing && compData && (
+                              <>
+                                <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
+                                <td className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'up-bad')}`}>
+                                  {delta !== null ? formatSignedCount(delta) : '\u2014'}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>

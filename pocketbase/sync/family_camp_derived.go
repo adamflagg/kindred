@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -1112,6 +1113,11 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 // answer that differs from the winner only in case or whitespace -- see
 // sameAnswer, which gates the recording and nothing else.
 //
+// WHOSE SLOT: the form's P1/P2 are matched to `Family Camp Adult 1` / `2` by
+// first name before any of the above, one form at a time, because the two
+// lists can start with different parents. A form without both names follows the
+// sibling whose answers it repeats. See crossedAdultForms.
+//
 // THE GRAIN QUESTION IS CLOSED. A 2026-08-15 ruling to re-key this table to
 // camper grain was REVERSED on 2026-08-17; the column above is what replaced
 // it, on the reading recorded on adultData.conflicts -- two answers in one
@@ -1161,10 +1167,18 @@ func (s *FamilyCampDerivedSync) processAdults(
 	slices.SortStableFunc(personValuesByCMID, func(a, b customValueEntry) int {
 		return a.personCMID - b.personCMID
 	})
+	crossed, leftAsTyped := crossedAdultForms(householdValues, personValuesByCMID)
+	if len(crossed) > 0 || leftAsTyped > 0 {
+		slog.Info("Matched Family Camp forms to the household's adults by first name",
+			"swapped", len(crossed), "left_as_typed", leftAsTyped)
+	}
 	for _, v := range personValuesByCMID {
 		adultNum := extractAdultNumberFromField(v.fieldName)
 		if adultNum == 0 || adultNum > 2 {
 			continue // Person fields only have Adult 1 and 2
+		}
+		if crossed[adultFormKey{v.householdPBID, v.personPBID}] {
+			adultNum = 3 - adultNum
 		}
 
 		if adultMap[v.householdPBID] == nil {
@@ -1247,6 +1261,176 @@ func (s *FamilyCampDerivedSync) processAdults(
 	}
 
 	return result
+}
+
+// adultFormKey names one child's Family Camp form: the P1/P2 answers that hang
+// off one person.
+type adultFormKey struct {
+	householdPBID, personPBID string
+}
+
+// crossedAdultForms finds the forms that list the household's two parents in
+// the opposite order from `Family Camp Adult 1` / `2`.
+//
+// The two sources agree on a slot number only by habit: camp staff type the
+// household names, a parent types P1/P2, and nothing makes them start with the
+// same person. Joining on the number alone put one parent's email, birth date
+// and relationship beside the other parent's name.
+//
+// It is decided per FORM, before the siblings are merged, because one child's
+// form can be in the staff order and a sibling's crossed; swapping the merged
+// row would then break the form that was right. A form counts as crossed only
+// when BOTH first names say so and the two differ. Two parents who share a
+// first name, or a name typed another way (a nickname), leave the form as
+// typed and are counted, for the log.
+//
+// A family can also type only the two NAMES the other way round. A crossed form
+// is therefore checked against the siblings whose forms are in order: if it has
+// more of its details in the same places as theirs than in the opposite ones,
+// they already sit with the right parent, and it is left as typed and counted.
+//
+// A form that does not name both parents cannot be judged by name, and it is
+// common: families type the names on one child's form and only the details on
+// the next. It follows the siblings its answers repeat (slotMatches), by
+// majority, so one mistyped answer does not decide; a tie is left as typed.
+// Left alone, it would put the other parent's details back on a row its
+// swapped sibling had just corrected.
+//
+// leftAsTyped is the count of forms that could not be told either way.
+func crossedAdultForms(
+	householdValues, personValues []customValueEntry,
+) (crossed map[adultFormKey]bool, leftAsTyped int) {
+	staffNames := make(map[string][2]string)
+	for _, v := range householdValues {
+		if n := extractAdultNumberFromField(v.fieldName); (n == 1 || n == 2) &&
+			strings.HasPrefix(v.fieldName, "Family Camp Adult ") {
+			names := staffNames[v.householdPBID]
+			names[n-1] = firstNameToken(v.value)
+			staffNames[v.householdPBID] = names
+		}
+	}
+
+	forms := make(map[adultFormKey]parentAnswers)
+	for _, v := range personValues {
+		// "" is not an identity (see personPBID), so it never groups a form.
+		n := extractAdultNumberFromField(v.fieldName)
+		if (n != 1 && n != 2) || v.personPBID == "" {
+			continue
+		}
+		key := adultFormKey{v.householdPBID, v.personPBID}
+		if forms[key] == nil {
+			forms[key] = make(parentAnswers)
+		}
+		question := adultSlotDigits.Replace(v.fieldName)
+		pair := forms[key][question]
+		if pair[n-1] == "" {
+			pair[n-1] = comparableAdultAnswer(v.fieldName, v.value)
+		}
+		forms[key][question] = pair
+	}
+
+	crossed = make(map[adultFormKey]bool)
+	inOrder, turned := make(map[string][]parentAnswers), make(map[string][]parentAnswers) // by household
+	var crossedByName, unnamed []adultFormKey
+	for key, form := range forms {
+		staff, names := staffNames[key.householdPBID], form[adultFirstNameQuestion]
+		if staff[0] == "" || staff[1] == "" {
+			continue // no two staff names: nothing to compare with
+		}
+		switch {
+		case names[0] == "" || names[1] == "":
+			unnamed = append(unnamed, key)
+		case staff[0] == staff[1]:
+			leftAsTyped++
+		case staff[0] == names[1] && staff[1] == names[0]:
+			crossedByName = append(crossedByName, key)
+		case staff == names:
+			inOrder[key.householdPBID] = append(inOrder[key.householdPBID], form)
+		default:
+			leftAsTyped++
+		}
+	}
+	for _, key := range crossedByName {
+		details := maps.Clone(forms[key])
+		delete(details, adultFirstNameQuestion)
+		if same, opposite := slotMatches(details, inOrder[key.householdPBID]); same > opposite {
+			leftAsTyped++
+			continue
+		}
+		crossed[key] = true
+		turned[key.householdPBID] = append(turned[key.householdPBID], forms[key])
+	}
+	for _, key := range unnamed {
+		sameAsInOrder, oppositeInOrder := slotMatches(forms[key], inOrder[key.householdPBID])
+		sameAsTurned, oppositeTurned := slotMatches(forms[key], turned[key.householdPBID])
+		forCrossed, forInOrder := oppositeInOrder+sameAsTurned, sameAsInOrder+oppositeTurned
+		switch {
+		case forCrossed > forInOrder:
+			crossed[key] = true
+		case forCrossed == forInOrder && forCrossed > 0:
+			leftAsTyped++
+		}
+	}
+	return crossed, leftAsTyped
+}
+
+// parentAnswers is one form's P1/P2 answers, both parents' under one
+// question: the field name with its slot digit blanked (adultSlotDigits).
+type parentAnswers map[string][2]string
+
+const adultFirstNameQuestion = "Family Camp-P# First Name"
+
+var adultSlotDigits = strings.NewReplacer("1", "#", "2", "#")
+
+// slotMatches counts the answers a form shares with its siblings' forms, in the
+// same slot and in the opposite one: the same email in the same slot means the
+// two forms list the parents in the same order. An answer a sibling gave alike
+// for both parents says nothing.
+func slotMatches(form parentAnswers, siblings []parentAnswers) (same, opposite int) {
+	for _, sibling := range siblings {
+		for question, theirs := range sibling {
+			if theirs[0] == theirs[1] {
+				continue
+			}
+			for slot, answer := range form[question] {
+				switch answer {
+				case "":
+				case theirs[slot]:
+					same++
+				case theirs[1-slot]:
+					opposite++
+				}
+			}
+		}
+	}
+	return same, opposite
+}
+
+// comparableAdultAnswer folds the spellings of one answer together, as the
+// merge does, so two forms can be compared.
+func comparableAdultAnswer(fieldName, value string) string {
+	switch {
+	case strings.Contains(fieldName, "First Name"):
+		return firstNameToken(value)
+	case strings.Contains(fieldName, "DOB"):
+		value = normalizeDateOfBirth(value)
+	case strings.Contains(fieldName, "Relationship"):
+		value = normalizeRelationshipToCamper(value)
+	}
+	return strings.ToLower(strings.Join(strings.Fields(value), " "))
+}
+
+// firstNameToken is the first word of a typed name, lower-cased and without
+// punctuation. P1/P2 "First Name" usually holds a full name, as the household
+// field does, so the first word is the part the two have in common.
+func firstNameToken(name string) string {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsMark(r) && r != '\'' && r != '-'
+	})
+	if len(words) == 0 {
+		return ""
+	}
+	return words[0]
 }
 
 // coalescedAdultName reproduces the API's `_adult_display_name` coalesce

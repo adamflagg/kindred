@@ -72,19 +72,16 @@ def add_age_spread_constraints(ctx: SolverContext) -> None:
         if is_ag_session_bunk(bunk):
             continue
 
-        eligible_campers = get_eligible_campers_for_bunk(ctx, bunk)
-        if len(eligible_campers) < 2:
+        # A camper with no birthdate has no age, so the cap leaves them out: they fit any cabin their grade does.
+        age_months_data = [
+            (person_idx, age_to_months(person.age))
+            for person_idx, person in get_eligible_campers_for_bunk(ctx, bunk)
+            if person.age is not None
+        ]
+        if len(age_months_data) < 2:
             continue
 
         bunk_count += 1
-
-        age_months_data = []
-        for person_idx, person in eligible_campers:
-            if hasattr(person, "age"):
-                age_months = age_to_months(person.age)
-            else:
-                age_months = person.grade * 12 + 120
-            age_months_data.append((person_idx, age_months))
 
         all_ages = [age for _, age in age_months_data]
         min_possible = min(all_ages)

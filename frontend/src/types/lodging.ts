@@ -126,9 +126,9 @@ export type ShareRequest = ShareRequestSummary
  * `source_field` is the CampMinder field name VERBATIM, `COVID-19 Bunking
  * Requests` and `Shared-request` included — it is an identity the ingest,
  * `REQUEST_TEXT_SOURCES` and the staff-notes permission gate all key on, so it
- * is never a caption. Three of the six now DISPLAY under a different name
- * after the owner's 2026-08-17 review; that mapping lives only in
- * `ShareRequestPanel`'s `DISPLAY_LABELS` and never reaches the wire.
+ * is never a caption. Five of the six DISPLAY under a friendly name the owner
+ * asked for (2026-08-17 and 2026-12-23); that mapping lives only in
+ * `NOTE_LABELS` (`components/weekend/noteLabels.ts`) and never reaches the wire.
  */
 export type RequestTextBlockRow = RequestTextBlock
 /** One distinct answer inside a block, with the child or children who wrote it. */

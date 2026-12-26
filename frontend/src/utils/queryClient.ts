@@ -47,22 +47,25 @@ export const queryClient = new QueryClient({
 /**
  * Ask the API to clear its server-side caches. The route requires `registration.manage`
  * or admin (it used to be unauthenticated), so this sends the PocketBase token like
- * `useApiWithAuth` does; a 401/403 is swallowed because the PocketBase sync
- * orchestrator clears the same caches itself after every job that may have written
- * (a quiet hourly run that wrote nothing skips it, #3197). `syncType` names the
- * completed sync so the server clears only what that job could have changed.
- * Never rejects.
+ * `useApiWithAuth` does. `syncType` names the completed sync so the server clears
+ * only what that job could have changed. Never rejects: null when it can't be reached.
  */
-export const invalidateServerCaches = (syncType?: string): Promise<void> => {
+const postServerClear = (syncType?: string): Promise<Response | null> => {
   const url = syncType
     ? `/api/metrics/cache/invalidate?sync_type=${encodeURIComponent(syncType)}`
     : '/api/metrics/cache/invalidate'
   const headers: Record<string, string> = { ...viewAsHeaders() }
   if (pb.authStore.token) headers['Authorization'] = `Bearer ${pb.authStore.token}`
-  return fetch(url, { method: 'POST', headers, credentials: 'include' }).then(
-    () => undefined,
-    () => undefined
-  )
+  return fetch(url, { method: 'POST', headers, credentials: 'include' }).catch(() => null)
+}
+
+/**
+ * Clear the server's caches, best effort: a refusal is swallowed because the PocketBase
+ * sync orchestrator clears the same caches itself after every job that may have written
+ * (a quiet hourly run that wrote nothing skips it, #3197). Never rejects.
+ */
+export const invalidateServerCaches = async (syncType?: string): Promise<void> => {
+  await postServerClear(syncType)
 }
 
 // Helper to manually invalidate cache (e.g., after sync)
@@ -70,11 +73,34 @@ export const invalidateCache = () => {
   void queryClient.invalidateQueries()
 }
 
-// Helper to clear all cache
-export const clearCache = () => {
-  queryClient.clear()
-  // Also invalidate server-side metrics cache (fire-and-forget)
-  void invalidateServerCaches()
+/**
+ * Refresh Cache: clear the server's caches, then read again what is on screen and drop the
+ * rest, so other pages load fresh when opened. The server goes first, or a read would save
+ * its old answer again. Answers false, with nothing dropped or read, when the server did not
+ * clear; an expired login goes to sign in, as in `useApiWithAuth`. Not `queryClient.clear()`:
+ * that drops the open page's reads without telling the page.
+ */
+export const clearCache = async (): Promise<boolean> => {
+  const answer = await postServerClear()
+  if (answer?.status === 401) {
+    pb.authStore.clear()
+    goToLogin()
+  }
+  if (!answer?.ok) return false
+  // The Jotform pull watch is this tab's own note, not a saved read: dropping it would lose
+  // the news that a running pull ended.
+  const [pullWatch] = queryKeys.jotformPullWatch()
+  queryClient.removeQueries({
+    predicate: (query) => query.getObserversCount() === 0 && query.queryKey[0] !== pullWatch,
+  })
+  // A page still loading began its read before the clear. Silent, so it shows no gap: the
+  // read that replaces it starts on the next line.
+  void queryClient.cancelQueries(
+    { type: 'active', fetchStatus: 'fetching' },
+    { silent: true, revert: false }
+  )
+  void queryClient.invalidateQueries()
+  return true
 }
 
 /**
@@ -108,7 +134,10 @@ const SYNC_DEPENDENT_PREFIXES = [
   // Bunks (Tier 1)
   'bunks',
   'bunk-assignments',
+  // Compare Scenarios' CampMinder column, and the two reads that decide who and which sessions it counts.
   'production-assignments',
+  'enrolled-attendee-cmids',
+  'session-bunk-plan-counts',
   // Bunk requests (Tier 2 but sync-dependent). The rest go through invalidateRequestQueries below:
   // listing one here too would start an open list's read over.
   'bunk-request-status',
@@ -122,6 +151,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'bunk-staff',
   // Metrics (Tier 1 — covers retention, registration, velocity, forecast, day1, etc.)
   'metrics',
+  // Geographic Data: the towns, schools and synagogues as the sync last named them
+  'geo',
   // Sync status
   'sync-status',
   // Weekend lodging (Tier 1) — the lodging ingest writes assignments, requests

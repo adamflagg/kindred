@@ -125,7 +125,7 @@ OIDC_CLIENT_SECRET=your-secret
 # (CampMinder API credentials as documented in .env.example)
 ```
 
-Operational config (solver weights, AI thresholds, session hierarchy, budget goals) lives in the PocketBase `config` collection and is editable through the **Manage › Config** UI (`/manage/config`) — not through static files.
+Operational config (solver weights, AI thresholds, session hierarchy, budget goals) lives in the PocketBase `config` collection and is edited in the app: the solver's and request processing's settings in **Summer › Setup** (`/summer/setup`), each session's goals in **Manage › Registration** — not through static files.
 
 ---
 

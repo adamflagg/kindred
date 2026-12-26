@@ -4,7 +4,8 @@ versioned rules (#3236, #3048).
 ``with_season_facts`` fills a stored ``AidRules`` with these facts. The facts replace the document's values
 wholesale (never merge), so a blank fact blanks the document's value: a session the record leaves unpriced is
 unpriced, whatever the document says. ``season_fact_fields`` is the one list of what the facts set; the rules
-service's read-only view writes the same fields from it, so the two cannot drift.
+service's read-only view writes the same fields from it, so the two cannot drift. ``fees_used`` names the fees among
+them, so figures stored with it can say which fees they were priced at.
 """
 
 from __future__ import annotations
@@ -62,3 +63,17 @@ def with_season_facts(rules: AidRules, facts: SeasonFacts) -> AidRules:
             name: getattr(rules, name).model_copy(update=fields) for name, fields in season_fact_fields(facts).items()
         }
     )
+
+
+def _fee(amount: Decimal) -> str:
+    return format(amount.normalize(), "f")  # 1000 and 1000.00 are one fee
+
+
+def fees_used(facts: SeasonFacts) -> str:
+    """The fees ``facts`` prices with, as one line of text to store beside the figures priced at them: the same fees
+    always give the same line, any other fee another. Only what `with_season_facts` writes into the cost section
+    counts, never the deadline, which prices nothing."""
+    cost = season_fact_fields(facts)["cost"]
+    tuition = [f"{cm_id}:{_fee(price)}" for cm_id, price in cost["tuition"].items()]
+    rates = [f"{rate.session_cm_id}:{_fee(rate.standard)}/{_fee(rate.infant)}" for rate in cost["family_rates"]]
+    return " ".join(["fees", *tuition, *rates])

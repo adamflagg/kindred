@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from api.routers.season_facts import _service as _production_service  # bound before the autouse stub patches it
 from api.schemas.season_facts import SeasonFactsOut
+from api.services.season_facts_repository import Editor
 from api.services.season_facts_service import PriceValidationError, SeasonLockedError
 from bunking.rbac.permissions import Permission
 from tests.unit.rbac.permission_personas import (
@@ -22,6 +23,7 @@ from tests.unit.rbac.permission_personas import (
     assert_requires_any_permission,
     assert_requires_permission,
     persona_client,
+    persona_user,
 )
 
 OUT = SeasonFactsOut(year=2027, application_deadline=date(2027, 3, 1), locked=False, prices=[])
@@ -242,3 +244,21 @@ def test_the_production_service_clears_every_server_cache_on_a_price_write() -> 
         assert service._invalidate is not None
         service._invalidate()
     clear.assert_called_once_with(None)
+
+
+@pytest.mark.parametrize(("url", "body"), [("/api/season-facts/2027/aid-deadline", BODY), (PRICES_URL, PRICES_BODY)])
+def test_a_save_names_the_person_and_their_address(url: str, body: dict[str, Any]) -> None:
+    with patch("api.routers.season_facts._service") as factory:
+        factory.return_value.set_deadline = AsyncMock(return_value=OUT)
+        factory.return_value.set_prices = AsyncMock(return_value=OUT)
+        assert persona_client(_router(), PERSONA_REGISTRAR).put(url, json=body).status_code == 200
+    factory.assert_called_once_with(Editor(email=persona_user(PERSONA_REGISTRAR).email, ip="testclient"))
+
+
+@pytest.mark.asyncio
+async def test_the_production_service_saves_as_the_editor_it_was_given() -> None:
+    """A service built for a save that dropped its editor would write with nobody named in the Audit Log."""
+    with patch("api.routers.season_facts.pb", new=MagicMock()) as pb:
+        service = _production_service(Editor(email="emma.johnson@example.com", ip="203.0.113.7"))
+        await service._repo.write_deadline(2027, date(2027, 3, 1))
+    assert pb.send.call_args.args[1]["body"]["by"] == "emma.johnson@example.com"

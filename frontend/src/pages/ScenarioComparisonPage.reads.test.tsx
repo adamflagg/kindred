@@ -1,0 +1,181 @@
+/** Compare says it is loading, or what failed, until both sides and the enrolled list are read: never half a comparison. */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const FROM_CAMPMINDER = 'bunk_assignments'
+const DRAFT_A = 'bunk_assignments_draft sc1'
+const DRAFT_B = 'bunk_assignments_draft sc2'
+const ENROLLED = 'attendees'
+
+const reads = vi.hoisted(() => ({
+  failing: new Set<string>(),
+  slow: new Map<string, Promise<void>>(),
+}))
+const data: Record<string, unknown[]> = {}
+
+vi.mock('../lib/pocketbase', () => ({
+  pb: {
+    collection: (name: string) => ({
+      getFullList: async ({ filter = '' }: { filter?: string } = {}) => {
+        const scenario = /scenario = (\w+)/.exec(filter)?.[1]
+        const read = scenario ? `${name} ${scenario}` : name
+        await reads.slow.get(read)
+        if (reads.failing.has(read)) throw new Error('read timed out')
+        return data[read] ?? []
+      },
+    }),
+    filter: (raw: string, params: Record<string, unknown> = {}) =>
+      raw.replace(/\{:(\w+)\}/g, (_, key: string) => String(params[key])),
+  },
+}))
+vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2025 }))
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+}))
+vi.mock('../hooks/useApiWithAuth', () => ({ useApiWithAuth: () => ({ fetchWithAuth: vi.fn() }) }))
+vi.mock('../services/solver', () => ({
+  solverService: { validateBunking: () => new Promise(() => undefined) },
+}))
+
+import ScenarioComparisonPage from './ScenarioComparisonPage'
+
+const pilarIn = (bunk: string) => ({
+  expand: {
+    person: {
+      id: 'p1001',
+      cm_id: 1001,
+      first_name: 'Pilar',
+      last_name: 'Birdsong',
+      preferred_name: '',
+      birthdate: '2013-10-01',
+      grade: 5,
+      gender: 'F',
+    },
+    bunk: { id: bunk, name: bunk },
+  },
+})
+
+beforeEach(() => {
+  reads.failing.clear()
+  reads.slow.clear()
+  data['camp_sessions'] = [
+    {
+      id: 's2',
+      cm_id: 1000002,
+      name: 'Session 2',
+      session_type: 'main',
+      start_date: '2025-06-20',
+      end_date: '2025-07-10',
+      year: 2025,
+      parent_id: 0,
+    },
+  ]
+  data['saved_scenarios'] = [
+    { id: 'sc1', name: 'Draft A' },
+    { id: 'sc2', name: 'Draft B' },
+  ]
+  data[FROM_CAMPMINDER] = [pilarIn('G-1')]
+  data[DRAFT_A] = [pilarIn('G-2')]
+  data[DRAFT_B] = [pilarIn('G-3')]
+  data[ENROLLED] = [{ person_id: 1001 }]
+})
+
+/** Draft A after CampMinder, or after Draft B. */
+async function compare(before?: 'Draft B') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/summer/session/1000002/compare']}>
+        <Routes>
+          <Route path="/summer/session/:sessionId/compare" element={<ScenarioComparisonPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  if (before) {
+    fireEvent.click(
+      (await screen.findByText('CampMinder (Production)', { selector: 'button *' })).closest(
+        'button'
+      )!
+    )
+    fireEvent.click(await screen.findByRole('option', { name: before }))
+  }
+  fireEvent.click((await screen.findByText('Select a scenario...')).closest('button')!)
+  fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+  // Everything that can answer has answered.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+}
+
+function expectNoComparison() {
+  expect(screen.queryByText('Total Campers')).not.toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^(Export|Moved|New|Gone)/ })).not.toBeInTheDocument()
+  expect(screen.queryByText('Pilar Birdsong')).not.toBeInTheDocument()
+}
+const expectComparison = async () => {
+  expect(await screen.findByRole('button', { name: 'Moved (1)' })).toBeInTheDocument()
+  expect(screen.getByText('1 before')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Export All' })).toBeInTheDocument()
+}
+
+it.each([
+  ['the CampMinder side', FROM_CAMPMINDER, 'cabin', undefined],
+  ['the after side', DRAFT_A, 'cabin', undefined],
+  ['a before side that is a scenario', DRAFT_B, 'cabin', 'Draft B' as const],
+  ['the enrolled list', ENROLLED, 'enrollment', undefined],
+  ['the enrolled list, between two scenarios', ENROLLED, 'enrollment', 'Draft B' as const],
+])(
+  'says %s failed to load, and compares once Try again reads it',
+  async (_, read, what, before) => {
+    reads.failing.add(read)
+    await compare(before)
+    expect(screen.getByText(`Failed to load ${what} data: read timed out`)).toBeInTheDocument()
+    expectNoComparison()
+
+    reads.failing.clear()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await expectComparison()
+  }
+)
+
+it.each([
+  ['the CampMinder side', FROM_CAMPMINDER, undefined],
+  ['the after side', DRAFT_A, undefined],
+  ['a before side that is a scenario', DRAFT_B, 'Draft B' as const],
+  ['the enrolled list', ENROLLED, undefined],
+])('says it is loading while %s is slow, and compares once it is in', async (_, read, before) => {
+  let answer = () => {}
+  reads.slow.set(read, new Promise((resolve) => (answer = resolve)))
+  await compare(before)
+  expect(screen.getByText('Loading cabin data...')).toBeInTheDocument()
+  expectNoComparison()
+
+  answer()
+  await expectComparison()
+})
+
+it('shows neither Split View cabins nor its area buttons from one side', async () => {
+  reads.failing.add(FROM_CAMPMINDER)
+  await compare()
+  fireEvent.click(screen.getByRole('button', { name: 'Split View' }))
+  expect(screen.getByText('Failed to load cabin data: read timed out')).toBeInTheDocument()
+  expect(screen.queryByText('Area:')).not.toBeInTheDocument()
+  expect(screen.queryByText('G-2')).not.toBeInTheDocument()
+})
+
+it('says what failed at once, without waiting for the other side', async () => {
+  reads.failing.add(FROM_CAMPMINDER)
+  reads.slow.set(DRAFT_A, new Promise(() => undefined))
+  await compare()
+  expect(screen.getByText('Failed to load cabin data: read timed out')).toBeInTheDocument()
+})
+
+it('still compares a side that is read and truly has nobody in a cabin', async () => {
+  data[FROM_CAMPMINDER] = []
+  await compare()
+  expect(screen.getByRole('button', { name: 'New (1)' })).toBeInTheDocument()
+  expect(screen.getByText('0 before')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Export All' })).toBeInTheDocument()
+})

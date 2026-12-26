@@ -36,6 +36,9 @@ describe('ManageLayout', () => {
       </MemoryRouter>
     )
     expect(screen.getByText('Management')).toBeTruthy()
+    expect(
+      screen.getByText('Camp-wide: season setup, exports, sync and the audit log')
+    ).toBeInTheDocument()
   })
 
   it('hides tab bar when only one tab is visible', () => {
@@ -81,7 +84,7 @@ describe('ManageLayout', () => {
     )
   })
 
-  it('shows all seven tabs for admin users regardless of permissions', () => {
+  it('shows all six tabs for admin users regardless of permissions', () => {
     mockIsAdmin = true
     mockHasPermission.mockReturnValue(false) // no individual permissions
     render(
@@ -92,7 +95,6 @@ describe('ManageLayout', () => {
             <Route path="/manage/registration" element={<div>Reg Content</div>} />
             <Route path="/manage/sheets" element={<div>Sheets Content</div>} />
             <Route path="/manage/sync" element={<div>Sync Content</div>} />
-            <Route path="/manage/config" element={<div>Config Content</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -104,10 +106,9 @@ describe('ManageLayout', () => {
     expect(screen.getByRole('link', { name: /Registration/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Sheets/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Sync Operations/i })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Configuration/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Session Lineage' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Audit Log' })).toBeTruthy()
-    expect(screen.getAllByRole('link')).toHaveLength(7)
+    expect(screen.getAllByRole('link')).toHaveLength(6)
   })
 
   it('shows exactly the tabs a non-admin has permission for, and no admin tabs', () => {
@@ -122,7 +123,6 @@ describe('ManageLayout', () => {
             <Route path="/manage/registration" element={<div>Reg Content</div>} />
             <Route path="/manage/sheets" element={<div>Sheets Content</div>} />
             <Route path="/manage/sync" element={<div>Sync Content</div>} />
-            <Route path="/manage/config" element={<div>Config Content</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -132,7 +132,6 @@ describe('ManageLayout', () => {
     expect(screen.queryByRole('link', { name: /Registration/i })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Session Lineage' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Sync Operations/i })).toBeNull()
-    expect(screen.queryByRole('link', { name: /Configuration/i })).toBeNull()
   })
 
   it('renders its Outlet for a non-admin — no blanket guard', () => {

@@ -21,7 +21,6 @@ REPOSITORIES = "bunking/sync/bunk_request_processor/data/repositories"
 # Reads that predate this guard, at most this many per file. Lower a count as they go; never raise one.
 # Each wants one row, or the few rows that hang off one request; the one batch read has no caller.
 STILL_TO_MOVE = {
-    f"{REPOSITORIES}/request_repository.py": 1,
     f"{REPOSITORIES}/source_link_repository.py": 12,
     "api/routers/requests.py": 2,
 }

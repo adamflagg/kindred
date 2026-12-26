@@ -5,6 +5,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { pb } from '../../lib/pocketbase'
 import type { Session } from '../../types/app-types'
+import { NOT_MERGED_AWAY } from '../../utils/bunkRequestFilters'
 import { queryKeys } from '../../utils/queryKeys'
 import { boardYearSessionsQuery, childPlanCountsQuery } from './boardYearSessions'
 import { getAgSessions } from './useSessionHierarchy'
@@ -12,7 +13,7 @@ import { getAgSessions } from './useSessionHierarchy'
 /** The sessions' requests, without the ones merged into another. */
 export function liveRequestsFilter(sessionCmIds: readonly number[], year: number): string {
   const sessions = sessionCmIds.map((id) => `session_id = ${id}`).join(' || ')
-  return `(${sessions}) && year = ${year} && (merged_into = "" || merged_into = null)`
+  return `(${sessions}) && year = ${year} && ${NOT_MERGED_AWAY}`
 }
 
 /** How many of the sessions' requests wait for a person. Under the 'bunk-requests' key, so every request change refreshes it. */

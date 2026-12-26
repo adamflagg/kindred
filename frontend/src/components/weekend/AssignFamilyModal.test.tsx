@@ -756,17 +756,16 @@ describe('AssignFamilyModal — the geometry the owner ruled on 2026-08-20', () 
 
   it('gives the two text inputs one set of numbers, because the artifact does', () => {
     // `.pinput` is a single class in the artifact and both the search box and
-    // the write-in Note are it. The Note kept `px-2 py-1.5` through the first
-    // pass and stood 4px taller than the box above it.
+    // the write-in Note are it. The Note kept its own padding through the first
+    // pass and stood 4px taller than the box above it. Both are the app's one
+    // field now (owner 2026-12-23, #3799): same height, same type.
     const { rerender, props } = renderModal()
     fireEvent.change(searchBox(), { target: { value: 'Nobody at all' } })
     void rerender
     void props
     const note = screen.getByPlaceholderText(/Optional/)
-    expect(searchBox().className).toContain('px-1.5')
-    expect(searchBox().className).toContain('py-1')
-    expect(note.className).toContain('px-1.5')
-    expect(note.className).toContain('py-1')
+    for (const box of [searchBox(), note])
+      expect(box).toHaveClass('h-[30px]', 'px-2', 'text-[13.5px]', 'font-normal')
   })
 })
 
@@ -1016,15 +1015,16 @@ describe('AssignFamilyModal — the candidate rows', () => {
     expect(verdict.className).toContain('text-red-800')
   })
 
-  it('shades the rows like the box above them, on the card’s own ground', () => {
+  it('shades the rows on the page’s ground, under a white kit field', () => {
     // Owner ruling 2026-08-20 (§3.6): the artifact gives the search box AND
     // the rows the same `--s-bg`, which is the PAGE colour sitting on a
     // `--s-card` modal. In app terms that is `bg-background` on `bg-card` —
-    // the input already had it; the rows were transparent, so they read as
-    // outlines rather than as fields.
+    // the rows were transparent, so they read as outlines rather than as
+    // fields. The search box is the app's one field since the owner's later
+    // ruling (2026-12-23, #3799), which is card white everywhere.
     renderModal({ parties: [NGUYEN] })
     expect(screen.getByTestId('candidate-household-102').className).toContain('bg-background')
-    expect(searchBox().className).toContain('bg-background')
+    expect(searchBox()).toHaveClass('bg-card')
   })
 
   it('NEVER hides a family, however badly it fits', () => {

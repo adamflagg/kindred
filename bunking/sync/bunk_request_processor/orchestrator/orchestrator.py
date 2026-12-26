@@ -931,6 +931,7 @@ class RequestOrchestrator:
             clear_existing: Whether to clear existing requests first (default True).
                            Uses granular per-field clearing to only remove requests
                            from source_fields being reprocessed, preserving others.
+                           The requests of an answer whose text changed go either way.
             progress_callback: Optional callback for progress updates
             before_ai_parse: Awaited once before the first AI call, and only when some answer needs
                 AI (dropdown answers do not). It stops the run by raising.
@@ -964,8 +965,10 @@ class RequestOrchestrator:
             await before_ai_parse()
 
         # Clear only once the model check has passed, so a refused model leaves the old requests in place
-        if clear_existing and not dry_run:
-            await self._clear_existing_requests(raw_requests)
+        if not dry_run:
+            if clear_existing:
+                await self._clear_existing_requests(raw_requests)
+            self._clear_changed_answers(raw_requests)
 
         result = await self._execute_pipeline(
             parse_requests=parse_requests,
@@ -2199,6 +2202,26 @@ class RequestOrchestrator:
                 f"{len(person_source_fields)} persons (per-field granular clear)"
             )
 
+    def _clear_changed_answers(self, raw_requests: list[dict[str, Any]]) -> None:
+        """Delete the requests made from the old text of each answer the import marked changed.
+
+        Without this a new friend would be saved beside the old one, and a new age preference refused as already
+        there. Staff's edits of the old requests go with them (owner ruling, 2026-12-18). An answer read again with
+        its text unchanged is not marked, so its requests stay.
+        """
+        cleared = 0
+        for row in raw_requests:
+            requester = int(row["requester_cm_id"])
+            for field in row.get("_changed_fields", []):
+                try:
+                    cleared += self.request_repository.delete_from_answer(requester, field, self.year)
+                except Exception as e:
+                    # What is left would hide the new request, so the answer waits for the next run.
+                    logger.error(f"Could not remove the old {field} requests of {requester}: {e}")
+                    self._failed_source_request_ids.add(self._source_request_ids[(requester, field)])
+        if cleared:
+            logger.info(f"Removed {cleared} requests made from answers that have changed since")
+
     async def _create_bunk_requests(
         self, resolved_requests: list[tuple[ParsedRequest, dict[str, Any]]]
     ) -> tuple[list[BunkRequest], set[tuple[int, int | None, str]]]:
@@ -2253,9 +2276,9 @@ class RequestOrchestrator:
         for bunk_request in validated_requests:
             try:
                 # Create new request with primary source link. Cross-run DB merge is
-                # intentionally unsupported: duplicate avoidance is handled upstream by
-                # content-hash change detection (clears `processed` on change) plus granular
-                # clear-then-recreate, so the deduplicator never flags a DB match to merge.
+                # intentionally unsupported: duplicate avoidance is handled upstream. The import
+                # marks an answer whose text changed, and _clear_changed_answers removes what the
+                # old text made, so the deduplicator never flags a DB match to merge.
                 outcome = self._save_new_request_with_source_link(bunk_request)
             except Exception as e:
                 logger.error(f"Failed to save bunk request: {e}")

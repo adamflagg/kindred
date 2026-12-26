@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { queryKeys } from '../../../utils/queryKeys'
 import { Modal } from '../../../kit/Modal'
 import { labelWords } from '../household/householdModel'
@@ -37,8 +38,8 @@ export function BulkGrantDialog({
 }: {
   plan: GrantPlan | null
   year: number
-  /** Session names by id (useAidSessionNames), for the suggestion's "camper · session". */
-  sessions: ReadonlyMap<number, string> | undefined
+  /** Session names by id (useAidSessionRecords), for the suggestion's "camper · session". */
+  sessions: SessionRecords | undefined
   onClose: () => void
   onDone: (words: string, placed: readonly number[]) => void
 }) {

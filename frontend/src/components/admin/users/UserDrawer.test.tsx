@@ -322,7 +322,7 @@ describe('UserDrawer', () => {
     it('is derived from the registry, trimmed at the first " ("', () => {
       renderDrawer('u-emma')
       expect(screen.getByTestId('can-do')).toHaveTextContent(
-        'Admin-only areas stay locked: Manage › Sync, Manage › Config, Manage › Audit log, Role editing.'
+        'Admin-only areas stay locked: Manage › Sync, Manage › Audit log, Summer › Setup, Role editing.'
       )
     })
 

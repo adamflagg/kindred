@@ -38,7 +38,7 @@ const BOARD_READER_KEYS: Array<[string, readonly unknown[]]> = [
   ['camperDetails', queryKeys.camperDetails('9001', YEAR)],
   ['camperSiblings', queryKeys.camperSiblings(7001, 9001, YEAR, 'child')],
   ['allCampers', queryKeys.allCampersForYear(YEAR)],
-  ['productionAssignments', queryKeys.productionAssignments(SESSION_CM_ID, YEAR)],
+  ['productionAssignments', queryKeys.productionAssignments([SESSION_CM_ID], YEAR)],
   // The Summer sessions page's camper totals and unassigned chip.
   ['sessionStats', queryKeys.sessionStats('session-1', 'main')],
   // Check Bunking's impossible-requests section reads bunks and bunk plans.

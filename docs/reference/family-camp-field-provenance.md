@@ -140,7 +140,7 @@ The form opens with the shared-cabin question.
 
 ### Which form writes each free-text box — MEASURED, 2026-08-23
 
-The two general-purpose request boxes both carry misleading names, and on 2026-08-17 they
+The general-purpose request boxes carry misleading names, and on 2026-08-17 they
 were friendly-labeled backwards from the sound of those names ("Reg Form Bunk Notes" on
 206286, "Fam Info Form" on 274133 — caught via a family whose two answers read on the
 wrong surfaces, corrected on kindred#2544). Write timestamps settle the attribution, and
@@ -154,10 +154,17 @@ they agree with this file's §3/§3b placement:
 - **`COVID-19 Bunking Requests` (206286) is INFORMATION-form-time.** Its writes land a
   median **0.0d** from the multi's across 252 people. It is the *"please include names
   below"* box under the shared-cabin checkboxes, exactly where §3 row 2 places it.
+- **`FAM CAMP-Share Comments` (240598) is the REGISTRATION form's comments box before
+  `Shared-request`** (measured 2026-12-23). It holds answers for 2024 and 2025 only,
+  `Shared-request` from 2026 on, and no season has both. In both seasons nearly everyone
+  wrote it within an hour of the radio (median gap 0.00d) and about half a year before
+  the Information form's names box, the same pattern `Shared-request` shows. One
+  difference: families who answered "No" to the radio wrote in it too, so it was not
+  gated the way `Shared-request` is.
 
-Anything mapping either field to a form label must match this — the friendly labels in
-`ShareRequestPanel.tsx`'s `DISPLAY_LABELS`, the board's share-mark tooltips, and any
-future surface.
+Anything mapping these fields to a form label must match this: the friendly labels in
+`noteLabels.ts`'s `NOTE_LABELS` (the side panel and the Roster tab), the board's
+share-mark tooltips, and any future surface.
 
 ### `COVID-19 Bunking Requests` is not conditional, and the name is misleading
 
@@ -613,6 +620,14 @@ Facts worth not rediscovering:
 - **Slot number is not an identity.** Roughly one adult in five occupies a different
   `adult_number` between consecutive years, and slot 1 holds a different person in 25-34%
   of returning households. Never join on `adult_number` across years.
+- **Within one year, slot 1 of the two lists can be two people.** Camp staff type
+  `Family Camp Adult 1`/`2`; a parent types P1/P2, and may start with the other parent.
+  `processAdults` compares the first names one child's form at a time and swaps that form's
+  whole P1/P2 set when both names cross (`crossedAdultForms`), unless a sibling's form is in the
+  staff order and has the same details in the same places: then only the names were typed the
+  other way round. A form that does not name both parents (often the second child's) follows the
+  sibling whose answers it repeats. Equal first names, or a name spelled another way, leave the
+  form as typed; the run's log counts them.
 - Wrong *dedup* is essentially absent — one household-year in three years has the same
   name in two slots. The defect is **under-transcription**: ~45% of households naming
   additional adults end up with no slot 3-5 at all.

@@ -343,16 +343,47 @@ describe('pairedSummaryItems with the sessions each season ran', () => {
     ])
   })
 
-  it('gives each current row what it compares with, 0 included, and nothing for a new session', () => {
+  it("lists each session once with both sides, in the table's order: 0 included, a new one, one not offered", () => {
     const current = [row(9100001, 'Session A', 5), row(9100004, 'Session D', 2)]
-    const { priorOf } = pairedSummaryItems(
+    const { rows } = pairedSummaryItems(
       current,
-      [],
-      { lineages: lineageMap(kept(9100001)), year: 2026, priorYear: 2025 },
+      [row(9100002, 'Session B', 3), row(9100003, 'Session C', 1)],
+      {
+        lineages: lineageMap([
+          ...kept(9100001, 9100002),
+          { year: 2026, cm_id: 9100004 },
+          { year: 2025, cm_id: 9100003 },
+        ]),
+        year: 2026,
+        priorYear: 2025,
+      },
       (r) => r.n,
-      { current: [], prior: [ran(9100001, 'Session A')] }
+      {
+        current: [ran(9100002, 'Session B')],
+        prior: [ran(9100001, 'Session A')],
+      }
     )
-    expect(priorOf.get(current[0]!)).toEqual({ session_name: 'Session A', value: 0 })
-    expect(priorOf.get(current[1]!)).toBeUndefined()
+    expect(rows.map(({ key: _key, ...r }) => r)).toEqual([
+      {
+        session_name: 'Session A',
+        offered: true,
+        current: current[0],
+        prior: { session_name: 'Session A', value: 0 },
+      },
+      { session_name: 'Session D', offered: true, current: current[1], prior: undefined },
+      {
+        session_name: 'Session B',
+        offered: true,
+        current: undefined,
+        prior: { session_name: 'Session B', value: 3 },
+      },
+      {
+        session_name: 'Session C',
+        offered: false,
+        current: undefined,
+        prior: { session_name: 'Session C', value: 1 },
+      },
+    ])
+    expect(new Set(rows.map((r) => r.key)).size).toBe(4)
   })
 })

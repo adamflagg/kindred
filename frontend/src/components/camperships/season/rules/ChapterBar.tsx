@@ -69,8 +69,9 @@ export function ChapterBar({
           )}
         </div>
       ))}
-      {/* It shrinks before the strips do: its sentence truncates, the switch and the folds stay. Past that the bar
-          scrolls sideways; the slot never shrinks below its controls, which would draw them over the strips. */}
+      {/* It shrinks before the strips do: its sentence (the discard question, a receipt's line) truncates, the switch and
+          the folds stay. A hold's words never truncate (LeadLine). Past that the bar scrolls sideways; the slot never
+          shrinks below its controls, which would draw them over the strips. */}
       {children !== undefined && <div className="ml-auto min-w-min flex-1">{children}</div>}
     </nav>
   )

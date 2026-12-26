@@ -7,11 +7,13 @@ import { describe, it, expect } from 'vitest'
 import { AXIS_LABEL_MAX_PX } from '../kit/charts/chartUtils'
 import {
   AXIS_LABEL_CHAR_BUDGET,
-  chartAxisLabels,
+  schoolAxisNames,
   schoolChartName,
-  sessionChartName,
+  sessionAxisNames,
+  synagogueAxisNames,
   synagogueChartName,
 } from './chartLabels'
+import { namesApart } from './namesApart'
 
 describe('schoolChartName', () => {
   it.each([
@@ -56,26 +58,23 @@ describe('synagogueChartName', () => {
   })
 })
 
-describe('chartAxisLabels', () => {
+describe('axis names that would read the same', () => {
+  const labels = (names: string[]) => namesApart(names.map((name) => synagogueAxisNames({ name })))
+
   it('shortens every name when no two shortened names match', () => {
-    expect(chartAxisLabels(['Temple Emet', 'Beth El'], synagogueChartName)).toEqual([
-      'Emet',
-      'Beth El',
-    ])
+    expect(labels(['Temple Emet', 'Beth El'])).toEqual(['Emet', 'Beth El'])
+    expect(schoolAxisNames({ name: 'Harbor School' })).toEqual(['Harbor', 'Harbor School'])
   })
 
   it('keeps the full names of any two that would shorten to the same label', () => {
     // The mock's readout flagged this: two congregations reading as one bar label.
     expect(
-      chartAxisLabels(
-        [
-          'Beth Shalom',
-          'Temple Emet',
-          'Temple Beth Shalom',
-          'Congregation Beth Shalom of the Valley',
-        ],
-        synagogueChartName
-      )
+      labels([
+        'Beth Shalom',
+        'Temple Emet',
+        'Temple Beth Shalom',
+        'Congregation Beth Shalom of the Valley',
+      ])
     ).toEqual([
       'Beth Shalom',
       'Emet',
@@ -88,40 +87,35 @@ describe('chartAxisLabels', () => {
     // The first two collide and keep their full names; the first's full name is then
     // exactly the third's short form, so the third keeps its full name too.
     expect(
-      chartAxisLabels(
-        ['Temple Beth Shalom', 'Congregation Beth Shalom', 'Kehillat Temple Beth Shalom'],
-        synagogueChartName
-      )
+      labels(['Temple Beth Shalom', 'Congregation Beth Shalom', 'Kehillat Temple Beth Shalom'])
     ).toEqual(['Temple Beth Shalom', 'Congregation Beth Shalom', 'Kehillat Temple Beth Shalom'])
-  })
-
-  it('returns an empty list for no names', () => {
-    expect(chartAxisLabels([], schoolChartName)).toEqual([])
   })
 })
 
-describe('sessionChartName (OD-51 = A)', () => {
+describe('sessionAxisNames (OD-51 = A)', () => {
+  const axisName = (name: string, sessionType: string) => sessionAxisNames({ name, sessionType })[0]
+
   it('states a 12-character budget for the 80px axis label', () => {
     expect(AXIS_LABEL_CHAR_BUDGET).toBe(12)
   })
 
   it.each([
-    ['Session 2', 'Session 2'],
-    ['All-Gender Cabin-Session 2 (7th & 8th grades)', 'AG 2 (7-8)'],
-    ['Session B (All-Gender Cabins)', 'AG B'],
-  ])('keeps the short form of %s, which fits', (name, short) => {
-    expect(sessionChartName(name)).toBe(short)
+    ['Session 2', 'main', 'Session 2'],
+    ['All-Gender Cabin-Session 2 (7th & 8th grades)', 'ag', 'AG 2 (7-8)'],
+    ['Session B (All-Gender Cabins)', 'ag', 'AG B'],
+  ])('keeps the short form of %s, which fits', (name, type, short) => {
+    expect(axisName(name, type)).toBe(short)
   })
 
   it('keeps a short form of exactly the budget, and shortens one a character longer', () => {
     // "Taste of Cam" is 12 chars; "Taste of Camp" is 13 and measures 81px against the 80px cap.
-    expect(sessionChartName('Taste of Cam')).toBe('Taste of Cam')
-    expect(sessionChartName('Taste of Camp')).toBe('Taste')
+    expect(axisName('Taste of Cam', 'embedded')).toBe('Taste of Cam')
+    expect(axisName('Taste of Camp', 'embedded')).toBe('Taste')
   })
 
   it('does not write a bare number where tiny is only a digit', () => {
-    // Without a session type, tiny reads "Family Camp 5" as "5", which would sit beside "Session 5".
-    expect(sessionChartName('Family Camp 5')).toBe('Family Camp 5')
+    // A name of no known program reads by its number alone, which would sit beside "Session 5".
+    expect(axisName('Mountain Week 5', 'main')).toBe('Mountain Week 5')
   })
 
   it('states the axis cap the budget was measured against', () => {
@@ -129,15 +123,27 @@ describe('sessionChartName (OD-51 = A)', () => {
   })
 
   it.each([
-    ['Taste of Camp 2', 'Taste 2'],
-    ['Taste of Camp', 'Taste'],
-    ['Rock and River Quest', 'Rock & River'],
-  ])('writes %s as the tiny form %s, since its short form would clip', (name, tiny) => {
-    expect(sessionChartName(name)).toBe(tiny)
+    ['Taste of Camp 2', 'embedded', 'Taste 2'],
+    ['Taste of Camp', 'embedded', 'Taste'],
+    ['Rock and River Quest', 'quest', 'Rock & River'],
+    // Owner, 2026-12-23 (#2790): these read "Counselor", "Specialist" and "Teen" while the chart gave no type.
+    ['Counselor In-Training', 'scit', 'CIT'],
+    ['Specialist In-Training', 'scit', 'SIT'],
+    ['Teen Leadership Institute', 'tli', 'TLI'],
+  ])('writes %s (%s) as the tiny form %s, since its short form would clip', (name, type, tiny) => {
+    expect(axisName(name, type)).toBe(tiny)
+  })
+
+  it('climbs tiny, short, full', () => {
+    expect(sessionAxisNames({ name: 'Taste of Camp 2', sessionType: 'embedded' })).toEqual([
+      'Taste 2',
+      'Taste of Camp 2',
+      'Taste of Camp 2',
+    ])
   })
 
   it('leaves a name whose tiny form is no shorter alone', () => {
     // An unmapped quest has no tiny abbreviation: tiny reads as the identity whole.
-    expect(sessionChartName('Unmapped Test Quest')).toBe('Unmapped Test Quest')
+    expect(axisName('Unmapped Test Quest', 'quest')).toBe('Unmapped Test Quest')
   })
 })

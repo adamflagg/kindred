@@ -633,6 +633,23 @@ describe('See each value', () => {
 })
 
 describe('matching sessions with last year', () => {
+  // The card leaves both out, so neither may push this one to its full name here and not there (#2790)
+  it('names a weekend as the card does beside a retired one and a placeholder of the same number', async () => {
+    const weekend = (cm_id: number, theme: string, extra = {}) =>
+      session(2026, cm_id, `Family Camp 9: ${theme}`, 'family', extra)
+    backend.sessions = [
+      ...SESSIONS,
+      weekend(9003, 'Winter Weekend'),
+      weekend(9004, 'Harvest Weekend', { retired_at: '2026-11-03 02:00:00.000Z' }),
+      weekend(9005, 'Spring Weekend'),
+    ]
+    facts({ current: [factsPrice(9005, null, { placeholder: true })] })
+    await open()
+    expect(
+      await screen.findByText('Not matched to a 2025 session: Family Camp 9')
+    ).toBeInTheDocument()
+  })
+
   it('names each session that matches none, a Family Camp weekend too', async () => {
     backend.sessions = [
       ...SESSIONS,

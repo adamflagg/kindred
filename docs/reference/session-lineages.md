@@ -275,8 +275,11 @@ a match, `sessionsWithNobody` looks for a session the other season ran (its own 
 length and picked session, never one CampMinder has retired) that matches by lineage, or by teen program type where the
 rows have a type, and adds it at 0. The row then shows its change. NEW, GONE and "not offered" are left for a session
 one season did not run. The added rows go to the comparison tables and Session Details only: no chart, no length table,
-and no capacity in the Total row. Tables of grades, genders and other categories match by name and still read a 0 as
-NEW or GONE.
+and no capacity in the Total row. On Cancellations and Waitlist, Session Details lists the comparison table's own rows
+(`pairedSummaryItems`' `rows`), so the two always name the same sessions, also when nobody is on any of them this
+season. With a length picked, a session that runs at another length this season reads "another length in 2027" in
+Session Details, Overview's too, not "not offered". Tables of grades, genders and other categories match by name and
+still read a 0 as NEW or GONE.
 
 Velocity keeps one prior summary per current row and never adds two. While the
 map loads, a page shows its loading state; if it fails, an error line with Try

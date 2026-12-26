@@ -18,11 +18,15 @@ import { TimelineGrid, type TimelineRow } from '../../kit/Timeline'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { genderChipTone, getGenderCategory } from '../../utils/genderUtils'
+import { distinctNickname } from '../../utils/nickname'
 import { isRetired } from '../../utils/retired'
 import { CampMinderIcon } from '../icons'
 import { journeyDisplayState } from './journeyRowModel'
 
-/** `Samuel "Sam" Rivera`: the nickname in italics, only when it differs from the first name. */
+/**
+ * `Samuel "Sam" Rivera`: the nickname in italics, only when it differs from the first name in more than
+ * capitals and spaces.
+ */
 export function PersonPanelName({
   first,
   preferred,
@@ -32,16 +36,11 @@ export function PersonPanelName({
   preferred: string | undefined
   last: string | undefined
 }) {
+  const nickname = distinctNickname(first, preferred)
   return (
     <>
       {first}
-      {preferred && preferred !== first && (
-        <span className="font-normal text-white/90 italic">
-          {' '}
-          "{preferred.replace(/^["']|["']$/g, '')}"{' '}
-        </span>
-      )}
-      {(!preferred || preferred === first) && ' '}
+      {nickname ? <span className="font-normal text-white/90 italic"> "{nickname}" </span> : ' '}
       {last}
     </>
   )

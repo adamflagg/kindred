@@ -1,5 +1,5 @@
-// Commit A for plan 06 (toolbars): Money > To place's lead and status span on the DataTable toolbar, after a
-// refused Confirm, pinned on the unmigrated code. Harness follows money/ToPlaceTab.test.tsx (only `fetch` is faked).
+// Commit A for plan 06 (toolbars): Money > To place's lead on the DataTable toolbar after a refused Confirm, and the
+// refusal's own line under it (it left the status slot, which cut it: release check 2026-12-23). Harness follows money/ToPlaceTab.test.tsx (only `fetch` is faked).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -104,7 +104,7 @@ describe('plan 06 capture: To place toolbar', () => {
     expectFixture(
       'toolbar',
       'to-place-lead-status',
-      outer(need(status.closest('[data-aid-toolbar]'), 'to place toolbar'))
+      outer(need(document.querySelector('[data-aid-toolbar]'), 'to place toolbar')) + outer(status)
     )
   })
 })
