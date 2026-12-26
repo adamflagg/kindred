@@ -5,7 +5,7 @@ This router provides endpoints for merging and splitting bunk_requests.
 """
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pocketbase.errors import ClientResponseError
@@ -307,6 +307,9 @@ class MergeRequestsRequest(BaseModel):
     request_ids: list[PBRecordId]
     keep_target_from: PBRecordId
     final_type: str
+    # Sent when picking a camper led to the merge: that approves a request, so it approves the result. Left out, the
+    # result keeps the status of keep_target_from.
+    status: Literal["resolved"] | None = None
 
     @field_validator("request_ids")
     @classmethod
@@ -378,7 +381,7 @@ async def merge_requests(
     save: all of it lands or none does.
 
     Args:
-        request: Merge request with request_ids, keep_target_from, and final_type
+        request: Merge request with request_ids, keep_target_from, final_type, and optionally a status
 
     Returns:
         MergeRequestsResponse with the ID of the request that stays (another one than
@@ -470,8 +473,18 @@ async def merge_requests(
     combined_metadata["merge_timestamp"] = str(__import__("datetime").datetime.now().isoformat())
 
     # What staff decided about the request itself: its type and its status.
-    decided = {"request_type": request.final_type, "status": _merged_status(requests_to_merge, chosen)}
+    decided = {
+        "request_type": request.final_type,
+        "status": request.status or _merged_status(requests_to_merge, chosen),
+    }
     stored = {"request_type": kept.request_type.value, "status": kept.status.value}
+    staff_changes = {name: value for name, value in decided.items() if value != stored[name]}
+    # An approval takes the nightly job's note off, and the reason the job gave with it, as Approve on the row does
+    # (`releaseOnStaffSave` in pocketbase/bunk_requests/hooks.go).
+    if request.status:
+        note = combined_metadata.pop(SESSION_MOVE_KEY, None)
+        if note and kept.status == RequestStatus.DECLINED:
+            staff_changes["disposition_reason"] = ""
 
     try:
         link_writes = _source_link_writes(kept, absorbed, get_source_link_repository())
@@ -486,7 +499,7 @@ async def merge_requests(
                 confidence_score=max_confidence,
                 metadata=combined_metadata,
                 source_field=source_field,
-                staff_changes={name: value for name, value in decided.items() if value != stored[name]},
+                staff_changes=staff_changes,
             ),
             *(request_repo.absorb_write(absorbed_id, kept_id) for absorbed_id in absorbed_ids),
             *link_writes,

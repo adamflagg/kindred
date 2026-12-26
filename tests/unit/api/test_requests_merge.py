@@ -277,6 +277,76 @@ class TestMergeEndpointSuccess:
         assert store.row(form)["source_field"] == "bunk_request_form"
 
 
+class TestStaffJustPickedTheCamper:
+    """Picking a camper approves a request. When the pick led to this merge, the merged request is approved too."""
+
+    @pytest.fixture
+    def store(self) -> FakeRequestStore:
+        return FakeRequestStore()
+
+    @pytest.fixture
+    def client(self, store: FakeRequestStore, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+        return client_for(store, monkeypatch)
+
+    @pytest.mark.parametrize("status", ["pending", "declined"])
+    def test_the_merged_request_is_approved(self, store: FakeRequestStore, client: TestClient, status: str) -> None:
+        picked = store.request("picked", "bunk_request_form", status=status)
+        edited = store.request("edited", "bunking_notes", requestee_id=OTHER_TARGET, status="pending")
+
+        response = merge(client, picked, edited, status="resolved")
+
+        assert response.status_code == 200, response.text
+        assert store.live() == [picked]
+        assert store.row(picked)["status"] == "resolved"
+        assert store.row(picked)["staff_touched"] is True
+
+    @pytest.mark.parametrize("status", ["pending", "declined"])
+    def test_without_a_pick_it_keeps_the_status_of_the_request_staff_chose(
+        self, store: FakeRequestStore, client: TestClient, status: str
+    ) -> None:
+        chosen = store.request("chosen", "bunk_request_form", status=status)
+        other = store.request("other", "bunking_notes", requestee_id=OTHER_TARGET)
+
+        assert merge(client, chosen, other).status_code == 200
+        assert store.row(chosen)["status"] == status
+
+    def test_the_nightly_job_no_longer_puts_it_back(self, store: FakeRequestStore, client: TestClient) -> None:
+        """As with Approve on the row (`releaseOnStaffSave`): the job's note and its reason go, the rest stays."""
+        picked = store.request(
+            "picked",
+            "bunk_request_form",
+            status="declined",
+            disposition_reason="session_mismatch",
+            metadata={"before_session_move": {"status": "pending", "disposition_reason": "needs_review"}, "text": "x"},
+        )
+        edited = store.request("edited", "bunking_notes", requestee_id=OTHER_TARGET)
+
+        assert merge(client, picked, edited, status="resolved").status_code == 200
+        assert "before_session_move" not in store.row(picked)["metadata"]
+        assert store.row(picked)["metadata"]["text"] == "x"
+        assert store.row(picked)["disposition_reason"] == ""
+
+    def test_any_other_reason_stays(self, store: FakeRequestStore, client: TestClient) -> None:
+        picked = store.request(
+            "picked", "bunk_request_form", status="declined", disposition_reason="target_not_attending"
+        )
+        edited = store.request("edited", "bunking_notes", requestee_id=OTHER_TARGET)
+
+        assert merge(client, picked, edited, status="resolved").status_code == 200
+        assert store.row(picked)["disposition_reason"] == "target_not_attending"
+
+    @pytest.mark.parametrize("status", ["pending", "declined", "merged"])
+    def test_approved_is_the_only_status_it_takes(
+        self, store: FakeRequestStore, client: TestClient, status: str
+    ) -> None:
+        picked = store.request("picked", "bunk_request_form")
+        edited = store.request("edited", "bunking_notes", requestee_id=OTHER_TARGET)
+        before = store.everything()
+
+        assert merge(client, picked, edited, status=status).status_code == 422
+        assert store.everything() == before
+
+
 class TestMergeEndpointErrors:
     """Test error handling for merge endpoint."""
 

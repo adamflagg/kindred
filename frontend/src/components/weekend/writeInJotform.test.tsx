@@ -323,6 +323,7 @@ describe('WriteInDetailsPanel', () => {
         submitted_at: `2026-08-${day} 09:00:00`,
       },
       cpap: says.cpap ?? '',
+      request: { state: 'none' },
     })
     const rows = () => within(panel()).getAllByTestId(/^need-row-jotform-/)
 
@@ -381,6 +382,74 @@ describe('WriteInDetailsPanel', () => {
         },
       })
       expect(panel()).not.toHaveTextContent('Housing needs')
+    })
+  })
+
+  describe('several people’s bunking requests', () => {
+    type Person = NonNullable<BunkingRequest['people']>[number]
+    const asked = (name: string, request: BunkingRequest): Person => ({
+      name,
+      accommodation: { answer: '', registration: 'blank', details: '', submitted_at: '' },
+      request,
+    })
+    const filed = (day: string, text: string): BunkingRequest => ({
+      state: text === '' ? 'none' : 'request',
+      current_text: text,
+      versions: [{ submitted_at: `2026-08-${day} 09:00:00`, text }],
+      submitted: [`2026-08-${day} 09:00:00`],
+    })
+    const naomi = asked('Naomi Trujillo', {
+      ...filed('03', 'Pilar Birdsong'),
+      coming_with: ['friends'],
+      director_notes: 'First time back',
+    })
+    const bruno = asked('Bruno Rook', filed('31', 'Tobias Lindqvist'))
+    const several = (...people: Person[]): BunkingRequest => ({ state: 'request', people })
+    const people = () =>
+      within(panel())
+        .getAllByTestId('bunking-request-person')
+        .map((block) => block.textContent.replace(/\s+/g, ' ').trim())
+
+    it('shows each person’s own request under their name, with nothing crossed out', () => {
+      show({ request: several(naomi, asked('Odette Ivanchuk', filed('20', '')), bruno) })
+      const [first, second, third] = people()
+      expect(first).toMatch(/^Naomi Trujillo.*Pilar Birdsong.*with friends.*First time back/)
+      expect(first).toMatch(/Submitted Aug 3/)
+      expect(second).toMatch(/^Odette Ivanchuk.*No bunking request.*Submitted Aug 20/)
+      expect(third).toMatch(/^Bruno Rook.*Tobias Lindqvist.*Submitted Aug 31/)
+      expect(third).not.toContain('Pilar Birdsong')
+      expect(panel()).not.toHaveTextContent('Changed')
+      expect(within(panel()).queryByTestId('bunking-request-inline')).toBeNull()
+    })
+
+    it('marks only the change of the person who sent two forms', () => {
+      const twice = asked('Naomi Trujillo', {
+        ...filed('20', 'Odette Ivanchuk'),
+        changed: true,
+        change: {
+          kind: 'list',
+          items: [
+            { text: 'Pilar Birdsong', op: 'remove' },
+            { text: 'Odette Ivanchuk', op: 'add' },
+          ],
+          from_date: '2026-08-03 09:00:00',
+          to_date: '2026-08-20 09:00:00',
+        },
+      })
+      show({ request: several(twice, bruno) })
+      const [first, second] = people()
+      expect(first).toContain('Changed · Aug 3 → Aug 20')
+      expect(second).not.toContain('Changed')
+    })
+
+    it('says so when a form carries no name', () => {
+      show({ request: several(asked('', filed('03', 'Pilar Birdsong')), bruno) })
+      expect(people()[0]).toMatch(/^No name on the form/)
+    })
+
+    it('puts no name on the one person’s request', () => {
+      show()
+      expect(within(panel()).queryByTestId('bunking-request-person')).toBeNull()
     })
   })
 

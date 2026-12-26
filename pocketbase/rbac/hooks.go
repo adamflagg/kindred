@@ -226,6 +226,8 @@ func RegisterHooks(app core.App) {
 	app.OnRecordUpdateRequest("config").BindFunc(func(e *core.RecordRequestEvent) error {
 		return guardConfigWrite(e, false)
 	})
+	// A session's Max is never below its budget goal (session_max_guard.go)
+	registerSessionMaxGuard(app)
 
 	// Admin "view as" persona: point e.Auth at the persona stand-in (view_as.go).
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {

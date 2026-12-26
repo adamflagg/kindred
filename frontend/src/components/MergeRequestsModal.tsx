@@ -20,6 +20,8 @@ export interface MergeOffer {
   /** The request whose camper to keep. */
   targetId: string
   type: BunkRequestsRequestTypeOptions
+  /** Staff just picked that camper. A pick approves a request, so the merged one is approved. */
+  approve: boolean
 }
 
 interface MergeRequestsModalProps {
@@ -100,6 +102,9 @@ function MergeRequestsForm({
     pickedType ??
     requests.find((r) => r.id === selectedTargetId)?.request_type ??
     BunkRequestsRequestTypeOptions.bunk_with
+  // The approval is for the camper just picked, so it goes if staff keep the other request's camper instead.
+  const approves = offer?.approve === true && selectedTargetId === offer.targetId
+  const selectedStatus = requests.find((r) => r.id === selectedTargetId)?.status
   const [error, setError] = useState<string | null>(null)
 
   // Compute combined source fields preview
@@ -209,6 +214,7 @@ function MergeRequestsForm({
           request_ids: requests.map((r) => r.id),
           keep_target_from: selectedTargetId,
           final_type: finalType,
+          ...(approves && { status: 'resolved' }),
         }),
       })
 
@@ -361,6 +367,15 @@ function MergeRequestsForm({
             )}
           </div>
         </div>
+
+        {/* Only after a camper pick: any other merge keeps the selected request's status, as it always has. */}
+        {offer?.approve && (
+          <p className="text-sm">
+            {approves
+              ? 'The merged request will be approved, because you just picked this camper.'
+              : `The merged request will be ${selectedStatus === 'resolved' ? 'approved' : selectedStatus}, as the request you selected is now.`}
+          </p>
+        )}
 
         {/* Actions */}
         <div className="border-border flex justify-end gap-3 border-t pt-4">

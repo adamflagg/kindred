@@ -33,8 +33,14 @@ export interface SessionBreakdown {
   /** Session type; teen programs (scit/tli) are compared by type in Session Details. */
   session_type?: string | null
   count: number
+  /** The session's Max, its all-gender cabins' added; null when not set. */
   capacity: number | null
+  /** The enrolled campers as a percent of the Max. */
   utilization: number | null
+  /** When only some of the session and its cabins have a Max: the ones with none. */
+  max_missing?: string[] | null
+  /** A teen program has one Max: the others `utilization` counts, or on each other row the row that carries it. */
+  max_with?: string[] | null
 }
 
 export interface YearsAtCampBreakdown {

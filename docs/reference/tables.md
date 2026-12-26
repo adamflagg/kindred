@@ -382,7 +382,7 @@ Links bunks to sessions with activation settings.
 
 **Unique**: `(year, bunk, session, cm_id)`
 
-**Capacity**: Calculated as `bunk_plans count × defaultCapacity` (from config, typically 12).
+**Planned beds**: `bunk_plans count × defaultCapacity` (from config, typically 12). Not a session's capacity: that is its typed Max (`docs/architecture/session-types.md`).
 
 ### staff
 

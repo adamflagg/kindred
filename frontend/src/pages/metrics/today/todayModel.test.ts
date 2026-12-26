@@ -26,13 +26,13 @@ function row(over: Partial<ApiTodaySessionRow>): ApiTodaySessionRow {
     session_type: 'main',
     enrolled: 277,
     waitlisted: 28,
-    beds: 288,
+    max: 288,
     goal: 285,
     prior: 268,
     parts: [
-      { label: 'Girls', enrolled: 134, waitlisted: 10, beds: 138, prior: 130 },
-      { label: 'Boys', enrolled: 131, waitlisted: 16, beds: 138, prior: 126 },
-      { label: 'AG', enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
+      { label: 'Girls', enrolled: 134, waitlisted: 10, prior: 130 },
+      { label: 'Boys', enrolled: 131, waitlisted: 16, prior: 126 },
+      { label: 'AG', enrolled: 12, waitlisted: 2, prior: 12 },
     ],
     ...over,
   }
@@ -44,13 +44,13 @@ const TOC = row({
   session_type: 'embedded',
   enrolled: 109,
   waitlisted: 6,
-  beds: 120,
+  max: 120,
   goal: 115,
   prior: 104,
   parts: [
-    { label: 'Girls', enrolled: 51, waitlisted: 2, beds: 54, prior: 50 },
-    { label: 'Boys', enrolled: 47, waitlisted: 4, beds: 54, prior: 54 },
-    { label: 'AG', enrolled: 11, waitlisted: 0, beds: 12, prior: 0 },
+    { label: 'Girls', enrolled: 51, waitlisted: 2, prior: 50 },
+    { label: 'Boys', enrolled: 47, waitlisted: 4, prior: 54 },
+    { label: 'AG', enrolled: 11, waitlisted: 0, prior: 0 },
   ],
 })
 const S2 = row({})
@@ -60,10 +60,10 @@ const QUEST = row({
   session_type: 'quest',
   enrolled: 14,
   waitlisted: 0,
-  beds: null,
+  max: null,
   goal: null,
   prior: 18,
-  parts: [{ label: '', enrolled: 14, waitlisted: 0, beds: null, prior: 18 }],
+  parts: [{ label: '', enrolled: 14, waitlisted: 0, prior: 18 }],
 })
 const SCIT = row({
   session_cm_id: 0,
@@ -71,17 +71,17 @@ const SCIT = row({
   session_type: 'scit',
   enrolled: 38,
   waitlisted: 4,
-  beds: 40,
+  max: 40,
   goal: 38,
   prior: 36,
-  parts: [{ label: '', enrolled: 38, waitlisted: 4, beds: 40, prior: 36 }],
+  parts: [{ label: '', enrolled: 38, waitlisted: 4, prior: 36 }],
 })
 const NEW_SESSION = row({
   session_cm_id: 1000950,
   session_name: 'Session 5',
   enrolled: 20,
   waitlisted: 0,
-  beds: 40,
+  max: 40,
   goal: null,
   prior: null,
 })
@@ -143,23 +143,36 @@ describe('scopeRows', () => {
     ])
   })
 
-  it('one session splits into its cabin groups, each goal set per session', () => {
+  it('one session splits into its cabin groups, whose goal and Max are set per session', () => {
     const rows = scopeRows([S2], true, NO_TYPES)
-    expect(rows.map((r) => [r.name, r.enrolled, r.beds, r.prior, r.goalPerSession])).toEqual([
-      ['Girls', 134, 138, 130, true],
-      ['Boys', 131, 138, 126, true],
-      ['AG cabins', 12, 12, 12, true],
+    expect(rows.map((r) => [r.name, r.enrolled, r.max, r.prior, r.perSession])).toEqual([
+      ['Girls', 134, null, 130, true],
+      ['Boys', 131, null, 126, true],
+      ['AG cabins', 12, null, 12, true],
     ])
+    expect(new Set(rows.map((r) => `${r.goalGap}; ${r.maxGap}`))).toEqual(
+      new Set(['goal is set per session; Max is set per session'])
+    )
+  })
+
+  it('a session with no Max says so, naming the cabin it waits on', () => {
+    const missing = ['All-Gender Cabin-Session 2 (7th & 8th grades)']
+    const gaps = scopeRows(
+      [row({ max: null }), row({ max: null, max_missing: missing })],
+      false,
+      NO_TYPES
+    )
+    expect(gaps.map((r) => r.maxGap)).toEqual(['Max not set', 'Max not set for AG 2 (7-8)'])
   })
 })
 
 describe('fillTotal (every session in both years)', () => {
-  it('sums enrolled, beds, goals and waitlist', () => {
+  it('sums enrolled, Maxes, goals and waitlist', () => {
     const total = fillTotal(scopeRows([TOC, S2, QUEST], false, NO_TYPES))
     expect(total.enrolled).toBe(109 + 277 + 14)
     expect(total.waitlisted).toBe(6 + 28)
-    expect(total.beds).toBe(120 + 288)
-    expect(total.bedsEnrolled).toBe(109 + 277) // fill reads only sessions that have beds
+    expect(total.max).toBe(120 + 288)
+    expect(total.maxEnrolled).toBe(109 + 277) // fill reads only sessions that have a Max
     expect(total.goal).toBe(115 + 285)
     expect(total.goalEnrolled).toBe(109 + 277)
   })
@@ -173,9 +186,9 @@ describe('fillTotal (every session in both years)', () => {
     expect([total.enrolled, total.compared, total.prior]).toEqual([109 + 277, 390, 400])
   })
 
-  it('has no beds or goal when none is set', () => {
+  it('has no Max or goal when none is set', () => {
     const total = fillTotal(scopeRows([QUEST], false, NO_TYPES))
-    expect(total.beds).toBeNull()
+    expect(total.max).toBeNull()
     expect(total.goal).toBeNull()
   })
 
@@ -184,26 +197,27 @@ describe('fillTotal (every session in both years)', () => {
   })
 })
 
-describe('openPlaces', () => {
-  it('a full group reads "full"; a group past the limited line reads "n left"', () => {
-    expect(openPlaces(scopeRows([S2], false, NO_TYPES)[0]!, 95)).toEqual([
-      { words: 'Girls 4 left', full: false },
-      { words: 'AG full', full: true },
-    ])
+describe('openPlaces: the whole session against its Max', () => {
+  const at = (enrolled: number, max: number | null, limited = 95) =>
+    openPlaces(scopeRows([row({ enrolled, max })], false, NO_TYPES)[0]!, limited)
+
+  it('reads "n available" once past the limited line, "full" at its Max, then how far over', () => {
+    expect(at(277, 288)).toEqual({ words: '11 available', full: false })
+    expect(at(288, 288)).toEqual({ words: 'full', full: true })
+    expect(at(291, 288)).toEqual({ words: '3 over', full: true })
   })
 
-  it('a one-part row names no group', () => {
-    const quest = row({
-      session_type: 'quest',
-      parts: [{ label: '', enrolled: 24, waitlisted: 6, beds: 24, prior: 23 }],
-    })
-    expect(openPlaces(scopeRows([quest], false, NO_TYPES)[0]!, 95)).toEqual([
-      { words: 'full', full: true },
-    ])
+  it('says nothing with room to spare, and never calls a session with no Max open', () => {
+    expect(at(200, 288)).toBeNull()
+    expect(at(277, null)).toBeNull()
   })
 
-  it('a group with no beds says nothing', () => {
-    expect(openPlaces(scopeRows([QUEST], false, NO_TYPES)[0]!, 95)).toEqual([])
+  it('says nothing for one cabin group', () => {
+    expect(scopeRows([S2], true, NO_TYPES).map((r) => openPlaces(r, 95))).toEqual([
+      null,
+      null,
+      null,
+    ])
   })
 })
 
@@ -214,7 +228,7 @@ describe('todayNotes', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: true,
-      fill: 'plan',
+      fill: 'max',
       recent: true,
       recentWaitlist: true,
     })
@@ -249,7 +263,7 @@ describe('todayNotes', () => {
         dayOffset: 90,
         priorYear: 2026,
         dash: false,
-        fill: 'plan',
+        fill: 'max',
         recent: false,
         recentWaitlist: false,
       }).find((n) => n.key === key)!.text
@@ -280,7 +294,7 @@ describe('todayNotes', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: false,
-      fill: 'plan' as const,
+      fill: 'max' as const,
       recent: true,
     }
     const shown = todayNotes({ ...base, recentWaitlist: true }).find((n) => n.key === 'recent')
@@ -298,7 +312,7 @@ describe('todayNotes', () => {
       dayOffset: 347,
       priorYear: 2026,
       dash: false,
-      fill: 'plan',
+      fill: 'max',
       recent: false,
       recentWaitlist: false,
     }).find((n) => n.key === 'same')
@@ -312,7 +326,7 @@ describe('todayNotes', () => {
       dayOffset: null,
       priorYear: 2026,
       dash: false,
-      fill: 'plan',
+      fill: 'max',
       recent: false,
       recentWaitlist: false,
     }).find((n) => n.key === 'same')
@@ -328,7 +342,7 @@ describe('todayNotes', () => {
         dayOffset: 90,
         priorYear: 2026,
         dash: false,
-        fill: 'plan',
+        fill: 'max',
         recent: false,
         recentWaitlist: false,
         ...over,
@@ -355,7 +369,6 @@ const S2_FOLDED = row({
       label: 'Girls',
       enrolled: 134,
       waitlisted: 10,
-      beds: 138,
       prior: 193,
       prior_parts: [
         { name: 'Session 2', prior: 130, folded: false },
@@ -367,7 +380,6 @@ const S2_FOLDED = row({
       label: 'Boys',
       enrolled: 131,
       waitlisted: 16,
-      beds: 138,
       prior: 187,
       prior_parts: [
         { name: 'Session 2', prior: 126, folded: false },
@@ -375,7 +387,7 @@ const S2_FOLDED = row({
         { name: 'Session 2b', prior: 33, folded: true },
       ],
     },
-    { label: 'AG', enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
+    { label: 'AG', enrolled: 12, waitlisted: 2, prior: 12 },
   ],
 })
 
@@ -443,7 +455,6 @@ const S2_PARTS = row({
       label: 'Girls',
       enrolled: 134,
       waitlisted: 10,
-      beds: 138,
       prior: 173,
       prior_parts: [
         { name: 'Session 2', prior: 130, folded: false },
@@ -455,7 +466,6 @@ const S2_PARTS = row({
       label: 'Boys',
       enrolled: 131,
       waitlisted: 16,
-      beds: 138,
       prior: 170,
       prior_parts: [
         { name: 'Session 2', prior: 126, folded: false },
@@ -467,7 +477,6 @@ const S2_PARTS = row({
       label: 'AG',
       enrolled: 12,
       waitlisted: 2,
-      beds: 12,
       prior: 12,
       prior_parts: [
         { name: 'Session 2', prior: 12, folded: false },
@@ -525,7 +534,7 @@ describe('todayNotes (PR 8b)', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: false,
-      fill: 'plan',
+      fill: 'max',
       recent: false,
       recentWaitlist: false,
     }).find((n) => n.key === 'same')
@@ -542,7 +551,7 @@ describe('Today notes: the words of the counting rule', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: true,
-      fill: 'plan',
+      fill: 'max',
       recent: true,
       recentWaitlist: false,
       ...over,
@@ -576,7 +585,7 @@ describe('Today notes: Newly enrolled', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: false,
-      fill: 'plan',
+      fill: 'max',
       recent: true,
       recentWaitlist: true,
     })
@@ -592,23 +601,23 @@ const NORTH = row({
   session_name: 'Session 3 North',
   enrolled: 60,
   waitlisted: 1,
-  beds: 72,
+  max: 72,
   goal: 70,
   prior: 100,
   compared_enrolled: 106,
   split_with: ['Session 3 South'],
-  parts: [{ label: '', enrolled: 60, waitlisted: 1, beds: 72, prior: null }],
+  parts: [{ label: '', enrolled: 60, waitlisted: 1, prior: null }],
 })
 const SOUTH = row({
   session_cm_id: 1000302,
   session_name: 'Session 3 South',
   enrolled: 50,
   waitlisted: 0,
-  beds: 72,
+  max: 72,
   goal: 70,
   prior: null,
   split_with: ['Session 3 North'],
-  parts: [{ label: '', enrolled: 50, waitlisted: 0, beds: 72, prior: null }],
+  parts: [{ label: '', enrolled: 50, waitlisted: 0, prior: null }],
 })
 
 describe('a split', () => {
@@ -638,7 +647,7 @@ describe('a split', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: false,
-      fill: 'plan' as const,
+      fill: 'max' as const,
       recent: false,
       recentWaitlist: false,
     }
@@ -655,7 +664,7 @@ describe('a split', () => {
       dayOffset: 90,
       priorYear: 2026,
       dash: false,
-      fill: 'plan' as const,
+      fill: 'max' as const,
       recent: false,
       recentWaitlist: false,
     }
@@ -704,7 +713,7 @@ describe('a length picked (2026-12-23): the headline and Pace compare the length
       dayOffset: 90,
       priorYear: 2026,
       dash: false,
-      fill: 'plan',
+      fill: 'max',
       recent: false,
       recentWaitlist: false,
       byLength: true,
@@ -736,7 +745,7 @@ describe('a length picked (2026-12-23): the headline and Pace compare the length
 describe('Session fill by program length (owner, 2026-12-22)', () => {
   // The approved mock's season: 2026's Session 2a ran inside Session 2 and has no match, so Session 2 counts it
   const camp = (cm: number, name: string, enrolled: number, goal: number, prior: number) =>
-    row({ session_cm_id: cm, session_name: name, enrolled, goal, beds: goal + 4, prior, parts: [] })
+    row({ session_cm_id: cm, session_name: name, enrolled, goal, max: goal + 4, prior, parts: [] })
   const STARTER = camp(1, 'Starter Camp', 50, 60, 46)
   const TWO = camp(2, 'Session 2', 68, 80, 77)
   const THREE = camp(3, 'Session 3', 74, 80, 70)
@@ -778,7 +787,7 @@ describe('Session fill by program length (owner, 2026-12-22)', () => {
 
   it("adds up each length's sessions, and names them", () => {
     expect(
-      fillOf().rows.map((r) => [r.name, r.sessions, r.enrolled, r.goal, r.beds, r.prior])
+      fillOf().rows.map((r) => [r.name, r.sessions, r.enrolled, r.goal, r.max, r.prior])
     ).toEqual([
       ['1 week', 'Starter Camp', 50, 60, 64, 60],
       ['2 weeks', 'Session 2 · Session 3', 142, 160, 168, 118],
@@ -809,17 +818,17 @@ describe('Session fill by program length (owner, 2026-12-22)', () => {
     expect(note).toContain("less 3 weeks' 122 that 2027 doesn't run")
   })
 
-  it('a length waiting on a goal or on beds names the session it waits on', () => {
-    const { rows } = fillOf([STARTER, TWO, { ...THREE, goal: null, beds: null }, FOUR, FIVE])
+  it('a length waiting on a goal or a Max names the session it waits on', () => {
+    const { rows } = fillOf([STARTER, TWO, { ...THREE, goal: null, max: null }, FOUR, FIVE])
     expect(rows[1]).toMatchObject({
       goal: null,
-      beds: null,
+      max: null,
       goalGap: 'goal not set yet for Session 3',
-      bedsGap: 'no beds set for Session 3',
+      maxGap: 'Max not set for Session 3',
     })
     // A length whose only session waits says it as Session fill does
-    const none = fillOf([{ ...STARTER, goal: null, beds: null }, TWO, THREE, FOUR, FIVE]).rows[0]
-    expect(none).toMatchObject({ goalGap: 'goal not set yet', bedsGap: 'no beds or places set' })
+    const none = fillOf([{ ...STARTER, goal: null, max: null }, TWO, THREE, FOUR, FIVE]).rows[0]
+    expect(none).toMatchObject({ goalGap: 'goal not set yet', maxGap: 'Max not set' })
   })
 
   it('leaves out a quest and a teen program, from the rows and the total', () => {
@@ -866,7 +875,7 @@ describe('Session fill by program length (owner, 2026-12-22)', () => {
       dayOffset: 40,
       priorYear: 2026,
       dash: false,
-      fill: 'plan',
+      fill: 'max',
       recent: false,
       recentWaitlist: false,
     } as const
