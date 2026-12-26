@@ -339,10 +339,10 @@ func main() {
 		return e.Next()
 	})
 
-	// Where FastAPI undoes a merge, mapping or rename saved on Geographic Data, with its audit row
+	// Where FastAPI saves or undoes a choice about a name on Geographic Data, with its audit row
 	// (pocketbase/geonames). Kindred's service account only.
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		geonames.RegisterRoute(e)
+		geonames.RegisterRoutes(e)
 		return e.Next()
 	})
 

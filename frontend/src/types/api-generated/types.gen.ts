@@ -7490,6 +7490,24 @@ export type GenderHistoryGap = {
 export type GeoCategory = 'city' | 'school' | 'congregation'
 
 /**
+ * GeoKnownName
+ */
+export type GeoKnownName = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Kind
+   */
+  kind: 'approved' | 'saved' | 'last_season' | 'one_spelling'
+  /**
+   * Country
+   */
+  country?: string
+}
+
+/**
  * GeoNormalizeRequest
  */
 export type GeoNormalizeRequest = {
@@ -7498,6 +7516,10 @@ export type GeoNormalizeRequest = {
    * Values
    */
   values: Array<GeoValue>
+  /**
+   * Names
+   */
+  names?: Array<GeoKnownName>
 }
 
 /**
@@ -19370,7 +19392,7 @@ export type SaveDraftIn = {
 /**
  * SavedNameItem
  *
- * A merge, mapping or rename staff saved, and what undoing it changes.
+ * A choice staff saved about a name, and what undoing it changes.
  */
 export type SavedNameItem = {
   /**
@@ -19382,19 +19404,19 @@ export type SavedNameItem = {
   /**
    * Kind
    *
-   * merge: one listed name into another; mapping: a name to a listed one; rename: to a new name
+   * merge: one listed name into another; mapping: a name to a listed one; rename: to a new name; approval: the name is right; rejection: it is off the page
    */
-  kind: 'merge' | 'mapping' | 'rename'
+  kind: 'merge' | 'mapping' | 'rename' | 'approval' | 'rejection'
   /**
    * Name
    *
-   * The name that was changed
+   * The name the choice is about
    */
   name: string
   /**
    * Becomes
    *
-   * The name it was given
+   * The name it was given. An approval and a rejection keep the name
    */
   becomes: string
   /**
@@ -19410,11 +19432,23 @@ export type SavedNameItem = {
    */
   saved_at: string
   /**
+   * Saved By
+   *
+   * Who saved it last. Null when that was before saves were logged
+   */
+  saved_by: string | null
+  /**
    * Replaced
    *
    * A later choice about the same name counts instead
    */
   replaced: boolean
+  /**
+   * Kept From
+   *
+   * From this season on another saved choice approves or rejects the name too, so the undo changes nothing there. Null when none does
+   */
+  kept_from: number | null
   /**
    * Changes
    *
@@ -19436,7 +19470,7 @@ export type SavedNameItem = {
   /**
    * Drops Name
    *
-   * The undo also takes `becomes` off the known names: only this rename made it
+   * The undo also takes `becomes` off the known names: only this choice made it
    */
   drops_name: boolean
   /**
@@ -23478,7 +23512,7 @@ export type UndoChange = {
 /**
  * UndoSavedNameRequest
  *
- * Request body for undoing a saved merge, mapping or rename.
+ * Request body for undoing a saved choice about a name.
  */
 export type UndoSavedNameRequest = {
   /**
@@ -34167,38 +34201,6 @@ export type GetPlaceCoordsApiGeoPlaceCoordsGetResponses = {
 
 export type GetPlaceCoordsApiGeoPlaceCoordsGetResponse =
   GetPlaceCoordsApiGeoPlaceCoordsGetResponses[keyof GetPlaceCoordsApiGeoPlaceCoordsGetResponses]
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteData = {
-  body?: never
-  path: {
-    /**
-     * Override Id
-     */
-    override_id: string
-  }
-  query?: never
-  url: '/api/geo/overrides/{override_id}'
-}
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteError =
-  DeleteOverrideApiGeoOverridesOverrideIdDeleteErrors[keyof DeleteOverrideApiGeoOverridesOverrideIdDeleteErrors]
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteResponses = {
-  /**
-   * Successful Response
-   */
-  204: void
-}
-
-export type DeleteOverrideApiGeoOverridesOverrideIdDeleteResponse =
-  DeleteOverrideApiGeoOverridesOverrideIdDeleteResponses[keyof DeleteOverrideApiGeoOverridesOverrideIdDeleteResponses]
 
 export type UpdateOverrideApiGeoOverridesOverrideIdPatchData = {
   /**
