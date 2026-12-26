@@ -73,10 +73,6 @@ class SessionForecast(BaseModel):
     max_enrolled: int | None = Field(
         None, description="On a total: the campers in the sessions with a Max, the figure `max` is compared with"
     )
-    places_left: int | None = Field(
-        None,
-        description="max - enrolled (a total's: max - max_enrolled); below zero when over it. A waitlist never counts",
-    )
     price: float | None = Field(None, description="Per-participant price from the session record")
     enrolled: int = Field(description="Current enrolled count")
     waitlisted: int | None = Field(
@@ -176,10 +172,7 @@ class ForecastLengthRow(BaseModel):
     )
     pct_of_goal: float | None = None
     max: int | None = Field(None, description="The sessions' Maxes added up; None when any has none")
-    max_enrolled: int | None = Field(
-        None, description="On the total: the campers in the sessions with a Max, which `places_left` counts"
-    )
-    places_left: int | None = Field(None, description="As on the session table's rows")
+    max_enrolled: int | None = Field(None, description="On the total: the campers in the sessions with a Max")
     prior_max: int | None = None
     by_session: list[LengthOwnComparison] | None = Field(
         None, description="When last year ran none of this length: each session's own comparison instead"

@@ -18,7 +18,6 @@ import type {
 } from '../../../types/forecast'
 import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
-import { placesLeft } from '../../../utils/sessionMax'
 import type { SortValue } from '../../../utils/tableSort'
 import {
   NO_FIGURE,
@@ -49,16 +48,7 @@ const MUTED = 'text-muted-foreground'
 const TOP = 'align-top'
 
 type LengthField =
-  | 'length'
-  | 'enrolled'
-  | 'prior'
-  | 'vsPrior'
-  | 'twoYear'
-  | 'goal'
-  | 'pctGoal'
-  | 'max'
-  | 'placesLeft'
-  | 'priorMax'
+  'length' | 'enrolled' | 'prior' | 'vsPrior' | 'twoYear' | 'goal' | 'pctGoal' | 'max' | 'priorMax'
 
 const share = (campers: number | null | undefined, max: number | null | undefined) =>
   campers == null || !max ? null : Math.round((campers / max) * 100)
@@ -83,8 +73,6 @@ function sortValue(row: ForecastLengthRow, field: LengthField, at: number): Sort
       return row.pct_of_goal ?? null
     case 'max':
       return filled(row)
-    case 'placesLeft':
-      return row.places_left ?? null
     case 'priorMax':
       return share(row.prior_year_count, row.prior_max)
   }
@@ -215,7 +203,6 @@ function LengthRow({
       <td className={num}>{fmt(row.participant_goal)}</td>
       <td className={`${strong} ${pctColor(row.pct_of_goal)}`}>{fmtPct(row.pct_of_goal)}</td>
       <td className={num}>{ran ? <OfMax pct={filled(row)} max={row.max} /> : NO_FIGURE}</td>
-      <td className={num}>{row.places_left == null ? NO_FIGURE : placesLeft(row.places_left)}</td>
       {showPriorMax && (
         <td className={num}>
           {row.prior_year_count == null ? (
@@ -325,7 +312,7 @@ export function ForecastLengthTable({
             key: 'max-total',
             text: (
               <>
-                <Term>Total</Term>&apos;s Max and Places left count only sessions whose Max is set:{' '}
+                <Term>Total</Term>&apos;s Max counts only sessions whose Max is set:{' '}
                 {formatCount(total.max_enrolled)} of {formatCount(total.enrolled)} campers.
               </>
             ),
@@ -364,7 +351,6 @@ export function ForecastLengthTable({
     '% Goal',
     'Max',
     '% of Max',
-    'Places left',
     ...(showPriorMax ? ['Prior Yr Max', 'Prior Yr % of Max'] : []),
   ]
   const csvRows = lines.map((r) => [
@@ -379,7 +365,6 @@ export function ForecastLengthTable({
     r.pct_of_goal,
     r.max,
     filled(r),
-    r.places_left,
     ...(showPriorMax ? [r.prior_max, share(r.prior_year_count, r.prior_max)] : []),
   ])
 
@@ -415,7 +400,6 @@ export function ForecastLengthTable({
             {head('Goal', 'goal')}
             {head('% Goal', 'pctGoal')}
             {head('Max filled', 'max')}
-            {head('Places left', 'placesLeft')}
             {showPriorMax && head('Prior Yr Max filled', 'priorMax')}
           </tr>
         </thead>

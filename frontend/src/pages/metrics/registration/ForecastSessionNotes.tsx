@@ -114,7 +114,7 @@ export function GoalCountNote({
 }) {
   return (
     <CountNote
-      figures="Goal, % Goal, vs Budget and revenue"
+      counts="Goal, % Goal, vs Budget and revenue count"
       set="goal"
       counted={total.goal_enrolled}
       enrolled={total.enrolled}
@@ -123,7 +123,7 @@ export function GoalCountNote({
   )
 }
 
-/** The same for the total's Max and Places left. */
+/** The same for the total's Max. */
 export function MaxCountNote({
   total,
   rows,
@@ -133,7 +133,7 @@ export function MaxCountNote({
 }) {
   return (
     <CountNote
-      figures="Max and Places left"
+      counts="Max counts"
       set="Max"
       counted={total.max_enrolled}
       enrolled={total.enrolled}
@@ -143,13 +143,13 @@ export function MaxCountNote({
 }
 
 function CountNote({
-  figures,
+  counts,
   set,
   counted,
   enrolled,
   left,
 }: {
-  figures: string
+  counts: string
   set: 'goal' | 'Max'
   counted: number | null | undefined
   enrolled: number
@@ -158,7 +158,7 @@ function CountNote({
   if (counted == null) return null
   return (
     <>
-      <Term>Total</Term>&apos;s {figures} count only sessions whose {set} is set:{' '}
+      <Term>Total</Term>&apos;s {counts} only sessions whose {set} is set:{' '}
       <Figure>{formatCount(counted)}</Figure> of {formatCount(enrolled)} campers.
       {left.length > 0 && (
         <>

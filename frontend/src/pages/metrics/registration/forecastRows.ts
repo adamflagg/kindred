@@ -15,7 +15,6 @@ export type ForecastField =
   | 'waitlisted'
   | 'pctGoal'
   | 'vsBudget'
-  | 'placesLeft'
   | 'prior'
   | 'vsPrior'
   | 'twoYear'
@@ -48,8 +47,6 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
       return s.pct_of_goal
     case 'vsBudget':
       return s.participants_vs_budget
-    case 'placesLeft':
-      return s.places_left ?? null
     case 'prior':
       return s.prior_year_count
     case 'vsPrior':
@@ -113,7 +110,7 @@ export type CsvFigures = Pick<
   | 'revenue_delta'
   | 'revenue_pct'
 > &
-  Pick<SessionForecast, 'max' | 'places_left'>
+  Pick<SessionForecast, 'max'>
 export type CsvLine = Array<string | number | null>
 
 export interface CsvColumns {
@@ -146,7 +143,6 @@ export function csvLine(
     now?.waitlisted ?? null,
     now?.pct_of_goal ?? null,
     now?.participants_vs_budget ?? null,
-    now?.places_left ?? null,
     ...(showPrior
       ? [
           prior?.prior_year_count ?? null,
@@ -178,7 +174,6 @@ export function forecastCsvHeaders(
     'Waitlisted',
     '% Goal',
     'vs Budget',
-    'Places left',
     ...(priorBasis === 'unavailable'
       ? []
       : [

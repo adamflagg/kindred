@@ -5700,15 +5700,9 @@ export type ForecastLengthRow = {
   /**
    * Max Enrolled
    *
-   * On the total: the campers in the sessions with a Max, which `places_left` counts
+   * On the total: the campers in the sessions with a Max
    */
   max_enrolled?: number | null
-  /**
-   * Places Left
-   *
-   * As on the session table's rows
-   */
-  places_left?: number | null
   /**
    * Prior Max
    */
@@ -20127,12 +20121,6 @@ export type SessionForecast = {
    * On a total: the campers in the sessions with a Max, the figure `max` is compared with
    */
   max_enrolled?: number | null
-  /**
-   * Places Left
-   *
-   * max - enrolled (a total's: max - max_enrolled); below zero when over it. A waitlist never counts
-   */
-  places_left?: number | null
   /**
    * Price
    *

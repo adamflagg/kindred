@@ -265,7 +265,6 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
       null,
       null,
       null,
-      null,
     ])
   })
 })
@@ -276,8 +275,8 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
     mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
   })
 
-  const WITH_MAX = { ...S1, max: 110, places_left: 50 }
-  const FULL = { ...S2, session_cm_id: 1003, session_name: 'Session 3', max: 28, places_left: -2 }
+  const WITH_MAX = { ...S1, max: 110 }
+  const FULL = { ...S2, session_cm_id: 1003, session_name: 'Session 3', max: 28 }
   const cellsOf = async (name: string) => {
     const at = (await screen.findAllByRole('columnheader')).map((h) =>
       h.textContent.replace(/[↑↓↕]/g, '')
@@ -292,18 +291,20 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
     renderWithProviders(<ForecastPage />)
   }
 
-  it('shows the Max and the places left, or how far over it a session is', async () => {
+  it('shows the Max between Goal and Enrolled, with no places-left column (owner, 2026-12-26)', async () => {
     show([WITH_MAX, FULL])
     const one = await cellsOf('Session 1')
-    expect([one('Goal'), one('Max'), one('Places left')]).toEqual(['100', '110', '50'])
+    expect([one('Goal'), one('Max'), one('Enrolled')]).toEqual(['100', '110', '60'])
     const three = await cellsOf('Session 3')
-    expect([three('Max'), three('Places left')]).toEqual(['28', '2 over'])
+    expect([three('Max'), three('Enrolled')]).toEqual(['28', '30'])
+    expect(screen.queryByText(/places left|available/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /2yr Prior/ })).toBeInTheDocument()
   })
 
   it('says "Max not set" when none is typed, naming the cabin it waits on', async () => {
     show([S1, { ...S2, max: null, max_missing: ['Session 2a'] }])
     const one = await cellsOf('Session 1')
-    expect([one('Max'), one('Places left')]).toEqual(['Max not set', '---'])
+    expect(one('Max')).toBe('Max not set')
     expect((await cellsOf('Session 2'))('Max')).toBe('Max not set')
     // Said under the table, as a missing goal is: in the cell it pushed the last column off a 1440px screen
     expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
@@ -312,18 +313,17 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
   })
 
   it("the total's Max counts only the sessions that have one, and names the rest", async () => {
-    show([WITH_MAX, S2], { ...CAMP_TOTAL, max: 110, max_enrolled: 60, places_left: 50 })
+    show([WITH_MAX, S2], { ...CAMP_TOTAL, max: 110, max_enrolled: 60 })
     const total = await cellsOf('At Camp')
-    expect([total('Max'), total('Enrolled'), total('Places left')]).toEqual(['110', '90', '50'])
+    expect([total('Max'), total('Enrolled')]).toEqual(['110', '90'])
     expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
-      "Total's Max and Places left count only sessions whose Max is set: 60 of 90 campers. Left out: Session 2 30."
+      "Total's Max counts only sessions whose Max is set: 60 of 90 campers. Left out: Session 2 30."
     )
   })
 
-  it('sorts and exports both', async () => {
+  it('sorts and exports it', async () => {
     expect(forecastSortValue(WITH_MAX, 'max')).toBe(110)
-    expect(forecastSortValue(FULL, 'placesLeft')).toBe(-2)
-    expect(forecastCsvHeaders('unavailable', false).slice(0, 9)).toEqual([
+    expect(forecastCsvHeaders('unavailable', false).slice(0, 10)).toEqual([
       'Session',
       'Goal',
       'Max',
@@ -333,7 +333,7 @@ describe("ForecastPage: a session's Max beside its goal (#2942, owner 2026-12-23
       'Waitlisted',
       '% Goal',
       'vs Budget',
+      'Budget Rev',
     ])
-    expect(forecastCsvHeaders('unavailable', false)[9]).toBe('Places left')
   })
 })

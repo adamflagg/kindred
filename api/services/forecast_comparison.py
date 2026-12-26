@@ -559,7 +559,6 @@ def length_table(
                     "participant_goal": goal,
                     "pct_of_goal": round(enrolled / goal * 100, 1) if goal else None,
                     "max": limit,
-                    "places_left": None if limit is None else limit - enrolled,
                     "prior_max": max_then(before),
                     "by_session": [by_itself(r) for r in here] if prior and prior.pairing and not before else None,
                 }
@@ -583,7 +582,6 @@ def length_table(
             pct_of_goal=camp.pct_of_goal,
             max=camp.max,
             max_enrolled=camp.max_enrolled,
-            places_left=camp.places_left,
             prior_max=max_then(s for before in then.values() for s in before),
         ),
     )

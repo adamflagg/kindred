@@ -521,35 +521,34 @@ ALL_MAXES: dict[int | str, int] = {
 }  # fmt: skip
 
 
-class TestMaxAndPlacesLeft:
+class TestSessionMax:
     """Forecast says how high a session could go beside its goal (#2942), from the Max the other pages read."""
 
     @pytest.mark.asyncio
     async def test_a_session_adds_its_cabins_and_a_cabin_shows_its_own(self) -> None:
         result = await whole_summer(maxes={2027: ALL_MAXES}).forecast()
         two, cabin = row(result, "Session 2"), row(result, "AG 2 (7-8)")
-        assert (two.max, two.max_missing, two.places_left) == (20, None, 20 - 9)
-        assert (cabin.max, cabin.places_left) == (4, 4 - cabin.enrolled)
+        assert (two.max, two.max_missing) == (20, None)
+        assert cabin.max == 4
 
     @pytest.mark.asyncio
     async def test_a_cabin_with_none_leaves_its_session_blank_and_is_named(self) -> None:
         some = {k: v for k, v in ALL_MAXES.items() if k != 9100022}
         two = row(await whole_summer(maxes={2027: some}).forecast(), "Session 2")
-        assert (two.max, two.max_missing, two.places_left) == (None, ["AG 2 (5-6)"], None)
+        assert (two.max, two.max_missing) == (None, ["AG 2 (5-6)"])
 
     @pytest.mark.asyncio
     async def test_the_total_counts_only_sessions_with_a_max_on_both_sides(self) -> None:
-        """As the goal's does: otherwise campers with no Max would eat places that are not theirs."""
+        """As the goal's does: otherwise campers with no Max would count against a Max that is not theirs."""
         some = {k: v for k, v in ALL_MAXES.items() if k != 9100022}
         result = await whole_summer(maxes={2027: some}).forecast()
         for total in (result.section_totals["camp"], result.grand_total):
             assert (total.enrolled, total.max, total.max_enrolled) == (22, 28, 22 - 9)
-            assert total.places_left == 28 - 13
 
     @pytest.mark.asyncio
     async def test_with_no_max_anywhere_the_totals_have_none(self) -> None:
         total = (await whole_summer().forecast()).grand_total
-        assert (total.max, total.max_enrolled, total.places_left) == (None, None, None)
+        assert (total.max, total.max_enrolled) == (None, None)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("gone", [(), (9100022,), (9100002, 9100021, 9100022)], ids=["all", "a cabin's", "none"])
@@ -757,7 +756,6 @@ class TestByProgramLength:
         assert rows["2-week"].participant_goal is None
         assert rows["2-week"].pct_of_goal is None
         assert (rows["1-week"].max, rows["2-week"].max, rows["3-week"].max) == (None, None, 16)
-        assert (rows["2-week"].places_left, rows["3-week"].places_left) == (None, 16 - rows["3-week"].enrolled)
         assert rows["3-week"].prior_max == 48
         assert rows["2-week"].prior_max is None
         assert lengths.total is not None
@@ -789,7 +787,7 @@ class TestByProgramLength:
         assert lengths is not None
         assert {r.length: r.max for r in lengths.rows} == {"1-week": 32, "2-week": 32, "2.5-week": 16, "3-week": 16}
         assert lengths.total is not None
-        assert (lengths.total.max, lengths.total.max_enrolled, lengths.total.places_left) == (96, 22, 74)
+        assert (lengths.total.max, lengths.total.max_enrolled) == (96, 22)
 
     @pytest.mark.asyncio
     async def test_quests_and_teens_stay_out_of_it(self) -> None:

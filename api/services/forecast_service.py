@@ -662,7 +662,6 @@ class ForecastService:
             update={
                 "max": limit,
                 "max_missing": missing,
-                "places_left": None if limit is None else limit - row.enrolled,
             }
         )
 
@@ -812,7 +811,6 @@ class ForecastService:
             goal_enrolled=goal_enrolled if has_goal else None,
             max=limit,
             max_enrolled=max_enrolled,
-            places_left=None if limit is None or max_enrolled is None else limit - max_enrolled,
             price=None,
             enrolled=total_enrolled,
             waitlisted=total_waitlisted if has_waitlist else None,

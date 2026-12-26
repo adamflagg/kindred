@@ -16,10 +16,8 @@ export interface SessionForecast {
   max?: number | null
   /** When only some of the session and its cabins have a Max: the ones with none. */
   max_missing?: string[] | null
-  /** On a total: the campers in the sessions with a Max, which `max` and `places_left` compare. */
+  /** On a total: the campers in the sessions with a Max, which `max` is compared with. */
   max_enrolled?: number | null
-  /** Max less enrolled; below zero when over it. */
-  places_left?: number | null
   price: number | null
   enrolled: number
   /** null in week mode: a past waitlist cannot be rebuilt. */
@@ -100,7 +98,6 @@ export interface ForecastLengthRow {
   max?: number | null
   /** On the total: the campers in the sessions with a Max. */
   max_enrolled?: number | null
-  places_left?: number | null
   prior_max?: number | null
   by_session?: ForecastOwnComparison[] | null
 }

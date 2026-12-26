@@ -14,16 +14,7 @@ import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecas
 import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
-import { placesLeft } from '../../../utils/sessionMax'
-import {
-  NO_FIGURE,
-  deltaColor,
-  fmt,
-  fmtPct,
-  fmtSigned,
-  pctColor,
-  vsPriorLabel,
-} from './forecastFormat'
+import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
 import { ForecastFrame, ForecastSortHead, NoMax, type ForecastRead } from './forecastParts'
 import {
   cabinLabel,
@@ -52,7 +43,6 @@ function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort })
         {head('WL', 'waitlisted')}
         {head('% Goal', 'pctGoal')}
         {head('vs Budget', 'vsBudget')}
-        {head('Places left', 'placesLeft')}
         {read.showPrior && (
           <>
             {head('Prior Yr', 'prior')}
@@ -169,16 +159,14 @@ export function FigureRow({
   row,
   name,
   max,
-  left,
   third,
   prior,
   kind,
 }: {
   row: RowFigures
   name: ReactNode
-  /** A session's Max and places left. A program has neither column. */
+  /** A session's Max. A program has no such column. */
   max?: ReactNode
-  left?: ReactNode
   /** Boys and girls, or infants. */
   third: ReactNode
   /** Its three cells; null when the season has no comparison. */
@@ -203,7 +191,6 @@ export function FigureRow({
       <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
         {fmtSigned(row.participants_vs_budget)}
       </td>
-      {left !== undefined && <td className={LOOK.tdNum}>{left}</td>}
       {prior}
       <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
         {formatDollarsLocale(row.budget_revenue ?? null)}
@@ -249,7 +236,6 @@ export function SessionRow({
         </>
       }
       max={row.max == null ? <NoMax /> : formatCount(row.max)}
-      left={row.places_left == null ? NO_FIGURE : placesLeft(row.places_left)}
       third={<Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />}
       prior={
         read.showPrior && (
