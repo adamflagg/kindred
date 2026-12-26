@@ -3,24 +3,26 @@ import { formatShortDate } from '../../../kit/dates'
 import { CM_PENDING_WORD } from '../requests/views'
 import { formatGap } from '../money/formatGap'
 import { formatMoney } from '../../../kit/money'
-import {
-  FORM_SOURCE_WORDS,
-  MATCH_ORIGIN_WORD,
-  ORIGIN_WORDS,
-  type FormSource,
-  type MarkOrigin,
-} from './words'
+import { FORM_SOURCE_WORDS, ORIGIN_WORDS, type FormSource, type MarkOrigin } from './words'
 import { StatusPill } from '../../../kit/Pills'
 
 /**
- * Where a request came from (design-language rule 9): "added" and "from registration" are outlined (`line`); a request the
- * dashboard made from a registration ask that no one has reviewed is amber, "from registration · review". Requests, the
- * household card and Form intake all draw it here. The title says who, when and why.
+ * Where a request came from (design-language rule 9): "added" or "match", outlined (`line`). Requests and the household card
+ * both draw it here, and both say its reason on a line of their own; the title repeats that line.
  */
-export function OriginMark({ origin, title }: { origin: MarkOrigin; title?: string | undefined }) {
+export function OriginMark({
+  origin,
+  title,
+  className,
+}: {
+  origin: MarkOrigin
+  title?: string | undefined
+  /** Placement only (StatusPill). */
+  className?: string | undefined
+}) {
   return (
-    <StatusPill tone={origin === 'reg_ask_review' ? 'amber' : 'line'} title={title}>
-      {origin === 'match' ? MATCH_ORIGIN_WORD : ORIGIN_WORDS[origin]}
+    <StatusPill tone="line" title={title} className={className}>
+      {ORIGIN_WORDS[origin]}
     </StatusPill>
   )
 }

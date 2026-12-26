@@ -9,10 +9,12 @@ import {
   GRID_ROWS,
   roundOut,
   gridRow,
+  ROW_AVERY,
   ROW_SAMUEL,
 } from '../../components/camperships/requests/gridFixtures'
 import type { SessionRecords } from '../../hooks/camperships/useAidSessionNames'
 import { DETAIL_POSTED } from '../../components/camperships/season/historyFixtures'
+import { line, REGISTRAR_TODAY } from '../../components/camperships/today/todayFixtures'
 import type {
   ApiAidApprovedRules,
   ApiAidGrid,
@@ -20,6 +22,7 @@ import type {
   ApiAidHistoryOperationDetail,
   ApiAidReportRequestIds,
   ApiAidRound,
+  ApiAidToday,
 } from '../../types/api-types'
 import AidRequestsPage from './AidRequestsPage'
 
@@ -105,6 +108,15 @@ let reportIdsRead: {
 }
 vi.mock('../../hooks/camperships/useAidReportRequests', () => ({
   useAidReportRequests: () => reportIdsRead,
+}))
+// Today's read, for the requests one of its lines counted: set per test.
+let todayRead: { data: ApiAidToday | undefined; error: Error | null; refetch?: () => unknown }
+const todayEnabled = vi.fn()
+vi.mock('../../hooks/camperships/useAidToday', () => ({
+  useAidToday: (options: { enabled?: boolean }) => {
+    todayEnabled(options.enabled)
+    return todayRead
+  },
 }))
 // PR 3 (owner Q1-A): the band's link to Form intake counts Needs a look.
 let intakeSummary: { data: { needs_look: number } | undefined } = { data: { needs_look: 5 } }
@@ -215,6 +227,8 @@ beforeEach(() => {
   seasonSessions = undefined
   operation = { data: undefined, error: null, isLoading: false }
   reportIdsRead = { data: undefined, error: null }
+  todayRead = { data: undefined, error: null }
+  todayEnabled.mockClear()
   granted = ['financial_aid.view']
   intakeSummary = { data: { needs_look: 5 } }
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -506,7 +520,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it('has no Counting toward the budget checkbox, and an old link’s counted=1 changes nothing', async () => {
     renderAt('/aid/requests?posted=1&counted=1')
     expect(screen.queryByLabelText('Counting toward the budget')).toBeNull()
-    expect(await screen.findByText('Posted in Round 1')).toBeInTheDocument()
+    expect(await screen.findByText('Posted R1')).toBeInTheDocument()
     expect(screen.queryByText(/counting toward the budget/)).toBeNull()
   })
 
@@ -545,7 +559,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   // param. A toolbar chip says what the list is (§6), like Live only, and its ✕ clears it.
   it('narrows to a Season figure, says so on a chip, and its ✕ clears it (owner 10-06)', async () => {
     renderAt('/aid/requests?accepted=1')
-    expect(within(toolbar()).getByText('Accepted in Round 1')).toBeInTheDocument()
+    expect(within(toolbar()).getByText('Accepted R1')).toBeInTheDocument()
     // Olivia Chen was accepted in Round 1 and is in Round 2 now: the figure still counts her, so the list
     // shows her, tagged with where she is now (owner 12-09, CSTATE-CSS-G9, A).
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
@@ -556,15 +570,15 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     expect(screen.queryByText('Samuel Johnson')).toBeNull()
     expect(screen.queryByText('Emma Johnson')).toBeNull()
     expect(screen.queryByText(/tick/i)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear Accepted in Round 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear Accepted R1' }))
     expect(screen.getByTestId('where')).not.toHaveTextContent('accepted=')
-    expect(screen.queryByText(/Accepted in Round 1/)).toBeNull()
+    expect(screen.queryByText(/Accepted R1/)).toBeNull()
     expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
   })
 
   it('words the figure line for any round', async () => {
     renderAt('/aid/requests?posted=all')
-    const chip = screen.getByText('Posted in any round')
+    const chip = within(toolbar()).getByText('Posted')
     expect(chip.closest('[title]')).toHaveAttribute(
       'title',
       'Posted in any round: the requests behind one Season figure. ✕ shows all.'
@@ -586,12 +600,12 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       isLoading: false,
     }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}`)
-    expect(screen.getByText('History operation · 1')).toBeInTheDocument()
+    expect(screen.getByText('History · 1')).toBeInTheDocument()
     expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
     for (const other of ['Samuel Johnson', 'Liam Garcia', 'Olivia Chen', 'Riley Sam']) {
       expect(screen.queryByText(other)).toBeNull()
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Clear History operation · 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear History · 1' }))
     expect(screen.getByTestId('where')).not.toHaveTextContent('op=')
     expect(screen.getByText('Liam Garcia')).toBeInTheDocument()
   })
@@ -604,7 +618,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       isLoading: false,
     }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}`)
-    const chip = screen.getByText('History operation not found')
+    const chip = screen.getByText('Not found')
     expect(chip.closest('[title]')).toHaveAttribute(
       'title',
       expect.stringContaining("That History operation isn't in the log you can read")
@@ -614,7 +628,7 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
   it('says the operation is still being read rather than "0 requests" while it loads', () => {
     operation = { data: undefined, error: null, isLoading: true }
     renderAt(`/aid/requests?op=${'o'.repeat(15)}`)
-    expect(screen.getByText('Reading History operation…')).toBeInTheDocument()
+    expect(screen.getByText('Reading…')).toBeInTheDocument()
     expect(screen.queryByText(/The 0 requests/)).toBeNull()
   })
 
@@ -665,19 +679,19 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
     it('shows exactly the requests the count counts, with its chip and ✕', async () => {
       reportIdsRead = { data: ids([GRID_ROWS[0]!.request_id]), error: null }
       renderAt(COUNT)
-      expect(screen.getByText('Statistics count · 1')).toBeInTheDocument()
+      expect(screen.getByText('Statistics · 1')).toBeInTheDocument()
       expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
       for (const other of ['Samuel Johnson', 'Liam Garcia', 'Olivia Chen', 'Riley Sam']) {
         expect(screen.queryByText(other)).toBeNull()
       }
-      await userEvent.click(screen.getByRole('button', { name: 'Clear Statistics count · 1' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Clear Statistics · 1' }))
       expect(screen.getByTestId('where')).not.toHaveTextContent('report=')
       expect(screen.getByText('Liam Garcia')).toBeInTheDocument()
     })
 
     it('shows none of the rows while the ids are out, and says so', () => {
       renderAt(COUNT)
-      expect(screen.getByText('Reading Reports count…')).toBeInTheDocument()
+      expect(screen.getByText('Reading…')).toBeInTheDocument()
       expect(screen.queryByText('Emma Johnson')).toBeNull()
     })
 
@@ -700,6 +714,123 @@ describe('AidRequestsPage (§6.1, §6.2)', () => {
       const where = screen.getByTestId('where')
       expect(where).toHaveTextContent('/aid/households/')
       expect(where).not.toHaveTextContent('report=')
+    })
+  })
+
+  it('shows a late match as Round 1 under the R1 filter, though a later round is to offer too', () => {
+    const both = gridRow({
+      ...ROW_AVERY,
+      rounds: [...ROW_AVERY.rounds, roundOut(2, 'needs_offer', { ask: 1200, decided: 780 })],
+      total_decided: 1580,
+    })
+    grid = { data: { ...LIVE, rows: [both] }, isLoading: false, error: null }
+    renderAt('/aid/requests?view=needs-offer&round=1')
+    expect(screen.getByText('Round 1')).toBeInTheDocument()
+    expect(screen.queryByText('Round 2')).toBeNull()
+    const row = screen.getByText('Avery Testcamper').closest('tr') as HTMLElement
+    expect(within(row).getByText('R1')).toBeInTheDocument()
+    expect(within(row).getByText('$500')).toBeInTheDocument()
+    expect(within(row).queryByText('$780')).toBeNull()
+  })
+
+  describe("a Today line's requests (Today › Open)", () => {
+    const LOWER = '/aid/requests?today=lower_award'
+    const EVERYONE = ['Emma Johnson', 'Samuel Johnson', 'Liam Garcia', 'Olivia Chen', 'Riley Sam']
+    const counted = (...names: string[]): ApiAidToday => ({
+      ...REGISTRAR_TODAY,
+      casework: [
+        line('lower_award', names.length, {
+          request_ids: GRID_ROWS.filter((r) => names.includes(r.camper_name)).map(
+            (r) => r.request_id
+          ),
+        }),
+      ],
+    })
+    const shown = () => EVERYONE.filter((name) => screen.queryByText(name) !== null)
+
+    it('lists exactly the requests the line counted, with a chip that clears back to All', async () => {
+      todayRead = { data: counted('Samuel Johnson', 'Olivia Chen'), error: null }
+      renderAt(LOWER)
+      expect(shown()).toEqual(['Samuel Johnson', 'Olivia Chen'])
+      const chip = 'Over cost · 2'
+      expect(screen.getByText(chip)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: `Clear ${chip}` }))
+      expect(screen.getByTestId('where')).not.toHaveTextContent('today=')
+      expect(shown()).toEqual(EVERYONE)
+    })
+
+    it("says on the chip how many of the line's requests the list does not hold", () => {
+      const read = counted('Samuel Johnson')
+      const [lower] = read.casework ?? []
+      const requestIds = [...(lower?.request_ids ?? []), 'reqnotlisted001']
+      todayRead = {
+        data: { ...read, casework: [line('lower_award', 2, { request_ids: requestIds })] },
+        error: null,
+      }
+      renderAt(LOWER)
+      expect(shown()).toEqual(['Samuel Johnson'])
+      expect(screen.getByText('Over cost · 2').closest('[title]')).toHaveAttribute(
+        'title',
+        expect.stringContaining("1 of them isn't in this list")
+      )
+    })
+
+    it('narrows with the other id filters: only the rows in both', () => {
+      todayRead = { data: counted('Samuel Johnson', 'Olivia Chen'), error: null }
+      operation = {
+        data: {
+          ...DETAIL_POSTED,
+          rows: GRID_ROWS.filter((r) => r.camper_name !== 'Samuel Johnson').map((r) => ({
+            ...DETAIL_POSTED.rows[0]!,
+            request_id: r.request_id,
+          })),
+        },
+        error: null,
+        isLoading: false,
+      }
+      renderAt(`${LOWER}&op=${'o'.repeat(15)}`)
+      expect(shown()).toEqual(['Olivia Chen'])
+    })
+
+    it('shows none of the rows while Today is being read, never all of them', () => {
+      renderAt(LOWER)
+      expect(screen.getByText('Reading…')).toBeInTheDocument()
+      expect(shown()).toEqual([])
+    })
+
+    it('shows none of the rows when the read failed, and tries again', async () => {
+      const refetch = vi.fn()
+      todayRead = { data: undefined, error: new Error('boom'), refetch }
+      renderAt(LOWER)
+      expect(shown()).toEqual([])
+      await userEvent.click(screen.getByRole('button', { name: "Couldn't read · Try Again" }))
+      expect(refetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows none of the rows when this Today has no such line', () => {
+      todayRead = { data: { ...REGISTRAR_TODAY, casework: null }, error: null }
+      renderAt(LOWER)
+      expect(screen.getByText('Not on Today')).toBeInTheDocument()
+      expect(shown()).toEqual([])
+    })
+
+    it('keeps the line on view links, but off the household link, which the walk would ignore', async () => {
+      todayRead = { data: counted('Emma Johnson'), error: null }
+      renderAt(LOWER)
+      expect(viewLink('Needs an offer')).toHaveAttribute(
+        'href',
+        expect.stringContaining('today=lower_award')
+      )
+      await userEvent.click(screen.getByRole('link', { name: 'Emma Johnson' }))
+      const where = screen.getByTestId('where')
+      expect(where).toHaveTextContent('/aid/households/')
+      expect(where).not.toHaveTextContent('today=')
+    })
+
+    it('reads Today only for a link that names one of its lines', () => {
+      renderAt('/aid/requests')
+      renderAt('/aid/requests?today=needs_offer')
+      expect(todayEnabled.mock.calls.every(([enabled]) => enabled === false)).toBe(true)
     })
   })
 

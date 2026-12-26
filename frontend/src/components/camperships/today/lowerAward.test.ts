@@ -20,9 +20,9 @@ describe("today's lower-the-award line", () => {
     expect(top.map((l) => l.key)).toEqual(['lower_award'])
   })
 
-  it('is worded as the to-do, and opens Requests', () => {
+  it('is worded as the to-do, and opens exactly the requests it counts', () => {
     expect(LINE_WORDS.lower_award).toBe('Over the cost: lower the award')
-    expect(openHref('lower_award', VIEW)).toBe('/aid/requests?year=2027')
+    expect(openHref('lower_award', VIEW)).toBe('/aid/requests?today=lower_award&year=2027')
   })
 
   it('says in its Why how much to lower in all, as To place says its money', () => {

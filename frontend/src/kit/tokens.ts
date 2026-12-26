@@ -229,9 +229,8 @@ export const KIT_ROW_ACTION_TAG =
  */
 export const SESSION_CHIP =
   'inline-flex cursor-pointer items-baseline rounded-[6px] px-1 -mx-1 text-left underline decoration-1 underline-offset-[3px] decoration-[color-mix(in_oklab,currentColor_40%,transparent)] hover:decoration-current'
-/** Rule 30: the tint of a chip whose session is where the fix is: forest (a request to check), amber (none), stone (cancelled). */
-export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>> = {
-  ok: 'bg-forest-50 ring-1 ring-inset ring-forest-200 dark:bg-forest-900/30 dark:ring-forest-800',
+/** Rule 30: the tint of a chip whose session is where the fix is: amber (no request), stone (cancelled). */
+export const SESSION_CHIP_FIX: Readonly<Record<'amber' | 'stone', string>> = {
   amber: 'bg-amber-50 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800',
   stone: 'bg-stone-100 ring-1 ring-inset ring-stone-300 dark:bg-stone-800 dark:ring-stone-700',
 }

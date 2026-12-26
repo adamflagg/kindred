@@ -349,14 +349,6 @@ export type AdditionOut = {
    */
   request_id: string
   /**
-   * Reviewed At
-   */
-  reviewed_at?: string
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
    * Round1 Posted
    */
   round1_posted?: number | null
@@ -1139,35 +1131,6 @@ export type ApprovedSectionOut = {
 }
 
 /**
- * AskChangedOut
- *
- * OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
- * never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look).
- */
-export type AskChangedOut = {
-  /**
-   * Amount
-   */
-  amount: number
-  /**
-   * Changed On
-   */
-  changed_on: string
-  /**
-   * Made At
-   */
-  made_at: number
-  /**
-   * Reviewed
-   */
-  reviewed: boolean
-  /**
-   * Request Ask
-   */
-  request_ask?: number | null
-}
-
-/**
  * AskIn
  *
  * A family's ask for Round 2 (an appeal) or Round 3, keyed when it arrives (D91, D82). Round 3's
@@ -1854,7 +1817,7 @@ export type BecameOut = {
   /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  origin: 'form' | 'added' | 'match'
   /**
    * Ask
    */
@@ -1884,18 +1847,6 @@ export type BecameOut = {
    */
   added_reason?: string
   /**
-   * Reviewed
-   */
-  reviewed?: boolean | null
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
-  /**
    * Posted Rounds
    */
   posted_rounds?: Array<number>
@@ -1908,7 +1859,6 @@ export type BecameOut = {
    */
   form_source?: 'campminder' | 'google_form' | null
   form_change?: FormChangeOut | null
-  ask_changed?: AskChangedOut | null
   /**
    * Price Missing
    */
@@ -3630,10 +3580,6 @@ export type CorrectionCreate = {
    * Request Id
    */
   request_id?: string
-  /**
-   * Review Addition Id
-   */
-  review_addition_id?: string
 }
 
 /**
@@ -6267,8 +6213,6 @@ export type FormIntakeRowOut = {
     | 'campminder_aid'
     | 'enrolled_no_request'
     | 'session_unclear'
-    | 'registration_ask_unreviewed'
-    | 'registration_ask_changed'
     | 'request_left_session'
     | 'cancelled_no_reason'
     | 'form_changed_after_decision'
@@ -6595,8 +6539,6 @@ export type FormResponseOut = {
     | 'campminder_aid'
     | 'enrolled_no_request'
     | 'session_unclear'
-    | 'registration_ask_unreviewed'
-    | 'registration_ask_changed'
     | 'request_left_session'
     | 'cancelled_no_reason'
     | 'form_changed_after_decision'
@@ -8169,6 +8111,7 @@ export type GridRowOut = {
    */
   ohc_grant_in_lock?: boolean
   award_type?: AwardTypeOut | null
+  came_from?: RequestOriginOut | null
 }
 
 /**
@@ -17141,20 +17084,15 @@ export type ReportedRecipientsResponse = {
 /**
  * RequestAdditionOut
  *
- * The addition behind an added or rule-made request (Form intake's Became and the household request card share
- * it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
- * can say "Round N is posted: undo Posted first" before it is refused, and whether it is cancelled in Kindred (Remove…
- * is refused then too: Reopen… it first).
+ * The addition behind an added request (Form intake's Became and the household request card share it): who added it,
+ * when and why; the rounds posted on its request, so Remove… can say "Round N is posted: undo Posted first" before it is
+ * refused, and whether it is cancelled in Kindred (Remove… is refused then too: Reopen… it first).
  */
 export type RequestAdditionOut = {
   /**
-   * Addition Id
-   */
-  addition_id: string
-  /**
    * Origin
    */
-  origin: 'form' | 'added' | 'registration_ask' | 'match'
+  origin: 'form' | 'added' | 'match'
   /**
    * Added By
    */
@@ -17168,17 +17106,9 @@ export type RequestAdditionOut = {
    */
   added_reason: string
   /**
-   * Reviewed
+   * Addition Id
    */
-  reviewed: boolean | null
-  /**
-   * Reviewed By
-   */
-  reviewed_by?: string
-  /**
-   * Reviewed At
-   */
-  reviewed_at?: string
+  addition_id: string
   /**
    * Posted Rounds
    */
@@ -17203,7 +17133,6 @@ export type RequestAdditionOut = {
    * Retire Reason
    */
   retire_reason?: string
-  ask_changed?: AskChangedOut | null
 }
 
 /**
@@ -17212,6 +17141,32 @@ export type RequestAdditionOut = {
  * Reporting bucket — the scorecard grouping a request rolls into.
  */
 export type RequestBucket = 'material_parent' | 'immaterial_parent' | 'staff'
+
+/**
+ * RequestOriginOut
+ *
+ * What a request's origin mark says (design-language §6): staff or the dashboard made it, who, when and why. The
+ * Requests grid's `came_from`, and the facts the household card's `addition` starts from, so the mark reads the same on
+ * every page.
+ */
+export type RequestOriginOut = {
+  /**
+   * Origin
+   */
+  origin: 'form' | 'added' | 'match'
+  /**
+   * Added By
+   */
+  added_by: string
+  /**
+   * Added At
+   */
+  added_at: string
+  /**
+   * Added Reason
+   */
+  added_reason: string
+}
 
 /**
  * RequestOut
@@ -17285,7 +17240,7 @@ export type RequestOut = {
   /**
    * Origin
    */
-  origin?: 'form' | 'added' | 'registration_ask' | 'match'
+  origin?: 'form' | 'added' | 'match'
   /**
    * Form Source
    */
@@ -29398,44 +29353,6 @@ export type RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAddition
 
 export type RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponse =
   RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponses[keyof RetireAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdRetirePostResponses]
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostData = {
-  body?: never
-  path: {
-    /**
-     * Year
-     */
-    year: number
-    /**
-     * Addition Id
-     */
-    addition_id: string
-  }
-  query?: never
-  url: '/api/financial-aid/requests/{year}/additions/{addition_id}/review'
-}
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors =
-  {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError
-  }
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostError =
-  ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors[keyof ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostErrors]
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses =
-  {
-    /**
-     * Successful Response
-     */
-    200: AddedRequestOut
-  }
-
-export type ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponse =
-  ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses[keyof ReviewAidRequestAdditionApiFinancialAidRequestsYearAdditionsAdditionIdReviewPostResponses]
 
 export type GetFormIntakeApiFinancialAidIntakeYearFormsGetData = {
   body?: never

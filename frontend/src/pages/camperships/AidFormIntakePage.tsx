@@ -28,7 +28,7 @@ import {
 import { FindUnlistedPanel } from '../../components/camperships/intake/FindUnlistedPanel'
 import { IgnoreResponseEditor } from '../../components/camperships/intake/IgnoreResponseEditor'
 import { LinkResponsePanel } from '../../components/camperships/intake/LinkResponsePanel'
-import { CheckRequestEditor } from '../../components/camperships/intake/CheckRequestEditor'
+import { RequestEditor } from '../../components/camperships/intake/RequestEditor'
 import { OpenedEditor } from '../../components/camperships/intake/OpenedEditor'
 import {
   IntakeTable,
@@ -44,8 +44,6 @@ import {
   sessionIndex,
   targetFromRow,
   tinyName,
-  unreviewed,
-  askChangedWords,
   type SessionIndex,
 } from '../../components/camperships/intake/intakeModel'
 import type {
@@ -80,11 +78,7 @@ import {
   useAidReviewFormChange,
 } from '../../hooks/camperships/useAidFormResponses'
 import { useAidIntakeForms } from '../../hooks/camperships/useAidIntake'
-import {
-  useAidReopenGaps,
-  useAidReviewAddition,
-  useAidReviewGaps,
-} from '../../hooks/camperships/useAidIntakeWrites'
+import { useAidReopenGaps, useAidReviewGaps } from '../../hooks/camperships/useAidIntakeWrites'
 import { useAidCancellation } from '../../hooks/camperships/useAidWrites'
 import { useAidProgramNames } from '../../hooks/camperships/useAidProgramNames'
 import { useAidSessionRecords } from '../../hooks/camperships/useAidSessionNames'
@@ -114,14 +108,7 @@ interface Editing {
 function fixTitle(fix: RowFix, row: FormIntakeRowOut, names: SessionIndex): string {
   const who = camperLabel(row)
   const on = (sid: number | null) => (sid === null ? '' : fullName(sid, names))
-  const request = (row.became ?? []).find((b) => b.request_id === fix.requestId)
   switch (fix.kind) {
-    case 'check':
-      return `Open ${who}'s ${on(fix.sessionCmId)} request, made from the amount entered at registration: Looks Right, or Correct…`
-    case 'update':
-      return request?.ask_changed
-        ? `${askChangedWords(request.ask_changed)} Opens the request on the new amount: saving updates it and takes the row off Needs a look`
-        : `Update ${who}'s ${on(fix.sessionCmId)} request to the amount the family entered`
     case 'cancel':
       return `${who} is no longer registered for ${on(fix.sessionCmId)}: cancel the request still open on it`
     case 'reason':
@@ -236,7 +223,6 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
     setParam('show', value === defaultSegment(closed) ? null : value)
   }
 
-  const review = useAidReviewAddition()
   const reviewGaps = useAidReviewGaps()
   const reopenGaps = useAidReopenGaps()
   const reviewChange = useAidReviewFormChange()
@@ -418,44 +404,9 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
               )
           },
         }
-      const rule = unreviewed(r)
-      // Nothing to review on a request whose session is unsettled or that was left on a session: its fix is the work.
-      if (
-        rule === undefined ||
-        rule.status === 'session_unclear' ||
-        (r.left_sessions ?? []).some((l) => l.session_cm_id === rule.session_cm_id)
-      )
-        return null
-      const askNow = rule.ask_changed ?? null
-      return {
-        label: 'Mark Reviewed',
-        tone: 'quiet',
-        title:
-          askNow !== null && !askNow.reviewed
-            ? `${askChangedWords(askNow)} Nothing changes the request on its own: update it if needed, then Mark Reviewed. It leaves Needs a look until the amount changes again`
-            : 'The request made from the amount entered at registration is right: it leaves Needs a look',
-        disabled: review.isPending,
-        onClick: () => {
-          setEditing(null)
-          review
-            .mutateAsync({ year: view.year, additionId: rule.addition_id ?? '' })
-            .then(() => {
-              keep(r.key)
-              setStatus(
-                ok(
-                  `✓ Marked reviewed: ${camperLabel(r)}'s request from the amount entered at registration`
-                )
-              )
-            })
-            .catch((caught: unknown) =>
-              setStatus(
-                warn(caught instanceof Error ? caught.message : "Couldn't mark it reviewed")
-              )
-            )
-        },
-      }
+      return null
     }
-  }, [canWork, review, reviewChange, reviewGaps, reopenGaps, view.year, keep, names, open])
+  }, [canWork, reviewChange, reviewGaps, reopenGaps, view.year, keep, names, open])
 
   /** B4: the fix a row's button (or chip) opened, in place under the row. */
   const rowEditor = useCallback(
@@ -473,16 +424,13 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
               onCancel={onCancelEdit}
             />
           )
-        case 'check':
-        case 'update':
         case 'view':
           return request === undefined ? null : (
-            <CheckRequestEditor
+            <RequestEditor
               row={row}
               request={request}
               names={names}
               view={view}
-              mode={edit.kind}
               onSaved={(words) => onFixed(row, words)}
               onCancel={onCancelEdit}
             />
@@ -752,7 +700,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
  * `/aid/requests/intake` (spec 71 §2.4; owner Q1-A to Q5-A): Requests › Form intake. Every aid form answer and
  * registration ask this season, the request it became or why not, and CampMinder's camp aid on the family. One read;
  * the filter (`?show=`) and Season's chip (`?cmaid=1`) live in the URL. Casework adds the requests the form never
- * named and marks rule-made ones reviewed.
+ * named.
  */
 export default function AidFormIntakePage() {
   const year = useYear()
