@@ -25,6 +25,7 @@ function camper(overrides: Partial<DrilldownAttendee>): DrilldownAttendee {
     grade: 6,
     gender: 'F',
     session_name: 'Session 2',
+    session_type: 'main',
     session_cm_id: 1001,
     status: 'enrolled',
     is_returning: false,
@@ -34,6 +35,7 @@ function camper(overrides: Partial<DrilldownAttendee>): DrilldownAttendee {
 
 const session = (name: string, cmId: number, applied: string) => ({
   session_name: name,
+  session_type: 'main',
   session_cm_id: cmId,
   effective_date: applied,
   enrollment_date: applied,

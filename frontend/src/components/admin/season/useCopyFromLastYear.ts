@@ -21,7 +21,7 @@ import {
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, adultRegWeekends, setupName } from './seasonSetupModel'
+import { FEE_FIELDS, adultRegWeekends, setupNames } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -101,9 +101,11 @@ function previewOf(
   now: SeasonReads,
   lineages: SessionLineageMap
 ): PopulatePreview {
-  // The names the card shows, so a weekend reads the same in both places.
-  const targets = liveOnly(now.sessions).map((s) => ({ ...s, name: setupName(s).name }))
   const priceOf = new Map(now.facts.prices.map((p) => [p.cm_id, p]))
+  const live = liveOnly(now.sessions)
+  // The names the card shows, out of the sessions it lists (`useAdminSessions`), so a weekend reads the same in both.
+  const nameOf = setupNames(live.filter((s) => !priceOf.get(s.cm_id)?.placeholder))
+  const targets = live.map((s) => ({ ...s, name: nameOf(s).name }))
   const takesAFee = (s: SessionData) => {
     const p = priceOf.get(s.cm_id)
     return !p?.not_running && !p?.cancelled && !p?.placeholder

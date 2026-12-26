@@ -8,7 +8,7 @@ import { RangeField } from '../../kit/RangeField'
 import { DarkTipCard, HelpMarkTip } from '../../kit/HoverTip'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_FIELD } from '../../kit/tokens'
 
 // ============ INPUT COMPONENTS ============
 
@@ -93,7 +93,7 @@ export function NumberInput({ value, onChange, config = {} }: NumberInputProps) 
         step={step}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${KIT_FIELD_LOOKS.configNumber} w-20`}
+        className={`${KIT_FIELD} w-20 text-center tabular-nums`}
       />
       {suffix && <span className="text-muted-foreground text-sm">{suffix}</span>}
     </div>
@@ -113,7 +113,7 @@ export function SelectInput({ value, onChange, config = {} }: SelectInputProps) 
   const { placeholder = 'Select...', options = [] } = config
 
   return (
-    <NativeSelect look="configInput" value={value} onChange={(e) => onChange(e.target.value)}>
+    <NativeSelect look="field" value={value} onChange={(e) => onChange(e.target.value)}>
       {placeholder && <option value="">{placeholder}</option>}
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
@@ -139,7 +139,7 @@ export function TextInput({ value, onChange, config = {} }: TextInputProps) {
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className={`${KIT_FIELD_LOOKS.configText} w-24`}
+      className={`${KIT_FIELD} w-24`}
     />
   )
 }

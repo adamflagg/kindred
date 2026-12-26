@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { GRID_ROWS } from '../requests/gridFixtures'
+import { GRID_ROWS, gridRow, ROW_AVERY, roundOut } from '../requests/gridFixtures'
 import { NO_FILTERS, requestView } from '../requests/views'
 import { DEFAULT_ORDER, gridFiltersFrom, walkPosition, walkStops } from './queueWalk'
 
@@ -28,6 +28,27 @@ describe('walkStops (§3.5; D14; Decision 29)', () => {
       program: 'quest',
     })
     expect(stops.map((s) => s.householdCmId)).toEqual([1000005])
+  })
+
+  it('sorts a late match under the R1 filter by the amount the grid shows, the match’s', () => {
+    const both = gridRow({
+      ...ROW_AVERY,
+      rounds: [...ROW_AVERY.rounds, roundOut(2, 'needs_offer', { ask: 1200, decided: 780 })],
+    })
+    const offer = gridRow({
+      request_id: 'reqpilar0000007',
+      household_cm_id: 1000041,
+      rounds: [roundOut(1, 'needs_offer', { ask: 900, decided: 600 })],
+      queues: ['needs_offer'],
+    })
+    const stops = walkStops(
+      [offer, both],
+      requestView('needs-offer'),
+      TODAY,
+      { ...NO_FILTERS, round: 1 },
+      { ...DEFAULT_ORDER, sort: 'decided:asc' }
+    )
+    expect(stops.map((s) => s.householdCmId)).toEqual([1000031, 1000041])
   })
 
   it("reads the grid's filters and Show IDs back from the household link", () => {

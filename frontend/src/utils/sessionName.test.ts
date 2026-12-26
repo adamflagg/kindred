@@ -1,22 +1,22 @@
 /**
  * `sessionName` — the one session-name entry point (kindred#2763).
  *
- * One row per program per form. The per-call-site pins, which are the
- * pixel-identical evidence for the move itself, live beside this file in
- * `sessionName.pins.test.ts`; this file pins the TABLE, so a reader can see
- * every rendering of one program side by side.
+ * One row per program per form, so a reader can see every rendering of one
+ * program side by side. The wider corpus is in `sessionName.pins.test.ts`.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
-import { SESSION_NAME_FORMS, sessionName } from './sessionName'
+import { namesApart } from './namesApart'
+import { SESSION_NAME_FORMS, seasonSessionNames, sessionName } from './sessionName'
 import type { SessionNameForm } from './sessionName'
 
 type Row = Readonly<Record<SessionNameForm, string>>
 
 /**
- * [program, session_type, name, output per form]. The AG row is the five
- * renderings of one session the issue was filed about; they stay five until
- * #2790 reconciles them.
+ * [program, session_type, name, output per form]. Three forms and no more: owner, 2026-12-23 (#2790).
  */
 const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
   [
@@ -25,11 +25,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Session 2 (Grades 4-6)',
     {
       full: 'Session 2 (Grades 4-6)',
-      identity: 'Session 2 (Grades 4-6)',
-      title: 'Session 2 (Grades 4-6)',
       short: 'Session 2 (Grades 4-6)',
-      matrix: 'Session 2 (Grades 4-6)',
-      chart: 'Session 2 (4-6)',
       tiny: 'S2', // #2790 owner ruling 2026-10-09 (was '2')
     },
   ],
@@ -39,11 +35,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Session 2a',
     {
       full: 'Session 2a',
-      identity: 'Session 2a',
-      title: 'Session 2a',
       short: 'Session 2a',
-      matrix: 'Session 2a',
-      chart: 'Session 2a',
       tiny: 'S2a', // #2790 owner ruling 2026-10-09 (was '2a')
     },
   ],
@@ -53,11 +45,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Taste of Camp 2',
     {
       full: 'Taste of Camp 2',
-      identity: 'Taste of Camp 2',
-      title: 'Taste of Camp 2',
       short: 'Taste of Camp 2',
-      matrix: 'Taste of Camp 2',
-      chart: 'Taste of Camp 2',
       tiny: 'Taste 2',
     },
   ],
@@ -67,11 +55,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'All-Gender Cabin-Session 2 (7th & 8th grades)',
     {
       full: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
-      identity: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
-      title: 'Session 2',
       short: 'AG 2 (7-8)',
-      matrix: 'AG Session 2 (7th & 8th)',
-      chart: 'All-Gender 2',
       tiny: 'AG 2', // #2790 owner ruling 2026-10-09 (was '2')
     },
   ],
@@ -81,11 +65,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Teen Adventure Quests',
     {
       full: 'Teen Adventure Quests',
-      identity: 'Teen Adventure Quests',
-      title: 'Teen Adventure Quests',
       short: 'Teen Adventure Quests',
-      matrix: 'Teen Adventure Quests',
-      chart: 'Teen Adventure Quests',
       // #2790: an unmapped quest reads as its name whole, never an invented
       // abbreviation (was the generic 'Quest').
       tiny: 'Teen Adventure Quests',
@@ -97,11 +77,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'SCIT: Rising 12th',
     {
       full: 'SCIT: Rising 12th',
-      identity: 'SCIT',
-      title: 'SCIT: Rising 12th',
       short: 'SCIT: Rising 12th',
-      matrix: 'SCIT: Rising 12th',
-      chart: 'SCIT: Rising 12th',
       tiny: 'SCIT: Rising 12th', // #2790: an unmapped teen name reads whole (was '12t')
     },
   ],
@@ -111,11 +87,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Family Camp 5: JFAM Weekend (w/ kids 10 and under)',
     {
       full: 'Family Camp 5: JFAM Weekend (w/ kids 10 and under)',
-      identity: 'Family Camp 5',
-      title: 'Family Camp 5',
       short: 'Family Camp 5', // #2790 owner ruling 2026-10-09: no subtitle
-      matrix: 'Family Camp 5: JFAM Weekend (w/ kids 10 and under)',
-      chart: 'Family Camp 5: JFAM We...',
       tiny: 'FC5',
     },
   ],
@@ -125,11 +97,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Fall Family Camp II',
     {
       full: 'Fall Family Camp II',
-      identity: 'Fall Family Camp II',
-      title: 'Family Camp 5',
-      short: 'Fall Family Camp II',
-      matrix: 'Fall Family Camp II',
-      chart: 'Fall Family Camp II',
+      short: 'Family Camp 5', // #2790, 2026-12-23: as the camper page has always read it
       tiny: 'FC5',
     },
   ],
@@ -139,11 +107,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     "Women's Weekend (3 nights)",
     {
       full: "Women's Weekend (3 nights)",
-      identity: "Women's Weekend (3 nights)",
-      title: "Women's Weekend",
       short: "Women's Weekend",
-      matrix: "Women's Weekend (3 nights)",
-      chart: "Women's Weekend (3 nig...",
       tiny: 'WW', // #2790 owner ruling 2026-10-09 (was the identity whole)
     },
   ],
@@ -154,11 +118,7 @@ const TABLE: ReadonlyArray<readonly [string, string, string, Row]> = [
     'Adult Reg: Family Camp 4 (Labor Day Weekend)',
     {
       full: 'Adult Reg: Family Camp 4 (Labor Day Weekend)',
-      identity: 'Family Camp 4 Adults',
-      title: 'Family Camp 4 Adults',
       short: 'Family Camp 4 Adults',
-      matrix: 'Adult Reg: Family Camp 4 (Labor Day Weekend)',
-      chart: 'Adult Reg: Family Camp...',
       tiny: 'FC4 Adults',
     },
   ],
@@ -180,7 +140,7 @@ describe('sessionName — an Adult Reg session reads as its weekend, plus "Adult
     ['Adult Reg: Prospective Families Weekend', 'Prospective Families Weekend'],
     ['adult reg:  Family Camp 2 (Pride Weekend)', 'Family Camp 2: Pride Weekend'],
   ])('%s', (adultReg, weekend) => {
-    for (const form of ['identity', 'title', 'short', 'tiny'] as const) {
+    for (const form of ['short', 'tiny'] as const) {
       expect(sessionName(adultReg, 'family_adult', form)).toBe(
         `${sessionName(weekend, 'family', form)} Adults`
       )
@@ -195,43 +155,26 @@ describe('sessionName — an Adult Reg session reads as its weekend, plus "Adult
 })
 
 describe('sessionName — the closed set of forms', () => {
-  it('is exactly these seven, in length order from longest', () => {
-    expect(SESSION_NAME_FORMS).toEqual([
-      'full',
-      'identity',
-      'title',
-      'short',
-      'matrix',
-      'chart',
-      'tiny',
-    ])
+  it('is exactly these three, longest first (owner, 2026-12-23, #2790)', () => {
+    expect(SESSION_NAME_FORMS).toEqual(['full', 'short', 'tiny'])
   })
 })
 
 describe('sessionName — an empty name', () => {
-  it.each<[SessionNameForm, string]>([
-    ['full', ''],
-    ['identity', ''],
-    ['title', 'Unknown Session'],
-    ['short', ''],
-    ['matrix', ''],
-    ['chart', 'Unknown'],
-    ['tiny', ''],
-  ])('%s → %j', (form, expected) => {
-    expect(sessionName('', undefined, form)).toBe(expected)
-    expect(sessionName('', 'family', form)).toBe(expected)
+  it.each(SESSION_NAME_FORMS)('%s is empty: the page says what a missing name reads as', (form) => {
+    expect(sessionName('', 'main', form)).toBe('')
+    expect(sessionName('', 'family', form)).toBe('')
   })
 })
 
-describe('sessionName — an unknown session_type', () => {
-  it('infers AG from the name only for the short form, and only when no type is given', () => {
-    const ag = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
-    // The metrics rows carry no session_type at all, and have always read
-    // AG off the name.
-    expect(sessionName(ag, undefined, 'short')).toBe('AG 2 (7-8)')
-    // A record that DOES carry a type is taken at its word.
-    expect(sessionName(ag, '', 'short')).toBe(ag)
-    expect(sessionName(ag, 'main', 'short')).toBe(ag)
+describe('sessionName — the type decides, never the name', () => {
+  const ag = 'All-Gender Cabin-Session 2 (7th & 8th grades)'
+  it.each(['', 'main'])('an AG name typed %j is taken at its word', (type) => {
+    expect(sessionName(ag, type, 'short')).toBe(ag)
+  })
+
+  it('an AG cabin named as its parent (the record decided) reads as that name', () => {
+    expect(sessionName('Session 2', 'ag', 'short')).toBe('Session 2')
   })
 })
 
@@ -245,6 +188,7 @@ describe('sessionName — tiny never invents an abbreviation', () => {
   it.each([
     ['Fall Family Camp IV', 'Fall Family Camp IV'],
     ['Summer Family Retreat', 'Summer Family Retreat'],
+    ['Prospective Families Weekend', 'Prospective Families Weekend'],
     ['JFAM Spring Gathering: Sukkot', 'JFAM Spring Gathering'],
     ['Keshet Weekend', 'Keshet Weekend'],
   ])('an unmapped family weekend, %j, reads whole', (name, expected) => {
@@ -262,6 +206,7 @@ describe('sessionName — tiny never invents an abbreviation', () => {
     // adult program still reads whole.
     ['Divorce & Discovery: A Jewish Healing Retreat', 'Divorce & Discovery'],
     ["Men's Retreat 2", "Men's Retreat 2"],
+    ['Winter Service Weekend', 'Winter Service Weekend'],
   ])('an adult program, %j, is never abbreviated', (name, expected) => {
     const tiny = sessionName(name, 'adult', 'tiny')
     expect(tiny).toBe(expected)
@@ -276,259 +221,111 @@ describe('sessionName — tiny never invents an abbreviation', () => {
   })
 })
 
+describe('sessionName — short', () => {
+  // Owner, 2026-09-22: an adult weekend's qualifier (nights, a fee) is noise. A summer name's parenthetical is not.
+  it.each([
+    ["Women's Weekend (2 nights)", 'adult', "Women's Weekend"],
+    ["Men's Weekend", 'adult', "Men's Weekend"],
+    ['Divorce & Discovery: A Jewish Healing Retreat (full price)', 'adult', 'Divorce & Discovery'],
+    ['Spring Service Weekend ($118 fee)', 'adult', 'Spring Service Weekend'],
+    ['Session 2 (Grades 4-6)', 'main', 'Session 2 (Grades 4-6)'],
+  ])('%j (%s) → %s', (name, type, expected) => {
+    expect(sessionName(name, type, 'short')).toBe(expected)
+  })
+
+  it.each([
+    ['All-Gender Cabin-Session 2 (7th - 9th grades)', 'AG 2 (7-9)'],
+    ['Session 4 (All-Gender Cabin)-6th & 7th grades', 'AG 4 (6-7)'],
+    ['Session B (All-Gender Cabins)', 'AG B'],
+    ['AG-Session 3 (4th - 6th grades)', 'AG 3 (4-6)'],
+  ])('AG %j → %s', (name, expected) => {
+    expect(sessionName(name, 'ag', 'short')).toBe(expected)
+  })
+
+  it('never cuts a long name', () => {
+    const long = 'Some Very Long Session Name That Goes On Forever'
+    expect(sessionName(long, 'main', 'short')).toBe(long)
+  })
+})
+
+describe('sessionName — tiny, for summer', () => {
+  // The solver labels its runs with the same words (bunking/session_name.py, test_session_name.py).
+  const { cases } = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../tests/fixtures/session_name_cases.json'), 'utf-8')
+  ) as { cases: Array<{ name: string; session_type: string; tiny: string }> }
+  it.each(cases)('$name ($session_type) → $tiny, as the solver prints it', (c) => {
+    expect(sessionName(c.name, c.session_type, 'tiny')).toBe(c.tiny)
+  })
+
+  it.each([
+    // A 4-digit year is not a cohort number.
+    ['Taste of Camp 2025', 'main', 'Taste'],
+    ['Taste of Camp 10', 'main', 'Taste 10'],
+    ['A Taste of Camp (All-Gender Cabin)', 'ag', 'Taste'],
+    ['Some AG Session 2', 'ag', 'AG 2'],
+    ['Session 2 All-Gender', 'ag', 'AG 2'],
+    ['Camp Week 4', 'main', '4'],
+    ['Week 2a Program', 'main', '2a'],
+    ['Special Event', 'main', 'Special'],
+  ])('%j (%s) → %s', (name, type, expected) => {
+    expect(sessionName(name, type, 'tiny')).toBe(expected)
+  })
+})
+
 /**
- * The old functions' own unit tests, carried over when their exports went
- * (kindred#2763). Only the call changed — `fn(name, type)` became
- * `sessionName(name, type, form)` — and every expectation is as it was.
+ * One clash rule (owner, 2026-12-23, #2790): when two sessions of one season would print the same, both use the next
+ * longer name: tiny, then short, then full.
  */
-describe("sessionName — the retired functions' specs", () => {
-  describe('title (was getSessionDisplayNameFromString)', () => {
-    it('should handle empty session name', () => {
-      expect(sessionName('', undefined, 'title')).toBe('Unknown Session')
-      expect(sessionName('', 'ag', 'title')).toBe('Unknown Session')
-    })
+describe('seasonSessionNames', () => {
+  const ag = (grades: string) => ({
+    name: `All-Gender Cabin-Session 2 (${grades} grades)`,
+    session_type: 'ag',
+  })
+  const s2 = { name: 'Session 2', session_type: 'main' }
+  const adult = (name: string) => ({ name, session_type: 'adult' })
 
-    // Owner ruling 2026-09-22: the raw adult-weekend name is too long for the
-    // camper journey. Same spirit as family's `weekendTitle` — identity before
-    // a colon, then drop ONE trailing parenthetical qualifier (a night count,
-    // a fee, "full price"). A trailing parenthetical is stripped ONLY for
-    // adult weekends: a summer AG name's parenthetical (grades) is meaningful
-    // and must survive untouched (see the non-adult cases below).
-    describe('adult weekends', () => {
-      it('drops a trailing night-count qualifier', () => {
-        expect(sessionName("Women's Weekend", 'adult', 'title')).toBe("Women's Weekend")
-        expect(sessionName("Women's Weekend (2 nights)", 'adult', 'title')).toBe("Women's Weekend")
-        expect(sessionName("Women's Weekend (3 nights)", 'adult', 'title')).toBe("Women's Weekend")
-      })
-
-      it('leaves a name with no qualifier unchanged', () => {
-        expect(sessionName("Men's Weekend", 'adult', 'title')).toBe("Men's Weekend")
-        expect(sessionName('Adults Unplugged', 'adult', 'title')).toBe('Adults Unplugged')
-      })
-
-      it('takes the identity before the colon, then drops a trailing qualifier', () => {
-        expect(sessionName('Divorce & Discovery: A Jewish Healing Retreat', 'adult', 'title')).toBe(
-          'Divorce & Discovery'
-        )
-        expect(
-          sessionName(
-            'Divorce & Discovery: A Jewish Healing Retreat (full price)',
-            'adult',
-            'title'
-          )
-        ).toBe('Divorce & Discovery')
-      })
-
-      it('drops a trailing fee qualifier', () => {
-        expect(sessionName('Spring Service Weekend ($54 fee)', 'adult', 'title')).toBe(
-          'Spring Service Weekend'
-        )
-        expect(sessionName('Spring Service Weekend ($72 fee)', 'adult', 'title')).toBe(
-          'Spring Service Weekend'
-        )
-        expect(sessionName('Spring Service Weekend ($118 fee)', 'adult', 'title')).toBe(
-          'Spring Service Weekend'
-        )
-        expect(sessionName('Spring Service Weekend ($216 fee)', 'adult', 'title')).toBe(
-          'Spring Service Weekend'
-        )
-      })
-
-      it('does not touch a non-adult session with a meaningful parenthetical (AG grades)', () => {
-        expect(sessionName('Session 2 (Grades 4-6)', undefined, 'title')).toBe(
-          'Session 2 (Grades 4-6)'
-        )
-      })
-    })
-
-    it('should transform AG sessions by type', () => {
-      expect(sessionName('Some AG Session', 'ag', 'title')).toBe('Some AG Session')
-      expect(sessionName('AG Session 2', 'ag', 'title')).toBe('Session 2')
-    })
-
-    it('should transform AG sessions by name pattern', () => {
-      expect(sessionName('All-Gender Cabin-Session 2', undefined, 'title')).toBe('Session 2')
-      expect(sessionName('Session 3 All-Gender', undefined, 'title')).toBe('Session 3')
-      expect(sessionName('ag session 3', undefined, 'title')).toBe('Session 3')
-    })
-
-    it('should return original name if no transformation needed', () => {
-      expect(sessionName('Session 2', undefined, 'title')).toBe('Session 2')
-      expect(sessionName('Taste of Camp', undefined, 'title')).toBe('Taste of Camp')
-      expect(sessionName('Family Camp 1', undefined, 'title')).toBe('Family Camp 1')
-    })
+  it('two that would print the same tiny name both print their short one', () => {
+    expect(seasonSessionNames([s2, ag('5th & 6th'), ag('7th & 8th')], 'tiny')).toEqual([
+      'S2',
+      'AG 2 (5-6)',
+      'AG 2 (7-8)',
+    ])
   })
 
-  describe('chart (was getSessionChartLabel)', () => {
-    it('should return "Unknown" for empty session name', () => {
-      expect(sessionName('', undefined, 'chart')).toBe('Unknown')
-    })
-
-    it('should return taste session name as-is', () => {
-      expect(sessionName('Taste of Camp', undefined, 'chart')).toBe('Taste of Camp')
-      expect(sessionName('Taste of Camp 2', 'taste', 'chart')).toBe('Taste of Camp 2')
-      expect(sessionName('Taste of Camp 2025', 'taste', 'chart')).toBe('Taste of Camp 2025')
-    })
-
-    it('should abbreviate AG sessions and preserve grade ranges', () => {
-      expect(sessionName('All-Gender Cabin-Session 2', 'ag', 'chart')).toBe('All-Gender 2')
-      expect(sessionName('All-Gender Cabin-Session 2 (Grades 6-8)', 'ag', 'chart')).toBe(
-        'All-Gender 2 (6-8)'
-      )
-      expect(sessionName('All-Gender Cabin-Session 3 (Grades 3-5) 2025', undefined, 'chart')).toBe(
-        'All-Gender 3 (3-5)'
-      )
-      expect(sessionName('AG Session 4', 'ag', 'chart')).toBe('All-Gender 4')
-    })
-
-    it('should preserve main session format', () => {
-      expect(sessionName('Session 2', undefined, 'chart')).toBe('Session 2')
-      expect(sessionName('Session 3', 'main', 'chart')).toBe('Session 3')
-    })
-
-    it('should preserve embedded session format', () => {
-      expect(sessionName('Session 2a', 'embedded', 'chart')).toBe('Session 2a')
-      expect(sessionName('Session 3b', undefined, 'chart')).toBe('Session 3b')
-    })
-
-    it('should truncate very long names without grade ranges', () => {
-      expect(
-        sessionName('Some Very Long Session Name That Goes On Forever', undefined, 'chart')
-      ).toBe('Some Very Long Session...')
-    })
+  it('goes on to the full name when the short ones are the same too', () => {
+    const [two, three] = [adult("Women's Weekend (2 nights)"), adult("Women's Weekend (3 nights)")]
+    expect(seasonSessionNames([two, three], 'tiny')).toEqual([two.name, three.name])
+    expect(seasonSessionNames([two, three], 'short')).toEqual([two.name, three.name])
   })
 
-  // #2790 owner ruling 2026-10-09: "Session N" reads S<N> and an AG session reads
-  // AG <N> (both were the bare number). Fallbacks below are unchanged.
-  describe('tiny (was getSessionShorthand)', () => {
-    it('should return empty string for empty session name', () => {
-      expect(sessionName('', undefined, 'tiny')).toBe('')
-    })
-
-    it('should return "Taste" for Taste of Camp sessions', () => {
-      expect(sessionName('Taste of Camp', undefined, 'tiny')).toBe('Taste')
-      // 4-digit year suffixes must not be mistaken for cohort numbers.
-      expect(sessionName('Taste of Camp 2025', 'taste', 'tiny')).toBe('Taste')
-      // Split cohorts must be distinguishable on solver-debug source labels.
-      expect(sessionName('Taste of Camp 1', undefined, 'tiny')).toBe('Taste 1')
-      expect(sessionName('Taste of Camp 2', undefined, 'tiny')).toBe('Taste 2')
-      // Two-digit cohorts supported in case the camp scales beyond 9.
-      expect(sessionName('Taste of Camp 10', undefined, 'tiny')).toBe('Taste 10')
-    })
-
-    it('should extract session number from "Session N" format', () => {
-      expect(sessionName('Session 2', undefined, 'tiny')).toBe('S2')
-      expect(sessionName('Session 3', undefined, 'tiny')).toBe('S3')
-      expect(sessionName('Session 2a', undefined, 'tiny')).toBe('S2a')
-      expect(sessionName('Session 3b', undefined, 'tiny')).toBe('S3b')
-    })
-
-    it('should extract number from AG sessions', () => {
-      expect(sessionName('AG Session 2', 'ag', 'tiny')).toBe('AG 2')
-      expect(sessionName('All-Gender Cabin-Session 3', undefined, 'tiny')).toBe('AG 3')
-      expect(sessionName('Session 2 All-Gender', undefined, 'tiny')).toBe('AG 2')
-    })
-
-    it('should fallback to number extraction', () => {
-      expect(sessionName('Camp Week 4', undefined, 'tiny')).toBe('4')
-      expect(sessionName('Week 2a Program', undefined, 'tiny')).toBe('2a')
-    })
-
-    it('should return first word as last resort', () => {
-      expect(sessionName('Family Camp', undefined, 'tiny')).toBe('Family')
-      expect(sessionName('Special Event', undefined, 'tiny')).toBe('Special')
-    })
-
-    it('should handle AG session type parameter', () => {
-      expect(sessionName('Some AG Session 2', 'ag', 'tiny')).toBe('AG 2')
-    })
+  it('skips a short name that says less than the tiny one', () => {
+    // Both read "Taste"; the cabin's short form is a bare "AG", which names no session.
+    const [taste, cabin] = [
+      { name: 'Taste of Camp', session_type: 'main' },
+      { name: 'A Taste of Camp (All-Gender Cabin)', session_type: 'ag' },
+    ]
+    expect(seasonSessionNames([taste, cabin], 'tiny')).toEqual([taste.name, cabin.name])
   })
 
-  // getSessionChartLabel took a date lookup it had long since stopped reading;
-  // the argument is gone, and its cases still pin the chart form.
-  describe('chart — the retired date-lookup cases', () => {
-    it('should return taste session name as-is, ignoring date lookup', () => {
-      expect(sessionName('Taste of Camp 1', undefined, 'chart')).toBe('Taste of Camp 1')
-      expect(sessionName('Taste of Camp 2', undefined, 'chart')).toBe('Taste of Camp 2')
-    })
-
-    it('should not transform taste session names with date lookup', () => {
-      expect(sessionName('Taste of Camp', 'taste', 'chart')).toBe('Taste of Camp')
-    })
-
-    it('should not append date to non-Taste sessions', () => {
-      expect(sessionName('Session 2', 'main', 'chart')).toBe('Session 2')
-      expect(sessionName('Session 3', 'main', 'chart')).toBe('Session 3')
-    })
-
-    it('should work without date lookup (backward compatibility)', () => {
-      expect(sessionName('Taste of Camp', undefined, 'chart')).toBe('Taste of Camp')
-      expect(sessionName('Taste of Camp 2', undefined, 'chart')).toBe('Taste of Camp 2')
-      expect(sessionName('Session 2', undefined, 'chart')).toBe('Session 2')
-    })
+  it('a name nothing clashes with stays as it is', () => {
+    expect(seasonSessionNames([s2, ag('7th & 8th')], 'tiny')).toEqual(['S2', 'AG 2'])
   })
 
-  describe('short, untyped (was shortenSessionName)', () => {
-    it('should return non-AG session names unchanged', () => {
-      expect(sessionName('Session 2', undefined, 'short')).toBe('Session 2')
-      expect(sessionName('Session 4', undefined, 'short')).toBe('Session 4')
-      expect(sessionName('Taste of Camp', undefined, 'short')).toBe('Taste of Camp')
-    })
-
-    it('should shorten current-format AG names with grade ranges', () => {
-      expect(sessionName('All-Gender Cabin-Session 2 (7th - 9th grades)', undefined, 'short')).toBe(
-        'AG 2 (7-9)'
-      )
-      expect(sessionName('All-Gender Cabin-Session 4 (4th - 6th grades)', undefined, 'short')).toBe(
-        'AG 4 (4-6)'
-      )
-    })
-
-    it('should shorten older-format AG names with grade ranges', () => {
-      expect(sessionName('Session 4 (All-Gender Cabin)-6th & 7th grades', undefined, 'short')).toBe(
-        'AG 4 (6-7)'
-      )
-    })
-
-    it('should shorten AG names without grade ranges', () => {
-      expect(sessionName('Session B (All-Gender Cabins)', undefined, 'short')).toBe('AG B')
-    })
-
-    it('should handle AG prefix in name', () => {
-      expect(sessionName('AG-Session 3 (4th - 6th grades)', undefined, 'short')).toBe('AG 3 (4-6)')
-    })
+  it('one session listed twice does not clash with itself', () => {
+    expect(seasonSessionNames([s2, s2], 'tiny')).toEqual(['S2', 'S2'])
   })
+})
 
-  describe('matrix (was formatAgSessionLabel)', () => {
-    it('keeps "Session N" and ordinal grades, dropping "All-Gender Cabin-" and "grades"', () => {
-      expect(
-        sessionName('All-Gender Cabin-Session 2 (7th & 8th grades)', undefined, 'matrix')
-      ).toBe('AG Session 2 (7th & 8th)')
-      expect(
-        sessionName('All-Gender Cabin-Session 3 (9th & 10th grades)', undefined, 'matrix')
-      ).toBe('AG Session 3 (9th & 10th)')
-    })
-
-    it('preserves a dash connector in the grade range', () => {
-      expect(
-        sessionName('All-Gender Cabin-Session 4 (4th - 6th grades)', undefined, 'matrix')
-      ).toBe('AG Session 4 (4th - 6th)')
-    })
-
-    it('handles older-format AG names', () => {
-      expect(
-        sessionName('Session 4 (All-Gender Cabin)-6th & 7th grades', undefined, 'matrix')
-      ).toBe('AG Session 4 (6th & 7th)')
-    })
-
-    it('handles AG names without a grade range', () => {
-      expect(sessionName('Session B (All-Gender Cabins)', undefined, 'matrix')).toBe('AG Session B')
-    })
-
-    it('returns non-AG names unchanged', () => {
-      expect(sessionName('Session 2', undefined, 'matrix')).toBe('Session 2')
-      expect(sessionName('Taste of Camp 2', undefined, 'matrix')).toBe('Taste of Camp 2')
-    })
+describe('namesApart', () => {
+  it('a longer name that meets another short one moves that one on too', () => {
+    // The first two clash on "A" and climb to "B"/"C"; "B" is then the third one's, which climbs in turn.
+    expect(
+      namesApart([
+        ['A', 'B', 'B one'],
+        ['A', 'C'],
+        ['B', 'B two'],
+      ])
+    ).toEqual(['B one', 'C', 'B two'])
   })
 })
 
@@ -556,7 +353,7 @@ describe('sessionName — #2790 tiny vocabulary', () => {
 
   it.each([
     ['Northwest Canada Quest', 'NW Canada'],
-    ['Quest H20', 'H2O'],
+    ['Quest H20', 'H20'], // #2790, 2026-12-23: CampMinder's zero
     ['Rock and River Quest', 'Rock & River'],
     ['Sierra Slam Quest', 'Sierra Slam'],
     ['Surf `n` Turf Quest', 'Surf n Turf'],
@@ -564,13 +361,11 @@ describe('sessionName — #2790 tiny vocabulary', () => {
     ['Women of the Wild Quest', 'WotW'],
   ])('quest %j → %s', (name, expected) => {
     expect(sessionName(name, 'quest', 'tiny')).toBe(expected)
-    expect(sessionName(name, undefined, 'tiny')).toBe(expected)
   })
 
-  // Final audit (#2790 quirks): CampMinder's "H20" has a digit zero and "`n`" has backticks; the
-  // short form reads the words the camp means.
+  // The backticks go; the zero stays, as CampMinder has it (owner, 2026-12-23).
   it.each([
-    ['Quest H20', 'Quest H2O'],
+    ['Quest H20', 'Quest H20'],
     ['Surf `n` Turf Quest', 'Surf n Turf Quest'],
     ['Rock and River Quest', 'Rock and River Quest'],
     ['Women of the Wild Quest', 'Women of the Wild Quest'],
@@ -709,16 +504,17 @@ describe('sessionName — #2790 short vocabulary', () => {
     ['Family Camp 5: JFAM Weekend (w/ kids 10 and under)', 'Family Camp 5'],
     ['Family Camp 10: Labor Day Weekend', 'Family Camp 10'],
     ['Family Camp 3', 'Family Camp 3'],
-    // Un-numbered names stay as short does today.
     ['Ready, Set, Camp', 'Ready, Set, Camp'],
     ['Winter Family Camp', 'Winter Family Camp'],
-    ['JFAM Winter Family Camp', 'JFAM Winter Family Camp'],
-    ['Spring Family Camp', 'Spring Family Camp'],
+    // #2790, 2026-12-23: the camper page's two rules, now every page's.
+    ['JFAM Winter Family Camp', 'Winter Family Camp'],
+    ['Spring Family Camp', 'Family Camp 1'],
+    ['Prospective Families Weekend', 'Prospective Families Weekend'],
   ])('Family Camp short carries no subtitle: %j → %s', (name, expected) => {
     expect(sessionName(name, 'family', 'short')).toBe(expected)
   })
 
-  it('leaves everything else exactly as short renders today', () => {
+  it('leaves everything else whole', () => {
     expect(sessionName('Session 2', 'main', 'short')).toBe('Session 2')
     expect(sessionName('Rock and River Quest', 'quest', 'short')).toBe('Rock and River Quest')
     expect(sessionName("Women's Weekend (3 nights)", 'adult', 'short')).toBe("Women's Weekend")

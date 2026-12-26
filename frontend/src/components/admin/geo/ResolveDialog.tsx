@@ -22,8 +22,7 @@ import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
-import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_GLYPH, KIT_FIELD_LABEL, KIT_FIELD_SEARCH } from '../../../kit/tokens'
 
 interface ResolveDialogProps {
   open: boolean
@@ -186,7 +185,7 @@ export function ResolveDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="latitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="latitude" className={`${KIT_FIELD_LABEL} mb-1`}>
                 Latitude
               </label>
               <input
@@ -196,11 +195,11 @@ export function ResolveDialog({
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
                 placeholder="e.g. 37.7749"
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
             <div>
-              <label htmlFor="longitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="longitude" className={`${KIT_FIELD_LABEL} mb-1`}>
                 Longitude
               </label>
               <input
@@ -210,7 +209,7 @@ export function ResolveDialog({
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
                 placeholder="e.g. -122.4194"
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
           </div>
@@ -230,7 +229,7 @@ export function ResolveDialog({
         <div className="space-y-4">
           {/* Search input */}
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+            <Search className={KIT_FIELD_GLYPH} />
             <input
               ref={searchInputRef}
               type="text"
@@ -240,7 +239,7 @@ export function ResolveDialog({
                 setSelectedEntry(null)
               }}
               placeholder="Search existing entries..."
-              className={`${KIT_FIELD_LOOKS.geoDialogSearch} w-full`}
+              className={`${KIT_FIELD_SEARCH} w-full`}
               // Open-time focus lands here via ui/Modal (first focusable in the
               // body); the "Back" return path lands here via the branch-switch
               // effect above.
@@ -342,7 +341,7 @@ export function ResolveDialog({
         /* Mode A: Create new canonical form */
         <div className="space-y-4">
           <div>
-            <label htmlFor="canonical-name" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+            <label htmlFor="canonical-name" className={`${KIT_FIELD_LABEL} mb-1`}>
               Name
             </label>
             <input
@@ -351,7 +350,7 @@ export function ResolveDialog({
               type="text"
               value={newCanonicalName}
               onChange={(e) => setNewCanonicalName(e.target.value)}
-              className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+              className={`${KIT_FIELD} w-full`}
               // This form only appears once the user has chosen "Create new";
               // the branch-switch effect above puts the caret here so they can
               // start typing immediately instead of re-clicking into it.
@@ -360,7 +359,7 @@ export function ResolveDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="city" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="city" className={`${KIT_FIELD_LABEL} mb-1`}>
                 City
               </label>
               <input
@@ -368,11 +367,11 @@ export function ResolveDialog({
                 type="text"
                 value={newCity}
                 onChange={(e) => setNewCity(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
             <div>
-              <label htmlFor="state" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
+              <label htmlFor="state" className={`${KIT_FIELD_LABEL} mb-1`}>
                 State
               </label>
               <input
@@ -380,7 +379,7 @@ export function ResolveDialog({
                 type="text"
                 value={newState}
                 onChange={(e) => setNewState(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
+                className={`${KIT_FIELD} w-full`}
               />
             </div>
           </div>

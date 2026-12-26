@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  AVA,
   CHEN_HH,
   EMMA,
   LIAM,
@@ -36,12 +35,15 @@ import {
   footerWords,
   inSegment,
   originOf,
-  originTitle,
+  originReason,
   readSegment,
   defaultSegment,
   removeBlock,
   segmentCounts,
+  cellName,
   sessionIndex,
+  shortName,
+  tinyName,
   sessionOptions,
   startDraft,
   targetFromLine,
@@ -51,8 +53,6 @@ import {
   formEvidence,
   noAidFormWords,
   SEGMENTS,
-  askChangedWords,
-  unreviewed,
 } from './intakeModel'
 
 const names = sessionIndex(SESSIONS)
@@ -89,6 +89,70 @@ describe('segments (owner Q3-A: the server decides Needs a look)', () => {
     expect(segmentCounts(ROWS_2027, false)).toEqual({ look: 5, reg: 2, all: 8 })
     // The chip from Season's line keeps only rows with CampMinder aid on no request (Riley).
     expect(segmentCounts(ROWS_2027, true)).toEqual({ look: 1, reg: 1, all: 1 })
+  })
+})
+
+// Ruling 98: a session reads here as on every other page, so the clash is the season's, not this list's.
+describe('sessionIndex over the season', () => {
+  const FIFTHS = {
+    session_cm_id: 9300201,
+    name: 'All-Gender Cabin-Session 2 (5th & 6th grades)',
+    session_type: 'ag',
+    program_key: 'summer',
+  }
+  const TWO_NIGHTS = {
+    session_cm_id: 9300202,
+    name: "Women's Weekend (2 nights)",
+    session_type: 'adult',
+    program_key: 'adult_weekend',
+  }
+  const list = [FIFTHS, TWO_NIGHTS]
+  const season = [
+    ...list,
+    { name: 'All-Gender Cabin-Session 2 (7th & 8th grades)', session_type: 'ag' },
+    { name: "Women's Weekend (3 nights)", session_type: 'adult' },
+  ]
+  const words = (index: ReturnType<typeof sessionIndex>) =>
+    list.map(({ session_cm_id: id }) => [
+      tinyName(id, index),
+      shortName(id, index),
+      cellName(id, index),
+    ])
+
+  it('takes the longer name when only the season holds the session it clashes with', () => {
+    expect(words(sessionIndex(list, season))).toEqual([
+      ['AG 2 (5-6)', 'AG 2 (5-6)', 'AG 2 (5-6)'],
+      ["Women's Weekend (2 nights)", "Women's Weekend (2 nights)", "Women's Weekend (2 nights)"],
+    ])
+  })
+
+  it('names from its own list until the season is read', () => {
+    expect(words(sessionIndex(list))).toEqual([
+      ['AG 2', 'AG 2 (5-6)', 'AG 2 (5-6)'],
+      ['WW', "Women's Weekend", "Women's Weekend"],
+    ])
+  })
+
+  it('still names a session the season read leaves out', () => {
+    expect(tinyName(9300201, sessionIndex(list, season.slice(2)))).toBe('AG 2 (5-6)')
+  })
+
+  it('keeps both in-training sessions the one SCIT', () => {
+    const cit = {
+      session_cm_id: 9300203,
+      name: 'Counselor In-Training',
+      session_type: 'scit',
+      program_key: 'summer',
+    }
+    const index = sessionIndex(
+      [cit],
+      [cit, { name: 'Specialist In-Training', session_type: 'scit' }]
+    )
+    expect([tinyName, shortName, cellName].map((name) => name(9300203, index))).toEqual([
+      'SCIT',
+      'SCIT',
+      'SCIT',
+    ])
   })
 })
 
@@ -185,27 +249,21 @@ describe('cells', () => {
   })
 })
 
-describe('origin marks (owner Q2-A)', () => {
+describe('origin marks (owner Q2-A; 2026-12-24)', () => {
   it('maps a request to its mark, or none for a form request', () => {
     expect(originOf(became({}))).toBeNull()
     expect(originOf(CHEN_HH.became![0]!)).toBe('added')
-    expect(originOf(AVA.became![1]!)).toBe('reg_ask_review')
-    expect(originOf({ ...AVA.became![1]!, reviewed: true })).toBe('reg_ask')
+    expect(originOf(became({ origin: 'match' }))).toBe('match')
   })
 
-  it('titles an added request with who, when and why', () => {
-    expect(originTitle(CHEN_HH.became![0]!)).toBe(
+  it('says in one line who added a request, when and why', () => {
+    expect(originReason(CHEN_HH.became![0]!)).toBe(
       'Added by Jordan Chen, Jan 22: “Called in before the form opened”'
     )
-    expect(
-      originTitle({
-        ...AVA.became![1]!,
-        reviewed: true,
-        reviewed_by: 'Pat Garcia',
-        reviewed_at: '2027-03-03',
-      })
-    ).toContain('Reviewed by Pat Garcia, Mar 3')
-    expect(originTitle(AVA.became![1]!)).toContain('Mark Reviewed if it is right')
+  })
+
+  it('says nothing for a request the aid form made', () => {
+    expect(originReason(became({}))).toBe('')
   })
 })
 
@@ -400,7 +458,7 @@ describe('the visual audit (2026-10-15)', () => {
       added_at: '2027-03-04 02:00:00.000Z',
       added_reason: 'Assessed by phone',
     })
-    expect(originTitle(added, INTAKE_WORDS)).toBe('Added by Pat, Mar 3: “Assessed by phone”')
+    expect(originReason(added, INTAKE_WORDS)).toBe('Added by Pat, Mar 3: “Assessed by phone”')
   })
 
   it('draws "No aid form: a blank application is made" as a plain line, not a bold lead', () => {
@@ -608,31 +666,5 @@ describe('Form asked for the adult aid form (adult aid form mock v2, K1 a and ca
     expect(askedTitle(grace, adultNames, words)).toBe(
       'Family Camp: Family Camp 4: Labor Day Weekend · $700 · the adult aid form (the Google form)'
     )
-  })
-})
-
-describe('a rule-made request whose family changed its ask (OD-19 ruling 3)', () => {
-  const change = { amount: 600, changed_on: '2027-10-05', made_at: 290, reviewed: false }
-
-  // B3 (owner 2026-12-08): plain words, as the household card says it.
-  it('says the new amount, the day, and what the request is', () => {
-    expect(askChangedWords(change)).toBe(
-      'The family changed the amount entered at registration to $600 (Oct 5). This request is $290.'
-    )
-  })
-
-  it("ruling 7: says the request's current amount, a correction included", () => {
-    expect(askChangedWords({ ...change, request_ask: 450 })).toBe(
-      'The family changed the amount entered at registration to $600 (Oct 5). This request is $450.'
-    )
-  })
-
-  it('offers Mark Reviewed again on a reviewed request whose ask changed since', () => {
-    const form = AVA.became![0]!
-    const rule = AVA.became![1]!
-    const reviewedChanged = { ...rule, reviewed: true, ask_changed: change }
-    expect(unreviewed({ ...AVA, became: [form, reviewedChanged] })).toBe(reviewedChanged)
-    const seen = { ...reviewedChanged, ask_changed: { ...change, reviewed: true } }
-    expect(unreviewed({ ...AVA, became: [form, seen] })).toBeUndefined()
   })
 })

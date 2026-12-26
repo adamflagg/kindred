@@ -15,6 +15,7 @@ import { CurrentYearContext, type CurrentYearContextType } from './useCurrentYea
 
 const listAmbiguousSessionIssues = vi.fn()
 const listLodgingAliases = vi.fn()
+const listLodgingUnits = vi.fn()
 const confirmSessionAttribution = vi.fn()
 const fetchWeekendSessions = vi.fn()
 const fetchSessionAttributionConflicts = vi.fn()
@@ -24,6 +25,7 @@ const toastError = vi.fn()
 vi.mock('../services/lodgingCrud', () => ({
   listAmbiguousSessionIssues: (...args: unknown[]) => listAmbiguousSessionIssues(...args),
   listLodgingAliases: (...args: unknown[]) => listLodgingAliases(...args),
+  listLodgingUnits: (...args: unknown[]) => listLodgingUnits(...args),
   confirmSessionAttribution: (...args: unknown[]) => confirmSessionAttribution(...args),
 }))
 
@@ -98,7 +100,7 @@ const ALIASES = [
     id: 'alias_1',
     alias_string: 'Ridge I',
     member_units: ['u1'],
-    expand: { member_units: [{ id: 'u1', name: 'Ridge I' }] },
+    expand: { member_units: [{ id: 'u1', name: 'Ridge I', code: 'RIDGE-I' }] },
   },
 ]
 
@@ -109,6 +111,10 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   listAmbiguousSessionIssues.mockResolvedValue([ROW_A])
   listLodgingAliases.mockResolvedValue(ALIASES)
+  listLodgingUnits.mockResolvedValue([
+    { id: 'u1', name: 'Ridge I', code: 'RIDGE-I', is_container: false },
+    { id: 'u2', name: 'Willow 2', code: 'WILLOW-2', is_container: false },
+  ])
   fetchWeekendSessions.mockResolvedValue({ year: 2026, sessions: SESSIONS })
   // No evidence by default — every pre-§12.8 expectation in this file is the
   // DEGRADED render, which is the state the queue must keep working in.
@@ -161,6 +167,53 @@ describe('useSessionAttributionQueue', () => {
     })
     const row = result.current.items.find((i) => i.id === 'q1')
     expect(row?.resolvedUnitNames).toEqual(['Ridge I'])
+  })
+
+  it('knows a cabin typed by its own name when no alias covers it', async () => {
+    listAmbiguousSessionIssues.mockResolvedValue([{ ...ROW_A, raw_value: 'Willow 2' }])
+    const { result } = renderHook(() => useSessionAttributionQueue(), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.items[0]?.resolvedUnitNames).toEqual(['Willow 2'])
+    })
+    expect(listLodgingUnits).toHaveBeenCalledWith(2026)
+  })
+
+  // The board's chip keeps this hook mounted on every weekend, and the queue is usually empty.
+  it('does not read the cabin list while the queue is empty', async () => {
+    listAmbiguousSessionIssues.mockResolvedValue([])
+    const { result } = renderHook(() => useSessionAttributionQueue(), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.data).toEqual([])
+    })
+    expect(listLodgingUnits).not.toHaveBeenCalled()
+  })
+
+  // The board's chip draws a count and the closed modal draws nothing, so neither needs a cabin's name.
+  it('does not read the cabin list for a caller that draws no row', async () => {
+    const { result } = renderHook(() => useSessionAttributionQueue({ evidence: false }), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(result.current.items[0]?.resolvedUnitNames).toEqual(['Ridge I'])
+    })
+    expect(listLodgingUnits).not.toHaveBeenCalled()
+  })
+
+  // An alias outranks a cabin's own name, so without the alias list the own name could be the wrong cabin.
+  it('names no cabin from its own name while the alias list is missing', async () => {
+    listAmbiguousSessionIssues.mockResolvedValue([{ ...ROW_A, raw_value: 'Willow 2' }])
+    listLodgingAliases.mockRejectedValue(new Error('network'))
+    const { result } = renderHook(() => useSessionAttributionQueue(), {
+      wrapper: wrapper(YEAR_CONTEXT),
+    })
+    await waitFor(() => {
+      expect(client.getQueryState(['lodging-units', 2026])?.status).toBe('success')
+    })
+    expect(result.current.items[0]?.resolvedUnitNames).toEqual([])
   })
 
   it('labels every candidate weekend and flags the suggested one', async () => {

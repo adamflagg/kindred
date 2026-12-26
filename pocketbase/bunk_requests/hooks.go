@@ -72,6 +72,7 @@ func wireHooks(app core.App) {
 		runRecompute(e)
 		return e.Next()
 	})
+	app.OnRecordDelete("bunk_requests").BindFunc(deleteFreeingMerged)
 	app.OnRecordAfterDeleteSuccess("bunk_requests").BindFunc(func(e *core.RecordEvent) error {
 		runRecompute(e)
 		return e.Next()

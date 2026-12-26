@@ -14,6 +14,7 @@ import type {
   ApiAidToPlaceLine,
   ApiAidToPlaceSuggestion,
 } from '../../../types/api-types'
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import type { HouseholdLabel } from '../household/householdModel'
 import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
@@ -164,7 +165,7 @@ export function candidateDetail(candidate: ApiAidToPlaceCandidate): string {
 
 /** A candidate's session in a one-line cell (§14): FC2 for a Family Camp weekend, the short form for the rest. */
 export const candidateSession = (candidate: ApiAidToPlaceCandidate): string =>
-  aidSessionName(candidate.session, candidate.session_type) || candidate.session
+  aidSessionName(candidate.session, candidate.session_type ?? '')
 
 /** A household-level candidate (a Family Camp request, person 0). */
 const isHouseholdCandidate = (candidate: ApiAidToPlaceCandidate) =>
@@ -779,7 +780,7 @@ export function grantLinesFor<T extends { readonly grant: { readonly household_c
 /** What the page's search reads on a grant line: its three worded cells, the ids and every candidate. */
 export const grantSearch = (
   n: ApiAidNeedsCamper,
-  sessions: ReadonlyMap<number, string> | undefined
+  sessions: SessionRecords | undefined
 ): ReadonlyArray<string | number> => [
   familyLabel(n.grant, n.grant.family_name).text,
   grantLineWords(n),
@@ -792,7 +793,7 @@ export const grantSearch = (
 /** The grant lines the search leaves: the group's table, its heading and the CSV all show these. */
 export const grantLinesMatching = (
   needs: readonly ApiAidNeedsCamper[],
-  sessions: ReadonlyMap<number, string> | undefined,
+  sessions: SessionRecords | undefined,
   query: string
 ): ApiAidNeedsCamper[] => needs.filter((n) => matchesSearch(grantSearch(n, sessions), query))
 
@@ -854,7 +855,7 @@ export const campAidGroupWords = (heading: string) => `Camp aid: ${heading}`
  */
 export function grantCsvRows(
   needs: readonly ApiAidNeedsCamper[],
-  sessions: ReadonlyMap<number, string> | undefined
+  sessions: SessionRecords | undefined
 ): string[][] {
   return needs.map((n) => [
     labelWords(familyLabel(n.grant, n.grant.family_name)),

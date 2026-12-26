@@ -13,7 +13,7 @@ import {
   KIT_BTN2,
   KIT_CARD,
   KIT_CARD_HEADING,
-  KIT_FLABEL,
+  KIT_FIELD_LABEL,
   KIT_FIELD,
   KIT_LINK,
   KIT_PANEL,
@@ -223,7 +223,7 @@ function UnlockForm() {
     <div className={`${KIT_CARD} space-y-2`} data-testid="unlock-panel">
       <h3 className={KIT_CARD_HEADING}>{`Unlock ${String(year)}`}</h3>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <label className={KIT_FLABEL} htmlFor="unlock-reason">
+        <label className={KIT_FIELD_LABEL} htmlFor="unlock-reason">
           Why correct a completed season?
         </label>
         <input

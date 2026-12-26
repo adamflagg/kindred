@@ -117,10 +117,13 @@ type FetchWithAuth = ReturnType<typeof useApiWithAuth>['fetchWithAuth']
 interface GeoSave<TData, TInput> {
   save: (input: TInput, fetchWithAuth: FetchWithAuth) => Promise<TData>
   /** Said when the server refuses it. */
-  failed?: string
-  /** True when it gave campers another name: the page shows that at once, Analytics only after a sync. */
-  renames?: (input: TInput) => boolean
+  failed?: string | ((error: unknown) => string)
+  /** Said once it is saved, when staff would otherwise look for it too early. Null says nothing. */
+  saved?: (input: TInput) => string | null
 }
+
+/** A save that gave campers another name: the page shows that at once, Analytics only after a sync. */
+const RENAMED = 'Saved. Analytics shows it after the next sync.'
 
 /**
  * Every save on the Geographic Data page. It makes all geo reads ask again, not only this category and season: a
@@ -130,20 +133,21 @@ interface GeoSave<TData, TInput> {
  * The app's default mutation handler signs out on a 401, and an `onError` here replaces it; `fetchWithAuth` does the
  * same by itself.
  */
-function useGeoSave<TData, TInput>({
+export function useGeoSave<TData, TInput>({
   save,
   failed = "That wasn't saved. Try again in a minute.",
-  renames = () => false,
+  saved = () => null,
 }: GeoSave<TData, TInput>) {
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
   return useMutation({
     mutationFn: (input: TInput) => save(input, fetchWithAuth),
     onSuccess: (_data, input) => {
-      if (renames(input)) toast.success('Saved. Analytics shows it after the next sync.')
+      const words = saved(input)
+      if (words) toast.success(words)
     },
-    onError: () => {
-      toast.error(failed)
+    onError: (error) => {
+      toast.error(typeof failed === 'string' ? failed : failed(error))
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.geoPrefix() })
@@ -154,7 +158,8 @@ function useGeoSave<TData, TInput>({
 export function useCreateOverride() {
   return useGeoSave({
     save: geoService.createOverride,
-    renames: ({ raw_value, canonical_name }) => !!raw_value && raw_value !== canonical_name,
+    saved: ({ raw_value, canonical_name }) =>
+      raw_value && raw_value !== canonical_name ? RENAMED : null,
   })
 }
 
@@ -183,7 +188,7 @@ export function useMergeCanonical(category: string, year: number) {
   return useGeoSave({
     save: (data: { canonicalName: string; target: string }, fetchWithAuth) =>
       mergeCanonical(data.canonicalName, { target: data.target, category, year }, fetchWithAuth),
-    renames: () => true,
+    saved: () => RENAMED,
   })
 }
 

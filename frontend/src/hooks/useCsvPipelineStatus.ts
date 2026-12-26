@@ -6,7 +6,9 @@ import {
   derivePhase,
   fetchLatestDebugRun,
   fetchSyncStatusPayload,
+  followQueuedUpload,
   readCsvUploadMarker,
+  uploadQueuedInPayload,
   type PipelinePhase,
 } from '../services/csvPipelineStatus'
 import { queryKeys } from '../utils/queryKeys'
@@ -25,7 +27,7 @@ function uploadMarkerIsRecent(marker: string | null): boolean {
 }
 
 export function pollIntervalForPhase(phase: PipelinePhase['phase'] | undefined): number | false {
-  if (phase === 'importing' || phase === 'matching') return ACTIVE_POLL_MS
+  if (phase === 'queued' || phase === 'importing' || phase === 'matching') return ACTIVE_POLL_MS
   // Only poll on idle (waiting for the sync to start). Done/error are terminal —
   // continued polling there would burn requests for no benefit and could
   // re-attribute a later cron sync to a stale marker.
@@ -46,18 +48,19 @@ export function useCsvPipelineStatus() {
         // STALE_TIME_MS is reused; an older one is refetched and lands in the shared entry,
         // where useSyncStatusAPI's observers see it too. fetchQuery joins a fetch already in
         // flight, so the two pollers never send two requests at once.
-        queryClient
-          .fetchQuery({
-            queryKey: queryKeys.syncStatus(),
-            queryFn: () => fetchSyncStatusPayload(fetchWithAuth),
-            staleTime: STALE_TIME_MS,
-          })
-          .then(bunkRequestsSyncFromPayload),
+        queryClient.fetchQuery({
+          queryKey: queryKeys.syncStatus(),
+          queryFn: () => fetchSyncStatusPayload(fetchWithAuth),
+          staleTime: STALE_TIME_MS,
+        }),
         fetchLatestDebugRun(fetchWithAuth),
       ])
       if (syncResult.status === 'rejected') throw syncResult.reason
       const debug = debugResult.status === 'fulfilled' ? debugResult.value : null
-      return derivePhase(syncResult.value, debug, readCsvUploadMarker())
+      const sync = bunkRequestsSyncFromPayload(syncResult.value)
+      const uploadQueued = uploadQueuedInPayload(syncResult.value)
+      followQueuedUpload(sync, uploadQueued)
+      return derivePhase(sync, debug, readCsvUploadMarker(), uploadQueued)
     },
     refetchInterval: (q) => pollIntervalForPhase(q.state.data?.phase),
     staleTime: STALE_TIME_MS,

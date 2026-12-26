@@ -301,7 +301,6 @@ from api.services.financial_aid_payer_shares import ShareSpec
 from api.services.financial_aid_prices_service import FinancialAidPricesService, PricesRepository
 from api.services.financial_aid_program_labels import program_labels, section_words
 from api.services.financial_aid_reconciliation import split_placed
-from api.services.financial_aid_registration_ask import AskHistoryRow, AttendeeDates
 from api.services.financial_aid_reported_recipients_service import (
     ReportedRecipientNotFoundError,
     ReportedRecipientsService,
@@ -809,7 +808,6 @@ async def add_aid_correction(
             body.reason,
             user.email,
             body.request_id,
-            review_addition_id=body.review_addition_id,
         )
     except _ERRORS as exc:
         _raise_http(exc)
@@ -984,32 +982,15 @@ async def retire_aid_request_addition(
     addition_id: PBRecordId,
     user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
 ) -> AddedRequestOut:
-    """Remove an added request, staff-added or rule-made (a registration ask, PR 4b): the addition is retired and its
-    request withdrawn at once. Nothing is deleted; the request keeps its decisions. Removing a rule-made request is
-    permanent: the rule never re-makes a slot that has had an addition. Owner #83: Remove… for a request that's wrong;
-    a family that declined uses Cancel Request… instead."""
+    """Remove an added request: the addition is retired and its request withdrawn at once. Nothing is deleted; the
+    request keeps its decisions. Owner #83: Remove… for a request that's wrong; a family that declined uses Cancel
+    Request… instead."""
     try:
         retired = await _casework().retire_addition(year, addition_id, body.reason, user.email)
     except _ERRORS as exc:
         _raise_http(exc)
     await _rebuild_intake(year)
     return retired
-
-
-@router.post(
-    "/requests/{year}/additions/{addition_id}/review", response_model=AddedRequestOut, dependencies=[_OPEN_YEAR]
-)
-async def review_aid_request_addition(
-    year: _Year,
-    addition_id: PBRecordId,
-    user: AuthUser = Depends(require_permission(Permission.FINANCIAL_AID_CASEWORK)),
-) -> AddedRequestOut:
-    """Mark Reviewed (owner Q2-A): a request the dashboard made from a registration ask is right, so it leaves Form
-    intake's Needs a look. Logged; a second call changes nothing. No rebuild: it changes no request."""
-    try:
-        return await _casework().review_addition(year, addition_id, user.email)
-    except _ERRORS as exc:
-        _raise_http(exc)
 
 
 # -- Requests › Form intake (PR 3): the explain service's reads ---------------------------------------------------------
@@ -2552,14 +2533,6 @@ async def get_today_week(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> Tod
     )
 
 
-async def _registration_ask_reads(year: int) -> tuple[list[AskHistoryRow], list[AttendeeDates]]:
-    repository = FinancialAidDecisionsRepository(pb)
-    history, dated = await asyncio.gather(
-        repository.fetch_registration_ask_history(year), repository.fetch_attendee_dates(year)
-    )
-    return history, dated
-
-
 @router.get("/household-page/{year}/{household_cm_id}", response_model=HouseholdPageResponse)
 async def get_household_page(
     year: _Year, household_cm_id: Annotated[int, Path(gt=0)], user: AuthUser = _VIEW
@@ -2573,7 +2546,6 @@ async def get_household_page(
         ledger=FinancialAidRepository(pb),
         history=EntityLogReads(pb),
         additions=FinancialAidDecisionsRepository(pb).fetch_request_additions,  # PR 3: each added request's card
-        registration_asks=_registration_ask_reads,  # OD-19 ruling 3: a rule-made card's changed ask
         season_cache=aid_season_cache,
         season_done=_season_done_read,  # CLOSED-SEASONS-DONE: the cards draw read-only
     )

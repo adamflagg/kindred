@@ -27,7 +27,9 @@ import type {
   CampSessionsResponse,
 } from '../../types/pocketbase-types'
 import { sortEnrolledFirst } from '../../utils/enrollmentSort'
+import { queryKeys } from '../../utils/queryKeys'
 import { earliestSessionStart } from '../../utils/displayAge'
+import { fetchParentMainSessions } from './fetchCamperJourney'
 import type { SiblingWithEnrollment } from './types'
 
 export interface UseSiblingsResult {
@@ -53,6 +55,27 @@ function compareStartThenName(
   return (a?.name ?? '').localeCompare(b?.name ?? '')
 }
 
+/** Each session's name for the panel: an all-gender cabin's is its parent session's, read off the record (#2790). */
+async function panelNames(
+  sessions: ReadonlyArray<CampSessionsResponse | undefined>,
+  year: number
+): Promise<(session: CampSessionsResponse) => string> {
+  const pairs = sessions.flatMap((s) =>
+    s?.session_type === 'ag' ? [{ year, cmId: s.parent_id }] : []
+  )
+  let parents = new Map<string, CampSessionsResponse>()
+  try {
+    parents = await fetchParentMainSessions(pairs)
+  } catch (err) {
+    console.error('Error resolving AG parent sessions:', err)
+  }
+  return (s) => {
+    const parent =
+      s.session_type === 'ag' ? parents.get(`${String(year)}:${String(s.parent_id)}`) : undefined
+    return parent?.name ?? s.name
+  }
+}
+
 export function useSiblings(
   householdId: number | undefined,
   personCmId: number | null,
@@ -64,7 +87,7 @@ export function useSiblings(
     isLoading,
     error,
   } = useQuery({
-    queryKey: ['camper-siblings', householdId, personCmId, currentYear, viewer],
+    queryKey: queryKeys.camperSiblings(householdId, personCmId, currentYear, viewer),
     queryFn: async () => {
       if (!householdId || householdId === 0 || !personCmId) {
         return []
@@ -133,11 +156,15 @@ export function useSiblings(
             }
             const session = primaryAttendee.expand.session
             const earliestStart = earliestSessionStart(sortedAttendees.map((a) => a.expand.session))
+            const nameOf = await panelNames(
+              sortedAttendees.map((a) => a.expand.session),
+              currentYear
+            )
             const additionalSessions = sortedAttendees
               .slice(1)
               .map((a) => a.expand.session)
               .filter((s): s is CampSessionsResponse => s !== undefined)
-              .map((s) => ({ name: s.name, session_type: s.session_type }))
+              .map((s) => ({ name: nameOf(s), session_type: s.session_type }))
 
             // Try to get bunk assignment. Family camp, adult programs and Adult
             // Reg sessions (kindred#3213) have no cabin here: CampMinder's bunk for a family session is the
@@ -177,7 +204,7 @@ export function useSiblings(
                 session: {
                   id: session.id,
                   cm_id: session.cm_id,
-                  name: session.name,
+                  name: nameOf(session),
                   session_type: session.session_type,
                   start_date: session.start_date,
                   end_date: session.end_date,
@@ -203,9 +230,9 @@ export function useSiblings(
     },
     enabled: !!(householdId && householdId > 0),
     // Deliberately below the app default: each sibling's cabin comes from
-    // bunk_assignments, and none of its writers (board drag-drop, Refresh
-    // Bunking) invalidate 'camper-siblings', so a cached list would keep
-    // showing a cabin the board has since changed.
+    // bunk_assignments. Refresh Bunking and a sync seen on Manage > Sync
+    // invalidate this key, but nothing does when the hourly sync finishes, so a
+    // cached list would keep showing a cabin CampMinder has since changed.
     staleTime: 0,
   })
 

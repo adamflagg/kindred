@@ -46,6 +46,7 @@ const _exhaustiveSocialGraphNode: Required<ApiSocialGraphNode> = {
   staff_satisfaction_status: null,
   first_year: false,
   last_year_session: null,
+  last_year_session_type: null,
   last_year_bunk: null,
 }
 

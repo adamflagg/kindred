@@ -10,7 +10,8 @@ from typing import Any
 
 import pytest
 
-from api.services.admin_audit_log_service import AdminAuditLogService, build_filter, to_entry
+from api.services.admin_audit_log_lines import to_entry
+from api.services.admin_audit_log_service import AdminAuditLogService, build_filter
 
 
 def _row(**fields: Any) -> SimpleNamespace:
@@ -63,34 +64,22 @@ class FakePB:
 
 
 def test_default_filter_hides_sign_ins_and_view_as_stop_rows() -> None:
-    assert build_filter(types=[], actor=None, q=None, sign_ins=False) == (
-        "action != 'view_as_stop' && type != 'sign_in'"
-    )
+    assert build_filter(types=[], actor=None, sign_ins=False) == ("action != 'view_as_stop' && type != 'sign_in'")
 
 
 def test_the_sign_ins_chip_shows_everything() -> None:
-    assert build_filter(types=[], actor=None, q=None, sign_ins=True) == "action != 'view_as_stop'"
+    assert build_filter(types=[], actor=None, sign_ins=True) == "action != 'view_as_stop'"
 
 
 def test_type_buttons_combine_with_the_sign_ins_chip() -> None:
-    assert build_filter(types=["roles", "access"], actor=None, q=None, sign_ins=True) == (
+    assert build_filter(types=["roles", "access"], actor=None, sign_ins=True) == (
         "action != 'view_as_stop' && (type = 'access' || type = 'roles' || type = 'sign_in')"
     )
 
 
-def test_actor_and_q_are_escaped() -> None:
-    got = build_filter(types=["settings"], actor='o"brien@example.com', q="Cabin 14'", sign_ins=False)
+def test_actor_is_escaped() -> None:
+    got = build_filter(types=["settings"], actor='o"brien@example.com', sign_ins=False)
     assert 'actor_email = "o\\"brien@example.com"' in got
-    assert 'target_label ~ "Cabin 14\\\'"' in got
-
-
-def test_q_never_searches_before_after_or_detail() -> None:
-    """Values can be long and would surface family data in results (spec §6)."""
-    got = build_filter(types=[], actor=None, q="Emma Johnson", sign_ins=False)
-    for field in ("actor_name", "actor_email", "target_label", "collection", "record_id", "fields"):
-        assert f'{field} ~ "Emma Johnson"' in got
-    for never in ("before", "after", "detail"):
-        assert never not in got
 
 
 def test_to_entry_splits_fields_and_formats_created() -> None:

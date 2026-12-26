@@ -30,7 +30,8 @@ export interface UseOptimisticValidationResult {
   conflicts: Conflict[]
   hasConflicts: boolean
   canSubmit: boolean
-  validateChange: (params: ValidationParams) => void
+  /** What this change repeats. Act on the answer, not on `conflicts`, which a handler reads a render late. */
+  validateChange: (params: ValidationParams) => Conflict[]
   clearConflicts: () => void
 }
 
@@ -40,14 +41,17 @@ export function useOptimisticValidation(
   const [conflicts, setConflicts] = useState<Conflict[]>([])
 
   const validateChange = useCallback(
-    (params: ValidationParams) => {
+    (params: ValidationParams): Conflict[] => {
       const { requestId, requesterId, newRequesteeId, newType, sessionId } = params
 
       // Find conflicts: requests with same requester, requestee, type, and session
       // Exclude the request being edited from conflict detection
       const foundConflicts: Conflict[] = []
 
-      for (const existing of existingRequests) {
+      // With no camper named (0 or empty, such as an age preference) there is nobody to ask for twice.
+      const candidates = newRequesteeId ? existingRequests : []
+
+      for (const existing of candidates) {
         // Skip if this is the same request being edited
         if (existing.id === requestId) {
           continue
@@ -69,6 +73,7 @@ export function useOptimisticValidation(
       }
 
       setConflicts(foundConflicts)
+      return foundConflicts
     },
     [existingRequests]
   )

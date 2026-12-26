@@ -73,7 +73,7 @@ const STAFF_NOTES = [BUNKING_NOTES_SOURCE, INTERNAL_NOTES_SOURCE] as const
 /**
  * The staff notes as one icon, each note's name and text on hover. No permission
  * check here: the server leaves both blocks out for a caller without
- * `bunking.manage` (`_may_read_staff_notes`, api/routers/lodging.py), so a note
+ * `bunking.manage` (`_may_read_private_notes`, api/routers/lodging.py), so a note
  * that arrived is one this viewer may read.
  */
 export function staffNoteRuns(party: RosterPartyRow): MarkRunSpec[] {

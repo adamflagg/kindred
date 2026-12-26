@@ -1,0 +1,75 @@
+[
+  {
+    "case": "a merge moves the name",
+    "rows": [{ "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School" }],
+    "leads": { "Oakwood Academy": "Oakwood Day School", "Oakwood Day School": "Oakwood Day School" }
+  },
+  {
+    "case": "a mapping ignores capitals, a merge does not",
+    "rows": [
+      { "kind": "mapping", "from": "The Oaks", "to": "Oakwood Academy" },
+      { "kind": "merge", "from": "Riverside Elementary", "to": "Riverbank Elementary" }
+    ],
+    "leads": {
+      "the oaks": "Oakwood Academy",
+      "Riverside Elementary": "Riverbank Elementary",
+      "riverside elementary": "riverside elementary"
+    }
+  },
+  {
+    "case": "a merged name that is mapped later takes the newer choice",
+    "rows": [
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School" },
+      { "kind": "mapping", "from": "Oakwood Academy", "to": "Riverside Elementary" }
+    ],
+    "leads": { "Oakwood Academy": "Riverside Elementary" }
+  },
+  {
+    "case": "a mapped name that is merged later takes the newer choice",
+    "rows": [
+      { "kind": "mapping", "from": "Oakwood Academy", "to": "Riverside Elementary" },
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School" }
+    ],
+    "leads": { "Oakwood Academy": "Oakwood Day School" }
+  },
+  {
+    "case": "choices follow one another to the last name",
+    "rows": [
+      { "kind": "mapping", "from": "The Oaks", "to": "Oakwood Academy" },
+      { "kind": "rename", "from": "Oakwood Academy", "to": "Oakwood Day School" },
+      { "kind": "merge", "from": "Oakwood Day School", "to": "Riverside Elementary" }
+    ],
+    "leads": {
+      "The Oaks": "Riverside Elementary",
+      "Oakwood Academy": "Riverside Elementary",
+      "Oakwood Day School": "Riverside Elementary"
+    }
+  },
+  {
+    "case": "a loop ends at the newest choice",
+    "rows": [
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School" },
+      { "kind": "merge", "from": "Oakwood Day School", "to": "Oakwood Academy" }
+    ],
+    "leads": { "Oakwood Academy": "Oakwood Academy", "Oakwood Day School": "Oakwood Academy" }
+  },
+  {
+    "case": "a mapping that only fixed the capitals stays when the name is merged",
+    "rows": [
+      { "kind": "mapping", "from": "oakwood academy", "to": "Oakwood Academy" },
+      { "kind": "merge", "from": "Oakwood Academy", "to": "Oakwood Day School" }
+    ],
+    "leads": { "oakwood academy": "Oakwood Day School", "Oakwood Academy": "Oakwood Day School" }
+  },
+  {
+    "case": "a row that names nothing new moves nobody",
+    "rows": [
+      { "kind": "rename", "from": "", "to": "Oakwood Academy" },
+      { "kind": "rename", "from": "Riverside Elementary", "to": "Riverside Elementary" }
+    ],
+    "leads": {
+      "Oakwood Academy": "Oakwood Academy",
+      "Riverside Elementary": "Riverside Elementary"
+    }
+  }
+]

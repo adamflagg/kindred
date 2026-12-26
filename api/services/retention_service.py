@@ -576,6 +576,7 @@ class RetentionService:
                 RetentionBySession(
                     session_cm_id=sid,
                     session_name=getattr(session, "name", f"Session {sid}"),
+                    session_type=session_type,
                     base_count=stats["base"],
                     returned_count=stats["returned"],
                     retention_rate=safe_rate(stats["returned"], stats["base"]),
@@ -667,6 +668,7 @@ class RetentionService:
             result.append(
                 RetentionByPriorSession(
                     prior_session=session_name,
+                    session_type=session_type,
                     session_cm_id=out_sid,
                     start_date=getattr(session, "start_date", None),
                     base_count=base_count,

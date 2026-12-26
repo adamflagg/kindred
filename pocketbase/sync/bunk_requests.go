@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/camp/kindred/pocketbase/campminder"
 	"github.com/pocketbase/dbx"
@@ -57,6 +59,26 @@ type BunkRequestsSync struct {
 	// disagreement is logged (see processRow for why). A person absent from this map
 	// (custom field not yet synced for them) falls back to the CSV column unchanged.
 	socializeWithByPerson map[string]string
+	// socializeWithUnread: that field could not be read this run, so a blank CSV cell does not
+	// mean the family cleared its answer.
+	socializeWithUnread bool
+
+	// answeredBefore is the enrolled campers who had an answer stored when this run started.
+	answeredBefore map[int]bool
+	// answersWithRequests is every (camper, field) that has a request of this season, read once,
+	// the first time a blank cell or a new answer is met.
+	answersWithRequests map[answerKey]bool
+	// enrollmentHold is enrollmentDeleteHold as it stood before the enrolled list was read.
+	enrollmentHold string
+	// summerOver is the campers whose requests a cleared answer no longer deletes.
+	summerOver map[int]bool
+	now        func() time.Time
+}
+
+// answerKey is one camper's answer to one question.
+type answerKey struct {
+	personCMID int
+	field      string
 }
 
 // NewBunkRequestsSync creates a new sync service
@@ -65,6 +87,7 @@ func NewBunkRequestsSync(app core.App, client *campminder.Client) *BunkRequestsS
 		BaseSyncService: NewBaseSyncService(app, client),
 		validPersonIDs:  make(map[int]string),
 		csvPersonIDs:    make(map[int]bool),
+		now:             time.Now,
 	}
 }
 
@@ -74,6 +97,7 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 	s.Stats = Stats{}
 	s.SyncSuccessful = false
 	s.csvPersonIDs = make(map[int]bool)
+	s.answersWithRequests = nil
 
 	slog.Info("Starting bunk requests sync from CSV", "path", csvPath)
 	s.LogSyncStart("bunk_requests")
@@ -114,9 +138,20 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 		upload = held // the same file, copied without its upload time: the record keeps the real one
 	}
 
+	// Before the list below, and again at the cleanup: a clean attendee sync that finishes in between
+	// would otherwise vouch for a list read while the table was still short.
+	s.enrollmentHold = enrollmentDeleteHold(s.App, currentYear)
+
 	// Load valid person IDs
 	if err = s.loadValidPersonIDs(); err != nil {
 		return fmt.Errorf("loading valid person IDs: %w", err)
+	}
+
+	if s.answeredBefore, err = enrolledCampersWithAnswers(s.App, currentYear); err != nil {
+		return err
+	}
+	if s.summerOver, err = campersWhoseSummerIsOver(s.App, currentYear, s.now()); err != nil {
+		return err
 	}
 
 	// Parse CSV
@@ -170,6 +205,7 @@ func (s *BunkRequestsSync) RunSync(csvPath string, _ int) error {
 	// means every row falls back to sourcing socialize_with from the CSV column, as
 	// it did before this issue.
 	socializeWithValues, err := loadPersonCustomFieldValuesByCMID(s.App, cmIDSocializeWithBest, currentYear)
+	s.socializeWithUnread = err != nil
 	if err != nil {
 		slog.Warn("Loading socialize_with custom field values failed, sourcing socialize_with from CSV only",
 			"error", err)
@@ -337,15 +373,19 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			return fmt.Errorf("querying existing record for person %d field %s: %w", personID, fieldName, err)
 		}
 
-		// Handle empty fields - delete existing record if present
+		// A blank cell means the family (or staff, for a notes column) cleared the answer, but only when
+		// the row has the cell. The socialize answer's other source, blank here too, has to be read; it
+		// counts when the file has no such column.
 		if strings.TrimSpace(content) == "" {
-			if len(existingRecords) > 0 {
-				// Delete the existing record since CSV field is now empty
-				if err := s.App.Delete(existingRecords[0]); err != nil {
-					return fmt.Errorf("deleting record for person %d field %s: %w", personID, fieldName, err)
+			cleared := hasCell(row, columnIndex, csvColumn)
+			if fieldName == "socialize_with" {
+				_, synced := s.socializeWithByPerson[personPBID]
+				cleared = !s.socializeWithUnread && (cleared || synced)
+			}
+			if cleared {
+				if err := s.withdrawAnswer(existingRecords, answerKey{personID, fieldName}, year); err != nil {
+					return err
 				}
-
-				s.Stats.Deleted++
 			}
 			continue
 		}
@@ -364,9 +404,12 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 				existing.Set("content_hash", newHash)
 				// Clear processed timestamp so Python processor knows to reprocess
 				existing.Set("processed", "")
+				// ...and to replace the requests made from the old text. An answer can be read again
+				// with its text unchanged (reconcile_request_lifecycle), and then they stay.
+				existing.Set("content_changed", true)
 
-				if err := s.App.Save(existing); err != nil {
-					return fmt.Errorf("updating record for person %d field %s: %w", personID, fieldName, err)
+				if err := s.saveChangedAnswer(existing, answerKey{personID, fieldName}, year); err != nil {
+					return err
 				}
 
 				s.Stats.Updated++
@@ -388,7 +431,18 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 			record.Set("content_hash", newHash)
 			// Created and updated fields will be automatically set by PocketBase
 
-			if err := s.App.Save(record); err != nil {
+			// Requests can be left from an answer cleared while the processor was still reading it.
+			// The new answer replaces them, but for those of a finished summer (withdrawAnswer).
+			key := answerKey{personID, fieldName}
+			if err := s.loadAnswersWithRequests(year); err != nil {
+				return err
+			}
+			if s.answersWithRequests[key] && !s.summerOver[personID] {
+				record.Set("content_changed", true)
+				if err := s.saveChangedAnswer(record, key, year); err != nil {
+					return err
+				}
+			} else if err := s.App.Save(record); err != nil {
 				return fmt.Errorf("creating record for person %d field %s: %w", personID, fieldName, err)
 			}
 
@@ -396,6 +450,168 @@ func (s *BunkRequestsSync) processRow(row []string, columnIndex map[string]int, 
 		}
 	}
 
+	return nil
+}
+
+// saveChangedAnswer stores an answer's new text. The processor will delete the requests made from the
+// old one, so the answers that shared them are read again with it.
+func (s *BunkRequestsSync) saveChangedAnswer(answer *core.Record, key answerKey, year int) error {
+	err := s.App.RunInTransaction(func(txApp core.App) error {
+		if err := txApp.Save(answer); err != nil {
+			return fmt.Errorf("saving the answer: %w", err)
+		}
+		requests, err := machineRequestsFrom(txApp, key, year)
+		if err != nil {
+			return err
+		}
+		return readSharersAgain(txApp, requests, key, year)
+	})
+	if err != nil {
+		return fmt.Errorf("updating record for person %d field %s: %w", key.personCMID, key.field, err)
+	}
+	return nil
+}
+
+// machineRequestsFrom is every request made from one answer, but for those staff had a hand in making.
+func machineRequestsFrom(app core.App, key answerKey, year int) ([]*core.Record, error) {
+	requests, err := app.FindRecordsByFilter("bunk_requests",
+		"requester_id = {:requester} && year = {:year} && source_field = {:field}", "", 0, 0,
+		dbx.Params{"requester": key.personCMID, "year": year, "field": key.field})
+	if err != nil {
+		return nil, fmt.Errorf("finding its requests: %w", err)
+	}
+	return slices.DeleteFunc(requests, isHandMadeBunkRequest), nil
+}
+
+// readSharersAgain has the processor read the camper's other answers that these requests, about to be
+// deleted, also stand for. Two answers that ask for the same thing are saved as one request under the
+// stronger question, by the processor (metadata.merged_sources) or by a staff merge (source_fields).
+// Unread, the other answer's wish would be gone with nothing to bring it back. It is not marked
+// changed: what else was made from it stays.
+func readSharersAgain(app core.App, requests []*core.Record, key answerKey, year int) error {
+	sharers := map[string]bool{}
+	for _, br := range requests {
+		var fields []string
+		_ = br.UnmarshalJSONField("source_fields", &fields) // isHandMadeBunkRequest read it already
+		for _, field := range fields {
+			sharers[field] = true
+		}
+		var metadata struct {
+			MergedSources []struct {
+				Field string `json:"source_field"`
+			} `json:"merged_sources"`
+		}
+		if err := br.UnmarshalJSONField("metadata", &metadata); err != nil {
+			slog.Warn("bunk_requests: could not read which answers a request came from", "id", br.Id, "error", err)
+		}
+		for _, source := range metadata.MergedSources {
+			sharers[source.Field] = true
+		}
+	}
+	delete(sharers, key.field)
+	if len(sharers) == 0 {
+		return nil
+	}
+	_, err := markAnswersUnprocessed(app, key.personCMID, year, sharers, time.Time{})
+	return err
+}
+
+// withdrawAnswer deletes a cleared answer and the requests made from it, together: a request left
+// behind would still be placed by, with no answer to check it against. Staff's edits of those requests
+// go too (owner, 2026-12-23). One staff made by hand stays, as in the sweeps.
+//
+// It also runs with no answer row left, for the requests of an answer cleared before this rule, or
+// cleared while the processor was still reading it.
+//
+// Once the camper's summer is over it deletes nothing, the answer included (owner, 2026-12-24): the
+// requests are then the record of that summer, and the answer often goes blank only because the
+// family signed up for something else.
+func (s *BunkRequestsSync) withdrawAnswer(answers []*core.Record, key answerKey, year int) error {
+	if err := s.loadAnswersWithRequests(year); err != nil {
+		return err
+	}
+	if len(answers) == 0 && !s.answersWithRequests[key] {
+		return nil
+	}
+	if s.summerOver[key.personCMID] {
+		s.Stats.Skipped += len(answers)
+		return nil
+	}
+	deleted := 0
+	err := s.App.RunInTransaction(func(txApp core.App) error {
+		deleted = 0
+		for _, answer := range answers {
+			if err := txApp.Delete(answer); err != nil {
+				return fmt.Errorf("deleting the answer: %w", err)
+			}
+			deleted++
+		}
+		requests, err := machineRequestsFrom(txApp, key, year)
+		if err != nil {
+			return err
+		}
+		if err := readSharersAgain(txApp, requests, key, year); err != nil {
+			return err
+		}
+		for _, br := range requests {
+			if err := txApp.Delete(br); err != nil {
+				return fmt.Errorf("deleting request %s: %w", br.Id, err)
+			}
+			deleted++
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("withdrawing a cleared answer for person %d field %s: %w", key.personCMID, key.field, err)
+	}
+	s.Stats.Deleted += deleted
+	return nil
+}
+
+// campersWhoseSummerIsOver is every camper whose last session of the year ended before today, camp
+// time. An answer names no session and the processor may file its requests under any the camper is
+// enrolled in, so all of them have to be over. Only session types with bunk requests count
+// (VALID_BUNKING_SESSION_TYPES in Python): a fall weekend does not reopen the summer. A session with
+// no end date is not over.
+func campersWhoseSummerIsOver(app core.App, year int, now time.Time) (map[int]bool, error) {
+	var ids []int
+	err := app.DB().NewQuery(`
+		SELECT a.person_id
+		FROM attendees a
+		JOIN camp_sessions s ON s.id = a.session
+		WHERE a.year = {:year} AND a.status_id = 2 AND a.` + retiredAtField + ` = ''
+		  AND s.session_type IN ('` + sessionTypeMain + `', '` + sessionTypeEmbedded + `', 'ag')
+		GROUP BY a.person_id
+		HAVING MIN(s.end_date) != '' AND MAX(substr(s.end_date, 1, 10)) < {:today}`).
+		Bind(dbx.Params{"year": year, "today": now.In(campLocation()).Format("2006-01-02")}).Column(&ids)
+	if err != nil {
+		return nil, fmt.Errorf("reading whose summer is over: %w", err)
+	}
+	over := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		over[id] = true
+	}
+	return over, nil
+}
+
+// loadAnswersWithRequests fills answersWithRequests, once a run.
+func (s *BunkRequestsSync) loadAnswersWithRequests(year int) error {
+	if s.answersWithRequests != nil {
+		return nil
+	}
+	var rows []struct {
+		Requester int    `db:"requester_id"`
+		Field     string `db:"source_field"`
+	}
+	err := s.App.DB().NewQuery("SELECT DISTINCT requester_id, source_field FROM bunk_requests WHERE year = {:year}").
+		Bind(dbx.Params{"year": year}).All(&rows)
+	if err != nil {
+		return fmt.Errorf("reading which answers have requests: %w", err)
+	}
+	s.answersWithRequests = make(map[answerKey]bool, len(rows))
+	for _, r := range rows {
+		s.answersWithRequests[answerKey{r.Requester, r.Field}] = true
+	}
 	return nil
 }
 
@@ -434,9 +650,21 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	// staff decisions and hand-made requests do not come back with the next one.
 	// Wait for a complete sync, as the cabin cleanup does. The nil set stops the
 	// zombie sweep too.
-	if hold := enrollmentDeleteHold(s.App, year); hold != "" {
+	hold := s.enrollmentHold
+	if hold == "" {
+		hold = enrollmentDeleteHold(s.App, year)
+	}
+	if hold != "" {
 		slog.Warn("bunk_requests: request cleanup held until a complete attendee sync",
 			"year", year, "reason", hold)
+		return nil, nil
+	}
+
+	// The upload refuses a file this short, so this one was cut on disk or is from before that check.
+	if covered := countCovered(s.csvPersonIDs, s.answeredBefore); leavesOutMost(covered, len(s.answeredBefore)) {
+		slog.Warn("bunk_requests: request cleanup skipped, because the uploaded file leaves out most of the "+
+			"campers whose requests are stored; upload the whole season's report again",
+			"year", year, "in_file", covered, "stored", len(s.answeredBefore))
 		return nil, nil
 	}
 
@@ -719,6 +947,17 @@ func isHandMadeBunkRequest(br *core.Record) bool {
 	}
 	for _, f := range fields {
 		if f == manualSourceField {
+			return true
+		}
+	}
+	return false
+}
+
+// hasCell reports whether the row has a cell for the column, by getColumn's matching. The file may
+// not have the column, and a row that was cut short ends before it.
+func hasCell(row []string, columnIndex map[string]int, columnName string) bool {
+	for col, idx := range columnIndex {
+		if strings.EqualFold(col, columnName) && idx < len(row) {
 			return true
 		}
 	}
