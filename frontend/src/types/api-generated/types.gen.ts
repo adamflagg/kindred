@@ -19513,6 +19513,24 @@ export type ScenarioCompareResponse = {
 }
 
 /**
+ * SchoolAnswer
+ */
+export type SchoolAnswer = {
+  /**
+   * Value
+   */
+  value: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Town
+   */
+  town: string
+}
+
+/**
  * SchoolBreakdown
  *
  * Breakdown of metrics by school (raw value from CampMinder).
@@ -19556,6 +19574,44 @@ export type SchoolEnrollment = {
    * Number of campers
    */
   count: number
+}
+
+/**
+ * SchoolJoin
+ */
+export type SchoolJoin = {
+  /**
+   * Value
+   */
+  value: string
+  /**
+   * Town
+   */
+  town: string
+  /**
+   * Name
+   */
+  name: string
+}
+
+/**
+ * SchoolLevelsRequest
+ */
+export type SchoolLevelsRequest = {
+  /**
+   * Answers
+   */
+  answers: Array<SchoolAnswer>
+}
+
+/**
+ * SchoolLevelsResponse
+ */
+export type SchoolLevelsResponse = {
+  /**
+   * Joins
+   */
+  joins: Array<SchoolJoin>
 }
 
 /**
@@ -34125,6 +34181,33 @@ export type GeoNormalizeApiInternalGeoNormalizePostResponses = {
 
 export type GeoNormalizeApiInternalGeoNormalizePostResponse =
   GeoNormalizeApiInternalGeoNormalizePostResponses[keyof GeoNormalizeApiInternalGeoNormalizePostResponses]
+
+export type SchoolLevelsApiInternalSchoolLevelsPostData = {
+  body: SchoolLevelsRequest
+  path?: never
+  query?: never
+  url: '/api/internal/school-levels'
+}
+
+export type SchoolLevelsApiInternalSchoolLevelsPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SchoolLevelsApiInternalSchoolLevelsPostError =
+  SchoolLevelsApiInternalSchoolLevelsPostErrors[keyof SchoolLevelsApiInternalSchoolLevelsPostErrors]
+
+export type SchoolLevelsApiInternalSchoolLevelsPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: SchoolLevelsResponse
+}
+
+export type SchoolLevelsApiInternalSchoolLevelsPostResponse =
+  SchoolLevelsApiInternalSchoolLevelsPostResponses[keyof SchoolLevelsApiInternalSchoolLevelsPostResponses]
 
 export type ProcessRequestsApiInternalProcessRequestsPostData = {
   body: ProcessRequestsRequest
