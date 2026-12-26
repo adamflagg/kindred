@@ -4,8 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 import { NO_REASON, plainSyncRefusal } from './syncRefusal'
 
-const goSource = ['sync/api.go', 'sync/orchestrator.go', 'sync/year.go', 'google/writes.go']
-  .map((file) => readFileSync(resolve(__dirname, '../../../pocketbase', file), 'utf-8'))
+// Each path in full: tests/unit/scripts/test_ci_path_filters.py reads them to check that a change there runs vitest.
+const goSource = [
+  resolve(__dirname, '../../../pocketbase/sync/api.go'),
+  resolve(__dirname, '../../../pocketbase/sync/orchestrator.go'),
+  resolve(__dirname, '../../../pocketbase/sync/year.go'),
+  resolve(__dirname, '../../../pocketbase/google/writes.go'),
+]
+  .map((file) => readFileSync(file, 'utf-8'))
   .join('\n')
 
 /** What the server sends, what staff read, and the piece of the Go source that sends it. */
