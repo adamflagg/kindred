@@ -88,9 +88,9 @@ func (n *NormalizeGeographicSync) lastSeasonNames(ctx context.Context, year int)
 		return nil, err
 	}
 	if slices.Contains(synced, year) {
-		season, err := n.nameSeason(ctx, year)
-		if err != nil || season == nil {
-			return names, err
+		season, seasonErr := n.nameSeason(ctx, year)
+		if seasonErr != nil || season == nil {
+			return names, seasonErr
 		}
 		for _, m := range season.mappings {
 			names[m.category] = append(names[m.category],

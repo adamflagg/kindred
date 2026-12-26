@@ -44,7 +44,7 @@ func newServer(t *testing.T) *server {
 
 	router, err := apis.NewRouter(app)
 	must(t, err)
-	RegisterRoute(&core.ServeEvent{App: app, Router: router})
+	RegisterRoutes(&core.ServeEvent{App: app, Router: router})
 	s.mux, err = router.BuildMux()
 	must(t, err)
 	return s
@@ -63,8 +63,15 @@ func buildTable(t *testing.T, app core.App) {
 		&core.TextField{Name: "canonical_name"}, &core.TextField{Name: "city"}, &core.TextField{Name: "state"},
 		&core.TextField{Name: "address_country"}, &core.NumberField{Name: "lat"}, &core.NumberField{Name: "lng"},
 		&core.TextField{Name: "merged_into"}, &core.TextField{Name: "notes"}, &core.NumberField{Name: "year"},
+		&core.TextField{Name: "nominatim_status"},
 	)
 	must(t, app.Save(overrides))
+	mappings := core.NewBaseCollection("normalized_mappings")
+	mappings.Fields.Add(
+		&core.TextField{Name: "category"}, &core.TextField{Name: "original_value"},
+		&core.TextField{Name: "normalized_value"}, &core.NumberField{Name: "year"},
+	)
+	must(t, app.Save(mappings))
 	audittest.CreateCollection(t, app)
 }
 
@@ -109,7 +116,14 @@ func (s *server) merge() string {
 
 func (s *server) want(status int, who, body string) {
 	s.t.Helper()
-	req := httptest.NewRequest(http.MethodPost, UndoPath, strings.NewReader(body))
+	if res := s.post(UndoPath, who, body); res.Code != status {
+		s.t.Fatalf("undo as %q %s = %d, want %d", who, body, res.Code, status)
+	}
+}
+
+func (s *server) post(path, who, body string) *httptest.ResponseRecorder {
+	s.t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Real-IP", "203.0.113.7")
 	if who != "" {
@@ -117,9 +131,7 @@ func (s *server) want(status int, who, body string) {
 	}
 	res := httptest.NewRecorder()
 	s.mux.ServeHTTP(res, req)
-	if res.Code != status {
-		s.t.Fatalf("undo as %q %s = %d, want %d", who, body, res.Code, status)
-	}
+	return res
 }
 
 func (s *server) wantStored(id string, want bool) {
@@ -221,13 +233,12 @@ func TestAChoiceThatMovedOnIsLeftAlone(t *testing.T) {
 	s.logged(0)
 }
 
-// An approval, a rejection and a spot on the map share the table. None of them changed a name.
-func TestOnlyAChangedNameCanBeUndone(t *testing.T) {
+// A spot on the map shares the table, typed by staff or looked up by Auto-fill. It says nothing about the name.
+func TestASpotIsNotAChoiceAboutAName(t *testing.T) {
 	s := newServer(t)
 	for _, fields := range []map[string]any{
 		{"override_type": "canonical", "canonical_name": "Oakwood Academy", "lat": 37.5, "lng": -122.0},
-		{"override_type": "canonical", "raw_value": "Oakwood Academy", "canonical_name": "Oakwood Academy"},
-		{"override_type": "rejected", "canonical_name": "Oakwood Academy"},
+		{"override_type": "canonical", "canonical_name": "Oakwood Academy", "nominatim_status": "no_result"},
 	} {
 		id := s.saved(fields)
 		s.want(http.StatusNotFound, "service", undo(id, "Oakwood Academy"))
@@ -258,4 +269,64 @@ func TestOnlyKindredsServiceMayCall(t *testing.T) {
 
 	s.wantStored(id, true)
 	s.logged(0)
+}
+
+func TestARejectionIsUndone(t *testing.T) {
+	s := newServer(t)
+	id := s.saved(map[string]any{"override_type": "rejected", "canonical_name": "Oakwood Academy"})
+
+	s.want(http.StatusNoContent, "service", undo(id, "Oakwood Academy"))
+
+	s.wantStored(id, false)
+	row := s.logged(1)[0]
+	if got := row.GetString("target_label"); got != "Oakwood Academy" {
+		t.Errorf("target_label = %q", got)
+	}
+	wantJSON(t, row, "detail", map[string]any{"kind": "rejection", "category": "school", "year": 2026.0})
+}
+
+// A place with a spot is a known one, so an approval undone without its spots would leave the name approved.
+func TestAnUndoneApprovalTakesTheNamesSpotsAlong(t *testing.T) {
+	approval := map[string]any{"override_type": "canonical", "canonical_name": "Oakwood Academy", "city": "Oakdale"}
+	typed := map[string]any{
+		"override_type": "canonical", "canonical_name": "Oakwood Academy", "lat": 37.5, "lng": -122.0, "year": 2027,
+	}
+	lookedUp := map[string]any{
+		"override_type": "canonical", "canonical_name": "Oakwood Academy", "nominatim_status": "ambiguous",
+	}
+	elsewhere := map[string]any{
+		"override_type": "canonical", "canonical_name": "Oakwood Academy", "lat": 1.0, "lng": 2.0, "category": "city",
+	}
+	t.Run("the only approval", func(t *testing.T) {
+		s := newServer(t)
+		id, first, second, other := s.saved(approval), s.saved(typed), s.saved(lookedUp), s.saved(elsewhere)
+
+		s.want(http.StatusNoContent, "service", undo(id, "Oakwood Academy"))
+
+		s.wantStored(id, false)
+		s.wantStored(first, false)
+		s.wantStored(second, false)
+		s.wantStored(other, true)
+		row := s.logged(1)[0]
+		wantJSON(t, row, "before",
+			map[string]any{"becomes": "Oakwood Academy", "city": "Oakdale", "lat": 37.5, "lng": -122.0})
+		wantJSON(t, row, "detail", map[string]any{"kind": "approval", "category": "school", "year": 2026.0})
+	})
+	for name, still := range map[string]map[string]any{
+		"approved in another season": {"override_type": "canonical", "canonical_name": "Oakwood Academy", "year": 2025},
+		"a rename leads to it": {
+			"override_type": "canonical", "canonical_name": "Oakwood Academy", "raw_value": "The Oaks",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newServer(t)
+			id, spot, other := s.saved(approval), s.saved(typed), s.saved(still)
+
+			s.want(http.StatusNoContent, "service", undo(id, "Oakwood Academy"))
+
+			s.wantStored(id, false)
+			s.wantStored(spot, true)
+			s.wantStored(other, true)
+		})
+	}
 }
