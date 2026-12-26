@@ -17,6 +17,7 @@ import {
   KIT_CARD,
   KIT_CARD_HEADING,
   KIT_DATE,
+  KIT_FGRID_LABEL,
   KIT_FLABEL,
   KIT_SMALL,
 } from '../../../kit/tokens'
@@ -124,7 +125,7 @@ export function SeasonSetupCard() {
 
   const dateBox = (field: SeasonField, label: string, title: string, disabled = false) => (
     <label key={field} className="inline-flex items-center gap-2" title={title}>
-      <span className={KIT_FLABEL}>{label}</span>
+      <span className={KIT_FGRID_LABEL}>{label}</span>
       <input
         type="date"
         className={KIT_DATE}
@@ -157,7 +158,7 @@ export function SeasonSetupCard() {
           className="inline-flex items-center gap-2"
           title="A session this full reads as limited on Analytics › Availability."
         >
-          <span className={KIT_FLABEL}>Limited at</span>
+          <span className={KIT_FGRID_LABEL}>Limited at</span>
           <NumberBox
             label="Limited at"
             value={typeof limitedAt === 'number' ? limitedAt : null}

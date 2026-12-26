@@ -22,11 +22,11 @@ import { Chip } from '../../kit/Chip'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
-import { NativeSelect } from '../../kit/NativeSelect'
+import { Picker } from '../../kit/Picker'
 import { Card } from '../../kit/CardSurface'
-import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
+import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
-import { KIT_FIELD } from '../../kit/tokens'
+import { KIT_FLABEL, KIT_NUM } from '../../kit/tokens'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -170,155 +170,136 @@ export function PipelineBatchList({
 
   return (
     <div className="space-y-3">
-      {/* Filter bar */}
+      {/* Filter bar: one row, the kit's */}
       <Card tint="parchment" pad="3">
-        <ToolbarRow variant="pipelineFilters">
-          {/* Name search */}
-          <ToolbarSearch
-            variant="pipeline"
-            type="text"
-            placeholder="Search names..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
-
-          {/* Status filter */}
-          <div className="flex items-center gap-1.5">
-            <ToolbarText variant="controlLabelXs" htmlFor="filter-status">
-              Status
-            </ToolbarText>
-            <NativeSelect
-              look="field"
-              id="filter-status"
-              value={filters.final_status ?? ''}
-              onChange={(e) => updateFilter('final_status', e.target.value || undefined)}
-            >
-              <option value="">All</option>
-              <option value="RESOLVED">Resolved</option>
-              <option value="PENDING">Pending</option>
-              <option value="DECLINED">Declined</option>
-            </NativeSelect>
-          </div>
-
-          {/* Source field filter */}
-          <div className="flex items-center gap-1.5">
-            <ToolbarText variant="controlLabelXs" htmlFor="filter-source">
-              Source
-            </ToolbarText>
-            <NativeSelect
-              look="field"
-              id="filter-source"
-              value={filters.source_field ?? ''}
-              onChange={(e) => updateFilter('source_field', e.target.value || undefined)}
-            >
-              <option value="">All</option>
-              <option value="bunk_request_form">{formatSourceField('bunk_request_form')}</option>
-              <option value="staff_not_bunk_with">
-                {formatSourceField('staff_not_bunk_with')}
-              </option>
-              <option value="bunking_notes">{formatSourceField('bunking_notes')}</option>
-              <option value="internal_notes">{formatSourceField('internal_notes')}</option>
-              <option value="socialize_with">{formatSourceField('socialize_with')}</option>
-            </NativeSelect>
-          </div>
-
-          {/* Resolution method filter */}
-          <div className="flex items-center gap-1.5">
-            <ToolbarText variant="controlLabelXs" htmlFor="filter-method">
-              Method
-            </ToolbarText>
-            <NativeSelect
-              look="field"
-              id="filter-method"
-              value={filters.resolution_method ?? ''}
-              onChange={(e) => updateFilter('resolution_method', e.target.value || undefined)}
-            >
-              <option value="">All</option>
-              <option value="exact_match">Exact Match</option>
-              <option value="fuzzy_match">Fuzzy Match</option>
-              <option value="phonetic_match">Phonetic Match</option>
-              <option value="school_disambiguation">School</option>
-              <option value="prior_bunkmate_exact">Prior Bunkmate (exact)</option>
-              <option value="prior_bunkmate_first_name">Prior Bunkmate (first)</option>
-              <option value="ai_id_validated">AI ID Validated</option>
-              <option value="ai_candidate_disambiguated">AI Candidate</option>
-              <option value="ai_disambiguation">AI Disambiguation</option>
-              <option value="social_graph_auto">Social Graph</option>
-              <option value="age_preference">Age Preference</option>
-              <option value="staff_filtered">Staff Filtered</option>
-              <option value="placeholder">Placeholder</option>
-              <option value="unresolved">Unresolved</option>
-            </NativeSelect>
-          </div>
-
-          {/* Phase 3 triggered filter */}
-          <div className="flex items-center gap-1.5">
-            <ToolbarText variant="controlLabelXs" htmlFor="filter-phase3">
-              Phase 3
-            </ToolbarText>
-            <NativeSelect
-              look="field"
-              id="filter-phase3"
-              value={filters.phase3_triggered === undefined ? '' : String(filters.phase3_triggered)}
-              onChange={(e) => {
-                const val = e.target.value
-                updateFilter('phase3_triggered', val === '' ? undefined : val === 'true')
-              }}
-            >
-              <option value="">All</option>
-              <option value="true">Yes</option>
-              <option value="false">No</option>
-            </NativeSelect>
-          </div>
-
-          {/* Confidence range filters */}
-          <div className="flex items-center gap-1.5">
-            <ToolbarText variant="controlLabelXs" htmlFor="filter-min-conf">
-              Confidence
-            </ToolbarText>
-            <input
-              id="filter-min-conf"
-              type="number"
-              min="0"
-              max="1"
-              step="0.05"
-              placeholder="Min"
-              value={filters.min_confidence ?? ''}
-              onChange={(e) =>
-                updateFilter(
-                  'min_confidence',
-                  e.target.value === '' ? undefined : Number(e.target.value)
-                )
-              }
-              className={`${KIT_FIELD} w-16`}
+        <Toolbar
+          left={
+            <>
+              <ToolbarLabel text="Status" variant="field">
+                <Picker
+                  label="Status"
+                  value={filters.final_status ?? ''}
+                  options={[
+                    { value: '', label: 'All' },
+                    { value: 'RESOLVED', label: 'Resolved' },
+                    { value: 'PENDING', label: 'Pending' },
+                    { value: 'DECLINED', label: 'Declined' },
+                  ]}
+                  onChange={(v) => updateFilter('final_status', v || undefined)}
+                />
+              </ToolbarLabel>
+              <ToolbarLabel text="Source" variant="field" cuts>
+                <Picker
+                  fill
+                  label="Source"
+                  value={filters.source_field ?? ''}
+                  options={[
+                    { value: '', label: 'All' },
+                    { value: 'bunk_request_form', label: formatSourceField('bunk_request_form') },
+                    {
+                      value: 'staff_not_bunk_with',
+                      label: formatSourceField('staff_not_bunk_with'),
+                    },
+                    { value: 'bunking_notes', label: formatSourceField('bunking_notes') },
+                    { value: 'internal_notes', label: formatSourceField('internal_notes') },
+                    { value: 'socialize_with', label: formatSourceField('socialize_with') },
+                  ]}
+                  onChange={(v) => updateFilter('source_field', v || undefined)}
+                />
+              </ToolbarLabel>
+              <ToolbarLabel text="Method" variant="field" cuts>
+                <Picker
+                  fill
+                  label="Method"
+                  value={filters.resolution_method ?? ''}
+                  options={[
+                    { value: '', label: 'All' },
+                    { value: 'exact_match', label: 'Exact Match' },
+                    { value: 'fuzzy_match', label: 'Fuzzy Match' },
+                    { value: 'phonetic_match', label: 'Phonetic Match' },
+                    { value: 'school_disambiguation', label: 'School' },
+                    { value: 'prior_bunkmate_exact', label: 'Prior Bunkmate (exact)' },
+                    { value: 'prior_bunkmate_first_name', label: 'Prior Bunkmate (first)' },
+                    { value: 'ai_id_validated', label: 'AI ID Validated' },
+                    { value: 'ai_candidate_disambiguated', label: 'AI Candidate' },
+                    { value: 'ai_disambiguation', label: 'AI Disambiguation' },
+                    { value: 'social_graph_auto', label: 'Social Graph' },
+                    { value: 'age_preference', label: 'Age Preference' },
+                    { value: 'staff_filtered', label: 'Staff Filtered' },
+                    { value: 'placeholder', label: 'Placeholder' },
+                    { value: 'unresolved', label: 'Unresolved' },
+                  ]}
+                  onChange={(v) => updateFilter('resolution_method', v || undefined)}
+                />
+              </ToolbarLabel>
+              <ToolbarLabel text="Phase 3" variant="field">
+                <Picker
+                  label="Phase 3"
+                  value={
+                    filters.phase3_triggered === undefined ? '' : String(filters.phase3_triggered)
+                  }
+                  options={[
+                    { value: '', label: 'All' },
+                    { value: 'true', label: 'Yes' },
+                    { value: 'false', label: 'No' },
+                  ]}
+                  onChange={(v) =>
+                    updateFilter('phase3_triggered', v === '' ? undefined : v === 'true')
+                  }
+                />
+              </ToolbarLabel>
+              <ToolbarLabel text="Confidence" variant="field">
+                <input
+                  id="filter-min-conf"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  placeholder="Min"
+                  aria-label="Lowest confidence"
+                  value={filters.min_confidence ?? ''}
+                  onChange={(e) =>
+                    updateFilter(
+                      'min_confidence',
+                      e.target.value === '' ? undefined : Number(e.target.value)
+                    )
+                  }
+                  className={`${KIT_NUM} w-14`}
+                />
+                <span className={KIT_FLABEL}>-</span>
+                <input
+                  id="filter-max-conf"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  placeholder="Max"
+                  aria-label="Highest confidence"
+                  value={filters.max_confidence ?? ''}
+                  onChange={(e) =>
+                    updateFilter(
+                      'max_confidence',
+                      e.target.value === '' ? undefined : Number(e.target.value)
+                    )
+                  }
+                  className={`${KIT_NUM} w-14`}
+                />
+              </ToolbarLabel>
+            </>
+          }
+          status={`${String(visibleItems.length)} ${visibleItems.length === 1 ? 'result' : 'results'}${visibleItems.length === items.length ? '' : ` of ${String(items.length)}`}`}
+          right={
+            <ToolbarSearch
+              variant="kitForm"
+              // the list filters as staff type; Enter must not reload the page and lose the run
+              form={{ onSubmit: (event) => event.preventDefault() }}
+              type="text"
+              placeholder="Search names..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
             />
-            <span className="text-muted-foreground text-xs">-</span>
-            <input
-              id="filter-max-conf"
-              type="number"
-              min="0"
-              max="1"
-              step="0.05"
-              placeholder="Max"
-              value={filters.max_confidence ?? ''}
-              onChange={(e) =>
-                updateFilter(
-                  'max_confidence',
-                  e.target.value === '' ? undefined : Number(e.target.value)
-                )
-              }
-              className={`${KIT_FIELD} w-16`}
-            />
-          </div>
-
-          {/* Result count */}
-          <div className="text-muted-foreground ml-auto text-xs">
-            {visibleItems.length} {visibleItems.length === 1 ? 'result' : 'results'}
-            {visibleItems.length !== items.length && (
-              <span className="text-muted-foreground/70"> of {items.length}</span>
-            )}
-          </div>
-        </ToolbarRow>
+          }
+        />
       </Card>
 
       {/* Grid-based virtualized list (not HTML table — avoids table/tbody
@@ -404,20 +385,25 @@ export function PipelineBatchList({
                     <div className={LOOK.cell}>{item.requester_name}</div>
                     <div className={LOOK.cellText}>{item.target_name}</div>
                     <div className={LOOK.cellPlain}>
-                      <Chip shape="r-1.5x0.5-10-sb+f" tone={sourceFieldTone(item.source_field)}>
+                      <Chip
+                        shape="mark"
+                        tone={sourceFieldTone(item.source_field)}
+                        title={formatSourceField(item.source_field)}
+                      >
                         {formatSourceField(item.source_field)}
                       </Chip>
                     </div>
                     <div className={LOOK.cellPlain}>
-                      <Chip shape="md-2x0.5-xs-sb+f" tone={statusTone(item.final_status)}>
+                      <Chip shape="pill" tone={statusTone(item.final_status)}>
                         {item.final_status}
                       </Chip>
                     </div>
                     <div className={LOOK.cellFlex}>
                       {item.disposition_reason ? (
                         <Chip
-                          shape="r-1.5x0.5-10-sb+f"
+                          shape="mark"
                           tone={dispositionTone(item.disposition_reason)}
+                          title={item.disposition_reason}
                         >
                           {item.disposition_reason}
                         </Chip>
@@ -425,16 +411,13 @@ export function PipelineBatchList({
                         <span className="text-muted-foreground text-xs">{'\u2014'}</span>
                       )}
                       {item.is_reciprocal && (
-                        <Chip shape="r-1x0.5-9-b" tone="sky-100.sky-700.d-sky-900_40.sky-400">
+                        <Chip shape="mark" tone="sky">
                           Recip
                         </Chip>
                       )}
                     </div>
                     <div className={LOOK.cellPlain}>
-                      <Chip
-                        shape="md-2x0.5-xs-sb+f+tnum"
-                        tone={confidenceTone(item.final_confidence)}
-                      >
+                      <Chip shape="pill" tone={confidenceTone(item.final_confidence)}>
                         {item.final_confidence.toFixed(2)}
                       </Chip>
                     </div>

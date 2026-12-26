@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES } from '../kit/chipLooks'
 import WeekendSessionList from './WeekendSessionList'
 
 const summaryQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
@@ -201,6 +202,12 @@ describe('cancelled weekends', () => {
     // header figure is its 123 alone.
     render(<WeekendSessionList />, { wrapper })
     expect(screen.getByText('123')).toBeInTheDocument()
+  })
+
+  it('gives a row\'s "need a cabin" pill the roomier size, and leaves the word beside its name small', () => {
+    render(<WeekendSessionList />, { wrapper })
+    expect(screen.getByText('123 need a cabin')).toHaveClass(...CHIP_SHAPES.row.split(' '))
+    expect(screen.getByText('Adult')).toHaveClass(...CHIP_SHAPES.pill.split(' '))
   })
 
   it('stops counting a cancelled weekend toward "need a cabin"', () => {

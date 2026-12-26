@@ -594,7 +594,7 @@ describe('SessionAvailability', () => {
     })
 
     // Find the WL pill (shows "3" as the total count)
-    const pill = screen.getByText('3', { selector: 'button.inline-flex' })
+    const pill = screen.getByText('3', { selector: 'button.rounded-full' })
     fireEvent.mouseEnter(pill)
 
     await waitFor(() => {
@@ -808,7 +808,7 @@ describe('SessionAvailability', () => {
     })
 
     // WL pill always has cursor-pointer (always opens drilldown)
-    const pill = screen.getByText('3', { selector: 'button.inline-flex' })
+    const pill = screen.getByText('3', { selector: 'button.rounded-full' })
     expect(pill).toHaveClass('cursor-pointer')
   })
 
@@ -900,7 +900,7 @@ describe('SessionAvailability', () => {
 
     await waitFor(() => expect(screen.getByText('SCIT')).toBeInTheDocument())
 
-    fireEvent.click(screen.getByText('4', { selector: 'button.inline-flex' }))
+    fireEvent.click(screen.getByText('4', { selector: 'button.rounded-full' }))
 
     await waitFor(() => {
       const drilldownCall = mockFetch.mock.calls

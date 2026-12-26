@@ -222,7 +222,6 @@ export const entries: KitEntry[] = [
       'components/admin/lodging/UnitAmenityFieldset.tsx',
       'components/admin/lodging/UnitIdentityFields.tsx',
       'components/pipeline-debug/NewTraceModal.tsx',
-      'components/pipeline-debug/PipelineBatchList.tsx',
       'components/weekend/AssignFamilyModal.tsx',
       'components/weekend/WriteInCard.tsx',
       'pages/summer/SolverDebugPage/SweepPanel.tsx',

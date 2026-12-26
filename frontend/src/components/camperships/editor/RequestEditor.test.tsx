@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { REASON_POLICY } from './editor'
 import { EDITOR_PREVIEW_ROUND2 } from '../fixtures/aidFixtures'
 import { PILL } from '../../../kit/kitStyles'
+import { KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { STATUS_TONE } from '../requests/statusTone'
 import { RequestEditor, type EditorParts, type EditorPreview } from './RequestEditor'
 
@@ -106,6 +107,14 @@ describe('RequestEditor (§4.6; D22, D27, D79)', () => {
   it('shows both CampMinder ids (D27)', () => {
     setup()
     expect(screen.getByText('Johnson · household 1000001 · person 1000002')).toBeInTheDocument()
+  })
+
+  it('names both boxes with the dark field label (owner 2026-12-26)', () => {
+    setup()
+    for (const name of ['Round 2 ask', 'Note'])
+      expect(screen.getByLabelText(name).closest('label')).toHaveClass(
+        ...KIT_FIELD_LABEL.split(' ')
+      )
   })
 
   it('opens with the amount field focused, and reports each amount typed so the surface can preview it', async () => {

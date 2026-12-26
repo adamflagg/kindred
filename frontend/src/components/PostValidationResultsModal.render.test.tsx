@@ -2231,6 +2231,36 @@ describe('PostValidationResultsModal — Cabins to review section (Task 6)', () 
     expect(dot?.className).toContain('bg-red-600')
   })
 
+  it("keeps a cabin row's labels readable in dark mode: the row stays white", () => {
+    const issues = [
+      {
+        type: 'capacity_violation',
+        severity: 'error',
+        message: 'Bunk Pine 3 is over capacity (9/8)',
+        details: { bunk_name: 'Pine 3', assigned: 9, max_size: 8 },
+      },
+      {
+        type: 'age_spread_warning',
+        severity: 'warning',
+        message: 'Bunk Pine 3 has excessive age spread (26.0 months)',
+        details: { bunk_name: 'Pine 3', spread_months: 26, max_spread: 24 },
+      },
+    ]
+    render(
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        isOpen={true}
+        onClose={() => {}}
+        results={{ statistics: makeStats(), issues, validated_at: '2025-06-01T12:00:00Z' }}
+      />
+    )
+    const row = screen.getByTestId('cabin-review-row')
+    expect(row).toHaveClass('bg-white')
+    const chips = row.querySelectorAll('span.rounded-full.truncate')
+    expect(chips).toHaveLength(2)
+    for (const chip of chips) expect(chip.className).not.toMatch(/dark:/)
+  })
+
   it('sorts cabin rows red-bunks-first (Fix 2)', () => {
     // Oak 2 (amber: age_spread) alphabetically precedes Pine 3 (red: capacity),
     // but the red bunk must render first.

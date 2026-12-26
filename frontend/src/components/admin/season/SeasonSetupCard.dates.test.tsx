@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import toast from 'react-hot-toast'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { KIT_BTN, KIT_DATE } from '../../../kit/tokens'
+import { KIT_BTN, KIT_DATE, KIT_FIELD_LABEL } from '../../../kit/tokens'
 import { noSaveButton, renderSeasonSetup, saveButton } from '../../../test/renderSeasonSetup'
 import {
   backend,
@@ -66,6 +66,14 @@ describe('SeasonSetupCard: the season line', () => {
     for (const label of ['Priority', 'Early', 'Open', 'Aid deadline'])
       expect(await date(label)).toHaveClass(...KIT_DATE.split(' '))
     expect(saveButton().className).toBe(KIT_BTN)
+  })
+
+  it('names each box with the dark field label; "% full" stays a quiet unit', async () => {
+    renderSeasonSetup()
+    await date('Priority')
+    for (const words of ['Priority', 'Early', 'Open', 'Aid deadline', 'Limited at'])
+      expect(screen.getByText(words)).toHaveClass(...KIT_FIELD_LABEL.split(' '))
+    expect(screen.getByText('% full')).toHaveClass('text-muted-foreground')
   })
 
   it('loads the dates stored for the selected year', async () => {

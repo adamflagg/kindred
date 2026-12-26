@@ -24,6 +24,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { KIT_FIELD_LABEL } from '../../kit/tokens'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { AssignFamilyModal } from './AssignFamilyModal'
 import { unplacedFilterGroupsFor } from './unplacedFilters'
@@ -969,7 +970,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     // of `#0c3125`: 1.08:1, so the verdict would still read as one of the
     // row's facts, which is the exact defect the ruling names. `green-700` is
     // 2.87:1 against the same text. It is also the ramp the other half of
-    // this verdict already comes from (`red-800`, `NeedGlyph.WARN_TONE`).
+    // this verdict already comes from (`red-700`, `NeedGlyph`'s `WARN_TONE`).
     // See `fitTone`.
     renderModal({ parties: [NGUYEN] })
     const verdict = screen.getByTestId('candidate-household-102-fit')
@@ -980,7 +981,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
   })
 
   it('states it in the SAME red the unmet glyph uses when it does not', () => {
-    // The warn ink `NeedGlyph` owns (`text-red-800 dark:text-red-300`), not a
+    // The warn ink `NeedGlyph` owns (`text-red-700 dark:text-red-300`), not a
     // second red. The artifact's `--warn-fg` IS those two Tailwind steps.
     //
     // `occupants: 0` isolates the dimension under test. The default fixture
@@ -997,7 +998,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     })
     const verdict = screen.getByTestId('candidate-household-105-fit')
     expect(verdict).toHaveTextContent('does not fit')
-    expect(verdict.className).toContain('text-red-800')
+    expect(verdict.className).toContain('text-red-700')
     expect(verdict.className).toContain('dark:text-red-300')
   })
 
@@ -1012,7 +1013,7 @@ describe('AssignFamilyModal — the candidate rows', () => {
     })
     const verdict = screen.getByTestId('candidate-household-106-fit')
     expect(verdict).toHaveTextContent('Over capacity')
-    expect(verdict.className).toContain('text-red-800')
+    expect(verdict.className).toContain('text-red-700')
   })
 
   it('shades the rows on the page’s ground, under a white kit field', () => {
@@ -1689,6 +1690,7 @@ describe('AssignFamilyModal — the People field, kindred#2503', () => {
     // actually renders.
     const labels = Array.from(row.querySelectorAll('label'))
     expect(labels).toHaveLength(2)
+    for (const label of labels) expect(label).toHaveClass(...KIT_FIELD_LABEL.split(' '))
     expect(row.className).toContain('flex')
     // `querySelectorAll` walks in document order, so this is a direct read of
     // which field the row draws first. Matched by the CONTROL each label owns,

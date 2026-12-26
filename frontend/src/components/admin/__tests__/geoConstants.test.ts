@@ -49,16 +49,16 @@ describe('formatLocation', () => {
 })
 
 describe('geoSourceTone', () => {
-  it('keeps every source on its own colour', () => {
+  it('keeps every source on its colour; a source from a school list and a verified one are both the one green', () => {
     const expected: Record<string, string> = {
-      nces: 'forest-100.forest-700.d-forest-800.forest-300',
-      pss: 'forest-100.forest-700.d-forest-800.forest-300',
-      simplemaps: 'blue-100.blue-700.d-blue-900.blue-300',
-      suggested: 'amber-100.amber-700.d-amber-900.amber-300',
-      curated: 'purple-100.purple-700.d-purple-900.purple-300',
-      manual: 'stone-100.stone-700.d-stone-800.stone-300',
-      verified: 'green-100.green-700.d-green-900.green-300',
-      other: 'gray-100.gray-700.d-gray-800.gray-300',
+      nces: 'ok',
+      pss: 'ok',
+      simplemaps: 'sky',
+      suggested: 'amber',
+      curated: 'purple',
+      manual: 'stone',
+      verified: 'ok',
+      other: 'stone',
     }
     for (const [source, tone] of Object.entries(expected)) {
       expect(geoSourceTone(source), source).toBe(tone)
@@ -68,10 +68,10 @@ describe('geoSourceTone', () => {
 
   it('draws curated purple and manual stone', () => {
     expect(CHIP_TONES[geoSourceTone('curated')]).toBe(
-      'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
+      'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
     )
     expect(CHIP_TONES[geoSourceTone('manual')]).toBe(
-      'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+      'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
     )
   })
 

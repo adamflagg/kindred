@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 import {
   TimelineDot,
   TimelineGrid,
@@ -218,7 +219,7 @@ describe('Timeline', () => {
       expect(grid.querySelectorAll(`[data-col="${col}"]`).length).toBe(2)
     }
     const now = screen.getByText('Now')
-    expectClasses(now, 'bg-forest-600 rounded px-1.5 py-0.5 font-bold text-white text-[10px]')
+    expectClasses(now, `${CHIP_SHAPES.mark} ${CHIP_TONES.solid}`)
     expect(screen.getByTestId('camp-journey-cabin-provenance')).toBeTruthy()
     const unassigned = screen.getByText('Unassigned').parentElement!
     expectSuperset(unassigned, 'text-amber-600 italic dark:text-amber-400')
@@ -232,7 +233,7 @@ describe('Timeline', () => {
             showNow: false,
             status: {
               letter: 'W',
-              tone: 'red-100.red-800.d-red-900_30.red-300',
+              tone: 'red',
               title: 'Waitlisted',
             },
           }),
@@ -240,10 +241,7 @@ describe('Timeline', () => {
       />
     )
     const badge = screen.getByText('W')
-    expectClasses(
-      badge,
-      'rounded px-1 py-0.5 leading-none font-bold text-[10px] bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
-    )
+    expectClasses(badge, `${CHIP_SHAPES.mark} ${CHIP_TONES.red}`)
     expect(badge.getAttribute('title')).toBe('Waitlisted')
   })
 })

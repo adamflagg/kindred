@@ -145,6 +145,14 @@ describe('GraphFilterTree', () => {
       expect(screen.getByRole('button', { name: /remove b-9/i })).toBeInTheDocument()
     })
 
+    it('the × of a unit and of a bunk shade the same way, in light and dark', () => {
+      const props = { ...defaultProps(), selectedUnits: ['Galil'], selectedBunks: ['b-9'] }
+      render(<GraphFilterTree {...props} />)
+      const unit = screen.getByRole('button', { name: /remove galil/i })
+      const bunk = screen.getByRole('button', { name: /remove b-9/i })
+      expect(bunk.className).toBe(unit.className)
+    })
+
     it('clicking the unit chip × calls onRemoveUnit', () => {
       const props = { ...defaultProps(), selectedUnits: ['Galil'] }
       render(<GraphFilterTree {...props} />)

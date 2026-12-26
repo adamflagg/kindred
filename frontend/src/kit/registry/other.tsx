@@ -105,7 +105,7 @@ const journeyRows: readonly TimelineRow[] = [
     cabinRecorded: undefined,
     status: {
       letter: 'W',
-      tone: 'amber-100.amber-800.d-amber-900_30.amber-300',
+      tone: 'amber',
       title: 'Waitlisted',
     },
     showNow: false,
@@ -425,7 +425,7 @@ export const entries: KitEntry[] = [
     'badges',
     SUMMER_LIST,
     ['lander.figure-need-cabin'],
-    'w-[140px] chip column, no flex-shrink-0',
+    'w-[160px] chip column, no flex-shrink-0',
     '2 review'
   ),
   figure(
@@ -449,7 +449,7 @@ export const entries: KitEntry[] = [
     'need-cabin',
     WEEKEND_LIST,
     ['lander.figure-badges'],
-    'w-[110px] chip column, no flex-shrink-0, no gap',
+    'w-[150px] chip column, no flex-shrink-0, no gap',
     '10 need a cabin'
   ),
   {

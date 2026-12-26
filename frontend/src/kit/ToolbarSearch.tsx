@@ -21,7 +21,6 @@ export type ToolbarSearchVariant =
   | 'users'
   | 'drillDown'
   | 'parse'
-  | 'pipeline'
   | 'config'
   | 'canonical'
   | 'aliases'
@@ -91,12 +90,6 @@ const TOOLBAR_SEARCHES: Record<ToolbarSearchVariant, SearchLook> = {
     clear:
       'hover:bg-bark-100 dark:hover:bg-bark-700 text-bark-400 hover:text-bark-600 dark:hover:text-bark-300 absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 transition-colors',
     clearIcon: 'h-3.5 w-3.5',
-  },
-  pipeline: {
-    wrap: 'relative',
-    icon: GRID_ICON,
-    input:
-      'border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 w-52 rounded-md border py-1 pr-2 pl-7 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none',
   },
   config: {
     wrap: 'relative',

@@ -345,7 +345,8 @@ export const KIT_FGRID_TWO =
 /** Payer Shares (#g6-shares): Household · Share · %, each in its own column, so the % is never covered. */
 export const KIT_FGRID_PAYER =
   'grid grid-cols-[max-content_minmax(0,1fr)_max-content_72px_max-content] items-center gap-x-2.5 gap-y-1.5'
-export const KIT_FGRID_LABEL = 'text-muted-foreground text-[12.5px] whitespace-nowrap'
+/** An editor grid's label: the field's label on one line (owner 2026-12-26). */
+export const KIT_FGRID_LABEL = `${KIT_FIELD_LABEL} whitespace-nowrap`
 /**
  * An editor's checkbox and its sentence (rule 14; Add a Request…'s "Record CampMinder's $X as Round 1, posted"): one
  * 30px row at 13.5px, the field height, so it lines up with the fields beside it. The row is the box's label.
