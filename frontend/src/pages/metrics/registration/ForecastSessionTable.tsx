@@ -250,9 +250,12 @@ export function SessionRow({
 export function OutsideRow({
   row,
   read,
+  withMax,
 }: {
   row: ForecastOutsideRow
   read: Pick<ForecastRead, 'year'>
+  /** A session's table has a Max column; a program's has none. */
+  withMax: boolean
 }) {
   const figure = (
     value: number | null | undefined,
@@ -268,7 +271,7 @@ export function OutsideRow({
   return (
     <tr className={`${LOOK.row} ${MUTED}`}>
       <td className={`${LOOK.td} ${MUTED}`}>{outsideLabel(row.kind, read.year)}</td>
-      <td colSpan={8} />
+      <td colSpan={withMax ? 7 : 6} />
       <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
       <td className={LOOK.tdNum}>{change !== null && fmtSigned(change)}</td>
       <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>
@@ -308,7 +311,7 @@ export function ForecastSessionTable({
           )),
         ])}
         {section.outside.map((row) => (
-          <OutsideRow key={row.kind} row={row} read={read} />
+          <OutsideRow key={row.kind} row={row} read={read} withMax />
         ))}
       </tbody>
       {section.withTotal && section.total && (

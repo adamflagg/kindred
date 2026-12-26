@@ -411,6 +411,14 @@ describe('the two sections', () => {
     )
   })
 
+  it('keeps every row as wide as its headings, so a prior figure sits under its own', async () => {
+    show()
+    const rows = within(await table('Family Camp 1')).getAllByRole('row')
+    const width = (r: HTMLElement) =>
+      [...r.querySelectorAll<HTMLTableCellElement>('th, td')].reduce((n, c) => n + c.colSpan, 0)
+    expect(rows.map(width)).toEqual(rows.map(() => width(rows[0]!)))
+  })
+
   it("adds up last year's programs no row continues, then the total", async () => {
     show()
     expect(cells(await rowOf('Not offered in 2027'))).toEqual([

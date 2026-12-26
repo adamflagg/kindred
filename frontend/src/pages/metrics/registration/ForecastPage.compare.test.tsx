@@ -255,6 +255,14 @@ describe('Forecast by session', () => {
     ])
   })
 
+  it('keeps every row as wide as its headings, so a prior figure sits under its own', async () => {
+    show()
+    const rows = within(await sessionTable()).getAllByRole('row')
+    const width = (r: HTMLElement) =>
+      [...r.querySelectorAll<HTMLTableCellElement>('th, td')].reduce((n, c) => n + c.colSpan, 0)
+    expect(rows.map(width)).toEqual(rows.map(() => width(rows[0]!)))
+  })
+
   it("dots a figure that added sessions, with Today's breakdown, both years", async () => {
     show()
     const table = await sessionTable()
