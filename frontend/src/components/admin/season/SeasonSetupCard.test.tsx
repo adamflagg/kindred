@@ -14,6 +14,7 @@ import {
 } from '../../../test/renderSeasonSetup'
 import {
   backend,
+  configRow,
   configWrites,
   create,
   factsPrice,
@@ -21,6 +22,7 @@ import {
   pricePuts,
   refusePut,
   resetBackend,
+  update,
   type FactsPrice,
 } from '../../../test/seasonSetupBackend'
 
@@ -228,6 +230,50 @@ describe('a save that is refused partway', () => {
       )
     )
     expect(configWrites()).toEqual([])
+    expect(screen.getByText('2 changes not saved')).toBeInTheDocument()
+  })
+
+  it('says some goals are not saved when the lowered ones were and a raised one is refused', async () => {
+    backend.config = [
+      configRow('budget', 2027, 'session_1002', { participant_goal: 100 }, 'goal2'),
+      configRow('budget', 2027, 'session_1004', { participant_goal: 100 }, 'goal3'),
+    ]
+    const works = update.getMockImplementation()
+    update.mockImplementation((id: string, payload: unknown) =>
+      id === 'goal3' ? Promise.reject(new Error('Not allowed.')) : (works?.(id, payload) as unknown)
+    )
+    const user = userEvent.setup()
+    renderSeasonSetup(2027)
+    await findBox('Session 2 Goal')
+    await retype(user, 'Session 2 Goal', '90')
+    await retype(user, 'Session 3 Goal', '120')
+    await user.click(saveButton())
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Some goals not saved: Not allowed.')
+    )
+    expect(screen.getByText('1 change not saved')).toBeInTheDocument()
+  })
+
+  it('says only some goals are saved when a refused Max stops the raised ones', async () => {
+    backend.config = [
+      configRow('budget', 2027, 'session_1002', { participant_goal: 100 }, 'goal2'),
+      configRow('budget', 2027, 'session_1004', { participant_goal: 100 }, 'goal3'),
+      configRow('session_availability', 2027, '1002', { capacity_override: 110 }, 'max2'),
+    ]
+    const works = update.getMockImplementation()
+    update.mockImplementation((id: string, payload: unknown) =>
+      id === 'max2' ? Promise.reject(new Error('Not allowed.')) : (works?.(id, payload) as unknown)
+    )
+    const user = userEvent.setup()
+    renderSeasonSetup(2027)
+    await findBox('Session 2 Goal')
+    await retype(user, 'Session 2 Goal', '90')
+    await retype(user, 'Session 2 Max', '95')
+    await retype(user, 'Session 3 Goal', '120')
+    await user.click(saveButton())
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Grades not saved: Not allowed. Saved: some goals.')
+    )
     expect(screen.getByText('2 changes not saved')).toBeInTheDocument()
   })
 

@@ -169,7 +169,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(rowOf('session_2001').getByText('Not running')).toBeInTheDocument()
     expect(gradePicker('AG 1 Min Grade')).toBeDisabled()
     expect(box('AG 1 Goal')).toBeDisabled()
-    expect(box('AG 1 Cap')).toBeDisabled()
+    expect(box('AG 1 Max')).toBeDisabled()
     expect(box('Family Weekend 1 Fee')).toBeEnabled()
   })
 
@@ -237,7 +237,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(box('Winter Retreat Fee')).toBeInTheDocument()
     for (const name of ['Family Weekend 1', 'Adult Weekend', 'B\\*Mitzvah', 'Fall Teen Interns']) {
       expect(screen.queryByRole('button', { name: new RegExp(`${name}.*Grade`) })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: new RegExp(`${name}.*Cap`) })).toBeNull()
+      expect(screen.queryByRole('textbox', { name: new RegExp(`${name}.*Max`) })).toBeNull()
     }
   })
 

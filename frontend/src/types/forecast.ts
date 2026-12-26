@@ -12,6 +12,12 @@ export interface SessionForecast {
   participant_goal: number | null
   /** On a total: the campers in the sessions whose goal is set, which the goal, % Goal and vs Budget compare. */
   goal_enrolled?: number | null
+  /** The most campers staff would enroll, its all-gender cabins' added; null when not set (`max_missing`). */
+  max?: number | null
+  /** When only some of the session and its cabins have a Max: the ones with none. */
+  max_missing?: string[] | null
+  /** On a total: the campers in the sessions with a Max, which `max` is compared with. */
+  max_enrolled?: number | null
   price: number | null
   enrolled: number
   /** null in week mode: a past waitlist cannot be rebuilt. */
@@ -69,7 +75,7 @@ export interface ForecastOwnComparison {
   enrolled: number
   prior_year_count?: number | null
   prior_sessions: string[]
-  prior_beds?: number | null
+  prior_max?: number | null
   split_with?: string[] | null
   split_length?: DurationCategory | null
 }
@@ -89,8 +95,10 @@ export interface ForecastLengthRow {
   /** On the total: the campers in the sessions with a goal, which % Goal divides. */
   goal_enrolled?: number | null
   pct_of_goal?: number | null
-  beds?: number | null
-  prior_beds?: number | null
+  max?: number | null
+  /** On the total: the campers in the sessions with a Max. */
+  max_enrolled?: number | null
+  prior_max?: number | null
   by_session?: ForecastOwnComparison[] | null
 }
 
