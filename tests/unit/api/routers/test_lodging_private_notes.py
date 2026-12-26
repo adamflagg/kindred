@@ -6,10 +6,12 @@ summer camper notes". Summer's are `original_bunk_requests` and
 `subject_notes`: both listed behind `bunking.manage`. The roster itself, its
 names, cabins and counts, stays open to every signed-in user.
 
-The real service runs here, over a PocketBase fake in which every free-text
-column holds a marked sentence. A caller without the permission must get a
-payload with no mark in it, so a note that starts to travel by a new field, or
-from a new GET, fails without anyone listing it.
+The real service runs here, over a PocketBase fake in which every column
+families or staff write notes in holds a marked sentence. A caller without the
+permission must get a payload with no mark in it, so a marked note that starts
+to travel by a new field, or from a new GET, fails without anyone listing it. A
+new note column has to be marked in `_tables()` first. CampMinder's cabin text
+and the answers picked from a list are not marked: those stay open.
 """
 
 import re
