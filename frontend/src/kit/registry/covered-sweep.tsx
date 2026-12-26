@@ -359,6 +359,7 @@ const NEAREST_KIND: ReadonlyArray<
       'lodgeSecondary',
       'lodgeSecondaryNav',
       'lodgeSecondaryIcon',
+      'lodgeSecondaryIconMuted',
       'lodgeSecondaryIconDim',
       'lodgeGhostSm',
     ],
@@ -411,6 +412,10 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
       c('weekend/ScenarioCompareEntry.tsx'),
     ],
     note: 'btn-secondary with an icon at px-3 py-2 text-sm',
+  },
+  lodgeSecondaryIconMuted: {
+    origin: [c('weekend/PushWriteInsEntry.tsx')],
+    note: 'the secondary icon button in muted ink (nothing to push)',
   },
   lodgeSecondaryIconDim: {
     origin: [c('ValidateBunkingButton.tsx')],

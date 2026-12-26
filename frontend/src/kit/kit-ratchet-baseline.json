@@ -217,7 +217,7 @@
   "toastImport": {},
   "nativeCheck": {},
   "globalButtonClass": {
-    "kit/buttonLooks.ts": 12,
+    "kit/buttonLooks.ts": 13,
     "kit/PageBand.tsx": 1
   },
   "rawSup": {
@@ -279,7 +279,6 @@
     "components/weekend/HouseholdYearMembersModal.tsx": 1,
     "components/weekend/panelRows.tsx": 1,
     "components/weekend/PushDecisionDeck.tsx": 9,
-    "components/weekend/PushWriteInsEntry.tsx": 1,
     "components/weekend/RosterExportButton.tsx": 1,
     "components/weekend/WeekendFriendGroups.tsx": 1,
     "layouts/AppLayout.tsx": 2,
@@ -384,7 +383,7 @@
     "kit/registry/chips.tsx#chip": 5,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
-    "kit/registry/covered-sweep.tsx#button": 49,
+    "kit/registry/covered-sweep.tsx#button": 50,
     "kit/registry/covered-sweep.tsx#cut": 2,
     "kit/registry/covered-sweep.tsx#date": 14,
     "kit/registry/covered-sweep.tsx#note": 3,

@@ -20,6 +20,10 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['lodgeSecondaryNav', 'btn-secondary nav-btn-icon-only px-4 py-2'],
   ['lodgeSecondaryIcon', 'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm'],
   [
+    'lodgeSecondaryIconMuted',
+    'btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm text-muted-foreground',
+  ],
+  [
     'lodgeSecondaryIconDim',
     'btn-secondary flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50',
   ],

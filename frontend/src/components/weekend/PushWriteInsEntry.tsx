@@ -94,11 +94,9 @@ export function PushWriteInsEntry({
           setOpen(true)
         }}
         // The Summer board header's button until the owner picks that header's look (#3596).
-        className={
-          nothingToPush
-            ? `${BUTTON_LOOK.lodgeSecondaryIcon} text-muted-foreground flex-shrink-0`
-            : `${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`
-        }
+        className={`${
+          nothingToPush ? BUTTON_LOOK.lodgeSecondaryIconMuted : BUTTON_LOOK.lodgeSecondaryIcon
+        } flex-shrink-0`}
       >
         <Send className="h-4 w-4" />
         Push write-ins
