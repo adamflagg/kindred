@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CHIP_SHAPES } from '../kit/chipLooks'
+import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 
 const session = (id: string, cm_id: number, name: string, session_type: string, parent_id = 0) => ({
@@ -63,13 +64,19 @@ vi.mock('../lib/pocketbase', () => ({
             )
           )
         }
-        if (name === 'attendees') return Promise.resolve(state.attendees)
         // The cancelled all-gender session has no cabins planned, so the Requests tab leaves it out.
         if (name === 'bunk_plans') {
           return Promise.resolve(
             ['s2', 's2a', 'ag']
               .filter((id) => filter.includes(`"${id}"`))
               .map((id) => ({ id: `bp-${id}`, session: id, expand: { bunk: { gender: 'F' } } }))
+          )
+        }
+        if (name === 'attendees') {
+          return Promise.resolve(
+            (state.attendees as Array<{ session: string }>).filter((a) =>
+              filter.includes(`"${a.session}"`)
+            )
           )
         }
         return Promise.resolve([])
@@ -139,7 +146,9 @@ beforeEach(() => {
 
 describe("SessionList's pills at the end of a row", () => {
   it('draws the review number and the campers without a cabin at the roomier row size', async () => {
-    state.attendees = [{ id: 'a1', person: 'p1', expand: { person: { gender: 'F' } } }]
+    state.attendees = [
+      { id: 'a1', session: 's2', person: 'p1', expand: { person: { gender: 'F' } } },
+    ]
     renderList()
     const session = within(await row('Session 2'))
     const review = await session.findByText('3 review')
@@ -192,5 +201,20 @@ describe("SessionList's review number", () => {
     await within(await row('Session 2')).findByText('ret')
     expect(screen.queryByText(/review/)).not.toBeInTheDocument()
     expect(state.countReads).toBe(0)
+  })
+})
+
+describe("SessionList's camper counts", () => {
+  const camper = (n: number) => ({ id: `a${n}`, session: 's2', person: `p${n}`, expand: {} })
+
+  it('are read again when Refresh Bunking finishes with the page open', async () => {
+    state.attendees = [camper(1), camper(2)]
+    renderList()
+    const card = await row('Session 2')
+    expect((await within(card).findAllByText('/2')).length).toBeGreaterThan(0)
+
+    state.attendees = [camper(1), camper(2), camper(3)]
+    act(() => invalidateBunkingQueries(client))
+    await waitFor(() => expect(within(card).getAllByText('/3').length).toBeGreaterThan(0))
   })
 })

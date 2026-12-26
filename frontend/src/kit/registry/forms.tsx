@@ -301,12 +301,6 @@ const CAPTIONS: ReadonlyArray<
   readonly [CaptionLook, readonly string[], readonly string[], string]
 > = [
   [
-    'column',
-    [`${C}weekend/AssignFamilyModal.tsx`],
-    ['editor.label'],
-    'caption that stacks its field in a column',
-  ],
-  [
     'kv',
     [`${CAMP}season/scenarios/SandboxIncomeCard.tsx`],
     ['editor.label'],
@@ -496,7 +490,7 @@ export const entries: KitEntry[] = [
     'editor',
     'editor.label',
     'KIT_FIELD_LABEL',
-    ['editor.caption-column'],
+    ['editor.caption-kv'],
     "a field's label: 12.5px, dark and semibold",
     () => createElement('label', { className: KIT_FIELD_LABEL }, 'Session name')
   ),

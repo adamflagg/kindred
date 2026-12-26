@@ -373,7 +373,7 @@ export default function ScenarioComparisonPage() {
 
   // Fetch production assignments (bunk_assignments)
   const productionRead = useQuery({
-    queryKey: ['production-assignments', coveredCmIds, currentYear],
+    queryKey: queryKeys.productionAssignments(coveredCmIds, currentYear),
     queryFn: async () => {
       const results = await Promise.all(
         coveredCmIds.map((cmId) =>
