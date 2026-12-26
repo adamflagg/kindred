@@ -41,6 +41,10 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
    ids are read from every column ``column_policy`` classifies as a people id, every column
    named ``*person_id`` / ``*household_id``, and every ``cm_id`` / ``person_id`` /
    ``household_id`` key inside a JSON cell, so an id column the policy forgot is still caught.
+15. ``foreign_statistics`` / ``free_pages`` / ``foreign_row_number`` — what SQLite keeps beside the
+   cells must fit the artifact's own rows: planner statistics (``sqlite_stat*``) that ``ANALYZE`` on
+   the artifact would not write, pages freed by a delete and never vacuumed, and row numbers that do
+   not run from 1 to the table's row count. The builder's ``compact`` clears all three.
 
 ``policy_violations`` holds the artifact to ``column_policy`` and runs in every mode:
 ``unclassified_table`` (rows in a data table the policy does not list), ``unclassified_column``
@@ -73,7 +77,9 @@ import json
 import re
 import sqlite3
 import sys
+from collections import Counter
 from collections.abc import Iterator, Set
+from contextlib import closing
 from dataclasses import dataclass
 
 from scripts.setup.synthetic import column_policy
@@ -586,6 +592,60 @@ def source_id_overlap_violations(
     return violations
 
 
+def statistics_tables(conn: sqlite3.Connection) -> list[str]:
+    """SQLite's planner statistics tables: ``sqlite_stat1``, and ``sqlite_stat4`` with its sample values."""
+    return [
+        name
+        for (name,) in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'sqlite\\_stat%' ESCAPE '\\' ORDER BY name"
+        )
+    ]
+
+
+def numbered_tables(conn: sqlite3.Connection) -> list[str]:
+    """Tables whose row number (``rowid``) SQLite assigns by itself. ``WITHOUT ROWID`` tables have
+    none, and an ``INTEGER PRIMARY KEY`` is the row number under another name, so it is content."""
+    tables = []
+    for _, name, kind, _, without_rowid, _ in conn.execute("PRAGMA main.table_list").fetchall():
+        if kind != "table" or without_rowid or name.startswith("sqlite_"):
+            continue
+        keys = [col_type for _, _, col_type, _, _, pk in conn.execute(f"PRAGMA table_info([{name}])") if pk]
+        if len(keys) != 1 or keys[0].upper() != "INTEGER":
+            tables.append(name)
+    return sorted(tables)
+
+
+def _statistics(conn: sqlite3.Connection) -> Counter[tuple[str, tuple[object, ...]]]:
+    return Counter((t, tuple(row)) for t in statistics_tables(conn) for row in conn.execute(f"SELECT * FROM [{t}]"))
+
+
+def leftover_violations(conn: sqlite3.Connection) -> list[Violation]:
+    """Check 15. Structural, so it runs in every mode. A detail never shows a statistic or a sample."""
+    violations: list[Violation] = []
+    found = _statistics(conn)
+    if found:
+        # Analysed in a copy: the scan must not write to the artifact. A build without sqlite_stat4
+        # support explains none of its rows, which then fail.
+        with closing(sqlite3.connect(":memory:")) as own:
+            conn.backup(own)
+            for table in statistics_tables(own):
+                own.execute(f"DROP TABLE [{table}]")
+            own.execute("ANALYZE")
+            foreign = found - _statistics(own)
+        for (table, statistics), n in sorted(Counter((str(row[0]), t) for t, row in foreign.elements()).items()):
+            violations.append(
+                Violation("foreign_statistics", table, f"{statistics}: {n} row(s) do not fit the table's own rows")
+            )
+    (free,) = conn.execute("PRAGMA freelist_count").fetchone()
+    if free:
+        violations.append(Violation("free_pages", "(file)", f"{free} freed page(s) not vacuumed"))
+    for table in numbered_tables(conn):
+        rows, low, high = conn.execute(f"SELECT count(*), min(rowid), max(rowid) FROM [{table}]").fetchone()
+        if rows and (low, high) != (1, rows):
+            violations.append(Violation("foreign_row_number", table, "row numbers do not run from 1 to the row count"))
+    return violations
+
+
 def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
     """The artifact follows ``column_policy``: no rows in an unlisted data table, no value in an
     unclassified or ``BLANK`` column, and every people id inside its fictional band. Structural, so it needs
@@ -787,6 +847,9 @@ def scan(
         # 9-11. _collections auth options: no OAuth2 client secret, no token secret
         # shared with the source DB, and options readable enough to prove both.
         violations.extend(auth_collection_violations(conn, source_token_secrets))
+
+        # 15. what SQLite keeps beside the cells fits the rows.
+        violations.extend(leftover_violations(conn))
     finally:
         conn.close()
     return violations

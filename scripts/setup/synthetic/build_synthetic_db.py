@@ -301,6 +301,39 @@ def sanitize(db_path: Path) -> list[str]:
     return []
 
 
+def compact(db_path: Path) -> None:
+    """Leave the DB as one compact file holding only its own rows, content and order unchanged.
+
+    Deleting rows leaves three things SQLite keeps beside the cells: the planner statistics
+    (dropped, not recomputed: these tables are too small for a query plan to need them, and
+    PocketBase analyses its DB by itself), the row numbers (renumbered from 1) and the freed pages
+    (``VACUUM``). ``scan_leaks.leftover_violations`` checks all three."""
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        for table in scan_leaks.statistics_tables(conn):
+            conn.execute(f"DROP TABLE [{table}]")
+        for table in scan_leaks.numbered_tables(conn):
+            # Lowest first, so a new number is never above the old one and is always free.
+            rowids = [rowid for (rowid,) in conn.execute(f"SELECT rowid FROM [{table}] ORDER BY rowid")]
+            conn.executemany(
+                f"UPDATE [{table}] SET rowid = ? WHERE rowid = ?",
+                [(n, rowid) for n, rowid in enumerate(rowids, start=1) if n != rowid],
+            )
+        conn.commit()
+        conn.execute("VACUUM")
+        # Leave the DB in WAL mode to match prod: the metrics code opens it read-only and
+        # runs `PRAGMA journal_mode=WAL`, which is a harmless no-op on a WAL db but a write
+        # (and thus fails read-only) on a DELETE-mode db. TRUNCATE-checkpoint then drop the
+        # now-empty -wal/-shm so the committed artifact is a single file.
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        conn.close()
+    for suffix in ("-wal", "-shm"):
+        db_path.with_name(db_path.name + suffix).unlink(missing_ok=True)
+
+
 def unclassified_message(columns: list[str]) -> str:
     listing = "\n".join(f"  - {c}" for c in columns)
     return (
@@ -457,20 +490,8 @@ def _build_in(
     conn.commit()
     conn.close()
 
-    print("[7/9] VACUUM (purging deleted real rows)")
-    conn = sqlite3.connect(scratch)
-    conn.execute("VACUUM")
-    # Leave the DB in WAL mode to match prod: the metrics code opens it read-only and
-    # runs `PRAGMA journal_mode=WAL`, which is a harmless no-op on a WAL db but a write
-    # (and thus fails read-only) on a DELETE-mode db. TRUNCATE-checkpoint then drop the
-    # now-empty -wal/-shm so the committed artifact is a single file.
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    conn.close()
-    for suffix in ("-wal", "-shm"):
-        sib = scratch.with_name(scratch.name + suffix)
-        if sib.exists():
-            sib.unlink()
+    print("[7/9] compacting (purging deleted real rows and what SQLite keeps beside the rows)")
+    compact(scratch)
 
     print("[8/9] leak scan")
     denylist = sorted(set(scan_leaks.build_denylist_from_db(str(real_db))))
