@@ -49,12 +49,13 @@ function moneyColumn(
     width: 160,
     align: 'right',
     value,
-    render: (r) => <Money value={value(r)} />,
+    render: (r) => <Money exact value={value(r)} />,
     csv: (r) => moneyCsv(value(r)),
     mark: mark ?? undefined,
     // `total` (not `footerNote`) so the kit draws the footer row; it returns the server's figure
     // for the season, ignoring the rows shown (D21).
     total: () => season,
+    totalFormat: 'exact-money',
   }
 }
 
@@ -115,7 +116,7 @@ const TIE_LINK = 'font-semibold underline underline-offset-2'
 
 /**
  * The figures of a tie-out sentence in bold (mock `tieOut`: `<b>`); `$N apart` is the gap, in the warn ink.
- * A figure is formatMoney's: whole dollars, with cents only where it has them ($2,399.72).
+ * A figure is formatExactMoney's, with cents where it has them ($2,399.72).
  */
 function emphasised(words: string): ReactNode[] {
   return words.split(/(\$[\d,]+(?:\.\d{2})? apart|\$[\d,]+(?:\.\d{2})?)/).map((part, i) => {

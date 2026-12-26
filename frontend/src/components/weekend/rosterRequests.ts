@@ -10,13 +10,17 @@ import type { MarkRunSpec } from './markSpec'
 import {
   BUNK_FORM_SOURCE,
   BUNKING_NOTES_SOURCE,
-  EARLIER_REG_SOURCE,
   INTERNAL_NOTES_SOURCE,
   NOTE_LABELS,
   panelNoteLabel,
 } from './noteLabels'
 import { NOTE_CHIP_CLASS } from './panelRows'
-import { NAMES_SOURCE, requestBlockText, SHARED_REQUEST_SOURCE } from './shareMarks'
+import {
+  EARLIER_REG_SOURCE,
+  NAMES_SOURCE,
+  requestBlockText,
+  SHARED_REQUEST_SOURCE,
+} from './shareMarks'
 
 /** The staff's Bunking Notes: the side panel's row and the roster's icon draw the same tent. */
 export const BUNKING_NOTES = {

@@ -6,28 +6,34 @@ import { describe, expect, it } from 'vitest'
 
 import {
   MINUS,
+  formatExactMoney,
   formatMoney,
+  formatMoneyGap,
   formatWholeMoney,
   formatMoneyCompact,
   formatMoneyFigure,
   formatMoneyScale,
   isNegativeMoney,
+  moneyApart,
   moneyCsv,
   toCents,
 } from './money'
 
-describe('formatMoney (D74)', () => {
+describe('formatMoney (D74, amended 2026-12-24: whole dollars on screen, the cents kept underneath)', () => {
   it.each([
     [null, '—'],
     [undefined, '—'],
     [0, '$0'],
     [-0.004, '$0'],
     [1800, '$1,800'],
-    [2399.72, '$2,399.72'],
-    [0.28, '$0.28'],
+    [2399.72, '$2,400'],
+    [2399.49, '$2,399'],
+    [2399.5, '$2,400'],
+    [0.28, '$0'],
     [1234567, '$1,234,567'],
     [-1200, `${MINUS}$1,200`],
-    [-0.28, `${MINUS}$0.28`],
+    [-2399.5, `${MINUS}$2,400`],
+    [-0.28, '$0'],
   ])('%s reads %s', (value, expected) => {
     expect(formatMoney(value)).toBe(expected)
   })
@@ -42,6 +48,46 @@ describe('formatMoney (D74)', () => {
 
   it('uses the true minus sign (U+2212), which lines up with the figures', () => {
     expect(MINUS).toBe('−')
+  })
+})
+
+describe('formatExactMoney (Money, Grants, postings and the check against CampMinder)', () => {
+  it.each([
+    [null, '—'],
+    [undefined, '—'],
+    [0, '$0'],
+    [-0.004, '$0'],
+    [1800, '$1,800'],
+    [2399.72, '$2,399.72'],
+    [2399.5, '$2,399.50'],
+    [0.28, '$0.28'],
+    [-1200, `${MINUS}$1,200`],
+    [-0.28, `${MINUS}$0.28`],
+  ])('%s reads %s', (value, expected) => {
+    expect(formatExactMoney(value)).toBe(expected)
+  })
+})
+
+describe('formatMoneyGap (a line drawn because there is a gap)', () => {
+  it.each([
+    [0.28, 'less than $1'],
+    [-0.49, 'less than $1'],
+    [0.5, '$1'],
+    [0, '$0'],
+    [1200.28, '$1,200'],
+    [-1200, `${MINUS}$1,200`],
+    [null, '—'],
+  ])('%s reads %s', (value, expected) => {
+    expect(formatMoneyGap(value)).toBe(expected)
+  })
+})
+
+describe('moneyApart (an old value and a new one, or two choices)', () => {
+  it('shows whole dollars, and the cents only when two different figures would read the same', () => {
+    expect([900, 1200.4].map(moneyApart([900, 1200.4]))).toEqual(['$900', '$1,200'])
+    expect([900.1, 900.4].map(moneyApart([900.1, 900.4]))).toEqual(['$900.10', '$900.40'])
+    expect(moneyApart([900.4, 900.4])(900.4)).toBe('$900')
+    expect(moneyApart([null, undefined, 900.4])(900.4)).toBe('$900')
   })
 })
 
@@ -76,10 +122,12 @@ describe('formatMoneyCompact (the Remaining line, Decision 2)', () => {
     [153900, '$153k'],
     [1500, '$1k'],
     [18000, '$18k'],
-    // Under $1,000: the exact figure, cents included where it has them (Decision 2).
+    // Under $1,000: the whole-dollar figure, toward zero like the thousands, so it never shows more than is left.
     [840, '$840'],
-    [999.6, '$999.60'],
-    [0.4, '$0.40'],
+    [999.6, '$999'],
+    [0.4, '$0'],
+    [-0.4, '$0'],
+    [-999.6, `${MINUS}$999`],
     [-1200, `${MINUS}$1k`],
     [-1900, `${MINUS}$1k`],
     [-400, `${MINUS}$400`],
@@ -131,6 +179,13 @@ describe('isNegativeMoney', () => {
     [undefined, false],
   ])('%s → %s', (value, expected) => {
     expect(isNegativeMoney(value)).toBe(expected)
+  })
+
+  it('follows what the figure reads, so a "$0" is never inked red', () => {
+    expect(isNegativeMoney(-0.28)).toBe(false)
+    expect(isNegativeMoney(-0.5)).toBe(true)
+    expect(isNegativeMoney(-0.28, formatExactMoney)).toBe(true)
+    expect(isNegativeMoney(-0.9, formatMoneyCompact)).toBe(false)
   })
 })
 

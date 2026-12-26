@@ -1002,3 +1002,17 @@ async def test_a_household_grant_stays_out_of_the_registrars_feed_and_grants_ent
     assert _week_figures(week)["grants"] == (0, 0)
     assert [f for f in week.feed if f.kind == "grant"] == []
     assert _outside_in(week) == (800, 0)
+
+
+@pytest.mark.asyncio
+async def test_the_feed_reads_money_in_whole_dollars() -> None:
+    """Owner 2026-12-24: Camperships shows whole dollars. The lock and the grant keep their cents."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    _event(store, "reqjohnson00001", "post", _at(4, 15), amount="864.72")
+    grants = _Grants([replace(row, amount=row.amount + Decimal("0.72")) for row in _register()])
+    service = _service(store, grants)
+    week = await service.read(2031, casework=True, finance=True, development=False)
+    assert [f.words for f in week.feed if f.kind == "posted"] == ["Johnson · R1 $865"]
+    dev = await service.read(2031, casework=False, finance=False, development=True)
+    assert [f.words for f in dev.feed if f.kind == "grant"] == ["Regional Fund grant · $801 posted"]

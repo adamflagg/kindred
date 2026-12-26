@@ -886,6 +886,24 @@ describe('CM ✓ words and detail (batch 4)', () => {
     )
   })
 
+  it("keeps the cents of CampMinder's figure and of the gap (D74)", () => {
+    expect(confirmationDetail(c({ status: 'short', locked: 865, in_campminder: 864.72 }))).toBe(
+      'CampMinder shows $864.72; short $0.28'
+    )
+    expect(confirmationDetail(c({ status: 'not_in_campminder', locked: 864.72, on: null }))).toBe(
+      'Posted $864.72; the last sync found nothing in CampMinder for it.'
+    )
+  })
+
+  it('shows Needs attention in whole dollars and writes its cents to the CSV', () => {
+    const row = gridRow({
+      rounds: [roundOut(3, 'pending_approval', { pending_approval: 450.4 })],
+    })
+    const all = { view: 'all' as const, today: TODAY }
+    expect(GRID_COLUMNS.attention.value(row, all)).toContain('R3 $450 is above')
+    expect(GRID_COLUMNS.attention.csv?.(row, all)).toContain('R3 $450.40 is above')
+  })
+
   it('writes the full detail to the CSV and the word as the value', () => {
     const row = gridRow({
       confirmation: c({ status: 'short', locked: 1500, in_campminder: 1450 }),

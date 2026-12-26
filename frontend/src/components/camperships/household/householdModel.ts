@@ -21,7 +21,7 @@ import { campDay, campDayTime, formatShortDate } from '../../../kit/dates'
 import { camperLabel } from '../requests/cells'
 import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, moneyApart, moneyCsv, toCents } from '../../../kit/money'
 import { codeWords } from '../requests/attention'
 import { isLiveRequest, LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
 import { ROUND_STATUS_WORDS } from '../requests/stage'
@@ -58,14 +58,18 @@ export function bandSubtitle(page: ApiAidHouseholdPage): string {
     .join(' · ')
 }
 
+/** CampMinder holds another figure than Posted, so Posted keeps its cents beside it: the gap then adds up on screen. */
+export const isGapped = (state: { readonly status: string } | null | undefined): boolean =>
+  state?.status === 'short' || state?.status === 'over'
+
 /** "1 short $210" (D59's words; a state's gap is in CampMinder minus posted, so short is negative). */
 export function stateWords(state: ApiAidConfirmationState): string {
   const n = String(state.count)
   switch (state.status) {
     case 'short':
-      return `${n} short ${formatMoney(Math.abs(state.gap))}`
+      return `${n} short ${formatExactMoney(Math.abs(state.gap))}`
     case 'over':
-      return `${n} over ${formatMoney(Math.abs(state.gap))}`
+      return `${n} over ${formatExactMoney(Math.abs(state.gap))}`
     case 'awaiting_sync':
       return `${n} ${CM_PENDING_WORD}`
     case 'not_in_campminder':
@@ -112,10 +116,11 @@ export function cardConfirmation(card: ApiAidHouseholdCard): {
 } {
   const states = card.money.states
   const several = states.reduce((sum, state) => sum + state.count, 0) > 1
-  const gapped = states.some((state) => state.status === 'short' || state.status === 'over')
+  const gapped = states.some(isGapped)
   const inCampMinder = card.money.in_campminder
   return {
-    shows: gapped && inCampMinder !== null ? `CampMinder shows ${formatMoney(inCampMinder)}` : null,
+    shows:
+      gapped && inCampMinder !== null ? `CampMinder shows ${formatExactMoney(inCampMinder)}` : null,
     pills: states.map((state) => {
       const words = stateWords(state)
       const counted = state.status === 'confirmed' ? `✓ ${words}` : words
@@ -628,7 +633,7 @@ export function roundLines(request: ApiAidHouseholdRequest): RoundLine[] {
         lateMatch: lateMatchLine(r, request.row.unticked ?? []),
         matchInCampminderWords:
           matchInCampminder(r) > 0
-            ? `${matchFundWords(r.match_fund_name)} ${formatMoney(matchInCampminder(r))} · posted in CampMinder`
+            ? `${matchFundWords(r.match_fund_name)} ${formatExactMoney(matchInCampminder(r))} · posted in CampMinder`
             : null,
       }
     })
@@ -755,21 +760,29 @@ const OVERRIDE_MODE_WORDS: Readonly<Record<string, string>> = {
 }
 
 /** The server's four override values: three modes, and "staff_entered:<amount>" (financial_aid_corrections.py). */
-function incomeOverrideWords(value: string): string {
+function incomeOverrideWords(value: string, money: typeof formatMoney): string {
   const entered = /^staff_entered:(-?\d+(\.\d+)?)$/.exec(value)
-  if (entered?.[1] !== undefined) return `Staff entered ${formatMoney(Number(entered[1]))}`
+  if (entered?.[1] !== undefined) return `Staff entered ${money(Number(entered[1]))}`
   return OVERRIDE_MODE_WORDS[value] ?? value
 }
 
 /** An answer as staff read it: money, a count, Yes/No, or "—" when blank (spec principle 5). */
-export function answerValue(field: string, value: string): string {
+export function answerValue(
+  field: string,
+  value: string,
+  money: typeof formatMoney = formatMoney
+): string {
   if (value === '') return '—'
   if (value === 'true') return 'Yes'
   if (value === 'false') return 'No'
-  if (field === 'income_override') return incomeOverrideWords(value)
+  if (field === 'income_override') return incomeOverrideWords(value, money)
   if (COUNT_FIELDS.has(field) || !NUMBER.test(value)) return value
-  return formatMoney(Number(value))
+  return money(Number(value))
 }
+
+/** `answerValue`'s money for answers shown beside each other: the cents only when they are all that differs. */
+export const answersApart = (values: ReadonlyArray<string | number>): typeof formatMoney =>
+  moneyApart(values.filter((v) => NUMBER.test(String(v))).map(Number))
 
 const NOTE_WORDS: Readonly<Record<string, string>> = {
   special_circumstances: 'Special financial circumstances',

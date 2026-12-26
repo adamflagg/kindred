@@ -10,6 +10,7 @@ import {
   formOutcomeWords,
   formOwner,
   formsDisagreeWords,
+  formsSayWords,
   settleWords,
   formHint,
 } from './formsModel'
@@ -334,6 +335,30 @@ describe('correctionPicks: the Correct… row’s Use picks', () => {
       { label: "Emma's $30,000", value: '30000', revert: false },
       { label: "Samuel's $36,000", value: '36000', revert: false },
     ])
+  })
+
+  it('keeps the cents when they are all the forms disagree by', () => {
+    const flag = {
+      ...INCOME_FLAG,
+      detail: {
+        fields: {
+          total_housing_expenses: [
+            { value: 30000, person_cm_ids: [1000002] },
+            { value: 30000.4, person_cm_ids: [1000010] },
+          ],
+        },
+        resolved_by_correction: false,
+      },
+    }
+    const cents = income({ flags: [flag] })
+    const housed = answer('total_housing_expenses', '30000.00')
+    expect(correctionPicks(PAGE, cents, housed).map((p) => p.label)).toEqual([
+      "Emma's $30,000",
+      "Samuel's $30,000.40",
+    ])
+    expect(formsSayWords(PAGE, cents, housed)).toBe(
+      'the forms say $30,000 (Emma) and $30,000.40 (Samuel)'
+    )
   })
 
   it('keeps the picks once the conflict is resolved, to change the figure used', () => {

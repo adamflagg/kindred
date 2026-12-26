@@ -280,6 +280,15 @@ describe('what changed, and what is not known', () => {
     expect(only(season(2025, [over], over)).notes).toEqual([
       'Camp aid and grants came to $200 more than the price.',
     ])
+    const cents = camper(
+      1000001,
+      'Emma',
+      [stay('Session 2', 19, 1000)],
+      figures(1000, 900, 900, 100.28, [90, 10, 0])
+    )
+    expect(only(season(2025, [cents], cents)).notes).toEqual([
+      'Camp aid and grants came to less than $1 more than the price.',
+    ])
   })
 
   it('shows a season whose aid is under Across programs, and there once for both', () => {

@@ -15,13 +15,14 @@
 import type { ApiAidHistoryEntry, ApiAidHouseholdPage } from '../../../types/api-types'
 import { costReasonLower } from './costReasons'
 import { campDay, formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatMoney, moneyApart } from '../../../kit/money'
 import { retiredSinceDate } from '../../../utils/retired'
 import { codeWords } from '../requests/attention'
 import { formOwner } from './formsModel'
 import {
   answerValue,
   answerWords,
+  answersApart,
   holdWords,
   householdName,
   joinNames,
@@ -151,9 +152,9 @@ function camperOf(page: ApiAidHouseholdPage, requestId: string | null): string {
 
 const plain = (text: string): LinePart => ({ text })
 const strong = (text: string): LinePart => ({ text, strong: true })
-const money = (value: unknown): LinePart | null => {
+const money = (value: unknown, format = formatMoney): LinePart | null => {
   const n = numberOf(value)
-  return n === null ? null : strong(formatMoney(n))
+  return n === null ? null : strong(format(n))
 }
 
 /**
@@ -309,8 +310,10 @@ function grantEditParts(entry: ApiAidHistoryEntry): LinePart[] {
   const others = joinNames(
     GRANT_FIELD_WORDS.filter(([key]) => field(entry.after, key) !== undefined).map(([, w]) => w)
   )
-  const from = money(field(entry.before, 'amount'))
-  const to = money(field(entry.after, 'amount'))
+  const [before, after] = [field(entry.before, 'amount'), field(entry.after, 'amount')]
+  const format = moneyApart([numberOf(before), numberOf(after)])
+  const from = money(before, format)
+  const to = money(after, format)
   if (from === null || to === null) {
     return [plain(others === '' ? 'changed a grant' : `changed a grant's ${others}`)]
   }
@@ -356,11 +359,12 @@ function whatParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): LinePa
       // The log's own names (casework correct_answer): an undo's `value` is the form's figure, blank when it was.
       const from = textOf(field(entry.after, 'previous_value')) ?? ''
       const to = textOf(field(entry.after, 'value')) ?? ''
+      const format = answersApart([from, to])
       return [
         plain(`corrected ${lowerFirst(answerWords(name))}, `),
-        strong(answerValue(name, from)),
+        strong(answerValue(name, from, format)),
         plain(' → '),
-        strong(answerValue(name, to)),
+        strong(answerValue(name, to, format)),
       ]
     }
     case 'aid_hold_events': {

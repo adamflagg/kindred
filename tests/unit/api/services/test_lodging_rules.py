@@ -406,10 +406,13 @@ class TestRequestTextSourceRegistry:
         # sitting) renders FIRST, ahead of the Information form's names box
         # (`COVID-19 Bunking Requests`). Under the earlier backwards labels
         # the old order merely LOOKED reg-first; this pin makes it real.
+        # `FAM CAMP-Share Comments` is that same registration box before
+        # `Shared-request` replaced it, so it leads the Information form's
+        # box too (owner ruling 2026-12-26).
         assert [source.label for source in REQUEST_TEXT_SOURCES] == [
             "Shared-request",
-            "COVID-19 Bunking Requests",
             "FAM CAMP-Share Comments",
+            "COVID-19 Bunking Requests",
             "BunkingNotes Notes",
             "Internal Bunk Notes",
             "Share Bunk With",

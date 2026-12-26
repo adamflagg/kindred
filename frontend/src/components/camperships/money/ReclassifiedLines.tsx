@@ -5,7 +5,7 @@ import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_LINK_CELL } from '../../../kit/tokens'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { ApartTable, type ApartColumn } from './ApartTable'
 import { lineCell, lineFamily, lineWords } from './toPlaceModel'
@@ -45,7 +45,7 @@ const columnsFor = (view: AidView): Array<ApartColumn<ApiAidToPlaceLine>> => [
     header: 'Amount',
     width: 90,
     align: 'right',
-    render: (line) => <Money value={line.amount} />,
+    render: (line) => <Money exact value={line.amount} />,
   },
 ]
 
@@ -68,7 +68,7 @@ export function ReclassifiedLines({
     <section data-testid="reclassified-lines">
       <GroupHeading
         title="Reclassified"
-        meta={`${String(lines.length)} ${lines.length === 1 ? 'line' : 'lines'} · ${formatMoney(total)} · waits for the next ledger sync`}
+        meta={`${String(lines.length)} ${lines.length === 1 ? 'line' : 'lines'} · ${formatExactMoney(total)} · waits for the next ledger sync`}
       />
       <ApartTable
         columns={columnsFor(view)}

@@ -5,7 +5,7 @@
 import type { PillTone } from '../../../kit/kitStyles'
 import { aidHref, type AidView } from '../view/asOf'
 import { campDay, formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { aidCellShortNamer, aidSessionNamer, aidTinyNamer } from '../sessions/sessionShort'
 import type { TypedSessionName } from '../../../utils/sessionName'
 import type { FormSource, MarkOrigin } from '../marks/words'
@@ -345,7 +345,7 @@ export function whyWords(
       if (!row.filed && reg === null)
         return {
           short: 'No request: no form, but aid was posted',
-          long: `No request. The household filed no aid form and no registration ask, but CampMinder posted ${formatMoney(amberAid(row))} of camp aid. Add a Request… makes the request and a blank application.`,
+          long: `No request. The household filed no aid form and no registration ask, but CampMinder posted ${formatExactMoney(amberAid(row))} of camp aid. Add a Request… makes the request and a blank application.`,
         }
       return reg !== null
         ? {
@@ -724,7 +724,9 @@ export function askSource(target: AddTarget, draft: AddDraft): string {
   const reg = target.registration_ask
   if (reg !== null) return `registration ask${reg.on ? `, ${formatShortDate(reg.on)}` : ''}`
   const cm = draft.session === null ? undefined : target.campminder.get(draft.session)
-  return cm === undefined ? 'no ask on file: type it' : `CampMinder posted ${formatMoney(cm)} here`
+  return cm === undefined
+    ? 'no ask on file: type it'
+    : `CampMinder posted ${formatExactMoney(cm)} here`
 }
 
 export interface AddEffect {
@@ -749,9 +751,9 @@ export function addEffects(
   const where = poolWords ?? 'Committed and Posted'
   const then =
     r1 !== null
-      ? `→ Round 1 ${formatMoney(r1)}, posted: the money counts in ${where}`
+      ? `→ Round 1 ${formatExactMoney(r1)}, posted: the money counts in ${where}`
       : cm !== undefined
-        ? `→ Needs an offer, Round 1; CampMinder's ${formatMoney(cm)} counts once Round 1 is decided`
+        ? `→ Needs an offer, Round 1; CampMinder's ${formatExactMoney(cm)} counts once Round 1 is decided`
         : '→ Needs an offer, Round 1'
   const effects: AddEffect[] = [
     {
@@ -789,8 +791,8 @@ export function addedStatus(
   const label = camperLabel(target)
   const cm = target.campminder.get(session)
   if (round1 !== null)
-    return `✓ ${label} · ${tiny} added · ${formatMoney(round1)} now counts as Posted in ${poolWords ?? 'the budget'}`
+    return `✓ ${label} · ${tiny} added · ${formatExactMoney(round1)} now counts as Posted in ${poolWords ?? 'the budget'}`
   if (cm !== undefined)
-    return `✓ ${label} · ${tiny} added · ${formatMoney(cm)} counts once Round 1 is decided`
+    return `✓ ${label} · ${tiny} added · ${formatExactMoney(cm)} counts once Round 1 is decided`
   return `✓ Added ${article(target.person_cm_id === 0 ? 'household' : tiny)} ${target.person_cm_id === 0 ? 'household ' : ''}${tiny} request for ${label} · ask ${formatMoney(ask)}`
 }

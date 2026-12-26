@@ -36,7 +36,8 @@ The family panel shows the same cake and the whole answer under **Family**. A
 family's two form notes each get their own cut line in Requests, labelled
 **Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
 first note hid the second. On 2024 and 2025 weekends **Reg Form** comes from the
-registration form's earlier box (owner, 2026-12-24). When both are blank, the
+registration form's earlier box (owner, 2026-12-24), in the side panel's order and
+in the share icon's hover text too (owner, 2026-12-26). When both are blank, the
 bunk request form (**Bunk Form**) stands in. The side panel uses the long names:
 **Reg Form Bunk Notes**, **Fam Info Form Bunk Notes**, **Bunk Request Form**. Both
 come from one map, `noteLabels.ts`; a family's note never shows CampMinder's

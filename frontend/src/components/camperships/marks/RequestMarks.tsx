@@ -2,7 +2,7 @@ import type { ConfirmationOut } from '../../../types/api-generated'
 import { formatShortDate } from '../../../kit/dates'
 import { CM_PENDING_WORD } from '../requests/views'
 import { formatGap } from '../money/formatGap'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { FORM_SOURCE_WORDS, ORIGIN_WORDS, type FormSource, type MarkOrigin } from './words'
 import { StatusPill } from '../../../kit/Pills'
 
@@ -64,7 +64,7 @@ export function ConfirmationState({ confirmation }: { confirmation: Confirmation
       return (
         <span className="inline-flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-muted-foreground">
-            CampMinder shows {formatMoney(confirmation.in_campminder)}
+            CampMinder shows {formatExactMoney(confirmation.in_campminder)}
           </span>
           <StatusPill tone="amber">
             {formatGap(confirmation.locked, confirmation.in_campminder)}
