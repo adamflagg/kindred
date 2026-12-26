@@ -78,7 +78,8 @@ describe('Segmented', () => {
     const off = screen.getByRole('button', { name: 'R1' })
     expect(off).toBeDisabled()
     expect(off).toHaveAttribute('title', 'Every round is a column here')
-    expect(off).toHaveClass('opacity-45', 'cursor-not-allowed')
+    // The `disabled:` form: every choice is `cursor-pointer`, and that outranks a plain `cursor-not-allowed`.
+    expect(off).toHaveClass('opacity-45', 'disabled:cursor-not-allowed')
     await userEvent.click(off)
     expect(onChange).not.toHaveBeenCalled()
   })
@@ -133,7 +134,7 @@ describe('Segmented', () => {
       )
       const picked = screen.getByRole('button', { name: 'Prod' })
       expect(picked).toBeDisabled()
-      expect(picked).toHaveClass('bg-primary', 'cursor-not-allowed')
+      expect(picked).toHaveClass('bg-primary', 'disabled:cursor-not-allowed')
       expect(picked).not.toHaveClass('opacity-45')
       expect(screen.getByRole('button', { name: 'Debug' })).toHaveClass('opacity-45')
     })

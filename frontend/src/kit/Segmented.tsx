@@ -112,7 +112,7 @@ export function Segmented<V extends string>({
             aria-label={option.icon ? option.label : undefined}
             title={option.title}
             disabled={option.disabled ?? false}
-            className={`${option.iconOnly ? KIT_SEG_BUTTON_ICON : KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF} ${option.disabled ? (on ? 'cursor-not-allowed' : 'cursor-not-allowed opacity-45') : ''}`}
+            className={`${option.iconOnly ? KIT_SEG_BUTTON_ICON : KIT_SEG_BUTTON} ${on ? KIT_SEG_ON : KIT_SEG_OFF} ${option.disabled ? (on ? 'disabled:cursor-not-allowed' : 'opacity-45 disabled:cursor-not-allowed') : ''}`}
             onClick={() => onChange(option.value)}
           >
             <Choice option={option} on={on} />
