@@ -62,14 +62,14 @@ function RoleBadge({ meta }: { meta: RoleMeta | undefined }) {
   const flag = FLAG_LABELS[meta?.flag ?? '']
   if (flag !== undefined)
     return (
-      <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-700.d-amber-900_50.amber-300">
+      <Chip shape="pill" tone="amber">
         {flag}
       </Chip>
     )
   // A staff role with no question is "staff chose none": nothing to badge.
   const source = (meta?.question_id ?? '') !== '' ? SOURCE_LABELS[meta?.source ?? ''] : undefined
   return source !== undefined ? (
-    <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+    <Chip shape="pill" tone="stone">
       {source}
     </Chip>
   ) : null
@@ -153,7 +153,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-foreground font-semibold">{row.session_name}</h3>
-        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+        <Chip shape="pill" tone="stone">
           {`${String(row.submission_count ?? 0)} submissions`}
         </Chip>
       </div>

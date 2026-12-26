@@ -485,11 +485,7 @@ export default function VelocityPage() {
               // A session the comparison year has no match for is new, not missing data
               if (!priorSession && comparisonYear != null) {
                 return (
-                  <Chip
-                    shape="full-2x0.5-xs-m"
-                    tone="muted.muted-foreground.nodark"
-                    className="ml-1.5"
-                  >
+                  <Chip shape="pill" tone="stone" className="ml-1.5">
                     new
                   </Chip>
                 )
