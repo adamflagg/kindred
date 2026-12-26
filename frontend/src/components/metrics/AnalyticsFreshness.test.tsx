@@ -70,7 +70,7 @@ describe('AnalyticsFreshness', () => {
       failed: false,
     })
     render(<AnalyticsFreshness />)
-    expect(screen.getByTitle('Last enrollment sync • Oct 27 03:04')).toBeInTheDocument()
+    expect(screen.getByTitle('Last enrollment sync • Oct 27, 3:04 AM')).toBeInTheDocument()
   })
 
   it('adds " · syncing now" while the enrollment run is going', () => {

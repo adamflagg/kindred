@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from api.schemas.admin_audit_log import AuditLogEntry
-from bunking.camp_time import CAMP_TZ
+from bunking.camp_time import pacific_clock
 
 TYPE_LABEL: dict[str, str] = {
     "access": "Access",
@@ -101,7 +101,7 @@ def _view_as(entry: AuditLogEntry, detail: Mapping[str, Any]) -> str:
     persona = _said(detail.get("persona")) or "a persona"
     started = datetime.fromisoformat(entry.created)
     if not entry.ended:
-        return f"previewed as {persona}, from {started.astimezone(CAMP_TZ):%H:%M} (no end recorded)"
+        return f"previewed as {persona}, from {pacific_clock(started)} (no end recorded)"
     # Halves round up, as the screen's Math.round does.
     minutes = math.floor((datetime.fromisoformat(entry.ended) - started).total_seconds() / 60 + 0.5)
     return f"previewed as {persona} for {'under a minute' if minutes < 1 else f'{minutes} min'}"

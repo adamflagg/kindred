@@ -333,7 +333,11 @@ async def test_loading_an_option_or_an_old_row_never_loses_the_draft() -> None:
     back = await world.service.load(YEAR, FINANCE, trail_row=rows[1].id)
     assert back.label == "Tiers 1–6 +5% · Round 1 % › Teen › Tier 2 75%"
     newest, _ = await world.service.trail(YEAR, page=1, per_page=1)
-    assert newest[0].change.startswith(f"loaded {FINANCE}'s row of ")
+    # "Mar 3, 4:20 PM", as every page writes a stored time (owner, 2026-12-26).
+    assert re.fullmatch(
+        rf"loaded {re.escape(FINANCE)}'s row of [A-Z][a-z]{{2}} \d{{1,2}}, \d{{1,2}}:\d\d [AP]M into the draft",
+        newest[0].change,
+    )
 
 
 @pytest.mark.asyncio

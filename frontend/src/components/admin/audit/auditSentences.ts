@@ -16,6 +16,7 @@
  * `user_roles` first, ahead of the `_superusers` check.
  */
 import { formatDateLook } from '../../../kit/dateFormats'
+import { formatCampTime } from '../../../kit/dates'
 import { formatLongDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
@@ -137,7 +138,7 @@ function viewAsSentence(entry: AuditEntry): SentencePart[] {
   return [
     t('previewed as '),
     chip(persona),
-    t(`, from ${clockTime(entry.created)} (no end recorded)`),
+    t(`, from ${formatCampTime(entry.created)} (no end recorded)`),
   ]
 }
 
@@ -454,22 +455,17 @@ export function sentenceText(parts: SentencePart[]): string {
 
 // ── Time ──────────────────────────────────────────────────────────────────────
 
-/** "16:20", West Coast time. */
-export function clockTime(iso: string): string {
-  return formatDateLook(new Date(iso), 'usClock24')
-}
-
-/** The When cell: "Fri, Sep 25 16:20". */
+/** The When cell: "Fri, Sep 25, 4:20 PM". */
 export function whenLabel(iso: string): string {
   const date = new Date(iso)
   const day = formatDateLook(date, 'usWeekdayMonthDay')
-  return `${day} ${clockTime(iso)}`
+  return `${day}, ${formatCampTime(iso)}`
 }
 
 /** The When cell's hover: full date, seconds and IP. */
 export function whenTitle(entry: AuditEntry): string {
   const date = new Date(entry.created)
   const day = formatDateLook(date, 'usWeekdayYearMonthDay')
-  const time = formatDateLook(date, 'usClock24Seconds')
-  return entry.ip ? `${day} ${time} · IP ${entry.ip}` : `${day} ${time}`
+  const time = formatDateLook(date, 'usClockSeconds')
+  return entry.ip ? `${day}, ${time} · IP ${entry.ip}` : `${day}, ${time}`
 }

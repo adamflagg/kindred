@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   campDay,
+  campDayTime,
   campToday,
   formatCampDateTime,
+  formatCampTime,
   formatLongDate,
   formatShortDate,
   parseIsoDay,
@@ -63,22 +65,45 @@ describe('formatShortDate / formatLongDate', () => {
 })
 
 describe('formatCampDateTime', () => {
-  it('reads a stored time on camp time, day and 24-hour clock', () => {
+  it('reads a stored time on camp time, day and 12-hour clock (owner, 2026-12-26)', () => {
     // 23:05 UTC on Apr 9 is 16:05 Pacific daylight time.
-    expect(formatCampDateTime('2027-04-09T23:05:00Z')).toBe('Apr 9 16:05')
+    expect(formatCampDateTime('2027-04-09T23:05:00Z')).toBe('Apr 9, 4:05 PM')
     // 03:30 UTC on Jan 21 is still Jan 20 on camp time (standard time, UTC-8).
-    expect(formatCampDateTime('2027-01-21T03:30:00.123000Z')).toBe('Jan 20 19:30')
-    expect(formatCampDateTime('2027-04-10T07:00:00Z')).toBe('Apr 10 00:00')
+    expect(formatCampDateTime('2027-01-21T03:30:00.123000Z')).toBe('Jan 20, 7:30 PM')
+    expect(formatCampDateTime('2027-04-10T07:00:00Z')).toBe('Apr 10, 12:00 AM')
+    expect(formatCampDateTime('2027-04-09T19:00:00Z')).toBe('Apr 9, 12:00 PM')
   })
 
   it('reads the instants either side of the spring-forward changeover by camp time', () => {
     // 2027-03-14: 02:00 PST jumps to 03:00 PDT, at 10:00 UTC.
-    expect(formatCampDateTime('2027-03-14T09:59:00Z')).toBe('Mar 14 01:59')
-    expect(formatCampDateTime('2027-03-14T10:00:00Z')).toBe('Mar 14 03:00')
+    expect(formatCampDateTime('2027-03-14T09:59:00Z')).toBe('Mar 14, 1:59 AM')
+    expect(formatCampDateTime('2027-03-14T10:00:00Z')).toBe('Mar 14, 3:00 AM')
   })
 
   it('gives back anything unreadable unchanged', () => {
     expect(formatCampDateTime('not a time')).toBe('not a time')
+  })
+})
+
+describe('formatCampTime', () => {
+  it('is the clock alone, with no leading zero', () => {
+    expect(formatCampTime('2027-04-09T23:05:00Z')).toBe('4:05 PM')
+    expect(formatCampTime('2027-04-10 07:00:00.000Z')).toBe('12:00 AM')
+  })
+
+  it('gives back anything unreadable unchanged', () => {
+    expect(formatCampTime('not a time')).toBe('not a time')
+  })
+})
+
+describe('campDayTime (a CSV cell)', () => {
+  it('keeps the sortable day and 24-hour clock, on camp time', () => {
+    expect(campDayTime('2027-04-09T23:05:00Z')).toBe('2027-04-09 16:05')
+    expect(campDayTime('2027-04-10 07:00:00.000Z')).toBe('2027-04-10 00:00')
+  })
+
+  it('gives back anything unreadable unchanged', () => {
+    expect(campDayTime('not a time')).toBe('not a time')
   })
 })
 

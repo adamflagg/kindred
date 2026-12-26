@@ -329,7 +329,7 @@ describe('who, what kind, and the action words', () => {
 describe("an operation's line (D49: one readable line per operation)", () => {
   it('says what was done to how many records, with the reason as recorded', () => {
     expect(operationWords(OP_POSTED)).toEqual({
-      when: 'Apr 9 16:05',
+      when: 'Apr 9, 4:05 PM',
       who: REGISTRAR_EMAIL,
       what: 'Posted · 30 requests · 28 families · $42,600 locked',
       reason: null,

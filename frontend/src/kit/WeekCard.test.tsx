@@ -97,7 +97,7 @@ describe('WeekCard', () => {
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('✓')
-    expect(rows[0]).toHaveTextContent('10:14')
+    expect(rows[0]).toHaveTextContent('10:14 AM')
     expect(rows[1]).toHaveTextContent('!')
     expect(rows[1]).toHaveTextContent('Tue')
     expect(screen.getByText('An approval is overdue')).toHaveAttribute(

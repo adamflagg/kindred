@@ -93,7 +93,7 @@ describe('HistoryTable', () => {
       expect(screen.getByRole('columnheader', { name: header })).toBeInTheDocument()
     }
     const posted = within(line(OP_POSTED.operation_id))
-    expect(posted.getByText(/Apr 9 16:05/)).toBeInTheDocument()
+    expect(posted.getByText(/Apr 9, 4:05 PM/)).toBeInTheDocument()
     expect(posted.getByText(REGISTRAR_EMAIL)).toBeInTheDocument()
     expect(posted.getByText('Offers & stages')).toBeInTheDocument()
     expect(

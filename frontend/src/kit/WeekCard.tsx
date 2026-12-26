@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from './moneyInk'
 import { KIT_BODY, KIT_CARD_HEADING, KIT_SMALL } from './tokens'
-import { campToday, formatShortDate } from './dates'
+import { campToday, formatCampTime, formatShortDate } from './dates'
 import { formatMoneyFigure } from './money'
 
 const CAMP_TIME_ZONE = 'America/Los_Angeles'
@@ -82,14 +82,7 @@ function FeedWords({ item, href }: { readonly item: WeekFeedItem; readonly href:
 function feedTime(at: string, today: string): string {
   const when = new Date(at)
   if (Number.isNaN(when.getTime())) return ''
-  if (campToday(when) === today) {
-    return new Intl.DateTimeFormat('en-US', {
-      timeZone: CAMP_TIME_ZONE,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(when)
-  }
+  if (campToday(when) === today) return formatCampTime(at)
   return new Intl.DateTimeFormat('en-US', { timeZone: CAMP_TIME_ZONE, weekday: 'short' }).format(
     when
   )
