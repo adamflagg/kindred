@@ -21,6 +21,7 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
         "Malcom X Elementary",
     ),
     # Without the level it could be San Francisco's Malcolm X Academy, so it is stored as itself.
+    # The camper's town may settle it (school_levels.py).
     "Malcolm X": ("Malcom X",),
     # Kindergarten to eighth grade, so without the "Elementary" of the list.
     "Claire Lilienthal": ("Lilienthal (Claire) Elementary", "SFUSD Claire Lilienthal"),
@@ -57,6 +58,15 @@ KNOWN_SCHOOLS: dict[str, tuple[str, ...]] = {
     "University of San Francisco": (),
     # The high school's words and the college's, so it could be either.
     "San Francisco University": (),
+}
+
+# Stored as typed wherever the family lives: the other place it could be is not on the list.
+EITHER_OF_TWO = frozenset({"San Francisco University"})
+
+# What a listed school is called, where the list has a name that nobody uses for it. For telling which
+# school of a name is near (school_levels.py); what it is stored under doesn't change.
+CALLED = {
+    "Rosa Parks Environmental Science": "Rosa Parks Elementary",
 }
 
 
