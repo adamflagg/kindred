@@ -10512,7 +10512,7 @@ export type JotformWriteInOption = {
  * JotformWriteInPerson
  *
  * One of the several people a board write-in stands for, from their own
- * latest linked filing.
+ * linked filings; the housing answers are their latest one's.
  */
 export type JotformWriteInPerson = {
   /**
@@ -10528,6 +10528,7 @@ export type JotformWriteInPerson = {
    * Cpap
    */
   cpap?: string
+  request: BunkingRequestSummary
 }
 
 /**

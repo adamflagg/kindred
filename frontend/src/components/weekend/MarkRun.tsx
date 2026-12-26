@@ -73,8 +73,8 @@ export function MarkRun({
             content={
               typeof mark.tooltip === 'string'
                 ? mark.tooltip
-                : mark.tooltip.map((line) => (
-                    <p key={line} className="not-first:mt-1">
+                : mark.tooltip.map((line, lineIndex) => (
+                    <p key={`${String(lineIndex)}-${line}`} className="not-first:mt-1">
                       {line}
                     </p>
                   ))

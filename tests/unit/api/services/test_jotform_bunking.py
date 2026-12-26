@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from api.schemas.lodging import (
+    BunkingRequestSummary,
     BunkingRequestVersion,
     JotformAccommodationAnswer,
     JotformNeedAnswer,
@@ -798,10 +799,13 @@ type Filed = tuple[str, str, str, str, dict[str, str]]
 
 
 class TestWriteInPeople:
-    """A write-in can stand for several people with a form each. Each one's
+    """A write-in can stand for several people with a form each. Each one's request and
     housing answers travel with their name, instead of only the newest form's."""
 
     def _people(self, *filed: Filed, field_map: dict[str, str] | None = None) -> list[JotformWriteInPerson]:
+        return self._summary(*filed, field_map=field_map).people
+
+    def _summary(self, *filed: Filed, field_map: dict[str, str] | None = None) -> BunkingRequestSummary:
         subs, answers, names = [], [], []
         for record_id, date, first, last, given in filed:
             sub = _sub(record_id, f"66{record_id}", 0, date, match_status="write_in")
@@ -815,7 +819,7 @@ class TestWriteInPeople:
             answers=answers,
             names=names,
         )
-        return build_write_in_request(filings_by_write_in(rows, session_cm_id=SESSION)["k1"]).people
+        return build_write_in_request(filings_by_write_in(rows, session_cm_id=SESSION)["k1"])
 
     def test_each_person_has_their_own_answers_and_name_in_the_order_they_first_filed(self) -> None:
         people = self._people(
@@ -882,6 +886,74 @@ class TestWriteInPeople:
         )
         summary = build_write_in_request(filings_by_write_in(rows, session_cm_id=SESSION)["k1"])
         assert [p.name for p in summary.people] == ["Naomi Trujillo", "Bruno Rook"]
+
+    def test_forms_from_different_people_are_separate_requests_not_a_change(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-20", "Odette", "Ivanchuk", {"21": "no preference"}),
+            ("r3", "09-02", "Bruno", "Rook", {"21": "Tobias Lindqvist"}),
+        )
+        assert [
+            (p.name, p.request.state, p.request.current_text, p.request.changed, p.request.submitted)
+            for p in summary.people
+        ] == [
+            ("Naomi Trujillo", "request", "Pilar Birdsong", False, ["2026-08-03 09:00:00"]),
+            ("Odette Ivanchuk", "none", "", False, ["2026-08-20 09:00:00"]),
+            ("Bruno Rook", "request", "Tobias Lindqvist", False, ["2026-09-02 09:00:00"]),
+        ]
+        assert all(p.request.change is None and p.request.people == [] for p in summary.people)
+        # Nobody changed their mind, so the write-in as a whole has not changed either.
+        assert (summary.state, summary.changed, summary.change, summary.versions) == ("request", False, None, [])
+        assert summary.submitted == ["2026-08-03 09:00:00", "2026-08-20 09:00:00", "2026-09-02 09:00:00"]
+
+    def test_the_write_in_asks_when_only_an_earlier_filer_did(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-20", "Bruno", "Rook", {"21": ""}),
+        )
+        assert summary.state == "request"
+
+    def test_nobody_asking_is_no_request(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "none"}),
+            ("r2", "08-20", "Bruno", "Rook", {}),
+        )
+        assert (summary.state, summary.changed) == ("none", False)
+
+    def test_a_repeat_filer_beside_another_person_has_their_own_change(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-10", "Bruno", "Rook", {"21": "Tobias Lindqvist"}),
+            ("r3", "08-20", "Naomi", "Trujillo", {"21": "Pilar Birdsong, Odette Ivanchuk"}),
+        )
+        naomi, bruno = (p.request for p in summary.people)
+        assert naomi.change is not None
+        assert [(i.text, i.op) for i in naomi.change.items] == [("Pilar Birdsong", "keep"), ("Odette Ivanchuk", "add")]
+        assert (naomi.changed, len(naomi.versions)) == (True, 2)
+        assert (bruno.changed, bruno.change) == (False, None)
+        assert summary.changed is True
+
+    def test_one_person_who_filed_twice_still_reads_as_a_change(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"21": "Pilar Birdsong"}),
+            ("r2", "08-20", "naomi", "Trujillo", {"21": "Odette Ivanchuk"}),
+        )
+        assert summary.people == []
+        assert (summary.current_text, summary.changed, len(summary.versions)) == ("Odette Ivanchuk", True, 2)
+        assert summary.change is not None
+
+    def test_each_person_keeps_who_they_come_with_and_their_note_to_the_directors(self) -> None:
+        summary = self._summary(
+            ("r1", "08-03", "Naomi", "Trujillo", {"16": "With friends", "48": "First time back"}),
+            ("r2", "08-20", "Bruno", "Rook", {"16": "Solo"}),
+        )
+        assert [(p.request.coming_with, p.request.director_notes) for p in summary.people] == [
+            (["friends"], "First time back"),
+            (["solo"], ""),
+        ]
+        # The card's one capsule stands for everybody, in the usual order; the note is one person's.
+        assert summary.coming_with == ["solo", "friends"]
+        assert summary.director_notes == ""
 
     def test_a_guests_own_forms_never_list_people(self) -> None:
         filings = [
