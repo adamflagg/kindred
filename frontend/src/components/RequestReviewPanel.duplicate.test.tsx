@@ -16,6 +16,7 @@ interface Row {
   requestee_id: number
   request_type: string
   source_field: string
+  status?: string
 }
 const db = vi.hoisted(() => ({ rows: [] as unknown[], update: vi.fn() }))
 
@@ -48,10 +49,10 @@ const row = (id: string, requester_id: number, requestee_id: number, type: strin
   source_field: `field_${id}`,
 })
 const stored = (r: Row) => ({
+  status: 'resolved',
   ...r,
   session_id: 1000002,
   year: 2026,
-  status: 'resolved',
   confidence_score: 1,
   merged_into: '',
   metadata: {},
@@ -141,6 +142,20 @@ describe('an edit that repeats another request', () => {
       expect(await mergeAsOffered()).toEqual({
         request_ids: ['a', 'b'],
         keep_target_from: 'a',
+        final_type: 'bunk_with',
+      })
+    })
+
+    // The merge keeps the offered request's status, so offering a declined one would hide the live one behind it.
+    it('offers the request that is not declined, when the edited one is', async () => {
+      renderPanel([
+        { ...row('a', 201, 102, 'not_bunk_with'), status: 'declined' },
+        row('b', 201, 102, 'bunk_with'),
+      ])
+      await changeType(201, 'Not Bunk With', 'Bunk With')
+      expect(await mergeAsOffered()).toEqual({
+        request_ids: ['a', 'b'],
+        keep_target_from: 'b',
         final_type: 'bunk_with',
       })
     })

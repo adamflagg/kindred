@@ -1001,10 +1001,12 @@ export default function RequestReviewPanel({
       // The conditional mount this replaced was immune because it mounted a
       // render later, after the memo had recomputed.
       // The edit was never saved, so the window is told what it asked for: the camper just picked is on the
-      // other request; a type just picked goes on the edited one, which keeps its own status.
+      // other request; a type just picked goes on the edited one. The merge keeps that one's status, so a declined
+      // one gives way to the other: it names the same camper, and a live request must not end up hidden behind it.
       const { id, updates, request } = pendingUpdate
+      const keepEdited = updates.requestee_id === undefined && request.status !== 'declined'
       openMergeFor(selectedIds, {
-        targetId: updates.requestee_id === undefined ? id : conflictingRequest.id,
+        targetId: keepEdited ? id : conflictingRequest.id,
         type: updates.request_type ?? request.request_type,
       })
       clearConflicts()
