@@ -1,4 +1,4 @@
-/** The list of what staff merged, mapped and renamed, and Undo on each, against the real hooks. */
+/** The list of what staff saved about names, and Undo on each, against the real hooks. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -22,7 +22,9 @@ function saved(id: string, fields: Partial<SavedNameItem> = {}): SavedNameItem {
     becomes: 'Oakwood Day School',
     year: 2026,
     saved_at: '2026-03-01T18:30:00Z',
+    saved_by: null,
     replaced: false,
+    kept: false,
     unchanged_seasons: [],
     stays: [],
     drops_name: false,
@@ -80,6 +82,21 @@ describe('SavedNamesPanel', () => {
       'Oakwood Academy → Oakwood Day SchoolMerged Mar 1, 2026 · from season 2026 onUndo…',
     ])
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/geo/saved-names?category=school&year=2026')
+  })
+
+  it('shows an approval and a rejection under their one name, and who saved them', async () => {
+    const one = { name: 'Oakwood Academy', becomes: 'Oakwood Academy' }
+    list = [
+      saved('ov2', { ...one, kind: 'rejection' }),
+      saved('ov1', { ...one, kind: 'approval', saved_by: 'Emma Johnson' }),
+    ]
+    show()
+
+    await screen.findAllByTestId('saved-name')
+    expect(rows()).toEqual([
+      'Oakwood AcademyRejected Mar 1, 2026 · from season 2026 onUndo…',
+      'Oakwood AcademyApproved Mar 1, 2026 by Emma Johnson · from season 2026 onUndo…',
+    ])
   })
 
   it('folded, says only how many there are', async () => {
@@ -161,6 +178,18 @@ describe('Undo', () => {
     expect(toast.success).toHaveBeenCalledWith(
       'Undone. The lists here and Analytics show it after the next sync.'
     )
+  })
+
+  it.each([
+    ['approval', 'Undone.'],
+    ['rejection', 'Undone. The lists here show it after the next sync.'],
+  ] as const)('says when an undone %s shows', async (kind, words) => {
+    list = [saved('ov1', { kind, becomes: 'Oakwood Academy' })]
+    show()
+    const dialog = await undoOf('Oakwood Academy')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(words))
   })
 
   it.each([404, 409])('closes and reads the list again when it moved on (%s)', async (status) => {

@@ -10,7 +10,9 @@ const MERGE: SavedNameItem = {
   becomes: 'Oakwood Day School',
   year: 2026,
   saved_at: '2026-03-02T06:05:00Z',
+  saved_by: null,
   replaced: false,
+  kept: false,
   changes: [
     {
       seasons: [2026],
@@ -23,6 +25,14 @@ const MERGE: SavedNameItem = {
   drops_spot: false,
 }
 
+const kept = (kind: 'approval' | 'rejection', fields: Partial<SavedNameItem> = {}) => ({
+  ...MERGE,
+  kind,
+  becomes: MERGE.name,
+  changes: [{ seasons: [2027, 2026], moves: [] }],
+  ...fields,
+})
+
 describe('savedLine', () => {
   it('says what was done, the camp day it was saved and its season', () => {
     // 06:05 UTC on Mar 2 is still Mar 1 at camp.
@@ -32,6 +42,14 @@ describe('savedLine', () => {
     )
     expect(savedLine({ ...MERGE, kind: 'rename' })).toBe(
       'Renamed Mar 1, 2026 · from season 2026 on'
+    )
+    expect(savedLine(kept('approval'))).toBe('Approved Mar 1, 2026 · from season 2026 on')
+    expect(savedLine(kept('rejection'))).toBe('Rejected Mar 1, 2026 · from season 2026 on')
+  })
+
+  it('says who saved it when the log knows', () => {
+    expect(savedLine({ ...MERGE, saved_by: 'Emma Johnson' })).toBe(
+      'Merged Mar 1, 2026 by Emma Johnson · from season 2026 on'
     )
   })
 })
@@ -133,5 +151,81 @@ describe('undoWords', () => {
     expect(undoWords({ ...rename, drops_name: false }).also[0]).toBe(
       '“Oakwood Day School” leaves the map right away: this rename gave it its spot.'
     )
+  })
+})
+
+describe('undoing an approval', () => {
+  it('takes the name off the known places at once', () => {
+    expect(undoWords(kept('approval', { drops_name: true, saved_by: 'Emma Johnson' }))).toEqual({
+      title: 'Undo this approval?',
+      what: '“Oakwood Academy” was approved on Mar 1, 2026 by Emma Johnson.',
+      changes: [
+        {
+          when: 'Right away:',
+          lines: [
+            '“Oakwood Academy” is not a known place any more and shows under Unresolved again.',
+            'Campers still count as it.',
+          ],
+        },
+      ],
+      also: ['What families wrote stays as it is. The undo goes in the Audit Log.'],
+    })
+  })
+
+  it.each<[string, Partial<SavedNameItem>, string[]]>([
+    [
+      'its spots go with it',
+      { drops_name: true, drops_spot: true },
+      [
+        '“Oakwood Academy” is not a known place any more and shows under Unresolved again.',
+        'It leaves the map: the spot saved for it goes too.',
+        'Campers still count as it.',
+      ],
+    ],
+    [
+      'the place list has it anyway',
+      {},
+      ['“Oakwood Academy” stays a known place: it is on the place list.'],
+    ],
+    [
+      'another choice makes it a place too',
+      { kept: true },
+      ['Nothing changes. Another saved choice keeps “Oakwood Academy” a known place.'],
+    ],
+    [
+      'it was merged away since',
+      { replaced: true, drops_name: true },
+      ['Nothing changes. A later choice about “Oakwood Academy” counts instead.'],
+    ],
+  ])('%s', (_name, fields, lines) => {
+    expect(undoWords(kept('approval', fields)).changes).toEqual([{ when: 'Right away:', lines }])
+  })
+})
+
+describe('undoing a rejection', () => {
+  it('brings the name back to the page with the next sync', () => {
+    expect(undoWords(kept('rejection', { unchanged_seasons: [2024, 2025] }))).toEqual({
+      title: 'Undo this rejection?',
+      what: '“Oakwood Academy” was rejected on Mar 1, 2026.',
+      changes: [
+        {
+          when: 'After the next sync, in 2027 and 2026:',
+          lines: ['“Oakwood Academy” is back on this page, if campers still count as it.'],
+        },
+      ],
+      also: [
+        'In 2024 and 2025 it stays off this page: they are closed.',
+        'What families wrote stays as it is. The undo goes in the Audit Log.',
+      ],
+    })
+    expect(undoWords(kept('rejection', { unchanged_seasons: [2025] })).also[0]).toBe(
+      'In 2025 it stays off this page: it is closed.'
+    )
+  })
+
+  it('says so when it was rejected twice', () => {
+    expect(undoWords(kept('rejection', { kept: true })).changes[0]?.lines).toEqual([
+      'Nothing changes. “Oakwood Academy” was rejected another time too.',
+    ])
   })
 })

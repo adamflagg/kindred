@@ -1,4 +1,4 @@
-/** What the Geographic Data page says about a saved merge, mapping or rename, and about undoing it. */
+/** What the Geographic Data page says about a saved choice about a name, and about undoing it. */
 import { campDay, formatLongDate } from '../../../kit/dates'
 import type { SavedNameItem } from '../../../types/api-generated'
 
@@ -6,10 +6,13 @@ const DID: Readonly<Record<SavedNameItem['kind'], readonly [verb: string, how: s
   merge: ['Merged', 'merged into'],
   mapping: ['Mapped', 'mapped to'],
   rename: ['Renamed', 'renamed to'],
+  approval: ['Approved', 'approved'],
+  rejection: ['Rejected', 'rejected'],
 }
 
 const named = (name: string) => `“${name}”`
-const savedOn = (item: SavedNameItem) => formatLongDate(campDay(item.saved_at))
+const savedOn = ({ saved_at, saved_by }: SavedNameItem) =>
+  formatLongDate(campDay(saved_at)) + (saved_by ? ` by ${saved_by}` : '')
 
 /** "A", "A and B", "A, B and C". */
 function listed(words: ReadonlyArray<string | number>): string {
@@ -17,7 +20,7 @@ function listed(words: ReadonlyArray<string | number>): string {
   return words.length < 2 ? last : `${words.slice(0, -1).join(', ')} and ${last}`
 }
 
-/** "Merged Mar 1, 2026 · from season 2026 on": a saved name holds for its season and every later one. */
+/** "Merged Mar 1, 2026 by Emma Johnson · from season 2026 on": a saved name holds for its season and every later one. */
 export function savedLine(item: SavedNameItem): string {
   return `${DID[item.kind][0]} ${savedOn(item)} · from season ${String(item.year)} on`
 }
@@ -32,11 +35,19 @@ export interface UndoWords {
 
 export function undoWords(item: SavedNameItem): UndoWords {
   const { kind, name, becomes, changes } = item
+  const title = `Undo this ${kind}?`
+  if (kind === 'approval' || kind === 'rejection') {
+    return {
+      title,
+      what: `${named(name)} was ${DID[kind][1]} on ${savedOn(item)}.`,
+      ...(kind === 'approval' ? approvalWords(item) : rejectionWords(item)),
+    }
+  }
   return {
-    title: `Undo this ${kind}?`,
+    title,
     what: `${named(name)} was ${DID[kind][1]} ${named(becomes)} on ${savedOn(item)}.`,
     changes: changes.map(({ seasons, moves }) => ({
-      when: `After the next sync, in ${listed(seasons)}:`,
+      when: afterSync(seasons),
       lines:
         moves.length === 0
           ? [`Nothing changes. Another saved choice decides what ${named(name)} counts as.`]
@@ -46,21 +57,62 @@ export function undoWords(item: SavedNameItem): UndoWords {
                 : `${named(move.name)} counts as ${named(move.after)} instead of ${named(move.now)}, by another saved choice.`
             ),
     })),
+    also: [...closedLine(item.unchanged_seasons), ...staysLine(item), ...placeLine(item), STAYS],
+  }
+}
+
+const STAYS = 'What families wrote stays as it is. The undo goes in the Audit Log.'
+
+/** The page reads approvals as they are, so nothing here waits for a sync. */
+function approvalWords(item: SavedNameItem): Pick<UndoWords, 'changes' | 'also'> {
+  return { changes: [{ when: 'Right away:', lines: approvalLines(item) }], also: [STAYS] }
+}
+
+function approvalLines({ name, replaced, kept, drops_name, drops_spot }: SavedNameItem): string[] {
+  if (replaced) return [`Nothing changes. A later choice about ${named(name)} counts instead.`]
+  if (kept) return [`Nothing changes. Another saved choice keeps ${named(name)} a known place.`]
+  const offTheMap = drops_spot ? ['It leaves the map: the spot saved for it goes too.'] : []
+  return drops_name
+    ? [
+        `${named(name)} is not a known place any more and shows under Unresolved again.`,
+        ...offTheMap,
+        'Campers still count as it.',
+      ]
+    : [`${named(name)} stays a known place: it is on the place list.`, ...offTheMap]
+}
+
+function rejectionWords(item: SavedNameItem): Pick<UndoWords, 'changes' | 'also'> {
+  const { name, kept, changes, unchanged_seasons: closed } = item
+  return {
+    changes: changes.map(({ seasons }) => ({
+      when: afterSync(seasons),
+      lines: [
+        kept
+          ? `Nothing changes. ${named(name)} was rejected another time too.`
+          : `${named(name)} is back on this page, if campers still count as it.`,
+      ],
+    })),
     also: [
-      ...closedLine(item.unchanged_seasons),
-      ...staysLine(item),
-      ...placeLine(item),
-      'What families wrote stays as it is. The undo goes in the Audit Log.',
+      ...(closed.length > 0
+        ? [
+            `In ${span(closed)} it stays off this page: ${closed.length === 1 ? 'it is' : 'they are'} closed.`,
+          ]
+        : []),
+      STAYS,
     ],
   }
 }
 
+const afterSync = (seasons: readonly number[]) => `After the next sync, in ${listed(seasons)}:`
+
+/** "2023", "2023 and 2024", "2021 to 2024": closed seasons come in a row. */
+const span = (seasons: readonly number[]) =>
+  seasons.length < 3 ? listed(seasons) : `${String(seasons[0])} to ${String(seasons.at(-1))}`
+
 function closedLine(seasons: readonly number[]): string[] {
   if (seasons.length === 0) return []
   if (seasons.length === 1) return [`${listed(seasons)} is closed and keeps the names it has.`]
-  const which =
-    seasons.length === 2 ? listed(seasons) : `${String(seasons[0])} to ${String(seasons.at(-1))}`
-  return [`${which} are closed and keep the names they have.`]
+  return [`${span(seasons)} are closed and keep the names they have.`]
 }
 
 /** Names that count as the same place by their own choices, so the undo leaves them there. */
