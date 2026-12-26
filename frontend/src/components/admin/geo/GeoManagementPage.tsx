@@ -21,6 +21,7 @@ import { AddCoordsPanel } from './AddCoordsPanel'
 import { CanonicalReferenceList } from './CanonicalReferenceList'
 import { ResolveDialog } from './ResolveDialog'
 import { MergeDialog } from './MergeDialog'
+import { SavedNamesPanel } from './SavedNamesPanel'
 import { useYear } from '../../../hooks/useCurrentYear'
 
 interface ResolveDialogState {
@@ -39,11 +40,13 @@ export function GeoManagementPage() {
   const [activeOnly, setActiveOnly] = useState(true)
   const [nonCanonicalsOpen, setNonCanonicalsOpen] = useState(false)
   const [coordsOpen, setCoordsOpen] = useState(false)
+  const [savedOpen, setSavedOpen] = useState(false)
   const [prevCategory, setPrevCategory] = useState(category)
   if (prevCategory !== category) {
     setPrevCategory(category)
     setNonCanonicalsOpen(false)
     setCoordsOpen(false)
+    setSavedOpen(false)
   }
   const [resolveDialog, setResolveDialog] = useState<ResolveDialogState>({
     open: false,
@@ -199,6 +202,13 @@ export function GeoManagementPage() {
                 />
               </>
             ) : null}
+            <SavedNamesPanel
+              key={category}
+              category={category}
+              year={year}
+              isOpen={savedOpen}
+              onToggle={() => setSavedOpen((prev) => !prev)}
+            />
           </>
         }
         right={
