@@ -204,6 +204,12 @@ describe("a message calls the job by its card's name", () => {
     expect(await toastAfter(usePress)).toBe(`${cardName(id)} sync is already running.`)
   })
 
+  it('on a card with a hook of its own, when the job starts', async () => {
+    answer = { status: 200, body: JSON.stringify({ status: 'started' }) }
+    await pressIt(press(useFamilyCampDerivedSync, YEAR))
+    expect((toast as unknown as Mock).mock.calls[0]?.[0]).toBe('Weekend Programs sync started')
+  })
+
   it('on the Sheets tab, when the export starts', async () => {
     answer = { status: 200, body: JSON.stringify({ status: 'started' }) }
     await pressIt(press(useMultiWorkbookExport, {}))

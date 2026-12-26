@@ -2432,7 +2432,7 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 		const running = "Multi-workbook export already in progress"
 		return e.JSON(http.StatusConflict, map[string]any{
 			"error": running,
-			// What the PocketBase client shows; from `error` alone staff read "Something went wrong."
+			// What the PocketBase client shows by default; the web app reads `error`.
 			"message":  running,
 			"status":   "running",
 			"syncType": "multi_workbook_export",

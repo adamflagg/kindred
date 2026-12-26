@@ -62,12 +62,12 @@ const REWORDED: Array<[sent: string, shown: string, go: string]> = [
   ],
   [
     'Bunking sync already in progress',
-    'Bunking sync is already running.',
+    'A sync this refresh needs is already running. Try again when it finishes.',
     'Bunking sync already in progress',
   ],
   [
     'Family camp refresh already in progress',
-    'Housing sync is already running.',
+    'A sync this refresh needs is already running. Try again when it finishes.',
     'Family camp refresh already in progress',
   ],
   [
@@ -136,6 +136,11 @@ describe('plainSyncRefusal', () => {
     'Hourly sync already in progress',
   ])('leaves a plain sentence as it is: %s', (sent) => {
     expect(plainSyncRefusal(sent)).toBe(sent)
+  })
+
+  // PocketBase's stock sentence for a 400 or 500 with nothing to say.
+  it('takes a stock "went wrong" sentence as no reason', () => {
+    expect(plainSyncRefusal('Something went wrong while processing your request.')).toBe(NO_REASON)
   })
 
   it('drops the job id from "already in progress"', () => {

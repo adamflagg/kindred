@@ -53,8 +53,12 @@ const REWORDED: Array<[RegExp, (...groups: string[]) => string]> = [
     /^Multi-workbook export service not available$/,
     () => aboutJob('multi_workbook_export', "isn't set up on this server."),
   ],
-  [/^Bunking sync already in progress$/, () => 'Bunking sync is already running.'],
-  [/^Family camp refresh already in progress$/, () => 'Housing sync is already running.'],
+  // Sent when any one job of the refresh is busy, which is as often the hourly or weekly run as
+  // another press: neither may claim the refresh itself is running.
+  [
+    /^(Bunking sync|Family camp refresh) already in progress$/,
+    () => 'A sync this refresh needs is already running. Try again when it finishes.',
+  ],
   [
     /^Session \d+ is not a family-camp weekend in (\d+)\.$/,
     (year) => `This weekend isn't a family camp weekend in ${year}.`,
@@ -70,6 +74,8 @@ const REWORDED: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^only the live site writes to Google/, () => 'Only the live site can write to Google Sheets.'],
   [/^Invalid session parameter/, () => "That session wasn't recognized. Pick it again."],
   [/^Permission required: /, () => "You don't have permission to do this."],
+  // PocketBase's stock sentence for a 400 or 500 with nothing to say.
+  [/^Something went wrong while processing your request\.$/, () => NO_REASON],
   [/^Authentication required/, () => "You're signed out. Sign in again."],
 ]
 

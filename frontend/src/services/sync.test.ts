@@ -25,13 +25,13 @@ describe('syncService', () => {
       })
     })
 
-    it('says a bunking sync is already running', async () => {
+    it('says a sync it needs is already running', async () => {
       const refused = vi.fn().mockResolvedValue({
         ok: false,
         json: () => Promise.resolve({ error: 'Bunking sync already in progress' }),
       })
       await expect(syncService.refreshBunking(refused)).rejects.toThrow(
-        new Error('Bunking sync is already running.')
+        new Error('A sync this refresh needs is already running. Try again when it finishes.')
       )
     })
 
@@ -159,6 +159,11 @@ describe('syncService', () => {
       ],
       [400, { error: 'a plain sentence' }, 'a plain sentence'],
       [400, { error: 'some_field is wrong' }, 'the server did not start the refresh'],
+      [
+        500,
+        { data: {}, message: 'Something went wrong while processing your request.', status: 500 },
+        'the server did not start the refresh',
+      ],
     ])('answers %i %j in words for staff', async (status, body, shown) => {
       await expect(answers(status, JSON.stringify(body))).rejects.toThrow(new Error(shown))
     })

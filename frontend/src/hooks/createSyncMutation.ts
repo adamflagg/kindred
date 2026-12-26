@@ -76,7 +76,7 @@ export function createSyncMutation<TParams = void>(config: SyncMutationConfig<TP
               : config.displayName
           const status = (data as { status?: string } | null)?.status
           if (status === 'started') {
-            toast(`${name} started`, SYNC_STARTED_TOAST_OPTIONS)
+            toast(`${name} sync started`, SYNC_STARTED_TOAST_OPTIONS)
           } else {
             toast.success(`${name} complete`, { duration: 3000 })
           }
