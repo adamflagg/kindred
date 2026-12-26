@@ -222,12 +222,16 @@ def screen_words(entry: AuditLogEntry) -> str:
 
 
 _CLOCK = re.compile(r"\d{1,2}:\d")
+_CLOCK_AND_HALF = re.compile(r"(\d{1,2}:\d{2})\s*([ap]m)\b")
 
 
 def typed_words(q: str) -> list[tuple[re.Pattern[str], bool]]:
     """What was typed, a word at a time, without the punctuation around each, and whether it is a number.
-    A number matches only itself, so "session 2" is not every line that says 2027, and "1:20" is not "11:20"."""
-    words = {word.strip("\"'“”()[],;:.·—–?!") for word in plain(q).split()}
+    A number matches only itself, so "session 2" is not every line that says 2027, and "1:20" is not "11:20". A clock
+    keeps the am or pm typed after it: "am" on its own is inside every "example.com"."""
+    text = plain(q)
+    words = {f"{clock} {half}" for clock, half in _CLOCK_AND_HALF.findall(text)}
+    words |= {word.strip("\"'“”()[],;:.·—–?!") for word in _CLOCK_AND_HALF.sub(" ", text).split()}
     return [
         (
             re.compile(

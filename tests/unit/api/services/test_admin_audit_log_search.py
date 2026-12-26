@@ -180,6 +180,20 @@ async def test_a_time_matches_only_its_own_hour() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_morning_time_does_not_find_the_afternoon() -> None:
+    """ "am" is inside every "example.com", so it is looked for right after its clock, not anywhere on the line."""
+    preview = next(line for line in LINES if line["name"] == "an open preview")
+    [morning], [afternoon] = _stored(preview, "1:20 AM"), _stored(preview, "1:20 PM")
+    morning |= {"session_id": "a", "created": datetime(2026, 9, 25, 8, 20)}
+    afternoon |= {"session_id": "b", "created": datetime(2026, 9, 25, 20, 20)}
+    pb = FakePB([morning, afternoon])
+    assert await _found("1:20 AM", pb) == ["1:20 AM"]
+    assert await _found("registrar from 1:20 am, (no end", pb) == ["1:20 AM"]
+    assert await _found("1:20pm", pb) == ["1:20 PM"]
+    assert set(await _found("1:20", pb)) == {"1:20 AM", "1:20 PM"}
+
+
+@pytest.mark.asyncio
 async def test_a_digit_inside_a_record_id_is_not_that_number() -> None:
     """Record ids are random letters and digits, and about one in five holds a digit on its own."""
     fee = next(line for line in LINES if line["name"] == "fee changed")
