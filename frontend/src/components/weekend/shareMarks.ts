@@ -64,8 +64,8 @@
  *   - `ANCHOR_TOOLTIP_PREFIX` is the bubble text: a fixed short prefix per
  *     state (owner ruling 2026-08-22 — staff know the answer wordings, so the
  *     verbatim sentence is noise and `preference_raw` renders nowhere), with
- *     the reg-form Shared-request text appended as `: <content>` on
- *     yes/maybe. The dotted `unanswered` mark is a lone hover target with no
+ *     the reg-form text (Shared-request, or its 2024 and 2025 predecessor)
+ *     appended as `: <content>` on yes/maybe. The dotted `unanswered` mark is a lone hover target with no
  *     neighbouring caption, so its entry spells out what is missing —
  *     `'Share question not answered'` — rather than reusing the terser chip
  *     word, which would read as cut off in isolation.
@@ -155,8 +155,8 @@ const ANCHOR_STATE: Record<SharePreferenceValue, ShareAnchorState> = {
  * The tooltip prefix, by state. Owner ruling 2026-08-22 (supersedes the
  * spec's raw-sentence clause): staff already know the answer wordings, so the
  * verbatim CampMinder sentence is noise — `preference_raw` renders nowhere.
- * The reg-form Shared-request text (274133) appends as `: <content>` on
- * yes/maybe when present; the bare prefix stands alone otherwise.
+ * The reg-form text (274133, or 240598 on 2024 and 2025 weekends) appends as
+ * `: <content>` on yes/maybe when present; the bare prefix stands alone otherwise.
  * `unanswered` stays self-explanatory rather than matching
  * `SharePreferenceChip`'s terser chip word.
  */
@@ -197,6 +197,9 @@ export const ANCHOR_CLASS: Record<ShareAnchorState, string> = {
 
 /** The free-text source field the anchor's own append reads — gated to yes/maybe (274133). */
 export const SHARED_REQUEST_SOURCE = 'Shared-request'
+
+/** The registration form's comments box in 2024 and 2025 (240598). `Shared-request` replaced it. */
+export const EARLIER_REG_SOURCE = 'FAM CAMP-Share Comments'
 
 /** The free-text source field every cluster mark's tooltip reads (206286, the names box). */
 export const NAMES_SOURCE = 'COVID-19 Bunking Requests'
@@ -267,16 +270,19 @@ export function resolveShareAnchor(party: RosterPartyRow): ShareAnchorSpec | nul
   const state = Object.hasOwn(ANCHOR_STATE, preference) ? ANCHOR_STATE[preference] : 'unanswered'
   let tooltip = ANCHOR_TOOLTIP_PREFIX[state]
 
-  // The Shared-request (274133) append is hard-gated to yes/maybe — a value
+  // The reg-form (274133) append is hard-gated to yes/maybe — a value
   // showing up for no/unanswered would be drift in the data, not a case to
   // render (rule 3). Both the radio and 274133 live on the REGISTRATION form
   // (provenance doc §3b: 274133 is its "note your request(s) below in the
   // comments" box); the Information form's names text (206286) belongs to the
-  // cluster icons, never here.
+  // cluster icons, never here. On 2024 and 2025 weekends the same box was
+  // 240598, so it stands in when 274133 says nothing (owner ruling 2026-12-26).
   if (state === 'yes' || state === 'maybe') {
-    const sharedRequestText = requestBlockText(party.share, SHARED_REQUEST_SOURCE)
-    if (sharedRequestText.length > 0) {
-      tooltip = `${tooltip}: ${sharedRequestText}`
+    const regFormText =
+      requestBlockText(party.share, SHARED_REQUEST_SOURCE) ||
+      requestBlockText(party.share, EARLIER_REG_SOURCE)
+    if (regFormText.length > 0) {
+      tooltip = `${tooltip}: ${regFormText}`
     }
   }
 

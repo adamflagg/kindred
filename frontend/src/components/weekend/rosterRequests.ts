@@ -7,14 +7,14 @@ import { Tent } from 'lucide-react'
 import type { RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import type { MarkRunSpec } from './markSpec'
-import {
-  BUNK_FORM_SOURCE,
-  BUNKING_NOTES_SOURCE,
-  EARLIER_REG_SOURCE,
-  NOTE_LABELS,
-} from './noteLabels'
+import { BUNK_FORM_SOURCE, BUNKING_NOTES_SOURCE, NOTE_LABELS } from './noteLabels'
 import { NOTE_CHIP_CLASS } from './panelRows'
-import { NAMES_SOURCE, requestBlockText, SHARED_REQUEST_SOURCE } from './shareMarks'
+import {
+  EARLIER_REG_SOURCE,
+  NAMES_SOURCE,
+  requestBlockText,
+  SHARED_REQUEST_SOURCE,
+} from './shareMarks'
 
 /** The staff-written note, as the side panel's row and the roster's icon both name it. */
 export const BUNKING_NOTES = {
