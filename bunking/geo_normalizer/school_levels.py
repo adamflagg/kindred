@@ -16,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from functools import cache
 from importlib.resources import files
+from statistics import median
 from typing import NamedTuple
 
 from bunking.geo_normalizer.known_schools import CALLED, EITHER_OF_TWO
@@ -115,6 +116,21 @@ class SchoolMap:
             return None
         return _stored_name(listed, answer, listed_levels)
 
+    def spot_of(self, town: str) -> Coords | None:
+        """The centre of "City, ST", or the middle of its listed schools when the towns lack it."""
+        if town in self._towns:
+            return self._towns[town]
+        town_name, _, state = town.rpartition(", ")
+        schools = self._schools_in.get(town_name.lower())
+        if state != "CA" or not schools:
+            return None
+        return median(lat for lat, _ in schools), median(lng for _, lng in schools)
+
+    def km_from(self, town: str, at: Coords) -> float:
+        """How far a place is from "City, ST", measured like a school. Far, when the town is on no list."""
+        spots = self._sure_spots(town) if town in self._towns else [self.spot_of(town)]
+        return min((_km(at, spot) for spot in spots if spot), default=math.inf)
+
     def _carrying(self, words: list[str]) -> set[int]:
         """The schools whose name has every one of these words in it, and maybe more."""
         return set.intersection(*map(self._with, words)) | self._run_together.get("".join(words), set())
@@ -175,7 +191,7 @@ def _stored_name(listed: str, answer: str, levels: set[str]) -> str:
 
 
 @cache
-def _school_map() -> SchoolMap:
+def school_map() -> SchoolMap:
     data = files("bunking.geo_normalizer.data")
     schools = json.loads(data.joinpath("schools.json").read_text())
     towns = json.loads(data.joinpath("us_cities.json").read_text())["coords"]
@@ -192,4 +208,4 @@ def _school_map() -> SchoolMap:
 
 def school_near(typed: str, name: str, town: str) -> str | None:
     """SchoolMap.name_near on the state's list."""
-    return _school_map().name_near(typed, name, town)
+    return school_map().name_near(typed, name, town)

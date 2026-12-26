@@ -36,6 +36,7 @@ from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.geo_normalizer.normalizer import normalize_values
 from bunking.geo_normalizer.school_levels import school_near
+from bunking.geo_normalizer.shared_congregations import congregation_near
 from bunking.logging_config import TRACE, get_logger
 from bunking.sync.bunk_request_processor.data.repositories import SessionRepository
 from bunking.sync.bunk_request_processor.process_requests import (
@@ -107,40 +108,58 @@ async def geo_normalize(body: GeoNormalizeRequest) -> dict[str, Any]:
     return result
 
 
-class SchoolAnswer(BaseModel):
+class TownAnswer(BaseModel):
+    """A school or a synagogue, and where the family that wrote it lives."""
+
     value: str  # as the family typed it
     name: str  # what /geo-normalize stores it under
     town: str  # "City, ST"
 
 
-class SchoolLevelsRequest(BaseModel):
-    answers: list[SchoolAnswer]
+class TownAnswersRequest(BaseModel):
+    answers: list[TownAnswer]
 
 
-class SchoolJoin(BaseModel):
+class TownJoin(BaseModel):
     value: str
     town: str
     name: str
 
 
-class SchoolLevelsResponse(BaseModel):
-    joins: list[SchoolJoin]
+class TownJoinsResponse(BaseModel):
+    joins: list[TownJoin]
 
 
 @router.post("/school-levels")
-def school_levels(body: SchoolLevelsRequest) -> SchoolLevelsResponse:
+def school_levels(body: TownAnswersRequest) -> TownJoinsResponse:
     """Which of these school answers are a listed school near the camper, with its level left off or added.
 
     Called by PocketBase's normalize_geographic sync after /geo-normalize, because it needs each
     camper's town. An answer that stays as it is, is not in the reply.
     """
     joins = [
-        SchoolJoin(value=a.value, town=a.town, name=name)
+        TownJoin(value=a.value, town=a.town, name=name)
         for a in body.answers
         if (name := school_near(a.value, a.name, a.town)) and name != a.name
     ]
     logger.info(f"Joined {len(joins)} of {len(body.answers)} school answers to a school near the camper")
-    return SchoolLevelsResponse(joins=joins)
+    return TownJoinsResponse(joins=joins)
+
+
+@router.post("/congregations-near")
+def congregations_near(body: TownAnswersRequest) -> TownJoinsResponse:
+    """Which of these synagogue answers mean another one than the name alone says, for a family in that town.
+
+    Called by PocketBase's normalize_geographic sync, like /school-levels. The name in the reply is a
+    listed synagogue near the family, or the family's words with their town when none is.
+    """
+    joins = [
+        TownJoin(value=a.value, town=a.town, name=name)
+        for a in body.answers
+        if (name := congregation_near(a.value, a.name, a.town))
+    ]
+    logger.info(f"Changed {len(joins)} of {len(body.answers)} synagogue answers by the family's town")
+    return TownJoinsResponse(joins=joins)
 
 
 # --- Process Requests ---

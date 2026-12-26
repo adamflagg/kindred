@@ -64,6 +64,32 @@ class TestGeoNormalize:
         assert response.status_code == 422
 
 
+class TestCongregationsNear:
+    """Tests for POST /api/internal/congregations-near."""
+
+    @pytest.mark.asyncio
+    async def test_names_only_the_answers_that_change(self, client):
+        """A shared name is the one near the family; the town the list means already is left out of the reply."""
+        answer = {"value": "Temple Isaiah", "name": "Temple Isaiah"}
+        towns = ["Los Angeles, CA", "Reno, NV", "Lafayette, CA", ""]
+        response = await client.post(
+            "/api/internal/congregations-near", json={"answers": [{**answer, "town": town} for town in towns]}
+        )
+        assert response.status_code == 200
+        assert response.json() == {
+            "joins": [
+                {"value": "Temple Isaiah", "town": "Los Angeles, CA", "name": "Temple Isaiah Los Angeles"},
+                {"value": "Temple Isaiah", "town": "Reno, NV", "name": "Temple Isaiah (Reno, NV)"},
+            ]
+        }
+
+    @pytest.mark.asyncio
+    async def test_nothing_to_check(self, client):
+        response = await client.post("/api/internal/congregations-near", json={"answers": []})
+        assert response.status_code == 200
+        assert response.json() == {"joins": []}
+
+
 class TestSchoolLevels:
     """Tests for POST /api/internal/school-levels."""
 

@@ -24,7 +24,9 @@ type geoSeason struct {
 	saves   int // overrides saved so far; each is a minute newer than the last
 	apiURL  string
 	joins   map[string]string // what /school-levels answers: "typed|town" -> listed school
-	asked   []schoolAnswer    // what /school-levels was asked
+	asked   []townAnswer      // what /school-levels was asked
+	near    map[string]string // what /congregations-near answers: "typed|town" -> name
+	askedOf []townAnswer      // what /congregations-near was asked
 }
 
 // newGeoSeason starts an empty season. groups is what the name matcher answers:
@@ -35,7 +37,11 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 	s := &geoSeason{t: t}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == schoolLevelsPath {
-			s.answerSchoolLevels(w, r)
+			s.asked = s.answerByTown(w, r, s.joins)
+			return
+		}
+		if r.URL.Path == congregationsNearPath {
+			s.askedOf = s.answerByTown(w, r, s.near)
 			return
 		}
 		var req geoNormalizeRequest
