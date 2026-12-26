@@ -173,7 +173,7 @@ export function LedgerLines({
           l.is_reversed && l.reversed_on !== null ? (
             <ReversedAmount value={l.amount} reversedOn={l.reversed_on} />
           ) : (
-            <Money value={l.amount} />
+            <Money exact value={l.amount} />
           ),
         csv: (l) => moneyCsv(l.amount),
       },

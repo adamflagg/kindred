@@ -95,3 +95,16 @@ def test_a_corrected_ask_is_the_one_the_note_says_is_used() -> None:
     notes = _row(_flags_of(900.0, 1200.0), r1_ask="1000").notes
     assert notes is not None
     assert [n.message for n in notes] == ["Siblings asked $900 and $1,200; using $1,000"]
+
+
+def test_the_note_reads_in_whole_dollars() -> None:
+    """Owner 2026-12-24: Camperships shows whole dollars; the asks behind the note keep their cents."""
+    notes = _row(_flags_of(900.4, 1200.5), r1_ask="1200.5").notes
+    assert notes is not None
+    assert [n.message for n in notes] == ["Siblings asked $900 and $1,201; using $1,201"]
+
+
+def test_asks_that_differ_only_in_cents_keep_them_so_the_note_still_shows_a_difference() -> None:
+    notes = _row(_flags_of(900.1, 900.4), r1_ask="900.4").notes
+    assert notes is not None
+    assert [n.message for n in notes] == ["Siblings asked $900.10 and $900.40; using $900.40"]

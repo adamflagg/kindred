@@ -81,9 +81,10 @@ describe('Edit Plan… words (spec §5.2 B)', () => {
     expect(allocationCents(111_100_000, 42_000)).toBe(4_666_200)
     const golden = { total: '1111000', shares: { pool_a: '4.2', pool_b: '95.8' } }
     expect(splitFigures(golden, KEYS).amounts).toEqual({ pool_a: '$46,662', pool_b: '$1,064,338' })
-    // 50% of $100.01 is $50.005: half up to $50.01 in each pool, never banker's $50.00.
+    // 50% of $100.01 is $50.005: half up to $50.01 in each pool, never banker's $50.00; whole dollars on screen (D74).
+    expect(allocationCents(10_001, 500_000)).toBe(5_001)
     const half = { total: '100.01', shares: { pool_a: '50', pool_b: '50' } }
-    expect(splitFigures(half, KEYS).amounts).toEqual({ pool_a: '$50.01', pool_b: '$50.01' })
+    expect(splitFigures(half, KEYS).amounts).toEqual({ pool_a: '$50', pool_b: '$50' })
   })
 })
 

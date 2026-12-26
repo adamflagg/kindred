@@ -14,7 +14,7 @@ import {
   EditorGrid,
 } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { Segmented } from '../../../kit/Segmented'
 import {
   addBody,
@@ -221,7 +221,7 @@ export function AddRequestEditor({
               checked={draft.recordRound1}
               onChange={(checked) => set({ recordRound1: checked })}
             >
-              {`Record CampMinder's ${formatMoney(cm)} as Round 1, posted${cmOn ? ` (${formatShortDate(cmOn)})` : ''}`}
+              {`Record CampMinder's ${formatExactMoney(cm)} as Round 1, posted${cmOn ? ` (${formatShortDate(cmOn)})` : ''}`}
             </EditorCheck>
           )}
           <EditorField label="Reason" htmlFor={reasonId} wide>

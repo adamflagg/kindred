@@ -19,7 +19,7 @@ import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { aidHref, type AidView } from '../view/asOf'
 import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
 import { familyLabel } from './familyLabel'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { hiddenTicks } from '../requests/ticks'
 import { labelWords } from '../household/householdModel'
@@ -130,7 +130,7 @@ function GrantLinesBody({
         width: 90,
         align: 'right',
         value: (n) => n.grant.amount,
-        render: (n) => <Money value={n.grant.amount} />,
+        render: (n) => <Money exact value={n.grant.amount} />,
       },
     ],
     [view, sessions]
@@ -196,7 +196,7 @@ function GrantLinesBody({
     <section>
       <GroupHeading
         title="Outside grant posted to the family"
-        meta={`${String(shown.length)} ${shown.length === 1 ? 'line' : 'lines'} · ${formatMoney(total)}`}
+        meta={`${String(shown.length)} ${shown.length === 1 ? 'line' : 'lines'} · ${formatExactMoney(total)}`}
         folded={folded}
         onToggle={() => {
           // Folding the group closes the line open in it, as the camp-aid groups do.

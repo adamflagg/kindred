@@ -338,7 +338,7 @@ from bunking.financial_aid.decisions import (
 from bunking.financial_aid.decisions.budget import OffRequestAid, outside_part
 from bunking.financial_aid.decisions.rounds import ADDED_AT_CAMPMINDER, LOADED, REGULAR_OPEN, only_a_match
 from bunking.financial_aid.errors import FinancialAidError
-from bunking.financial_aid.money import ZERO, dollars
+from bunking.financial_aid.money import ZERO, dollars, whole_dollars
 from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.rules import resolve_program
 from bunking.financial_aid.rules.schema import AidRules, SectionName
@@ -1006,8 +1006,10 @@ def sibling_ask_note(flags: Iterable[Mapping[str, Any]], using: Decimal | None =
         asks = sorted({Decimal(str(a)) for a in raw if isinstance(a, int | float) and a > 0})
         if len(asks) < 2:
             continue
-        shown = [dollars(a) for a in asks]
-        used = dollars(using) if using is not None else shown[-1]
+        # Asks only cents apart would read the same in whole dollars: then the note keeps their cents.
+        words = whole_dollars if len({whole_dollars(a) for a in asks}) == len(asks) else dollars
+        shown = [words(a) for a in asks]
+        used = words(using) if using is not None else shown[-1]
         message = f"Siblings asked {', '.join(shown[:-1])} and {shown[-1]}; using {used}"
         return IssueOut(code="ask_conflict", severity="warn", message=message)
     return None

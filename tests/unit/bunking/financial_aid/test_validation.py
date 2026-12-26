@@ -122,7 +122,7 @@ def test_a_minimum_that_decides_only_the_cheaper_programs_names_the_dearest_of_t
     assert note == "Camp table, tier 6: Summer at $4,000 gets $80, so the $100 minimum applies"
 
 
-def test_a_figure_with_cents_is_shown_to_the_cent_and_the_minimum_is_whole_when_whole() -> None:
+def test_a_figure_with_cents_is_shown_in_whole_dollars() -> None:
     rules = with_levers(
         fictional_rules(),
         {
@@ -132,7 +132,7 @@ def test_a_figure_with_cents_is_shown_to_the_cent_and_the_minimum_is_whole_when_
         },
     )
     assert _bind_notes(rules)["award_tables.camp.tiers.6"] == (
-        "Camp table, tier 6: Summer at $830 gets $70.55, so the $108 minimum applies, "
+        "Camp table, tier 6: Summer at $830 gets $71, so the $108 minimum applies, "
         "and to every cheaper program on this table"
     )
 

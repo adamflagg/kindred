@@ -17,7 +17,7 @@
  */
 import { formatDateLook } from '../../../kit/dateFormats'
 import { formatLongDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -189,8 +189,9 @@ const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
 
 /** "2027-03-15" → "Mar 15, 2027". */
 const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
+/** To the cent: a log says what was typed, and two fees cents apart must not read the same. */
 const feeWords = (value: unknown): string | null =>
-  typeof value === 'number' ? formatMoney(value) : null
+  typeof value === 'number' ? formatExactMoney(value) : null
 
 /** What a season fact held before and after, in staff words. The server logs a blank as null. */
 function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {

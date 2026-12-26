@@ -9,7 +9,7 @@ import { Modal } from '../../../kit/Modal'
 import { labelWords } from '../household/householdModel'
 import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../kit/tokens'
 import { EditorActions } from '../../../kit/EditorLayout'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { familyLabel } from '../money/familyLabel'
 import { refusalWords } from '../money/refusal'
 import { EffectList } from '../money/ToPlaceParts'
@@ -136,7 +136,7 @@ export function BulkGrantDialog({
               key={need.grant.transaction_cm_id}
               title={`${labelWords(familyLabel(need.grant, need.grant.family_name))}: ${grantLineWords(need)} → ${suggestionCell(need, sessions)}`}
             >
-              {`${labelWords(familyLabel(need.grant, need.grant.family_name))}: ${formatMoney(need.grant.amount)} · ${need.grant.grantor_key === '' ? need.grant.description || 'no grantor yet' : need.grant.grantor_name} → ${suggestionShort(need, sessions)}`}
+              {`${labelWords(familyLabel(need.grant, need.grant.family_name))}: ${formatExactMoney(need.grant.amount)} · ${need.grant.grantor_key === '' ? need.grant.description || 'no grantor yet' : need.grant.grantor_name} → ${suggestionShort(need, sessions)}`}
               {hidden ? ' (hidden by the search)' : ''}
             </li>
           ))}

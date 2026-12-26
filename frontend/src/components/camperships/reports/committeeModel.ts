@@ -54,13 +54,17 @@ export const PHASE_NAMES = [
   '3 · Appeals (Rounds 2 and 3)',
 ] as const
 
+/** A gap in whole dollars that never reads "$0" while there is one ("less than $1"). */
+const gapWords = (gap: number): string =>
+  gap !== 0 && Math.abs(gap) < 0.5 ? 'less than $1' : formatMoney(gap)
+
 /** One sign convention, stated in words (§9.7): "$40,000 under", "on budget". */
 export function overUnderWords(
   variance: number | null,
   side: 'over' | 'under' | 'on' | null
 ): string {
   if (variance === null || side === null) return '—'
-  return side === 'on' ? 'on budget' : `${formatMoney(Math.abs(variance))} ${side}`
+  return side === 'on' ? 'on budget' : `${gapWords(Math.abs(variance))} ${side}`
 }
 
 /** Over / under as a cell: the words on screen and in Copy, the signed variance in the CSV (§11). */
@@ -181,7 +185,7 @@ export function reconciliationWords(committee: ApiAidCommitteeReport): string | 
   if (off.length === 0) return null
   const sides = new Set(off.map((row) => ((row.reconciliation ?? 0) > 0 ? 'more' : 'less')))
   const than = sides.size === 1 ? `is ${[...sides][0] ?? 'more'} than` : 'differs from'
-  return `Total − Σ phases: ${off.map((row) => `${String(row.year)} ${formatMoney(row.reconciliation)}`).join(' · ')}. The typed total ${than} its three phases, shown rather than hidden.`
+  return `Total − Σ phases: ${off.map((row) => `${String(row.year)} ${gapWords(row.reconciliation ?? 0)}`).join(' · ')}. The typed total ${than} its three phases, shown rather than hidden.`
 }
 
 // --- the cutoff table (RPT-2, RPT-6) ------------------------------------------------------------
@@ -320,7 +324,7 @@ export function applicationsUnder(committee: ApiAidCommitteeReport): string | nu
     if (group.gap && gap && ((gap.apps ?? 0) !== 0 || (gap.asked ?? 0) !== 0)) {
       const less = (gap.apps ?? 0) >= 0 && (gap.asked ?? 0) >= 0
       parts.push(
-        `${String(group.gap.year)}: the typed pools add up to ${String(Math.abs(gap.apps ?? 0))} apps and ${formatMoney(Math.abs(gap.asked ?? 0))} ${less ? 'less' : 'more'} than the headline, shown rather than hidden`
+        `${String(group.gap.year)}: the typed pools add up to ${String(Math.abs(gap.apps ?? 0))} apps and ${gapWords(Math.abs(gap.asked ?? 0))} ${less ? 'less' : 'more'} than the headline, shown rather than hidden`
       )
     }
     const unknown = group.headline?.unknown_received ?? 0

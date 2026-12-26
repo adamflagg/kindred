@@ -684,20 +684,20 @@ describe('the tier table footnote lines (owner A2 and A3, 2026-10-09)', () => {
 })
 
 describe('Statistics money and widths as the final mock draws them (ux3 statistics)', () => {
-  it('shows the tier table money in whole dollars, with the exact figure behind it (statistics-6)', () => {
+  it('shows the tier table money in whole dollars, in Copy too, with the exact figure behind it (D74)', () => {
     const cents = {
       ...STATISTICS,
       rows: STATISTICS.rows.map((r, i) => (i === 0 ? { ...r, asked: 102577.2 } : r)),
     }
     const row = tierRows(cents, CAMP_R1, linkOf)[0]!
     const asked = tierColumns(cents, noNotes).findIndex((c) => c.key === 'asked')
-    expect(row.cells[asked]).toMatchObject({ kind: 'money', value: 102577.2, whole: true })
+    expect(row.cells[asked]).toMatchObject({ kind: 'money', value: 102577.2 })
     const text = copyText(
       statisticsHeading(cents, 'By tier'),
       tierColumns(cents, noNotes),
       tierRows(cents, CAMP_R1, linkOf)
     )
-    expect(text).toContain('$102,577.20')
+    expect(text).toContain('$102,577\t')
   })
 
   it("gives every column of the cancelled and committee tables a width, so they scale to the card as the mock's do (statistics-m4)", () => {

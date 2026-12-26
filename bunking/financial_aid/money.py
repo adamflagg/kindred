@@ -51,5 +51,11 @@ def zero_if_blank(value: Decimal | None) -> Decimal:
 
 
 def dollars(amount: Decimal) -> str:
-    """$1,800 for whole dollars, $1,800.50 otherwise (D74: exact to the cent)."""
+    """$1,800 for whole dollars, $1,800.50 otherwise: only for words matched to CampMinder (D74: exact to the
+    cent). A figure staff only read is `whole_dollars`."""
     return f"${amount:,.0f}" if amount == amount.to_integral_value() else f"${amount:,.2f}"
+
+
+def whole_dollars(amount: Decimal) -> str:
+    """$1,801 for $1,800.50: Camperships shows whole dollars and keeps the cents underneath (owner 2026-12-24)."""
+    return f"${round_dollars(amount):,}"

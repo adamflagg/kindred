@@ -597,7 +597,7 @@ describe("a row's view in an opened line", () => {
       'Share pct: lots',
     ])
     expect(lines([{ path: ['amount'], kind: 'added', after: '1420.50' }])).toEqual([
-      'Amount: $1,420.50',
+      'Amount: $1,421',
     ])
   })
 

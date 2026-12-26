@@ -4,7 +4,7 @@
  * line per session: the CampMinder registration (`RegStatusMark`), the session, and whether it has a request. What to
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
  */
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'
@@ -38,7 +38,8 @@ export interface OnFormLine {
 export function onFormLines(
   row: FormIntakeRowOut,
   names: SessionIndex,
-  programs: Readonly<Record<string, string>> = {}
+  programs: Readonly<Record<string, string>> = {},
+  money: typeof formatMoney = formatMoney
 ): OnFormLine[] {
   const answers = row.answers ?? []
   const reg = row.registration_ask ?? null
@@ -47,7 +48,7 @@ export function onFormLines(
       ? []
       : [
           {
-            text: `${formatMoney(reg.amount)} entered at registration${reg.on ? ` (${campDayOf(reg.on)})` : ''}`,
+            text: `${money(reg.amount)} entered at registration${reg.on ? ` (${campDayOf(reg.on)})` : ''}`,
             muted: true,
           },
         ]
@@ -63,7 +64,7 @@ export function onFormLines(
         : named > 0
           ? shortName(named, names)
           : a.option_text
-    return { text: `${what} · ${formatMoney(a.ask)}`, muted: false }
+    return { text: `${what} · ${money(a.ask)}`, muted: false }
   })
   const missing = row.not_on_form_programs ?? []
   // Family Camp is the family's (owner 2026-12-09, "reword the family's form piece"): a Family Camp camper whose
@@ -320,7 +321,8 @@ export function todoParts(
   row: FormIntakeRowOut,
   names: SessionIndex,
   programs: Readonly<Record<string, string>> = {},
-  closed = false
+  closed = false,
+  money: typeof formatMoney = formatMoney
 ): TodoPart[] {
   void programs
   if (closed) return []
@@ -332,7 +334,6 @@ export function todoParts(
   const reasons = new Set(row.look_reasons ?? [])
   const lines = sessionLines(row, names)
   const tiny = (sid: number) => tinyName(sid, names)
-  const money = formatMoney
 
   // A request still open on a session the camper left.
   const left = row.left_sessions ?? []
@@ -405,13 +406,13 @@ export function todoParts(
       if (a.session_cm_id > 0)
         say(
           'CampMinder shows ',
-          { bold: money(a.amount) },
+          { bold: formatExactMoney(a.amount) },
           ` of aid on ${tiny(a.session_cm_id)} with no request behind it. Add a request for ${tiny(a.session_cm_id)} so it counts.`
         )
       else
         say(
           'CampMinder shows ',
-          { bold: money(a.amount) },
+          { bold: formatExactMoney(a.amount) },
           ' of aid with no request behind it, on no session we can tell. Add a request for the right session so it counts.'
         )
     }
@@ -526,9 +527,10 @@ export const todoText = (
   row: FormIntakeRowOut,
   names: SessionIndex,
   programs: Readonly<Record<string, string>> = {},
-  closed = false
+  closed = false,
+  money: typeof formatMoney = formatMoney
 ): string =>
-  todoParts(row, names, programs, closed)
+  todoParts(row, names, programs, closed, money)
     .map((p) => (typeof p === 'string' ? p : 'bold' in p ? p.bold : ''))
     .join('')
 

@@ -49,6 +49,20 @@ const lineOf = (request: typeof emma, round = 1) => {
 }
 
 describe('RoundNextAction (D51; Decision 22)', () => {
+  it('names what the tick locks to the cent, as it is checked against CampMinder', async () => {
+    const [r1] = ROW_EMMA.rounds
+    const cents = householdRequest({
+      ...ROW_EMMA,
+      rounds: r1 === undefined ? [] : [{ ...r1, decided: 864.72 }],
+    })
+    render(<RoundNextAction request={cents} line={lineOf(cents)} year={2027} canApprove={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Mark Posted · locks $864.72' }))
+    expect(posted).toHaveBeenCalledWith({
+      year: 2027,
+      body: { rows: [{ request_id: 'reqemma00000001', round: 1, amount: 864.72 }] },
+    })
+  })
+
   it('marks posted at the decided amount it names', async () => {
     render(<RoundNextAction request={emma} line={lineOf(emma)} year={2027} canApprove={false} />)
     await userEvent.click(screen.getByRole('button', { name: 'Mark Posted · locks $1,420' }))

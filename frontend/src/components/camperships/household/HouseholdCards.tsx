@@ -10,6 +10,7 @@ import {
   cardShares,
   householdChipName,
   labelOf,
+  isGapped,
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { RetiredNote } from './RetiredNote'
@@ -61,7 +62,12 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
           Decided <Money value={card.money.decided} className="font-bold" />
         </span>
         <span>
-          Posted <Money value={card.money.posted} className="font-bold" />
+          Posted{' '}
+          <Money
+            exact={card.money.states.some(isGapped)}
+            value={card.money.posted}
+            className="font-bold"
+          />
         </span>
         {confirmation.shows !== null && <span className={HH_NOTE}>{confirmation.shows}</span>}
         {confirmation.pills.map((pill) => (

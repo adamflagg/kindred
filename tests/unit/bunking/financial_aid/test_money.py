@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 import pytest
 
-from bunking.financial_aid.money import floor_dollars, pct_of, round_dollars, zero_if_blank
+from bunking.financial_aid.money import dollars, floor_dollars, pct_of, round_dollars, whole_dollars, zero_if_blank
 
 
 @pytest.mark.parametrize(
@@ -60,3 +60,18 @@ def test_a_figure_that_is_not_a_finite_number_is_not_widened(helper: Callable[[D
     assert helper(Decimal("NaN")).is_nan()
     with pytest.raises(InvalidOperation):
         helper(Decimal("Infinity"))
+
+
+@pytest.mark.parametrize(
+    ("amount", "exact", "whole"),
+    [
+        ("1800", "$1,800", "$1,800"),
+        ("1800.50", "$1,800.50", "$1,801"),
+        ("864.72", "$864.72", "$865"),
+        ("0.28", "$0.28", "$0"),
+        ("1234567.49", "$1,234,567.49", "$1,234,567"),
+    ],
+)
+def test_a_figure_reads_exact_beside_campminder_and_whole_elsewhere(amount: str, exact: str, whole: str) -> None:
+    assert dollars(Decimal(amount)) == exact
+    assert whole_dollars(Decimal(amount)) == whole

@@ -21,7 +21,7 @@ import { campDay, formatCampDateTime, formatShortDate } from '../../../kit/dates
 import { camperLabel } from '../requests/cells'
 import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoney, moneyCsv, toCents } from '../../../kit/money'
 import { codeWords } from '../requests/attention'
 import { isLiveRequest, LIVE_REQUEST_STATUSES } from '../requests/gridEditor'
 import { ROUND_STATUS_WORDS } from '../requests/stage'
@@ -58,14 +58,18 @@ export function bandSubtitle(page: ApiAidHouseholdPage): string {
     .join(' · ')
 }
 
+/** CampMinder holds another figure than Posted, so Posted keeps its cents beside it: the gap then adds up on screen. */
+export const isGapped = (state: { readonly status: string } | null | undefined): boolean =>
+  state?.status === 'short' || state?.status === 'over'
+
 /** "1 short $210" (D59's words; a state's gap is in CampMinder minus posted, so short is negative). */
 export function stateWords(state: ApiAidConfirmationState): string {
   const n = String(state.count)
   switch (state.status) {
     case 'short':
-      return `${n} short ${formatMoney(Math.abs(state.gap))}`
+      return `${n} short ${formatExactMoney(Math.abs(state.gap))}`
     case 'over':
-      return `${n} over ${formatMoney(Math.abs(state.gap))}`
+      return `${n} over ${formatExactMoney(Math.abs(state.gap))}`
     case 'awaiting_sync':
       return `${n} ${CM_PENDING_WORD}`
     case 'not_in_campminder':
@@ -112,10 +116,11 @@ export function cardConfirmation(card: ApiAidHouseholdCard): {
 } {
   const states = card.money.states
   const several = states.reduce((sum, state) => sum + state.count, 0) > 1
-  const gapped = states.some((state) => state.status === 'short' || state.status === 'over')
+  const gapped = states.some(isGapped)
   const inCampMinder = card.money.in_campminder
   return {
-    shows: gapped && inCampMinder !== null ? `CampMinder shows ${formatMoney(inCampMinder)}` : null,
+    shows:
+      gapped && inCampMinder !== null ? `CampMinder shows ${formatExactMoney(inCampMinder)}` : null,
     pills: states.map((state) => {
       const words = stateWords(state)
       const counted = state.status === 'confirmed' ? `✓ ${words}` : words
@@ -628,7 +633,7 @@ export function roundLines(request: ApiAidHouseholdRequest): RoundLine[] {
         lateMatch: lateMatchLine(r, request.row.unticked ?? []),
         matchInCampminderWords:
           matchInCampminder(r) > 0
-            ? `${matchFundWords(r.match_fund_name)} ${formatMoney(matchInCampminder(r))} · posted in CampMinder`
+            ? `${matchFundWords(r.match_fund_name)} ${formatExactMoney(matchInCampminder(r))} · posted in CampMinder`
             : null,
       }
     })

@@ -149,9 +149,9 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
           ...SPLIT_PAGE.households[0]!,
           money: {
             decided: 710,
-            posted: 500,
+            posted: 500.28,
             in_campminder: 290,
-            states: [{ status: 'short' as const, count: 1, gap: -210 }],
+            states: [{ status: 'short' as const, count: 1, gap: -210.28 }],
           },
         },
         SPLIT_PAGE.households[1]!,
@@ -163,9 +163,11 @@ describe('HouseholdCards (§6.3 item 2; D32)', () => {
       .closest('[data-household]') as HTMLElement
     // D14: what CampMinder shows, beside the amber gap pill.
     expect(within(johnson).getByText('CampMinder shows $290')).toBeInTheDocument()
-    expect(within(johnson).getByText('short $210')).toHaveClass('bg-amber-100')
+    expect(within(johnson).getByText('short $210.28')).toHaveClass('bg-amber-100')
     expect(within(johnson).getByText('Decided', { exact: false })).toHaveTextContent('Decided $710')
-    expect(within(johnson).getByText('Posted', { exact: false })).toHaveTextContent('Posted $500')
+    expect(within(johnson).getByText('Posted', { exact: false })).toHaveTextContent(
+      'Posted $500.28'
+    )
     // D3: the inset stripe (a box-shadow), not a curved border.
     expect(johnson.className).toContain('inset_4px_0_0_var(--color-sky-400)')
     const garcia = screen

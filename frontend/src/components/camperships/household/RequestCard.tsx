@@ -38,6 +38,7 @@ import {
   type RoundLine,
   householdLabel,
   type HouseholdLabel,
+  isGapped,
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { staffNames, whoWords } from './historyWords'
@@ -118,7 +119,7 @@ function MoneyLine({
       {/* D13: the mock's "Decided $X · Posted $Y". */}
       <span>
         Decided <Money value={cardDecided(row)} className="font-bold" /> · Posted{' '}
-        <Money value={row.total_posted} className="font-bold" />
+        <Money exact={isGapped(row.confirmation)} value={row.total_posted} className="font-bold" />
       </span>
       {row.confirmation && <ConfirmationState confirmation={row.confirmation} />}
     </div>
@@ -171,7 +172,7 @@ function ShareTable({
                 <Money value={share.decided} />
               </td>
               <td className={`${SHARE.td} text-right tabular-nums`}>
-                <Money value={share.posted} />
+                <Money exact={isGapped(confirmation)} value={share.posted} />
               </td>
               <td className={SHARE.td}>
                 {confirmation ? <ConfirmationState confirmation={confirmation} /> : '—'}

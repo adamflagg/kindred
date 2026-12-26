@@ -172,9 +172,9 @@ describe('how each setting reads (rules/schema.py)', () => {
     expect(labelOf(['extra_terms', '0'])).toBe('1')
   })
 
-  it("reads an extra term's threshold as money, and a decimal exactly", () => {
+  it("reads an extra term's threshold as money, in whole dollars", () => {
     expect(formatSetting('5000', ['extra_terms', '0', 'threshold'])).toBe('$5,000')
-    expect(formatSetting('2399.72', ['minimum'])).toBe('$2,399.72')
+    expect(formatSetting('2399.72', ['minimum'])).toBe('$2,400')
   })
 
   it("tells an income term's money threshold from a check's plain one", () => {

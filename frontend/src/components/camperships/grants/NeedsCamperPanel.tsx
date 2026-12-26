@@ -16,7 +16,7 @@ import {
   KIT_PMETA,
 } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { refusalWords } from '../money/refusal'
 import { EffectList } from '../money/ToPlaceParts'
 import { PlaceCamperForm } from './PlaceCamperForm'
@@ -106,7 +106,7 @@ export function NeedsCamperPanel({
         <div className={PANEL} data-panel="line">
           <div className={KIT_PANEL_HEAD}>The grant line in CampMinder</div>
           <div>
-            <b>{formatMoney(need.grant.amount)}</b>
+            <b>{formatExactMoney(need.grant.amount)}</b>
             {` · ${grantLineBare(need)}`}
           </div>
           {need.grant.description !== '' && (

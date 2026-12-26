@@ -8,6 +8,7 @@ import { rowFixes } from './rowFixes'
 import { describe, expect, it } from 'vitest'
 
 import type { FormIntakeRowOut, FormResponseOut, IntakeSessionOut } from './intakeTypes'
+import { formatExactMoney } from '../../../kit/money'
 import { became, intakeRow } from './intakeFixtures'
 import { enrolledWords, sessionIndex } from './intakeModel'
 import {
@@ -505,6 +506,19 @@ describe('What to do: every other reason in plain words', () => {
     expect(todoText(row, names, programs)).toBe(
       'CampMinder shows $500 of aid on S4 with no request behind it. Add a request for S4 so it counts.'
     )
+  })
+
+  it("keeps the cents of what CampMinder shows; an ask is whole on screen and exact in the CSV's text", () => {
+    const row = look({
+      campminder_aid: [
+        { session_cm_id: S4, amount: 500.28, posted_on: '2027-03-09', on_request: false },
+      ],
+      look_reasons: ['campminder_aid'],
+    })
+    expect(todoText(row, names, programs)).toContain('CampMinder shows $500.28 of aid on S4')
+    const asked = { ...EMMA, answers: (EMMA.answers ?? []).map((a) => ({ ...a, ask: 3000.4 })) }
+    expect(onFormLines(asked, names)[0]?.text).toBe('Session 2 · $3,000')
+    expect(onFormLines(asked, names, {}, formatExactMoney)[0]?.text).toBe('Session 2 · $3,000.40')
   })
 
   it('CampMinder aid on a session the dashboard cannot tell', () => {

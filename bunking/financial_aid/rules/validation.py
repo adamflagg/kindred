@@ -14,12 +14,12 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from bunking.financial_aid.money import dollars, pct_of
+from bunking.financial_aid.money import pct_of, whole_dollars
 from bunking.financial_aid.rules.groups import claims_sessions, group_of_class, group_of_pool
 from bunking.financial_aid.rules.lookup import (
     Round2TableNotListedError,
@@ -526,10 +526,10 @@ def _note_values_that_cannot_bind(
         if not decided:
             continue
         program, price = max(decided, key=lambda pair: pair[1])
-        award = pct_of(row.r1_pct, price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        award = pct_of(row.r1_pct, price)
         message = (
-            f"{_table_label(rules, name)}, tier {tier}: {program.label} at {dollars(price)} gets {dollars(award)}, "
-            f"so the {dollars(minimum)} minimum applies"
+            f"{_table_label(rules, name)}, tier {tier}: {program.label} at {whole_dollars(price)} gets {whole_dollars(award)}, "
+            f"so the {whole_dollars(minimum)} minimum applies"
         )
         if len(routed) > 1 and len(decided) == len(routed):
             message += ", and to every cheaper program on this table"
@@ -766,8 +766,8 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
                     "cost",
                     "ag_price_differs",
                     f"cost.tuition.{ref.cm_id}",
-                    f"{session_names.get(ref.cm_id) or f'Session {ref.cm_id}'} has its own tuition ({dollars(own)}), different "
-                    f"from its parent {session_names.get(ref.parent_id) or f'session {ref.parent_id}'}'s ({dollars(parent)}); "
+                    f"{session_names.get(ref.cm_id) or f'Session {ref.cm_id}'} has its own tuition ({whole_dollars(own)}), different "
+                    f"from its parent {session_names.get(ref.parent_id) or f'session {ref.parent_id}'}'s ({whole_dollars(parent)}); "
                     "AG sessions use their parent's price on screen",
                     [ref.cm_id],
                 )

@@ -500,9 +500,10 @@ export function askedWeekend(r: FormResponseOut, names: SessionIndex): string {
 export function responseAsked(
   r: FormResponseOut,
   names: SessionIndex,
-  programs: Readonly<Record<string, string>>
+  programs: Readonly<Record<string, string>>,
+  money: typeof formatMoney = formatMoney
 ): { main: string; title: string } {
-  const ask = r.ask == null ? 'ask unknown' : formatMoney(r.ask)
+  const ask = r.ask == null ? 'ask unknown' : money(r.ask)
   return {
     main: `${askedWeekend(r, names)} · ${ask}`,
     title: `${programLabel(programs, r.program_key ?? '')} “${r.program_choice ?? ''}” · ${ask} · the adult aid form (the Google form)`,

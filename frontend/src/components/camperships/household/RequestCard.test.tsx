@@ -144,6 +144,22 @@ describe('RequestCard (§6.3 item 4; D50; decision-panel.html)', () => {
     expect(screen.getByText('ask $1,200 · Apr 9')).toBeInTheDocument()
   })
 
+  it('keeps Posted to the cent beside a gap, so the line adds up, and whole once CampMinder agrees', () => {
+    const line = (in_campminder: number, status: 'over' | 'confirmed') =>
+      householdRequest({
+        ...ROW_SAMUEL,
+        total_posted: 864.72,
+        confirmation: { ...ROW_SAMUEL.confirmation!, status, locked: 864.72, in_campminder },
+      })
+    const { unmount } = renderCard(line(865, 'over'))
+    expect(screen.getByText('CampMinder shows $865')).toBeInTheDocument()
+    expect(screen.getByText('over $0.28')).toBeInTheDocument()
+    expect(screen.getByText(/^Decided/)).toHaveTextContent('Posted $864.72')
+    unmount()
+    renderCard(line(864.72, 'confirmed'))
+    expect(screen.getByText(/^Decided/)).toHaveTextContent('Posted $865')
+  })
+
   it('shows one money line for one payer, with the confirmation beside Posted (D59)', () => {
     renderCard(PAGE.requests[1])
     expect(screen.getByText('CampMinder shows $1,590')).toBeInTheDocument()

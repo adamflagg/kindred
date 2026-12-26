@@ -81,7 +81,7 @@ def test_another_tables_cell_or_override_names_its_class() -> None:
 
 def test_the_minimum_and_the_bands_read_as_the_tiers_line_says_them() -> None:
     assert describe(RULES, with_minimum(RULES, Decimal(75))) == "Minimum $75"
-    assert describe(RULES, with_minimum(RULES, Decimal("150.5"))) == "Minimum $150.50"
+    assert describe(RULES, with_minimum(RULES, Decimal("150.5"))) == "Minimum $151"
     assert describe(RULES, widen_bands(RULES, Decimal(1000))) == "Band width $41,000"
     started = with_lever(RULES, "tiers.bands", _even_bands(5000, 40000, 6))
     assert describe(RULES, started) == "Bands start $5,000"

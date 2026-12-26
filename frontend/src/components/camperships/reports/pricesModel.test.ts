@@ -55,7 +55,7 @@ describe('prices beside aid: the rows', () => {
   const words = (index: number) => pricesRows(PRICES)[index]?.cells.map(reportText)
 
   it('reads a finished season', () => {
-    expect(words(1)?.slice(0, 3)).toEqual(['2026', '$251.50', '+4.8%'])
+    expect(words(1)?.slice(0, 3)).toEqual(['2026', '$252', '+4.8%'])
     expect(words(1)?.slice(5)).toEqual(['11.0%', '38.0%', '29.5%', '1,461', '160', '68', '31'])
   })
 
@@ -91,7 +91,9 @@ describe('prices beside aid: the rows', () => {
 
   it('draws whole dollars and exports the exact figure', () => {
     const fees = pricesRows(PRICES)[1]?.cells[3]
-    expect(fees).toMatchObject({ kind: 'money', whole: true, value: 1_673_576.25 })
+    if (fees === undefined) throw new Error('fixture')
+    expect(reportText(fees)).toBe('$1,673,576')
+    expect(reportCsv(fees)).toBe('1673576.25')
   })
 
   it('writes the changes and shares as plain numbers in the CSV', () => {
@@ -110,7 +112,7 @@ describe('prices beside aid: its words', () => {
       basis: null,
     })
     const columns = pricesColumns(noNotes)
-    expect(copyText(heading, columns, pricesRows(PRICES))).toContain('2026\t$251.50\t+4.8%')
+    expect(copyText(heading, columns, pricesRows(PRICES))).toContain('2026\t$252\t+4.8%')
     expect(csvLines(heading, columns, pricesRows(PRICES), '/x').flat()).toContain(
       'Price · Average a day'
     )
