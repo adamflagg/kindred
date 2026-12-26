@@ -591,7 +591,7 @@ The system has **two layers of delta detection**:
 
 **Two answers can share one request.** When both ask for the same thing, the deduplicator saves one row under the stronger question (`metadata.merged_sources`), and a staff merge does the same (`source_fields`). So when that answer changes or is cleared, the import also clears `processed` on the others behind the row (`readSharersAgain`), and the run that follows brings back what they asked for.
 
-**The "changed answer" mark** on the session board's "What's new" window outlives that clearing: the run copies `content_changed` onto its own rows (`debug_pipeline_summary.answer_changed`). The window lists the season's newest upload that had answers to read, so its marks stay until the season's next one. An answer that was only added, left unread by a failed run, or read again unchanged is not marked.
+**The "changed answer" mark** on the session board's "What's new" window outlives that clearing: the run copies `content_changed` onto its own rows (`debug_pipeline_summary.answer_changed`). The window lists the season's newest upload that had answers to read, so its marks stay until the season's next one. An answer that was only added, or read again unchanged, is not marked, even when a failed run left it unread first. A changed answer stays marked until a run reads it, so after a failed run the next upload's run shows it as changed.
 
 **A new answer can replace requests too.** When an answer was cleared while the processor was reading it, its request is saved with no answer behind it. If the family answers again before the next import has removed that request, the new answer is stored with `content_changed` set. Not once the camper's summer is over.
 

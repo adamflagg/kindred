@@ -351,7 +351,7 @@ async def test_a_run_says_which_answers_had_changed() -> None:
 
 @pytest.mark.asyncio
 async def test_an_answer_only_added_or_read_again_is_not_called_changed() -> None:
-    """One a failed run left unread, or one read again after a move, was on file before this upload too."""
+    """It can be on file from before this upload: added but left unread by a failed run, or read again after a move."""
     store = _Store()
     store.answer("socialize_with", YOUNGER)
 

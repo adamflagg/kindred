@@ -3,10 +3,11 @@
  * "What's new" window behind it.
  *
  * Two reads. The upload's pipeline run says WHICH form answers it read, and which of them it found
- * changed. An unchanged answer is read again only when a camper moved session, or when it shared a
- * request with a changed one. The live `bunk_requests` say what those
- * answers hold NOW. The run's own summary rows are not listed: they never hold the older/younger
- * choice, mark both copies of a duplicated request as dropped, and miss every later staff decision.
+ * changed. The rest were added, or read again unchanged: the camper moved session, the answer shared
+ * a request with a changed one, or an earlier run left it unread. The live `bunk_requests` say what
+ * those answers hold NOW. The run's own summary rows are not listed: they never hold the
+ * older/younger choice, mark both copies of a duplicated request as dropped, and miss every later
+ * staff decision.
  */
 import { pb } from '../lib/pocketbase'
 import { safeSourceFromField } from '../utils/sourceFromField'
