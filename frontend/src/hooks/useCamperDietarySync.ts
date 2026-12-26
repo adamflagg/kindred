@@ -1,10 +1,6 @@
-import { createSyncMutation } from './createSyncMutation'
+import { createJobSync } from './createSyncMutation'
 
 /**
  * Hook for running the camper dietary extraction sync.
  */
-export const useCamperDietarySync = createSyncMutation<number>({
-  endpoint: (year) => `/api/custom/sync/camper-dietary?year=${year}`,
-  displayName: 'Camper Dietary',
-  alreadyRunningMessage: 'Camper Dietary sync is already running.',
-})
+export const useCamperDietarySync = createJobSync('camper_dietary')
