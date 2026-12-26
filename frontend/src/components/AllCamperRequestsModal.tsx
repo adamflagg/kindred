@@ -7,6 +7,8 @@ import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { RequestEditableHeader } from './RequestEditableHeader'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
+import { usePermissions } from '../hooks/usePermissions'
+import { Permission } from '../constants/permissions'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
@@ -50,8 +52,9 @@ function RequestCard({
 }: {
   request: BunkRequestsResponse
   isCurrent?: boolean
-  onAction?: (action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void
-  onUpdate?: (requestId: string, updates: Partial<BunkRequestsResponse>) => void
+  onAction?:
+    ((action: 'approve' | 'decline', requestId: string, anchorRect: DOMRect) => void) | undefined
+  onUpdate?: ((requestId: string, updates: Partial<BunkRequestsResponse>) => void) | undefined
   personMap?: Map<number, PersonsResponse>
 }) {
   // The server leaves these fields out for anyone without bunking.manage; for staff with it they are
@@ -70,7 +73,7 @@ function RequestCard({
           request={request}
           year={request.year}
           {...(personMap ? { personMap } : {})}
-          onUpdate={(updates) => onUpdate?.(request.id, updates)}
+          onUpdate={onUpdate && ((updates) => onUpdate(request.id, updates))}
           isCurrent={isCurrent}
         />
         <div className="flex items-center gap-2">
@@ -187,6 +190,8 @@ export function AllCamperRequestsModal({
   currentRequestId,
 }: AllCamperRequestsModalProps) {
   const { user, isLoading: isAuthLoading } = useAuth()
+  // PocketBase refuses these writes without it, so the window offers none.
+  const canManage = usePermissions().hasPermission(Permission.BUNKING_MANAGE)
   const queryClient = useQueryClient()
   const headingId = useId()
 
@@ -374,8 +379,8 @@ export function AllCamperRequestsModal({
                 key={req.id}
                 request={req}
                 isCurrent={req.id === currentRequestId}
-                onAction={handleAction}
-                onUpdate={handleRequestUpdate}
+                onAction={canManage ? handleAction : undefined}
+                onUpdate={canManage ? handleRequestUpdate : undefined}
                 personMap={personMap}
               />
             ))}
@@ -391,8 +396,8 @@ export function AllCamperRequestsModal({
                 <RequestCard
                   request={agePref}
                   isCurrent={agePref.id === currentRequestId}
-                  onAction={handleAction}
-                  onUpdate={handleRequestUpdate}
+                  onAction={canManage ? handleAction : undefined}
+                  onUpdate={canManage ? handleRequestUpdate : undefined}
                   personMap={personMap}
                 />
               </>

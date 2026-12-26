@@ -37,8 +37,12 @@ vi.mock('../lib/pocketbase', () => ({
   },
 }))
 
+// Staff who manage bunking, unless a test says otherwise.
+const BUNKING_STAFF = { id: 'u1', is_admin: false, cached_permissions: ['bunking.manage'] }
+let userFixture: Record<string, unknown> = BUNKING_STAFF
+
 vi.mock('../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
+  useAuth: () => ({ user: userFixture, isLoading: false, isBypassMode: false }),
 }))
 
 vi.mock('react-router', () => ({
@@ -50,6 +54,7 @@ vi.mock('react-router', () => ({
 }))
 
 beforeEach(() => {
+  userFixture = BUNKING_STAFF
   bunkRequestsFixture = []
   personsFixture = []
   attendeesFixture = []
@@ -736,5 +741,90 @@ describe('AllCamperRequestsModal — staff_touched badge', () => {
     // Wait for card to render
     await screen.findByText('Liam Garcia')
     expect(screen.queryByText(/staff edited/i)).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Without bunking.manage the server refuses every change, so none is offered
+// ---------------------------------------------------------------------------
+describe('AllCamperRequestsModal without bunking.manage', () => {
+  const requests = [
+    {
+      id: 'req1',
+      request_type: 'bunk_with',
+      requestee_id: 1000002,
+      requested_person_name: 'Liam Garcia',
+      status: 'resolved',
+      year: 2026,
+    },
+    {
+      id: 'req2',
+      request_type: 'not_bunk_with',
+      requestee_id: 0,
+      requested_person_name: 'Olivia Chen',
+      status: 'pending',
+      year: 2026,
+    },
+    {
+      id: 'req3',
+      request_type: 'age_preference',
+      age_preference_target: 'older',
+      status: 'resolved',
+      year: 2026,
+    },
+  ]
+
+  beforeEach(() => {
+    bunkRequestsFixture = requests
+    personsFixture = [{ cm_id: 1000002, first_name: 'Liam', last_name: 'Garcia', year: 2026 }]
+  })
+
+  it.each([
+    ['no permission', { id: 'u2', is_admin: false, cached_permissions: [] }],
+    ['another permission', { id: 'u2', is_admin: false, cached_permissions: ['metrics.view'] }],
+  ])('offers nothing but Close to someone with %s', async (_, user) => {
+    userFixture = user
+    renderModal()
+    await screen.findByText('Liam Garcia')
+    const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    expect(buttons).toEqual(['Close modal'])
+  })
+
+  it('reads the kind and the target of each request as plain text', async () => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    renderModal()
+    await screen.findByText('Liam Garcia')
+    for (const text of [
+      'Bunk With',
+      'Liam Garcia',
+      'Not Bunk With',
+      'Olivia Chen (unresolved)',
+      'Age Preference',
+      'Prefers older',
+    ]) {
+      expect(screen.getByText(text).closest('button')).toBeNull()
+    }
+  })
+
+  it.each([
+    ['person', { request_type: 'bunk_with', requestee_id: 0, requested_person_name: '' }],
+    ['preference', { request_type: 'age_preference', age_preference_target: '' }],
+  ])('does not ask for a %s the request never had', async (_, fields) => {
+    userFixture = { id: 'u2', is_admin: false, cached_permissions: [] }
+    bunkRequestsFixture = [{ id: 'req1', status: 'pending', year: 2026, ...fields }]
+    renderModal()
+    await screen.findByText('1 request')
+    expect(screen.queryByText(/^Select /)).toBeNull()
+    expect(screen.queryByText('→')).toBeNull()
+  })
+
+  it('keeps every control for an admin', async () => {
+    userFixture = { id: 'u3', is_admin: true, cached_permissions: [] }
+    renderModal()
+    await screen.findByText('Liam Garcia')
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'Bunk With' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
   })
 })
