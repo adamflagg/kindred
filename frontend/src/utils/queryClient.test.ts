@@ -88,6 +88,22 @@ describe('invalidateSyncData', () => {
     expect(invalidatedPrefixes).toContain('camp-sessions')
   })
 
+  it('reads friend groups again after a sync: who shows in one depends on who is enrolled', () => {
+    invalidateSyncData()
+
+    const invalidated = spy.mock.calls.map(
+      (call: unknown[]) => (call[0] as { queryKey: string[] }).queryKey[0]
+    )
+    // The board's members, the panel's, and Compare's pairs (under the groups' own key)
+    expect(invalidated).toEqual(
+      expect.arrayContaining([
+        'locked-group-members',
+        'locked-group-members-panel',
+        queryKeys.lockedGroupsByCamper('scn-1', 'sess-1', 2027)[0],
+      ])
+    )
+  })
+
   it('looks for a newer CSV upload once its processing completes', () => {
     invalidateSyncData()
     const invalidatedPrefixes = spy.mock.calls.map(
