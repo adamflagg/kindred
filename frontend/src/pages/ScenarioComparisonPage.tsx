@@ -47,6 +47,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { needsBed } from '../utils/friendGroupRules'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
 import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
@@ -134,7 +135,7 @@ async function fetchGroupEntries(
   for (const g of groups) {
     summaryById.set(g.id, { id: g.id, name: g.name, color: g.color, memberCmIds: [] })
   }
-  for (const m of members) {
+  for (const m of members.filter(needsBed)) {
     // Use the double-expanded person.cm_id — the expand key is 'attendee,attendee.person',
     // so cm_id is guaranteed present on the typed expand (unlike person_id which is a
     // top-level field whose PocketBase serialization is version-specific).

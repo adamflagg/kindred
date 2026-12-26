@@ -257,6 +257,24 @@ describe('LockGroupActionBar — no more than twelve in a group', () => {
   })
 })
 
+it('LockGroupActionBar — a member who cancelled does not decide who fits the group', () => {
+  mockSelectedGroupId = 'group-abc'
+  const session = { cm_id: 1002, name: 'Session 2', session_type: 'main' }
+  const gone = { status_id: 32, expand: { person: { gender: 'M' }, session } }
+  mockMembersByGroup = { 'group-abc': [{ attendee: 'gone', expand: { attendee: gone } }] }
+  render(
+    <LockGroupActionBar
+      pendingCampers={[{ id: 'c1', attendee_id: 'att-1', gender: 'F' }] as unknown as Camper[]}
+      sessionPbId="sess-1"
+      scenarioId="scn-1"
+      year={2026}
+      onClearPending={onClearPending}
+      onGroupCreated={onGroupCreated}
+    />
+  )
+  expect(screen.getByRole('button', { name: /add to group/i })).toBeEnabled()
+})
+
 describe('LockGroupActionBar — add-mode partial-failure + re-entrancy guards', () => {
   it('does NOT clear pending if any addCamperToGroup returns false', async () => {
     mockSelectedGroupId = 'group-abc'

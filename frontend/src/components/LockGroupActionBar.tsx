@@ -95,9 +95,9 @@ function LockGroupActionBar({
 
   // The picked campers, with the group they would join when one is selected
   const { problems, isOverLimit } = useMemo(() => {
-    const members = selectedGroup ? (membersByGroup[selectedGroup.id] ?? []) : []
+    const members = selectedGroup ? (membersByGroup[selectedGroup.id] ?? []).filter(needsBed) : []
     const attendees = new Set([
-      ...members.filter(needsBed).map((member) => member.attendee),
+      ...members.map((member) => member.attendee),
       ...pendingCampers.map((camper) => camper.attendee_id ?? camper.id),
     ])
     return {

@@ -185,3 +185,15 @@ it('gives the place of a camper who cancelled to somebody else', async () => {
   expect(await add(GRETA)).toBe(true)
   expect(create).toHaveBeenCalledOnce()
 })
+
+it('lets a camper who cancelled neither decide who fits the group nor show in it', async () => {
+  const boy = member('M')
+  read.members = [
+    { ...boy, id: 'm-gone', expand: { attendee: { ...boy.expand.attendee, status_id: 32 } } },
+  ]
+  const { current } = board()
+
+  expect(current.membersByGroup['g1'] ?? []).toEqual([])
+  expect(current.getGroupMembers('g1')).toEqual([])
+  expect(await current.addCamperToGroup(GRETA, 'g1')).toBe(true)
+})

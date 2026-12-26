@@ -21,19 +21,24 @@ export interface GroupMate {
   session: MateSession | undefined
 }
 
+interface EnrolmentRow {
+  expand?: { attendee?: { status_id?: number | null; retired_at?: string | null } }
+}
+
 /** A saved member's row. Gender is on the person, in CampMinder's codes: attendees has none. */
 export interface GroupMemberRow {
   expand?: {
     attendee?: {
-      status_id?: number | null
-      retired_at?: string | null
       expand?: { person?: { gender?: string }; session?: Partial<MateSession> }
     }
   }
 }
 
-/** Whether a saved member counts toward MAX_GROUP_SIZE. One who cancelled stays in the group, but the solver skips them. */
-export function needsBed({ expand }: GroupMemberRow): boolean {
+/**
+ * Whether a saved member is shown and counted. One who cancelled, or is gone from CampMinder, is left out everywhere,
+ * as on the board and in the solver. Their row is never deleted: if they enroll again they are back in the group.
+ */
+export function needsBed({ expand }: EnrolmentRow): boolean {
   const { status_id: status, retired_at: retiredAt } = expand?.attendee ?? {}
   return (status ?? 2) === 2 && !retiredAt
 }

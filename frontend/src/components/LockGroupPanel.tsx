@@ -137,7 +137,7 @@ function AddMemberPicker({
       ),
     [sessionCampers, getCamperLockGroup, filter]
   )
-  const isFull = members.filter(needsBed).length >= MAX_GROUP_SIZE
+  const isFull = members.length >= MAX_GROUP_SIZE
   const eligible = useMemo(() => {
     if (isFull) return []
     const mates = members.map(memberAsMate)
@@ -349,10 +349,10 @@ function LockGroupPanel({
     enabled: isOpen && groups.length > 0,
   })
 
-  // Group members by group ID. Memoized so its object identity is stable
+  // Enrolled group members by group ID. Memoized so its object identity is stable
   // across renders — sortedGroups and filteredGroups depend on it.
   const membersByGroup = useMemo(
-    () => Object.groupBy(allMembers, (member) => member.group),
+    () => Object.groupBy(allMembers.filter(needsBed), (member) => member.group),
     [allMembers]
   )
 
@@ -592,6 +592,12 @@ function LockGroupPanel({
                 const members = membersByGroup[group.id] ?? []
                 const isExpanded = expandedGroupId === group.id
                 const validationIssues = groupProblems(members.map(memberAsMate))
+                // Nobody can be added past the limit, but a camper who enrolls again is back in a group that filled up
+                if (members.length > MAX_GROUP_SIZE) {
+                  validationIssues.push(
+                    `Too many campers: ${members.length} (max ${MAX_GROUP_SIZE})`
+                  )
+                }
                 const hasIssues = validationIssues.length > 0
 
                 return (

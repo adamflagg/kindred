@@ -172,9 +172,9 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
     enabled: isDraftMode && !!sessionPbId && groups.length > 0,
   })
 
-  // Group members by group ID (using relation field 'group')
+  // Enrolled group members by group ID (using relation field 'group')
   const membersByGroup = useMemo(
-    () => Object.groupBy(allMembers, (member) => member.group),
+    () => Object.groupBy(allMembers.filter(needsBed), (member) => member.group),
     [allMembers]
   )
 
@@ -350,13 +350,14 @@ export function LockGroupProvider({ children }: LockGroupProviderProps) {
         return true
       }
 
-      if (members.filter(needsBed).length >= MAX_GROUP_SIZE) {
+      const enrolled = members.filter(needsBed)
+      if (enrolled.length >= MAX_GROUP_SIZE) {
         toast.error(
           `Can't add ${resolveCamperName(camper)} to ${groupName} (max ${MAX_GROUP_SIZE})`
         )
         return false
       }
-      const [problem] = groupProblems([...members.map(memberAsMate), camperAsMate(camper)])
+      const [problem] = groupProblems([...enrolled.map(memberAsMate), camperAsMate(camper)])
       if (problem) {
         toast.error(`Can't add ${resolveCamperName(camper)} to ${groupName}. ${problem}`)
         return false
