@@ -3,7 +3,9 @@ package sync
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -39,9 +41,16 @@ func newGeoSeason(t *testing.T, groups map[string]string) *geoSeason {
 			s.answerSchoolLevels(w, r)
 			return
 		}
+		var fields map[string]json.RawMessage
 		var req geoNormalizeRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		body, err := io.ReadAll(r.Body)
+		if err = errors.Join(err, json.Unmarshal(body, &fields), json.Unmarshal(body, &req)); err != nil {
 			t.Errorf("decoding request: %v", err)
+		}
+		for field, value := range fields {
+			if string(value) == "null" { // FastAPI answers 422: a list may be left out or empty, never null
+				t.Errorf("%s %s sent as null", req.Category, field)
+			}
 		}
 		s.known[req.Category] = req.Names
 		resp := make(map[string]pythonNormalizedResult)

@@ -653,7 +653,7 @@ type pythonNormalizedResult struct {
 type geoNormalizeRequest struct {
 	Category string             `json:"category"`
 	Values   []valueWithContext `json:"values"`
-	Names    []knownName        `json:"names"`
+	Names    []knownName        `json:"names,omitempty"`
 }
 
 // callGeoNormalizeAPI calls the FastAPI geo-normalize endpoint
