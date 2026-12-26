@@ -255,7 +255,7 @@ export function ParseAnalysisDetail({
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="font-display text-foreground text-xl font-bold">Details</h3>
-            <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
+            <Chip shape="pill" tone="stone">
               Select a camper
             </Chip>
           </div>
@@ -291,7 +291,7 @@ export function ParseAnalysisDetail({
             )}
           </h3>
           {camperCmId && (
-            <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
+            <Chip shape="pill" tone="stone">
               CM ID: {camperCmId}
             </Chip>
           )}

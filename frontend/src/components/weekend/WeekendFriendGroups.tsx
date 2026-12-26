@@ -229,7 +229,7 @@ function FriendGroupCard({
         {/* The seam, made visible. A group a machine proposed must never read
             as one a staff member authored. Nothing writes this today. */}
         {group.source === 'proposed' && (
-          <Chip shape="full-2x0.5-xs" tone="amber-100.amber-800.d-amber-900_50.amber-300">
+          <Chip shape="pill" tone="amber">
             Proposed
           </Chip>
         )}

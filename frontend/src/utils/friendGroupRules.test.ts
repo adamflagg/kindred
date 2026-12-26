@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Camper } from '../types/app-types'
-import { camperAsMate, groupProblems, memberAsMate } from './friendGroupRules'
+import { camperAsMate, groupProblems, memberAsMate, needsBed } from './friendGroupRules'
 
 const SESSION_2 = { cm_id: 1002, name: 'Session 2', session_type: 'main' }
 const SESSION_3 = { cm_id: 1003, name: 'Session 3', session_type: 'main' }
@@ -63,5 +63,20 @@ describe('the two shapes a group mate comes in', () => {
     expect(camperAsMate({ ...card, expand: { session: SESSION_3 } } as Camper).session).toBe(
       SESSION_3
     )
+  })
+})
+
+describe('needsBed', () => {
+  const saved = (attendee: object) => ({ expand: { attendee } })
+
+  it('counts an enrolled camper, and one whose record came without a status', () => {
+    expect(needsBed(saved({ status_id: 2, retired_at: '' }))).toBe(true)
+    expect(needsBed(saved({}))).toBe(true)
+    expect(needsBed({})).toBe(true)
+  })
+
+  it('leaves out a camper who cancelled or is gone from CampMinder', () => {
+    expect(needsBed(saved({ status_id: 32, retired_at: '' }))).toBe(false)
+    expect(needsBed(saved({ status_id: 2, retired_at: '2026-04-01 12:00:00.000Z' }))).toBe(false)
   })
 })

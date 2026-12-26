@@ -367,16 +367,16 @@ describe('CanonicalReferenceList', () => {
     render(<CanonicalReferenceList category="school" year={2025} onReassignSource={vi.fn()} />)
 
     const ncesBadge = screen.getByText('NCES')
-    expect(ncesBadge).toHaveClass('bg-forest-100')
+    expect(ncesBadge).toHaveClass('text-forest-800')
 
     const pssBadge = screen.getByText('PSS')
-    expect(pssBadge).toHaveClass('bg-forest-100')
+    expect(pssBadge).toHaveClass('text-forest-800')
 
     const simpleBadge = screen.getByText('SimpleMaps')
-    expect(simpleBadge).toHaveClass('bg-blue-100')
+    expect(simpleBadge).toHaveClass('bg-sky-100')
 
     const manualBadge = screen.getByText('Manual')
-    expect(manualBadge).toHaveClass('bg-stone-100')
+    expect(manualBadge).toHaveClass('bg-stone-200')
   })
 
   // ---------- Task 9: State/Country display ----------

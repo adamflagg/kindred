@@ -163,7 +163,7 @@ describe('scaleContext', () => {
       expect(level?.tone).toBeDefined()
       expect(level && level.tone in CHIP_TONES).toBe(true)
       expect(CHIP_TONES[level!.tone]).toBe(
-        'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+        'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
       )
     })
   })

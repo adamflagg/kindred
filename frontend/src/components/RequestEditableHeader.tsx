@@ -52,16 +52,12 @@ export function RequestEditableHeader({
         />
       </div>
       {request.is_reciprocal && (
-        <Chip
-          shape="full-1.5x0.5-10-m"
-          tone="forest-100.forest-700.d-forest-900_50.forest-300"
-          className="flex-shrink-0"
-        >
+        <Chip shape="pill" tone="ok">
           mutual
         </Chip>
       )}
       {isCurrent && (
-        <Chip shape="full-1.5x0.5-10-m" tone="primary_15.primary.nodark">
+        <Chip shape="pill" tone="ok">
           Viewing
         </Chip>
       )}

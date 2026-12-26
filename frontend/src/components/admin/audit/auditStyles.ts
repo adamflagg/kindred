@@ -10,10 +10,10 @@ import type { AuditType } from '../../../types/auditLog'
 
 /** The type pill's colour, one per type (mockup v8 .c-*). */
 export const TYPE_TONE: Record<AuditType, ChipTone> = {
-  access: 'purple-100.purple-700.d-purple-900_30.purple-400',
-  roles: 'emerald-100.emerald-700.d-emerald-900_30.emerald-300',
-  view_as: 'amber-100.amber-700.d-amber-900_30.amber-300',
-  settings: 'sky-100.sky-700.d-sky-900_35.sky-300',
-  pb_admin: 'red-100.red-700.d-red-900_30.red-300',
-  sign_in: 'muted.muted-foreground.nodark',
+  access: 'purple',
+  roles: 'ok',
+  view_as: 'amber',
+  settings: 'sky',
+  pb_admin: 'red',
+  sign_in: 'stone',
 }
