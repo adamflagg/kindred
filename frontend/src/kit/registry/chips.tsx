@@ -38,7 +38,7 @@ const row = (shape: ChipShape, tones: readonly ChipTone[], word = '') =>
 
 /** The tones that are a colour on their own, for the pill's specimen. */
 const PILL_TONES = (Object.keys(CHIP_TONES) as ChipTone[]).filter(
-  (tone) => !/^(dot|value|on)-|-on-dark$/.test(tone)
+  (tone) => !/^(dot|value|on)-|-on-(dark|light)$/.test(tone)
 )
 
 const settled = (

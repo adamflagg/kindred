@@ -467,9 +467,9 @@ function IssueItem({ issue }: { issue: PostCheckIssue }) {
   const badgeTone = (): ChipTone => {
     switch (parsed.badgeColor) {
       case 'red':
-        return 'red'
+        return 'red-on-light'
       case 'amber':
-        return 'amber'
+        return 'amber-on-light'
       default:
         return 'stone'
     }
@@ -524,14 +524,14 @@ function IssueGroup({
           bg: 'bg-red-500/8',
           border: 'border-red-500/20',
           icon: 'text-red-500',
-          badgeTone: 'red' as ChipTone,
+          badgeTone: 'red-on-light' as ChipTone,
         }
       case 'warning':
         return {
           bg: 'bg-amber-500/8',
           border: 'border-amber-500/20',
           icon: 'text-amber-500',
-          badgeTone: 'amber' as ChipTone,
+          badgeTone: 'amber-on-light' as ChipTone,
         }
       default:
         return {
@@ -1219,7 +1219,7 @@ export function PostCheckContents({
                             <Chip
                               key={idx}
                               shape="pill"
-                              tone={issueSev === 'red' ? 'red' : 'amber'}
+                              tone={issueSev === 'red' ? 'red-on-light' : 'amber-on-light'}
                             >
                               {getIssueTypeLabel(iss.type)}
                             </Chip>

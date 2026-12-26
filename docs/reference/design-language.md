@@ -188,7 +188,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
   - `pill` is the default. `mark` is the tiny square, 10/15 700 with 4px sides: a small word inside a dense row or beside a heading ("Now", a permission, a form field's name). `count` is the round number.
   - `row` is the roomier pill (13/18 600, 10px sides, 26px tall), for a chip on its own at the end of a session's or weekend's two-line row (`LanderRow`'s figures): "3 need a cabin", the campers with no cabin, "14 review". A word beside the name in that row stays `pill`.
   - Camper lists keep larger words with tight padding: `list` for a session or cabin (14/20 500) and `soft` for gender identity (12/16 500). `role` is a role's name on the Users page (13/18 500).
-  - The tones are `PILL`'s (red, amber, ok, sky, purple, stone, line) plus orange, teal, indigo and pink for sets that need more colours, `solid` and `inverse`, and the few that sit on a coloured or dark ground. One shade per colour: no lighter or outlined copy of a tone.
+  - The tones are `PILL`'s (red, amber, ok, sky, purple, stone, line) plus orange, teal, indigo and pink for sets that need more colours, `solid` and `inverse`, and the few that sit on a coloured or dark ground, or on a card that stays pale in dark mode (`red-on-light`, `amber-on-light`). One shade per colour: no lighter or outlined copy of a tone.
   - Still provisional (`kit/registry/chips.tsx`): the three dots, the Audit Log's before/after value (it wraps, so a one-line pill would cut it), and `FreshnessChip` (`kit/FreshnessChip.tsx`, the secondary bar's "synced 2h ago" line).
 
 ## 7. Footnotes

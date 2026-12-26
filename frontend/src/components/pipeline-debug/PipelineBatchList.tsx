@@ -404,7 +404,11 @@ export function PipelineBatchList({
                     <div className={LOOK.cell}>{item.requester_name}</div>
                     <div className={LOOK.cellText}>{item.target_name}</div>
                     <div className={LOOK.cellPlain}>
-                      <Chip shape="mark" tone={sourceFieldTone(item.source_field)}>
+                      <Chip
+                        shape="mark"
+                        tone={sourceFieldTone(item.source_field)}
+                        title={formatSourceField(item.source_field)}
+                      >
                         {formatSourceField(item.source_field)}
                       </Chip>
                     </div>
@@ -415,7 +419,11 @@ export function PipelineBatchList({
                     </div>
                     <div className={LOOK.cellFlex}>
                       {item.disposition_reason ? (
-                        <Chip shape="mark" tone={dispositionTone(item.disposition_reason)}>
+                        <Chip
+                          shape="mark"
+                          tone={dispositionTone(item.disposition_reason)}
+                          title={item.disposition_reason}
+                        >
                           {item.disposition_reason}
                         </Chip>
                       ) : (

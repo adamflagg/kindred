@@ -40,6 +40,13 @@ export const CHIP_SHAPES = {
 
 export type ChipShape = keyof typeof CHIP_SHAPES
 
+/** A tone's light-mode shade in both themes. */
+const lightOnly = (paint: string) =>
+  paint
+    .split(' ')
+    .filter((token) => !token.startsWith('dark:'))
+    .join(' ')
+
 export const CHIP_TONES = {
   ...PILL_PAINT,
   orange: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
@@ -54,6 +61,9 @@ export const CHIP_TONES = {
   'on-hue': 'text-white',
   /** On a tinted heading: the heading's own ink. */
   'on-tint': 'bg-white/60 dark:bg-black/20',
+  /** On a card that stays pale in dark mode (Pre-Check's red and amber cards), where the dark paint can't be read. */
+  'red-on-light': lightOnly(PILL_PAINT.red),
+  'amber-on-light': lightOnly(PILL_PAINT.amber),
   'on-dark': 'bg-white/20',
   'sky-on-dark': 'bg-sky-400/20 text-sky-200',
   'pink-on-dark': 'bg-pink-400/20 text-pink-200',

@@ -443,6 +443,17 @@ describe('PipelineBatchList', () => {
       expect(declinedBadge!.className).toMatch(/bg-red/)
     })
 
+    it('gives the source and the reason in full on hover, as a narrow column cuts them', () => {
+      const cut = {
+        ...mockItems[0]!,
+        source_field: 'staff_not_bunk_with',
+        disposition_reason: 'requester_not_attending',
+      }
+      render(<PipelineBatchList {...defaultProps} items={[cut]} />)
+      for (const words of ['Do NOT Share Bunk With', 'requester_not_attending'])
+        expect(screen.getByText(words, { selector: 'span' })).toHaveAttribute('title', words)
+    })
+
     it('renders is_reciprocal indicator when true', () => {
       render(<PipelineBatchList {...defaultProps} />)
       const rows = document.querySelectorAll('[role="rowgroup"] [role="row"]')

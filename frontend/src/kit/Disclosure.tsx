@@ -175,7 +175,7 @@ export function DisclosureDetails({
       <details open={open} className="rounded-lg border border-red-200 bg-red-50 p-3">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
           <span>{summary}</span>
-          <Chip shape="pill" tone="red">
+          <Chip shape="pill" tone="red-on-light">
             {count}
           </Chip>
         </summary>
@@ -187,7 +187,7 @@ export function DisclosureDetails({
     <details open={open} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
       <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-amber-900 [&::-webkit-details-marker]:hidden">
         <span>{summary}</span>
-        <Chip shape="pill" tone="amber">
+        <Chip shape="pill" tone="amber-on-light">
           {count}
         </Chip>
       </summary>

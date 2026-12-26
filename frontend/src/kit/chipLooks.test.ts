@@ -67,9 +67,19 @@ describe('chipLooks', () => {
       expect(tokens(PILL[tone]), tone).toEqual(expect.arrayContaining(tokens(CHIP_TONES[tone])))
   })
 
+  // A card that stays pale in dark mode (Pre-Check's red and amber cards, Check Bunking's cabin rows): the
+  // dark paint there is pale ink on a pale tint, and the number can't be read.
+  it.each(['red', 'amber'] as const)(
+    'keeps %s in its light shade on a card that stays pale',
+    (tone) => {
+      const light = tokens(CHIP_TONES[tone]).filter((t) => !t.startsWith('dark:'))
+      expect(tokens(CHIP_TONES[`${tone}-on-light`])).toEqual(light)
+    }
+  )
+
   it('has one green, one red, one blue, one purple and one grey', () => {
     const paint = Object.entries(CHIP_TONES)
-      .filter(([key]) => !/^(dot|value)-|-on-dark$/.test(key))
+      .filter(([key]) => !/^(dot|value)-|-on-(dark|light)$/.test(key))
       .map(([, value]) => tokens(value).find((t) => t.startsWith('bg-')) ?? '')
     const hues = paint
       .map((bg) => /-(\w+)-\d{2,3}/.exec(bg)?.[1] ?? /^bg-(\w+)-/.exec(bg)?.[1])
