@@ -455,6 +455,8 @@ class TestSessionFiltering:
         # Parent main session should have combined count (1 from main + 1 from AG)
         session_map = {s.session_cm_id: s for s in result.by_session}
         assert session_map[1001].waitlisted == 2
+        # The page prints each name by its type, so the row carries it (#2790)
+        assert session_map[1001].session_type == "main"
 
 
 # ============================================================================
@@ -598,6 +600,7 @@ class TestEnrolledInBreakdown:
         # enrolled_in should show Session 1 with count=1
         assert len(session_2a.enrolled_in) == 1
         assert session_2a.enrolled_in[0].session_cm_id == 1001
+        assert (session_2a.session_type, session_2a.enrolled_in[0].session_type) == ("embedded", "main")
         assert session_2a.enrolled_in[0].session_name == "Session 1"
         assert session_2a.enrolled_in[0].count == 1
 

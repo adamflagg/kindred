@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { CHIP_TONES } from '../kit/chipLooks'
 import { DELTA_CHIP_TONE, DELTA_INK, deltaInk } from './deltaTokens'
 
 /**
@@ -35,16 +34,9 @@ describe('delta tokens', () => {
   })
 })
 
-const tokens = (classes: string) => classes.split(/\s+/).filter(Boolean).sort()
-
 describe('DELTA_CHIP_TONE', () => {
-  it("draws a change chip in the delta ink over its soft fill (Retention's outlier chips)", () => {
-    expect(tokens(CHIP_TONES[DELTA_CHIP_TONE.good])).toEqual(
-      tokens(`bg-forest-100 dark:bg-forest-900/50 ${DELTA_INK.good}`)
-    )
-    expect(tokens(CHIP_TONES[DELTA_CHIP_TONE.bad])).toEqual(
-      tokens(`bg-red-100 dark:bg-red-900/50 ${DELTA_INK.bad}`)
-    )
+  it("draws a change chip as the kit's green and red pills (Retention's outlier chips)", () => {
+    expect(DELTA_CHIP_TONE).toEqual({ good: 'ok', bad: 'red' })
   })
 })
 

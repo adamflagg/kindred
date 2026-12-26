@@ -16,6 +16,7 @@ import {
   suggestionCell,
   suggestionShort,
 } from './placeModel'
+import { aidSessionNamer } from '../sessions/sessionShort'
 
 const [GARCIA] = GRANTS.needs_camper
 
@@ -38,7 +39,9 @@ describe('placeModel', () => {
 
   it('words the To place suggestion cell as camper · session, with no program label', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
-    const sessions = new Map([[GARCIA.suggestion.session_cm_id, 'Session 2']])
+    const sessions = new Map([
+      [GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }],
+    ])
     expect(suggestionCell(GARCIA, sessions)).toBe('Liam Garcia · Session 2')
     expect(suggestionCell(GARCIA, new Map())).toBe('Liam Garcia')
     expect(suggestionCell(GARCIA, undefined)).toBe('Liam Garcia')
@@ -140,6 +143,26 @@ describe('placeModel', () => {
     ).toBe('SCIT')
   })
 
+  it('names a Session option by the season, in full where one the camper is not in reads the same', () => {
+    const short = {
+      session_cm_id: 1000109,
+      name: "Women's Weekend (2 nights)",
+      session_type: 'adult',
+    }
+    const cit = { session_cm_id: 1000107, name: 'Counselor In-Training', session_type: 'scit' }
+    const sit = { session_cm_id: 1000108, name: 'Specialist In-Training', session_type: 'scit' }
+    const nameOf = aidSessionNamer([
+      short,
+      { name: "Women's Weekend (3 nights)", session_type: 'adult' },
+      cit,
+      sit,
+    ])
+    const labels = (own: Parameters<typeof sessionOptions>[0]) =>
+      sessionOptions(own, nameOf).map((o) => o.label)
+    expect(labels([short, cit])).toEqual(["Women's Weekend (2 nights)", 'SCIT'])
+    expect(labels([cit, sit])).toEqual(['Counselor In-Training', 'Specialist In-Training'])
+  })
+
   it('places on the session picked, over the suggestion', () => {
     if (GARCIA === undefined) throw new Error('fixture')
     expect(placementFor(GARCIA, 2000002, 1000101).session_cm_id).toBe(1000101)
@@ -179,20 +202,44 @@ describe('placeModel', () => {
   it('words the suggestion cell short, the session in the one-line form (§14)', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
     const sessions = new Map([
-      [GARCIA.suggestion.session_cm_id, 'Family Camp 2: Fall Harvest Weekend'],
+      [
+        GARCIA.suggestion.session_cm_id,
+        { name: 'Family Camp 2: Fall Harvest Weekend', session_type: 'family' },
+      ],
     ])
     expect(suggestionShort(GARCIA, sessions)).toBe('Liam Garcia · FC2')
-    expect(suggestionShort(GARCIA, new Map([[GARCIA.suggestion.session_cm_id, 'Session 2']]))).toBe(
-      'Liam Garcia · Session 2'
-    )
+    expect(
+      suggestionShort(
+        GARCIA,
+        new Map([[GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }]])
+      )
+    ).toBe('Liam Garcia · Session 2')
+    const weekend = new Map([
+      [GARCIA.suggestion.session_cm_id, { name: 'Ready, Set, Camp', session_type: 'family' }],
+    ])
+    expect(suggestionShort(GARCIA, weekend)).toBe('Liam Garcia · RSC')
     expect(suggestionShort({ ...GARCIA, suggestion: null }, sessions)).toBe(
       'No suggestion: pick the camper'
     )
   })
 
+  it('names the suggested session by the season, as Another Camper… beside it does', () => {
+    if (GARCIA?.suggestion == null) throw new Error('fixture')
+    const sessions = new Map([
+      [
+        GARCIA.suggestion.session_cm_id,
+        { name: "Women's Weekend (2 nights)", session_type: 'adult' },
+      ],
+      [1000110, { name: "Women's Weekend (3 nights)", session_type: 'adult' }],
+    ])
+    expect(suggestionShort(GARCIA, sessions)).toBe("Liam Garcia · Women's Weekend (2 nights)")
+  })
+
   it('says what Confirm does for a grant line, one effect per line', () => {
     if (GARCIA?.suggestion == null) throw new Error('fixture')
-    const sessions = new Map([[GARCIA.suggestion.session_cm_id, 'Session 2']])
+    const sessions = new Map([
+      [GARCIA.suggestion.session_cm_id, { name: 'Session 2', session_type: 'main' }],
+    ])
     expect(grantEffects(GARCIA, sessions)).toEqual([
       {
         sym: 'info',

@@ -218,13 +218,13 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('AG Session 2')).toBeInTheDocument()
+      expect(screen.getByText('AG 2')).toBeInTheDocument()
     })
 
     expect(screen.getByText(/ag sessions/i)).toBeInTheDocument()
   })
 
-  it('shortens raw AG cabin names to "AG Session N (grades)"', async () => {
+  it('shortens raw AG cabin names to the short form, as Forecast does', async () => {
     const resp = {
       sessions: [],
       ag_sessions: [
@@ -250,7 +250,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('AG Session 2 (7th & 8th)')).toBeInTheDocument()
+      expect(screen.getByText('AG 2 (7-8)')).toBeInTheDocument()
     })
     expect(
       screen.queryByText('All-Gender Cabin-Session 2 (7th & 8th grades)')
@@ -611,7 +611,7 @@ describe('SessionAvailability', () => {
     })
 
     // Find the WL pill (shows "3" as the total count)
-    const pill = screen.getByText('3', { selector: 'button.inline-flex' })
+    const pill = screen.getByText('3', { selector: 'button.rounded-full' })
     fireEvent.mouseEnter(pill)
 
     await waitFor(() => {
@@ -716,7 +716,7 @@ describe('SessionAvailability', () => {
       return { ok: true, json: async () => interactionResponse }
     })
     renderWithProviders(<SessionAvailability />)
-    await waitFor(() => expect(screen.getByText('AG Session 2')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('AG 2')).toBeInTheDocument())
 
     const pill = screen.getByRole('button', { name: '6' })
     pill.focus()
@@ -834,7 +834,7 @@ describe('SessionAvailability', () => {
     })
 
     // WL pill always has cursor-pointer (always opens drilldown)
-    const pill = screen.getByText('3', { selector: 'button.inline-flex' })
+    const pill = screen.getByText('3', { selector: 'button.rounded-full' })
     expect(pill).toHaveClass('cursor-pointer')
   })
 
@@ -926,7 +926,7 @@ describe('SessionAvailability', () => {
 
     await waitFor(() => expect(screen.getByText('SCIT')).toBeInTheDocument())
 
-    fireEvent.click(screen.getByText('4', { selector: 'button.inline-flex' }))
+    fireEvent.click(screen.getByText('4', { selector: 'button.rounded-full' }))
 
     await waitFor(() => {
       const drilldownCall = mockFetch.mock.calls

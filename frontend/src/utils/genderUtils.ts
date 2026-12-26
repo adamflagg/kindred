@@ -105,11 +105,11 @@ export function getGenderColorClasses(category: GenderCategory, _genderIdentity?
 export function genderChipTone(category: GenderCategory): ChipTone {
   switch (category) {
     case 'boys':
-      return 'blue-100.blue-800.d-blue-900_30.blue-300'
+      return 'sky'
     case 'girls':
-      return 'pink-100.pink-800.d-pink-900_30.pink-300'
+      return 'pink'
     case 'other':
-      return 'purple-100.purple-800.d-purple-900_30.purple-300'
+      return 'purple'
   }
 }
 

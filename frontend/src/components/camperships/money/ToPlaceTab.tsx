@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 
 import { Permission } from '../../../constants/permissions'
 import { useAidGrants } from '../../../hooks/camperships/useAidGrants'
-import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionNames'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
@@ -90,7 +90,7 @@ function ToPlaceBody({
     () => grantLinesFor(grants.data?.needs_camper ?? [], householdCmId),
     [grants.data, householdCmId]
   )
-  const sessions = useAidSessionNames(data.year)
+  const sessions = useAidSessionRecords(data.year)
   const every = useMemo(() => allLines(data), [data])
   // The one search box, held here so the grant lines answer it too (the mock's `matches`).
   const [query, setQuery] = useState('')

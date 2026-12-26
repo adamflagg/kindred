@@ -1287,6 +1287,72 @@ describe('SyncTab row for runs that stopped early', () => {
   })
 })
 
+// One bad record a day keeps these jobs waiting all season, and only a log line said so.
+describe('SyncTab says when jobs keep waiting for a complete enrollment sync', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  const card = (name: string) => {
+    const found = screen.getByText(name, { selector: 'div' }).closest('.flex.flex-col')
+    if (!found) throw new Error(`no ${name} card`)
+    return found
+  }
+
+  it('names the cause and what is waiting, on each card it holds', () => {
+    seasonStatusFields = { _enrollment_hold: { nights: 4, reason: 'rejected' } }
+    renderSyncTab()
+    const cause = 'On hold 4 nights in a row. The Attendees sync keeps rejecting records, so '
+    expect(card('Process Requests')).toHaveTextContent(
+      `${cause}requests for campers who left are not being declined.`
+    )
+    expect(card('Intake Requests')).toHaveTextContent(
+      `${cause}requests from campers who left are not being removed.`
+    )
+    expect(card('Stranded Assignment Cleanup')).toHaveTextContent(
+      `${cause}drafts for campers who left are not being removed.`
+    )
+    expect(card('Attendees')).not.toHaveTextContent('On hold')
+  })
+
+  it.each([
+    ['failed', 'keeps failing'],
+    ['errors', 'keeps hitting errors'],
+    ['removed', 'keeps losing campers'],
+  ])('reads a hold for %s as "%s"', (reason, words) => {
+    seasonStatusFields = { _enrollment_hold: { nights: 3, reason } }
+    renderSyncTab()
+    expect(card('Process Requests')).toHaveTextContent(`The Attendees sync ${words}, so`)
+  })
+
+  it('says nothing without a hold', () => {
+    const { container } = renderSyncTab()
+    expect(container).not.toHaveTextContent('On hold')
+  })
+})
+
+describe('SyncTab names a queued CSV upload', () => {
+  afterEach(() => {
+    seasonStatusFields = {}
+  })
+  it('as an upload, not as the job it starts with', () => {
+    seasonStatusFields = {
+      _queue: [
+        {
+          id: 'q1',
+          year: 2026,
+          type: 'csv_upload',
+          service: 'bunk_requests',
+          position: 1,
+          queued_at: '2026-12-24T10:00:00Z',
+        },
+      ],
+      _queue_length: 1,
+    }
+    renderSyncTab()
+    expect(screen.getByText('CSV upload', { exact: false })).toHaveTextContent('2026·CSV upload')
+  })
+})
+
 describe('SyncTab Refresh Cache', () => {
   const press = (answer: Promise<unknown>) => {
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(answer))

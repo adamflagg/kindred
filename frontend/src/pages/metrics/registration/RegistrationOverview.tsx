@@ -1074,7 +1074,6 @@ export default function RegistrationOverview() {
             currentYear={currentYear}
             compareYear={compareYear}
             lineages={lineages.data}
-            fullNames={pickedParts !== null}
             pairs={samePairs?.pairs}
             run={sessionsRun}
             picked={

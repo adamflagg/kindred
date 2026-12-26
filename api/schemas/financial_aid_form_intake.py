@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from api.schemas.financial_aid_intake import FormSource, RequestOrigin
+from api.schemas.financial_aid_intake import FormSource, RequestOrigin, RequestOriginOut
 
 # Why a row has no request, or a session no request holds. Computed at read time from intake's own inputs (no table).
 WhyNot = Literal[
@@ -17,8 +17,8 @@ WhyNot = Literal[
     "enrolled_no_request",
     "not_enrolled",
     "answer_edited",
-    # The registration-ask rule (PR 4b, 2027 on) made no request for an enrolled session: the ask's day also registered
-    # another session, so it can't tell which the ask was for; or no ask was typed at this registration.
+    # An enrolled session the aid form doesn't list, with an amount typed at registration (2027 on; a signal, never a
+    # request): the amount could be for another of their registrations too, or none was typed at this registration.
     "registration_ask_ambiguous",
     "registration_ask_unattributed",
     # IN-BUCKETS (2027 on), in place of adult_not_registered: a registration ask in a household that filed for the
@@ -34,10 +34,6 @@ LookReason = Literal[
     "campminder_aid",
     "enrolled_no_request",
     "session_unclear",
-    "registration_ask_unreviewed",
-    # OD-19 ruling 3: the family's registration ask changed after the rule froze its request; Mark Reviewed clears it
-    # until the next change.
-    "registration_ask_changed",
     # B3 (owner 2026-12-08): a live request still stands on a session the row left (no registration, dismissed, any
     # status CampMinder did not cancel): staff cancel or move the request. A waitlisted registration is no left session.
     "request_left_session",
@@ -88,33 +84,12 @@ class RegistrationAskOut(BaseModel):
     on: str | None = None
 
 
-class AskChangedOut(BaseModel):
-    """OD-19 ruling 3: "Family's ask is now $amount (changed changed_on); this request was made at $made_at". Shown,
-    never applied. `reviewed`: staff Marked it Reviewed after the change arrived (it then leaves Needs a look)."""
-
-    amount: float
-    changed_on: str  # camp time
-    made_at: float
-    reviewed: bool
-    # Ruling 7: the request's CURRENT ask ("This request is $X"): its latest request-scoped ask correction, else the ask
-    # it was made with. None when the caller did not read it (or the ask is blank).
-    request_ask: float | None = None
-
-
-class RequestAdditionOut(BaseModel):
-    """The addition behind an added or rule-made request (Form intake's Became and the household request card share
-    it): who added it, when and why; a rule-made one's Mark Reviewed; and the rounds posted on its request, so Remove…
-    can say "Round N is posted: undo Posted first" before it is refused, and whether it is cancelled in Kindred (Remove…
-    is refused then too: Reopen… it first)."""
+class RequestAdditionOut(RequestOriginOut):
+    """The addition behind an added request (Form intake's Became and the household request card share it): who added it,
+    when and why; the rounds posted on its request, so Remove… can say "Round N is posted: undo Posted first" before it is
+    refused, and whether it is cancelled in Kindred (Remove… is refused then too: Reopen… it first)."""
 
     addition_id: str
-    origin: RequestOrigin
-    added_by: str
-    added_at: str
-    added_reason: str
-    reviewed: bool | None  # rule-made (registration_ask) only; None for a staff addition
-    reviewed_by: str = ""
-    reviewed_at: str = ""
     posted_rounds: list[int] = Field(default_factory=list)
     # Cancelled in Kindred (Cancel Request…): Remove… is refused until Reopen…, or the cancellation would stay on it.
     cancelled: bool = False
@@ -123,8 +98,6 @@ class RequestAdditionOut(BaseModel):
     retired_by: str = ""
     retired_at: str = ""
     retire_reason: str = ""
-    # OD-19 ruling 3 (live rule-made only): the family's ask changed after this request was frozen.
-    ask_changed: AskChangedOut | None = None
 
 
 # Why a decided request's response is no longer live and linked (kind "deleted"): the mirror row reads deleted in
@@ -153,16 +126,13 @@ class BecameOut(BaseModel):
     status: BecameStatus
     origin: RequestOrigin
     ask: float  # the amount the request was made with
-    # Ruling 7 / B4 review: the request's ask now, its latest ask correction included (Update Amount…); None when blank.
+    # Ruling 7 / B4 review: the request's ask now, its latest ask correction included; None when blank.
     current_ask: float | None = None
     why: BecameWhy | None = None
-    addition_id: str = ""  # the aid_request_additions row behind an added or rule-made request (Remove…, Mark Reviewed)
+    addition_id: str = ""  # the aid_request_additions row behind an added request (Remove…)
     added_by: str = ""
     added_at: str = ""
     added_reason: str = ""
-    reviewed: bool | None = None  # rule-made requests only: False is "from registration · review"
-    reviewed_by: str = ""
-    reviewed_at: str = ""
     # The rounds posted on it (Remove… is refused while any is: "Round N is posted: undo Posted first"), and Round 1's
     # posted amount (Add a Request…'s recorded CampMinder money included).
     posted_rounds: list[int] = Field(default_factory=list)
@@ -172,8 +142,6 @@ class BecameOut(BaseModel):
     # GF-4 (PR 2): the request's adult aid form changed or was deleted after a decision, not applied; Mark Reviewed
     # sets reviewed. Left out of the JSON when there is none.
     form_change: FormChangeOut | None = Field(default=None, exclude_if=lambda v: v is None)
-    # OD-19 ruling 3: a live rule-made request whose family's ask changed since; left out of the JSON when none.
-    ask_changed: AskChangedOut | None = Field(default=None, exclude_if=lambda v: v is None)
     # From 2027 (PR 2): the rules give its session no price yet (no tuition, no family rate): "no fee yet" on screen. Left
     # out of the JSON before 2027, for a request with no session, and for one that is not live.
     price_missing: bool | None = Field(default=None, exclude_if=lambda v: v is None)

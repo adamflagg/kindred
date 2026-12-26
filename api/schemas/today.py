@@ -176,6 +176,13 @@ class TodaySessionRow(BaseModel):
 class TodaySessionsResponse(BaseModel):
     year: int
     prior_year: int
+    session_types: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Each session's session_type by its name, for this season and each one it is compared with. The answer lists "
+            "sessions by name alone in places, and the page prints a name by its type"
+        ),
+    )
     rows: list[TodaySessionRow] = Field(description="This year's sessions in session order (ruling #14)")
     total: TodayTotal | None = Field(None, description="None with a session picked, or no same registration day")
     limited_threshold: int = Field(description="The Availability page's 'limited' threshold, in percent")

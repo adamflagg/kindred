@@ -3,34 +3,32 @@ import { MemoryRouter } from 'react-router'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { Chip, ChipButton, ChipLink, ChipTip } from './Chip'
-import { CHIP_SHAPES } from './chipLooks'
+import { CHIP_SHAPES, CHIP_TONES } from './chipLooks'
 
 describe('Chip', () => {
   it('draws shape, tone and placement as one class list', () => {
     render(
-      <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark" className="ml-1.5">
+      <Chip shape="pill" tone="stone" className="ml-1.5">
         new
       </Chip>
     )
     const el = screen.getByText('new')
     expect(el.tagName).toBe('SPAN')
-    expect(el.className).toBe(
-      'rounded-full px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground ml-1.5'
-    )
+    expect(el.className).toBe(`${CHIP_SHAPES.pill} ${CHIP_TONES.stone} ml-1.5`)
   })
 
   it('leaves no trailing space without tone or placement', () => {
-    render(<Chip shape="r-1.5x0.5-xs">plain</Chip>)
-    expect(screen.getByText('plain').className).toBe(CHIP_SHAPES['r-1.5x0.5-xs'])
+    render(<Chip shape="pill">plain</Chip>)
+    expect(screen.getByText('plain').className).toBe(CHIP_SHAPES.pill)
   })
 
   it('renders as li or div when asked', () => {
     render(
       <>
-        <Chip shape="r-1.5x0.5-xs" as="li">
+        <Chip shape="pill" as="li">
           item
         </Chip>
-        <Chip shape="r-1.5x0.5-xs" as="div">
+        <Chip shape="pill" as="div">
           block
         </Chip>
       </>
@@ -42,7 +40,7 @@ describe('Chip', () => {
   it('passes title, style, aria-label and data-testid through', () => {
     render(
       <Chip
-        shape="r-1.5x0.5-xs"
+        shape="pill"
         title="Why"
         style={{ color: 'red' }}
         aria-label="label"
@@ -61,12 +59,7 @@ describe('Chip', () => {
     const onClick = vi.fn()
     const ref = createRef<HTMLButtonElement>()
     const { rerender } = render(
-      <ChipButton
-        ref={ref}
-        shape="full-2.5x0.5-xs-m+border"
-        tone="muted.muted-foreground.nodark"
-        onClick={onClick}
-      >
+      <ChipButton ref={ref} shape="pill" tone="stone" onClick={onClick}>
         go
       </ChipButton>
     )
@@ -76,7 +69,7 @@ describe('Chip', () => {
     fireEvent.click(btn)
     expect(onClick).toHaveBeenCalledTimes(1)
     rerender(
-      <ChipButton shape="full-2.5x0.5-xs-m+border" disabled onClick={onClick}>
+      <ChipButton shape="pill" disabled onClick={onClick}>
         go
       </ChipButton>
     )
@@ -86,12 +79,7 @@ describe('Chip', () => {
   it('ChipLink is an anchor to its route with the chip classes and title', () => {
     render(
       <MemoryRouter>
-        <ChipLink
-          shape="lg-3x1.5-sm-sb+f+border+duration-150+gap-1.5+hover-shadow-md+transition-all"
-          tone="sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300"
-          to="/summer/session/x/board"
-          title="Open the board"
-        >
+        <ChipLink shape="list" tone="sky" to="/summer/session/x/board" title="Open the board">
           Cabin 1
         </ChipLink>
       </MemoryRouter>
@@ -99,46 +87,72 @@ describe('Chip', () => {
     const a = screen.getByRole('link', { name: 'Cabin 1' })
     expect(a).toHaveAttribute('href', '/summer/session/x/board')
     expect(a).toHaveAttribute('title', 'Open the board')
-    expect(a.className).toContain('rounded-lg')
+    expect(a.className).toContain('rounded-full')
     expect(a.className).toContain('text-sky-700')
   })
   it('ChipTip puts the chip classes on the Tooltip trigger', () => {
     render(
-      <ChipTip content="Why" shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+      <ChipTip content="Why" shape="pill" tone="stone">
         Merged
       </ChipTip>
     )
     const trigger = screen.getByText('Merged')
     expect(trigger.className).toContain('rounded-full')
-    expect(trigger.className).toContain('bg-muted')
+    expect(trigger.className).toContain('bg-stone-200')
   })
 
   it('draws the weekend need chip as a Tooltip trigger when it has a title', () => {
     render(
-      <ChipTip
-        content="Needs a bed"
-        shape="full-1.5x0.5-xs-sb+f+nowrap"
-        tone="red-100.red-800.d-red-950_50.red-300"
-      >
+      <ChipTip content="Needs a bed" shape="pill" tone="red">
         Need
       </ChipTip>
     )
     const trigger = screen.getByText('Need')
-    expect(trigger.className).toContain('whitespace-nowrap')
-    expect(trigger.className).toContain(
-      'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
-    )
+    expect(trigger.className).toContain('truncate')
+    expect(trigger.className).toContain(CHIP_TONES.red)
   })
 
   it('draws the role chip as a button', () => {
     render(
-      <ChipButton shape="md-2x0.5-12.5-m+leading-18+nowrap" tone="primary_12.primary.nodark.hov">
+      <ChipButton shape="role" tone="ok">
         Staff
       </ChipButton>
     )
     const btn = screen.getByRole('button', { name: 'Staff' })
-    expect(btn.className).toBe(
-      'rounded-md px-2 py-0.5 text-[12.5px] leading-[18px] font-medium whitespace-nowrap bg-primary/12 text-primary hover:bg-primary/20'
+    expect(btn.className).toContain(`${CHIP_SHAPES.role} ${CHIP_TONES.ok}`)
+  })
+
+  it('answers the pointer only where it can be clicked', () => {
+    render(
+      <MemoryRouter>
+        <Chip shape="pill" tone="stone">
+          label
+        </Chip>
+        <ChipButton shape="pill" tone="stone">
+          opens
+        </ChipButton>
+        <ChipLink shape="pill" tone="stone" to="/">
+          goes
+        </ChipLink>
+      </MemoryRouter>
+    )
+    expect(screen.getByText('label').className).not.toContain('hover:')
+    for (const word of ['opens', 'goes'])
+      expect(screen.getByText(word)).toHaveClass('cursor-pointer', 'hover:brightness-95')
+  })
+
+  it('is one row when it holds an icon, with the icon at one size', () => {
+    render(
+      <Chip shape="pill" tone="ok">
+        <svg data-testid="icon" className="h-3.5 w-3.5" />
+        Cabin
+      </Chip>
+    )
+    expect(screen.getByText('Cabin')).toHaveClass(
+      'has-[>*]:inline-flex',
+      'has-[>*]:items-center',
+      'has-[>*]:gap-1',
+      '[&_svg]:size-3'
     )
   })
 })

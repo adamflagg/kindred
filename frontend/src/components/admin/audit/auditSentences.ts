@@ -6,6 +6,10 @@
  * A sentence is a list of parts; AuditLogTab renders `strong` in bold, `chip`
  * as the role/persona chip and `mono` in small monospace (mockup v8).
  *
+ * The page's search runs on the server, which keeps its own copy of these words
+ * (api/services/admin_audit_log_words.py). Change a sentence here, there and in
+ * tests/fixtures/audit_log_lines.json together.
+ *
  * Controller ruling (2026-09-26): `user_roles` grants, removals and updates
  * are type `access` (the Go writer classifies them so) — `roles` is reserved
  * for role *definitions* (the `roles` collection). `accessSentence` handles
@@ -238,8 +242,22 @@ function deadlineSentence(entry: AuditEntry): SentencePart[] {
   return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
 }
 
+/** "undid the school merge of Oakwood Academy into Oakwood Day School (2026)". */
+function geoUndoSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const kind = firstText(str(d['kind']), 'change')
+  return [
+    t(`undid the ${str(d['category'])} ${kind} of `),
+    b(firstText(entry.target_label, entry.record_id)),
+    t(kind === 'merge' ? ' into ' : ' to '),
+    b(firstText(str(entry.before?.['becomes']), 'another name')),
+    t(` (${str(d['year'])})`),
+  ]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
+  if (entry.action === 'geo_undo') return geoUndoSentence(entry)
   if (entry.action === 'session_fee') return feeSentence(entry)
   if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)

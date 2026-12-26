@@ -47,7 +47,7 @@ import { BandFigure } from '../kit/Tiles'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { keepSeason } from '../utils/programUrls'
-import { sessionName } from '../utils/sessionName'
+import { seasonNamer } from '../utils/sessionName'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
 
@@ -169,10 +169,10 @@ function WeekendRow({
   const isMuted = isCompleted || isCancelled
   const isAdult = session.session_type === 'adult'
   const dates = formatDayRange(session.start_date, session.end_date)
-  const short = sessionName(session.name, session.session_type, 'identity')
-  // The second line under the title — not a form of the name, so it is read
-  // off the same split the identity form uses.
-  const { qualifier } = splitWeekendName(session.name)
+  const short = seasonNamer(siblings, 'short')(session)
+  // The second line under the title — not a form of the name. Two weekends that
+  // would read the same print in full, which holds this line already.
+  const qualifier = short === session.name ? '' : splitWeekendName(session.name).qualifier
 
   return (
     <LanderRow
@@ -213,10 +213,7 @@ function WeekendRow({
 
             <LanderFigure column="needCabin">
               {stats.unplaced > 0 && !isMuted && (
-                <Chip
-                  shape="lg-2x1-xs-sb+f+gap-1"
-                  tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                >
+                <Chip shape="row" tone="amber">
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
                 </Chip>
@@ -235,18 +232,11 @@ function WeekendRow({
           >
             {short}
           </h3>
-          <Chip
-            shape="full-2x0.5-xs-sb"
-            tone={
-              isAdult
-                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
-                : 'forest-100.forest-700.d-forest-900_50.forest-300'
-            }
-          >
+          <Chip shape="pill" tone={isAdult ? 'amber' : 'ok'}>
             {isAdult ? 'Adult' : 'Family'}
           </Chip>
           {status === 'in-progress' && (
-            <Chip shape="full-2x0.5-xs-sb" tone="green-100.green-700.d-green-900_50.green-300">
+            <Chip shape="pill" tone="ok">
               LIVE
             </Chip>
           )}
@@ -254,7 +244,7 @@ function WeekendRow({
                 deep-linked row read on its own must still say the weekend is
                 off, and the section header scrolls away on a long year. */}
           {isCancelled && (
-            <Chip shape="full-2x0.5-xs-sb" tone="amber-100.amber-700.d-amber-900_50.amber-300">
+            <Chip shape="pill" tone="amber">
               CANCELLED
             </Chip>
           )}

@@ -113,8 +113,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Segmented } from '../../kit/Segmented'
 import { effectiveBeds, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, writeInEntries } from './writeIn'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_LABEL } from '../../kit/tokens'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** One adult Jotform filing a write-in can be made from (kindred#2759 follow-up). */
@@ -400,7 +399,7 @@ function fitVerdict(candidate: PlacementCandidate): string {
  *    — no step of a palette built to sit UNDER dark-green text can carry a
  *    signal ON it.
  * 2. THE PAIR IT BELONGS TO IS ALREADY SEMANTIC. The other half of this
- *    verdict is `red-800 dark:red-300`, the warn ink `NeedGlyph` owns, and
+ *    verdict is `red-700 dark:red-300`, the warn ink `NeedGlyph` owns, and
  *    the card's First-time mark is `amber-700`. Status on this board is
  *    Tailwind's semantic ramps; `forest` is the lodge's chrome — buttons,
  *    headers, borders, the primary. Pairing a semantic red with a brand green
@@ -426,7 +425,7 @@ function fitVerdict(candidate: PlacementCandidate): string {
 function fitTone(candidate: PlacementCandidate): string {
   return candidate.fit === 'fits'
     ? 'text-green-700 dark:text-green-300'
-    : 'text-red-800 dark:text-red-300'
+    : 'text-red-700 dark:text-red-300'
 }
 
 export function AssignFamilyModal({
@@ -943,11 +942,7 @@ export function AssignFamilyModal({
                inside a form; the swallow is the feature. */
             if (event.key === 'Enter') event.preventDefault()
           }}
-          // `px-1.5 py-1` is the artifact's `.pinput{padding:4px 6px}`; it
-          // was `px-2 py-1.5` (8px/6px). `rounded-md` is its 6px radius and
-          // `bg-background` its `--s-bg` — the PAGE colour on a `bg-card`
-          // dialog, which is the same ground the rows take (§3.6).
-          className={`${KIT_FIELD_LOOKS.weekendInline} w-full`}
+          className={`${KIT_FIELD} w-full`}
         />
         {parties.length > 0 && (
           <div
@@ -1012,10 +1007,10 @@ export function AssignFamilyModal({
             until they had typed a non-matching name, and a filed name that
             also matched a family made it vanish (scan of kindred#2837). */}
         {filings.length > 0 && (
-          <label className={KIT_CAPTION_LOOKS.column}>
+          <label className={`${KIT_FIELD_LABEL} flex flex-col gap-[3px]`}>
             From Jotform
             <NativeSelect
-              look="assignField"
+              look="field"
               aria-label="Jotform filing"
               value={chosenFiling}
               disabled={isSaving}
@@ -1101,10 +1096,10 @@ export function AssignFamilyModal({
                   artifact's field rhythm. */}
               <div data-testid="write-in-fields" className="flex items-end gap-2">
                 {/* `gap-[3px]` is the artifact's `.mfield`, matching `Note`. */}
-                <label className={`${KIT_CAPTION_LOOKS.column} w-[5.5rem] shrink-0`}>
+                <label className={`${KIT_FIELD_LABEL} flex w-[5.5rem] shrink-0 flex-col gap-[3px]`}>
                   People
                   <NativeSelect
-                    look="assignField"
+                    look="field"
                     value={people}
                     disabled={isSaving}
                     onChange={(event) => {
@@ -1131,8 +1126,6 @@ export function AssignFamilyModal({
                       event.preventDefault()
                       writeIn()
                     }}
-                    // The SAME `.pinput` as `Note` and the search box above,
-                    // minus the placeholder colour a select has no use for.
                   >
                     {/* BLANK FIRST AND DEFAULT -- wholesale, the common case
                         (owner ruling 2026-08-21). The em dash is the same
@@ -1146,7 +1139,7 @@ export function AssignFamilyModal({
                     ))}
                   </NativeSelect>
                 </label>
-                <label className={`${KIT_CAPTION_LOOKS.column} min-w-0 flex-1`}>
+                <label className={`${KIT_FIELD_LABEL} flex min-w-0 flex-1 flex-col gap-[3px]`}>
                   Note
                   <input
                     type="text"
@@ -1168,12 +1161,7 @@ export function AssignFamilyModal({
                       event.preventDefault()
                       writeIn()
                     }}
-                    // The SAME `.pinput` as the search box above — one class in
-                    // the artifact, so one set of numbers here. It kept the
-                    // pre-ruling `px-2 py-1.5` when §3.3 was applied, which left
-                    // the two inputs 4px different in height with both on screen
-                    // at once.
-                    className={KIT_FIELD_LOOKS.weekendInlineNormal}
+                    className={KIT_FIELD}
                   />
                 </label>
               </div>

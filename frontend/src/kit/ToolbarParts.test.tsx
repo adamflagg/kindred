@@ -45,7 +45,6 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
   ],
   ['solverFilters', ['relative mb-4 flex items-center gap-3 text-sm']],
   // the inner row only: the parchment card is kit Card's (card.tint-parchment), used around this row
-  ['pipelineFilters', ['flex flex-wrap items-center gap-3']],
   ['roster', ['mb-3 flex flex-wrap items-center justify-between gap-3']],
   [
     'bulkFriend',

@@ -35,7 +35,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useWeekendSessions } from '../../../hooks/useWeekendRoster'
 import { setWeekendSessionStatus } from '../../../services/lodgingCrud'
 import type { WeekendSession, WeekendSessionStatusValue } from '../../../types/lodging'
-import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
+import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
 import { formatDayRange } from '../../../kit/dateFormats'
 import { sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
@@ -76,6 +76,9 @@ export function WeekendStatusPanel() {
       // leave the lander calling a cancelled weekend "upcoming" for half an
       // hour. This helper carries all three weekend prefixes.
       invalidateLodgingRegistryQueries(queryClient)
+      // Manage › Registration takes no fee for a cancelled weekend. Every season's
+      // read, since Copy from last year reads two.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.seasonFactsPrefix() })
       toast.success(
         status === 'cancelled'
           ? `${session.name} marked cancelled`
@@ -148,14 +151,11 @@ export function WeekendStatusPanel() {
                         </td>
                         <td className={LOOK.td}>
                           {isCancelled ? (
-                            <Chip
-                              shape="full-2x0.5-xs-m"
-                              tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                            >
+                            <Chip shape="pill" tone="amber">
                               Cancelled
                             </Chip>
                           ) : (
-                            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                            <Chip shape="pill" tone="stone">
                               Running
                             </Chip>
                           )}

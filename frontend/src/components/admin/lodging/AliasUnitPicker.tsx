@@ -22,6 +22,7 @@ import type { LodgingUnitRecord } from '../../../types/lodging'
 import { eligibleAliasMembers } from './aliasMembers'
 import { Chip } from '../../../kit/Chip'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD_FRAME } from '../../../kit/tokens'
 import { TEXT_LOOK } from '../../../kit/textLooks'
 
 export interface AliasUnitPickerProps {
@@ -119,12 +120,8 @@ export function AliasUnitPicker({
   return (
     <div ref={rootRef} className="flex flex-col gap-1.5">
       <div className="relative">
-        <div
-          className={`border-border bg-background flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border py-1 pr-2 pl-8 ${
-            open ? 'ring-primary/50 ring-2' : ''
-          }`}
-        >
-          <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-3.5 w-3.5" />
+        <div className={`${KIT_FIELD_FRAME} ${open ? 'ring-primary/20 ring-2' : ''}`}>
+          <Search className="text-muted-foreground absolute top-[7px] left-2.5 h-4 w-4" />
           {selected.map((id) => {
             const unit = byId.get(id)
             const name = unit ? label(unit) : id
@@ -132,18 +129,21 @@ export function AliasUnitPicker({
             return (
               <Chip
                 key={id}
-                shape="full-2x0.5-xs-m+f+border+gap-0.5+pl-2.5+pr-1"
-                tone="primary_10.primary.b-primary_30.nodark"
+                shape="pill"
+                tone="ok"
+                title={building ? `${building} › ${name}` : name}
               >
-                {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
-                {name}
+                <span className="min-w-0 truncate">
+                  {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
+                  {name}
+                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${name}`}
                   onClick={() => {
                     toggle(id)
                   }}
-                  className="hover:bg-primary/15 rounded-full p-0.5"
+                  className="hover:bg-primary/15 shrink-0 rounded-full p-0.5"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -161,7 +161,7 @@ export function AliasUnitPicker({
                 : 'Search units, buildings or areas…'
             }
             autoComplete="off"
-            className={`${KIT_FIELD_LOOKS.bare} min-w-40 flex-1`}
+            className={`${KIT_FIELD_LOOKS.bare} -my-0.5 min-w-40 flex-1`}
             onFocus={() => {
               setOpen(true)
             }}
@@ -225,7 +225,7 @@ export function AliasUnitPicker({
         )}
       </div>
       {selected.length > 0 && (
-        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark" className="w-fit">
+        <Chip shape="pill" tone="stone" className="w-fit">
           {selected.length > 1 ? `Merge of ${String(selected.length)} units` : 'Single unit'}
         </Chip>
       )}

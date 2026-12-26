@@ -40,6 +40,7 @@ vi.mock('../../hooks/camperships/useAidRules', () => ({
 }))
 vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => undefined,
+  useAidSessionRecords: () => undefined,
 }))
 vi.mock('../../hooks/camperships/useAidSessionCatalog', () => ({
   useAidSessionCatalog: () => [],

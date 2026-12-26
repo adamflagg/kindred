@@ -60,10 +60,11 @@ import {
   type IntakeGridRow,
 } from './adultFormModel'
 import { sessionIndex } from './intakeModel'
-import { became, ROWS_2027, SESSIONS } from './intakeFixtures'
+import { became, FC2, ROWS_2027, SESSIONS } from './intakeFixtures'
 import type { FormChangeOut, FormIntakeRowOut } from './intakeTypes'
 
-const names = sessionIndex([...SESSIONS, ...ADULT_SESSIONS])
+// One season has one Family Camp 2: the adult form's own
+const names = sessionIndex([...SESSIONS.filter((s) => s.session_cm_id !== FC2), ...ADULT_SESSIONS])
 const text = (segs: ReadonlyArray<{ text: string }>) => segs.map((s) => s.text).join('')
 const bold = (segs: ReadonlyArray<{ text: string; bold?: boolean }>) =>
   segs.filter((s) => s.bold === true).map((s) => s.text)
@@ -1140,6 +1141,8 @@ describe('the segments with Responses to link (mock v2 step 5)', () => {
       'an adult aid form response deleted in Google or no longer linked'
     )
     expect(GRID_SEGMENTS[1]?.title).toContain('Link… or Ignore… each')
+    // No request is ever made from an amount typed at registration (owner 2026-12-25): nothing to review.
+    expect(GRID_SEGMENTS[0]?.title).not.toContain('registration ask')
     expect(GRID_SEGMENTS[3]?.title).toContain('Ignored responses show here, with the reason')
   })
 

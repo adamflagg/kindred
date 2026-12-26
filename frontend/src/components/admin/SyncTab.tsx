@@ -13,6 +13,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
 import {
   totalRejected,
+  type EnrollmentHold,
   type StoppedRun,
   type SyncStatus,
   type QueuedSyncItem,
@@ -75,6 +76,19 @@ function PipelineConnector({ gradient }: { gradient: string }) {
       <ChevronRight className="h-3 w-3" />
     </div>
   )
+}
+
+/** What each job leaves undone while it waits for a complete Attendees sync. */
+const HELD_WORK: Partial<Record<string, string>> = {
+  bunk_requests: 'requests from campers who left are not being removed',
+  process_requests: 'requests for campers who left are not being declined',
+  stranded_assignment_cleanup: 'drafts for campers who left are not being removed',
+}
+const HOLD_CAUSE: Record<EnrollmentHold['reason'], string> = {
+  failed: 'failing',
+  errors: 'hitting errors',
+  rejected: 'rejecting records',
+  removed: 'losing campers',
 }
 
 const stoppedWhy = (run: StoppedRun) =>
@@ -317,6 +331,7 @@ export function SyncTab() {
 
   // Helper to get display name for queue item
   const getQueueItemDisplay = (item: QueuedSyncItem) => {
+    if (item.type === 'csv_upload') return 'CSV upload'
     if (item.type === 'phase') {
       const phase = SYNC_PHASES.find((p) => p.id === item.service)
       return phase ? `${phase.name} Phase` : item.service
@@ -340,6 +355,8 @@ export function SyncTab() {
     )
   }
 
+  const enrollmentHold = syncStatus._enrollment_hold
+
   // Render a sync card for a given sync type
   const renderSyncCard = (syncType: (typeof availableSyncTypes)[number]) => {
     const statusValue = syncStatus[syncType.id as keyof typeof syncStatus]
@@ -356,6 +373,7 @@ export function SyncTab() {
     const isPending = status.status === 'pending'
     const isTypeSyncPending = typeSyncPendingById[syncType.id] ?? false
     const rejected = totalRejected(status.summary)
+    const heldWork = enrollmentHold && HELD_WORK[syncType.id]
 
     // Determine which hook to use based on sync type
     const handleRun = () => {
@@ -437,7 +455,7 @@ export function SyncTab() {
               <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs sm:text-sm">
                 {status.dry_run && (
                   // The run computed without writing: its counts are what WOULD have changed.
-                  <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-300">
+                  <Chip shape="pill" tone="amber">
                     Dry run
                   </Chip>
                 )}
@@ -530,6 +548,12 @@ export function SyncTab() {
             </div>
           ) : (
             <div className="text-muted-foreground text-xs sm:text-sm">Not run yet</div>
+          )}
+          {heldWork && (
+            <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+              On hold {enrollmentHold.nights} nights in a row. The Attendees sync keeps{' '}
+              {HOLD_CAUSE[enrollmentHold.reason]}, so {heldWork}.
+            </p>
           )}
           {/* Outside the run branch: the not-loaded warning matters most before the first run. */}
           {syncType.id === 'sessions' && <SessionLineageAuditLine />}
@@ -851,11 +875,7 @@ export function SyncTab() {
                 <>
                   {/* Remaining label with count */}
                   <div className="flex flex-shrink-0 items-center gap-1.5">
-                    <Chip
-                      as="div"
-                      shape="full-0x0-inherit+h-2+w-2"
-                      tone="teal-400.noink.d-teal-500.noink"
-                    />
+                    <Chip as="div" shape="dot" tone="dot-remaining" />
                     <span className="text-xs font-semibold tracking-wide text-teal-600 uppercase dark:text-teal-400">
                       Next ({remainingJobs.length})
                     </span>
@@ -864,14 +884,8 @@ export function SyncTab() {
                   {/* Job chips - show first 4, then "+N more" */}
                   {remainingJobs.slice(0, 4).map((jobId) => {
                     return (
-                      <Chip
-                        as="div"
-                        key={jobId}
-                        shape="md-2x1-inherit+border+flex+gap-1.5"
-                        tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
-                        className="flex-shrink-0"
-                      >
-                        <span className="text-xs font-medium">{jobName(jobId)}</span>
+                      <Chip as="div" key={jobId} shape="pill" tone="teal">
+                        {jobName(jobId)}
                       </Chip>
                     )
                   })}
@@ -894,11 +908,7 @@ export function SyncTab() {
                   {/* Queue label - only show if nothing running */}
                   {runningJobs.length === 0 && (
                     <div className="flex flex-shrink-0 items-center gap-1.5">
-                      <Chip
-                        as="div"
-                        shape="full-0x0-inherit+animate-pulse+h-2+w-2"
-                        tone="amber-400.noink.d-amber-500.noink"
-                      />
+                      <Chip as="div" shape="dot-pulse" tone="dot-queued" />
                       <span className="text-xs font-semibold tracking-wide text-amber-600 uppercase dark:text-amber-400">
                         Queued
                       </span>
@@ -915,10 +925,7 @@ export function SyncTab() {
                           'border-amber-200 hover:border-amber-300 dark:border-amber-800 dark:hover:border-amber-700'
                         )}
                       >
-                        <Chip
-                          shape="full-0x0-xs-b+f+h-4+justify-center+tnum+w-4"
-                          tone="amber-200.amber-800.d-amber-800.amber-200"
-                        >
+                        <Chip shape="count" tone="amber">
                           {item.position}
                         </Chip>
                         <span className="text-sm font-medium whitespace-nowrap text-amber-900 dark:text-amber-100">

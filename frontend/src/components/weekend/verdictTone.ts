@@ -33,8 +33,8 @@ export const VERDICT_TONE: Record<Verdict, string> = {
  * both-unassigned, so it is keyed by `Verdict`.
  */
 export const VERDICT_CHIP_TONE: Record<Verdict, ChipTone> = {
-  add: 'emerald-50.emerald-900.b-emerald-200.d-emerald-900_20.emerald-200',
-  match: 'muted_40.muted-foreground.b-border.nodark',
-  conflict: 'amber-50.amber-900.b-amber-200.d-amber-900_20.amber-200',
-  remove: 'red-50.red-900.b-red-200.d-red-900_20.red-200',
+  add: 'ok',
+  match: 'stone',
+  conflict: 'amber',
+  remove: 'red',
 }

@@ -5,6 +5,7 @@
  * 2026-10-02, posted-tick investigation option B).
  */
 import type { ApiAidGridRow, ApiAidRound, ApiAidWriteOut } from '../../../types/api-types'
+import type { SessionNamer } from '../../../utils/sessionName'
 import { camperLabel, sessionCell } from './cells'
 
 export type TickAction = 'accepted'
@@ -77,19 +78,21 @@ export const nameOf = (row: ApiAidGridRow) => camperLabel(row)
 
 /**
  * What a tick would write on these rows as they stand now. Called at the click, never later.
- * `hiddenKeys` are the request ids not on screen (a search, the view or a filter hides them).
+ * `hiddenKeys` are the request ids not on screen (a search, the view or a filter hides them); `sessionOf` names the
+ * season's sessions as the grid does.
  */
 export function tickPlan(
   rows: readonly ApiAidGridRow[],
   action: TickAction,
-  hiddenKeys: ReadonlySet<string> = new Set()
+  hiddenKeys: ReadonlySet<string> = new Set(),
+  sessionOf?: SessionNamer
 ): TickPlan {
   // A camper with two requests would read twice: the session tells them apart.
   const seen = new Map<string, number>()
   for (const row of rows) seen.set(nameOf(row), (seen.get(nameOf(row)) ?? 0) + 1)
   const labelOf = (row: ApiAidGridRow) =>
     (seen.get(nameOf(row)) ?? 0) > 1 && row.session_name !== ''
-      ? `${nameOf(row)} (${sessionCell(row).text})`
+      ? `${nameOf(row)} (${sessionCell(row, sessionOf).text})`
       : nameOf(row)
 
   const ticks: TickRow[] = []

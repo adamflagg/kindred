@@ -11,6 +11,7 @@ import {
   KIT_PHEAD,
   KIT_POPEN_META,
   KIT_SMALL,
+  KIT_FGRID_LABEL,
 } from '../../../kit/tokens'
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
@@ -363,7 +364,7 @@ export function LinkResponseEditor({
         }
       >
         <div className="flex items-center gap-2">
-          <label htmlFor={searchId} className={`${KIT_POPEN_META} whitespace-nowrap`}>
+          <label htmlFor={searchId} className={KIT_FGRID_LABEL}>
             Someone else
           </label>
           <input

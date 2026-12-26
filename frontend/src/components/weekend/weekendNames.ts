@@ -31,9 +31,9 @@
  *
  * ★ RENDER THROUGH `sessionName` (utils/sessionName.ts, kindred#2763), not
  * through these. `shortWeekendName`, `weekendTitle`, `adultWeekendTitle`,
- * `weekendLabel`, `familyShortName` and `adultWeekendLabel` are the family
- * and adult rows of its rules tables (the `identity`, `title`, `short` and
- * `tiny` forms) and live here beside the slug the tiny label is built from. `weekendSlug`/`weekendRef` stay URL helpers, and
+ * `weekendLabel` and `adultWeekendLabel` are the family and adult rows of its
+ * rules table (the `short` and `tiny` forms) and live here beside the slug the
+ * tiny label is built from. `weekendSlug`/`weekendRef` stay URL helpers, and
  * `splitWeekendName(...).qualifier` / `weekendSubtitle` are the second line
  * under a name, not a form of it.
  */
@@ -356,28 +356,13 @@ export function weekendTitle(name: string): string {
  * `LEGACY_MID`/`UNNUMBERED_TITLES` maps and its "carry the subtitle" half are
  * pure family-camp concerns (2017-2019 renumbering, Keshet/JFAM/JFoC) that an
  * adult weekend never has. Scoped to `session_type === 'adult'` in
- * `sessionName`'s rules tables (the adult row's `title` and `short`) — never applied to a summer AG name,
+ * `sessionName`'s rules table (the adult row's `short`) — never applied to a summer AG name,
  * whose parenthetical (a grade range) is meaningful and must survive intact.
  */
 export function adultWeekendTitle(name: string): string {
   const trimmed = name.trim()
   const identity = trimmed.split(':')[0]?.trim() ?? trimmed
   return identity.replace(/\s*\([^()]*\)\s*$/, '').trim()
-}
-
-/**
- * A family weekend's `short` form (owner ruling 2026-10-09, kindred#2790):
- * "Family Camp 2", NEVER "Family Camp 2: Keshet ...". A weekend's theme moves
- * between numbers from year to year (Keshet is not always FC2, JFOC not always
- * FC7), so a historical view must stay subtitle-agnostic.
- *
- * Only a NUMBERED identity is cut at its colon. An un-numbered name (Ready,
- * Set, Camp; Winter Family Camp; the 2017-2019 names) has no theme to drop and
- * stays whole, as `short` has always printed it.
- */
-export function familyShortName(name: string): string {
-  const identity = shortWeekendName(name)
-  return /\s\d+$/.test(identity) ? identity : name
 }
 
 /**

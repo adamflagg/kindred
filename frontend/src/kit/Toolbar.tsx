@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import {
   KIT_FCHIP,
   KIT_FCHIP_WARN,
+  KIT_FGRID_LABEL,
   KIT_FLABEL,
   KIT_TOOLBAR,
   KIT_TOOLBAR_LEAD,
@@ -127,6 +128,7 @@ export function ToolbarLabel({
   children,
   plain = false,
   variant = 'kit',
+  cuts = false,
 }: {
   readonly text: string
   readonly children: ReactNode
@@ -135,13 +137,22 @@ export function ToolbarLabel({
    * of the choice's own words, since a label labels its first button.
    */
   readonly plain?: boolean
-  /** `split`: the label classes sit on the inner text span, the host a bare inline-flex span (GridFiltersBar, LedgerFamilies). */
-  readonly variant?: 'kit' | 'split'
+  /**
+   * `split`: the label classes sit on the inner text span, the host a bare inline-flex span (GridFiltersBar, LedgerFamilies).
+   * `field`: the same, with the dark field label (Pipeline Debug's filters; owner 2026-12-26).
+   */
+  readonly variant?: 'kit' | 'split' | 'field'
+  /** `field` only: around a `fill` Picker with long choices, which is cut once the row has no room left, never before. */
+  readonly cuts?: boolean
 }) {
-  if (variant === 'split') {
+  if (variant !== 'kit') {
     return (
-      <span className="inline-flex items-center gap-1.5">
-        <span className={KIT_FLABEL}>{text}</span>
+      <span
+        className={
+          cuts ? 'inline-flex min-w-0 items-center gap-1.5' : 'inline-flex items-center gap-1.5'
+        }
+      >
+        <span className={variant === 'field' ? KIT_FGRID_LABEL : KIT_FLABEL}>{text}</span>
         {children}
       </span>
     )

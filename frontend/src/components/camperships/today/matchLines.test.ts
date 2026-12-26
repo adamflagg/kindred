@@ -18,11 +18,11 @@ describe('today names the late match line', () => {
     expect(top.map((l) => l.key)).toEqual(['late_match', 'ohc_both'])
   })
 
-  it('opens the late match in Needs an offer, and the flag in Requests', () => {
+  it('opens the late match in Needs an offer, and the flag at exactly the requests it counts', () => {
     const needsOffer = REQUEST_VIEWS.find((v) => v.key === 'needs_offer')?.slug ?? ''
     expect(needsOffer).not.toBe('')
     expect(openHref('late_match', VIEW)).toBe(`/aid/requests?view=${needsOffer}&year=2027`)
-    expect(openHref('ohc_both', VIEW)).toBe('/aid/requests?year=2027')
+    expect(openHref('ohc_both', VIEW)).toBe('/aid/requests?today=ohc_both&year=2027')
   })
 
   it('words the two lines, and the late match as a Needs an offer reason', () => {

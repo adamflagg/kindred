@@ -35,7 +35,8 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(getattr(Permission, attr) for attr i
 PERMISSION_DESCRIPTIONS: dict[str, str] = {
     Permission.BUNKING_MANAGE: (
         "Place campers and families: edit bunk requests, run scenarios and the solver, edit the summer "
-        "and weekend boards and manage lodging. Both boards are open to every signed-in user; this adds the editing."
+        "and weekend boards and manage lodging. Both boards are open to every signed-in user; this adds the editing, "
+        "and the notes families and staff wrote."
     ),
     Permission.FINANCIAL_AID_CASEWORK: (
         "Work a family's aid on the Requests and household pages: move stages, record cancellations, "

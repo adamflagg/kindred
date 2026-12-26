@@ -22,6 +22,9 @@ vi.mock('../../components/camperships/requests/RequestsGrid', () => ({
 vi.mock('../../hooks/camperships/useAidIntake', () => ({
   useAidIntakeSummary: () => ({ data: undefined }),
 }))
+vi.mock('../../hooks/camperships/useAidSessionNames', () => ({
+  useAidSessionRecords: () => undefined,
+}))
 vi.mock('../../hooks/camperships/useAidGrid', () => ({
   useAidGrid: () => ({
     data: { year: 2027, rules_version: 1, rows: [...GRID_ROWS] },
@@ -36,6 +39,10 @@ vi.mock('../../hooks/camperships/useAidHistory', () => ({
 // The page reads a Reports count's requests for `?report=` (slice 4 J): idle here, no auth provider needed.
 vi.mock('../../hooks/camperships/useAidReportRequests', () => ({
   useAidReportRequests: () => ({ data: undefined, error: null }),
+}))
+// The page reads Today for `?today=`: idle here, no auth provider needed.
+vi.mock('../../hooks/camperships/useAidToday', () => ({
+  useAidToday: () => ({ data: undefined, error: null }),
 }))
 // The page reads the registry's notes to number its marked headers: stable fixtures, no auth provider needed.
 vi.mock('../../hooks/camperships/useAidDefinitions', () => {

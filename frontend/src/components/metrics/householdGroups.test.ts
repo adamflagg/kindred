@@ -18,6 +18,7 @@ function row(
     first_name: 'Test',
     last_name,
     session_name: 'Session 2',
+    session_type: 'main',
     session_cm_id: 1001,
     status: 'enrolled',
     is_returning: false,

@@ -20,6 +20,7 @@ from ...core.models import (
     RequestType,
 )
 from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
+from ...shared.constants import SourceField
 from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
@@ -181,6 +182,30 @@ class RequestRepository:
         except Exception as e:
             logger.error(f"Error clearing requests by source fields: {e}")
             return 0
+
+    def delete_from_answer(self, requester_cm_id: int, source_field: str, year: int) -> int:
+        """Delete every request made from one camper's answer to one question, in any session.
+
+        One staff made by hand stays, on its own or merged into another (isHandMadeBunkRequest in
+        pocketbase/sync/bunk_requests.go). Raises when a request cannot be read or deleted.
+
+        Returns:
+            Number of requests deleted
+        """
+        requests = self.pb.collection("bunk_requests")
+        rows = requests.get_full_list(
+            query_params={
+                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
+                f" && source_field = '{pb_escape(source_field)}'"
+            }
+        )
+        deleted = 0
+        for row in rows:
+            if SourceField.MANUAL in (getattr(row, "source_fields", None) or []):
+                continue
+            requests.delete(row.id)
+            deleted += 1
+        return deleted
 
     def clear_all_for_year(self, year: int, verify: bool = False, batch_size: int = 500) -> int | tuple[int, bool]:
         """Clear ALL bunk requests for a specific year (test/reset mode).
@@ -401,7 +426,7 @@ class RequestRepository:
             source_fields: Every source field that now contributes to it
             metadata: The whole metadata dict to store
             confidence_score: The highest score of the merged requests
-            source_field: The source that counts (the highest-priority one)
+            source_field: The source that counts
             staff_changes: What staff changed about the request itself (its type, its status). Marks the row
                 `staff_touched`, as an edit in the review table does.
         """
