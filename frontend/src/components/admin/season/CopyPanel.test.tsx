@@ -539,6 +539,27 @@ describe('a Max below the goal', () => {
     expect(written()).toEqual(['session_1001'])
   })
 
+  it("a session's Max of 0 is a blank: this year's takes last year's, and last year's is not copied", async () => {
+    const own = (year: number, key: string, n: number, id?: string) =>
+      configRow('session_availability', year, key, range(null, null, n), id)
+    backend.config = [
+      own(2026, '1001', 0, 'now'),
+      own(2025, '1001', 90),
+      own(2025, '1002', 0),
+      configRow('budget', 2026, 'session_1002', { participant_goal: 40 }),
+    ]
+    const { user } = await open()
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    expect(tick(/^Max/).closest('label')).toHaveTextContent('Max1 session')
+    expect(screen.queryByText(/below this year's goal/)).toBeNull()
+    await user.click(tick(/^Max/))
+    await user.click(await copyButton())
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('now', { value: range(null, null, 90) })
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+
   it('a pair last year held that way copies its goal and leaves the Max', async () => {
     backend.config = [max(2025, 90), goal(2025, 100)]
     const { user } = await open()
