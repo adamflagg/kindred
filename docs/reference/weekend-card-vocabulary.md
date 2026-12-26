@@ -41,6 +41,14 @@ bunk request form (**Bunk Form**) stands in. The side panel uses the long names:
 come from one map, `noteLabels.ts`; a family's note never shows CampMinder's
 field name.
 
+**What a family or staff member wrote needs `bunking.manage`** (owner,
+2026-12-24), the same as summer's private camper notes: form notes, "Anything
+else", "Additional adults", the special occasion (so the cake too), the arrival
+time, staff notes, a write-in's note and the hover text on the share marks. The
+server leaves them out of `/api/lodging/roster` for anyone else, and the pages
+show no message, as summer's camper page does. Names, cabins, counts, the share
+marks and the need marks are for every signed-in user.
+
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.
 

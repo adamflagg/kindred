@@ -6,6 +6,10 @@
  * A sentence is a list of parts; AuditLogTab renders `strong` in bold, `chip`
  * as the role/persona chip and `mono` in small monospace (mockup v8).
  *
+ * The page's search runs on the server, which keeps its own copy of these words
+ * (api/services/admin_audit_log_words.py). Change a sentence here, there and in
+ * tests/fixtures/audit_log_lines.json together.
+ *
  * Controller ruling (2026-09-26): `user_roles` grants, removals and updates
  * are type `access` (the Go writer classifies them so) — `roles` is reserved
  * for role *definitions* (the `roles` collection). `accessSentence` handles

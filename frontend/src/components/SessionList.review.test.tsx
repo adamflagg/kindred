@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CHIP_SHAPES } from '../kit/chipLooks'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 
 const session = (id: string, cm_id: number, name: string, session_type: string, parent_id = 0) => ({
@@ -43,6 +44,7 @@ const pending = (session_id: number): Request => ({
 
 const state = vi.hoisted(() => ({
   requests: [] as unknown[],
+  attendees: [] as unknown[],
   user: {} as Record<string, unknown>,
   countReads: 0,
 }))
@@ -61,6 +63,7 @@ vi.mock('../lib/pocketbase', () => ({
             )
           )
         }
+        if (name === 'attendees') return Promise.resolve(state.attendees)
         // The cancelled all-gender session has no cabins planned, so the Requests tab leaves it out.
         if (name === 'bunk_plans') {
           return Promise.resolve(
@@ -119,6 +122,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-01T12:00:00Z') })
   state.user = { id: 'u1', cached_permissions: ['bunking.manage'] }
   state.countReads = 0
+  state.attendees = []
   state.requests = [
     pending(1000001),
     pending(1000002),
@@ -131,6 +135,18 @@ beforeEach(() => {
     pending(1000005),
   ]
   return () => vi.useRealTimers()
+})
+
+describe("SessionList's pills at the end of a row", () => {
+  it('draws the review number and the campers without a cabin at the roomier row size', async () => {
+    state.attendees = [{ id: 'a1', person: 'p1', expand: { person: { gender: 'F' } } }]
+    renderList()
+    const session = within(await row('Session 2'))
+    const review = await session.findByText('3 review')
+    expect(review).toHaveClass(...CHIP_SHAPES.row.split(' '))
+    expect(review.previousElementSibling).toHaveTextContent(/^1$/)
+    expect(review.previousElementSibling).toHaveClass(...CHIP_SHAPES.row.split(' '))
+  })
 })
 
 describe("SessionList's review number", () => {

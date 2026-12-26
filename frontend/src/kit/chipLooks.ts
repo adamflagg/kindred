@@ -17,6 +17,8 @@ const BASE = 'inline-block max-w-full truncate align-middle'
 export const CHIP_SHAPES = {
   /** The pill: StatusPill's shape. */
   pill: `${PILL_SHAPE} ${OWN_TYPE} ${HOLDS}`,
+  /** A chip on its own at the end of a session's or weekend's row (`LanderRow` figures), two lines tall: roomier. */
+  row: `${BASE} rounded-full px-2.5 py-1 text-[13px] leading-[18px] font-semibold ${OWN_TYPE} ${HOLDS}`,
   /** Gender beside a name on the camper lists: the pill, a little larger and lighter. */
   soft: `${BASE} rounded-full px-2 py-px text-xs leading-4 font-medium ${OWN_TYPE} ${HOLDS}`,
   /** Session and cabin on the camper lists: today's 14px with tight padding. */

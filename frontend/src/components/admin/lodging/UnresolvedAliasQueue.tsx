@@ -56,9 +56,10 @@ import {
   formatAliasYears,
   freeWindowAround,
 } from './aliasRules'
-import { FIELD_INLINE, LABEL } from './lodgingStyles'
+import { LABEL } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
+import { KIT_FIELD } from '../../../kit/tokens'
 
 /** Recorded on the queue row so an ignored entry says why, not just that. */
 const NOT_A_CABIN_NOTE = 'Marked by an admin as not a cabin name.'
@@ -352,7 +353,7 @@ function MappingControls({
               onChange={(e) => {
                 setFromYear(e.target.value)
               }}
-              className={`${FIELD_INLINE} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
+              className={`${KIT_FIELD} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
             />
           </label>
           <label className="text-sm">
@@ -365,7 +366,7 @@ function MappingControls({
               onChange={(e) => {
                 setToYear(e.target.value)
               }}
-              className={`${FIELD_INLINE} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
+              className={`${KIT_FIELD} w-28 ${yearsInvalid ? KIT_FIELD_MARKS.invalid : ''}`}
             />
           </label>
           {yearProblem && (

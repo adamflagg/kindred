@@ -100,6 +100,13 @@ export const entries: KitEntry[] = [
   settled('pill', 'pill', "The chip: StatusPill's shape and colours", ['chip.status-pill'], () =>
     row('pill', PILL_TONES, 'Sample')
   ),
+  settled(
+    'row',
+    'row',
+    "On its own at the end of a session's or weekend's two-line row",
+    ['chip.pill'],
+    () => row('row', ['amber', 'purple'], '3 need a cabin')
+  ),
   settled('soft', 'soft', 'Gender beside a name on the camper lists', ['chip.pill'], () =>
     row('soft', ['sky', 'pink', 'purple'], 'Sample')
   ),

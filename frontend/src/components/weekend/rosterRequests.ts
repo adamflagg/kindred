@@ -69,7 +69,7 @@ export function requestLines(
 /**
  * The staff note as an icon, its text on hover. No permission check here: the
  * server leaves the block out for a caller without `bunking.manage`
- * (`_may_read_staff_notes`, api/routers/lodging.py), so a note that arrived is
+ * (`_may_read_private_notes`, api/routers/lodging.py), so a note that arrived is
  * one this viewer may read.
  */
 export function staffNoteRuns(party: RosterPartyRow): MarkRunSpec[] {

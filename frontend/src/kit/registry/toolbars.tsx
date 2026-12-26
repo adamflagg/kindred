@@ -558,7 +558,7 @@ const SEARCHES: ReadonlyArray<
     'aliases',
     ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
     ['toolbar.search-canonical', 'toolbar.search-drill-down'],
-    'Lodging aliases filter: FIELD_INLINE restated, narrower',
+    'Lodging aliases filter: the old lodging field, narrower',
   ],
   [
     'kitForm',

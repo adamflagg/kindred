@@ -120,9 +120,9 @@ async def test_it_clears_once_campminder_holds_the_lowered_award() -> None:
 
 @pytest.mark.asyncio
 async def test_the_old_late_grant_note_gives_way_to_the_to_do_so_the_card_says_one_thing() -> None:
-    """Coordinator ruling on Q2: "the offer stands" (the calculator's late_grant note) contradicts "lower the award",
-    so a row carrying the to-do leaves that note out. A late grant that keeps the family within the cost still gets it:
-    there the offer does stand."""
+    """Coordinator ruling on Q2: "not taken off Round 1" (the calculator's late_grant note) contradicts "lower the
+    award", so a row carrying the to-do leaves that note out. A late grant that keeps the family within the cost still
+    gets it: there the offer does stand."""
     store = FakeDecisionsStore()
     seed_request(store, EMMA)
     _posted(store, EMMA, 1, "1500")

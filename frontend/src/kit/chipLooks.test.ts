@@ -8,11 +8,11 @@ const TONE_TOKEN =
 const tokens = (s: string) => s.split(/\s+/).filter(Boolean)
 const sortedSet = (s: string) => [...new Set(tokens(s))].sort().join(' ')
 /** The shapes that are a chip with words in it, not a dot or the Audit Log's value highlight. */
-const CHIPS = ['pill', 'soft', 'list', 'role', 'mark', 'count'] as const
+const CHIPS = ['pill', 'row', 'soft', 'list', 'role', 'mark', 'count'] as const
 
 /** One pill, plus a tiny square (owner, 2026-12-23, #3802). The sizes are the ones he picked on the running app. */
 describe('chipLooks', () => {
-  it('has the pill, its three sizes for names and lists, the square mark and the count, and what stays as it was', () => {
+  it('has the pill, its larger sizes for rows, names and lists, the square mark and the count, and what stays as it was', () => {
     expect(Object.keys(CHIP_SHAPES).sort()).toEqual(
       [...CHIPS, 'dot', 'dot-pulse', 'dot-pulse-lg', 'value'].sort()
     )
@@ -24,6 +24,7 @@ describe('chipLooks', () => {
   })
 
   it.each([
+    ['row', ['text-[13px]', 'leading-[18px]', 'font-semibold', 'px-2.5', 'py-1', 'rounded-full']],
     ['soft', ['text-xs', 'font-medium', 'px-2', 'py-px', 'rounded-full']],
     ['list', ['text-sm', 'leading-5', 'font-medium', 'px-2.5', 'py-0.5', 'rounded-full']],
     ['role', ['text-[13px]', 'leading-[18px]', 'font-medium', 'px-[9px]', 'py-px', 'rounded-full']],

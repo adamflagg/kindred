@@ -213,7 +213,7 @@ function WeekendRow({
 
             <LanderFigure column="needCabin">
               {stats.unplaced > 0 && !isMuted && (
-                <Chip shape="pill" tone="amber">
+                <Chip shape="row" tone="amber">
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
                 </Chip>

@@ -22,7 +22,7 @@ from api.services.financial_aid_cancellations import CancelEvent
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
-from api.services.financial_aid_intake_types import AdditionRecord, AttendeeRow, FaRow
+from api.services.financial_aid_intake_types import AttendeeRow, FaRow
 from api.services.financial_aid_reconciliation import CampLine
 from bunking.financial_aid.decisions.budget import TOTAL
 from bunking.financial_aid.decisions.rounds import DecisionEvent
@@ -285,40 +285,6 @@ async def test_a_family_camp_household_campminder_paid_with_no_form_row_is_a_hou
         (FAMILY_CAMP_6, "family_camp", 458.0)
     ]
     assert (household.can_add, household.look_reasons) == (True, ["campminder_aid"])
-
-
-# -- Mark Reviewed (Q2-A) -----------------------------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
-async def test_a_rule_made_request_needs_a_look_until_it_is_reviewed() -> None:
-    store = make_store(
-        fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
-        attendees=enrolled(EMMA, JOHNSON, SESSION_2, WINTER),
-    )
-    made = AdditionRecord(
-        id="add000000000rul",
-        year=YEAR,
-        household_cm_id=JOHNSON,
-        person_cm_id=EMMA,
-        program_key="summer",
-        session_cm_id=WINTER,
-        ask=290.0,
-        source="registration_ask",
-        reason="Registration ask dated with the enrollment",
-        actor="system:intake",
-    )
-    store.additions[made.id] = made
-    await FinancialAidIntakeService(store).build(YEAR)
-    emma = row(await forms(store), JOHNSON, EMMA)
-    rule = next(b for b in emma.became if b.origin == "registration_ask")
-    assert (rule.reviewed, rule.addition_id) == (False, made.id)
-    assert emma.look_reasons == ["registration_ask_unreviewed"]
-
-    await FinancialAidCaseworkService(store).review_addition(YEAR, made.id, ACTOR)
-    emma = row(await forms(store), JOHNSON, EMMA)
-    rule = next(b for b in emma.became if b.origin == "registration_ask")
-    assert (rule.reviewed, rule.reviewed_by, emma.needs_look) == (True, ACTOR, False)
 
 
 # -- the figures agree --------------------------------------------------------------------------------------------------

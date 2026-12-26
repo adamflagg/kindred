@@ -12,7 +12,7 @@
     "_collections": 115,
     "_externalAuths": 0,
     "_mfas": 0,
-    "_migrations": 236,
+    "_migrations": 237,
     "_otps": 0,
     "_params": 1,
     "_superusers": 0,
@@ -127,6 +127,6 @@
     "user_roles": 0,
     "users": 0
   },
-  "logical_dump_sha256": "b0dbecf770c587e9cebba12f6729d84b117a70158058acf28ce728919f0a18c6",
-  "artifact_bytes": 221381
+  "logical_dump_sha256": "0f86478c5bd26283420d0e6d10e9b183e3da7e53475c9a82ca2f4f44831aa954",
+  "artifact_bytes": 221486
 }

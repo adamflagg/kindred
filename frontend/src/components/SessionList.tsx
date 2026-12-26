@@ -334,7 +334,7 @@ function SessionRow({
           {/* Badges - Fixed width container for alignment */}
           <LanderFigure column="badges">
             {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
-              <Chip shape="pill" tone="amber">
+              <Chip shape="row" tone="amber">
                 <AlertCircle className="h-3 w-3" />
                 {stats.unassignedCampers}
               </Chip>
@@ -342,7 +342,7 @@ function SessionRow({
             {stats && session.pendingRequests !== undefined && session.pendingRequests > 0 && (
               // A button, not a link: the whole row is one, and a link can't sit in a link.
               <ChipButton
-                shape="pill"
+                shape="row"
                 tone="purple"
                 onClick={(e) => {
                   e.preventDefault()

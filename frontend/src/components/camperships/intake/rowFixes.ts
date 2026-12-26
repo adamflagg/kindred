@@ -6,12 +6,12 @@
  * quiet, for "I looked, nothing needs changing" (the page adds it). Pure.
  */
 import type { SessionChipFix } from '../../../kit/SessionChip'
-import type { BecameOut, FormIntakeRowOut } from './intakeTypes'
+import type { FormIntakeRowOut } from './intakeTypes'
 import { tinyName, type SessionIndex } from './intakeModel'
 import { freeChoices, type SessionLine } from './sessionsAndTodo'
 
 /** What a fix opens: an editor in the row's detail line ('view' only from a plain chip: the request, to read). */
-export type FixKind = 'check' | 'update' | 'add' | 'cancel' | 'reason' | 'session' | 'view'
+export type FixKind = 'add' | 'cancel' | 'reason' | 'session' | 'view'
 
 export interface RowFix {
   readonly kind: FixKind
@@ -26,19 +26,11 @@ export interface RowFix {
 }
 
 export const FIX_LABEL: Readonly<Record<Exclude<FixKind, 'view'>, string>> = {
-  check: 'Check Request…',
-  update: 'Update Amount…',
   add: 'Add a Request…',
   cancel: 'Cancel Request…',
   reason: 'Give a Reason…',
   session: 'Settle Session…',
 }
-
-const LIVE: ReadonlySet<BecameOut['status']> = new Set([
-  'active',
-  'session_unclear',
-  'duplicate_pending',
-])
 
 const fix = (
   kind: Exclude<FixKind, 'view'>,
@@ -60,17 +52,6 @@ export function rowFixes(row: FormIntakeRowOut, names: SessionIndex): RowFix[] {
           l.session_cm_id
         )
       )
-  for (const b of row.became ?? []) {
-    if (b.origin !== 'registration_ask' || !LIVE.has(b.status) || (b.addition_id ?? '') === '')
-      continue
-    // A request left on a session is the cancel fix's, above.
-    if (left.some((l) => l.session_cm_id === b.session_cm_id)) continue
-    const changed =
-      b.ask_changed != null && !b.ask_changed.reviewed && reasons.has('registration_ask_changed')
-    const fresh = b.reviewed !== true && reasons.has('registration_ask_unreviewed')
-    if (changed) out.push(fix('update', b.request_id, b.session_cm_id))
-    else if (fresh) out.push(fix('check', b.request_id, b.session_cm_id))
-  }
   if (reasons.has('session_unclear'))
     for (const b of row.became ?? [])
       if (freeChoices(row, b).length > 0) out.push(fix('session', b.request_id, null))
@@ -103,18 +84,13 @@ export function chipFix(
     return on === undefined ? null : { fix: on, tint: 'stone' }
   }
   switch (line.request) {
-    case 'request': {
-      const on = fixes.find(
-        (f) => (f.kind === 'check' || f.kind === 'update') && f.sessionCmId === sid
-      )
-      if (on !== undefined) return { fix: on, tint: 'ok' }
+    case 'request':
       return line.requestId === ''
         ? null
         : {
             fix: { kind: 'view', label: '', requestId: line.requestId, sessionCmId: sid },
             tint: null,
           }
-    }
     case 'unclear': {
       const on = fixes.find((f) => f.kind === 'session' && f.requestId === line.requestId)
       return on === undefined ? null : { fix: { ...on, sessionCmId: sid }, tint: 'amber' }

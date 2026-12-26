@@ -14,6 +14,8 @@ import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { DefRef } from '../../../kit/DefinitionNotes'
+import { INTAKE_WORDS, originOf, originReason } from '../intake/intakeModel'
+import { OriginMark } from '../marks/RequestMarks'
 import { NeedsAttentionCell } from './NeedsAttentionCell'
 import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
@@ -47,6 +49,7 @@ import {
   viewCount,
   columnContext,
   type ColumnContext,
+  type RoundFilter,
   type GridColumnKey,
   type RequestView,
 } from './views'
@@ -119,6 +122,8 @@ interface RequestsGridProps {
   readonly onMarkPosted?: MarkPosted | undefined
   /** The Season figure the rows are narrowed to: a row that has moved past its round is tagged (owner 12-09). */
   readonly figure?: SeasonFigure | null | undefined
+  /** The Round filter the rows are narrowed to (ColumnContext.round). */
+  readonly round?: RoundFilter | null | undefined
   /** Names the season's sessions (`aidTinyNamer`), so two that share a tiny name read apart. Stable (useMemo). */
   readonly sessionOf?: SessionNamer | undefined
 }
@@ -166,6 +171,10 @@ const OUTSIDE_OF: Partial<Record<GridColumnKey, (row: ApiAidGridRow) => CellOuts
   total: outsideOfTotal,
   posted: outsideOfPosted,
 }
+
+/** A Session line with a mark takes no more than the column's own cap (views.ts), so a mark never widens the column. */
+const SESSION_FIT = GRID_COLUMNS.session.fitContent
+const SESSION_LINE = { maxWidth: (SESSION_FIT?.max ?? 0) - (SESSION_FIT?.pad ?? 0) }
 
 const NAME_LINK = 'text-primary font-medium hover:underline'
 
@@ -254,8 +263,25 @@ function renderFor(
         )
       }
     case 'session':
-      // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
-      return (row) => <span className={KIT_CUT}>{sessionCell(row, sessionOf).text}</span>
+      return (row) => {
+        const { text } = sessionCell(row, sessionOf)
+        const from = row.came_from ?? null
+        const origin = from === null ? null : originOf(from)
+        // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
+        if (from === null || origin === null) return <span className={KIT_CUT}>{text}</span>
+        // Where it came from, the household card's own mark (design-language §6). `w-max`: the line is as wide as its
+        // words whatever the column is now, so DataTable measures it whole; at the cap the name cuts, never the mark.
+        return (
+          <span className="inline-flex w-max items-center gap-1 align-bottom" style={SESSION_LINE}>
+            <span className="min-w-0 truncate">{text}</span>
+            <OriginMark
+              origin={origin}
+              title={originReason(from, INTAKE_WORDS)}
+              className="flex-none"
+            />
+          </span>
+        )
+      }
     case 'stage':
       return (row) => {
         const stage = requestStage(row)
@@ -408,9 +434,10 @@ function buildColumns(
   noteMarks: Readonly<Record<string, NoteMark>> | undefined,
   outsideMark: NoteMark | undefined,
   figure: SeasonFigure | null,
+  round: RoundFilter | null,
   sessionOf: SessionNamer | undefined
 ): Array<DataColumn<ApiAidGridRow>> {
-  const ctx: ColumnContext = columnContext(view, today)
+  const ctx: ColumnContext = columnContext(view, today, round)
   return viewColumns(view, showIds, tickedSeason, onTick !== undefined).map((key) => {
     const spec = GRID_COLUMNS[key]
     return {
@@ -489,6 +516,7 @@ export function RequestsGrid({
   onTick,
   onMarkPosted,
   figure,
+  round = null,
   sessionOf,
 }: RequestsGridProps) {
   const columns = useMemo(
@@ -503,9 +531,22 @@ export function RequestsGrid({
         noteMarks,
         outsideMark,
         figure ?? null,
+        round,
         sessionOf
       ),
-    [view, showIds, tickedSeason, today, links, onTick, noteMarks, outsideMark, figure, sessionOf]
+    [
+      view,
+      showIds,
+      tickedSeason,
+      today,
+      links,
+      onTick,
+      noteMarks,
+      outsideMark,
+      figure,
+      round,
+      sessionOf,
+    ]
   )
   const renderDetail = useCallback(
     (row: ApiAidGridRow, nav: TableRowNav) => (
@@ -526,11 +567,11 @@ export function RequestsGrid({
       {
         key: 'reason',
         label: 'By reason',
-        groupOf: reasonGroup(view, today),
+        groupOf: reasonGroup(view, today, round),
         order: reasonOrder(view),
       },
     ],
-    [view, today]
+    [view, today, round]
   )
   return (
     <DataTable<ApiAidGridRow>
