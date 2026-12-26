@@ -4,8 +4,7 @@ import { useScenario } from '../hooks/useScenario'
 import { useYear } from '../hooks/useCurrentYear'
 import { Modal } from '../kit/Modal'
 import { Radio } from '../kit/Checkbox'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { KIT_FIELD, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface Scenario {
@@ -160,7 +159,7 @@ function NewScenarioForm({
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="scenario-name" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+          <label htmlFor="scenario-name" className={`${KIT_FIELD_LABEL} mb-2`}>
             Scenario Name
           </label>
           <input
@@ -169,12 +168,12 @@ function NewScenarioForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Option A - Mixed Age Groups"
-            className={`${KIT_FIELD_LOOKS.scenario} w-full`}
+            className={`${KIT_FIELD} w-full`}
           />
         </div>
 
         <div>
-          <label htmlFor="scenario-description" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+          <label htmlFor="scenario-description" className={`${KIT_FIELD_LABEL} mb-2`}>
             Description (Optional)
           </label>
           <textarea
@@ -183,14 +182,14 @@ function NewScenarioForm({
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe the purpose of this scenario..."
             rows={3}
-            className={`${KIT_FIELD_LOOKS.scenarioArea} w-full`}
+            className={`${KIT_FIELD_AREA} w-full`}
           />
         </div>
 
         <div>
           {/* Group label for the radio set below — not a single-control
               <label>, since there's no one input to associate it with. */}
-          <span id="copy-from-label" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
+          <span id="copy-from-label" className={`${KIT_FIELD_LABEL} mb-2`}>
             Copy Assignments From
           </span>
           <div role="radiogroup" aria-labelledby="copy-from-label" className="space-y-2">

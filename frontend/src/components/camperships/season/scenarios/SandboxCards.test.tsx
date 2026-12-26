@@ -165,7 +165,7 @@ describe('the Sandbox boxes are the kit’s small input (scenarios-6)', () => {
     expect(type).toHaveBeenLastCalledWith('tiers.width', '1234567')
   })
 
-  it('labels the settings 13px/600 with a muted unit, and draws no divider before Minimum award', () => {
+  it('labels the settings 12.5px/600 (#3799) with a muted unit, and draws no divider before Minimum award', () => {
     const { binding } = setup()
     const { container } = render(
       <SandboxTierCard binding={binding} fitButton={null} fitAnswer={null} />
@@ -178,7 +178,8 @@ describe('the Sandbox boxes are the kit’s small input (scenarios-6)', () => {
       'Income ceiling $',
       'Minimum award $',
     ])
-    for (const label of labels) expect(label).toHaveClass('text-[13px]', 'font-semibold')
+    for (const label of labels)
+      expect(label).toHaveClass('text-[12.5px]', 'font-semibold', 'text-foreground')
     expect(within(labels[0] as HTMLElement).getByText('$')).toHaveClass(
       'text-muted-foreground',
       'font-normal'

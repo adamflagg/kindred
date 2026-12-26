@@ -21,6 +21,7 @@ import {
   KIT_BTN2,
   KIT_CARD,
   KIT_CARD_HEADING,
+  KIT_FIELD_LABEL,
   KIT_FLABEL,
   KIT_FIELD,
   KIT_MUTED,
@@ -349,7 +350,7 @@ export function ApproveForm({
       )}
       {error !== null && <p className={KIT_AMBER_NOTE}>{error}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <label className={KIT_FLABEL} htmlFor="approve-note">
+        <label className={KIT_FIELD_LABEL} htmlFor="approve-note">
           Notes
         </label>
         <input

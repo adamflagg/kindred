@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { viewAsHeaders } from '../auth/viewAs'
 import { goToLogin } from './loginRedirect'
-import { queryKeys } from './queryKeys'
+import { invalidateRequestQueries, queryKeys } from './queryKeys'
 import { retryRead } from './queryRetry'
 
 // Clean up legacy localStorage persistence (removed in this version)
@@ -123,6 +123,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'all-campers',
   'camper',
   'enrolled-campers',
+  'camper-details',
+  'camper-siblings',
   // The camper journey — one server read of enrollments, bunks and cabins
   // since kindred#2776, so a completed sync must refresh it.
   'camper-journey',
@@ -132,8 +134,12 @@ const SYNC_DEPENDENT_PREFIXES = [
   // Bunks (Tier 1)
   'bunks',
   'bunk-assignments',
-  // Bunk requests (Tier 2 but sync-dependent)
-  'bunk-requests',
+  // Compare Scenarios' CampMinder column, and the two reads that decide who and which sessions it counts.
+  'production-assignments',
+  'enrolled-attendee-cmids',
+  'session-bunk-plan-counts',
+  // Bunk requests (Tier 2 but sync-dependent). The rest go through invalidateRequestQueries below:
+  // listing one here too would start an open list's read over.
   'bunk-request-status',
   // Which CSV upload the session board's "N new" button shows: processing one makes it the newest.
   'lastUploadSummary',
@@ -145,6 +151,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'bunk-staff',
   // Metrics (Tier 1 — covers retention, registration, velocity, forecast, day1, etc.)
   'metrics',
+  // Geographic Data: the towns, schools and synagogues as the sync last named them
+  'geo',
   // Sync status
   'sync-status',
   // Weekend lodging (Tier 1) — the lodging ingest writes assignments, requests
@@ -184,4 +192,9 @@ export const invalidateSyncData = (syncType?: string) => {
   for (const prefix of SYNC_DEPENDENT_PREFIXES) {
     void queryClient.invalidateQueries({ queryKey: [prefix] })
   }
+  // Process Requests rewrites the requests, what was merged into what, and reads the answers behind them.
+  invalidateRequestQueries(queryClient, { includeSourceLinks: true })
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.originalBunkRequestsByRequesterPrefix(),
+  })
 }
