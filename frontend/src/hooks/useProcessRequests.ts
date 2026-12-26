@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
 import toast from '../kit/toast'
+import { syncJobName } from '../components/admin/syncTypes'
 import { extractErrorMessage } from './createSyncMutation'
 import type { ProcessRequestOptionsState } from '../components/admin/ProcessRequestOptions'
 import { buildFieldLabelMap } from '../utils/sourceFieldLabels'
@@ -133,9 +134,9 @@ export function useProcessRequests() {
       const errorMessage = extractErrorMessage(error)
 
       if (errorMessage.includes('already in progress')) {
-        toast.error('Request processing is already running')
+        toast.error(`${syncJobName('process_requests')} sync is already running.`)
       } else {
-        toast.error(`Failed to start processing: ${errorMessage}`)
+        toast.error(`Failed to start ${syncJobName('process_requests')}: ${errorMessage}`)
       }
     },
   })

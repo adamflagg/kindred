@@ -152,6 +152,18 @@ describe('Money › Ledger (§8.1; F10 as money-v2 draws it)', () => {
     expect(within(rowOf('All programs')).getByText('$599,500')).toBeInTheDocument()
   })
 
+  it('keeps the cents in the rows and the season footer (D74: Money is read beside CampMinder)', async () => {
+    summary = {
+      ...SUMMARY,
+      by_program: (SUMMARY.by_program ?? []).map((p) => ({ ...p, camp_aid: p.camp_aid + 0.72 })),
+      total_aid: SUMMARY.total_aid + 0.72,
+    }
+    renderTab('/aid/money/ledger', { year: 2027, asOf: { kind: 'live' } })
+    await screen.findAllByText('Summer Sessions')
+    expect(within(rowOf('Summer Sessions')).getByText('$541,200.72')).toBeInTheDocument()
+    expect(within(rowOf('All programs')).getByText('$734,500.72')).toBeInTheDocument()
+  })
+
   it('shows an Unclassified column only for a season with an unclassified line', async () => {
     summary = SUMMARY_UNCLASSIFIED
     renderTab('/aid/money/ledger', { year: 2027, asOf: { kind: 'live' } })

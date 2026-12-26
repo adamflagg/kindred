@@ -8,8 +8,9 @@ import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../kit/tokens'
 import { StateLine } from '../kit/States'
+import { requestTargetText } from './requestEditableHelpers'
 
 interface EditableRequestTargetProps {
   requestType: string
@@ -151,13 +152,10 @@ export default function EditableRequestTarget({
     [camperPersons, sessionId]
   )
 
-  // Get current person from personMap (passed from parent) instead of separate query
-  const currentPerson = useMemo(() => {
-    if (!currentPersonId || currentPersonId <= 0 || requestType === 'age_preference') {
-      return undefined
-    }
-    return personMap?.get(currentPersonId)
-  }, [currentPersonId, personMap, requestType])
+  const targetText = requestTargetText(
+    { requestType, requesteeId: currentPersonId, requestedPersonName, agePreferenceTarget },
+    personMap
+  )
 
   // Filter campers based on search and exclude requester
   const filteredCampers = useMemo(() => {
@@ -223,13 +221,7 @@ export default function EditableRequestTarget({
           disabled={disabled}
         >
           <ChevronDown className="h-3 w-3 flex-shrink-0" />
-          <span>
-            {agePreferenceTarget === 'older'
-              ? 'Prefers older'
-              : agePreferenceTarget === 'younger'
-                ? 'Prefers younger'
-                : 'Select preference'}
-          </span>
+          <span>{targetText ?? 'Select preference'}</span>
         </button>
 
         {isOpen && (
@@ -261,19 +253,6 @@ export default function EditableRequestTarget({
   }
 
   // Person selection for bunk_with, not_bunk_with, prior_year_continuity
-  let displayText = 'Select person'
-
-  if (currentPerson) {
-    displayText = `${currentPerson.first_name} ${currentPerson.last_name}`
-  } else if (currentPersonId && currentPersonId > 0) {
-    displayText = `Person ${currentPersonId}`
-  } else if (!currentPersonId || currentPersonId === 0 || currentPersonId < 0) {
-    // Use requested_person_name for unmatched requests (shows the individual split name)
-    if (requestedPersonName) {
-      displayText = `${requestedPersonName} (unresolved)`
-    }
-  }
-
   // Determine if we can link to the target camper
   const canLinkToTarget = !!currentPersonId && currentPersonId > 0
 
@@ -299,7 +278,7 @@ export default function EditableRequestTarget({
           <ChevronDown className="h-3 w-3 flex-shrink-0" />
         )}
         <User className="h-3 w-3 flex-shrink-0" />
-        <span className="max-w-[200px] truncate">{displayText}</span>
+        <span className="max-w-[200px] truncate">{targetText ?? 'Select person'}</span>
       </button>
       {/* View target camper in modal */}
       {canLinkToTarget && onViewCamper && currentPersonId && (
@@ -348,14 +327,14 @@ export default function EditableRequestTarget({
           {/* Search input */}
           <div className="border-border border-b p-2">
             <div className="relative">
-              <Search className="text-muted-foreground absolute top-1/2 left-2 h-4 w-4 -translate-y-1/2 transform" />
+              <Search className={KIT_FIELD_GLYPH} />
               <input
                 ref={searchInputRef}
                 type="text"
                 placeholder="Search by name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`${KIT_FIELD_LOOKS.targetSearch} w-full`}
+                className={`${KIT_FIELD_SEARCH} w-full`}
               />
             </div>
           </div>

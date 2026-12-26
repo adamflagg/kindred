@@ -435,6 +435,25 @@ describe('the total row (★11)', () => {
     expect(within(foot).getByText('each total opens its lines')).toBeInTheDocument()
   })
 
+  it("keeps the cents in the rows and in both totals (D74: read beside CampMinder's own page)", async () => {
+    const cents = {
+      ...LEDGER,
+      in_campminder_net: 615460.72,
+      outside_grants: 141450.4,
+      rows: LEDGER.rows.map((r) => ({ ...r, in_campminder_net: 864.72 })),
+    }
+    fetchSpy.mockImplementation((url) =>
+      Promise.resolve(
+        new Response(JSON.stringify(String(url).includes('/ledger') ? cents : RULES_2027))
+      )
+    )
+    renderAt('/aid/money/ledger')
+    await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })
+    expect(screen.getAllByText('$864.72')).toHaveLength(LEDGER.rows.length)
+    expect(within(tfoot()).getByRole('button', { name: '$615,460.72' })).toBeInTheDocument()
+    expect(within(tfoot()).getByRole('button', { name: '$141,450.40' })).toBeInTheDocument()
+  })
+
   it('titles the label with the totals tip, and each total with the lines it opens', async () => {
     renderAt('/aid/money/ledger')
     await screen.findByRole('link', { name: 'Liam & Olivia Garcia' })

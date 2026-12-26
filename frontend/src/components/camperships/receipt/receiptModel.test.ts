@@ -343,12 +343,12 @@ describe('Round 1 prints its amount once', () => {
     )
   })
 
-  it('keeps "→ $award" where the award differs from the potential without a limit', () => {
+  it('says one amount where the award is the potential rounded to the dollar (D74)', () => {
     const trace = TRACE_ROUND2_CAPPED.map((s) =>
       s.key === 'r1_potential' ? { ...s, value: '3499.60' } : s
     )
     expect(receiptSentenceText(receiptSentence(trace))).toContain(
-      'Round 1: 70% of $5,000 = $3,499.60 → $3,500. Round 2:'
+      'Round 1: 70% of $5,000 = $3,500. Round 2:'
     )
   })
 

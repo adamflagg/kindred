@@ -70,13 +70,15 @@ _SCHOOL_LEVELS = {
     "hs": "high",
 }
 SCHOOL_LEVEL_ABBREVIATIONS = frozenset({"elem", "es", "ms", "hs"})
+# "Highschool". Not "preschool" or "homeschool", which are words of their own.
+_JOINED_SCHOOL = re.compile(r"\b(day|elementary|middle|high)school\b", re.IGNORECASE)
 
 
 def split_school(name: str) -> tuple[list[str], set[str]]:
     """The words that identify a school, and its level: "elementary", "junior high", "middle" and/or "high"."""
     rest: list[str] = []
     levels: set[str] = set()
-    words = split_words(name)
+    words = split_words(_JOINED_SCHOOL.sub(r"\1 school", name))
     for i, word in enumerate(words):
         if word in {"junior", "senior"} and words[i + 1 : i + 2] == ["school"]:
             # "Mayfield Junior School" and "Mayfield Senior School" are two schools.
@@ -95,7 +97,7 @@ def split_school(name: str) -> tuple[list[str], set[str]]:
         )
         if level:
             levels.add(level)
-        elif word not in _SCHOOL_COMMON_WORDS:
+        elif word not in _SCHOOL_COMMON_WORDS and not is_same_word(word, "school"):
             rest.append(word)
     return rest, levels
 
@@ -123,7 +125,15 @@ _CONGREGATION_COMMON_WORDS = re.compile(
     r"congregation|temple|synagogue|shul|the|of|in|at|a|an|and|with|to|from|for|on|by|near|area"
     r"|im?|we|our|my|is|are|was|were|members?|belong|attend(?:s|ed|ing|ance)?|works?"
     r"|affiliat(?:ed|ion)|services?|sometimes|occasionally|currently|formerly|previously|part|joining|(?:pre)?school|religious|ca|calif|california|usa"
+    r"|past|lapsed|recently|joined|last|month|this|year"  # "(joined last month)"
     r"|\d{5}"  # a ZIP code
+)
+
+
+# The kind of synagogue it is. Beside a name it adds nothing ("Kehilla (Renewal)"); inside
+# one it can be part of it, so it is not a common word ("Quillfeather Reform Congregation").
+CONGREGATION_KINDS = frozenset(
+    {"conservative", "masorti", "reform", "orthodox", "reconstructionist", "renewal"},
 )
 
 

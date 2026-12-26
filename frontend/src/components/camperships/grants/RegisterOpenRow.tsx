@@ -10,7 +10,7 @@ import {
   KIT_PANEL_RULE,
   KIT_PMETA,
 } from '../../../kit/tokens'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import {
   basisWords,
@@ -96,7 +96,7 @@ export function RegisterOpenRow({
             {row.kind === 'commitment' ? 'Committed by hand' : 'The grant line in CampMinder'}
           </div>
           <div>
-            <Money value={row.amount} /> ·{' '}
+            <Money exact value={row.amount} /> ·{' '}
             {row.grantor_name === '' ? 'no grantor yet' : row.grantor_name}
             {row.description !== '' && (
               <span className={KIT_PMETA}>
@@ -132,7 +132,7 @@ export function RegisterOpenRow({
           ) : (
             row.requests.map((share) => (
               <div key={share.request_id}>
-                {`${formatMoney(share.amount)} of it · ${session === '' ? '' : `${session} · `}${shareWords(share)}`}
+                {`${formatExactMoney(share.amount)} of it · ${session === '' ? '' : `${session} · `}${shareWords(share)}`}
               </div>
             ))
           )}

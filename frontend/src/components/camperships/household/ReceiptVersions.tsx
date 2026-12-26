@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Receipt as ReceiptIcon } from 'lucide-react'
 
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
+import { formatExactMoney, formatMoney } from '../../../kit/money'
 import { NEGATIVE_INK } from '../../../kit/moneyInk'
 import type { AidView } from '../view/asOf'
 import { BINDING_TEXT } from '../../../kit/kitStyles'
@@ -49,7 +50,7 @@ const MARK_CLASS: Readonly<Record<LineMark, string>> = {
 
 /** The value as this version has it, struck and replaced where it moved (the weekend diff grammar). */
 function LineValue({ step, diff }: { step: AidTraceStep; diff: LineDiff }) {
-  const now = stepValue(step)
+  const now = stepValue(step, diff.exact ? formatExactMoney : formatMoney)
   if (diff.mark === 'gone') return <del className={HH_DIFF_DEL}>{diff.was}</del>
   if (diff.mark === 'changed')
     return (
@@ -91,20 +92,12 @@ function Line({
       <span>
         {step.label}
         {diff.mark === 'new' && (
-          <Chip
-            shape="r-1x0-10.5-b+align-1+border+border-current"
-            tone="nobg.green-700.d-nobg.green-300"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="ok" className="ml-1.5">
             new
           </Chip>
         )}
         {diff.mark === 'gone' && (
-          <Chip
-            shape="r-1x0-10.5-b+align-1+border+border-current"
-            tone="nobg.red-600.d-nobg.red-400"
-            className="ml-1.5"
-          >
+          <Chip shape="mark" tone="red" className="ml-1.5">
             gone
           </Chip>
         )}

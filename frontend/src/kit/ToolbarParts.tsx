@@ -18,7 +18,6 @@ export type ToolbarRowVariant =
   | 'scenarioFilterWrap'
   | 'bulkLock'
   | 'solverFilters'
-  | 'pipelineFilters'
   | 'roster'
   | 'bulkFriend'
   | 'velocityControls'
@@ -67,7 +66,6 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
   ],
   solverFilters: ['relative mb-4 flex items-center gap-3 text-sm'],
   // the inner row only: the card around it is kit Card's (here and for velocity and sync below)
-  pipelineFilters: ['flex flex-wrap items-center gap-3'],
   roster: ['mb-3 flex flex-wrap items-center justify-between gap-3'],
   bulkFriend: [
     'bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t',

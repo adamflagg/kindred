@@ -83,7 +83,9 @@ is deleted. A full or historical run now produces a `sync_runs` row, a status tr
 completion toast for the export, same as any other job; the daily cron's changed-collections
 skip now applies to every full or historical run's export, not only the daily one; and the
 Sunday-2am global cron (`CadenceWeeklyGlobal`) now exports too, every tab, the four global tables it
-just refreshed included, which nothing did before.
+just refreshed included, which nothing did before. The export button (`handleMultiWorkbookExport`)
+registers its run the same way, so a second press while an export is running is refused (409). A
+queue whose own export comes up while the button's is running waits for it (`waitForRunningExport`).
 
 **Four exported tables, five global jobs — both numbers are right.** `GetReadableGlobalExports()`
 returns four `ExportConfig`s (`person_tag_defs`, `custom_field_defs`, `financial_categories`,
@@ -159,7 +161,8 @@ anything up.
 | File                            | Action                                                                     |
 | ------------------------------- | -------------------------------------------------------------------------- |
 | `components/admin/syncTypes.ts` | Add to `YEAR_SYNC_TYPES` or `GLOBAL_SYNC_TYPES` with id, name, icon, color |
-| `hooks/useRunIndividualSync.ts` | Add to `SYNC_TYPE_NAMES` map for toast display                             |
+
+Every message about the job takes its name from this entry (`syncJobName`); there is no second list of names.
 
 ### 6. Frontend Special Handling (if needed)
 
@@ -167,7 +170,7 @@ anything up.
 
 | File                           | Action                                                                             |
 | ------------------------------ | ---------------------------------------------------------------------------------- |
-| `hooks/use{JobName}Sync.ts`    | Custom hook that passes year to endpoint (copy from `useFamilyCampDerivedSync.ts`) |
+| `hooks/use{JobName}Sync.ts`    | Custom hook that passes year to endpoint: `createJobSync('job_name')`              |
 | `components/admin/SyncTab.tsx` | Add conditional case: `syncType.id === 'job_name' ? ... : ...` with custom hook    |
 
 Example pattern from `useFamilyCampDerivedSync.ts`:

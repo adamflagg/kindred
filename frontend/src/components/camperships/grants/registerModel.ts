@@ -11,7 +11,7 @@ import type {
 import type { HouseholdLabel } from '../household/householdModel'
 import { familyLabel } from '../money/familyLabel'
 import { campDay, formatShortDate } from '../../../kit/dates'
-import { formatMoney, toCents } from '../../../kit/money'
+import { formatExactMoney, toCents } from '../../../kit/money'
 import { aidSessionName } from '../sessions/sessionShort'
 
 /** A Register row's key: a ledger line by its transaction, a commitment by its id. */
@@ -139,12 +139,12 @@ export const OFFSET_WORDS = {
 /** One share: "R1 $1,420" (that round's amount now, A10), or why no round counts it. */
 export function shareWords(share: ApiAidRequestShare): string {
   const offsets = share.offsets ?? null
-  if (offsets === null) return `${formatMoney(share.amount)} on the request`
+  if (offsets === null) return `${formatExactMoney(share.amount)} on the request`
   if (offsets !== 'round') return OFFSET_WORDS[offsets]
   const round = share.round == null ? 'R?' : `R${String(share.round)}`
   return share.round_amount == null
     ? `${round} · not decided yet`
-    : `${round} ${formatMoney(share.round_amount)}`
+    : `${round} ${formatExactMoney(share.round_amount)}`
 }
 
 /**
@@ -191,7 +191,7 @@ export function offsetTitle(row: ApiAidGrantRow, needsCamper: ReadonlySet<number
   return row.requests
     .map(
       (share) =>
-        `${withSession(session, shareWords(share))} · ${formatMoney(share.amount)} of the grant`
+        `${withSession(session, shareWords(share))} · ${formatExactMoney(share.amount)} of the grant`
     )
     .join(' · ')
 }
@@ -247,7 +247,7 @@ export function neverAppliedNote(
 ): string {
   const { count, sum } = neverApplied(rows, needsCamper)
   if (count === 0) return ''
-  return `The total counts ${String(count)} household-level ${count === 1 ? 'line' : 'lines'} of families who didn't apply (${formatMoney(sum)})`
+  return `The total counts ${String(count)} household-level ${count === 1 ? 'line' : 'lines'} of families who didn't apply (${formatExactMoney(sum)})`
 }
 
 /** The same note short enough for the column's own footer cell (design-language §10). "" when none. */
@@ -256,7 +256,7 @@ export function neverAppliedShort(
   needsCamper: ReadonlySet<number>
 ): string {
   const { count, sum } = neverApplied(rows, needsCamper)
-  return count === 0 ? '' : `incl. ${formatMoney(sum)} didn't apply`
+  return count === 0 ? '' : `incl. ${formatExactMoney(sum)} didn't apply`
 }
 
 /** Why a line is left out of the total, in the mock's words (★16): the amount's title. */

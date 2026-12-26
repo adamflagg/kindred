@@ -28,18 +28,28 @@ the code around it.
 2026-12-23). Both draw them from `PartyMarks.tsx`, so a mark changed there
 changes on both. The table's own differences: no glow or breathe on the share
 marks, a 16px Returning/First-time icon beside the name, and four icons the
-card does not have: Accommodation, the staff's Bunking Notes, the adult form's
-Infant in party, and a pink `Cake` after the Returning/First-time icon for
-Family Camp's special occasion answer (owner, 2026-12-23), the answer on hover.
+card does not have: Accommodation, a tent for the staff's Bunking Notes and
+Internal Bunk Notes (each named on hover), the adult form's Infant in party, and
+a pink `Cake` after the Returning/First-time icon for Family Camp's special
+occasion answer (owner, 2026-12-23), the answer on hover.
 The family panel shows the same cake and the whole answer under **Family**. A
 family's two form notes each get their own cut line in Requests, labelled
 **Reg Form** and **Fam Info** (owner, 2026-12-23): joined on one line, a long
 first note hid the second. On 2024 and 2025 weekends **Reg Form** comes from the
-registration form's earlier box (owner, 2026-12-24). When both are blank, the
+registration form's earlier box (owner, 2026-12-24), in the side panel's order and
+in the share icon's hover text too (owner, 2026-12-26). When both are blank, the
 bunk request form (**Bunk Form**) stands in. The side panel uses the long names:
 **Reg Form Bunk Notes**, **Fam Info Form Bunk Notes**, **Bunk Request Form**. Both
 come from one map, `noteLabels.ts`; a family's note never shows CampMinder's
 field name.
+
+**What a family or staff member wrote needs `bunking.manage`** (owner,
+2026-12-24), the same as summer's private camper notes: form notes, "Anything
+else", "Additional adults", the special occasion (so the cake too), the arrival
+time, staff notes, a write-in's note and the hover text on the share marks. The
+server leaves them out of `/api/lodging/roster` for anyone else, and the pages
+show no message, as summer's camper page does. Names, cabins, counts, the share
+marks and the need marks are for every signed-in user.
 
 Related: `lodging-board-vs-summer.md` measures this card against summer's and is
 the home for _divergences_; this file is the home for _vocabulary_.

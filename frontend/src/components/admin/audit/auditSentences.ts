@@ -6,6 +6,10 @@
  * A sentence is a list of parts; AuditLogTab renders `strong` in bold, `chip`
  * as the role/persona chip and `mono` in small monospace (mockup v8).
  *
+ * The page's search runs on the server, which keeps its own copy of these words
+ * (api/services/admin_audit_log_words.py). Change a sentence here, there and in
+ * tests/fixtures/audit_log_lines.json together.
+ *
  * Controller ruling (2026-09-26): `user_roles` grants, removals and updates
  * are type `access` (the Go writer classifies them so) — `roles` is reserved
  * for role *definitions* (the `roles` collection). `accessSentence` handles
@@ -13,7 +17,7 @@
  */
 import { formatDateLook } from '../../../kit/dateFormats'
 import { formatLongDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -185,8 +189,9 @@ const FEE_WORD: ReadonlyArray<readonly [string, string]> = [
 
 /** "2027-03-15" → "Mar 15, 2027". */
 const dayWords = (value: unknown): string | null => formatLongDate(str(value)) || null
+/** To the cent: a log says what was typed, and two fees cents apart must not read the same. */
 const feeWords = (value: unknown): string | null =>
-  typeof value === 'number' ? formatMoney(value) : null
+  typeof value === 'number' ? formatExactMoney(value) : null
 
 /** What a season fact held before and after, in staff words. The server logs a blank as null. */
 function seasonFactChanges(entry: AuditEntry): FieldChange[] | null {
@@ -238,8 +243,22 @@ function deadlineSentence(entry: AuditEntry): SentencePart[] {
   return [t(`${did} the `), b(year), t(` aid deadline${how.replaceAll(`, ${year}`, '')}`)]
 }
 
+/** "undid the school merge of Oakwood Academy into Oakwood Day School (2026)". */
+function geoUndoSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const kind = firstText(str(d['kind']), 'change')
+  return [
+    t(`undid the ${str(d['category'])} ${kind} of `),
+    b(firstText(entry.target_label, entry.record_id)),
+    t(kind === 'merge' ? ' into ' : ' to '),
+    b(firstText(str(entry.before?.['becomes']), 'another name')),
+    t(` (${str(d['year'])})`),
+  ]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
+  if (entry.action === 'geo_undo') return geoUndoSentence(entry)
   if (entry.action === 'session_fee') return feeSentence(entry)
   if (entry.action === 'aid_deadline') return deadlineSentence(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)

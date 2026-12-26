@@ -34,6 +34,10 @@ class SourceLink:
 
     id: str
     original_request_id: str
+    # Which question it answers. Empty if the row does not say.
+    source_field: str = ""
+    # The request's own original, and not one that a merge brought in.
+    is_primary: bool = False
 
 
 class SourceLinkRepository:
@@ -356,7 +360,15 @@ class SourceLinkRepository:
         rows = self.pb.collection(COLLECTION_NAME).get_full_list(
             batch=_PAGE_SIZE, query_params={"filter": f'bunk_request = "{pb_escape(bunk_request_id)}"'}
         )
-        return [SourceLink(id=row.id, original_request_id=str(row.original_request)) for row in rows]  # type: ignore[attr-defined]
+        return [
+            SourceLink(
+                id=row.id,
+                original_request_id=str(row.original_request),  # type: ignore[attr-defined]
+                source_field=getattr(row, "source_field", "") or "",
+                is_primary=bool(getattr(row, "is_primary", False)),
+            )
+            for row in rows
+        ]
 
     @staticmethod
     def new_link_write(

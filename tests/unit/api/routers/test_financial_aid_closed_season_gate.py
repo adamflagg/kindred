@@ -104,7 +104,6 @@ def test_the_owners_allow_list_stays_open(method: str, path: str) -> None:
         ("POST", "/api/financial-aid/decisions/{year}/posted"),
         ("POST", "/api/financial-aid/decisions/{year}/accepted"),
         ("POST", "/api/financial-aid/requests/{year}/additions"),
-        ("POST", "/api/financial-aid/requests/{year}/additions/{addition_id}/review"),
         ("POST", "/api/financial-aid/applications/{year}/{household_cm_id}/corrections"),
         ("POST", "/api/financial-aid/household-links"),
         ("DELETE", "/api/financial-aid/household-links/{link_id}"),

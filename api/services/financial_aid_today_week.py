@@ -37,6 +37,7 @@ from api.services.financial_aid_today import (
 )
 from bunking.financial_aid.change_replay import LogRow
 from bunking.financial_aid.decisions.rounds import DecisionEvent, offers_nothing
+from bunking.financial_aid.money import whole_dollars
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 
 FEED_SIZE: Final = 6
@@ -48,11 +49,6 @@ AWARDS_TITLE: Final = (
 
 def _day(moment: datetime) -> date:
     return moment.astimezone(CAMP_TZ).date()
-
-
-def _money(amount: Decimal | float) -> str:
-    value = Decimal(str(amount))
-    return f"${value:,.0f}" if value == value.to_integral_value() else f"${value:,.2f}"
 
 
 def _in(day: date, start: date, end: date) -> bool:
@@ -518,7 +514,7 @@ class TodayWeekService:
         if families:
             for event in events:
                 household, href = at_home(event.request_id)
-                round_, money = event.round, _money(_amount(event))
+                round_, money = event.round, whole_dollars(_amount(event))
                 if event.kind == "post":
                     items.append(
                         _Item(
@@ -580,7 +576,9 @@ class TodayWeekService:
                         )
                     )
                 else:  # the mock: development's grant lines are plain, and name no family (§9.4)
-                    items.append(_Item("grant", at, _fmt("{g} grant · {m} posted", g=grantor, m=_money(row.amount))))
+                    items.append(
+                        _Item("grant", at, _fmt("{g} grant · {m} posted", g=grantor, m=whole_dollars(row.amount)))
+                    )
             for log in funder_log:
                 funder = _funder_name(log, grantor_names)
                 items.append(_Item("funder", log.created, _fmt("{n} updated"), None, "funders", funder))

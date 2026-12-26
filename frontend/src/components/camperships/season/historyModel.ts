@@ -17,7 +17,7 @@ import { formatCampDateTime, formatLongDate, parseIsoDay } from '../../../kit/da
 import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { PillTone } from '../../../kit/kitStyles'
-import { formatMoney } from '../../../kit/money'
+import { moneyApart } from '../../../kit/money'
 import { aidSessionName } from '../sessions/sessionShort'
 import { codeWords } from '../requests/attention'
 import { changeWords, isRulesSection, type RulesNames, SECTION_TITLES } from './rules/rulesModel'
@@ -578,13 +578,23 @@ const LOCK_SOURCE_WORDS: ReadonlyMap<string, string> = new Map([
 /** What a row's values are read with: the season's session names, and whether it corrects money. */
 interface RowContext {
   readonly sessions: SessionRecords | undefined
-  /** An income correction: its previous value and value are money. */
-  readonly correctsMoney: boolean
+  /** An income correction's previous value and value, which are money; null on any other row. */
+  readonly correction: readonly unknown[] | null
   /** A decision's `amount`, worded by what it is: "Locked amount" (Posted), "Round 1 ask" (an ask). */
   readonly amountLabel: string | null
 }
 
-function fieldValue(entity: string, field: string, value: unknown, context: RowContext): string {
+/** The figures a value is read beside: its own old and new, or a correction's previous value and value. */
+const besideOf = (change: ApiAidFieldChange, context: RowContext): readonly unknown[] =>
+  context.correction ?? [change.before, change.after]
+
+function fieldValue(
+  entity: string,
+  field: string,
+  value: unknown,
+  context: RowContext,
+  beside: readonly unknown[]
+): string {
   if (value === null || value === undefined || value === '') return '—'
   if (isWordList(value)) return value.length === 0 ? '—' : value.map(codeText).join(', ')
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
@@ -604,8 +614,8 @@ function fieldValue(entity: string, field: string, value: unknown, context: RowC
   const money =
     MONEY_FIELDS.has(field) ||
     MONEY_FIGURE.test(field) ||
-    (context.correctsMoney && (field === 'previous_value' || field === 'value'))
-  if (money && n !== null) return formatMoney(n)
+    (context.correction !== null && (field === 'previous_value' || field === 'value'))
+  if (money && n !== null) return moneyApart(beside.map(decimalOf))(n)
   if (PERCENT_FIELDS.has(field) && n !== null) return `${String(value)}%`
   if (typeof value === 'string' && ISO_DAY.test(value)) return formatLongDate(value)
   if (typeof value === 'string' && ISO_TIME.test(value)) return formatCampDateTime(value)
@@ -622,7 +632,8 @@ export interface FieldView {
 
 function fieldView(entity: string, change: ApiAidFieldChange, context: RowContext): FieldView {
   const field = change.path[0] ?? ''
-  const show = (value: unknown) => fieldValue(entity, field, value, context)
+  const show = (value: unknown) =>
+    fieldValue(entity, field, value, context, besideOf(change, context))
   return {
     label:
       (field === 'amount' ? context.amountLabel : null) ?? FIELD_LABELS[field] ?? codeText(field),
@@ -758,7 +769,7 @@ export function rowView(row: ApiAidHistoryRow, sessions?: SessionRecords): RowVi
   )
   const context: RowContext = {
     sessions,
-    correctsMoney: correctsMoney(row),
+    correction: correctsMoney(row) ? [row.after?.['previous_value'], row.after?.['value']] : null,
     amountLabel: amountLabel(row),
   }
   return {

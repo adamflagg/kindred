@@ -6,13 +6,17 @@
  * type `access`, not `roles` — `roles` is reserved for role *definitions*
  * (the `roles` collection). The role-assignment cases below sit under Access.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { AuditEntry } from '../../../types/auditLog'
 import {
+  TYPE_LABEL,
   describeEntry,
   fieldChanges,
   formatValue,
+  sentenceText,
   whenTitle,
   type SentencePart,
 } from './auditSentences'
@@ -78,6 +82,51 @@ function deadlineSave(before: string | null, after: string | null): AuditEntry {
 const rates = (standard: number | null, infant: number | null): Side => ({
   family_rate_infant: infant,
   family_rate_standard: standard,
+})
+
+/** An undone merge, mapping or rename as pocketbase/geonames logs it. */
+function geoUndo(kind: string, category: string, extra: Side = {}): AuditEntry {
+  const before = { becomes: 'Oakwood Day School', ...extra }
+  return entry({
+    action: 'geo_undo',
+    collection: 'geo_overrides',
+    record_id: 'geooverride0001',
+    target_label: 'Oakwood Academy',
+    fields: Object.keys(before),
+    before,
+    after: Object.fromEntries(Object.keys(before).map((key) => [key, null])),
+    detail: { kind, category, year: 2026 },
+  })
+}
+
+describe('an undone name on Geo Data', () => {
+  it.each([
+    [
+      'merge',
+      'school',
+      'undid the school merge of *Oakwood Academy* into *Oakwood Day School* (2026)',
+    ],
+    [
+      'mapping',
+      'city',
+      'undid the city mapping of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+    [
+      'rename',
+      'congregation',
+      'undid the congregation rename of *Oakwood Academy* to *Oakwood Day School* (2026)',
+    ],
+  ])('says which %s and what it had become', (kind, category, sentence) => {
+    expect(said(geoUndo(kind, category))).toBe(sentence)
+  })
+
+  it('shows all the row held, now gone', () => {
+    expect(fieldChanges(geoUndo('rename', 'school', { city: 'Riverbank', lat: 37.5 }))).toEqual([
+      { field: 'becomes', before: 'Oakwood Day School', after: null },
+      { field: 'city', before: 'Riverbank', after: null },
+      { field: 'lat', before: '37.5', after: null },
+    ])
+  })
 })
 
 describe('describeEntry', () => {
@@ -562,6 +611,37 @@ describe('describeEntry', () => {
       })
     )
     expect(got).toMatch(/^previewed as \[Registrar\], from \d\d:\d\d \(no end recorded\)$/)
+  })
+})
+
+// The server's search looks for these same sentences (api/services/admin_audit_log_words.py).
+describe('the lines the search is held to', () => {
+  interface Line {
+    name: string
+    row: Partial<Omit<AuditEntry, 'fields'>> & { fields?: string }
+    session_name?: string
+    ended?: string
+    sentence: string
+  }
+  const shared = JSON.parse(
+    readFileSync(resolve(__dirname, '../../../../../tests/fixtures/audit_log_lines.json'), 'utf-8')
+  ) as { type_labels: Record<string, string>; base: Partial<AuditEntry>; lines: Line[] }
+
+  it.each(shared.lines.map((line) => [line.name, line] as const))('%s', (_name, line) => {
+    const { fields, ...row } = line.row
+    const named = line.session_name ? { target_label: `${line.session_name} (2027)` } : {}
+    const shown = entry({
+      ...shared.base,
+      ...row,
+      ...named,
+      fields: fields?.split(' ') ?? [],
+      ended: line.ended ?? null,
+    })
+    expect(sentenceText(describeEntry(shown))).toBe(line.sentence)
+  })
+
+  it('the type labels', () => {
+    expect(TYPE_LABEL).toEqual(shared.type_labels)
   })
 })
 

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Permission } from '../../../constants/permissions'
 import { useAidAidOnNoRequest, useAidIntakeForms } from '../../../hooks/camperships/useAidIntake'
+import { useAidSessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
@@ -11,7 +12,7 @@ import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import type { AidView } from '../view/asOf'
 import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { formatShortDate } from '../../../kit/dates'
-import { formatMoney } from '../../../kit/money'
+import { formatExactMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { HouseholdLinkChip } from '../../../kit/NameChips'
 import { NameWithChip } from '../../../kit/NameChips'
@@ -87,7 +88,11 @@ function Lines({
   // CLOSED-SEASONS-DONE: a closed season's money on no request is history; no request will be added to it.
   const canWork = hasPermission(Permission.FINANCIAL_AID_CASEWORK) && read.season_done !== true
   const say = useContext(SeasonStatusContext)
-  const names: SessionIndex = useMemo(() => sessionIndex(read.sessions), [read.sessions])
+  const season = useAidSessionRecords(view.year)
+  const names: SessionIndex = useMemo(
+    () => sessionIndex(read.sessions, season?.values()),
+    [read.sessions, season]
+  )
   const [adding, setAdding] = useState<string | null>(null)
   const shown = useMemo(() => linesInPool(read.lines, pool), [read.lines, pool])
 
@@ -128,7 +133,7 @@ function Lines({
         align: 'right',
         value: (l) => l.amount,
         title: (l) =>
-          `CampMinder posted ${formatMoney(l.amount)} of camp aid on this family, and no request holds it. Shown, never counted.`,
+          `CampMinder posted ${formatExactMoney(l.amount)} of camp aid on this family, and no request holds it. Shown, never counted.`,
         render: (l) => <Money value={l.amount} className={AMBER} />,
         total: (list) => sumOf(list),
         totalClassName: AMBER,
