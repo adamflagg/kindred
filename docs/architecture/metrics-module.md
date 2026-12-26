@@ -157,8 +157,8 @@ the season, prior seasons are compared at their final. Two questions, one place 
   % Goal divides; Enrolled stays everyone, and a note under the table says how many were compared and who is left out.
 - **Forecast by program length** (`forecast_comparison.py` `length_table`), the table below it: every camp session
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
-  one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows
-  its sessions' own comparisons. Not shown with a session picked. A past week reads every table on that day; goals and beds stay today's plan.
+  one it ran inside. It counts each session's Max (`session_max.py`), never planned beds. A length last year ran none of says "no match" and shows
+  its sessions' own comparisons. Not shown with a session picked. A past week reads every table on that day; goals and Maxes stay today's.
 - **Forecast's weekend and Bay Area programs** (`forecast_programs.py`, #3696): a row is a session lineage, a weekend with
   its Adult Reg, or every Hebrew class. Last year is as many days after the program's own opening (`_opening`), and its
   final once this year's has started; each row says its own `prior_as_of_date`. Earlier programs no row continues are in
