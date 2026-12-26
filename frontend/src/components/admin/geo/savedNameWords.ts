@@ -68,26 +68,40 @@ function approvalWords(item: SavedNameItem): Pick<UndoWords, 'changes' | 'also'>
   return { changes: [{ when: 'Right away:', lines: approvalLines(item) }], also: [STAYS] }
 }
 
-function approvalLines({ name, replaced, kept, drops_name, drops_spot }: SavedNameItem): string[] {
-  if (replaced) return [`Nothing changes. A later choice about ${named(name)} counts instead.`]
-  if (kept) return [`Nothing changes. Another saved choice keeps ${named(name)} a known place.`]
+function approvalLines(item: SavedNameItem): string[] {
+  const { name, year, replaced, kept_from: from, drops_name, drops_spot } = item
+  const nothing = drops_spot ? '' : 'Nothing changes. '
+  if (replaced) {
+    return [
+      `${nothing}A later choice about ${named(name)} counts instead.`,
+      ...(drops_spot ? ['The spot saved for it goes too.'] : []),
+    ]
+  }
   const offTheMap = drops_spot ? ['It leaves the map: the spot saved for it goes too.'] : []
-  return drops_name
-    ? [
-        `${named(name)} is not a known place any more and shows under Unresolved again.`,
-        ...offTheMap,
-        'Campers still count as it.',
-      ]
-    : [`${named(name)} stays a known place: it is on the place list.`, ...offTheMap]
+  if (from !== null && from <= year) {
+    return [`${nothing}Another saved choice keeps ${named(name)} a known place.`, ...offTheMap]
+  }
+  if (!drops_name) {
+    return [`${named(name)} stays a known place: it is on the place list.`, ...offTheMap]
+  }
+  const unresolved = `${named(name)} is not a known place any more and shows under Unresolved again.`
+  if (from === null) return [unresolved, ...offTheMap, 'Campers still count as it.']
+  const before = Array.from({ length: from - year }, (_, i) => year + i)
+  return [
+    `In ${span(before)} ${unresolved}`,
+    `From season ${String(from)} on another saved choice keeps it a known place.`,
+    ...offTheMap,
+    'Campers still count as it.',
+  ]
 }
 
 function rejectionWords(item: SavedNameItem): Pick<UndoWords, 'changes' | 'also'> {
-  const { name, kept, changes, unchanged_seasons: closed } = item
+  const { name, kept_from: from, changes, unchanged_seasons: closed } = item
   return {
     changes: changes.map(({ seasons }) => ({
       when: afterSync(seasons),
       lines: [
-        kept
+        from !== null && seasons.every((season) => season >= from)
           ? `Nothing changes. ${named(name)} was rejected another time too.`
           : `${named(name)} is back on this page, if campers still count as it.`,
       ],

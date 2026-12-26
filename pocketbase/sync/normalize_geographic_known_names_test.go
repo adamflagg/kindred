@@ -28,6 +28,11 @@ func TestKnownNames_WhatStaffSavedIsSent(t *testing.T) {
 		"approved": {func(s *geoSeason) {
 			s.override("canonical", categorySchool, map[string]any{"canonical_name": "Oakwood Academy"})
 		}, []knownName{{Name: "Oakwood Academy", Kind: nameApproved}}},
+		// Without its country a school abroad would name a group here.
+		"approved abroad": {func(s *geoSeason) {
+			s.override("canonical", categorySchool,
+				map[string]any{"canonical_name": "Rivertown Primary", "address_country": "GB"})
+		}, []knownName{{Name: "Rivertown Primary", Kind: nameApproved, Country: "GB"}}},
 		"created under the name it had": {func(s *geoSeason) {
 			s.override("canonical", categorySchool,
 				map[string]any{"raw_value": "Oakwood Academy", "canonical_name": "Oakwood Academy"})

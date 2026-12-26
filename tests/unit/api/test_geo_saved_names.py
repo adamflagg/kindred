@@ -361,7 +361,7 @@ class TestUndoingAnApprovalOrARejection:
             item = await the_one(made("Oakwood Academy", year=2025), of="ov1")
 
             assert moves(item) == {(2026, 2025): []}
-            assert not item.kept
+            assert item.kept_from is None
 
     async def test_an_undone_approval_takes_the_name_and_its_spots(self) -> None:
         spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0, year=2027)
@@ -378,12 +378,41 @@ class TestUndoingAnApprovalOrARejection:
         spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0)
         item = await the_one(other, approval("Oakwood Academy"), spot, of="ov2")
 
-        assert (item.kept, item.drops_name, item.drops_spot) == (True, False, False)
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, False)
+
+    async def test_an_approval_of_a_later_season_keeps_the_name_only_from_there(self) -> None:
+        item = await the_one(
+            approval("Oakwood Academy"), approval("Oakwood Academy", year=2027), of="ov1", synced=(2027, 2026)
+        )
+
+        assert (item.kept_from, item.drops_name) == (2027, True)
+
+    async def test_a_spot_that_stays_keeps_the_name_from_its_own_season(self) -> None:
+        """The spots stay while another approval holds, and a place with a spot is a known one."""
+        spot = row("canonical", "Oakwood Academy", lat=37.5, lng=-122.0)
+        later = approval("Oakwood Academy", year=2027)
+        item = await the_one(approval("Oakwood Academy"), spot, later, of="ov1", synced=(2027, 2026))
+
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2026, False, False)
+
+    async def test_a_spot_on_the_approval_itself_goes_even_when_the_name_stays(self) -> None:
+        created = rename("Oakwood Academy", "Oakwood Academy", lat=37.5, lng=-122.0)
+        item = await the_one(approval("Oakwood Academy", year=2025), created, of="ov2")
+
+        assert (item.kept_from, item.drops_name, item.drops_spot) == (2025, False, True)
 
     async def test_a_name_rejected_twice_stays_rejected(self) -> None:
         item = await the_one(rejection("Oakwood Academy", year=2025), rejection("oakwood academy"), of="ov2")
 
-        assert item.kept
+        assert item.kept_from == 2025
+        assert moves(item) == {(2026,): []}
+
+    async def test_a_name_rejected_again_for_a_later_season_is_back_only_before_it(self) -> None:
+        later = rejection("Oakwood Academy", year=2027)
+        item = await the_one(rejection("Oakwood Academy"), later, of="ov1", synced=(2027, 2026))
+
+        assert item.kept_from == 2027
+        assert [change.seasons for change in item.changes] == [[2027], [2026]]
 
 
 EDITOR = Editor(email="emma.johnson@example.com", ip="203.0.113.7")

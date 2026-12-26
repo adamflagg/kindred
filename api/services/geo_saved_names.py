@@ -155,15 +155,18 @@ def list_items(
         row = saved.row
         others = [choice for r in rows if r.id != row.id and (choice := saved_name(r))]
         seasons = seasons_changed(row.year, synced)
-        if saved.kind == "approval":
-            kept = any(o.becomes == saved.name and o.kind in ("approval", "rename") for o in others)
+        is_approval = saved.kind == "approval"
+        gone = [row]
+        if is_approval:
+            keepers = [o.row for o in others if o.becomes == saved.name and o.kind in ("approval", "rename")]
+            # `dropSpots` in pocketbase/geonames/undo.go takes the spots too, unless another choice makes the name one.
+            # A spot that stays makes it one as well, from its own season on.
+            (keepers if keepers else gone).extend(r for r in rows if is_spot(r) and r.canonical_name == saved.name)
         else:
-            kept = any(
-                o.kind == "rejection" and o.name.lower() == saved.name.lower() and o.row.year <= seasons[0]
-                for o in others
-            )
-        drops = saved.kind == "approval" and not kept
-        spots = [row, *(r for r in rows if is_spot(r) and r.canonical_name == saved.name)]
+            keepers = [o.row for o in others if o.kind == "rejection" and o.name.lower() == saved.name.lower()]
+        kept_from = min((r.year for r in keepers), default=None)
+        split = kept_from or seasons[0] + 1
+        parts = [s for s in seasons if s >= split], [s for s in seasons if s < split]
         newest = next(r for r in reversed(rows) if r.year <= viewed and _is_about(r, saved.name))
         return SavedNameItem(
             id=row.id,
@@ -174,12 +177,15 @@ def list_items(
             saved_at=_saved_at(row),
             saved_by=savers.get(row.id),
             replaced=saved.kind == "approval" and newest.override_type != "canonical",
-            kept=kept,
-            changes=[UndoChange(seasons=seasons, moves=[])],
+            kept_from=kept_from,
+            changes=[UndoChange(seasons=part, moves=[]) for part in parts if part],
             unchanged_seasons=list(range(row.year, seasons[-1])),
             stays=[],
-            drops_name=drops and saved.name not in listed,
-            drops_spot=drops and saved.name not in located and any(map(_has_spot, spots)),
+            drops_name=is_approval and saved.name not in listed and (kept_from is None or kept_from > row.year),
+            drops_spot=is_approval
+            and saved.name not in located
+            and any(map(_has_spot, gone))
+            and not any(map(_has_spot, keepers)),
         )
 
     def item(saved: SavedName) -> SavedNameItem:
@@ -213,7 +219,7 @@ def list_items(
             year=row.year,
             saved_at=_saved_at(row),
             saved_by=savers.get(row.id),
-            kept=False,
+            kept_from=None,
             replaced=not shown.uses(row.id),
             changes=changes,
             unchanged_seasons=list(range(row.year, seasons[-1])),

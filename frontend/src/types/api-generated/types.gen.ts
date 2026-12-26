@@ -19449,11 +19449,11 @@ export type SavedNameItem = {
    */
   replaced: boolean
   /**
-   * Kept
+   * Kept From
    *
-   * Another saved choice approves or rejects the name too, so the undo changes nothing
+   * From this season on another saved choice approves or rejects the name too, so the undo changes nothing there. Null when none does
    */
-  kept: boolean
+  kept_from: number | null
   /**
    * Changes
    *

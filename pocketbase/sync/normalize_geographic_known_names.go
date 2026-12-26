@@ -53,10 +53,10 @@ func (n *NormalizeGeographicSync) addSavedNames(names map[string][]knownName, ye
 		if record.GetString("nominatim_status") != "" { // Auto-fill looked up a spot; nobody chose the name
 			continue
 		}
-		category := record.GetString("category")
+		category, country := record.GetString("category"), record.GetString("address_country")
 		add := func(field, kind string) {
 			if name := record.GetString(field); name != "" {
-				names[category] = append(names[category], knownName{Name: name, Kind: kind})
+				names[category] = append(names[category], knownName{Name: name, Kind: kind, Country: country})
 			}
 		}
 		raw, wholeGroup := record.GetString("raw_value"), record.GetString("merged_into") != ""

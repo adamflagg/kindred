@@ -12,7 +12,7 @@ const MERGE: SavedNameItem = {
   saved_at: '2026-03-02T06:05:00Z',
   saved_by: null,
   replaced: false,
-  kept: false,
+  kept_from: null,
   changes: [
     {
       seasons: [2026],
@@ -189,13 +189,35 @@ describe('undoing an approval', () => {
     ],
     [
       'another choice makes it a place too',
-      { kept: true },
+      { kept_from: 2025 },
       ['Nothing changes. Another saved choice keeps “Oakwood Academy” a known place.'],
+    ],
+    [
+      'another choice keeps the name, but the spot was on this one',
+      { kept_from: 2025, drops_spot: true },
+      [
+        'Another saved choice keeps “Oakwood Academy” a known place.',
+        'It leaves the map: the spot saved for it goes too.',
+      ],
+    ],
+    [
+      'another choice makes it a place from a later season on',
+      { kept_from: 2028, drops_name: true },
+      [
+        'In 2026 and 2027 “Oakwood Academy” is not a known place any more and shows under Unresolved again.',
+        'From season 2028 on another saved choice keeps it a known place.',
+        'Campers still count as it.',
+      ],
     ],
     [
       'it was merged away since',
       { replaced: true, drops_name: true },
       ['Nothing changes. A later choice about “Oakwood Academy” counts instead.'],
+    ],
+    [
+      'it was merged away since, and its spot goes',
+      { replaced: true, drops_name: true, drops_spot: true },
+      ['A later choice about “Oakwood Academy” counts instead.', 'The spot saved for it goes too.'],
     ],
   ])('%s', (_name, fields, lines) => {
     expect(undoWords(kept('approval', fields)).changes).toEqual([{ when: 'Right away:', lines }])
@@ -224,8 +246,22 @@ describe('undoing a rejection', () => {
   })
 
   it('says so when it was rejected twice', () => {
-    expect(undoWords(kept('rejection', { kept: true })).changes[0]?.lines).toEqual([
+    expect(undoWords(kept('rejection', { kept_from: 2025 })).changes[0]?.lines).toEqual([
       'Nothing changes. “Oakwood Academy” was rejected another time too.',
+    ])
+  })
+
+  it('says which seasons change when it was rejected again for a later one', () => {
+    const changes = [2027, 2026].map((year) => ({ seasons: [year], moves: [] }))
+    expect(undoWords(kept('rejection', { kept_from: 2027, changes })).changes).toEqual([
+      {
+        when: 'After the next sync, in 2027:',
+        lines: ['Nothing changes. “Oakwood Academy” was rejected another time too.'],
+      },
+      {
+        when: 'After the next sync, in 2026:',
+        lines: ['“Oakwood Academy” is back on this page, if campers still count as it.'],
+      },
     ])
   })
 })

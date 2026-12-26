@@ -2359,7 +2359,7 @@ func newNormalizeGeographicSyncTestApp(t *testing.T) core.App {
 			// The column loadGeoOverrides actually switches on. Absent from
 			// this fixture until the geo_overrides loader got its first test:
 			// "type" is a different column and never fed that switch.
-			"override_type", "nominatim_status",
+			"override_type", "nominatim_status", "address_country",
 		} {
 			col.Fields.Add(&core.TextField{Name: f})
 		}

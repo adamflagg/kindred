@@ -150,7 +150,10 @@ class SavedNameItem(BaseModel):
     saved_at: str = Field(description="When it was last saved, ISO 8601 UTC")
     saved_by: str | None = Field(description="Who saved it last. Null when that was before saves were logged")
     replaced: bool = Field(description="A later choice about the same name counts instead")
-    kept: bool = Field(description="Another saved choice approves or rejects the name too, so the undo changes nothing")
+    kept_from: int | None = Field(
+        description="From this season on another saved choice approves or rejects the name too, so the undo changes "
+        "nothing there. Null when none does"
+    )
     changes: list[UndoChange] = Field(description="By season, newest first; seasons that change alike share an entry")
     unchanged_seasons: list[int] = Field(description="Closed seasons it was applied to, which no sync redoes")
     stays: list[str] = Field(description="Names still counted under `becomes`, or where it leads, by their own choices")

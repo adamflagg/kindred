@@ -24,7 +24,7 @@ function saved(id: string, fields: Partial<SavedNameItem> = {}): SavedNameItem {
     saved_at: '2026-03-01T18:30:00Z',
     saved_by: null,
     replaced: false,
-    kept: false,
+    kept_from: null,
     unchanged_seasons: [],
     stays: [],
     drops_name: false,
