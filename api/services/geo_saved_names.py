@@ -161,7 +161,7 @@ def list_items(
             keepers = [o.row for o in others if o.becomes == saved.name and o.kind in ("approval", "rename")]
             # `dropSpots` in pocketbase/geonames/undo.go takes the spots too, unless another choice makes the name one.
             # A spot that stays makes it one as well, from its own season on.
-            (keepers if keepers else gone).extend(r for r in rows if is_spot(r) and r.canonical_name == saved.name)
+            (keepers or gone).extend(r for r in rows if is_spot(r) and r.canonical_name == saved.name)
         else:
             keepers = [o.row for o in others if o.kind == "rejection" and o.name.lower() == saved.name.lower()]
         kept_from = min((r.year for r in keepers), default=None)
