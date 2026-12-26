@@ -1322,9 +1322,9 @@ def stop_text(stop: TickStop) -> str:
                 "This clears on its own once the rest is posted."
             )
         case "family_level":
-            # Owner answer 138 (2026-12-24): read after its pill, "Money to place: $500 in CampMinder, ..."; the link
-            # beside it says where to place it.
-            return f"{held} in CampMinder, not on a request yet"
+            # Owner answer 138 (2026-12-24, 12-26): read after its pill, "Money to place: $500 in CampMinder for this
+            # family, ..."; every waiting request's card carries it. The link beside it says where to place it.
+            return f"{held} in CampMinder for this family, not on a request yet"
         case "on_hold" | "awaiting_approval" | "finance_declined" | "not_decided":
             return (
                 f"CampMinder already has {held} for this request, but Round {n} {_UNDECIDED_TEXT[stop.code]}. "

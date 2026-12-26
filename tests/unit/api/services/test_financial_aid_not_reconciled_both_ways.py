@@ -88,7 +88,7 @@ SHARES_TEXT = (
     "The paying families have $600 of Round 1's $1,500 posted so far. This clears on its own once the rest is posted."
 )
 # Owner answer 138 (2026-12-24), shorter: it reads after its pill, "Money to place: $3,000 in CampMinder, ...".
-FAMILY_TEXT = "$3,000 in CampMinder, not on a request yet"
+FAMILY_TEXT = "$3,000 in CampMinder for this family, not on a request yet"
 HELD_TEXT = (
     "CampMinder already has $1,500 for this request, but Round 1 is on hold. This clears once the round is decided."
 )
@@ -338,7 +338,7 @@ async def test_the_note_stays_beside_money_to_place_when_it_counts_more_than_the
     seed_line(store, 9001, "900")
     seed_line(store, 9002, "400", person=0)
     row = (await _rows(store))[EMMA]
-    assert [u.message for u in row.unticked or []] == ["$400 in CampMinder, not on a request yet"]
+    assert [u.message for u in row.unticked or []] == ["$400 in CampMinder for this family, not on a request yet"]
     assert _notes(row) == ["CampMinder shows $1,300 for this family; not yet marked posted"]
 
 

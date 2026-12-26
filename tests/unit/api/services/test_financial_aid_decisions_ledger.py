@@ -453,7 +453,9 @@ async def test_a_family_level_line_is_money_to_place_on_both_requests() -> None:
     seed_request(store, LIAM, person=1000012)
     seed_line(store, 9001, "3000", person=0)
     rows = (await _service(store).grid(YEAR)).rows
-    assert [[u.message for u in r.unticked or []] for r in rows] == [["$3,000 in CampMinder, not on a request yet"]] * 2
+    assert [[u.message for u in r.unticked or []] for r in rows] == [
+        ["$3,000 in CampMinder for this family, not on a request yet"]
+    ] * 2
     assert [_notes(r) for r in rows] == [[], []]
     assert all(r.confirmation is None for r in rows)
 
