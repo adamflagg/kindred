@@ -12,7 +12,7 @@ import {
   type SessionDetailRow,
 } from './sessionDetailRows'
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
-import { maxGap } from '../../utils/sessionMax'
+import { notSet } from '../../utils/sessionMax'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
@@ -118,8 +118,8 @@ export function SessionDetailsTable({
   const headers = [
     'Session',
     'Enrolled',
-    'Max',
-    '% of Max',
+    'Capacity',
+    'Utilization %',
     ...(comparing ? [`${String(compareYear)} Enrolled`, 'Delta'] : []),
   ]
   const exportRows = [
@@ -167,12 +167,12 @@ export function SessionDetailsTable({
                 onSort={() => sort.toggle('enrolled')}
               />
               <TableSortHeader
-                label="Max"
+                label="Capacity"
                 direction={sort.direction('capacity')}
                 onSort={() => sort.toggle('capacity')}
               />
               <TableSortHeader
-                label="% of Max"
+                label="Utilization"
                 direction={sort.direction('utilization')}
                 onSort={() => sort.toggle('utilization')}
               />
@@ -256,7 +256,7 @@ export function SessionDetailsTable({
               <td className={LOOK.tdNum}>{formatCount(totals.enrolled)}</td>
               <td className={LOOK.tdNum}>
                 {totals.capacity === null ? (
-                  <span className={KIT_SMALL}>{maxGap()}</span>
+                  <span className={KIT_SMALL}>{notSet()}</span>
                 ) : (
                   formatCount(totals.capacity)
                 )}

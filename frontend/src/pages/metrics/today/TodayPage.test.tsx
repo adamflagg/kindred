@@ -661,13 +661,13 @@ describe('Today › Session fill', () => {
         .queryAllByRole('listitem')
         .find((line) => words.test(line.textContent.replace(/^\d+\.\s*/, ''))) ?? null
 
-    it('keeps its order: Max, then Budget goal', () => {
+    it('keeps its order: Capacity, then Budget goal', () => {
       renderPage()
       const names = within(fill())
         .getAllByRole('button')
         .map((button) => button.textContent)
-        .filter((name) => name === 'Budget goal' || name === 'Max')
-      expect(names).toEqual(['Max', 'Budget goal'])
+        .filter((name) => name === 'Budget goal' || name === 'Capacity')
+      expect(names).toEqual(['Capacity', 'Budget goal'])
     })
 
     it('defaults to Budget goal, with goals and no open places', () => {
@@ -675,7 +675,7 @@ describe('Today › Session fill', () => {
       pressed('Budget goal')
       expect(within(fill()).getByRole('columnheader', { name: /Goal/ })).toBeInTheDocument()
       expect(within(fill()).queryByRole('columnheader', { name: /Open places/ })).toBeNull()
-      expect(fill()).not.toHaveTextContent('11 left')
+      expect(fill()).not.toHaveTextContent('11 available')
       expect(within(fill()).getByRole('link', { name: /Forecast/ })).toHaveAttribute(
         'href',
         '/analytics/registration/forecast'
@@ -683,18 +683,18 @@ describe('Today › Session fill', () => {
       expect(note(/^Fill: Goal is the participant goal/)).toBeInTheDocument()
     })
 
-    it('a season with no goal entered opens on Max, with open places for the whole session', () => {
+    it('a season with no goal entered opens on Capacity, with open places for the whole session', () => {
       answer(NO_GOALS)
       renderPage()
-      pressed('Max')
+      pressed('Capacity')
       expect(within(fill()).getByRole('columnheader', { name: /^Max/ })).toBeInTheDocument()
-      expect(within(fill()).getAllByRole('row')[2]!).toHaveTextContent('11 left')
+      expect(within(fill()).getAllByRole('row')[2]!).toHaveTextContent('11 available')
       expect(fill()).not.toHaveTextContent(/Girls|Boys|AG/)
       expect(within(fill()).getByRole('link', { name: /Availability/ })).toHaveAttribute(
         'href',
         '/analytics/registration/availability'
       )
-      expect(note(/^Fill: Max is the most campers/)).toBeInTheDocument()
+      expect(note(/^Fill: Capacity is the most campers/)).toBeInTheDocument()
     })
 
     it("a pick that shows no goal stays on Budget goal: the season's goals decide", () => {
@@ -706,24 +706,24 @@ describe('Today › Session fill', () => {
 
     it('an explicit fill in the address wins, either way', () => {
       renderPage('/analytics/today?fill=max')
-      pressed('Max')
+      pressed('Capacity')
       cleanup()
       answer(NO_GOALS)
       renderPage('/analytics/today?fill=goal')
       pressed('Budget goal')
     })
 
-    it('a link kept from when it read Bunk plan opens on Max', () => {
+    it('a link kept from when it read Bunk plan opens on Capacity', () => {
       renderPage('/analytics/today?fill=plan')
-      pressed('Max')
+      pressed('Capacity')
     })
 
-    it('a choice is written to the address, Max and Budget goal both', () => {
+    it('a choice is written to the address, Capacity and Budget goal both', () => {
       renderPage()
       expect(screen.getByTestId('where')).not.toHaveTextContent('fill=')
-      fireEvent.click(within(fill()).getByRole('button', { name: 'Max' }))
+      fireEvent.click(within(fill()).getByRole('button', { name: 'Capacity' }))
       expect(screen.getByTestId('where')).toHaveTextContent('fill=max')
-      pressed('Max')
+      pressed('Capacity')
       fireEvent.click(within(fill()).getByRole('button', { name: 'Budget goal' }))
       expect(screen.getByTestId('where')).toHaveTextContent('fill=goal')
       pressed('Budget goal')
@@ -756,7 +756,7 @@ describe('Today › Session fill', () => {
     it('while Session fill loads, an explicit fill is described at once', () => {
       answer(undefined, { isLoading: true })
       renderPage('/analytics/today?fill=max')
-      expect(note(/^Fill: Max is the most campers/)).toBeInTheDocument()
+      expect(note(/^Fill: Capacity is the most campers/)).toBeInTheDocument()
     })
   })
 
@@ -787,7 +787,7 @@ describe('Today › Session fill', () => {
     renderPage('/analytics/today?fill=max')
     const [, girls, , , total] = within(fill()).getAllByRole('row')
     expect(girls!).toHaveTextContent('Girls134Max is set per session')
-    expect(total!).toHaveTextContent('Session 227728896%11 left')
+    expect(total!).toHaveTextContent('Session 227728896%11 available')
   })
 
   it('a season with no Max typed says so once, in the head', () => {

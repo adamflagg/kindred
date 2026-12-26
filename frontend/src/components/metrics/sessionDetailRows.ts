@@ -1,7 +1,7 @@
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
-import { maxGap, maxWaits } from '../../utils/sessionMax'
+import { notSet, maxWaits } from '../../utils/sessionMax'
 import { sameSessionIn } from '../../utils/sessionLineage'
 import {
   otherLengthTest,
@@ -63,7 +63,7 @@ function maxWords(row: SessionBreakdown) {
   const others = max_with?.join(', ') ?? null
   const none = capacity === null && count > 0
   return {
-    noMax: none ? (others === null ? maxGap(maxWaits(row)) : `counted with ${others}`) : null,
+    noMax: none ? (others === null ? notSet(maxWaits(row)) : `counted with ${others}`) : null,
     maxWith: capacity === null ? null : others,
     inMax: capacity !== null || others !== null,
   }

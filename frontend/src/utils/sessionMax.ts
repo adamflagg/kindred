@@ -12,9 +12,12 @@ export const maxWaits = (row: {
     sessionName(name, name === row.session_name ? (row.session_type ?? '') : 'ag', 'short')
   )
 
-/** "Max not set", naming what it waits on when the others have theirs. */
-export const maxGap = (waits: readonly string[] = []): string =>
-  `Max not set${waits.length > 0 ? ` for ${waits.join(', ')}` : ''}`
+/** "not set", naming what it waits on when the others have theirs: Overview's Capacity column. */
+export const notSet = (waits: readonly string[] = []): string =>
+  `not set${waits.length > 0 ? ` for ${waits.join(', ')}` : ''}`
+
+/** "Max not set", on every other page. */
+export const maxGap = (waits?: readonly string[]): string => `Max ${notSet(waits)}`
 
 /** Places left under the Max, or how far over it. */
 export const placesLeft = (left: number): string =>

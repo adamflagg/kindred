@@ -755,7 +755,7 @@ export default function RegistrationOverview() {
                   labelWidth={SESSION_LABEL_WIDTH}
                   breakdownType="session"
                   onBarClick={setFilter}
-                  percentageLabel="% of Max"
+                  percentageLabel="Capacity"
                 />
                 {(() => {
                   const result = buildSessionLengthCssData(
@@ -823,7 +823,7 @@ export default function RegistrationOverview() {
                 labelWidth={SESSION_LABEL_WIDTH}
                 breakdownType="session"
                 onBarClick={setFilter}
-                percentageLabel="% of Max"
+                percentageLabel="Capacity"
               />
               <HorizontalBarChart
                 title={`${compareYear} Session`}
@@ -834,7 +834,7 @@ export default function RegistrationOverview() {
                 )}
                 height={300}
                 labelWidth={SESSION_LABEL_WIDTH}
-                percentageLabel="% of Max"
+                percentageLabel="Capacity"
               />
             </div>
             <ComparisonSummaryTable

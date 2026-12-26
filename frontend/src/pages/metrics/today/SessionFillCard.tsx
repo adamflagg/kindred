@@ -1,7 +1,7 @@
 /**
  * Analytics › Today › Session fill (#3207 PR 8). This year's sessions in session order (ruling 1, B), each against its
  * own match last year (#15). The total counts every session in both years, as Forecast's does, and a grey row says what
- * no session's row counts (owner, 2026-12-23). "Fill: Max | Budget goal" (board B), the budget goal by default
+ * no session's row counts (owner, 2026-12-23). "Fill: Capacity | Budget goal" (board B), the budget goal by default
  * (owner, 2026-12-23) unless the season has none entered; a choice is kept in the URL (`?fill=`).
  *
  * A split (several sessions this year continue one of last year's) keeps a row per part, for its Max, but
@@ -97,7 +97,7 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
             value={basis}
             onChange={onBasis}
             options={[
-              { value: 'max', label: 'Max' },
+              { value: 'max', label: 'Capacity' },
               { value: 'goal', label: 'Budget goal' },
             ]}
           />
@@ -230,7 +230,7 @@ export function SessionFillTable({
               <col style={{ width: 48 }} />
             </>
           )}
-          {hasPills && <col style={{ width: 92 }} />}
+          {hasPills && <col style={{ width: 112 }} />}
           <col style={{ width: 62 }} />
           <col style={{ width: 150 }} />
         </colgroup>

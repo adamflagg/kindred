@@ -201,8 +201,8 @@ describe('openPlaces: the whole session against its Max', () => {
   const at = (enrolled: number, max: number | null, limited = 95) =>
     openPlaces(scopeRows([row({ enrolled, max })], false, NO_TYPES)[0]!, limited)
 
-  it('reads "n left" once past the limited line, "full" at its Max, then how far over', () => {
-    expect(at(277, 288)).toEqual({ words: '11 left', full: false })
+  it('reads "n available" once past the limited line, "full" at its Max, then how far over', () => {
+    expect(at(277, 288)).toEqual({ words: '11 available', full: false })
     expect(at(288, 288)).toEqual({ words: 'full', full: true })
     expect(at(291, 288)).toEqual({ words: '3 over', full: true })
   })

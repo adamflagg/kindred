@@ -321,22 +321,22 @@ describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", ()
     ...over,
   })
 
-  it('heads the columns with Max, not a capacity', () => {
+  it('heads the columns with Capacity, the word for what the page is about (owner, 2026-12-26)', () => {
     show([s('Session A', 10)])
     expect(
       screen.getAllByRole('columnheader').map((h) => h.textContent.replace(/[↑↓↕]/g, ''))
-    ).toEqual(['Session', 'Enrolled', 'Max', '% of Max'])
+    ).toEqual(['Session', 'Enrolled', 'Capacity', 'Utilization'])
   })
 
-  it('says "Max not set" and gives no percent when none is typed, naming the cabin it waits on', () => {
+  it('says "not set" and gives no percent when none is typed, naming the cabin it waits on', () => {
     const cells = show([
       unset('Session A', 10),
       unset('Session B', 5, { max_missing: ['Session C'] }),
     ])
-    expect(cells('Session A')).toEqual(['10', 'Max not set', '—'])
-    expect(cells('Session B')).toEqual(['5', 'Max not set for Session C', '—'])
+    expect(cells('Session A')).toEqual(['10', 'not set', '—'])
+    expect(cells('Session B')).toEqual(['5', 'not set for Session C', '—'])
     // No session has one, so the total has none either: not a 0
-    expect(cells('Total placements')).toEqual(['15', 'Max not set', '—'])
+    expect(cells('Total placements')).toEqual(['15', 'not set', '—'])
   })
 
   it("the total's percent counts only the sessions with a Max, and says how many campers that is", () => {

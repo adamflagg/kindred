@@ -28,7 +28,7 @@ import { maxGap, maxWaits, placesLeft } from '../../../utils/sessionMax'
 export type PriorBasis = 'same_point' | 'none'
 export type FillBasis = 'max' | 'goal'
 
-/** `?fill=`; a link kept from when Max read "Bunk plan" says `plan`. */
+/** `?fill=`; a link kept from when Capacity read "Bunk plan" says `plan`. */
 export function fillAsked(param: string | null): FillBasis | null {
   if (param === 'plan') return 'max'
   return param === 'goal' || param === 'max' ? param : null
@@ -36,7 +36,7 @@ export function fillAsked(param: string | null): FillBasis | null {
 
 /**
  * What Session fill measures against (owner, 2026-12-23): what the address asks for, else the budget goal, else,
- * in a season with no goal entered at all, Max. The season's goals decide, never the pick's.
+ * in a season with no goal entered at all, Capacity. The season's goals decide, never the pick's.
  */
 export function fillBasisOf(
   asked: FillBasis | null,
@@ -408,7 +408,7 @@ export interface OpenPlace {
 }
 
 /**
- * A session's open places: "full" at its Max (or how far over), and "n left" once it passes the Availability page's
+ * A session's open places: "full" at its Max (or how far over), and "n available" once it passes the Availability page's
  * limited threshold (percent). Null with room to spare, and with no Max: that is never open space.
  */
 export function openPlaces(
@@ -420,7 +420,7 @@ export function openPlaces(
   if (left === 0) return { words: 'full', full: true }
   if (left < 0) return { words: placesLeft(left), full: true }
   if ((row.enrolled / row.max) * 100 < limitedThreshold) return null
-  return { words: `${placesLeft(left)} left`, full: false }
+  return { words: `${placesLeft(left)} available`, full: false }
 }
 
 export type TodayNoteKey = 'enrolled' | 'same' | 'dash' | 'sessions' | 'fill' | 'pace' | 'recent'
@@ -496,7 +496,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     : comparison
   const fill =
     i.fill === 'max'
-      ? 'Fill: Max is the most campers we would enroll in a session, set in Manage › Registration, with its all-gender cabins\' added, as on Overview, Availability and Forecast. It answers "could we take more?", and counts enrolled campers only. It is not the beds in the cabin plan. A session is "full" at its Max and shows the places left once Availability calls it limited; with none set it reads "Max not set", which does not mean there is room, and the total compares only the sessions that have one.'
+      ? 'Fill: Capacity is the most campers we would enroll in a session, its Max in Manage › Registration, with its all-gender cabins\' added, as on Overview, Availability and Forecast. It answers "could we take more?", and counts enrolled campers only. It is not the beds in the cabin plan. A session is "full" at its Max and shows the places available once Availability calls it limited; with none set it reads "Max not set", which does not mean there is room, and the total compares only the sessions that have one.'
       : `Fill: Goal is the participant goal set for each session in the budget config, with its all-gender cabins' goals, as on Forecast. It answers "is registration on plan?". Goals are usually set in October; until each of them has one, the session reads "goal not set yet".`
   const all: Array<[TodayNoteKey, string, boolean]> = [
     [
