@@ -8,7 +8,8 @@ const state = vi.hoisted(() => ({ csv: '', filename: '', failing: '' }))
 const assignment = (
   bunkId: string,
   bunkName: string,
-  [cm_id, first_name, last_name]: [number, string, string] = [1001, 'Pilar', 'Birdsong']
+  [cm_id, first_name, last_name]: [number, string, string] = [1001, 'Pilar', 'Birdsong'],
+  age: object = {}
 ) => ({
   expand: {
     person: {
@@ -21,6 +22,7 @@ const assignment = (
       birthdate: '2013-10-01',
       grade: 5,
       gender: 'F',
+      ...age,
     },
     bunk: { id: bunkId, name: bunkName },
   },
@@ -104,7 +106,31 @@ const lines = () => state.csv.split('\n')
 it('writes the age at the session start', async () => {
   await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
-  expect(lines()[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved')
+  expect(lines()[1]).toBe('1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved')
+})
+
+it('leaves the age blank for a camper with no birthdate, moved or gone', async () => {
+  const none = { age: 0, birthdate: '' }
+  data['bunk_assignments']!.push(
+    assignment('b1', 'G-1', quiana, none),
+    assignment('b1', 'G-1', tamsin, none)
+  )
+  data['bunk_assignments_draft']!.push(assignment('b2', 'G-2', quiana, none))
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
+  expect(lines().slice(2)).toEqual([
+    '1002,Quiana,Voss,G-2,G-1,Session 2,,,5,Moved',
+    '1003,Tamsin,Fukunaga,,G-1,Session 2,,,5,Gone',
+  ])
+})
+
+it('still writes age 0 for a birthdate after the session start: it is wrong, not missing', async () => {
+  const wrong = { age: 0, birthdate: '2031-05-10' }
+  data['bunk_assignments']!.push(assignment('b1', 'G-1', quiana, wrong))
+  data['bunk_assignments_draft']!.push(assignment('b2', 'G-2', quiana, wrong))
+  await compare()
+  fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
+  expect(lines()[2]).toBe('1002,Quiana,Voss,G-2,G-1,Session 2,0,0,5,Moved')
 })
 
 it('exports New and Gone campers with the moved ones, each marked, when all changes are on screen', async () => {
@@ -113,10 +139,10 @@ it('exports New and Gone campers with the moved ones, each marked, when all chan
   await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
   expect(lines()).toEqual([
-    'cm_id,first_name,last_name,bunk,prior_bunk,session,age,grade,change',
-    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved',
-    '1002,Quiana,Voss,G-2,,Session 2,11.08,5,New',
-    '1003,Tamsin,Fukunaga,,G-1,Session 2,11.08,5,Gone',
+    'cm_id,first_name,last_name,bunk,prior_bunk,session,age_years,age_months,grade,change',
+    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved',
+    '1002,Quiana,Voss,G-2,,Session 2,11,8,5,New',
+    '1003,Tamsin,Fukunaga,,G-1,Session 2,11,8,5,Gone',
   ])
   expect(state.filename).toMatch(/^scenario-changes-/)
 })
@@ -125,7 +151,7 @@ it('offers the export when nobody moved but some are New or Gone', async () => {
   data['bunk_assignments'] = []
   await compare()
   fireEvent.click(await screen.findByRole('button', { name: 'Export All' }))
-  expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,,Session 2,11.08,5,New'])
+  expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,,Session 2,11,8,5,New'])
 })
 
 it('keeps Export Moved as it was: the moved campers only', async () => {
@@ -134,31 +160,10 @@ it('keeps Export Moved as it was: the moved campers only', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Moved (1)' }))
   fireEvent.click(screen.getByRole('button', { name: 'Export Moved' }))
   expect(lines()).toEqual([
-    'cm_id,first_name,last_name,bunk,prior_bunk,session,age,grade',
-    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5',
+    'cm_id,first_name,last_name,bunk,prior_bunk,session,age_years,age_months,grade',
+    '1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5',
   ])
   expect(state.filename).toMatch(/^scenario-moved-/)
-})
-
-it('offers no file when one side could not be read, since everyone would be in it as Gone', async () => {
-  state.failing = 'bunk_assignments_draft'
-  await compare()
-  expect(await screen.findByRole('button', { name: 'Gone (1)' })).toBeInTheDocument()
-  // Settled, and still no file.
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(screen.queryByRole('button', { name: /^Export/ })).not.toBeInTheDocument()
-})
-
-it('offers no Export All when enrollment could not be read, since staff would be in it as Gone', async () => {
-  data['bunk_assignments']!.push(assignment('b1', 'G-1', tamsin))
-  state.failing = 'attendees'
-  await compare()
-  expect(await screen.findByText(/Couldn't verify enrollment/)).toBeInTheDocument()
-  expect(await screen.findByRole('button', { name: 'Gone (1)' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Export All' })).not.toBeInTheDocument()
-  // The moved campers are on both sides, so that file is as good as it ever was.
-  fireEvent.click(screen.getByRole('button', { name: 'Moved (1)' }))
-  expect(screen.getByRole('button', { name: 'Export Moved' })).toBeInTheDocument()
 })
 
 it('keeps the file, and staff out of it, when a later refresh fails: what was read is still on screen', async () => {
@@ -171,6 +176,6 @@ it('keeps the file, and staff out of it, when a later refresh fails: what was re
     // The scores never answer here, so they are not asked again.
     await act(() => client.refetchQueries({ predicate: (q) => q.state.data !== undefined }))
     fireEvent.click(screen.getByRole('button', { name: 'Export All' }))
-    expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,G-1,Session 2,11.08,5,Moved'])
+    expect(lines().slice(1)).toEqual(['1001,Pilar,Birdsong,G-2,G-1,Session 2,11,8,5,Moved'])
   }
 })

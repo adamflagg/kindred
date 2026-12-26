@@ -308,6 +308,22 @@ describe('Day1Page', () => {
       ).toBeTruthy()
     })
 
+    // The cards and the table show one phase at a time, so a bare total reads as part of a card's figure
+    it.each([
+      ['two seasons', [2025, 2024]],
+      ['one season', [2025]],
+    ])('says its counts are for all three phases together: %s', (_, years) => {
+      withPriors(
+        ...years.map((year): [number, Added] => [
+          year,
+          [{ name: 'Session 2a', prior: 30, folded: true }],
+        ])
+      )
+      expect(screen.getByText(LINE).textContent).toMatch(
+        / Numbers in brackets count all three phases together\.$/
+      )
+    })
+
     it('says nothing when no season added any', () => {
       withPriors([2025, []], [2024, []])
       expect(screen.queryByText(LINE)).not.toBeInTheDocument()

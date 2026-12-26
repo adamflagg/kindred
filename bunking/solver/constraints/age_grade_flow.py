@@ -82,7 +82,7 @@ def add_age_grade_flow_objective(ctx: SolverContext, objective_terms: list[Any])
                 and p.session_cm_id == session_cm_id
                 and p.grade is not None
             ],
-            key=lambda p: (p.grade, p.age),
+            key=lambda p: (p.grade, p.age or 0.0),  # no birthdate, no age: first in their grade
         )
 
         if not group_campers:

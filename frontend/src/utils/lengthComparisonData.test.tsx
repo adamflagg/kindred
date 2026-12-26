@@ -92,7 +92,7 @@ describe('buildLengthComparisonData', () => {
       [
         len('3-week', [
           [11, 'Embedded', 5, 'embedded'],
-          [12, 'AG 2', 6, 'ag'],
+          [12, 'AG Session 2', 6, 'ag'],
           [13, 'Teen', 9, 'tli'],
         ]),
       ],
@@ -100,7 +100,7 @@ describe('buildLengthComparisonData', () => {
       types
     )
     expect(primaryData).toEqual([{ name: '2-week', value: 70, sessions: 'Session 2' }])
-    expect(compareData).toEqual([{ name: '3-week', value: 11, sessions: 'AG 2 · Embedded' }])
+    expect(compareData).toEqual([{ name: '3-week', value: 11, sessions: 'Embedded · AG 2' }])
   })
 
   it('leaves out a session whose type the response does not give, rather than guess', () => {

@@ -1676,6 +1676,9 @@ class TestWaitlistDrilldownEnrolledSessions:
         assert len(liam.enrolled_sessions) == 1
         assert liam.enrolled_sessions[0].session_cm_id == 1002
         assert liam.enrolled_sessions[0].session_name == "Session 2"
+        # The list prints each name by its type (#2790)
+        assert {s.session_type for s in (*liam.sessions, *liam.enrolled_sessions)} == {"main"}
+        assert liam.session_type == "main"
 
     @pytest.mark.asyncio
     async def test_waitlist_no_enrollment_has_empty_enrolled_sessions(

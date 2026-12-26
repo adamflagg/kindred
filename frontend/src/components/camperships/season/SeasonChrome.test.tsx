@@ -35,6 +35,7 @@ vi.mock('../../../hooks/camperships/useAidRules', () => ({
 }))
 vi.mock('../../../hooks/camperships/useAidSessionNames', () => ({
   useAidSessionNames: () => new Map([[1000101, 'First Session']]),
+  useAidSessionRecords: () => undefined,
 }))
 vi.mock('../../../hooks/camperships/useAidSessionCatalog', () => ({
   useAidSessionCatalog: () => [],

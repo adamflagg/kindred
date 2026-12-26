@@ -27,16 +27,16 @@ family-camp weekend. `session_named_by` reports the one session the text
 names on its own, so staff see when registration and answer differ.
 
 TEEN WINTER RETREAT BY NAME (OD-19, owner 2026-12-08), from
-REGISTRATION_ASK_RULE_FIRST_SEASON (2027). TWR (`teen`) is its own session
+TWR_BY_NAME_FIRST_SEASON (2027). TWR (`teen`) is its own session
 group, in December, but the summer form lists it as an option and covers it,
 so it stays a summer session type (the filing bucket, Rules, staff's re-point).
 As a CANDIDATE, though, a TWR session counts for an answer only when the
 answer's text names it (the exact or contains tier above); otherwise it is
 left out. "Specialist and Counselor In-Training" with SCIT and TWR enrolled
-then resolves to SCIT instead of staying unmatched between them, and TWR's
-request comes from the registration ask (financial_aid_registration_ask).
-Before 2027 nothing moves: the ask rule does not run, so TWR stays an ordinary
-candidate.
+then resolves to SCIT instead of staying unmatched between them, and TWR has
+no request until its own aid form answer, or staff, make one: an amount typed
+at registration never does (owner 2026-12-25). Before 2027 nothing moves: TWR
+stays an ordinary candidate.
 """
 
 from __future__ import annotations
@@ -53,7 +53,6 @@ from api.services.financial_aid_intake_types import (
     PROGRAM_BMITZVAH,
     PROGRAM_FAMILY_CAMP,
     PROGRAM_SUMMER,
-    REGISTRATION_ASK_RULE_FIRST_SEASON,
     RESOLUTION_UNMATCHED,
     SessionResolution,
     SessionRow,
@@ -71,6 +70,7 @@ PROGRAM_SESSION_TYPES: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
 
 FAMILY_ADULT: Final = "family_adult"
 TWR_SESSION_TYPE: Final = "teen"
+TWR_BY_NAME_FIRST_SEASON: Final = 2027
 
 _QUOTES: Final = str.maketrans({"‘": "'", "’": "'", "`": "'", "´": "'", "“": '"', "”": '"'})
 _SPACES: Final = re.compile(r"\s+")
@@ -139,7 +139,7 @@ def counted_enrollments(program_key: str, sessions: Sequence[SessionRow], enroll
 
 def _candidate(option_text: str, session: SessionRow, year: int) -> bool:
     """TWR by name (module docstring): from 2027 a TWR session is a candidate only when the text names it."""
-    if session.session_type != TWR_SESSION_TYPE or year < REGISTRATION_ASK_RULE_FIRST_SEASON:
+    if session.session_type != TWR_SESSION_TYPE or year < TWR_BY_NAME_FIRST_SEASON:
         return True
     return bool(_named(option_text, (session,)))
 

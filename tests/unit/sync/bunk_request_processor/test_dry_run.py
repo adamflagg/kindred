@@ -73,6 +73,7 @@ class _FakePocketBase:
             get_full_list=lambda *_, **__: rows,
             get_list=lambda *_, **__: SimpleNamespace(items=rows, total_items=len(rows), total_pages=1),
             get_first_list_item=Mock(side_effect=LookupError),
+            get_one=lambda row_id: next(row for row in rows if row.id == row_id),
             create=write("create"),
             update=write("update"),
             delete=write("delete"),

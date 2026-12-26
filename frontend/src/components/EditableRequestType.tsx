@@ -1,18 +1,13 @@
 import { useState, useRef, memo } from 'react'
 import { PopPickerBox, PopPickerButton, PopPickerPanel, PopPickerRow } from '../kit/PopPicker'
 import { useClickOutside } from '../hooks/useClickOutside'
+import { REQUEST_TYPE_OPTIONS, requestTypeLabel } from '../utils/requestTypeLabel'
 
 interface EditableRequestTypeProps {
   value: string
   onChange: (newType: string) => void
   disabled?: boolean
 }
-
-const requestTypes = [
-  { value: 'bunk_with', label: 'Bunk With' },
-  { value: 'not_bunk_with', label: 'Not Bunk With' },
-  { value: 'age_preference', label: 'Age Preference' },
-]
 
 // Memoized component - only re-renders when value or disabled changes
 const EditableRequestType = memo(
@@ -23,8 +18,7 @@ const EditableRequestType = memo(
     // Close dropdown when clicking outside
     useClickOutside(dropdownRef, () => setIsOpen(false), isOpen)
 
-    const currentType = requestTypes.find((t) => t.value === value)
-    const label = currentType?.label ?? value
+    const label = requestTypeLabel(value)
 
     const handleSelect = (newType: string) => {
       if (newType !== value) {
@@ -45,7 +39,7 @@ const EditableRequestType = memo(
 
         {isOpen && (
           <PopPickerPanel look="inline">
-            {requestTypes.map((type) => (
+            {REQUEST_TYPE_OPTIONS.map((type) => (
               <PopPickerRow
                 key={type.value}
                 look="inline"

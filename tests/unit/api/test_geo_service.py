@@ -1015,7 +1015,8 @@ class TestGeocoding:
         from api.services.geo_service import geocode_location
 
         mock_response = Mock()
-        mock_response.json.return_value = [{"lat": "37.8044", "lon": "-122.2712"}]
+        address = {"ISO3166-2-lvl4": "US-CA", "state": "California", "country_code": "us"}
+        mock_response.json.return_value = [{"lat": "37.8044", "lon": "-122.2712", "address": address}]
 
         with patch("api.services.geo_service.httpx.AsyncClient") as mock_client_cls:
             mock_client = AsyncMock()

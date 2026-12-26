@@ -11,6 +11,7 @@ import {
 } from '../contexts/BunkRequestContext'
 import { type CamperSatisfaction, emptyCamperSatisfaction } from '../types/satisfaction'
 import { queryKeys } from '../utils/queryKeys'
+import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 interface BunkRequestProviderProps {
   sessionCmId: number
@@ -30,7 +31,7 @@ export function BunkRequestProvider({ sessionCmId, children }: BunkRequestProvid
   } = useQuery<BoardBunkRequest[]>({
     queryKey: queryKeys.allBunkRequests(sessionCmId, currentYear),
     queryFn: async () => {
-      const filter = `session_id = ${sessionCmId} && year = ${currentYear} && (merged_into = "" || merged_into = null)`
+      const filter = `session_id = ${sessionCmId} && year = ${currentYear} && ${NOT_MERGED_AWAY}`
       return await pb.collection<BoardBunkRequest>('bunk_requests').getFullList({
         filter,
         fields: BOARD_BUNK_REQUEST_FIELDS.join(','),

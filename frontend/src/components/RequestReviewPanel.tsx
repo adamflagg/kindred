@@ -2,7 +2,7 @@ import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
-import { invalidateRequestQueries } from '../utils/queryKeys'
+import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { liveRequestsFilter } from '../hooks/session/pendingRequests'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -29,6 +29,7 @@ import { useUndoStack } from '../hooks/useUndoStack'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import clsx from 'clsx'
 import { dispositionTone, formatDispositionReason } from '../utils/dispositionColors'
+import { requestTypeLabel } from '../utils/requestTypeLabel'
 import RequestRowDesktop from './RequestRowDesktop'
 import CreateRequestModal from './CreateRequestModal'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
@@ -84,18 +85,49 @@ import { Checkbox } from '../kit/Checkbox'
 const MAX_FAILED_NAMES = 5
 
 /**
- * Save each staff edit on its own, letting the rest finish when one fails.
- * `staff_touched` marks every one of them as a GUI edit (Issue #1458).
+ * The note on a request the nightly job declined because its camper changed session; it comes back
+ * by itself if they return. A staff save takes the note off, so the request stays as staff left it.
+ * `SessionMoveKey` in `pocketbase/bunk_requests/hooks.go`.
  */
-async function updateEachRequest(
-  edits: Array<{ id: string; updates: Partial<BunkRequestsResponse> }>
+const SESSION_MOVE_KEY = 'before_session_move'
+
+function sessionMoveNote(request: BunkRequestsResponse): unknown {
+  return (request.metadata as Record<string, unknown> | null | undefined)?.[SESSION_MOVE_KEY]
+}
+
+/**
+ * Puts a request back to how it was before staff approved or rejected it. `staff_touched` marks the
+ * undo as a staff edit too (Issue #1458).
+ */
+async function undoStatus(before: BunkRequestsResponse): Promise<void> {
+  const requests = pb.collection('bunk_requests')
+  const note = sessionMoveNote(before)
+  if (!note) {
+    await requests.update(before.id, { status: before.status, staff_touched: true })
+    return
+  }
+  // The job's again, as the job left it: staff_touched would stop it from coming back.
+  const now = await requests.getOne<BunkRequestsResponse>(before.id)
+  await requests.update(before.id, {
+    status: before.status,
+    disposition_reason: before.disposition_reason,
+    staff_touched: before.staff_touched,
+    metadata: { ...(now.metadata as Record<string, unknown> | null), [SESSION_MOVE_KEY]: note },
+  })
+}
+
+/** Save each request on its own, letting the rest finish when one fails. */
+async function saveEachRequest<T extends { id: string }>(
+  requests: T[],
+  save: (request: T) => Promise<unknown>
 ): Promise<{ saved: string[]; failed: string[] }> {
   const saved: string[] = []
   const failed: string[] = []
   await Promise.all(
-    edits.map(async ({ id, updates }) => {
+    requests.map(async (request) => {
+      const { id } = request
       try {
-        await pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
+        await save(request)
         saved.push(id)
       } catch (error) {
         console.error('Failed to update request', id, error)
@@ -425,7 +457,7 @@ export default function RequestReviewPanel({
   // Merged-away rows scoped by merged_into, used by staff to undo a merge.
   // These never feed satisfaction views, alerts, badges, or dots.
   const { data: absorbedRequestsData = [], isLoading: isLoadingAbsorbedRequests } = useQuery({
-    queryKey: ['absorbed-requests', requestToSplit?.id],
+    queryKey: queryKeys.absorbedRequests(requestToSplit?.id),
     queryFn: async () => {
       if (!requestToSplit) return []
       // Fetch requests where merged_into points to the selected request
@@ -682,14 +714,18 @@ export default function RequestReviewPanel({
       // = "a human actually changed this row," not "a human clicked while
       // this row was in the selection"). Issue #1458.
       const updateKeys = Object.keys(updates) as Array<keyof BunkRequestsResponse>
-      return updateEachRequest(
+      return saveEachRequest(
         ids
           .filter((id) => {
             const current = requests.find((r: BunkRequestsResponse) => r.id === id)
             if (!current) return true // unknown row — let server decide
+            // Set aside, not rejected: a Reject changes no field here, but takes the note off.
+            // An older merge may have copied the note onto a live request: skipped like any other.
+            if (current.status === 'declined' && sessionMoveNote(current)) return true
             return updateKeys.some((k) => current[k] !== updates[k])
           })
-          .map((id) => ({ id, updates }))
+          .map((id) => ({ id })),
+        ({ id }) => pb.collection('bunk_requests').update(id, { ...updates, staff_touched: true })
       )
     },
     onSuccess: ({ saved, failed }) => {
@@ -728,7 +764,6 @@ export default function RequestReviewPanel({
     }) => {
       const req = requests.find((r: BunkRequestsResponse) => r.id === id)
       if (!req) return
-      const priorStatus = req.status
 
       const requesterName = requesterNameOf(req.requester_id)
 
@@ -740,9 +775,7 @@ export default function RequestReviewPanel({
               id,
               label: `Reverted ${labelVerb} of ${requesterName}`,
               inverse: async () => {
-                await pb
-                  .collection('bunk_requests')
-                  .update(id, { status: priorStatus, staff_touched: true })
+                await undoStatus(req)
                 invalidateRequestQueries(queryClient)
               },
             })
@@ -774,10 +807,7 @@ export default function RequestReviewPanel({
     (action: 'approve' | 'decline') => {
       const ids = Array.from(selectedRequests)
       if (ids.length === 0) return
-      const priors = ids
-        .map((id) => requests.find((r: BunkRequestsResponse) => r.id === id))
-        .filter((r): r is BunkRequestsResponse => Boolean(r))
-        .map((r) => ({ id: r.id, status: r.status }))
+      const priors = requests.filter((r: BunkRequestsResponse) => selectedRequests.has(r.id))
       // Bulk decline writes `status: 'declined'` only — `disposition_reason`
       // is intentionally left blank (see DECLINED_REASONS in dispositionColors.ts, #1368).
       const updates: Partial<BunkRequestsResponse> =
@@ -788,15 +818,13 @@ export default function RequestReviewPanel({
         {
           onSuccess: ({ saved }) => {
             // Only what this action changed. A row that failed, or already had the status, has nothing to undo.
-            const undo = priors
-              .filter((p) => saved.includes(p.id))
-              .map((p) => ({ id: p.id, updates: { status: p.status } }))
+            const undo = priors.filter((r) => saved.includes(r.id))
             if (undo.length === 0) return
             undoStack.push({
               id: `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
               label: `Reverted ${labelVerb} of ${undo.length} request${undo.length === 1 ? '' : 's'}`,
               inverse: async () => {
-                const { failed } = await updateEachRequest(undo)
+                const { failed } = await saveEachRequest(undo, undoStatus)
                 invalidateRequestQueries(queryClient)
                 if (failed.length > 0) throw new Error(`${failed.length} requests not reverted`)
               },
@@ -987,19 +1015,6 @@ export default function RequestReviewPanel({
     setConflictingRequest(null)
   }, [clearConflicts])
 
-  const getRequestTypeLabel = (type: string) => {
-    switch (type) {
-      case 'bunk_with':
-        return 'Bunk With'
-      case 'not_bunk_with':
-        return 'Not Bunk With'
-      case 'age_preference':
-        return 'Age Preference'
-      default:
-        return type
-    }
-  }
-
   const requestTypes = ['bunk_with', 'not_bunk_with', 'age_preference']
 
   // Get preview of selected request names for bulk action bar
@@ -1153,7 +1168,7 @@ export default function RequestReviewPanel({
                   }}
                   aria-pressed={isSelected}
                 >
-                  {getRequestTypeLabel(type)}
+                  {requestTypeLabel(type)}
                 </SwitchButton>
               )
             })}

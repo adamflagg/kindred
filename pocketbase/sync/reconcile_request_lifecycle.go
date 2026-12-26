@@ -304,9 +304,9 @@ func declineForMove(app core.App, br *core.Record) error {
 }
 
 // restoreAfterReturn undoes declineForMove. It reports false for a request this
-// job did not decline. On one that is staff's own the note must also name it: a
-// merge copies one request's metadata, the note included, onto another, and staff
-// may have declined that one.
+// job did not decline. On one that is staff's own the note must also name it: an
+// older merge may have copied another request's note onto it, and staff may have
+// declined that one.
 func restoreAfterReturn(app core.App, br *core.Record) (bool, error) {
 	metadata := requestMetadata(br)
 	before, ok := metadata[bunkrequests.SessionMoveKey].(map[string]any)

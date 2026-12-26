@@ -109,6 +109,12 @@ describe('index.css — motion groundwork (spec 1a/1b, 2026-08-21)', () => {
   })
 })
 
+describe('index.css — plain page background (owner, 2026-12-23, #3123)', () => {
+  it('draws no grid and no glow behind the page', () => {
+    expect(css).not.toMatch(/body::?(before|after)/)
+  })
+})
+
 describe('index.css — Camperships berry tokens (ui-uplift "Landing page")', () => {
   it.each(['300', '600'])(
     'defines --color-berry-%s inside @theme so its utilities generate',

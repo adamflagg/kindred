@@ -3,7 +3,6 @@ import {
   addAidRequest,
   reopenAidIntakeGaps,
   retireAidAddition,
-  reviewAidAddition,
   reviewAidIntakeGaps,
 } from '../../services/camperships/aidApi'
 import { useAidWrite } from './useAidWrite'
@@ -30,13 +29,6 @@ export interface AdditionVars {
   readonly additionId: string
 }
 
-/** Mark Reviewed (owner Q2-A). */
-export function useAidReviewAddition() {
-  return useAidWrite((fetchWithAuth, vars: AdditionVars) =>
-    reviewAidAddition(fetchWithAuth, vars.year, vars.additionId)
-  )
-}
-
 /** Remove… on an added request's household card. */
 export function useAidRetireAddition() {
   return useAidWrite((fetchWithAuth, vars: AdditionVars & { readonly reason: string }) =>
@@ -58,7 +50,7 @@ const gapBody = (vars: GapReviewVars) => ({
   session_cm_ids: [...vars.sessionCmIds],
 })
 
-/** Mark Reviewed on a row's gaps: enrolled, no request needed (OD-19). Refreshes as Mark Reviewed on an addition. */
+/** Mark Reviewed on a row's gaps: enrolled, no request needed (OD-19). */
 export function useAidReviewGaps() {
   return useAidWrite((fetchWithAuth, vars: GapReviewVars) =>
     reviewAidIntakeGaps(fetchWithAuth, vars.year, gapBody(vars))

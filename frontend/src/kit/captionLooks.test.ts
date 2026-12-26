@@ -7,7 +7,6 @@ const LOOKS: Record<CaptionLook, string> = {
   stack: 'text-foreground block text-sm font-medium',
   stackPlain: 'block text-sm font-medium',
   stackBold: 'block text-sm font-semibold',
-  stackXs: 'block text-xs font-medium',
   stackIcon: 'text-foreground flex items-center gap-2 text-sm font-medium',
   inline: 'text-sm font-medium',
   compact: 'text-xs font-medium',

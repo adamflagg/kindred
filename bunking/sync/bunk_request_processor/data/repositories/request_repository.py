@@ -8,6 +8,7 @@ from typing import Any
 
 from pocketbase.errors import ClientResponseError
 
+from api.constants.paging import PB_PAGE_SIZE
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 from bunking.pocketbase_batch import NOT_UNIQUE, BatchRequest
@@ -19,6 +20,7 @@ from ...core.models import (
     RequestType,
 )
 from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
+from ...shared.constants import SourceField
 from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
@@ -180,6 +182,30 @@ class RequestRepository:
         except Exception as e:
             logger.error(f"Error clearing requests by source fields: {e}")
             return 0
+
+    def delete_from_answer(self, requester_cm_id: int, source_field: str, year: int) -> int:
+        """Delete every request made from one camper's answer to one question, in any session.
+
+        One staff made by hand stays, on its own or merged into another (isHandMadeBunkRequest in
+        pocketbase/sync/bunk_requests.go). Raises when a request cannot be read or deleted.
+
+        Returns:
+            Number of requests deleted
+        """
+        requests = self.pb.collection("bunk_requests")
+        rows = requests.get_full_list(
+            query_params={
+                "filter": f"requester_id = {int(requester_cm_id)} && year = {int(year)}"
+                f" && source_field = '{pb_escape(source_field)}'"
+            }
+        )
+        deleted = 0
+        for row in rows:
+            if SourceField.MANUAL in (getattr(row, "source_fields", None) or []):
+                continue
+            requests.delete(row.id)
+            deleted += 1
+        return deleted
 
     def clear_all_for_year(self, year: int, verify: bool = False, batch_size: int = 500) -> int | tuple[int, bool]:
         """Clear ALL bunk requests for a specific year (test/reset mode).
@@ -428,10 +454,10 @@ class RequestRepository:
             List of BunkRequest objects that were merged into the kept request
         """
         try:
-            result = self.pb.collection("bunk_requests").get_list(
-                query_params={"filter": f'merged_into = "{pb_escape(kept_request_id)}"', "perPage": 100}
+            rows = self.pb.collection("bunk_requests").get_full_list(
+                batch=PB_PAGE_SIZE, query_params={"filter": f'merged_into = "{pb_escape(kept_request_id)}"'}
             )
-            return [self._map_from_db(item) for item in result.items]
+            return [self._map_from_db(row) for row in rows]
         except Exception as e:
             logger.warning(f"Error getting merged requests for {kept_request_id}: {e}")
             return []

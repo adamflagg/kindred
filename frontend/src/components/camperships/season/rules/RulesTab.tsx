@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
@@ -96,6 +97,29 @@ const NO_CANCELLED: ReadonlySet<number> = new Set()
  */
 type Editing = ReadonlySet<ApiAidRulesSection>
 const NONE: Editing = new Set()
+
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+])
+/** Whether this input scrolls the page by hand, rather than acting on something on it. */
+function scrollsPage(event: Event): boolean {
+  if (event instanceof KeyboardEvent) {
+    // A key something on the page took (a picker's arrows), or Space pressing a button, scrolls nothing.
+    if (event.defaultPrevented || !SCROLL_KEYS.has(event.key)) return false
+    const takers = `input, textarea, select${event.key === ' ' ? ', button' : ''}`
+    return !(event.target instanceof Element && event.target.closest(takers) !== null)
+  }
+  return event.type !== 'pointerdown' || event.target === document.documentElement
+}
+
+/** The chapter bar's height and the gap under it, as UNDER_BAR and Chapter's own scroll margin count it. */
+const BAR_PX = 56
 /** A jump lands a chapter or a card under the app header and the chapter bar (56px), not behind them. */
 const UNDER_BAR = '[&_[data-card]]:scroll-mt-[calc(var(--app-chrome-h,0px)+56px)]'
 
@@ -347,6 +371,11 @@ function ChaptersBody({
   const seasonFacts = useSeasonFacts(year)
   const [params, setSearchParams] = useSearchParams()
   const [inView, setInView] = useState<number | null>(null)
+  // The chapter a chip or a `?section=` link jumped to: it stays the current one until the reader scrolls, even when it is
+  // too near the end of the page to reach the top.
+  const jumpedTo = useRef<number | null>(null)
+  // Where a jump to a folded chapter lands: it waits for the chapter to be drawn open.
+  const landing = useRef<{ n: number; id: string } | null>(null)
   // The discard question lives on the chapter bar (mock P.discardAsk): the bar steps Open All / Close All aside. It
   // holds the draft version it asks about, so a refetch that brings a newer draft can't inherit it (CodeRabbit #3116).
   const [askingFor, setAskingFor] = useState<number | null>(null)
@@ -395,6 +424,9 @@ function ChaptersBody({
 
   useEffect(() => {
     if (sectionParam === null) return
+    jumpedTo.current = isRulesSection(sectionParam)
+      ? (chapterOfSection(sectionParam)?.n ?? null)
+      : null
     const id =
       sectionParam === 'budget'
         ? 'budget-pointer'
@@ -410,17 +442,52 @@ function ChaptersBody({
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const n = Number((entry.target as HTMLElement).dataset['chapter'])
-        if (entry.isIntersecting && !Number.isNaN(n)) setInView(n)
-      }
-    })
+    // The current chapter is the top one still showing under the app header and the chapter bar.
+    const showing = new Set<number>()
+    const mark = () => {
+      if (showing.size === 0) return
+      const jumped = jumpedTo.current
+      setInView(jumped !== null && showing.has(jumped) ? jumped : Math.min(...showing))
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const n = Number((entry.target as HTMLElement).dataset['chapter'])
+          if (Number.isNaN(n)) continue
+          if (entry.isIntersecting) showing.add(n)
+          else showing.delete(n)
+        }
+        mark()
+      },
+      { rootMargin: `-${String(chromeHeight + BAR_PX)}px 0px 0px 0px` }
+    )
     for (const chapter of CHAPTERS) {
       const element = document.getElementById(`chap-${String(chapter.n)}`)
       if (element !== null) observer.observe(element)
     }
-    return () => observer.disconnect()
+    // A scroll that ends a jump may bring no chapter on or off the page, so it marks the top one itself. The jump's own
+    // scroll marks nothing: the observer hasn't seen the new chapter yet, and the one you left would flash.
+    const onScroll = () => {
+      if (jumpedTo.current === null) mark()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [chromeHeight])
+
+  // What scrolls the page by hand ends a jump: the wheel, a scroll key outside a field, a press on the scrollbar (its
+  // target is the root element). A click or typing in a card doesn't, though the card may grow and move the others.
+  useEffect(() => {
+    const scrolling = (event: Event) => {
+      if (scrollsPage(event)) jumpedTo.current = null
+    }
+    const events = ['wheel', 'keydown', 'pointerdown'] as const
+    for (const event of events) window.addEventListener(event, scrolling, { passive: true })
+    return () => {
+      for (const event of events) window.removeEventListener(event, scrolling)
+    }
   }, [])
 
   // The editor ends with the draft body (a 404 season, the switch to the version in effect), never carried to a later one;
@@ -431,10 +498,24 @@ function ChaptersBody({
     return () => setEditing(NONE)
   }, [drafting, setEditing])
 
-  const jump = (n: number) => {
-    if (!open.includes(n)) writeOpen([...open, n].sort((a, b) => a - b))
-    document.getElementById(`chap-${String(n)}`)?.scrollIntoView({ block: 'start' })
+  /** To a chapter, or to a card in it. A folded one opens first: its cards aren't on the page until then. */
+  const jump = (n: number, id = `chap-${String(n)}`) => {
+    jumpedTo.current = n
+    setInView(n)
+    if (open.includes(n)) {
+      document.getElementById(id)?.scrollIntoView({ block: 'start' })
+      return
+    }
+    landing.current = { n, id }
+    writeOpen([...open, n].sort((a, b) => a - b))
   }
+  // Every render, not on a list: `open` is worked out anew each time, and nothing waits but right after a jump.
+  useEffect(() => {
+    const target = landing.current
+    if (target === null || !open.includes(target.n)) return
+    landing.current = null
+    document.getElementById(target.id)?.scrollIntoView({ block: 'start' })
+  })
 
   const startEdit = (section: ApiAidRulesSection) => {
     onNotice(null)
@@ -786,14 +867,7 @@ function ChaptersBody({
                         )
                       }
                       onJumpGrid={
-                        chapter.key === 'awards'
-                          ? () => {
-                              if (!open.includes(1)) writeOpen([...open, 1].sort((a, b) => a - b))
-                              document
-                                .getElementById('card-tiergrid')
-                                ?.scrollIntoView({ block: 'start' })
-                            }
-                          : undefined
+                        chapter.key === 'awards' ? () => jump(1, 'card-tiergrid') : undefined
                       }
                     >
                       {chapter.cards.map((card) =>

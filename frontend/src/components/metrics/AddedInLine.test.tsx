@@ -76,6 +76,19 @@ describe('AddedInSeasonsLine', () => {
     )
   })
 
+  it("ends with the page's own note, however many seasons added one", () => {
+    const noted = (...read: Array<ReturnType<typeof inside>>) =>
+      render(<AddedInSeasonsLine name="Session 2" year={2027} seasons={read} note="A note." />)
+        .container.textContent
+    expect(noted(inside(2025, ['Session 2a', 24]), inside(2026, ['Session 2a', 14]))).toBe(
+      'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2027: Session 2a (14) in 2026, and Session 2a (24) in 2025. A note.'
+    )
+    expect(noted(inside(2026, ['Session 1b', 36]))).toBe(
+      'To compare fairly, 2026’s Session 2 also counts Session 1b (36), which ran during the same dates and isn’t offered in 2027. A note.'
+    )
+    expect(noted(inside(2026))).toBe('')
+  })
+
   it('is not there when no season added one', () => {
     expect(seasons(inside(2025), inside(2026))).toBe('')
   })

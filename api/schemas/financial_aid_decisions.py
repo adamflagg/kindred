@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
-from api.schemas.financial_aid_intake import IssueOut
+from api.schemas.financial_aid_intake import IssueOut, RequestOriginOut
 from api.services.camp_calendar import CAMP_TZ
 from bunking.financial_aid.calculator.result import TraceStep
 
@@ -422,6 +422,9 @@ class GridRowOut(BaseModel):
     ohc_grant_in_lock: bool = False
     # CS-5: the full-cost award type the request is marked with (None: normal tables).
     award_type: AwardTypeOut | None = None
+    # Who or what made the request, for the mark by its session (financial_aid_addition_view.origin_view); None for one
+    # the aid form made. A past read shows the additions as they stood that day.
+    came_from: RequestOriginOut | None = None
 
 
 class RequestsGridResponse(BaseModel):

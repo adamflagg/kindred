@@ -1,4 +1,5 @@
 /** Season › History's filters and paging (spec §7.6; D15, D49, D76). Pure. */
+import type { SessionRecords } from '../../../hooks/camperships/useAidSessionNames'
 import { describe, expect, it } from 'vitest'
 
 import type { ApiAidHistoryRow } from '../../../types/api-types'
@@ -692,7 +693,7 @@ describe("an opened row's words: no raw ids or codes where words exist (#18)", (
     entity: string,
     after: Record<string, unknown>,
     extra: Partial<ApiAidHistoryRow> = {},
-    sessions?: ReadonlyMap<number, string>
+    sessions?: SessionRecords
   ) =>
     rowView(
       {
@@ -734,7 +735,7 @@ describe("an opened row's words: no raw ids or codes where words exist (#18)", (
   })
 
   it("names a session by the season's name, else by its number", () => {
-    const sessions = new Map([[9300102, 'Session 2']])
+    const sessions = new Map([[9300102, { name: 'Session 2', session_type: 'main' }]])
     expect(view('aid_requests', { session_cm_id: 9300102 }, {}, sessions).lines).toEqual([
       'Session: Session 2',
     ])
@@ -980,7 +981,11 @@ describe('the opened row (spec §7.2 D)', () => {
       request_id: `req${String(i + 1).padStart(12, '0')}`,
       session_cm_id: 1000102,
     }))
-    const { groups, rest } = compactGroups(named, LIVE, new Map([[1000102, 'Session 2']]))
+    const { groups, rest } = compactGroups(
+      named,
+      LIVE,
+      new Map([[1000102, { name: 'Session 2', session_type: 'main' }]])
+    )
     expect(rest).toEqual([])
     const [group] = groups
     expect(group?.head).toBe('Posted · 3 requests')
@@ -1097,7 +1102,11 @@ describe('grant placements as a compact table (history-2)', () => {
 
   it('groups only the place rows, labels the amount Grant placed, and leaves the removes out, counted', () => {
     const rows = [placed(1), placed(2), placed(3), placed(4), removed, removed]
-    const { groups, rest, omitted } = compactGroups(rows, LIVE, new Map([[1000102, 'Session 2']]))
+    const { groups, rest, omitted } = compactGroups(
+      rows,
+      LIVE,
+      new Map([[1000102, { name: 'Session 2', session_type: 'main' }]])
+    )
     expect(groups).toHaveLength(1)
     const [group] = groups
     expect(group?.amountLabel).toBe('Grant placed')
@@ -1233,7 +1242,14 @@ describe("a row's change list (history-3, 4, 5, 9)", () => {
 
   it("names a row's session in its short form", () => {
     const r = row({ entity: 'aid_requests', entity_id: 'r', action: 'create', session_cm_id: 5 })
-    expect(rowSession(r, new Map([[5, 'Session 2']]))).toBe('Session 2')
+    expect(rowSession(r, new Map([[5, { name: 'Session 2', session_type: 'main' }]]))).toBe(
+      'Session 2'
+    )
+    // The type decides, as in the rest of Camperships (#2790): a weekend is tiny, both in-training sessions are SCIT.
+    const named = (name: string, session_type: string) =>
+      rowSession(r, new Map([[5, { name, session_type }]]))
+    expect(named('Ready, Set, Camp', 'family')).toBe('RSC')
+    expect(named('Counselor In-Training', 'scit')).toBe('SCIT')
     expect(rowSession(r, undefined)).toBe('Session 5')
     expect(rowSession({ ...r, session_cm_id: null }, undefined)).toBeNull()
   })

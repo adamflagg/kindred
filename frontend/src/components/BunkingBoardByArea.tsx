@@ -756,7 +756,8 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               onClose={handleCloseDetails}
               requestClose={requestCloseDetails}
               bunkCampers={bunkmates}
-              assignedBunkCmId={selected?.assigned_bunk_cm_id ?? null}
+              // Left out for a camper no longer on the board: null would say "unassigned".
+              {...(selected && { assignedBunkCmId: selected.assigned_bunk_cm_id ?? null })}
               getBunkForPerson={getBunkForPerson}
               openedFromSessionCmId={sessionCmId}
               notesSlot={

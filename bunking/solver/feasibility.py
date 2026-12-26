@@ -414,7 +414,7 @@ def _explain_age_spread_infeasibility(input_data: DirectSolverInput) -> str | No
         ages_months = []
         for cm in member_cms:
             person = person_by_cm.get(cm)
-            if person is not None and hasattr(person, "age"):
+            if person is not None and person.age is not None:
                 ages_months.append(age_to_months(person.age))
         if len(ages_months) < 2:
             continue

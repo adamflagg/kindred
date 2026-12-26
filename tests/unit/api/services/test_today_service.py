@@ -29,6 +29,7 @@ from api.schemas.session_availability import (
     TeenSessionAvailability,
 )
 from api.services.season_pairing import (
+    REPEATS_NAME,
     count_campers_once,
     count_prior_by_session,
     fold_embedded_sessions,
@@ -1276,6 +1277,17 @@ class TestFoldedSessionFill:
         service._availability = AsyncMock(return_value=avail)  # type: ignore[method-assign]
         result = await service.session_fill(2027, None, session_cm_id=1000901, today=date(2026, 11, 21))
         assert result.headline_prior is None
+
+    @pytest.mark.asyncio
+    async def test_every_name_last_years_lists_hold_has_a_type(self) -> None:
+        """The page prints a session's name by its type, and last year's lists carry names alone (#2790)."""
+        result = await _folding_service().session_fill(
+            2027, ["main", "embedded", "ag", "quest"], today=date(2026, 11, 21)
+        )
+        listed = {p.name for row in result.rows for p in row.prior_parts or []} - {REPEATS_NAME}
+        assert listed
+        assert listed <= set(result.session_types)
+        assert result.session_types["Quest 2"] == "quest"  # last year's alone
 
 
 def _summer(year: int, *sessions: tuple[int, str, str, str]) -> dict[int, Any]:

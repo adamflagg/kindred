@@ -54,7 +54,7 @@
  * field render under two different labels depending on an unrelated tick.
  * Both fields are back to being ORDINARY blocks now, flowing through the
  * SAME fold loop as the other four source fields, under their own
- * `DISPLAY_LABELS` names -- no filtering, no special casing, no
+ * `NOTE_LABELS` names -- no filtering, no special casing, no
  * `share-cluster-fallback` testid (deleted; row 2 simply does not render
  * when nothing is ticked). `FAM CAMP-Share Comments` was used as a stand-in
  * for these two fields in some tests during the interim architecture; where
@@ -89,6 +89,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import type { RequestTextBlockRow, RosterPartyRow, ShareRequest } from '../../types/lodging'
+import { formatSourceField } from '../../utils/formatSourceField'
 import { ShareRequestPanel } from './ShareRequestPanel'
 
 function share(overrides: Partial<ShareRequest> = {}): ShareRequest {
@@ -303,19 +304,11 @@ describe('per-field split', () => {
     ])
   })
 
-  it('labels a block with the ORIGINAL CampMinder field name unless the owner named it', () => {
-    // THE RULE IS "VERBATIM UNLESS THE OWNER NAMED IT".
-    //
-    // Owner ruling 2026-08-17: "call them the original fieldnames for now
-    // until staff can weigh in after it's live". Staff then weighed in, in
-    // two passes, and `DISPLAY_LABELS` now carries THREE exceptions --
-    // `BunkingNotes Notes`, `COVID-19 Bunking Requests` and `Shared-request`
-    // -- each pinned by its own test below. This test is the DEFAULT case,
-    // not a dead letter: a field the owner did not name keeps the raw
-    // CampMinder spelling however ugly it is, because silence is not a
-    // rename. `FAM CAMP-Share Comments` is the one to hold it against -- it
-    // is the retired lookalike of `Shared-request` (see that test), and it
-    // was deliberately left alone while its successor was renamed.
+  it('renders `FAM CAMP-Share Comments` as `Reg Form Bunk Notes`, like its successor', () => {
+    // Owner ruling 2026-12-23: staff read friendly names, not CampMinder's.
+    // This is the registration form's comments box in 2024 and 2025, written
+    // in the radio's sitting; `Shared-request` is the same box since 2026
+    // (provenance doc). The two never hold an answer in the same season.
     render(
       <ShareRequestPanel
         party={party({
@@ -324,7 +317,8 @@ describe('per-field split', () => {
       />
     )
 
-    expect(screen.getByText('FAM CAMP-Share Comments')).toBeInTheDocument()
+    expect(screen.getByText('Reg Form Bunk Notes')).toBeInTheDocument()
+    expect(screen.queryByText('FAM CAMP-Share Comments')).not.toBeInTheDocument()
   })
 
   it('renders `BunkingNotes Notes` as `Bunking Notes`', () => {
@@ -377,8 +371,7 @@ describe('per-field split', () => {
     // under its own field label contradicts nothing, unlike appending it to
     // a compact mark that says "won't share". `preference: 'no_share'` here
     // is deliberate, not an oversight -- it is the case the old gate would
-    // have hidden. It is still NOT `FAM CAMP-Share Comments` (cm_id 240598),
-    // the retired lookalike, which keeps its verbatim name.
+    // have hidden.
     render(
       <ShareRequestPanel
         party={party({
@@ -478,9 +471,9 @@ describe('per-field split', () => {
     expect(screen.getByText('Internal Bunk Notes')).toBeInTheDocument()
   })
 
-  it('leaves `Share Bunk With` verbatim -- the owner never named it', () => {
-    // The third untouched field. It was not mentioned in either review pass,
-    // and an unmentioned field is an unchanged field.
+  it('gives `Share Bunk With` the name the camper pages already use for it', () => {
+    // Owner ruling 2026-12-23. The camper panel, the raw data panel and the
+    // pipeline pages all call this column the Bunk Request Form.
     render(
       <ShareRequestPanel
         party={party({
@@ -489,7 +482,9 @@ describe('per-field split', () => {
       />
     )
 
-    expect(screen.getByText('Share Bunk With')).toBeInTheDocument()
+    expect(formatSourceField('bunk_request_form')).toBe('Bunk Request Form')
+    expect(screen.getByText('Bunk Request Form')).toBeInTheDocument()
+    expect(screen.queryByText('Share Bunk With')).not.toBeInTheDocument()
   })
 
   it('never joins two blocks into one run of text', () => {
@@ -645,7 +640,7 @@ describe('Share Bunk With and Internal Bunk Notes start collapsed; their sibling
     expect(screen.getByText('A quiet cabin, please')).toBeInTheDocument()
     expect(screen.queryByText('Cabin with a fridge')).not.toBeInTheDocument()
     // The header stays, or there is nothing left to click to open it.
-    expect(screen.getByText('Share Bunk With')).toBeInTheDocument()
+    expect(screen.getByText('Bunk Request Form')).toBeInTheDocument()
   })
 
   it('opens Share Bunk With on click, same as any other block', () => {
@@ -657,7 +652,7 @@ describe('Share Bunk With and Internal Bunk Notes start collapsed; their sibling
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share Bunk With' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bunk Request Form' }))
     expect(screen.getByText('Cabin with a fridge')).toBeInTheDocument()
   })
 
@@ -953,7 +948,7 @@ describe('the heaviest real household still fits a 416px panel', () => {
 
     expect(screen.getAllByTestId('request-block')).toHaveLength(4)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share Bunk With' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bunk Request Form' }))
     fireEvent.click(screen.getByRole('button', { name: 'Internal Bunk Notes' }))
 
     expect(screen.getAllByTestId('request-entry')).toHaveLength(7)

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { aidTinyNamer } from '../sessions/sessionShort'
 import { gridRow } from './gridFixtures'
 import {
   camperLabel,
@@ -43,6 +44,21 @@ describe('sessionCell (§14: tiny everywhere, the full name in the title)', () =
     expect(
       sessionCell(gridRow({ session_name: 'Specialist In-Training', session_type: 'scit' }))
     ).toEqual({ text: 'SCIT', title: 'Specialist In-Training' })
+  })
+
+  it('tells two cabins of the season that share a tiny name apart (owner, 2026-12-23, #2790)', () => {
+    const names = [
+      'All-Gender Cabin-Session 2 (5th & 6th grades)',
+      'All-Gender Cabin-Session 2 (7th & 8th grades)',
+    ]
+    const season = aidTinyNamer(names.map((name) => ({ name, session_type: 'ag' })))
+    const cells = names.map((session_name) =>
+      sessionCell(gridRow({ session_name, session_type: 'ag' }), season)
+    )
+    expect(cells).toEqual([
+      { text: 'AG 2 (5-6)', title: names[0] },
+      { text: 'AG 2 (7-8)', title: names[1] },
+    ])
   })
 
   it('falls back when the row carries no session_type (an older read)', () => {

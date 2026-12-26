@@ -1,25 +1,22 @@
-"""PR 3's two casework writes: Mark Reviewed on a rule-made request (owner Q2-A) and Add a Request… recording
-CampMinder's posted money as Round 1, posted, in the same operation (owner Q5-A). Fictional data only."""
+"""PR 3's casework write: Add a Request… recording CampMinder's posted money as Round 1, posted, in the same operation
+(owner Q5-A). Fictional data only."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any
 
 import pytest
 
 from api.services.financial_aid_cancellations import CancelEvent, EnrollmentState, cancellations_by_request
 from api.services.financial_aid_casework_service import (
     AdditionItem,
-    CaseworkNotFoundError,
     CaseworkValidationError,
     FinancialAidCaseworkService,
 )
 from api.services.financial_aid_household_page import _cancelled_in_kindred
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
-from api.services.financial_aid_intake_types import AdditionRecord
 from api.services.financial_aid_reconciliation import CampLine
 from bunking.financial_aid.decisions.rounds import fold_rounds
 from tests.unit.api.services.financial_aid_fakes import YEAR, FakeAidStore, fa_row
@@ -34,68 +31,6 @@ from tests.unit.api.services.test_financial_aid_request_additions import (
     enrolled,
     make_store,
 )
-
-# -- Mark Reviewed (Q2-A) ------------------------------------------------------------------------------------------------
-
-
-def rule_made(store: FakeAidStore, **changes: Any) -> AdditionRecord:
-    """A registration-ask addition (PR 4 writes these; none exist before it), stored as the rule would store it."""
-    row = AdditionRecord(
-        id="add000000000rul",
-        year=YEAR,
-        household_cm_id=EMMA_HOUSEHOLD,
-        person_cm_id=EMMA,
-        program_key="summer",
-        session_cm_id=WINTER,
-        ask=290.0,
-        source="registration_ask",
-        reason="Registration ask dated with the enrollment",
-        actor="system:intake",
-    )
-    row = replace(row, **changes)
-    store.additions[row.id] = row
-    return row
-
-
-@pytest.mark.asyncio
-async def test_mark_reviewed_stamps_a_rule_made_request_once_and_logs_it() -> None:
-    store = make_store(attendees=enrolled(EMMA, EMMA_HOUSEHOLD, WINTER))
-    made = rule_made(store)
-    await FinancialAidIntakeService(store).build(YEAR)
-    store.change_log.clear()
-
-    out = await FinancialAidCaseworkService(store).review_addition(YEAR, made.id, ACTOR)
-
-    stored = store.additions[made.id]
-    assert stored.reviewed_by == ACTOR
-    assert stored.reviewed_at
-    assert (out.addition.reviewed_by, out.addition.reviewed_at) == (ACTOR, stored.reviewed_at)
-    assert out.request.origin == "registration_ask"
-    assert [(row["entity"], row["action"], row["actor"]) for row in store.change_log] == [
-        ("aid_request_additions", "review_added_request", ACTOR)
-    ]
-    # Idempotent: a second Mark Reviewed writes nothing and keeps the first stamp.
-    operations = len(store.operations)
-    again = await FinancialAidCaseworkService(store).review_addition(YEAR, made.id, "someone@example.com")
-    assert len(store.operations) == operations
-    assert again.addition.reviewed_by == ACTOR
-
-
-@pytest.mark.asyncio
-async def test_mark_reviewed_is_only_for_a_live_rule_made_request() -> None:
-    store = make_store(attendees=enrolled(EMMA, EMMA_HOUSEHOLD, WINTER))
-    casework = FinancialAidCaseworkService(store)
-    added = await casework.add_request(YEAR, EMMA_HOUSEHOLD, EMMA, WINTER, 600.0, "Retreat", ACTOR)
-    with pytest.raises(CaseworkValidationError, match="registration ask"):
-        await casework.review_addition(YEAR, added.addition.id, ACTOR)
-    retired = rule_made(store, id="add000000000ret", session_cm_id=SESSION_2, retired_at="2027-02-01 00:00:00.000Z")
-    with pytest.raises(CaseworkValidationError, match="removed"):
-        await casework.review_addition(YEAR, retired.id, ACTOR)
-    with pytest.raises(CaseworkNotFoundError):
-        await casework.review_addition(YEAR, "add000000000000", ACTOR)
-    with pytest.raises(CaseworkNotFoundError):
-        await casework.review_addition(YEAR + 1, retired.id, ACTOR)
-
 
 # -- Add a Request… with CampMinder's posted money as Round 1 (Q5-A) ----------------------------------------------------
 
@@ -239,30 +174,6 @@ async def test_a_recorded_round_1_is_undone_like_any_posted_round_before_remove(
     )
     with pytest.raises(CaseworkValidationError, match="Round 1 is posted: undo Posted first"):
         await casework.retire_addition(YEAR, out.addition.id, "Entered in error", ACTOR)
-
-
-def test_the_repository_reads_the_mark_reviewed_stamp() -> None:
-    from types import SimpleNamespace
-
-    from api.services.financial_aid_intake_repository import _addition
-
-    record = SimpleNamespace(
-        id="add000000000rul",
-        year=YEAR,
-        household_cm_id=EMMA_HOUSEHOLD,
-        person_cm_id=EMMA,
-        program_key="summer",
-        session_cm_id=WINTER,
-        ask=290,
-        source="registration_ask",
-        reason="Registration ask",
-        actor="system:intake",
-        reviewed_at="2027-03-03 17:00:00.000Z",
-        reviewed_by=ACTOR,
-    )
-    parsed = _addition(record)
-    assert (parsed.reviewed_at, parsed.reviewed_by) == ("2027-03-03 17:00:00.000Z", ACTOR)
-    assert parsed.reviewed
 
 
 # -- the season's figures (owner Q5-A is a number-meaning ruling): Committed and Posted move by CampMinder's money, and

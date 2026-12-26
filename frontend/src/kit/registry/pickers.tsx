@@ -241,15 +241,8 @@ export const entries: KitEntry[] = [
     'picker.native-request-type',
     'requestType',
     ['components/MergeRequestsModal.tsx'],
-    ['picker.native-request-type-sm'],
+    ['picker.native-audit-person'],
     'Captured native select look requestType.'
-  ),
-  native(
-    'picker.native-request-type-sm',
-    'requestTypeSm',
-    ['components/SplitRequestModal.tsx'],
-    ['picker.native-request-type', 'picker.native-audit-person'],
-    'Captured native select look requestTypeSm.'
   ),
   native(
     'picker.native-forecast-week',
@@ -318,7 +311,7 @@ export const entries: KitEntry[] = [
     'picker.native-audit-person',
     'auditPerson',
     ['components/admin/audit/AuditLogTab.tsx', 'components/admin/audit/auditStyles.ts'],
-    ['picker.native-sync-control', 'picker.native-request-type-sm'],
+    ['picker.native-sync-control', 'picker.native-request-type'],
     'Captured native select look auditPerson.'
   ),
   native(
