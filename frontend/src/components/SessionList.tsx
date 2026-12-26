@@ -22,6 +22,7 @@ import { usePendingRequestCounts } from '../hooks/session/pendingRequests'
 import { Permission } from '../constants/permissions'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
+import { queryKeys } from '../utils/queryKeys'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
 import { campToday, formatShortDate } from '../kit/dates'
 import { PageBand } from '../kit/PageBand'
@@ -495,7 +496,7 @@ export default function SessionList() {
   // Fetch statistics for each session
   const statisticsQueries = useQueries({
     queries: sessions.map((session) => ({
-      queryKey: ['sessionStatistics', session.id, session.session_type],
+      queryKey: queryKeys.sessionStats(session.id, session.session_type),
       queryFn: async () => {
         const isMain = isMainSession(session)
 

@@ -48,7 +48,7 @@ vi.mock('../../hooks/useOptimisticValidation', () => ({
     conflicts: state.conflicts,
     hasConflicts: state.conflicts.length > 0,
     canSubmit: true,
-    validateChange: () => {},
+    validateChange: () => state.conflicts,
     clearConflicts: () => {},
   }),
 }))
