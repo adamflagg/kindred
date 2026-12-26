@@ -3,7 +3,8 @@
 Staff type it on Manage > Registration (config ``session_availability``, ``capacity_override``): the most campers they
 would enroll, never below the budget goal, with room left over. It is not camp's physical limit, and cabins never stand
 in for it: a bunk plan says who is placed, and it changes until the session starts. None typed means "Max not set",
-which no page reads as open space.
+which no page reads as open space. A typed 0 reads as none too, except an all-gender cabin's, where it is no places
+(owner, 2026-12-26): a cabin nobody will sleep in would otherwise leave its whole session "Max not set".
 
 A session counts its all-gender cabins' campers, so its Max adds theirs, as its goal does (``session_goals``). A Max is
 compared with ENROLLED campers only.
@@ -43,7 +44,7 @@ def own_max(configs: SessionConfigs, key: int | str) -> int | None:
 
 
 def cabin_max(configs: SessionConfigs, key: int | str) -> int | None:
-    """The Max typed for one all-gender cabin. A 0 is no places, so one nobody will sleep in can say so."""
+    """The Max typed for one all-gender cabin; a 0 is no places."""
     value = (configs.get(key) or {}).get("capacity_override")
     return None if value is None or value == "" else int(value)
 

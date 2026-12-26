@@ -522,6 +522,23 @@ describe('a Max below the goal', () => {
     expect(written()).toEqual(['session_1002'])
   })
 
+  it("last year's goal over a cabin's Max of 0 is left out, and a session's 0 is a blank", async () => {
+    const ag = (year: number) => session(year, 2001, 'AG Session 2', 'ag', { parent_id: 1002 })
+    backend.sessions = [...SESSIONS, ag(2025), ag(2026)]
+    backend.config = [
+      max(2026, 0, 'now'),
+      goal(2025, 150),
+      configRow('session_availability', 2026, '2001', range(null, null, 0), 'cabin'),
+      configRow('budget', 2025, 'session_2001', { participant_goal: 8 }),
+    ]
+    const { user } = await open()
+    await copyButton()
+    expect(screen.getByText(/goal 8 is above this year's Max, 0/)).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 1 value from 2025'))
+    expect(written()).toEqual(['session_1001'])
+  })
+
   it('a pair last year held that way copies its goal and leaves the Max', async () => {
     backend.config = [max(2025, 90), goal(2025, 100)]
     const { user } = await open()

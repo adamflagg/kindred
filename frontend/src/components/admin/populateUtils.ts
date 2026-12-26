@@ -243,7 +243,9 @@ export function leftOutPairs(
 ): Record<'caps' | 'goals', Map<PreviewSessionItem, number>> {
   const goals = new Map(
     budgetItems.flatMap((i) =>
-      i.existingValue === null && i.against && itemGoal(i) > i.against ? [[i, i.against]] : []
+      i.existingValue === null && i.against !== undefined && itemGoal(i) > i.against
+        ? [[i, i.against]]
+        : []
     )
   )
   const copied = new Map(
@@ -524,6 +526,11 @@ export function buildPreview(
     const value = keysOf(records.find((c) => c.config_key === key)?.value)[figure]
     return typeof value === 'number' ? value : undefined
   }
+  /** This year's Max, or undefined. A 0 is a blank, except an all-gender cabin's, which is no places. */
+  const maxNow = (key: string, cabin: boolean) => {
+    const max = figureNow(curGradeConfig, key, 'capacity_override')
+    return max === 0 && !cabin ? undefined : max
+  }
 
   for (const prev of prevGradeConfig) {
     // Handle threshold separately
@@ -590,7 +597,7 @@ export function buildPreview(
         curBudgetConfig.find((c) => c.config_key === newKey),
         carried
       ),
-      against: figureNow(curGradeConfig, newKey.replace(/^session_/, ''), 'capacity_override'),
+      against: maxNow(newKey.replace(/^session_/, ''), match.currentSession.session_type === 'ag'),
     })
   }
 
@@ -611,7 +618,7 @@ export function buildPreview(
         curBudgetConfig.find((c) => c.config_key === newKey),
         carried
       ),
-      against: figureNow(curGradeConfig, newKey.replace(/^session_/, ''), 'capacity_override'),
+      against: maxNow(newKey, false),
     })
   }
 
