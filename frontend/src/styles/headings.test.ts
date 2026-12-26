@@ -56,10 +56,12 @@ const REM: Readonly<Record<string, number>> = {
   xl: 20,
   '2xl': 24,
   '3xl': 30,
+  '4xl': 36,
+  '5xl': 48,
 }
 const sizeOf = (className: string): number | null => {
   for (const c of className.split(/\s+/)) {
-    const named = /^text-(xs|sm|base|lg|xl|2xl|3xl)$/.exec(c)?.[1]
+    const named = /^text-(xs|sm|base|lg|[2-5]?xl)$/.exec(c)?.[1]
     if (named !== undefined) return REM[named] ?? null
     const px = /^text-\[([\d.]+)(px|rem|em)\]$/.exec(c)
     if (px) return Number(px[1]) * (px[2] === 'px' ? 1 : 16)
@@ -70,7 +72,8 @@ const sizeOf = (className: string): number | null => {
 /** Whether a heading with these classes should take the small rule. */
 const wantsSmall = (className: string): boolean => {
   const size = sizeOf(className)
-  return size !== null && size <= 14 && !/(^|\s)(sm|md|lg):text-(base|lg|xl|\dxl)/.test(className)
+  const wider = className.match(/(?<=(^|\s)(sm|md|lg|xl|2xl):)text-\S+/g) ?? []
+  return size !== null && size <= 14 && !wider.some((c) => (sizeOf(c) ?? 0) > 14)
 }
 
 /** The shared looks a heading takes its classes from by name. */
@@ -124,6 +127,14 @@ describe('heading styles', () => {
     expect(smallRule()).toBeDefined()
     expect(isSmall('h3', 'font-display text-sm font-bold sm:text-base')).toBe(false)
   })
+
+  it.each(['xl:text-base', '2xl:text-lg', 'md:text-4xl', 'sm:text-[16px]', 'lg:text-[14.5px]'])(
+    'counts a heading that is 14px and then %s as a title',
+    (grown) => {
+      expect(wantsSmall(`text-sm font-bold ${grown}`)).toBe(false)
+      expect(wantsSmall('text-sm font-bold sm:text-[13px]')).toBe(true)
+    }
+  )
 
   it('every heading written in the app falls on the side its size says', () => {
     const wrong: string[] = []
