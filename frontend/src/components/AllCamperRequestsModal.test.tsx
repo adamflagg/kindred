@@ -327,6 +327,7 @@ describe('AllCamperRequestsModal cards', () => {
   })
 
   it('draws a card for each age preference when the answers disagree', async () => {
+    // As the sync leaves them: the dropdown answer stands, the one from the family's words waits.
     bunkRequestsFixture = [
       {
         id: 'req1',
@@ -342,8 +343,8 @@ describe('AllCamperRequestsModal cards', () => {
         request_type: 'age_preference',
         age_preference_target: 'older',
         status: 'resolved',
-        source_field: 'bunk_with',
-        original_text: 'With the older kids please',
+        source_field: 'socialize_with',
+        original_text: 'Kids their own grade and one grade above',
         year: 2026,
       },
       {
@@ -351,8 +352,8 @@ describe('AllCamperRequestsModal cards', () => {
         request_type: 'age_preference',
         age_preference_target: 'younger',
         status: 'pending',
-        source_field: 'socialize_with',
-        original_text: 'Kids in the grade below',
+        source_field: 'bunk_request_form',
+        original_text: 'With the younger kids please',
         year: 2026,
       },
     ]
@@ -364,10 +365,10 @@ describe('AllCamperRequestsModal cards', () => {
     expect(cards).toHaveLength(3)
     const [, older, younger] = cards.map((card) => within(card))
     expect(older!.getByRole('button', { name: 'Prefers older' })).toBeInTheDocument()
-    expect(older!.getByText('With the older kids please')).toBeInTheDocument()
+    expect(older!.getByText('Kids their own grade and one grade above')).toBeInTheDocument()
     expect(older!.queryByText('Viewing')).toBeNull()
     expect(younger!.getByRole('button', { name: 'Prefers younger' })).toBeInTheDocument()
-    expect(younger!.getByText('Kids in the grade below')).toBeInTheDocument()
+    expect(younger!.getByText('With the younger kids please')).toBeInTheDocument()
     expect(younger!.getByText('Viewing')).toBeInTheDocument()
     // One heading for the pair, above both.
     expect(screen.getAllByText('Age preference', { selector: 'span' })).toHaveLength(1)
