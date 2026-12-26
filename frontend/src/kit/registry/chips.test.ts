@@ -55,7 +55,7 @@ describe('chip registry', () => {
   })
 
   it('settles the pill, its sizes, the mark and the count, and leaves five looks on the list', () => {
-    // Owner, 2026-12-23 (#3802): one pill plus a tiny square. What stays is kept for now, not marked final.
+    // Owner, 2026-12-23 (#3802): one pill plus a tiny square; `row` is the roomier pill he asked for on 2026-12-26. What stays is kept for now, not marked final.
     const ids = (status: string) =>
       entries
         .filter((e) => e.status === status)
@@ -77,6 +77,7 @@ describe('chip registry', () => {
       'chip.mark',
       'chip.pill',
       'chip.role',
+      'chip.row',
       'chip.soft',
       'chip.tip',
     ])
