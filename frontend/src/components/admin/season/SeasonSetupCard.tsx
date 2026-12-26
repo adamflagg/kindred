@@ -46,9 +46,12 @@ const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(
 /** "Goals not saved: <the server's words>. Saved: fees, registration dates." */
 function failureWords({ saved, failed }: SaveOutcome): string {
   if (failed === null) return ''
-  const refused = `${sentence(failed.part)} not saved: ${failed.message}`
-  if (saved.length === 0) return refused
-  return `${refused.replace(/\.$/, '')}. Saved: ${saved.join(', ')}.`
+  // Goals are written in two goes, the lowered ones first
+  const partly = saved.includes(failed.part)
+  const rest = saved.filter((part) => part !== failed.part)
+  const refused = `${partly ? `Some ${failed.part}` : sentence(failed.part)} not saved: ${failed.message}`
+  if (rest.length === 0) return refused
+  return `${refused.replace(/\.$/, '')}. Saved: ${rest.join(', ')}.`
 }
 
 export function SeasonSetupCard() {

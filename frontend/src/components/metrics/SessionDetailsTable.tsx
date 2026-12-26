@@ -126,16 +126,19 @@ export function SessionDetailsTable({
     ...rows.map((row) => [
       rowName(row) +
         (row.retired ? ` (${unmatchedLabel(row.otherLength, currentYear)})` : '') +
-        (row.together ? ` (${row.together})` : ''),
+        (row.together ? ` (${row.together})` : '') +
+        (row.maxWith ? ` (capacity with ${row.maxWith})` : ''),
       row.enrolled,
-      row.capacity,
+      row.noMax ?? row.capacity,
       row.utilization === null ? null : Math.round(row.utilization * 10) / 10,
       ...(comparing ? [row.priorEnrolled, row.delta] : []),
     ]),
     [
-      TOTAL_LABEL + (totalCompared ? ` (${totalCompared})` : ''),
+      TOTAL_LABEL +
+        (totalCompared ? ` (${totalCompared})` : '') +
+        (totals.inMax === null ? '' : ` (capacity: ${formatCount(totals.inMax)} compared)`),
       totals.enrolled,
-      totals.capacity,
+      totals.capacity ?? notSet(),
       totals.utilization === null ? null : Math.round(totals.utilization * 10) / 10,
       ...(comparing ? [totals.priorEnrolled, totals.delta] : []),
     ],

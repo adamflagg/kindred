@@ -2,7 +2,7 @@
 
 Session fill lists this year's sessions in session order (ruling 1, B). Its total is Forecast's: every session
 this year against every one last year (owner, 2026-12-23; ``build_total``), with Forecast's grey rows for what no
-session's row counts. Each row's beds, cabin groups and waitlist
+session's row counts. Each row's Max, cabin groups and waitlist
 come from the Availability page's own read (``SessionAvailabilityService``), its goal from the budget
 config with its all-gender cabins' added, as Forecast adds them (``session_goals.py``), and its
 comparison from its own match last year (ruling #15), read at the same registration day all year
@@ -14,7 +14,7 @@ comparison from its own match last year (ruling #15), read at the same registrat
   ``count_campers_once``);
 - a split (several sessions this year continue one of last year's) compares as one program, as Velocity,
   Cancellations and Waitlist count it (``lineage_row_map``): every part against that session, each camper once on
-  both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, beds and waitlist;
+  both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, Max and waitlist;
 - a merge (one session this year continues several of last year's) counts last year's campers once each across
   them too (``campers_once_per_row``), so a camper who held both halves is not a drop. Between rows Session fill
   still counts camper-sessions: a camper in two sessions no link joins counts in each, and in the total twice.

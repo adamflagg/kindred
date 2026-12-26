@@ -137,6 +137,10 @@ export function CopyPanel({
   const counts = copyCounts(preview, ticked)
   const leftOut = leftOutPairs(preview, ticked)
   const groups = new Set(COPY_GROUPS.filter((g) => ticked.has(g) && counts[g] > 0))
+  /** What a group leaves out is said with it ticked, or when it has nothing to tick for. */
+  const says = (g: CopyGroup) => groups.has(g) || counts[g] === 0
+  const leftOutGoals = says('goals') ? [...leftOut.goals] : []
+  const leftOutCaps = says('caps') ? [...leftOut.caps] : []
   const count = [...groups].reduce((n, g) => n + counts[g], 0)
   const { unmatchedSessionNames } = preview.summary
   // Most seasons type no Max, so a line for them would say nothing.
@@ -199,8 +203,7 @@ export function CopyPanel({
           Not matched to a {lastYear} session: {unmatchedSessionNames.join(', ')}
         </p>
       )}
-      {/* Shown with the fees ticked, or when there is none to tick. */}
-      {(groups.has('fees') || counts.fees === 0) && preview.priceSkipped.length > 0 && (
+      {says('fees') && preview.priceSkipped.length > 0 && (
         <div className={`${KIT_AMBER_NOTE} mt-1`}>
           Not copied, set these fees yourself:
           <ul className={`${KIT_SMALL} ml-5 list-disc`}>
@@ -213,16 +216,16 @@ export function CopyPanel({
         </div>
       )}
       {/* The save refuses a Max below its goal (#2942). Shown as the fees' list is. */}
-      {[...leftOut.goals.keys(), ...leftOut.caps.keys()].length > 0 && (
+      {leftOutGoals.length + leftOutCaps.length > 0 && (
         <div className={`${KIT_AMBER_NOTE} mt-1`}>
           Not copied:
           <ul className={`${KIT_SMALL} ml-5 list-disc`}>
-            {[...leftOut.goals].map(([item, max]) => (
+            {leftOutGoals.map(([item, max]) => (
               <li key={item.newConfigKey}>
                 {`${item.sessionName}: goal ${held(item.previousValue, 'participant_goal')} is above this year's Max, ${String(max)}`}
               </li>
             ))}
-            {[...leftOut.caps].map(([item, goal]) => (
+            {leftOutCaps.map(([item, goal]) => (
               <li key={item.newConfigKey}>
                 {`${item.sessionName}: Max ${held(item.previousValue, 'capacity_override')} is below this year's goal, ${String(goal)}`}
               </li>

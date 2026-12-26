@@ -535,6 +535,19 @@ describe('a Max below the goal', () => {
     await user.click(await copyButton())
     await waitFor(() => expect(written()).toEqual(['session_1001']))
   })
+
+  it('names a left-out Max only once the Maxes are ticked, while others can still copy', async () => {
+    backend.config = [
+      max(2025, 90),
+      configRow('session_availability', 2025, '1002', range(null, null, 60)),
+      goal(2026, 100, 'now'),
+    ]
+    const { user } = await open()
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    expect(screen.queryByText(/Not copied/)).toBeNull()
+    await user.click(tick(/^Max/))
+    expect(screen.getByText("Session 1: Max 90 is below this year's goal, 100")).toBeInTheDocument()
+  })
 })
 
 describe('what someone else saves while the panel is open', () => {

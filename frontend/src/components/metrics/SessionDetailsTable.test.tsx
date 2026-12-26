@@ -354,6 +354,24 @@ describe("SessionDetailsTable: each session's Max (#2942, owner 2026-12-23)", ()
     expect(cells('Total placements')).toEqual(['36', '40', '90.0%'])
   })
 
+  it('the file says what the screen says: no Max, whose row counts it, and how many campers a percent compares', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    show([
+      { ...s('Session A', 30), utilization: 90, max_with: ['Session B'] },
+      unset('Session B', 6, { max_with: ['Session A'] }),
+      unset('Session C', 5),
+    ])
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(String(writeText.mock.calls[0]?.[0]).split('\n').slice(1)).toEqual([
+      'Session A (capacity with Session B)\t30\t40\t90',
+      'Session B\t6\tcounted with Session A\t',
+      'Session C\t5\tnot set\t',
+      'Total placements (capacity: 36 compared)\t41\t40\t90',
+    ])
+  })
+
   it('says nothing of a Max on a session nobody is in', () => {
     expect(show([unset('Session A', 0), s('Session B', 5)])('Session A')).toEqual(['0', '—', '—'])
   })
