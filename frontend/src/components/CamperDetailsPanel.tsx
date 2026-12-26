@@ -1,7 +1,7 @@
 import { Fragment, useState, useCallback, useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
 import { keepSeason } from '../utils/programUrls'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   X,
   Calendar,
@@ -282,6 +282,7 @@ export default function CamperDetailsPanel({
   const [isClosing, setIsClosing] = useState(false)
   const animationPhase: AnimationPhase = requestClose || isClosing ? 'exiting' : 'entering'
   const currentYear = useYear()
+  const queryClient = useQueryClient()
 
   // Collapsible section states
   const [expandedSections, setExpandedSections] = useState({
@@ -541,7 +542,11 @@ export default function CamperDetailsPanel({
     )
 
   // Fetch person data for siblings query
-  const { data: person, isLoadingError: personFailed } = useQuery({
+  const {
+    data: person,
+    isLoadingError: personFailed,
+    refetch: refetchPerson,
+  } = useQuery({
     queryKey: queryKeys.personForSiblings(camperId, currentYear),
     queryFn: async () => {
       const personId = parseInt(camperId)
@@ -607,7 +612,11 @@ export default function CamperDetailsPanel({
   // Siblings by the camper record's rule (owner ruling 2026-09-22): enrolled
   // only, every kid program including family camp and TLI/SCIT, no grade
   // filter, and no family-camp day group shown as a cabin.
-  const { siblings, error: siblingsError } = useSiblings(
+  const {
+    siblings,
+    error: siblingsError,
+    refetch: refetchSiblings,
+  } = useSiblings(
     person?.household_id,
     camperId ? parseInt(camperId, 10) : null,
     currentYear,
@@ -838,16 +847,27 @@ export default function CamperDetailsPanel({
     )
   }
 
+  // The reads behind the panel usually fail together, so one press brings all of them back.
+  const retryPanel = () => {
+    void refetchCamper()
+    if (personFailed) void refetchPerson()
+    if (siblingsError) void refetchSiblings()
+    if (journeyError) {
+      const personCmId = journeyPersonCmId ?? 0
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.camperJourney(personCmId, currentYear),
+      })
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.enrolledCampers(personCmId, currentYear),
+      })
+    }
+  }
+
   // Not found, or not read
   if (!camper) {
     const note =
       camperFailed && !(camperError instanceof PersonNotFound) ? (
-        <LoadError
-          frame={embedded}
-          label="camper"
-          error={camperError}
-          onRetry={() => void refetchCamper()}
-        />
+        <LoadError frame={embedded} label="camper" error={camperError} onRetry={retryPanel} />
       ) : (
         <EmptyPanel frame={embedded} title="Camper not found" />
       )

@@ -8,9 +8,8 @@ import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../kit/tokens'
+import { KIT_BTN, KIT_FIELD_GLYPH, KIT_FIELD_SEARCH } from '../kit/tokens'
 import { StateLine } from '../kit/States'
-import { KIT_BTN } from '../kit/tokens'
 
 interface EditableRequestTargetProps {
   requestType: string
