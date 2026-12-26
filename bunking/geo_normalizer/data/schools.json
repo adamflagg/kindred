@@ -102451,5 +102451,11170 @@
       "city": "Rialto",
       "state": "CA"
     }
+  },
+  "more_places": {
+    "Abc Little School": [
+      {
+        "city": "Van Nuys",
+        "coords": [
+          34.188,
+          -118.4317
+        ]
+      }
+    ],
+    "Abraham Lincoln Elementary": [
+      {
+        "city": "Cupertino",
+        "coords": [
+          37.3152,
+          -122.0544
+        ]
+      },
+      {
+        "city": "Palm Desert",
+        "coords": [
+          33.7344,
+          -116.3731
+        ]
+      },
+      {
+        "city": "La Crescenta",
+        "coords": [
+          34.2279,
+          -118.2526
+        ]
+      },
+      {
+        "city": "Corona Del Mar",
+        "coords": [
+          33.61,
+          -117.8607
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5714,
+          -121.3135
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7412,
+          -117.902
+        ]
+      },
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.4407,
+          -122.7367
+        ]
+      }
+    ],
+    "Academy For Advancement Of Children With Autism": [
+      {
+        "city": "West Hills",
+        "coords": [
+          34.2062,
+          -118.6563
+        ]
+      }
+    ],
+    "Academy Of Innovation": [
+      {
+        "city": "Hemet",
+        "coords": [
+          33.7317,
+          -116.9578
+        ]
+      }
+    ],
+    "Adams Elementary": [
+      {
+        "city": "Costa Mesa",
+        "coords": [
+          33.6742,
+          -117.9327
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9445,
+          -117.4351
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7618,
+          -117.118
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7177,
+          -117.8965
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0093,
+          -121.3155
+        ]
+      }
+    ],
+    "Addams Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8529,
+          -118.1911
+        ]
+      }
+    ],
+    "Adelante High": [
+      {
+        "city": "Kettleman City",
+        "coords": [
+          36.0077,
+          -119.962
+        ]
+      }
+    ],
+    "Alamo Elementary": [
+      {
+        "city": "Alamo",
+        "coords": [
+          37.8672,
+          -122.03
+        ]
+      },
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3521,
+          -122.0016
+        ]
+      }
+    ],
+    "Alcott Elementary": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9547,
+          -117.3641
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8326,
+          -117.2211
+        ]
+      }
+    ],
+    "Alice Birney Elementary": [
+      {
+        "city": "Colton",
+        "coords": [
+          34.0784,
+          -117.3108
+        ]
+      }
+    ],
+    "All Saints Academy Of Stockton": [
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9319,
+          -121.2868
+        ]
+      }
+    ],
+    "Almond Elementary": [
+      {
+        "city": "Los Altos",
+        "coords": [
+          37.3838,
+          -122.1014
+        ]
+      }
+    ],
+    "Alta Loma Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0428,
+          -118.339
+        ]
+      }
+    ],
+    "Alta Vista Elementary": [
+      {
+        "city": "Porterville",
+        "coords": [
+          36.0583,
+          -118.9661
+        ]
+      },
+      {
+        "city": "Los Gatos",
+        "coords": [
+          37.2394,
+          -121.9415
+        ]
+      }
+    ],
+    "Alvarado Elementary": [
+      {
+        "city": "Union City",
+        "coords": [
+          37.5955,
+          -122.0768
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7537,
+          -122.4385
+        ]
+      }
+    ],
+    "Amerimont Academy": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8439,
+          -117.7758
+        ]
+      }
+    ],
+    "Anderson Elementary": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7609,
+          -117.974
+        ]
+      }
+    ],
+    "Andrew Carnegie Middle": [
+      {
+        "city": "Orangevale",
+        "coords": [
+          38.672,
+          -121.2337
+        ]
+      }
+    ],
+    "Andrew Jackson Elementary": [
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7326,
+          -117.9093
+        ]
+      },
+      {
+        "city": "Selma",
+        "coords": [
+          36.5842,
+          -119.614
+        ]
+      }
+    ],
+    "Antelope Elementary": [
+      {
+        "city": "Coleville",
+        "coords": [
+          38.5672,
+          -119.5084
+        ]
+      },
+      {
+        "city": "Littlerock",
+        "coords": [
+          34.5587,
+          -117.9531
+        ]
+      }
+    ],
+    "Anza Elementary": [
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8344,
+          -118.3649
+        ]
+      }
+    ],
+    "Apollo High": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2695,
+          -118.7358
+        ]
+      }
+    ],
+    "Arlington Heights Elementary": [
+      {
+        "city": "Citrus Heights",
+        "coords": [
+          38.6863,
+          -121.3144
+        ]
+      }
+    ],
+    "Arroyo Elementary": [
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0663,
+          -117.7815
+        ]
+      },
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2734,
+          -118.7932
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7666,
+          -117.7857
+        ]
+      }
+    ],
+    "Arroyo High": [
+      {
+        "city": "San Lorenzo",
+        "coords": [
+          37.6803,
+          -122.1388
+        ]
+      }
+    ],
+    "Arroyo Vista Elementary": [
+      {
+        "city": "South Pasadena",
+        "coords": [
+          34.1138,
+          -118.167
+        ]
+      }
+    ],
+    "Baker Elementary": [
+      {
+        "city": "El Monte",
+        "coords": [
+          34.0662,
+          -118.0159
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.6985,
+          -117.1075
+        ]
+      }
+    ],
+    "Balboa Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.6873,
+          -117.1084
+        ]
+      }
+    ],
+    "Bancroft Elementary": [
+      {
+        "city": "Walnut Creek",
+        "coords": [
+          37.9293,
+          -122.0379
+        ]
+      }
+    ],
+    "Bancroft Middle": [
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7283,
+          -122.1474
+        ]
+      }
+    ],
+    "Banyan Elementary": [
+      {
+        "city": "Newbury Park",
+        "coords": [
+          34.1581,
+          -118.953
+        ]
+      }
+    ],
+    "Barton Elementary": [
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1397,
+          -117.2386
+        ]
+      }
+    ],
+    "Baywood Elementary": [
+      {
+        "city": "San Mateo",
+        "coords": [
+          37.5527,
+          -122.3319
+        ]
+      }
+    ],
+    "Bear Valley Elementary": [
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.9348,
+          -117.2078
+        ]
+      }
+    ],
+    "Bella Vista Elementary": [
+      {
+        "city": "Monterey Park",
+        "coords": [
+          34.0347,
+          -118.1373
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8002,
+          -122.2374
+        ]
+      },
+      {
+        "city": "Desert Hot Springs",
+        "coords": [
+          33.9817,
+          -116.5145
+        ]
+      },
+      {
+        "city": "San Ramon",
+        "coords": [
+          37.7518,
+          -121.9188
+        ]
+      }
+    ],
+    "Belleview Elementary": [
+      {
+        "city": "Sonora",
+        "coords": [
+          38.035,
+          -120.2721
+        ]
+      }
+    ],
+    "Bellevue Elementary": [
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.3973,
+          -122.7354
+        ]
+      }
+    ],
+    "Belvedere Elementary": [
+      {
+        "city": "Highland",
+        "coords": [
+          34.1487,
+          -117.2326
+        ]
+      }
+    ],
+    "Benjamin Franklin Elementary": [
+      {
+        "city": "La Quinta",
+        "coords": [
+          33.6789,
+          -116.3061
+        ]
+      },
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1622,
+          -118.2966
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.8939,
+          -117.3203
+        ]
+      }
+    ],
+    "Bethany Christian School": [
+      {
+        "city": "Sierra Madre",
+        "coords": [
+          34.1639,
+          -118.0531
+        ]
+      },
+      {
+        "city": "Wasco",
+        "coords": [
+          35.5945,
+          -119.3362
+        ]
+      }
+    ],
+    "Bethel Baptist School": [
+      {
+        "city": "Carson",
+        "coords": [
+          33.8321,
+          -118.2488
+        ]
+      }
+    ],
+    "Big Springs Elementary": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2983,
+          -118.7026
+        ]
+      }
+    ],
+    "Birney Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7768,
+          -119.7742
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.811,
+          -118.2006
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7562,
+          -117.1481
+        ]
+      }
+    ],
+    "Bishop Elementary": [
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3868,
+          -122.0246
+        ]
+      }
+    ],
+    "Bonita Elementary": [
+      {
+        "city": "Crows Landing",
+        "coords": [
+          37.3921,
+          -121.0768
+        ]
+      }
+    ],
+    "Boulder Creek Elementary": [
+      {
+        "city": "Boulder Creek",
+        "coords": [
+          37.1225,
+          -122.1243
+        ]
+      }
+    ],
+    "Bradley Elementary": [
+      {
+        "city": "Watsonville",
+        "coords": [
+          36.9763,
+          -121.807
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1235,
+          -117.2725
+        ]
+      }
+    ],
+    "Brentwood Elementary": [
+      {
+        "city": "Victorville",
+        "coords": [
+          34.5223,
+          -117.3582
+        ]
+      }
+    ],
+    "Bret Harte Elementary": [
+      {
+        "city": "Corcoran",
+        "coords": [
+          36.0952,
+          -119.5683
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6028,
+          -121.0059
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5442,
+          -121.4773
+        ]
+      }
+    ],
+    "Bret Harte Middle": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7997,
+          -122.2068
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2125,
+          -121.845
+        ]
+      }
+    ],
+    "Bridge Street Elementary": [
+      {
+        "city": "Yuba City",
+        "coords": [
+          39.1342,
+          -121.6162
+        ]
+      }
+    ],
+    "Bridgeport Elementary": [
+      {
+        "city": "Valencia",
+        "coords": [
+          34.4268,
+          -118.5503
+        ]
+      }
+    ],
+    "Bridges Academy": [
+      {
+        "city": "Lemoore",
+        "coords": [
+          36.306,
+          -119.8
+        ]
+      },
+      {
+        "city": "Studio City",
+        "coords": [
+          34.1416,
+          -118.3952
+        ]
+      }
+    ],
+    "Bridges Community Day": [
+      {
+        "city": "Glendora",
+        "coords": [
+          34.1119,
+          -117.8478
+        ]
+      }
+    ],
+    "Brookside Elementary": [
+      {
+        "city": "Beaumont",
+        "coords": [
+          33.9608,
+          -116.9862
+        ]
+      },
+      {
+        "city": "Oak Park",
+        "coords": [
+          34.172,
+          -118.7557
+        ]
+      },
+      {
+        "city": "Willits",
+        "coords": [
+          39.4122,
+          -123.3609
+        ]
+      }
+    ],
+    "Browns Valley Elementary": [
+      {
+        "city": "Napa",
+        "coords": [
+          38.3049,
+          -122.3404
+        ]
+      },
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3828,
+          -121.9827
+        ]
+      }
+    ],
+    "Bryant Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7837,
+          -118.1451
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9896,
+          -117.3788
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7517,
+          -122.4047
+        ]
+      }
+    ],
+    "Buena Vista Elementary": [
+      {
+        "city": "Tulare",
+        "coords": [
+          36.1826,
+          -119.4388
+        ]
+      },
+      {
+        "city": "Carlsbad",
+        "coords": [
+          33.1698,
+          -117.3426
+        ]
+      },
+      {
+        "city": "Lompoc",
+        "coords": [
+          34.7094,
+          -120.4647
+        ]
+      },
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.5543,
+          -118.0377
+        ]
+      },
+      {
+        "city": "Walnut Creek",
+        "coords": [
+          37.9134,
+          -122.0702
+        ]
+      }
+    ],
+    "Buena Vista High": [
+      {
+        "city": "Lakewood",
+        "coords": [
+          33.8579,
+          -118.1478
+        ]
+      }
+    ],
+    "Burbank Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7729,
+          -118.1645
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6193,
+          -121.0253
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7005,
+          -117.1385
+        ]
+      }
+    ],
+    "Burroughs High": [
+      {
+        "city": "Ridgecrest",
+        "coords": [
+          35.6356,
+          -117.6606
+        ]
+      }
+    ],
+    "Cabrillo Elementary": [
+      {
+        "city": "Fremont",
+        "coords": [
+          37.5517,
+          -122.0236
+        ]
+      },
+      {
+        "city": "Pacifica",
+        "coords": [
+          37.5979,
+          -122.4967
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7208,
+          -117.2335
+        ]
+      }
+    ],
+    "Cabrillo High": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7937,
+          -118.2158
+        ]
+      }
+    ],
+    "California Avenue Elementary": [
+      {
+        "city": "Vista",
+        "coords": [
+          33.2078,
+          -117.2473
+        ]
+      }
+    ],
+    "California Elementary": [
+      {
+        "city": "Costa Mesa",
+        "coords": [
+          33.6889,
+          -117.9257
+        ]
+      },
+      {
+        "city": "West Covina",
+        "coords": [
+          34.0559,
+          -117.9469
+        ]
+      }
+    ],
+    "California High": [
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9436,
+          -118.0232
+        ]
+      }
+    ],
+    "Calvary Chapel Academy": [
+      {
+        "city": "Yorba Linda",
+        "coords": [
+          33.8884,
+          -117.8061
+        ]
+      }
+    ],
+    "Calvary Chapel Christian School": [
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.9471,
+          -117.1735
+        ]
+      },
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6897,
+          -118.1646
+        ]
+      }
+    ],
+    "Calvary Christian Academy": [
+      {
+        "city": "La Puente",
+        "coords": [
+          34.0361,
+          -117.9704
+        ]
+      }
+    ],
+    "Calvary Christian School": [
+      {
+        "city": "Banning",
+        "coords": [
+          33.9373,
+          -116.9222
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.511,
+          -121.4476
+        ]
+      },
+      {
+        "city": "Hollister",
+        "coords": [
+          36.8327,
+          -121.3748
+        ]
+      },
+      {
+        "city": "Pacific Palisades",
+        "coords": [
+          34.0484,
+          -118.5533
+        ]
+      }
+    ],
+    "Cambridge Elementary": [
+      {
+        "city": "Orange",
+        "coords": [
+          33.7941,
+          -117.8436
+        ]
+      },
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3328,
+          -121.9512
+        ]
+      }
+    ],
+    "Cameron Elementary": [
+      {
+        "city": "West Covina",
+        "coords": [
+          34.0619,
+          -117.9189
+        ]
+      }
+    ],
+    "Canyon High": [
+      {
+        "city": "Canyon Country",
+        "coords": [
+          34.4292,
+          -118.4736
+        ]
+      }
+    ],
+    "Canyon View Elementary": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.7268,
+          -117.7544
+        ]
+      }
+    ],
+    "Capri Elementary": [
+      {
+        "city": "Encinitas",
+        "coords": [
+          33.0753,
+          -117.2886
+        ]
+      }
+    ],
+    "Carver Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8122,
+          -118.1279
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7398,
+          -117.0707
+        ]
+      },
+      {
+        "city": "San Marino",
+        "coords": [
+          34.1258,
+          -118.0895
+        ]
+      }
+    ],
+    "Castle Rock Elementary": [
+      {
+        "city": "Castella",
+        "coords": [
+          41.143,
+          -122.3166
+        ]
+      },
+      {
+        "city": "Diamond Bar",
+        "coords": [
+          33.9724,
+          -117.8432
+        ]
+      }
+    ],
+    "Cedarwood Elementary": [
+      {
+        "city": "Magalia",
+        "coords": [
+          39.8537,
+          -121.597
+        ]
+      }
+    ],
+    "Centennial Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3716,
+          -119.161
+        ]
+      }
+    ],
+    "Centennial High": [
+      {
+        "city": "Corona",
+        "coords": [
+          33.8585,
+          -117.5464
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3988,
+          -119.0974
+        ]
+      }
+    ],
+    "Central Elementary": [
+      {
+        "city": "Banning",
+        "coords": [
+          33.9285,
+          -116.878
+        ]
+      },
+      {
+        "city": "Belmont",
+        "coords": [
+          37.5241,
+          -122.2825
+        ]
+      },
+      {
+        "city": "Rancho Cucamonga",
+        "coords": [
+          34.1091,
+          -117.5929
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7691,
+          -119.8907
+        ]
+      },
+      {
+        "city": "Lemoore",
+        "coords": [
+          36.2435,
+          -119.7802
+        ]
+      },
+      {
+        "city": "Escondido",
+        "coords": [
+          33.1185,
+          -117.0798
+        ]
+      },
+      {
+        "city": "National City",
+        "coords": [
+          32.6761,
+          -117.101
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7535,
+          -117.111
+        ]
+      },
+      {
+        "city": "Imperial Beach",
+        "coords": [
+          32.578,
+          -117.1063
+        ]
+      }
+    ],
+    "Central High": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0315,
+          -118.2536
+        ]
+      }
+    ],
+    "Central High (Continuation)": [
+      {
+        "city": "Morgan Hill",
+        "coords": [
+          37.1539,
+          -121.6788
+        ]
+      }
+    ],
+    "Central Middle": [
+      {
+        "city": "San Carlos",
+        "coords": [
+          37.5012,
+          -122.2619
+        ]
+      }
+    ],
+    "Central Valley High": [
+      {
+        "city": "Shasta Lake",
+        "coords": [
+          40.6769,
+          -122.3743
+        ]
+      }
+    ],
+    "Cerritos Elementary": [
+      {
+        "city": "Glendale",
+        "coords": [
+          34.125,
+          -118.2539
+        ]
+      },
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8106,
+          -118.0169
+        ]
+      }
+    ],
+    "Cesar Chavez Elementary": [
+      {
+        "city": "Coachella",
+        "coords": [
+          33.6881,
+          -116.1869
+        ]
+      },
+      {
+        "city": "Davis",
+        "coords": [
+          38.5545,
+          -121.759
+        ]
+      },
+      {
+        "city": "Greenfield",
+        "coords": [
+          36.3309,
+          -121.2344
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0887,
+          -118.1681
+        ]
+      },
+      {
+        "city": "Madera",
+        "coords": [
+          36.9369,
+          -120.0178
+        ]
+      }
+    ],
+    "Cesar Chavez Middle": [
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9353,
+          -118.2043
+        ]
+      },
+      {
+        "city": "Union City",
+        "coords": [
+          37.5912,
+          -122.0483
+        ]
+      },
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2421,
+          -117.3022
+        ]
+      }
+    ],
+    "Cesar E. Chavez Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3921,
+          -118.881
+        ]
+      },
+      {
+        "city": "Bell Gardens",
+        "coords": [
+          33.9737,
+          -118.1542
+        ]
+      },
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.2052,
+          -119.1667
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9472,
+          -122.3529
+        ]
+      }
+    ],
+    "Cesar E. Chavez High": [
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7187,
+          -117.8671
+        ]
+      }
+    ],
+    "Cesar E. Chavez Middle": [
+      {
+        "city": "Planada",
+        "coords": [
+          37.2854,
+          -120.3257
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.2022,
+          -117.3659
+        ]
+      }
+    ],
+    "Chabot Elementary": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8502,
+          -122.2428
+        ]
+      }
+    ],
+    "Challenger Middle": [
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6409,
+          -117.8283
+        ]
+      }
+    ],
+    "Chaparral Elementary": [
+      {
+        "city": "Chino Hills",
+        "coords": [
+          33.9746,
+          -117.6989
+        ]
+      },
+      {
+        "city": "Claremont",
+        "coords": [
+          34.1165,
+          -117.7082
+        ]
+      },
+      {
+        "city": "Calabasas",
+        "coords": [
+          34.1416,
+          -118.6196
+        ]
+      },
+      {
+        "city": "Poway",
+        "coords": [
+          33.0239,
+          -117.0508
+        ]
+      }
+    ],
+    "Chaparral High": [
+      {
+        "city": "El Cajon",
+        "coords": [
+          32.8175,
+          -116.9807
+        ]
+      },
+      {
+        "city": "Phelan",
+        "coords": [
+          34.4178,
+          -117.5776
+        ]
+      }
+    ],
+    "Chaparral Middle": [
+      {
+        "city": "Diamond Bar",
+        "coords": [
+          33.9953,
+          -117.8185
+        ]
+      }
+    ],
+    "Chapman Elementary": [
+      {
+        "city": "Gardena",
+        "coords": [
+          33.895,
+          -118.3132
+        ]
+      }
+    ],
+    "Chavez Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.6918,
+          -117.1085
+        ]
+      }
+    ],
+    "Christ Lutheran School": [
+      {
+        "city": "Brea",
+        "coords": [
+          33.9168,
+          -117.9099
+        ]
+      },
+      {
+        "city": "West Covina",
+        "coords": [
+          34.068,
+          -117.8912
+        ]
+      }
+    ],
+    "Christa Mcauliffe Elementary": [
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2004,
+          -117.3067
+        ]
+      },
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.1876,
+          -119.2135
+        ]
+      }
+    ],
+    "Cienega Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0319,
+          -118.3538
+        ]
+      }
+    ],
+    "Citrus Elementary": [
+      {
+        "city": "Fontana",
+        "coords": [
+          34.0841,
+          -117.4555
+        ]
+      }
+    ],
+    "City Kids La": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0443,
+          -118.3591
+        ]
+      }
+    ],
+    "Cleveland Elementary": [
+      {
+        "city": "Lakewood",
+        "coords": [
+          33.8446,
+          -118.1065
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.804,
+          -122.244
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7205,
+          -122.4288
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9823,
+          -121.3016
+        ]
+      }
+    ],
+    "Cobblestone Elementary": [
+      {
+        "city": "Plumas Lake",
+        "coords": [
+          39.002,
+          -121.5489
+        ]
+      }
+    ],
+    "Cole Elementary": [
+      {
+        "city": "Highland",
+        "coords": [
+          34.1239,
+          -117.2115
+        ]
+      }
+    ],
+    "College Park Elementary": [
+      {
+        "city": "San Mateo",
+        "coords": [
+          37.5761,
+          -122.3274
+        ]
+      },
+      {
+        "city": "Irvine",
+        "coords": [
+          33.7059,
+          -117.7927
+        ]
+      }
+    ],
+    "Columbia Elementary": [
+      {
+        "city": "Columbia",
+        "coords": [
+          38.0314,
+          -120.407
+        ]
+      },
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6856,
+          -118.0822
+        ]
+      },
+      {
+        "city": "El Monte",
+        "coords": [
+          34.0715,
+          -118.0335
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7324,
+          -119.8078
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3647,
+          -119.1051
+        ]
+      },
+      {
+        "city": "Perris",
+        "coords": [
+          33.8304,
+          -117.2888
+        ]
+      }
+    ],
+    "Columbia Middle": [
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3937,
+          -122.0197
+        ]
+      }
+    ],
+    "Community Day": [
+      {
+        "city": "Sanger",
+        "coords": [
+          36.7048,
+          -119.5537
+        ]
+      },
+      {
+        "city": "South San Francisco",
+        "coords": [
+          37.6519,
+          -122.4278
+        ]
+      }
+    ],
+    "Cornerstone Christian School": [
+      {
+        "city": "Antioch",
+        "coords": [
+          38.0057,
+          -121.7792
+        ]
+      }
+    ],
+    "Cottonwood": [
+      {
+        "city": "Aguanga",
+        "coords": [
+          33.4807,
+          -116.9097
+        ]
+      }
+    ],
+    "Cottonwood Elementary": [
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.5933,
+          -118.1805
+        ]
+      }
+    ],
+    "Cottonwood Montessori": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9149,
+          -117.4713
+        ]
+      }
+    ],
+    "County Community": [
+      {
+        "city": "Mariposa",
+        "coords": [
+          37.4718,
+          -119.9032
+        ]
+      }
+    ],
+    "Creekside Elementary": [
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0421,
+          -121.349
+        ]
+      },
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.9234,
+          -117.2453
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9443,
+          -117.0764
+        ]
+      },
+      {
+        "city": "Danville",
+        "coords": [
+          37.7926,
+          -121.8816
+        ]
+      }
+    ],
+    "Creekside High": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6899,
+          -117.8192
+        ]
+      }
+    ],
+    "Creekside Middle": [
+      {
+        "city": "Patterson",
+        "coords": [
+          37.473,
+          -121.1486
+        ]
+      }
+    ],
+    "Crescent Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.2952,
+          -118.9897
+        ]
+      },
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8511,
+          -117.8077
+        ]
+      }
+    ],
+    "Crestview Elementary": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2556,
+          -118.7498
+        ]
+      }
+    ],
+    "Cypress Elementary": [
+      {
+        "city": "Covina",
+        "coords": [
+          34.0967,
+          -117.8952
+        ]
+      },
+      {
+        "city": "Fontana",
+        "coords": [
+          34.0766,
+          -117.4435
+        ]
+      },
+      {
+        "city": "Redding",
+        "coords": [
+          40.5755,
+          -122.3815
+        ]
+      },
+      {
+        "city": "Highland",
+        "coords": [
+          34.1137,
+          -117.2189
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.188,
+          -119.3241
+        ]
+      }
+    ],
+    "Dartmouth Middle": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2398,
+          -121.8977
+        ]
+      }
+    ],
+    "De Anza Elementary": [
+      {
+        "city": "San Jacinto",
+        "coords": [
+          33.795,
+          -116.9777
+        ]
+      }
+    ],
+    "Deer Canyon Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9636,
+          -117.1429
+        ]
+      }
+    ],
+    "Del Mar Elementary": [
+      {
+        "city": "Santa Cruz",
+        "coords": [
+          36.9653,
+          -121.9846
+        ]
+      },
+      {
+        "city": "Morro Bay",
+        "coords": [
+          35.3968,
+          -120.8585
+        ]
+      }
+    ],
+    "Del Mar High": [
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.0985,
+          -118.0992
+        ]
+      }
+    ],
+    "Del Norte High": [
+      {
+        "city": "San Diego",
+        "coords": [
+          33.0151,
+          -117.1216
+        ]
+      }
+    ],
+    "Del Oro High": [
+      {
+        "city": "Loomis",
+        "coords": [
+          38.8305,
+          -121.1829
+        ]
+      }
+    ],
+    "Del Rey Elementary": [
+      {
+        "city": "Orinda",
+        "coords": [
+          37.8463,
+          -122.153
+        ]
+      },
+      {
+        "city": "San Lorenzo",
+        "coords": [
+          37.668,
+          -122.1376
+        ]
+      },
+      {
+        "city": "Del Rey",
+        "coords": [
+          36.6567,
+          -119.5977
+        ]
+      },
+      {
+        "city": "Victorville",
+        "coords": [
+          34.5301,
+          -117.3095
+        ]
+      }
+    ],
+    "Del Rio Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3495,
+          -119.1612
+        ]
+      }
+    ],
+    "Delta Charter": [
+      {
+        "city": "Aptos",
+        "coords": [
+          36.985,
+          -121.9256
+        ]
+      }
+    ],
+    "Delta High": [
+      {
+        "city": "Santa Maria",
+        "coords": [
+          34.866,
+          -120.4336
+        ]
+      }
+    ],
+    "Discovery": [
+      {
+        "city": "Yuba City",
+        "coords": [
+          39.1311,
+          -121.6135
+        ]
+      }
+    ],
+    "Discovery Charter": [
+      {
+        "city": "Tracy",
+        "coords": [
+          37.746,
+          -121.4243
+        ]
+      },
+      {
+        "city": "Chula Vista",
+        "coords": [
+          32.6419,
+          -117.0163
+        ]
+      }
+    ],
+    "Discovery Elementary": [
+      {
+        "city": "San Marcos",
+        "coords": [
+          33.1277,
+          -117.1906
+        ]
+      }
+    ],
+    "Discovery High": [
+      {
+        "city": "Yreka",
+        "coords": [
+          41.7371,
+          -122.6384
+        ]
+      }
+    ],
+    "Dolores Huerta Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0195,
+          -118.2682
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9344,
+          -121.2917
+        ]
+      }
+    ],
+    "Dolores Huerta Middle": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.4065,
+          -121.9338
+        ]
+      }
+    ],
+    "Dover Elementary": [
+      {
+        "city": "San Pablo",
+        "coords": [
+          37.9586,
+          -122.3504
+        ]
+      }
+    ],
+    "Dr. Martin Luther King Jr. Academy": [
+      {
+        "city": "Sausalito",
+        "coords": [
+          37.8726,
+          -122.5138
+        ]
+      }
+    ],
+    "Dry Creek Elementary": [
+      {
+        "city": "Clovis",
+        "coords": [
+          36.8525,
+          -119.6744
+        ]
+      }
+    ],
+    "Dunlap Elementary": [
+      {
+        "city": "Yucaipa",
+        "coords": [
+          34.0272,
+          -117.0874
+        ]
+      }
+    ],
+    "Durfee Elementary": [
+      {
+        "city": "Pico Rivera",
+        "coords": [
+          34.012,
+          -118.0747
+        ]
+      }
+    ],
+    "Dwight D. Eisenhower Elementary": [
+      {
+        "city": "Santa Clara",
+        "coords": [
+          37.329,
+          -121.9891
+        ]
+      },
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7711,
+          -117.908
+        ]
+      }
+    ],
+    "Earl Warren Elementary": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7859,
+          -117.91
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5262,
+          -121.4176
+        ]
+      }
+    ],
+    "Eastwood Elementary": [
+      {
+        "city": "Westminster",
+        "coords": [
+          33.7653,
+          -118.0351
+        ]
+      },
+      {
+        "city": "Irvine",
+        "coords": [
+          33.715,
+          -117.7506
+        ]
+      }
+    ],
+    "Edison Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7747,
+          -118.2009
+        ]
+      },
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0855,
+          -117.6455
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7511,
+          -117.1178
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0242,
+          -118.4653
+        ]
+      },
+      {
+        "city": "Torrance",
+        "coords": [
+          33.865,
+          -118.34
+        ]
+      }
+    ],
+    "Edison High": [
+      {
+        "city": "Huntington Beach",
+        "coords": [
+          33.6518,
+          -117.9686
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9372,
+          -121.288
+        ]
+      }
+    ],
+    "Edwin Markham Middle": [
+      {
+        "city": "Placerville",
+        "coords": [
+          38.7362,
+          -120.816
+        ]
+      }
+    ],
+    "El Camino Elementary": [
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0808,
+          -117.6798
+        ]
+      }
+    ],
+    "El Camino High": [
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2187,
+          -117.3173
+        ]
+      },
+      {
+        "city": "South San Francisco",
+        "coords": [
+          37.6655,
+          -122.4426
+        ]
+      },
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2783,
+          -119.2279
+        ]
+      }
+    ],
+    "El Capitan High": [
+      {
+        "city": "Merced",
+        "coords": [
+          37.3679,
+          -120.4695
+        ]
+      }
+    ],
+    "El Dorado Elementary": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7186,
+          -122.4073
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.967,
+          -121.3013
+        ]
+      }
+    ],
+    "El Dorado High": [
+      {
+        "city": "Placentia",
+        "coords": [
+          33.8921,
+          -117.8561
+        ]
+      }
+    ],
+    "Emerson Elementary": [
+      {
+        "city": "Compton",
+        "coords": [
+          33.8849,
+          -118.2113
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8341,
+          -122.2579
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9655,
+          -117.352
+        ]
+      }
+    ],
+    "Emerson Middle": [
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0709,
+          -117.7401
+        ]
+      }
+    ],
+    "Encinal Elementary": [
+      {
+        "city": "Atherton",
+        "coords": [
+          37.4647,
+          -122.1861
+        ]
+      }
+    ],
+    "Enterprise High": [
+      {
+        "city": "Redding",
+        "coords": [
+          40.5579,
+          -122.3517
+        ]
+      }
+    ],
+    "Ericson Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9266,
+          -117.1365
+        ]
+      }
+    ],
+    "Esperanza Elementary": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7371,
+          -122.1739
+        ]
+      },
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.6179,
+          -118.1954
+        ]
+      }
+    ],
+    "Esperanza High": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8692,
+          -117.8034
+        ]
+      }
+    ],
+    "Euclid Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7524,
+          -117.0926
+        ]
+      }
+    ],
+    "Evergreen Elementary": [
+      {
+        "city": "Rohnert Park",
+        "coords": [
+          38.3571,
+          -122.6904
+        ]
+      },
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9638,
+          -118.0414
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3096,
+          -121.7791
+        ]
+      },
+      {
+        "city": "Cottonwood",
+        "coords": [
+          40.3575,
+          -122.3272
+        ]
+      },
+      {
+        "city": "Diamond Bar",
+        "coords": [
+          33.9793,
+          -117.8344
+        ]
+      },
+      {
+        "city": "West Sacramento",
+        "coords": [
+          38.578,
+          -121.5302
+        ]
+      },
+      {
+        "city": "Yreka",
+        "coords": [
+          41.7251,
+          -122.6438
+        ]
+      }
+    ],
+    "Evergreen Middle": [
+      {
+        "city": "West Sacramento",
+        "coords": [
+          38.578,
+          -121.5302
+        ]
+      }
+    ],
+    "Excelsior Elementary": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7642,
+          -117.9468
+        ]
+      }
+    ],
+    "Fair Oaks Elementary": [
+      {
+        "city": "Pleasant Hill",
+        "coords": [
+          37.9447,
+          -122.0508
+        ]
+      }
+    ],
+    "Fairmont Elementary": [
+      {
+        "city": "El Cerrito",
+        "coords": [
+          37.9079,
+          -122.3047
+        ]
+      },
+      {
+        "city": "Sanger",
+        "coords": [
+          36.7805,
+          -119.5662
+        ]
+      }
+    ],
+    "Fairmont Private School": [
+      {
+        "city": "San Juan Capistrano",
+        "coords": [
+          33.5164,
+          -117.6709
+        ]
+      }
+    ],
+    "Fairview Elementary": [
+      {
+        "city": "Fairfield",
+        "coords": [
+          38.2515,
+          -122.0517
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3024,
+          -118.9949
+        ]
+      },
+      {
+        "city": "Hayward",
+        "coords": [
+          37.6806,
+          -122.0528
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.5961,
+          -121.022
+        ]
+      }
+    ],
+    "Farmdale Elementary": [
+      {
+        "city": "Merced",
+        "coords": [
+          37.2762,
+          -120.4823
+        ]
+      }
+    ],
+    "First Street Elementary": [
+      {
+        "city": "Lincoln",
+        "coords": [
+          38.887,
+          -121.3018
+        ]
+      }
+    ],
+    "Foothill Elementary": [
+      {
+        "city": "Corona",
+        "coords": [
+          33.8514,
+          -117.5804
+        ]
+      },
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4502,
+          -119.801
+        ]
+      },
+      {
+        "city": "Pittsburg",
+        "coords": [
+          37.9951,
+          -121.8756
+        ]
+      },
+      {
+        "city": "Saratoga",
+        "coords": [
+          37.2659,
+          -122.0346
+        ]
+      },
+      {
+        "city": "Prather",
+        "coords": [
+          37.0418,
+          -119.5261
+        ]
+      }
+    ],
+    "Foothill High": [
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.6798,
+          -121.3486
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3687,
+          -121.8382
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3655,
+          -118.9165
+        ]
+      },
+      {
+        "city": "Palo Cedro",
+        "coords": [
+          40.5686,
+          -122.2368
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7668,
+          -117.7977
+        ]
+      }
+    ],
+    "Foster Elementary": [
+      {
+        "city": "Compton",
+        "coords": [
+          33.9063,
+          -118.2027
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7925,
+          -117.0846
+        ]
+      }
+    ],
+    "Franklin Elementary": [
+      {
+        "city": "Alameda",
+        "coords": [
+          37.7689,
+          -122.2608
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3738,
+          -119.0302
+        ]
+      },
+      {
+        "city": "Burlingame",
+        "coords": [
+          37.5885,
+          -122.3884
+        ]
+      },
+      {
+        "city": "Elk Grove",
+        "coords": [
+          38.3855,
+          -121.4421
+        ]
+      },
+      {
+        "city": "Yuba City",
+        "coords": [
+          39.128,
+          -121.6898
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3042,
+          -121.8512
+        ]
+      },
+      {
+        "city": "Loomis",
+        "coords": [
+          38.788,
+          -121.172
+        ]
+      },
+      {
+        "city": "Merced",
+        "coords": [
+          37.3275,
+          -120.5402
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6375,
+          -121.0203
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7937,
+          -122.2489
+        ]
+      },
+      {
+        "city": "Redlands",
+        "coords": [
+          34.0617,
+          -117.1717
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7584,
+          -117.1037
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7355,
+          -117.8693
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0395,
+          -118.4851
+        ]
+      }
+    ],
+    "Franklin High": [
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9685,
+          -121.237
+        ]
+      }
+    ],
+    "Freedom Elementary": [
+      {
+        "city": "Clovis",
+        "coords": [
+          36.8018,
+          -119.656
+        ]
+      },
+      {
+        "city": "Lemoore",
+        "coords": [
+          36.3071,
+          -119.7995
+        ]
+      },
+      {
+        "city": "Freedom",
+        "coords": [
+          36.9306,
+          -121.7814
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6736,
+          -120.9269
+        ]
+      }
+    ],
+    "Fremont Elementary": [
+      {
+        "city": "Salinas",
+        "coords": [
+          36.6765,
+          -121.6194
+        ]
+      },
+      {
+        "city": "Antioch",
+        "coords": [
+          38.0079,
+          -121.8116
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3571,
+          -118.9978
+        ]
+      },
+      {
+        "city": "Delano",
+        "coords": [
+          35.7719,
+          -119.2552
+        ]
+      },
+      {
+        "city": "Fowler",
+        "coords": [
+          36.633,
+          -119.6789
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7674,
+          -119.8227
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7714,
+          -118.1448
+        ]
+      },
+      {
+        "city": "Montebello",
+        "coords": [
+          34.0128,
+          -118.1013
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9982,
+          -117.3632
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7528,
+          -117.8959
+        ]
+      }
+    ],
+    "Fremont High": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7738,
+          -122.2093
+        ]
+      }
+    ],
+    "Frontier Elementary": [
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3453,
+          -119.6878
+        ]
+      }
+    ],
+    "Frontier High": [
+      {
+        "city": "Camarillo",
+        "coords": [
+          34.2067,
+          -119.0767
+        ]
+      }
+    ],
+    "Fruitvale Elementary": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7964,
+          -122.2137
+        ]
+      }
+    ],
+    "Garden Grove Elementary": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2769,
+          -118.7232
+        ]
+      }
+    ],
+    "Garfield Elementary": [
+      {
+        "city": "Clovis",
+        "coords": [
+          36.8534,
+          -119.7193
+        ]
+      },
+      {
+        "city": "Eureka",
+        "coords": [
+          40.7612,
+          -124.0618
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.798,
+          -118.213
+        ]
+      },
+      {
+        "city": "Bell Gardens",
+        "coords": [
+          33.9643,
+          -118.1526
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7864,
+          -122.2357
+        ]
+      },
+      {
+        "city": "Menlo Park",
+        "coords": [
+          37.47,
+          -122.2026
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7584,
+          -117.1347
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.802,
+          -122.4068
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7037,
+          -122.1854
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7493,
+          -117.8598
+        ]
+      }
+    ],
+    "Gateway High (Continuation)": [
+      {
+        "city": "Clovis",
+        "coords": [
+          36.8366,
+          -119.6873
+        ]
+      }
+    ],
+    "George Washington Elementary": [
+      {
+        "city": "Norco",
+        "coords": [
+          33.9044,
+          -117.5748
+        ]
+      },
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3527,
+          -119.6392
+        ]
+      },
+      {
+        "city": "Daly City",
+        "coords": [
+          37.7074,
+          -122.4461
+        ]
+      },
+      {
+        "city": "Lodi",
+        "coords": [
+          38.1389,
+          -121.285
+        ]
+      },
+      {
+        "city": "Madera",
+        "coords": [
+          36.9707,
+          -120.0609
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9451,
+          -121.3133
+        ]
+      }
+    ],
+    "Gibson Elementary": [
+      {
+        "city": "Woodland",
+        "coords": [
+          38.6622,
+          -121.7773
+        ]
+      }
+    ],
+    "Glen View Elementary": [
+      {
+        "city": "Gilroy",
+        "coords": [
+          37.0007,
+          -121.5742
+        ]
+      }
+    ],
+    "Glenview Elementary": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.869,
+          -117.8129
+        ]
+      }
+    ],
+    "Glenwood Elementary": [
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9913,
+          -121.1972
+        ]
+      },
+      {
+        "city": "Sun Valley",
+        "coords": [
+          34.2164,
+          -118.3582
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.6446,
+          -121.4631
+        ]
+      },
+      {
+        "city": "San Rafael",
+        "coords": [
+          37.9833,
+          -122.4787
+        ]
+      }
+    ],
+    "Golden Hills Elementary": [
+      {
+        "city": "Tehachapi",
+        "coords": [
+          35.1288,
+          -118.4897
+        ]
+      }
+    ],
+    "Golden Oak Elementary": [
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3432,
+          -119.2602
+        ]
+      }
+    ],
+    "Golden Valley High": [
+      {
+        "city": "Merced",
+        "coords": [
+          37.2889,
+          -120.4503
+        ]
+      },
+      {
+        "city": "Santa Clarita",
+        "coords": [
+          34.3999,
+          -118.4934
+        ]
+      }
+    ],
+    "Golden View Elementary": [
+      {
+        "city": "San Ramon",
+        "coords": [
+          37.7867,
+          -121.9423
+        ]
+      }
+    ],
+    "Good Shepherd Catholic School": [
+      {
+        "city": "Santa Cruz",
+        "coords": [
+          36.9857,
+          -121.9741
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9062,
+          -117.1478
+        ]
+      }
+    ],
+    "Good Shepherd Lutheran School": [
+      {
+        "city": "Novato",
+        "coords": [
+          38.0812,
+          -122.5573
+        ]
+      },
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.287,
+          -118.7382
+        ]
+      }
+    ],
+    "Grace Christian School": [
+      {
+        "city": "Cypress",
+        "coords": [
+          33.8144,
+          -118.0534
+        ]
+      }
+    ],
+    "Granada Elementary": [
+      {
+        "city": "Granada Hills",
+        "coords": [
+          34.2669,
+          -118.5079
+        ]
+      }
+    ],
+    "Granada High": [
+      {
+        "city": "Livermore",
+        "coords": [
+          37.6748,
+          -121.7878
+        ]
+      }
+    ],
+    "Grand Oaks Elementary": [
+      {
+        "city": "Citrus Heights",
+        "coords": [
+          38.7107,
+          -121.3011
+        ]
+      }
+    ],
+    "Grand View Elementary": [
+      {
+        "city": "Dinuba",
+        "coords": [
+          36.5125,
+          -119.4302
+        ]
+      }
+    ],
+    "Granite Hills High": [
+      {
+        "city": "Porterville",
+        "coords": [
+          36.0685,
+          -118.9786
+        ]
+      },
+      {
+        "city": "El Cajon",
+        "coords": [
+          32.7995,
+          -116.916
+        ]
+      }
+    ],
+    "Grant Elementary": [
+      {
+        "city": "Antioch",
+        "coords": [
+          37.9859,
+          -121.7686
+        ]
+      },
+      {
+        "city": "Redding",
+        "coords": [
+          40.5411,
+          -122.4729
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8714,
+          -118.1761
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0997,
+          -118.3134
+        ]
+      },
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2208,
+          -122.63
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9424,
+          -122.3452
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3512,
+          -121.8883
+        ]
+      },
+      {
+        "city": "San Lorenzo",
+        "coords": [
+          37.6808,
+          -122.1355
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0191,
+          -118.4622
+        ]
+      }
+    ],
+    "Green Valley Elementary": [
+      {
+        "city": "Danville",
+        "coords": [
+          37.8334,
+          -121.9794
+        ]
+      }
+    ],
+    "Greenfield Middle": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3099,
+          -119.0157
+        ]
+      }
+    ],
+    "Guadalupe Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2289,
+          -121.8972
+        ]
+      }
+    ],
+    "Guide Academy": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          34.0123,
+          -117.7946
+        ]
+      }
+    ],
+    "Hacienda School": [
+      {
+        "city": "Pleasanton",
+        "coords": [
+          37.6933,
+          -121.9011
+        ]
+      }
+    ],
+    "Hamilton Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7714,
+          -119.8109
+        ]
+      },
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3493,
+          -119.6259
+        ]
+      },
+      {
+        "city": "Anza",
+        "coords": [
+          33.5708,
+          -116.6567
+        ]
+      },
+      {
+        "city": "Pasadena",
+        "coords": [
+          34.1412,
+          -118.1072
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7355,
+          -117.1002
+        ]
+      }
+    ],
+    "Hansen Elementary": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8154,
+          -118.0101
+        ]
+      }
+    ],
+    "Happy Tots Montessori School": [
+      {
+        "city": "Harbor City",
+        "coords": [
+          33.7891,
+          -118.3034
+        ]
+      }
+    ],
+    "Happy Valley Elementary": [
+      {
+        "city": "Anderson",
+        "coords": [
+          40.4471,
+          -122.4091
+        ]
+      },
+      {
+        "city": "Lafayette",
+        "coords": [
+          37.9045,
+          -122.1419
+        ]
+      }
+    ],
+    "Harada Elementary": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9855,
+          -117.3273
+        ]
+      }
+    ],
+    "Harding Elementary": [
+      {
+        "city": "El Centro",
+        "coords": [
+          32.7846,
+          -115.5595
+        ]
+      },
+      {
+        "city": "El Cerrito",
+        "coords": [
+          37.9028,
+          -122.2944
+        ]
+      }
+    ],
+    "Harmony Elementary": [
+      {
+        "city": "Occidental",
+        "coords": [
+          38.3894,
+          -122.9307
+        ]
+      },
+      {
+        "city": "Hemet",
+        "coords": [
+          33.7221,
+          -117.0162
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0069,
+          -118.26
+        ]
+      }
+    ],
+    "Harrison Elementary": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9049,
+          -117.4435
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9857,
+          -121.2732
+        ]
+      }
+    ],
+    "Harvest Elementary": [
+      {
+        "city": "Delano",
+        "coords": [
+          35.7746,
+          -119.2273
+        ]
+      },
+      {
+        "city": "Kerman",
+        "coords": [
+          36.7375,
+          -120.0634
+        ]
+      }
+    ],
+    "Hawthorne Elementary": [
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0828,
+          -117.662
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9111,
+          -117.4241
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.839,
+          -117.1892
+        ]
+      },
+      {
+        "city": "San Luis Obispo",
+        "coords": [
+          35.2707,
+          -120.6592
+        ]
+      }
+    ],
+    "Hemlock Elementary": [
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3653,
+          -122.0024
+        ]
+      }
+    ],
+    "Herbert Hoover Elementary": [
+      {
+        "city": "Palo Alto",
+        "coords": [
+          37.419,
+          -122.1142
+        ]
+      }
+    ],
+    "Herbert Hoover High": [
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1663,
+          -118.2701
+        ]
+      }
+    ],
+    "Herbert Hoover Middle": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.333,
+          -121.9238
+        ]
+      }
+    ],
+    "Heritage Christian School": [
+      {
+        "city": "Northridge",
+        "coords": [
+          34.249,
+          -118.4854
+        ]
+      },
+      {
+        "city": "Granada Hills",
+        "coords": [
+          34.2798,
+          -118.5158
+        ]
+      }
+    ],
+    "Heritage Elementary": [
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7412,
+          -117.9313
+        ]
+      },
+      {
+        "city": "Lodi",
+        "coords": [
+          38.1282,
+          -121.2617
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2286,
+          -119.3608
+        ]
+      },
+      {
+        "city": "Tustin",
+        "coords": [
+          33.718,
+          -117.8291
+        ]
+      }
+    ],
+    "Heritage High": [
+      {
+        "city": "Menifee",
+        "coords": [
+          33.7415,
+          -117.1378
+        ]
+      }
+    ],
+    "Heritage Montessori School": [
+      {
+        "city": "Ridgecrest",
+        "coords": [
+          35.6383,
+          -117.6745
+        ]
+      }
+    ],
+    "Hickman Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9146,
+          -117.1529
+        ]
+      }
+    ],
+    "Hidden Hills Elementary": [
+      {
+        "city": "San Ramon",
+        "coords": [
+          37.7644,
+          -121.893
+        ]
+      }
+    ],
+    "Hidden Valley Elementary": [
+      {
+        "city": "Martinez",
+        "coords": [
+          37.9825,
+          -122.0891
+        ]
+      },
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.4728,
+          -122.7009
+        ]
+      }
+    ],
+    "High Desert": [
+      {
+        "city": "Ridgecrest",
+        "coords": [
+          35.6384,
+          -117.6719
+        ]
+      }
+    ],
+    "Highland Elementary": [
+      {
+        "city": "Inglewood",
+        "coords": [
+          33.9724,
+          -118.363
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9711,
+          -122.3285
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.4319,
+          -119.0149
+        ]
+      },
+      {
+        "city": "Vallejo",
+        "coords": [
+          38.1147,
+          -122.2333
+        ]
+      },
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3355,
+          -119.3002
+        ]
+      }
+    ],
+    "Highland High": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.4004,
+          -118.9335
+        ]
+      }
+    ],
+    "Highlands Elementary": [
+      {
+        "city": "Concord",
+        "coords": [
+          37.9421,
+          -121.957
+        ]
+      },
+      {
+        "city": "Pittsburg",
+        "coords": [
+          37.9985,
+          -121.886
+        ]
+      },
+      {
+        "city": "San Mateo",
+        "coords": [
+          37.5241,
+          -122.3503
+        ]
+      },
+      {
+        "city": "Saugus",
+        "coords": [
+          34.4405,
+          -118.5232
+        ]
+      }
+    ],
+    "Hillcrest Elementary": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7284,
+          -122.419
+        ]
+      }
+    ],
+    "Hillside Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0851,
+          -118.2127
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1743,
+          -117.2898
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7018,
+          -122.1164
+        ]
+      },
+      {
+        "city": "South San Francisco",
+        "coords": [
+          37.6688,
+          -122.4247
+        ]
+      }
+    ],
+    "Hillview Middle": [
+      {
+        "city": "Menlo Park",
+        "coords": [
+          37.4399,
+          -122.195
+        ]
+      },
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.619,
+          -118.2111
+        ]
+      }
+    ],
+    "Holmes Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8106,
+          -117.1897
+        ]
+      }
+    ],
+    "Holy Angels School": [
+      {
+        "city": "Colma",
+        "coords": [
+          37.6872,
+          -122.4669
+        ]
+      }
+    ],
+    "Holy Family Catholic School": [
+      {
+        "city": "South Pasadena",
+        "coords": [
+          34.1086,
+          -118.1543
+        ]
+      }
+    ],
+    "Holy Family School": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2622,
+          -121.8624
+        ]
+      }
+    ],
+    "Holy Spirit School": [
+      {
+        "city": "Fairfield",
+        "coords": [
+          38.2536,
+          -122.0328
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2284,
+          -121.873
+        ]
+      }
+    ],
+    "Holy Trinity School": [
+      {
+        "city": "El Dorado Hills",
+        "coords": [
+          38.659,
+          -121.0186
+        ]
+      }
+    ],
+    "Hoover Elementary": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8234,
+          -122.2746
+        ]
+      },
+      {
+        "city": "Redwood City",
+        "coords": [
+          37.4818,
+          -122.2154
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9674,
+          -121.3428
+        ]
+      }
+    ],
+    "Hope Christian Academy": [
+      {
+        "city": "Palm Desert",
+        "coords": [
+          33.7472,
+          -117.9856
+        ]
+      }
+    ],
+    "Hope Elementary": [
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4445,
+          -119.7541
+        ]
+      },
+      {
+        "city": "Porterville",
+        "coords": [
+          36.0219,
+          -119.0319
+        ]
+      }
+    ],
+    "Horace Mann Elementary": [
+      {
+        "city": "Beverly Hills",
+        "coords": [
+          34.0654,
+          -118.3821
+        ]
+      },
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1353,
+          -118.2494
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7739,
+          -122.2027
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3395,
+          -121.8856
+        ]
+      }
+    ],
+    "Horizon Elementary": [
+      {
+        "city": "Mcfarland",
+        "coords": [
+          35.6664,
+          -119.24
+        ]
+      }
+    ],
+    "Howard Elementary": [
+      {
+        "city": "Montclair",
+        "coords": [
+          34.0526,
+          -117.7036
+        ]
+      }
+    ],
+    "Hunt Elementary": [
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1392,
+          -117.2577
+        ]
+      }
+    ],
+    "Hurley Elementary": [
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3351,
+          -119.3639
+        ]
+      }
+    ],
+    "Immaculate Heart Of Mary School": [
+      {
+        "city": "Belmont",
+        "coords": [
+          37.511,
+          -122.2956
+        ]
+      }
+    ],
+    "Imperial Elementary": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.845,
+          -117.7893
+        ]
+      }
+    ],
+    "Independence Continuation": [
+      {
+        "city": "Lake Balboa",
+        "coords": [
+          34.1897,
+          -118.5016
+        ]
+      }
+    ],
+    "Independence Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3811,
+          -119.1382
+        ]
+      }
+    ],
+    "Independence High": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3688,
+          -121.8574
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.2827,
+          -119.1112
+        ]
+      },
+      {
+        "city": "Brentwood",
+        "coords": [
+          37.9358,
+          -121.6972
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7633,
+          -122.4637
+        ]
+      }
+    ],
+    "Independence High (Alternative)": [
+      {
+        "city": "Roseville",
+        "coords": [
+          38.7592,
+          -121.2745
+        ]
+      }
+    ],
+    "Innovations Academy": [
+      {
+        "city": "Rancho Cordova",
+        "coords": [
+          38.6064,
+          -121.2796
+        ]
+      }
+    ],
+    "Ivanhoe Elementary": [
+      {
+        "city": "Ivanhoe",
+        "coords": [
+          36.3925,
+          -119.2145
+        ]
+      }
+    ],
+    "Jack London Elementary": [
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.4804,
+          -122.7643
+        ]
+      }
+    ],
+    "Jackson Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7416,
+          -119.762
+        ]
+      },
+      {
+        "city": "El Dorado Hills",
+        "coords": [
+          38.7041,
+          -121.0805
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9367,
+          -117.448
+        ]
+      },
+      {
+        "city": "Sanger",
+        "coords": [
+          36.7126,
+          -119.5623
+        ]
+      }
+    ],
+    "James Madison Elementary": [
+      {
+        "city": "Madera",
+        "coords": [
+          36.9517,
+          -120.0646
+        ]
+      }
+    ],
+    "James Marshall Elementary": [
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5553,
+          -121.3424
+        ]
+      }
+    ],
+    "James Monroe Elementary": [
+      {
+        "city": "Fountain Valley",
+        "coords": [
+          33.7276,
+          -117.9297
+        ]
+      },
+      {
+        "city": "Madera",
+        "coords": [
+          36.984,
+          -120.0554
+        ]
+      },
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.4561,
+          -122.7527
+        ]
+      }
+    ],
+    "Jefferson": [
+      {
+        "city": "Hawthorne",
+        "coords": [
+          33.9058,
+          -118.3464
+        ]
+      },
+      {
+        "city": "Tracy",
+        "coords": [
+          37.6956,
+          -121.3966
+        ]
+      }
+    ],
+    "Jefferson Elementary": [
+      {
+        "city": "Dinuba",
+        "coords": [
+          36.5376,
+          -119.3777
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3874,
+          -118.9871
+        ]
+      },
+      {
+        "city": "Calexico",
+        "coords": [
+          32.6712,
+          -115.4811
+        ]
+      },
+      {
+        "city": "Carlsbad",
+        "coords": [
+          33.1523,
+          -117.3393
+        ]
+      },
+      {
+        "city": "Cloverdale",
+        "coords": [
+          38.8125,
+          -123.0248
+        ]
+      },
+      {
+        "city": "Clovis",
+        "coords": [
+          36.8095,
+          -119.6826
+        ]
+      },
+      {
+        "city": "Compton",
+        "coords": [
+          33.9111,
+          -118.2253
+        ]
+      },
+      {
+        "city": "Corona",
+        "coords": [
+          33.8718,
+          -117.5765
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7447,
+          -119.7789
+        ]
+      },
+      {
+        "city": "Paicines",
+        "coords": [
+          36.5106,
+          -121.0781
+        ]
+      },
+      {
+        "city": "Reedley",
+        "coords": [
+          36.5929,
+          -119.4379
+        ]
+      },
+      {
+        "city": "Lennox",
+        "coords": [
+          33.9423,
+          -118.3586
+        ]
+      },
+      {
+        "city": "Lindsay",
+        "coords": [
+          36.204,
+          -119.1012
+        ]
+      },
+      {
+        "city": "Paramount",
+        "coords": [
+          33.8926,
+          -118.1488
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9452,
+          -117.4228
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7479,
+          -117.1331
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.763,
+          -122.4765
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7129,
+          -122.1358
+        ]
+      },
+      {
+        "city": "Sanger",
+        "coords": [
+          36.7009,
+          -119.5438
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7117,
+          -117.889
+        ]
+      },
+      {
+        "city": "Taft",
+        "coords": [
+          35.1555,
+          -119.4595
+        ]
+      }
+    ],
+    "Jefferson Middle": [
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.102,
+          -118.0782
+        ]
+      },
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8319,
+          -118.3576
+        ]
+      }
+    ],
+    "Joaquin Miller Elementary": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.819,
+          -122.2024
+        ]
+      }
+    ],
+    "John Adams Elementary": [
+      {
+        "city": "Madera",
+        "coords": [
+          36.9573,
+          -120.08
+        ]
+      },
+      {
+        "city": "Torrance",
+        "coords": [
+          33.809,
+          -118.3179
+        ]
+      }
+    ],
+    "John Adams Middle": [
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0133,
+          -118.4695
+        ]
+      }
+    ],
+    "John C. Fremont Elementary": [
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1999,
+          -118.2319
+        ]
+      },
+      {
+        "city": "Merced",
+        "coords": [
+          37.3095,
+          -120.4907
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9666,
+          -121.2657
+        ]
+      }
+    ],
+    "John F. Kennedy Elementary": [
+      {
+        "city": "Indio",
+        "coords": [
+          33.7208,
+          -116.2422
+        ]
+      },
+      {
+        "city": "Daly City",
+        "coords": [
+          37.6951,
+          -122.4545
+        ]
+      },
+      {
+        "city": "Newark",
+        "coords": [
+          37.5521,
+          -122.0426
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.8973,
+          -117.3304
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.733,
+          -117.8537
+        ]
+      }
+    ],
+    "John F. Kennedy High": [
+      {
+        "city": "Norco",
+        "coords": [
+          33.9173,
+          -117.5644
+        ]
+      },
+      {
+        "city": "Fremont",
+        "coords": [
+          37.5291,
+          -121.9865
+        ]
+      },
+      {
+        "city": "Granada Hills",
+        "coords": [
+          34.2753,
+          -118.4879
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9249,
+          -122.3291
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5042,
+          -121.5337
+        ]
+      }
+    ],
+    "John F. Kennedy Middle": [
+      {
+        "city": "Redwood City",
+        "coords": [
+          37.4598,
+          -122.2382
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7091,
+          -119.6811
+        ]
+      }
+    ],
+    "John Marshall Elementary": [
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1467,
+          -118.239
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9241,
+          -121.3036
+        ]
+      }
+    ],
+    "John Muir Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2998,
+          -122.0198
+        ]
+      },
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1357,
+          -118.2388
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0489,
+          -121.3429
+        ]
+      },
+      {
+        "city": "Martinez",
+        "coords": [
+          38.0001,
+          -122.1201
+        ]
+      },
+      {
+        "city": "Merced",
+        "coords": [
+          37.3087,
+          -120.4747
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6532,
+          -120.9769
+        ]
+      },
+      {
+        "city": "San Bruno",
+        "coords": [
+          37.6137,
+          -122.4361
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0053,
+          -118.4807
+        ]
+      }
+    ],
+    "John Muir Middle": [
+      {
+        "city": "Corcoran",
+        "coords": [
+          36.103,
+          -119.5668
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          33.9865,
+          -118.2923
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2604,
+          -121.8833
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.715,
+          -122.1678
+        ]
+      }
+    ],
+    "Johnson Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7201,
+          -117.0752
+        ]
+      }
+    ],
+    "Jordan High": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          33.9436,
+          -118.2311
+        ]
+      }
+    ],
+    "Journey": [
+      {
+        "city": "Aliso Viejo",
+        "coords": [
+          33.5703,
+          -117.7181
+        ]
+      }
+    ],
+    "Juarez (Benito) Elementary": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8297,
+          -117.8811
+        ]
+      }
+    ],
+    "Junction Elementary": [
+      {
+        "city": "Somes Bar",
+        "coords": [
+          41.3921,
+          -123.4962
+        ]
+      },
+      {
+        "city": "Roseville",
+        "coords": [
+          38.7772,
+          -121.3655
+        ]
+      }
+    ],
+    "Juniper Elementary": [
+      {
+        "city": "Atwater",
+        "coords": [
+          37.3505,
+          -120.5867
+        ]
+      },
+      {
+        "city": "Escondido",
+        "coords": [
+          33.1051,
+          -117.0686
+        ]
+      },
+      {
+        "city": "Fontana",
+        "coords": [
+          34.1151,
+          -117.4392
+        ]
+      }
+    ],
+    "Junipero Serra Elementary": [
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2676,
+          -119.1738
+        ]
+      }
+    ],
+    "Junipero Serra High School": [
+      {
+        "city": "San Mateo",
+        "coords": [
+          37.5455,
+          -122.3172
+        ]
+      }
+    ],
+    "Kelly Elementary": [
+      {
+        "city": "Compton",
+        "coords": [
+          33.8879,
+          -118.1976
+        ]
+      }
+    ],
+    "Kennedy Elementary": [
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0296,
+          -121.3186
+        ]
+      }
+    ],
+    "Keys Family Day School": [
+      {
+        "city": "Palo Alto",
+        "coords": [
+          37.4165,
+          -122.1278
+        ]
+      }
+    ],
+    "Kindercare Learning Center": [
+      {
+        "city": "Victorville",
+        "coords": [
+          34.4692,
+          -117.3664
+        ]
+      },
+      {
+        "city": "Redlands",
+        "coords": [
+          34.0638,
+          -117.2412
+        ]
+      },
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3811,
+          -121.9984
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9546,
+          -117.3293
+        ]
+      },
+      {
+        "city": "Citrus Heights",
+        "coords": [
+          38.665,
+          -121.2916
+        ]
+      },
+      {
+        "city": "Cerritos",
+        "coords": [
+          33.8617,
+          -118.0469
+        ]
+      },
+      {
+        "city": "North Hills",
+        "coords": [
+          34.2505,
+          -118.5009
+        ]
+      },
+      {
+        "city": "San Dimas",
+        "coords": [
+          34.1238,
+          -117.7993
+        ]
+      },
+      {
+        "city": "Milpitas",
+        "coords": [
+          37.4459,
+          -121.893
+        ]
+      }
+    ],
+    "King Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8746,
+          -118.2017
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9586,
+          -121.2503
+        ]
+      }
+    ],
+    "Kingsley Elementary": [
+      {
+        "city": "Montclair",
+        "coords": [
+          34.0662,
+          -117.6823
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0707,
+          -117.731
+        ]
+      }
+    ],
+    "La Canada Elementary": [
+      {
+        "city": "Lompoc",
+        "coords": [
+          34.6539,
+          -120.4647
+        ]
+      }
+    ],
+    "La Jolla Elementary": [
+      {
+        "city": "La Jolla",
+        "coords": [
+          32.8391,
+          -117.2706
+        ]
+      }
+    ],
+    "La Quinta High": [
+      {
+        "city": "Westminster",
+        "coords": [
+          33.7368,
+          -117.9481
+        ]
+      }
+    ],
+    "La Rosa Elementary": [
+      {
+        "city": "Temple City",
+        "coords": [
+          34.0933,
+          -118.0649
+        ]
+      }
+    ],
+    "La Scuola International School": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7623,
+          -122.4163
+        ]
+      }
+    ],
+    "La Sierra High": [
+      {
+        "city": "Visalia",
+        "coords": [
+          36.341,
+          -119.2737
+        ]
+      }
+    ],
+    "Lafayette Elementary": [
+      {
+        "city": "Lafayette",
+        "coords": [
+          37.8888,
+          -122.1174
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8018,
+          -118.1962
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8271,
+          -117.1694
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7774,
+          -122.4969
+        ]
+      }
+    ],
+    "Lake Elementary": [
+      {
+        "city": "San Pablo",
+        "coords": [
+          37.971,
+          -122.3534
+        ]
+      },
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.1742,
+          -117.2566
+        ]
+      }
+    ],
+    "Lake Forest Elementary": [
+      {
+        "city": "Lake Forest",
+        "coords": [
+          33.6445,
+          -117.6713
+        ]
+      }
+    ],
+    "Lakeside Elementary": [
+      {
+        "city": "Hanford",
+        "coords": [
+          36.241,
+          -119.6202
+        ]
+      }
+    ],
+    "Lakeside Middle": [
+      {
+        "city": "Norwalk",
+        "coords": [
+          33.9277,
+          -118.0975
+        ]
+      },
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6844,
+          -117.7957
+        ]
+      },
+      {
+        "city": "Perris",
+        "coords": [
+          33.827,
+          -117.1788
+        ]
+      }
+    ],
+    "Lakeview Elementary": [
+      {
+        "city": "Santa Fe Springs",
+        "coords": [
+          33.9435,
+          -118.0886
+        ]
+      },
+      {
+        "city": "Yorba Linda",
+        "coords": [
+          33.905,
+          -117.8276
+        ]
+      },
+      {
+        "city": "El Dorado Hills",
+        "coords": [
+          38.6984,
+          -121.0946
+        ]
+      }
+    ],
+    "Lakewood Elementary": [
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6576,
+          -120.941
+        ]
+      },
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3981,
+          -122.0031
+        ]
+      }
+    ],
+    "Lankershim Elementary": [
+      {
+        "city": "Highland",
+        "coords": [
+          34.1181,
+          -117.2344
+        ]
+      }
+    ],
+    "Las Flores Elementary": [
+      {
+        "city": "Ridgecrest",
+        "coords": [
+          35.6303,
+          -117.6849
+        ]
+      }
+    ],
+    "Las Palmas Elementary": [
+      {
+        "city": "San Clemente",
+        "coords": [
+          33.4287,
+          -117.6244
+        ]
+      },
+      {
+        "city": "Patterson",
+        "coords": [
+          37.4688,
+          -121.135
+        ]
+      }
+    ],
+    "Lassen View Elementary": [
+      {
+        "city": "Los Molinos",
+        "coords": [
+          40.1071,
+          -122.1077
+        ]
+      }
+    ],
+    "Laurel Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0876,
+          -118.3631
+        ]
+      },
+      {
+        "city": "Atherton",
+        "coords": [
+          37.4669,
+          -122.1718
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7929,
+          -122.1965
+        ]
+      },
+      {
+        "city": "Oakley",
+        "coords": [
+          37.9826,
+          -121.7174
+        ]
+      },
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2078,
+          -117.3736
+        ]
+      },
+      {
+        "city": "San Mateo",
+        "coords": [
+          37.5319,
+          -122.304
+        ]
+      }
+    ],
+    "Lawrence Elementary": [
+      {
+        "city": "Lodi",
+        "coords": [
+          38.143,
+          -121.2663
+        ]
+      }
+    ],
+    "Legacy Christian School": [
+      {
+        "city": "Auburn",
+        "coords": [
+          38.9156,
+          -121.0701
+        ]
+      }
+    ],
+    "Lexington Elementary": [
+      {
+        "city": "Los Gatos",
+        "coords": [
+          37.18,
+          -121.9903
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0363,
+          -117.755
+        ]
+      }
+    ],
+    "Liberty Elementary": [
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0241,
+          -117.6379
+        ]
+      },
+      {
+        "city": "Chula Vista",
+        "coords": [
+          32.6649,
+          -116.9774
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.8751,
+          -119.7601
+        ]
+      },
+      {
+        "city": "Kerman",
+        "coords": [
+          36.7252,
+          -120.0795
+        ]
+      },
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2787,
+          -122.7062
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2469,
+          -119.3211
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9211,
+          -117.4506
+        ]
+      },
+      {
+        "city": "Victorville",
+        "coords": [
+          34.4853,
+          -117.3648
+        ]
+      }
+    ],
+    "Liberty High": [
+      {
+        "city": "Benicia",
+        "coords": [
+          38.0502,
+          -122.1517
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3663,
+          -119.1288
+        ]
+      },
+      {
+        "city": "Brentwood",
+        "coords": [
+          37.9359,
+          -121.6941
+        ]
+      },
+      {
+        "city": "Lodi",
+        "coords": [
+          38.1311,
+          -121.2814
+        ]
+      },
+      {
+        "city": "Winchester",
+        "coords": [
+          33.6528,
+          -117.1203
+        ]
+      }
+    ],
+    "Lifehouse Christian Academy": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.4373,
+          -119.0149
+        ]
+      }
+    ],
+    "Lighthouse Christian Academy": [
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0347,
+          -118.4714
+        ]
+      }
+    ],
+    "Lincoln Elementary": [
+      {
+        "city": "Dinuba",
+        "coords": [
+          36.5522,
+          -119.3899
+        ]
+      },
+      {
+        "city": "Exeter",
+        "coords": [
+          36.2934,
+          -119.1371
+        ]
+      },
+      {
+        "city": "Burlingame",
+        "coords": [
+          37.5881,
+          -122.3784
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.8455,
+          -119.7707
+        ]
+      },
+      {
+        "city": "El Centro",
+        "coords": [
+          32.7945,
+          -115.5663
+        ]
+      },
+      {
+        "city": "Escondido",
+        "coords": [
+          33.1345,
+          -117.0879
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7238,
+          -119.7957
+        ]
+      },
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3154,
+          -119.6448
+        ]
+      },
+      {
+        "city": "Reedley",
+        "coords": [
+          36.6012,
+          -119.446
+        ]
+      },
+      {
+        "city": "Kingsburg",
+        "coords": [
+          36.5119,
+          -119.5466
+        ]
+      },
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6831,
+          -118.1043
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0133,
+          -121.3228
+        ]
+      },
+      {
+        "city": "Lindsay",
+        "coords": [
+          36.2133,
+          -119.0803
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7812,
+          -118.1774
+        ]
+      },
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9328,
+          -118.2167
+        ]
+      },
+      {
+        "city": "Madera",
+        "coords": [
+          36.961,
+          -120.1044
+        ]
+      },
+      {
+        "city": "Manteca",
+        "coords": [
+          37.7969,
+          -121.2068
+        ]
+      },
+      {
+        "city": "Newark",
+        "coords": [
+          37.5358,
+          -122.0525
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.7999,
+          -122.2673
+        ]
+      },
+      {
+        "city": "Ontario",
+        "coords": [
+          34.068,
+          -117.6366
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0706,
+          -117.7534
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9322,
+          -122.3644
+        ]
+      },
+      {
+        "city": "Salinas",
+        "coords": [
+          36.6657,
+          -121.651
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1229,
+          -117.2885
+        ]
+      },
+      {
+        "city": "Sanger",
+        "coords": [
+          36.6964,
+          -119.56
+        ]
+      },
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8791,
+          -118.3204
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.1991,
+          -119.3348
+        ]
+      },
+      {
+        "city": "Vallejo",
+        "coords": [
+          38.1044,
+          -122.2542
+        ]
+      },
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2799,
+          -119.2833
+        ]
+      },
+      {
+        "city": "Yuba City",
+        "coords": [
+          39.1123,
+          -121.6427
+        ]
+      }
+    ],
+    "Lincoln High": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7035,
+          -117.0895
+        ]
+      },
+      {
+        "city": "Lincoln",
+        "coords": [
+          38.8946,
+          -121.2977
+        ]
+      }
+    ],
+    "Lincoln Middle": [
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.1897,
+          -117.3509
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0293,
+          -118.4898
+        ]
+      }
+    ],
+    "Linda Vista Elementary": [
+      {
+        "city": "Orange",
+        "coords": [
+          33.8088,
+          -117.7956
+        ]
+      },
+      {
+        "city": "Yorba Linda",
+        "coords": [
+          33.8785,
+          -117.8065
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7931,
+          -117.1734
+        ]
+      }
+    ],
+    "Live Oak Elementary": [
+      {
+        "city": "Fallbrook",
+        "coords": [
+          33.3703,
+          -117.2167
+        ]
+      },
+      {
+        "city": "Fontana",
+        "coords": [
+          34.0804,
+          -117.4809
+        ]
+      },
+      {
+        "city": "Santa Cruz",
+        "coords": [
+          36.9754,
+          -121.9818
+        ]
+      },
+      {
+        "city": "Lodi",
+        "coords": [
+          38.0849,
+          -121.2533
+        ]
+      },
+      {
+        "city": "San Ramon",
+        "coords": [
+          37.7538,
+          -121.8944
+        ]
+      }
+    ],
+    "Live Oak High": [
+      {
+        "city": "Morgan Hill",
+        "coords": [
+          37.148,
+          -121.6353
+        ]
+      }
+    ],
+    "Live Oak Middle": [
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2199,
+          -119.3211
+        ]
+      }
+    ],
+    "Loma Verde Elementary": [
+      {
+        "city": "Novato",
+        "coords": [
+          38.0645,
+          -122.547
+        ]
+      }
+    ],
+    "Loma Vista Elementary": [
+      {
+        "city": "Maywood",
+        "coords": [
+          33.9898,
+          -118.1997
+        ]
+      },
+      {
+        "city": "Salinas",
+        "coords": [
+          36.7085,
+          -121.6229
+        ]
+      },
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9249,
+          -118.044
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7621,
+          -117.8196
+        ]
+      },
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2785,
+          -119.2495
+        ]
+      }
+    ],
+    "Lone Tree Elementary": [
+      {
+        "city": "Beale Afb",
+        "coords": [
+          39.1023,
+          -121.3345
+        ]
+      }
+    ],
+    "Longfellow Elementary": [
+      {
+        "city": "Compton",
+        "coords": [
+          33.8857,
+          -118.2417
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8272,
+          -118.1817
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9782,
+          -117.3594
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7105,
+          -122.4472
+        ]
+      },
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9877,
+          -118.0506
+        ]
+      }
+    ],
+    "Los Alamitos Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2284,
+          -121.8802
+        ]
+      }
+    ],
+    "Los Altos Elementary": [
+      {
+        "city": "Hacienda Heights",
+        "coords": [
+          33.9884,
+          -117.9777
+        ]
+      },
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9205,
+          -118.0317
+        ]
+      }
+    ],
+    "Los Altos High": [
+      {
+        "city": "Los Altos",
+        "coords": [
+          37.3862,
+          -122.1085
+        ]
+      }
+    ],
+    "Los Cerritos Elementary": [
+      {
+        "city": "South San Francisco",
+        "coords": [
+          37.651,
+          -122.4269
+        ]
+      }
+    ],
+    "Los Molinos Elementary": [
+      {
+        "city": "Los Molinos",
+        "coords": [
+          40.0201,
+          -122.0946
+        ]
+      }
+    ],
+    "Lowell Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7647,
+          -118.1322
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3294,
+          -121.8777
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7387,
+          -117.8772
+        ]
+      }
+    ],
+    "Luther Burbank Elementary": [
+      {
+        "city": "Merced",
+        "coords": [
+          37.3157,
+          -120.4633
+        ]
+      },
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.4349,
+          -122.7159
+        ]
+      }
+    ],
+    "Madera Elementary": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2638,
+          -118.7932
+        ]
+      }
+    ],
+    "Madison Elementary": [
+      {
+        "city": "North Highlands",
+        "coords": [
+          38.6622,
+          -121.3697
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7295,
+          -119.8613
+        ]
+      },
+      {
+        "city": "Lakewood",
+        "coords": [
+          33.8387,
+          -118.1578
+        ]
+      },
+      {
+        "city": "South Gate",
+        "coords": [
+          33.9457,
+          -118.2145
+        ]
+      },
+      {
+        "city": "Pasadena",
+        "coords": [
+          34.1591,
+          -118.14
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0447,
+          -117.7528
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9391,
+          -117.4065
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.6957,
+          -122.1611
+        ]
+      },
+      {
+        "city": "Sanger",
+        "coords": [
+          36.6952,
+          -119.5702
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7296,
+          -117.8573
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9709,
+          -121.3251
+        ]
+      }
+    ],
+    "Magnolia Elementary": [
+      {
+        "city": "Oakdale",
+        "coords": [
+          37.7669,
+          -120.8568
+        ]
+      },
+      {
+        "city": "Azusa",
+        "coords": [
+          34.1171,
+          -117.8886
+        ]
+      },
+      {
+        "city": "El Cajon",
+        "coords": [
+          32.8142,
+          -116.9543
+        ]
+      },
+      {
+        "city": "Carlsbad",
+        "coords": [
+          33.1595,
+          -117.3265
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9625,
+          -117.3921
+        ]
+      }
+    ],
+    "Main Street Elementary": [
+      {
+        "city": "Soquel",
+        "coords": [
+          36.9929,
+          -121.9529
+        ]
+      }
+    ],
+    "Manzanita Elementary": [
+      {
+        "city": "Gridley",
+        "coords": [
+          39.3348,
+          -121.6586
+        ]
+      },
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.5843,
+          -118.0686
+        ]
+      },
+      {
+        "city": "Redding",
+        "coords": [
+          40.5813,
+          -122.4124
+        ]
+      }
+    ],
+    "Maple Creek Elementary": [
+      {
+        "city": "Korbel",
+        "coords": [
+          40.7604,
+          -123.8701
+        ]
+      }
+    ],
+    "Maple Elementary": [
+      {
+        "city": "Newbury Park",
+        "coords": [
+          34.1733,
+          -118.9513
+        ]
+      },
+      {
+        "city": "Fontana",
+        "coords": [
+          34.0877,
+          -117.4047
+        ]
+      },
+      {
+        "city": "Fullerton",
+        "coords": [
+          33.8659,
+          -117.9205
+        ]
+      },
+      {
+        "city": "Shafter",
+        "coords": [
+          35.5139,
+          -119.336
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2125,
+          -119.3582
+        ]
+      }
+    ],
+    "Mar Vista Elementary": [
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.1609,
+          -119.1459
+        ]
+      },
+      {
+        "city": "Aptos",
+        "coords": [
+          36.9849,
+          -121.9193
+        ]
+      }
+    ],
+    "Marina High": [
+      {
+        "city": "Marina",
+        "coords": [
+          36.6754,
+          -121.8016
+        ]
+      }
+    ],
+    "Marina Vista Elementary": [
+      {
+        "city": "Pittsburg",
+        "coords": [
+          38.0294,
+          -121.8858
+        ]
+      }
+    ],
+    "Mariposa Elementary": [
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.7135,
+          -118.1456
+        ]
+      },
+      {
+        "city": "Mariposa",
+        "coords": [
+          37.4871,
+          -119.9633
+        ]
+      },
+      {
+        "city": "Ontario",
+        "coords": [
+          34.068,
+          -117.6191
+        ]
+      },
+      {
+        "city": "Redlands",
+        "coords": [
+          34.0226,
+          -117.1325
+        ]
+      }
+    ],
+    "Mark Twain Elementary": [
+      {
+        "city": "Lawndale",
+        "coords": [
+          33.8906,
+          -118.3384
+        ]
+      },
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9127,
+          -118.1981
+        ]
+      },
+      {
+        "city": "Angels Camp",
+        "coords": [
+          38.0753,
+          -120.5505
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.8796,
+          -117.324
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5302,
+          -121.4393
+        ]
+      }
+    ],
+    "Marshall Elementary": [
+      {
+        "city": "Fowler",
+        "coords": [
+          36.6354,
+          -119.6739
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1507,
+          -117.2992
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7436,
+          -117.0864
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7664,
+          -122.4192
+        ]
+      }
+    ],
+    "Marshall Middle": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8961,
+          -117.0992
+        ]
+      }
+    ],
+    "Martin Elementary": [
+      {
+        "city": "South San Francisco",
+        "coords": [
+          37.6635,
+          -122.41
+        ]
+      }
+    ],
+    "Martin Luther King Jr. Elementary": [
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3064,
+          -119.6565
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0115,
+          -118.308
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.806,
+          -122.2828
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9292,
+          -122.3321
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7355,
+          -117.8857
+        ]
+      }
+    ],
+    "Martin Luther King Jr. Middle": [
+      {
+        "city": "Madera",
+        "coords": [
+          36.9632,
+          -120.0445
+        ]
+      },
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2151,
+          -117.3097
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1227,
+          -117.3234
+        ]
+      }
+    ],
+    "Marvin Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7963,
+          -117.0684
+        ]
+      }
+    ],
+    "Mccabe Elementary": [
+      {
+        "city": "El Centro",
+        "coords": [
+          32.7515,
+          -115.5954
+        ]
+      }
+    ],
+    "Mckinley Elementary": [
+      {
+        "city": "Gridley",
+        "coords": [
+          39.3629,
+          -121.698
+        ]
+      },
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4078,
+          -119.7022
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3604,
+          -119.0086
+        ]
+      },
+      {
+        "city": "Burlingame",
+        "coords": [
+          37.5794,
+          -122.3564
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7657,
+          -119.8718
+        ]
+      },
+      {
+        "city": "Compton",
+        "coords": [
+          33.9005,
+          -118.2622
+        ]
+      },
+      {
+        "city": "El Centro",
+        "coords": [
+          32.8033,
+          -115.5603
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3377,
+          -121.862
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8788,
+          -118.1589
+        ]
+      },
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2446,
+          -122.6329
+        ]
+      },
+      {
+        "city": "Redlands",
+        "coords": [
+          34.0495,
+          -117.1877
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7368,
+          -117.1217
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.767,
+          -122.4364
+        ]
+      },
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.0827,
+          -118.1018
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7193,
+          -122.1472
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0318,
+          -118.4769
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9263,
+          -121.2826
+        ]
+      },
+      {
+        "city": "Susanville",
+        "coords": [
+          40.4188,
+          -120.6434
+        ]
+      }
+    ],
+    "Meadow Lane Elementary": [
+      {
+        "city": "Lemoore",
+        "coords": [
+          36.3181,
+          -119.7777
+        ]
+      }
+    ],
+    "Meadows Elementary": [
+      {
+        "city": "Millbrae",
+        "coords": [
+          37.6017,
+          -122.4189
+        ]
+      },
+      {
+        "city": "Valencia",
+        "coords": [
+          34.3915,
+          -118.5549
+        ]
+      }
+    ],
+    "Meridian Elementary": [
+      {
+        "city": "Meridian",
+        "coords": [
+          39.1419,
+          -121.91
+        ]
+      }
+    ],
+    "Merit Academy": [
+      {
+        "city": "Santa Cruz",
+        "coords": [
+          37.0189,
+          -121.9606
+        ]
+      }
+    ],
+    "Mesa Elementary": [
+      {
+        "city": "Somis",
+        "coords": [
+          34.2624,
+          -119.0946
+        ]
+      }
+    ],
+    "Mesa Verde Middle": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9618,
+          -117.1467
+        ]
+      }
+    ],
+    "Mesa View Middle": [
+      {
+        "city": "Calimesa",
+        "coords": [
+          33.9984,
+          -117.0706
+        ]
+      }
+    ],
+    "Michelle Obama Elementary": [
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9394,
+          -122.3288
+        ]
+      }
+    ],
+    "Middle College High": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          33.9285,
+          -118.3066
+        ]
+      },
+      {
+        "city": "San Pablo",
+        "coords": [
+          37.9705,
+          -122.3377
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.0909,
+          -117.3117
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.758,
+          -117.8882
+        ]
+      }
+    ],
+    "Midland Elementary": [
+      {
+        "city": "Poway",
+        "coords": [
+          32.967,
+          -117.0369
+        ]
+      }
+    ],
+    "Miguel Hidalgo Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7526,
+          -119.7646
+        ]
+      }
+    ],
+    "Miller Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8181,
+          -117.106
+        ]
+      }
+    ],
+    "Miramonte Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          33.9781,
+          -118.2499
+        ]
+      },
+      {
+        "city": "El Monte",
+        "coords": [
+          34.057,
+          -118.0412
+        ]
+      }
+    ],
+    "Mission Elementary": [
+      {
+        "city": "Soledad",
+        "coords": [
+          36.3902,
+          -121.3647
+        ]
+      },
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.207,
+          -117.3624
+        ]
+      },
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0513,
+          -117.6837
+        ]
+      },
+      {
+        "city": "Redlands",
+        "coords": [
+          34.0616,
+          -117.2269
+        ]
+      }
+    ],
+    "Mission Middle": [
+      {
+        "city": "Jurupa Valley",
+        "coords": [
+          34.0045,
+          -117.4165
+        ]
+      }
+    ],
+    "Mission Montessori": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7767,
+          -122.4188
+        ]
+      }
+    ],
+    "Mission Valley Elementary": [
+      {
+        "city": "Tulare",
+        "coords": [
+          36.234,
+          -119.3217
+        ]
+      }
+    ],
+    "Mitchell Elementary": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7677,
+          -117.9429
+        ]
+      }
+    ],
+    "Monroe Elementary": [
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4049,
+          -119.7308
+        ]
+      },
+      {
+        "city": "Hanford",
+        "coords": [
+          36.351,
+          -119.6505
+        ]
+      },
+      {
+        "city": "Monrovia",
+        "coords": [
+          34.1454,
+          -118.0081
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9343,
+          -117.4317
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7256,
+          -122.4304
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.6992,
+          -122.1461
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7145,
+          -117.8632
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9308,
+          -121.2494
+        ]
+      }
+    ],
+    "Montague Elementary": [
+      {
+        "city": "Santa Clara",
+        "coords": [
+          37.3886,
+          -121.9467
+        ]
+      }
+    ],
+    "Monte Vista": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2615,
+          -118.7818
+        ]
+      }
+    ],
+    "Monte Vista Elementary": [
+      {
+        "city": "Porterville",
+        "coords": [
+          36.0872,
+          -119.0331
+        ]
+      },
+      {
+        "city": "Rohnert Park",
+        "coords": [
+          38.3296,
+          -122.6809
+        ]
+      },
+      {
+        "city": "La Crescenta",
+        "coords": [
+          34.2304,
+          -118.236
+        ]
+      },
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4505,
+          -119.7458
+        ]
+      },
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6992,
+          -118.1526
+        ]
+      },
+      {
+        "city": "El Monte",
+        "coords": [
+          34.0455,
+          -118.035
+        ]
+      },
+      {
+        "city": "Montclair",
+        "coords": [
+          34.0712,
+          -117.6967
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7374,
+          -117.8973
+        ]
+      },
+      {
+        "city": "Vista",
+        "coords": [
+          33.1908,
+          -117.2125
+        ]
+      },
+      {
+        "city": "West Covina",
+        "coords": [
+          34.0822,
+          -117.9401
+        ]
+      }
+    ],
+    "Monte Vista High": [
+      {
+        "city": "Danville",
+        "coords": [
+          37.8438,
+          -121.9817
+        ]
+      }
+    ],
+    "Monte Vista Middle": [
+      {
+        "city": "Camarillo",
+        "coords": [
+          34.226,
+          -119.0541
+        ]
+      },
+      {
+        "city": "San Jacinto",
+        "coords": [
+          33.7922,
+          -116.9884
+        ]
+      }
+    ],
+    "Montessori Child Development Center": [
+      {
+        "city": "Huntington Beach",
+        "coords": [
+          33.7267,
+          -118.0298
+        ]
+      },
+      {
+        "city": "Fontana",
+        "coords": [
+          34.1047,
+          -117.5067
+        ]
+      }
+    ],
+    "Montessori Childrens House": [
+      {
+        "city": "Fremont",
+        "coords": [
+          37.5319,
+          -121.9382
+        ]
+      }
+    ],
+    "Montessori House Of Children": [
+      {
+        "city": "Artesia",
+        "coords": [
+          33.8631,
+          -118.0813
+        ]
+      },
+      {
+        "city": "Van Nuys",
+        "coords": [
+          34.1847,
+          -118.431
+        ]
+      }
+    ],
+    "Montevideo Elementary": [
+      {
+        "city": "San Ramon",
+        "coords": [
+          37.7558,
+          -121.9507
+        ]
+      }
+    ],
+    "Montgomery Middle": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7886,
+          -117.172
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.5767,
+          -117.0555
+        ]
+      }
+    ],
+    "Moreno Elementary": [
+      {
+        "city": "Montclair",
+        "coords": [
+          34.0881,
+          -117.7003
+        ]
+      }
+    ],
+    "Morningside Elementary": [
+      {
+        "city": "San Fernando",
+        "coords": [
+          34.2883,
+          -118.4338
+        ]
+      }
+    ],
+    "Mountain Elementary": [
+      {
+        "city": "Soquel",
+        "coords": [
+          37.0259,
+          -121.9495
+        ]
+      }
+    ],
+    "Mountain High": [
+      {
+        "city": "Pinecrest",
+        "coords": [
+          38.1839,
+          -120.0054
+        ]
+      }
+    ],
+    "Mountain View Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.8454,
+          -119.747
+        ]
+      },
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4551,
+          -119.8159
+        ]
+      },
+      {
+        "city": "Tujunga",
+        "coords": [
+          34.2486,
+          -118.2725
+        ]
+      },
+      {
+        "city": "Ontario",
+        "coords": [
+          34.027,
+          -117.5911
+        ]
+      },
+      {
+        "city": "Concord",
+        "coords": [
+          37.9699,
+          -121.9804
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.96,
+          -117.4178
+        ]
+      },
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2572,
+          -118.7384
+        ]
+      },
+      {
+        "city": "Visalia",
+        "coords": [
+          36.311,
+          -119.2949
+        ]
+      }
+    ],
+    "Mountain View High": [
+      {
+        "city": "El Monte",
+        "coords": [
+          34.0539,
+          -118.0116
+        ]
+      },
+      {
+        "city": "Mountain View",
+        "coords": [
+          37.3603,
+          -122.0672
+        ]
+      },
+      {
+        "city": "San Jacinto",
+        "coords": [
+          33.7956,
+          -116.9773
+        ]
+      }
+    ],
+    "Mountain View Middle": [
+      {
+        "city": "Turlock",
+        "coords": [
+          37.492,
+          -120.9954
+        ]
+      },
+      {
+        "city": "Redding",
+        "coords": [
+          40.6032,
+          -122.3258
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.2824,
+          -118.9133
+        ]
+      },
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.9303,
+          -117.1996
+        ]
+      }
+    ],
+    "Mt. Vernon Elementary": [
+      {
+        "city": "Lemon Grove",
+        "coords": [
+          32.7325,
+          -117.0204
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1172,
+          -117.3134
+        ]
+      }
+    ],
+    "Muir (John) Elementary": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7738,
+          -122.4289
+        ]
+      }
+    ],
+    "Mulberry Elementary": [
+      {
+        "city": "Brawley",
+        "coords": [
+          33.044,
+          -115.4173
+        ]
+      }
+    ],
+    "Murdock Elementary": [
+      {
+        "city": "Willows",
+        "coords": [
+          39.527,
+          -122.2019
+        ]
+      }
+    ],
+    "Nelson Elementary": [
+      {
+        "city": "La Puente",
+        "coords": [
+          34.0338,
+          -117.9662
+        ]
+      }
+    ],
+    "New Life Christian School": [
+      {
+        "city": "Olivehurst",
+        "coords": [
+          39.1201,
+          -121.575
+        ]
+      }
+    ],
+    "Newcastle Elementary": [
+      {
+        "city": "Newcastle",
+        "coords": [
+          38.8714,
+          -121.1368
+        ]
+      }
+    ],
+    "North High": [
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8639,
+          -118.3364
+        ]
+      }
+    ],
+    "North Park Elementary": [
+      {
+        "city": "Valencia",
+        "coords": [
+          34.4554,
+          -118.5453
+        ]
+      }
+    ],
+    "North Shore Elementary": [
+      {
+        "city": "Mecca",
+        "coords": [
+          33.5411,
+          -115.9887
+        ]
+      }
+    ],
+    "North Star Academy": [
+      {
+        "city": "Redwood City",
+        "coords": [
+          37.4808,
+          -122.235
+        ]
+      }
+    ],
+    "Northwood Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.4086,
+          -121.8816
+        ]
+      },
+      {
+        "city": "Napa",
+        "coords": [
+          38.3261,
+          -122.321
+        ]
+      },
+      {
+        "city": "Irvine",
+        "coords": [
+          33.7049,
+          -117.7699
+        ]
+      }
+    ],
+    "Notre Dame High School": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3284,
+          -121.8829
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9451,
+          -117.3973
+        ]
+      },
+      {
+        "city": "Belmont",
+        "coords": [
+          37.5155,
+          -122.2865
+        ]
+      }
+    ],
+    "Notre Dame School": [
+      {
+        "city": "Chico",
+        "coords": [
+          39.7257,
+          -121.8426
+        ]
+      },
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3455,
+          -121.9551
+        ]
+      }
+    ],
+    "Nueva Vista Continuation High": [
+      {
+        "city": "Jurupa Valley",
+        "coords": [
+          34.0165,
+          -117.4294
+        ]
+      }
+    ],
+    "Oak Avenue Elementary": [
+      {
+        "city": "Los Altos",
+        "coords": [
+          37.3575,
+          -122.071
+        ]
+      }
+    ],
+    "Oak Grove Elementary": [
+      {
+        "city": "Aliso Viejo",
+        "coords": [
+          33.5759,
+          -117.7346
+        ]
+      },
+      {
+        "city": "Sebastopol",
+        "coords": [
+          38.4326,
+          -122.864
+        ]
+      },
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3483,
+          -119.3402
+        ]
+      }
+    ],
+    "Oak Grove Middle": [
+      {
+        "city": "Concord",
+        "coords": [
+          37.9392,
+          -122.0344
+        ]
+      }
+    ],
+    "Oak Hill Elementary": [
+      {
+        "city": "Escondido",
+        "coords": [
+          33.1308,
+          -117.0502
+        ]
+      }
+    ],
+    "Oak Hills Elementary": [
+      {
+        "city": "Oak Park",
+        "coords": [
+          34.1798,
+          -118.7768
+        ]
+      }
+    ],
+    "Oak Park Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7329,
+          -117.0806
+        ]
+      }
+    ],
+    "Oak Ridge Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2411,
+          -121.8204
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.534,
+          -121.4642
+        ]
+      }
+    ],
+    "Oak Valley Elementary": [
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2339,
+          -119.4204
+        ]
+      }
+    ],
+    "Oak View Elementary": [
+      {
+        "city": "Huntington Beach",
+        "coords": [
+          33.7121,
+          -117.9944
+        ]
+      }
+    ],
+    "Oakwood Elementary": [
+      {
+        "city": "North Hollywood",
+        "coords": [
+          34.1646,
+          -118.3847
+        ]
+      }
+    ],
+    "Oasis Elementary": [
+      {
+        "city": "Twentynine Palms",
+        "coords": [
+          34.1423,
+          -116.0662
+        ]
+      }
+    ],
+    "Ocean View Elementary": [
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9597,
+          -118.0178
+        ]
+      },
+      {
+        "city": "Arroyo Grande",
+        "coords": [
+          35.1236,
+          -120.599
+        ]
+      }
+    ],
+    "Ohlone Elementary": [
+      {
+        "city": "Palo Alto",
+        "coords": [
+          37.439,
+          -122.1235
+        ]
+      },
+      {
+        "city": "Hercules",
+        "coords": [
+          38.0077,
+          -122.2724
+        ]
+      }
+    ],
+    "Old River Elementary": [
+      {
+        "city": "Downey",
+        "coords": [
+          33.9377,
+          -118.1564
+        ]
+      },
+      {
+        "city": "Brentwood",
+        "coords": [
+          37.9354,
+          -121.6196
+        ]
+      }
+    ],
+    "Olinda Elementary": [
+      {
+        "city": "El Sobrante",
+        "coords": [
+          37.9572,
+          -122.271
+        ]
+      }
+    ],
+    "Olive Crest Academy": [
+      {
+        "city": "Orange",
+        "coords": [
+          33.824,
+          -117.8422
+        ]
+      }
+    ],
+    "Olive Elementary": [
+      {
+        "city": "Orange",
+        "coords": [
+          33.8393,
+          -117.8439
+        ]
+      }
+    ],
+    "Olive Street Elementary": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8245,
+          -117.9058
+        ]
+      }
+    ],
+    "One World Montessori School": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2729,
+          -121.8704
+        ]
+      }
+    ],
+    "Ontario Christian School": [
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0328,
+          -117.6663
+        ]
+      }
+    ],
+    "Orange Grove Elementary": [
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9967,
+          -118.0606
+        ]
+      }
+    ],
+    "Orangewood Elementary": [
+      {
+        "city": "West Covina",
+        "coords": [
+          34.061,
+          -117.9536
+        ]
+      }
+    ],
+    "Orchard Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3885,
+          -121.9016
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.67,
+          -120.955
+        ]
+      },
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3777,
+          -122.0039
+        ]
+      }
+    ],
+    "Our Lady Of Angels School": [
+      {
+        "city": "Burlingame",
+        "coords": [
+          37.5851,
+          -122.3721
+        ]
+      }
+    ],
+    "Our Lady Of Fatima School": [
+      {
+        "city": "Los Banos",
+        "coords": [
+          37.0537,
+          -120.8549
+        ]
+      },
+      {
+        "city": "San Clemente",
+        "coords": [
+          33.4299,
+          -117.6094
+        ]
+      }
+    ],
+    "Our Lady Of Guadalupe School": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3682,
+          -118.9977
+        ]
+      },
+      {
+        "city": "Fremont",
+        "coords": [
+          37.5401,
+          -121.9674
+        ]
+      }
+    ],
+    "Our Lady Of Lourdes School": [
+      {
+        "city": "Tujunga",
+        "coords": [
+          34.2557,
+          -118.2917
+        ]
+      }
+    ],
+    "Our Lady Of Perpetual Help School": [
+      {
+        "city": "Downey",
+        "coords": [
+          33.9489,
+          -118.1283
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3983,
+          -118.9988
+        ]
+      }
+    ],
+    "Our Lady Of The Assumption School": [
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2735,
+          -119.253
+        ]
+      },
+      {
+        "city": "Carmichael",
+        "coords": [
+          38.6039,
+          -121.3467
+        ]
+      }
+    ],
+    "Pacheco Elementary": [
+      {
+        "city": "San Luis Obispo",
+        "coords": [
+          35.2966,
+          -120.6756
+        ]
+      }
+    ],
+    "Pacific Academy": [
+      {
+        "city": "Encinitas",
+        "coords": [
+          33.0481,
+          -117.2776
+        ]
+      }
+    ],
+    "Pacific Elementary": [
+      {
+        "city": "Davenport",
+        "coords": [
+          37.0118,
+          -122.1946
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5136,
+          -121.4593
+        ]
+      }
+    ],
+    "Pacific High": [
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2681,
+          -119.2424
+        ]
+      }
+    ],
+    "Pacific Union Elementary": [
+      {
+        "city": "Arcata",
+        "coords": [
+          40.895,
+          -124.0927
+        ]
+      }
+    ],
+    "Pacifica High": [
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.2173,
+          -119.1703
+        ]
+      }
+    ],
+    "Palm Elementary": [
+      {
+        "city": "Hacienda Heights",
+        "coords": [
+          34.015,
+          -117.9875
+        ]
+      }
+    ],
+    "Palms Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0259,
+          -118.4076
+        ]
+      },
+      {
+        "city": "Perris",
+        "coords": [
+          33.7911,
+          -117.2209
+        ]
+      }
+    ],
+    "Palo Verde Elementary": [
+      {
+        "city": "Tulare",
+        "coords": [
+          36.1452,
+          -119.357
+        ]
+      }
+    ],
+    "Paloma Elementary": [
+      {
+        "city": "San Marcos",
+        "coords": [
+          33.1596,
+          -117.1858
+        ]
+      }
+    ],
+    "Panorama Elementary": [
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7806,
+          -117.7913
+        ]
+      }
+    ],
+    "Paradise Elementary": [
+      {
+        "city": "Paradise",
+        "coords": [
+          39.7516,
+          -121.6109
+        ]
+      }
+    ],
+    "Park Avenue Elementary": [
+      {
+        "city": "Yuba City",
+        "coords": [
+          39.125,
+          -121.6206
+        ]
+      }
+    ],
+    "Park Elementary": [
+      {
+        "city": "Hayward",
+        "coords": [
+          37.6538,
+          -122.0932
+        ]
+      },
+      {
+        "city": "Mill Valley",
+        "coords": [
+          37.9035,
+          -122.5372
+        ]
+      }
+    ],
+    "Park View Elementary": [
+      {
+        "city": "Ripon",
+        "coords": [
+          37.7591,
+          -121.1314
+        ]
+      },
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2765,
+          -118.7694
+        ]
+      },
+      {
+        "city": "Victorville",
+        "coords": [
+          34.4954,
+          -117.338
+        ]
+      }
+    ],
+    "Parkside Elementary": [
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1597,
+          -117.2779
+        ]
+      }
+    ],
+    "Parkview Elementary": [
+      {
+        "city": "Chula Vista",
+        "coords": [
+          32.6137,
+          -117.0319
+        ]
+      },
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7937,
+          -117.9185
+        ]
+      },
+      {
+        "city": "Port Hueneme",
+        "coords": [
+          34.162,
+          -119.1907
+        ]
+      },
+      {
+        "city": "El Monte",
+        "coords": [
+          34.0556,
+          -118.0246
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2709,
+          -121.8452
+        ]
+      },
+      {
+        "city": "Taft",
+        "coords": [
+          35.1371,
+          -119.4728
+        ]
+      }
+    ],
+    "Peninsula Montessori School": [
+      {
+        "city": "Rancho Palos Verdes",
+        "coords": [
+          33.7489,
+          -118.4058
+        ]
+      }
+    ],
+    "Peralta Elementary": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8495,
+          -122.2587
+        ]
+      }
+    ],
+    "Phoenix Academy": [
+      {
+        "city": "San Rafael",
+        "coords": [
+          38.0138,
+          -122.5503
+        ]
+      }
+    ],
+    "Piedmont Middle": [
+      {
+        "city": "Piedmont",
+        "coords": [
+          37.8226,
+          -122.2345
+        ]
+      }
+    ],
+    "Pine Grove Elementary": [
+      {
+        "city": "Santa Maria",
+        "coords": [
+          34.8566,
+          -120.4197
+        ]
+      }
+    ],
+    "Pioneer Elementary": [
+      {
+        "city": "Davis",
+        "coords": [
+          38.5511,
+          -121.6856
+        ]
+      },
+      {
+        "city": "Escondido",
+        "coords": [
+          33.139,
+          -117.0722
+        ]
+      },
+      {
+        "city": "Union City",
+        "coords": [
+          37.5724,
+          -122.0708
+        ]
+      },
+      {
+        "city": "Somerset",
+        "coords": [
+          38.606,
+          -120.7136
+        ]
+      },
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3464,
+          -119.7095
+        ]
+      },
+      {
+        "city": "Merced",
+        "coords": [
+          37.2801,
+          -120.4348
+        ]
+      }
+    ],
+    "Pioneer High": [
+      {
+        "city": "Whittier",
+        "coords": [
+          33.9707,
+          -118.0792
+        ]
+      },
+      {
+        "city": "Woodland",
+        "coords": [
+          38.6606,
+          -121.7411
+        ]
+      }
+    ],
+    "Pioneer Middle": [
+      {
+        "city": "Hanford",
+        "coords": [
+          36.369,
+          -119.6478
+        ]
+      },
+      {
+        "city": "Tustin",
+        "coords": [
+          33.7499,
+          -117.7733
+        ]
+      }
+    ],
+    "Pleasant Valley Elementary": [
+      {
+        "city": "San Miguel",
+        "coords": [
+          35.711,
+          -120.6132
+        ]
+      }
+    ],
+    "Plymouth Elementary": [
+      {
+        "city": "Monrovia",
+        "coords": [
+          34.1163,
+          -118.0065
+        ]
+      }
+    ],
+    "Poinsettia Elementary": [
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2834,
+          -119.2148
+        ]
+      }
+    ],
+    "Polytechnic High": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9513,
+          -117.3687
+        ]
+      }
+    ],
+    "Ponderosa Elementary": [
+      {
+        "city": "Paradise",
+        "coords": [
+          39.7757,
+          -121.5811
+        ]
+      },
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3624,
+          -122.0084
+        ]
+      },
+      {
+        "city": "South San Francisco",
+        "coords": [
+          37.6461,
+          -122.4332
+        ]
+      }
+    ],
+    "Portola Elementary": [
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2646,
+          -119.2018
+        ]
+      }
+    ],
+    "Potrero Elementary": [
+      {
+        "city": "Potrero",
+        "coords": [
+          32.6104,
+          -116.6127
+        ]
+      }
+    ],
+    "Prairie Elementary": [
+      {
+        "city": "Anderson",
+        "coords": [
+          40.4798,
+          -122.2749
+        ]
+      }
+    ],
+    "Preschool": [
+      {
+        "city": "Twentynine Palms",
+        "coords": [
+          34.1499,
+          -116.036
+        ]
+      }
+    ],
+    "Prince Of Peace Lutheran School": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.819,
+          -117.9313
+        ]
+      }
+    ],
+    "Prospect High (Continuation)": [
+      {
+        "city": "Oroville",
+        "coords": [
+          39.5216,
+          -121.5682
+        ]
+      }
+    ],
+    "Providence School": [
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4272,
+          -119.6932
+        ]
+      }
+    ],
+    "Public Safety Academy": [
+      {
+        "city": "Fairfield",
+        "coords": [
+          38.2769,
+          -122.0386
+        ]
+      }
+    ],
+    "Quail Valley Elementary": [
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.559,
+          -118.0242
+        ]
+      }
+    ],
+    "Ramona Elementary": [
+      {
+        "city": "Bellflower",
+        "coords": [
+          33.8837,
+          -118.1348
+        ]
+      },
+      {
+        "city": "Hemet",
+        "coords": [
+          33.7362,
+          -116.9447
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0916,
+          -118.2997
+        ]
+      },
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.9205,
+          -117.2301
+        ]
+      },
+      {
+        "city": "Montclair",
+        "coords": [
+          34.0515,
+          -117.7133
+        ]
+      },
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.2039,
+          -119.1703
+        ]
+      },
+      {
+        "city": "Ramona",
+        "coords": [
+          33.042,
+          -116.8652
+        ]
+      }
+    ],
+    "Ramona High": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9403,
+          -117.4144
+        ]
+      }
+    ],
+    "Rancho Elementary": [
+      {
+        "city": "Spring Valley",
+        "coords": [
+          32.7043,
+          -117.0159
+        ]
+      },
+      {
+        "city": "Novato",
+        "coords": [
+          38.0952,
+          -122.571
+        ]
+      }
+    ],
+    "Rancho Vista Elementary": [
+      {
+        "city": "Palmdale",
+        "coords": [
+          34.6207,
+          -118.2097
+        ]
+      }
+    ],
+    "Reach Academy": [
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7487,
+          -117.8505
+        ]
+      }
+    ],
+    "Reagan Elementary": [
+      {
+        "city": "Lindsay",
+        "coords": [
+          36.2077,
+          -119.0821
+        ]
+      }
+    ],
+    "Redwood Elementary": [
+      {
+        "city": "Fontana",
+        "coords": [
+          34.0976,
+          -117.4854
+        ]
+      },
+      {
+        "city": "Fort Bragg",
+        "coords": [
+          39.4377,
+          -123.7948
+        ]
+      },
+      {
+        "city": "Shafter",
+        "coords": [
+          35.5036,
+          -119.2788
+        ]
+      }
+    ],
+    "Redwood High": [
+      {
+        "city": "Larkspur",
+        "coords": [
+          37.938,
+          -122.5242
+        ]
+      },
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3293,
+          -119.3022
+        ]
+      }
+    ],
+    "Redwood Middle": [
+      {
+        "city": "Napa",
+        "coords": [
+          38.3229,
+          -122.3152
+        ]
+      },
+      {
+        "city": "Saratoga",
+        "coords": [
+          37.2655,
+          -122.0153
+        ]
+      }
+    ],
+    "Reed Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2636,
+          -121.8943
+        ]
+      }
+    ],
+    "Resurrection School": [
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3484,
+          -122.0417
+        ]
+      }
+    ],
+    "Revere (Paul) Elementary": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7373,
+          -122.4131
+        ]
+      }
+    ],
+    "Richard Henry Dana Middle": [
+      {
+        "city": "San Pedro",
+        "coords": [
+          33.7306,
+          -118.2951
+        ]
+      }
+    ],
+    "Richmond Elementary": [
+      {
+        "city": "Ridgecrest",
+        "coords": [
+          35.6405,
+          -117.6637
+        ]
+      }
+    ],
+    "Ridgeview Elementary": [
+      {
+        "city": "Yucaipa",
+        "coords": [
+          34.0527,
+          -117.0396
+        ]
+      }
+    ],
+    "Riley Elementary": [
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1226,
+          -117.2994
+        ]
+      }
+    ],
+    "Rio Hondo Elementary": [
+      {
+        "city": "Arcadia",
+        "coords": [
+          34.1042,
+          -118.0206
+        ]
+      }
+    ],
+    "Rio Vista Elementary": [
+      {
+        "city": "Pico Rivera",
+        "coords": [
+          33.9898,
+          -118.0947
+        ]
+      },
+      {
+        "city": "Fillmore",
+        "coords": [
+          34.3939,
+          -118.9067
+        ]
+      },
+      {
+        "city": "North Hollywood",
+        "coords": [
+          34.1478,
+          -118.368
+        ]
+      },
+      {
+        "city": "Bay Point",
+        "coords": [
+          38.0335,
+          -121.9749
+        ]
+      },
+      {
+        "city": "Cathedral City",
+        "coords": [
+          33.8528,
+          -116.4811
+        ]
+      },
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8439,
+          -117.8699
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1261,
+          -117.3307
+        ]
+      },
+      {
+        "city": "Canyon Country",
+        "coords": [
+          34.4258,
+          -118.4927
+        ]
+      }
+    ],
+    "Rio Vista Middle": [
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.2418,
+          -119.1687
+        ]
+      }
+    ],
+    "Riverdale Elementary": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7711,
+          -117.8965
+        ]
+      }
+    ],
+    "Riverside Montessori Academy": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9392,
+          -117.398
+        ]
+      }
+    ],
+    "Riverview Elementary": [
+      {
+        "city": "Norco",
+        "coords": [
+          33.9489,
+          -117.5335
+        ]
+      },
+      {
+        "city": "Parlier",
+        "coords": [
+          36.609,
+          -119.4834
+        ]
+      },
+      {
+        "city": "Lakeside",
+        "coords": [
+          32.847,
+          -116.9321
+        ]
+      }
+    ],
+    "Riverview Middle": [
+      {
+        "city": "Bay Point",
+        "coords": [
+          38.0332,
+          -121.9667
+        ]
+      },
+      {
+        "city": "Rio Vista",
+        "coords": [
+          38.1518,
+          -121.6946
+        ]
+      }
+    ],
+    "Riviera Elementary": [
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8081,
+          -118.3735
+        ]
+      }
+    ],
+    "Robert F. Kennedy Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3255,
+          -121.8511
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0534,
+          -118.178
+        ]
+      }
+    ],
+    "Robinson Elementary": [
+      {
+        "city": "Trabuco Canyon",
+        "coords": [
+          33.6512,
+          -117.573
+        ]
+      }
+    ],
+    "Rolling Hills Elementary": [
+      {
+        "city": "Fullerton",
+        "coords": [
+          33.902,
+          -117.9017
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9902,
+          -117.0925
+        ]
+      }
+    ],
+    "Rolling Hills Middle": [
+      {
+        "city": "Los Gatos",
+        "coords": [
+          37.2655,
+          -121.9868
+        ]
+      },
+      {
+        "city": "Watsonville",
+        "coords": [
+          36.9243,
+          -121.7865
+        ]
+      }
+    ],
+    "Ronald Reagan Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3466,
+          -119.1229
+        ]
+      },
+      {
+        "city": "Chowchilla",
+        "coords": [
+          37.1303,
+          -120.2415
+        ]
+      },
+      {
+        "city": "Eastvale",
+        "coords": [
+          33.9374,
+          -117.5982
+        ]
+      },
+      {
+        "city": "Palm Desert",
+        "coords": [
+          33.7591,
+          -116.3151
+        ]
+      }
+    ],
+    "Ronald W. Reagan Elementary": [
+      {
+        "city": "Sanger",
+        "coords": [
+          36.7133,
+          -119.5819
+        ]
+      }
+    ],
+    "Roosevelt Elementary": [
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.4365,
+          -119.7102
+        ]
+      },
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.3564,
+          -119.0274
+        ]
+      },
+      {
+        "city": "Burlingame",
+        "coords": [
+          37.5797,
+          -122.3695
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7742,
+          -119.9248
+        ]
+      },
+      {
+        "city": "Compton",
+        "coords": [
+          33.9008,
+          -118.2032
+        ]
+      },
+      {
+        "city": "Hanford",
+        "coords": [
+          36.3183,
+          -119.6579
+        ]
+      },
+      {
+        "city": "Kingsburg",
+        "coords": [
+          36.5117,
+          -119.5573
+        ]
+      },
+      {
+        "city": "Lindsay",
+        "coords": [
+          36.2182,
+          -119.095
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7867,
+          -118.1862
+        ]
+      },
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9346,
+          -118.2005
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0652,
+          -117.7622
+        ]
+      },
+      {
+        "city": "Redwood City",
+        "coords": [
+          37.466,
+          -122.2447
+        ]
+      },
+      {
+        "city": "Salinas",
+        "coords": [
+          36.6754,
+          -121.6615
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1282,
+          -117.3117
+        ]
+      },
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.0973,
+          -118.0843
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7359,
+          -122.1465
+        ]
+      },
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0286,
+          -118.5011
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9552,
+          -121.2408
+        ]
+      },
+      {
+        "city": "Taft",
+        "coords": [
+          35.1473,
+          -119.458
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2015,
+          -119.3614
+        ]
+      }
+    ],
+    "Roosevelt Middle": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7822,
+          -122.4587
+        ]
+      },
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2363,
+          -117.2817
+        ]
+      }
+    ],
+    "Rosa Parks Elementary": [
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9169,
+          -118.2021
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.4896,
+          -121.4865
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7466,
+          -117.0977
+        ]
+      }
+    ],
+    "Rose Avenue Elementary": [
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.201,
+          -119.1554
+        ]
+      }
+    ],
+    "Ross Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8118,
+          -117.162
+        ]
+      }
+    ],
+    "Round Valley Elementary": [
+      {
+        "city": "Covelo",
+        "coords": [
+          39.7944,
+          -123.2581
+        ]
+      }
+    ],
+    "Sacred Heart Elementary School": [
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2869,
+          -119.1583
+        ]
+      }
+    ],
+    "Sacred Heart Parish School": [
+      {
+        "city": "Rancho Cucamonga",
+        "coords": [
+          34.1071,
+          -117.5296
+        ]
+      },
+      {
+        "city": "Coronado",
+        "coords": [
+          32.6895,
+          -117.1768
+        ]
+      }
+    ],
+    "Sacred Heart School": [
+      {
+        "city": "Turlock",
+        "coords": [
+          37.4984,
+          -120.8376
+        ]
+      },
+      {
+        "city": "Saratoga",
+        "coords": [
+          37.2679,
+          -122.0176
+        ]
+      },
+      {
+        "city": "Palm Desert",
+        "coords": [
+          33.7295,
+          -116.3658
+        ]
+      },
+      {
+        "city": "Covina",
+        "coords": [
+          34.0744,
+          -117.896
+        ]
+      }
+    ],
+    "Salem Lutheran School": [
+      {
+        "city": "Orange",
+        "coords": [
+          33.8125,
+          -117.7851
+        ]
+      }
+    ],
+    "San Antonio Elementary": [
+      {
+        "city": "Huntington Park",
+        "coords": [
+          33.9835,
+          -118.2116
+        ]
+      },
+      {
+        "city": "Lockwood",
+        "coords": [
+          35.9436,
+          -121.0827
+        ]
+      }
+    ],
+    "San Antonio High (Continuation)": [
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2379,
+          -122.6285
+        ]
+      }
+    ],
+    "San Joaquin Elementary": [
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9279,
+          -121.3106
+        ]
+      },
+      {
+        "city": "San Joaquin",
+        "coords": [
+          36.6096,
+          -120.1866
+        ]
+      }
+    ],
+    "San Miguel Elementary": [
+      {
+        "city": "South Gate",
+        "coords": [
+          33.9455,
+          -118.2013
+        ]
+      },
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.5142,
+          -122.7595
+        ]
+      },
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3914,
+          -122.0085
+        ]
+      }
+    ],
+    "Santa Margarita Elementary": [
+      {
+        "city": "Oceanside",
+        "coords": [
+          33.2333,
+          -117.378
+        ]
+      }
+    ],
+    "Santa Rita Elementary": [
+      {
+        "city": "Salinas",
+        "coords": [
+          36.7246,
+          -121.6521
+        ]
+      }
+    ],
+    "Santiago High": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.7662,
+          -117.9147
+        ]
+      }
+    ],
+    "Sequoia Elementary": [
+      {
+        "city": "Manteca",
+        "coords": [
+          37.7909,
+          -121.2249
+        ]
+      },
+      {
+        "city": "Pleasant Hill",
+        "coords": [
+          37.9441,
+          -122.0691
+        ]
+      },
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8023,
+          -122.211
+        ]
+      },
+      {
+        "city": "Santa Rosa",
+        "coords": [
+          38.4702,
+          -122.6524
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5525,
+          -121.363
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.829,
+          -117.1795
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7105,
+          -119.6723
+        ]
+      },
+      {
+        "city": "Westminster",
+        "coords": [
+          33.7676,
+          -118.0274
+        ]
+      }
+    ],
+    "Sequoia High": [
+      {
+        "city": "Redwood City",
+        "coords": [
+          37.4841,
+          -122.2362
+        ]
+      },
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3384,
+          -119.3174
+        ]
+      }
+    ],
+    "Sequoia Middle": [
+      {
+        "city": "Newbury Park",
+        "coords": [
+          34.1803,
+          -118.9368
+        ]
+      },
+      {
+        "city": "Fontana",
+        "coords": [
+          34.082,
+          -117.4762
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7242,
+          -119.7574
+        ]
+      },
+      {
+        "city": "Pleasant Hill",
+        "coords": [
+          37.9448,
+          -122.0667
+        ]
+      },
+      {
+        "city": "Redding",
+        "coords": [
+          40.5834,
+          -122.3792
+        ]
+      }
+    ],
+    "Serrano Elementary": [
+      {
+        "city": "Villa Park",
+        "coords": [
+          33.8218,
+          -117.8232
+        ]
+      }
+    ],
+    "Serrano Middle": [
+      {
+        "city": "Highland",
+        "coords": [
+          34.1448,
+          -117.2186
+        ]
+      }
+    ],
+    "Shadow Hills Elementary": [
+      {
+        "city": "Fontana",
+        "coords": [
+          34.0448,
+          -117.4933
+        ]
+      }
+    ],
+    "Shaffer Elementary": [
+      {
+        "city": "Litchfield",
+        "coords": [
+          40.3823,
+          -120.3823
+        ]
+      }
+    ],
+    "Shasta Elementary": [
+      {
+        "city": "Manteca",
+        "coords": [
+          37.8073,
+          -121.2066
+        ]
+      },
+      {
+        "city": "Shasta",
+        "coords": [
+          40.5909,
+          -122.4882
+        ]
+      }
+    ],
+    "Sheridan Elementary": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7144,
+          -122.4596
+        ]
+      },
+      {
+        "city": "Sheridan",
+        "coords": [
+          38.9835,
+          -121.3737
+        ]
+      }
+    ],
+    "Sherman Elementary": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.798,
+          -122.4265
+        ]
+      }
+    ],
+    "Sherwood Elementary": [
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6825,
+          -120.9837
+        ]
+      }
+    ],
+    "Sierra Canyon School": [
+      {
+        "city": "Chatsworth",
+        "coords": [
+          34.2715,
+          -118.5915
+        ]
+      }
+    ],
+    "Sierra Elementary": [
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6793,
+          -118.1453
+        ]
+      },
+      {
+        "city": "Placerville",
+        "coords": [
+          38.7284,
+          -120.7917
+        ]
+      }
+    ],
+    "Sierra High": [
+      {
+        "city": "Fillmore",
+        "coords": [
+          34.403,
+          -118.9146
+        ]
+      },
+      {
+        "city": "Manteca",
+        "coords": [
+          37.7919,
+          -121.2446
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1165,
+          -117.2737
+        ]
+      },
+      {
+        "city": "Tollhouse",
+        "coords": [
+          37.0372,
+          -119.455
+        ]
+      }
+    ],
+    "Sierra High (Continuation)": [
+      {
+        "city": "Truckee",
+        "coords": [
+          39.3238,
+          -120.2127
+        ]
+      }
+    ],
+    "Sierra Middle": [
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0088,
+          -121.3379
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9524,
+          -117.4112
+        ]
+      }
+    ],
+    "Sierra View Elementary": [
+      {
+        "city": "Madera",
+        "coords": [
+          36.9877,
+          -119.8805
+        ]
+      },
+      {
+        "city": "North Highlands",
+        "coords": [
+          38.699,
+          -121.3789
+        ]
+      },
+      {
+        "city": "Chico",
+        "coords": [
+          39.7508,
+          -121.8122
+        ]
+      }
+    ],
+    "Sierra Vista Elementary": [
+      {
+        "city": "Arvin",
+        "coords": [
+          35.2026,
+          -118.827
+        ]
+      },
+      {
+        "city": "Clovis",
+        "coords": [
+          36.8151,
+          -119.7033
+        ]
+      },
+      {
+        "city": "Norco",
+        "coords": [
+          33.933,
+          -117.5464
+        ]
+      },
+      {
+        "city": "La Habra",
+        "coords": [
+          33.9385,
+          -117.9277
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.096,
+          -118.159
+        ]
+      },
+      {
+        "city": "Madera",
+        "coords": [
+          36.9536,
+          -120.0459
+        ]
+      },
+      {
+        "city": "Placentia",
+        "coords": [
+          33.8948,
+          -117.8735
+        ]
+      },
+      {
+        "city": "Perris",
+        "coords": [
+          33.8259,
+          -117.1815
+        ]
+      }
+    ],
+    "Sierra Vista Middle": [
+      {
+        "city": "Covina",
+        "coords": [
+          34.083,
+          -117.8748
+        ]
+      },
+      {
+        "city": "La Puente",
+        "coords": [
+          34.0313,
+          -117.9468
+        ]
+      },
+      {
+        "city": "Irvine",
+        "coords": [
+          33.718,
+          -117.7692
+        ]
+      }
+    ],
+    "Silverado High": [
+      {
+        "city": "Victorville",
+        "coords": [
+          34.5025,
+          -117.3751
+        ]
+      }
+    ],
+    "Silverado Middle": [
+      {
+        "city": "Napa",
+        "coords": [
+          38.2959,
+          -122.2618
+        ]
+      }
+    ],
+    "Sinaloa Middle": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2655,
+          -118.7845
+        ]
+      }
+    ],
+    "Skyline Elementary": [
+      {
+        "city": "Daly City",
+        "coords": [
+          37.6517,
+          -122.466
+        ]
+      }
+    ],
+    "Smart Start Montessori": [
+      {
+        "city": "North Hollywood",
+        "coords": [
+          34.1797,
+          -118.371
+        ]
+      }
+    ],
+    "Sonora Elementary": [
+      {
+        "city": "Sonora",
+        "coords": [
+          37.9803,
+          -120.3703
+        ]
+      }
+    ],
+    "Sonora High": [
+      {
+        "city": "Sonora",
+        "coords": [
+          37.9907,
+          -120.3861
+        ]
+      }
+    ],
+    "South Fork High": [
+      {
+        "city": "Twain Harte",
+        "coords": [
+          38.0881,
+          -120.1967
+        ]
+      }
+    ],
+    "South High": [
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8115,
+          -118.3638
+        ]
+      }
+    ],
+    "South Hills Academy": [
+      {
+        "city": "Corona",
+        "coords": [
+          33.8507,
+          -117.5691
+        ]
+      }
+    ],
+    "Special Education Preschool": [
+      {
+        "city": "King City",
+        "coords": [
+          36.2119,
+          -121.1277
+        ]
+      },
+      {
+        "city": "Santa Cruz",
+        "coords": [
+          36.9838,
+          -121.9858
+        ]
+      },
+      {
+        "city": "Twain Harte",
+        "coords": [
+          38.0401,
+          -120.2278
+        ]
+      }
+    ],
+    "Spreckels Elementary": [
+      {
+        "city": "Spreckels",
+        "coords": [
+          36.6259,
+          -121.6443
+        ]
+      }
+    ],
+    "Spring Valley Elementary": [
+      {
+        "city": "Oroville",
+        "coords": [
+          39.6516,
+          -121.5627
+        ]
+      },
+      {
+        "city": "Millbrae",
+        "coords": [
+          37.5912,
+          -122.3912
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7939,
+          -122.4189
+        ]
+      }
+    ],
+    "Springfield Montessori School": [
+      {
+        "city": "Dublin",
+        "coords": [
+          37.7145,
+          -121.8693
+        ]
+      }
+    ],
+    "St Anne School": [
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7295,
+          -117.8681
+        ]
+      },
+      {
+        "city": "Lodi",
+        "coords": [
+          38.1315,
+          -121.2759
+        ]
+      }
+    ],
+    "St Anthony School": [
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.0743,
+          -118.0918
+        ]
+      }
+    ],
+    "St Catherine Of Siena School": [
+      {
+        "city": "Martinez",
+        "coords": [
+          38.0145,
+          -122.1349
+        ]
+      },
+      {
+        "city": "Rialto",
+        "coords": [
+          34.1058,
+          -117.365
+        ]
+      },
+      {
+        "city": "Vallejo",
+        "coords": [
+          38.1097,
+          -122.2044
+        ]
+      }
+    ],
+    "St Cecilia School": [
+      {
+        "city": "Tustin",
+        "coords": [
+          33.7274,
+          -117.8249
+        ]
+      }
+    ],
+    "St Didacus School": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7616,
+          -117.121
+        ]
+      }
+    ],
+    "St Francis De Sales School": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9759,
+          -117.3728
+        ]
+      }
+    ],
+    "St Francis High School": [
+      {
+        "city": "Mountain View",
+        "coords": [
+          37.3696,
+          -122.0863
+        ]
+      }
+    ],
+    "St Isidore School": [
+      {
+        "city": "Yuba City",
+        "coords": [
+          39.124,
+          -121.6253
+        ]
+      }
+    ],
+    "St Joachim School": [
+      {
+        "city": "Hayward",
+        "coords": [
+          37.6633,
+          -122.1158
+        ]
+      }
+    ],
+    "St John The Baptist": [
+      {
+        "city": "Baldwin Park",
+        "coords": [
+          34.0825,
+          -117.9674
+        ]
+      }
+    ],
+    "St John The Baptist Catholic School": [
+      {
+        "city": "Healdsburg",
+        "coords": [
+          38.6103,
+          -122.8671
+        ]
+      },
+      {
+        "city": "Milpitas",
+        "coords": [
+          37.4262,
+          -121.9068
+        ]
+      }
+    ],
+    "St Joseph Elementary School": [
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0614,
+          -117.7695
+        ]
+      },
+      {
+        "city": "Alameda",
+        "coords": [
+          37.7659,
+          -122.2552
+        ]
+      },
+      {
+        "city": "Pinole",
+        "coords": [
+          38.0031,
+          -122.2916
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7519,
+          -117.8613
+        ]
+      },
+      {
+        "city": "Placentia",
+        "coords": [
+          33.8791,
+          -117.8697
+        ]
+      }
+    ],
+    "St Joseph High School": [
+      {
+        "city": "Lakewood",
+        "coords": [
+          33.8614,
+          -118.1181
+        ]
+      }
+    ],
+    "St Joseph School": [
+      {
+        "city": "Redding",
+        "coords": [
+          40.5775,
+          -122.404
+        ]
+      },
+      {
+        "city": "Upland",
+        "coords": [
+          34.1055,
+          -117.6428
+        ]
+      },
+      {
+        "city": "Hawthorne",
+        "coords": [
+          33.9257,
+          -118.3511
+        ]
+      },
+      {
+        "city": "La Puente",
+        "coords": [
+          34.0282,
+          -117.9516
+        ]
+      }
+    ],
+    "St Mary School": [
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5594,
+          -121.4347
+        ]
+      },
+      {
+        "city": "Escondido",
+        "coords": [
+          33.1117,
+          -117.073
+        ]
+      },
+      {
+        "city": "Gilroy",
+        "coords": [
+          37.0144,
+          -121.5746
+        ]
+      }
+    ],
+    "St Mel School": [
+      {
+        "city": "Fair Oaks",
+        "coords": [
+          38.6518,
+          -121.2745
+        ]
+      }
+    ],
+    "St Patrick School": [
+      {
+        "city": "Larkspur",
+        "coords": [
+          37.9349,
+          -122.5363
+        ]
+      },
+      {
+        "city": "Rodeo",
+        "coords": [
+          38.0284,
+          -122.2625
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7437,
+          -117.1294
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3406,
+          -121.8831
+        ]
+      }
+    ],
+    "St Paul'S Lutheran School": [
+      {
+        "city": "Orange",
+        "coords": [
+          33.8312,
+          -117.8444
+        ]
+      }
+    ],
+    "St Raymond School": [
+      {
+        "city": "Dublin",
+        "coords": [
+          37.7126,
+          -121.9405
+        ]
+      }
+    ],
+    "St Robert Catholic School": [
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5305,
+          -121.4871
+        ]
+      }
+    ],
+    "St Rose Of Lima School": [
+      {
+        "city": "Chula Vista",
+        "coords": [
+          32.6357,
+          -117.0772
+        ]
+      }
+    ],
+    "St Sebastian School": [
+      {
+        "city": "Santa Paula",
+        "coords": [
+          34.3536,
+          -119.0705
+        ]
+      }
+    ],
+    "St Thomas More School": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3482,
+          -121.813
+        ]
+      }
+    ],
+    "St Timothy School": [
+      {
+        "city": "San Mateo",
+        "coords": [
+          37.5741,
+          -122.3116
+        ]
+      }
+    ],
+    "St Vincent De Paul Elementary School": [
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2354,
+          -122.6469
+        ]
+      }
+    ],
+    "Stanford Avenue Elementary": [
+      {
+        "city": "Oroville",
+        "coords": [
+          39.5141,
+          -121.535
+        ]
+      }
+    ],
+    "Stanton Elementary": [
+      {
+        "city": "Glendora",
+        "coords": [
+          34.1261,
+          -117.8784
+        ]
+      }
+    ],
+    "Starlight Elementary": [
+      {
+        "city": "Watsonville",
+        "coords": [
+          36.9214,
+          -121.7724
+        ]
+      }
+    ],
+    "Stevenson Elementary": [
+      {
+        "city": "Mountain View",
+        "coords": [
+          37.4034,
+          -122.0838
+        ]
+      }
+    ],
+    "Stone Creek Elementary": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6847,
+          -117.8026
+        ]
+      }
+    ],
+    "Stonegate Elementary": [
+      {
+        "city": "West Sacramento",
+        "coords": [
+          38.5522,
+          -121.5247
+        ]
+      },
+      {
+        "city": "Irvine",
+        "coords": [
+          33.7072,
+          -117.7393
+        ]
+      }
+    ],
+    "Stratford Middle School": [
+      {
+        "city": "Sunnyvale",
+        "coords": [
+          37.3453,
+          -122.008
+        ]
+      }
+    ],
+    "Stratford School": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7759,
+          -122.4728
+        ]
+      },
+      {
+        "city": "Morgan Hill",
+        "coords": [
+          37.138,
+          -121.6677
+        ]
+      },
+      {
+        "city": "Pleasanton",
+        "coords": [
+          37.6896,
+          -121.8991
+        ]
+      }
+    ],
+    "Sundance Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.9608,
+          -117.1346
+        ]
+      }
+    ],
+    "Sunkist Elementary": [
+      {
+        "city": "La Puente",
+        "coords": [
+          34.0565,
+          -117.9753
+        ]
+      },
+      {
+        "city": "Port Hueneme",
+        "coords": [
+          34.17,
+          -119.1939
+        ]
+      }
+    ],
+    "Sunnyside Elementary": [
+      {
+        "city": "Garden Grove",
+        "coords": [
+          33.768,
+          -117.9563
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7303,
+          -122.4486
+        ]
+      },
+      {
+        "city": "Strathmore",
+        "coords": [
+          36.146,
+          -119.0887
+        ]
+      }
+    ],
+    "Sunnyslope Elementary": [
+      {
+        "city": "Jurupa Valley",
+        "coords": [
+          34.016,
+          -117.4398
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.581,
+          -117.0796
+        ]
+      }
+    ],
+    "Sunrise Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0291,
+          -118.2092
+        ]
+      }
+    ],
+    "Sunset Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7242,
+          -119.8302
+        ]
+      },
+      {
+        "city": "Livermore",
+        "coords": [
+          37.6627,
+          -121.7741
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7507,
+          -122.4996
+        ]
+      },
+      {
+        "city": "San Ysidro",
+        "coords": [
+          32.5576,
+          -117.0502
+        ]
+      },
+      {
+        "city": "Oak View",
+        "coords": [
+          34.3905,
+          -119.3048
+        ]
+      }
+    ],
+    "Susan B. Anthony Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7561,
+          -119.7919
+        ]
+      },
+      {
+        "city": "Westminster",
+        "coords": [
+          33.7405,
+          -117.9506
+        ]
+      },
+      {
+        "city": "Daly City",
+        "coords": [
+          37.6893,
+          -122.4579
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.4722,
+          -121.4673
+        ]
+      }
+    ],
+    "Sutherland Elementary": [
+      {
+        "city": "Stockton",
+        "coords": [
+          38.0346,
+          -121.3056
+        ]
+      }
+    ],
+    "Sutter Elementary": [
+      {
+        "city": "Santa Clara",
+        "coords": [
+          37.334,
+          -121.9866
+        ]
+      }
+    ],
+    "Sycamore Elementary": [
+      {
+        "city": "Claremont",
+        "coords": [
+          34.1019,
+          -117.7176
+        ]
+      },
+      {
+        "city": "Orange",
+        "coords": [
+          33.7927,
+          -117.8673
+        ]
+      },
+      {
+        "city": "Redding",
+        "coords": [
+          40.5241,
+          -122.3895
+        ]
+      },
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2764,
+          -118.7392
+        ]
+      }
+    ],
+    "Taft Elementary": [
+      {
+        "city": "Redwood City",
+        "coords": [
+          37.481,
+          -122.1943
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.6962,
+          -117.8757
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9143,
+          -121.2847
+        ]
+      }
+    ],
+    "Taproot Montessori Preschool & Kindergarten": [
+      {
+        "city": "La Mesa",
+        "coords": [
+          32.7724,
+          -117.0306
+        ]
+      }
+    ],
+    "Tenaya Middle": [
+      {
+        "city": "Merced",
+        "coords": [
+          37.2922,
+          -120.4929
+        ]
+      }
+    ],
+    "Terrace Elementary": [
+      {
+        "city": "Delano",
+        "coords": [
+          35.7826,
+          -119.2414
+        ]
+      }
+    ],
+    "Theodore Judah Elementary": [
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5773,
+          -121.4511
+        ]
+      }
+    ],
+    "Theodore Roosevelt Elementary": [
+      {
+        "city": "Indio",
+        "coords": [
+          33.7085,
+          -116.2132
+        ]
+      },
+      {
+        "city": "Selma",
+        "coords": [
+          36.5766,
+          -119.6081
+        ]
+      }
+    ],
+    "Thomas Edison Elementary": [
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1403,
+          -118.2649
+        ]
+      },
+      {
+        "city": "Daly City",
+        "coords": [
+          37.6765,
+          -122.485
+        ]
+      }
+    ],
+    "Thomas Jefferson Elementary": [
+      {
+        "city": "Burbank",
+        "coords": [
+          34.1985,
+          -118.3208
+        ]
+      },
+      {
+        "city": "Glendale",
+        "coords": [
+          34.1702,
+          -118.2862
+        ]
+      },
+      {
+        "city": "Roseville",
+        "coords": [
+          38.7886,
+          -121.2764
+        ]
+      }
+    ],
+    "Thomas Jefferson Middle": [
+      {
+        "city": "Madera",
+        "coords": [
+          36.9609,
+          -120.0754
+        ]
+      },
+      {
+        "city": "Wasco",
+        "coords": [
+          35.5986,
+          -119.3408
+        ]
+      }
+    ],
+    "Thompson Elementary": [
+      {
+        "city": "Highland",
+        "coords": [
+          34.1197,
+          -117.2039
+        ]
+      }
+    ],
+    "Thurgood Marshall Elementary": [
+      {
+        "city": "Oxnard",
+        "coords": [
+          34.2212,
+          -119.2085
+        ]
+      }
+    ],
+    "Tierra Bonita Elementary": [
+      {
+        "city": "Poway",
+        "coords": [
+          32.9808,
+          -117.0287
+        ]
+      }
+    ],
+    "Trinity Christian School": [
+      {
+        "city": "Spring Valley",
+        "coords": [
+          32.75,
+          -117.0071
+        ]
+      }
+    ],
+    "Turner Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.755,
+          -119.7174
+        ]
+      }
+    ],
+    "Twin Lakes Elementary": [
+      {
+        "city": "Orangevale",
+        "coords": [
+          38.6664,
+          -121.2033
+        ]
+      }
+    ],
+    "Twin Oaks Elementary": [
+      {
+        "city": "San Marcos",
+        "coords": [
+          33.178,
+          -117.1569
+        ]
+      }
+    ],
+    "University High": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6517,
+          -117.8228
+        ]
+      }
+    ],
+    "University Park Elementary": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6621,
+          -117.8197
+        ]
+      }
+    ],
+    "University Preparatory": [
+      {
+        "city": "Victorville",
+        "coords": [
+          34.5127,
+          -117.361
+        ]
+      }
+    ],
+    "Vacaville Christian Schools": [
+      {
+        "city": "Vacaville",
+        "coords": [
+          38.3386,
+          -121.9842
+        ]
+      }
+    ],
+    "Valencia Elementary": [
+      {
+        "city": "Aptos",
+        "coords": [
+          36.9772,
+          -121.8952
+        ]
+      },
+      {
+        "city": "Laguna Hills",
+        "coords": [
+          33.5926,
+          -117.6821
+        ]
+      }
+    ],
+    "Valencia High": [
+      {
+        "city": "Valencia",
+        "coords": [
+          34.4417,
+          -118.5626
+        ]
+      }
+    ],
+    "Valencia Park Elementary": [
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7018,
+          -117.0713
+        ]
+      }
+    ],
+    "Valle Verde Elementary": [
+      {
+        "city": "Walnut Creek",
+        "coords": [
+          37.9338,
+          -122.0143
+        ]
+      }
+    ],
+    "Valle Vista Elementary": [
+      {
+        "city": "Hemet",
+        "coords": [
+          33.741,
+          -116.8941
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3466,
+          -121.7992
+        ]
+      }
+    ],
+    "Valley Christian Academy": [
+      {
+        "city": "Santa Maria",
+        "coords": [
+          34.906,
+          -120.4272
+        ]
+      },
+      {
+        "city": "Roseville",
+        "coords": [
+          38.7217,
+          -121.2955
+        ]
+      }
+    ],
+    "Valley Christian High School": [
+      {
+        "city": "Cerritos",
+        "coords": [
+          33.8279,
+          -118.1868
+        ]
+      }
+    ],
+    "Valley Christian Schools": [
+      {
+        "city": "Cerritos",
+        "coords": [
+          33.8748,
+          -118.112
+        ]
+      },
+      {
+        "city": "Dublin",
+        "coords": [
+          37.7028,
+          -121.9564
+        ]
+      }
+    ],
+    "Valley Community Day": [
+      {
+        "city": "Hacienda Heights",
+        "coords": [
+          34.0108,
+          -117.972
+        ]
+      }
+    ],
+    "Valley Elementary": [
+      {
+        "city": "Yucaipa",
+        "coords": [
+          34.0292,
+          -117.0688
+        ]
+      }
+    ],
+    "Valley High": [
+      {
+        "city": "Delano",
+        "coords": [
+          35.7824,
+          -119.2326
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.4529,
+          -121.4299
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7228,
+          -117.8997
+        ]
+      }
+    ],
+    "Valley High (Continuation)": [
+      {
+        "city": "Escondido",
+        "coords": [
+          33.1506,
+          -117.0319
+        ]
+      }
+    ],
+    "Valley View Elementary": [
+      {
+        "city": "Pleasanton",
+        "coords": [
+          37.6603,
+          -121.8622
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9215,
+          -117.5063
+        ]
+      },
+      {
+        "city": "Coachella",
+        "coords": [
+          33.6671,
+          -116.1782
+        ]
+      },
+      {
+        "city": "La Crescenta",
+        "coords": [
+          34.2393,
+          -118.2501
+        ]
+      },
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.1253,
+          -118.345
+        ]
+      },
+      {
+        "city": "Nuevo",
+        "coords": [
+          33.811,
+          -117.1085
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9716,
+          -122.2833
+        ]
+      },
+      {
+        "city": "Lancaster",
+        "coords": [
+          34.6523,
+          -118.1909
+        ]
+      }
+    ],
+    "Valley View Middle": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2963,
+          -118.7101
+        ]
+      }
+    ],
+    "Valley Vista Elementary": [
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2327,
+          -122.653
+        ]
+      }
+    ],
+    "Van Buren Elementary": [
+      {
+        "city": "Placentia",
+        "coords": [
+          33.8848,
+          -117.8326
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9298,
+          -121.2589
+        ]
+      }
+    ],
+    "Vejar Elementary": [
+      {
+        "city": "Walnut",
+        "coords": [
+          34.0168,
+          -117.8614
+        ]
+      }
+    ],
+    "Vermont Christian School": [
+      {
+        "city": "San Pedro",
+        "coords": [
+          33.7926,
+          -118.2902
+        ]
+      }
+    ],
+    "Veterans Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.4169,
+          -119.1373
+        ]
+      }
+    ],
+    "Victor Elementary": [
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8444,
+          -118.3655
+        ]
+      }
+    ],
+    "Victoria Elementary": [
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.0725,
+          -117.2518
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9456,
+          -117.3753
+        ]
+      }
+    ],
+    "Victory Christian Academy": [
+      {
+        "city": "Chula Vista",
+        "coords": [
+          32.6416,
+          -117.0069
+        ]
+      }
+    ],
+    "Vineland Elementary": [
+      {
+        "city": "Bakersfield",
+        "coords": [
+          35.2246,
+          -118.8955
+        ]
+      }
+    ],
+    "Vineyard Elementary": [
+      {
+        "city": "Templeton",
+        "coords": [
+          35.5417,
+          -120.743
+        ]
+      }
+    ],
+    "Vintage Hills Elementary": [
+      {
+        "city": "Temecula",
+        "coords": [
+          33.5085,
+          -117.0993
+        ]
+      }
+    ],
+    "Vista Del Lago High": [
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.9001,
+          -117.2077
+        ]
+      }
+    ],
+    "Vista Grande Elementary": [
+      {
+        "city": "Ontario",
+        "coords": [
+          34.0423,
+          -117.6748
+        ]
+      },
+      {
+        "city": "Rancho Palos Verdes",
+        "coords": [
+          33.7708,
+          -118.4024
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.8341,
+          -117.1086
+        ]
+      },
+      {
+        "city": "Danville",
+        "coords": [
+          37.8253,
+          -121.986
+        ]
+      }
+    ],
+    "Vista High": [
+      {
+        "city": "Vista",
+        "coords": [
+          33.2225,
+          -117.2403
+        ]
+      }
+    ],
+    "Vista Verde Middle": [
+      {
+        "city": "Moreno Valley",
+        "coords": [
+          33.8812,
+          -117.2119
+        ]
+      }
+    ],
+    "Walnut Elementary": [
+      {
+        "city": "Newbury Park",
+        "coords": [
+          34.186,
+          -118.9463
+        ]
+      },
+      {
+        "city": "La Habra",
+        "coords": [
+          33.9378,
+          -117.9514
+        ]
+      },
+      {
+        "city": "Walnut",
+        "coords": [
+          34.002,
+          -117.8541
+        ]
+      }
+    ],
+    "Walnut Grove Elementary": [
+      {
+        "city": "Patterson",
+        "coords": [
+          37.4842,
+          -121.1274
+        ]
+      },
+      {
+        "city": "Walnut Grove",
+        "coords": [
+          38.2402,
+          -121.5123
+        ]
+      }
+    ],
+    "Walt Disney Elementary": [
+      {
+        "city": "San Ramon",
+        "coords": [
+          37.7407,
+          -121.9351
+        ]
+      }
+    ],
+    "Warm Springs Elementary": [
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1177,
+          -117.2429
+        ]
+      }
+    ],
+    "Washington": [
+      {
+        "city": "Hawthorne",
+        "coords": [
+          33.9156,
+          -118.3507
+        ]
+      }
+    ],
+    "Washington Elementary": [
+      {
+        "city": "Redondo Beach",
+        "coords": [
+          33.8644,
+          -118.3649
+        ]
+      },
+      {
+        "city": "Eureka",
+        "coords": [
+          40.7781,
+          -124.1431
+        ]
+      },
+      {
+        "city": "Santa Barbara",
+        "coords": [
+          34.3985,
+          -119.7213
+        ]
+      },
+      {
+        "city": "Bellflower",
+        "coords": [
+          33.8939,
+          -118.1272
+        ]
+      },
+      {
+        "city": "Berkeley",
+        "coords": [
+          37.8667,
+          -122.2731
+        ]
+      },
+      {
+        "city": "Burlingame",
+        "coords": [
+          37.5804,
+          -122.3405
+        ]
+      },
+      {
+        "city": "Glendora",
+        "coords": [
+          34.1146,
+          -117.8685
+        ]
+      },
+      {
+        "city": "Compton",
+        "coords": [
+          33.9055,
+          -118.2395
+        ]
+      },
+      {
+        "city": "Reedley",
+        "coords": [
+          36.5921,
+          -119.4529
+        ]
+      },
+      {
+        "city": "Kingsburg",
+        "coords": [
+          36.5168,
+          -119.5531
+        ]
+      },
+      {
+        "city": "Lindsay",
+        "coords": [
+          36.2058,
+          -119.0863
+        ]
+      },
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9247,
+          -118.1898
+        ]
+      },
+      {
+        "city": "Winton",
+        "coords": [
+          37.4389,
+          -120.5651
+        ]
+      },
+      {
+        "city": "Montebello",
+        "coords": [
+          34.0156,
+          -118.1141
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0522,
+          -117.7375
+        ]
+      },
+      {
+        "city": "Richmond",
+        "coords": [
+          37.9248,
+          -122.381
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9347,
+          -117.3838
+        ]
+      },
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5825,
+          -121.4811
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7238,
+          -117.1661
+        ]
+      },
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.1064,
+          -118.103
+        ]
+      },
+      {
+        "city": "San Jose",
+        "coords": [
+          37.3213,
+          -121.8815
+        ]
+      },
+      {
+        "city": "San Leandro",
+        "coords": [
+          37.7331,
+          -122.1572
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.7175,
+          -117.8763
+        ]
+      },
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3245,
+          -119.2897
+        ]
+      },
+      {
+        "city": "Salinas",
+        "coords": [
+          36.5379,
+          -121.7251
+        ]
+      }
+    ],
+    "Washington High": [
+      {
+        "city": "Colton",
+        "coords": [
+          34.0715,
+          -117.3109
+        ]
+      },
+      {
+        "city": "Fremont",
+        "coords": [
+          37.5528,
+          -121.9948
+        ]
+      }
+    ],
+    "Washington Middle": [
+      {
+        "city": "La Habra",
+        "coords": [
+          33.931,
+          -117.9381
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.7934,
+          -118.1742
+        ]
+      },
+      {
+        "city": "Salinas",
+        "coords": [
+          36.6696,
+          -121.6641
+        ]
+      }
+    ],
+    "Webster Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7552,
+          -119.7794
+        ]
+      },
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.8178,
+          -118.2167
+        ]
+      },
+      {
+        "city": "Pasadena",
+        "coords": [
+          34.1695,
+          -118.1068
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7239,
+          -117.093
+        ]
+      },
+      {
+        "city": "Malibu",
+        "coords": [
+          34.0386,
+          -118.6984
+        ]
+      }
+    ],
+    "Wells Middle": [
+      {
+        "city": "Riverside",
+        "coords": [
+          33.9321,
+          -117.4695
+        ]
+      }
+    ],
+    "West High": [
+      {
+        "city": "Torrance",
+        "coords": [
+          33.8464,
+          -118.3681
+        ]
+      }
+    ],
+    "West Park Elementary": [
+      {
+        "city": "Fresno",
+        "coords": [
+          36.6942,
+          -119.8542
+        ]
+      }
+    ],
+    "West Portal Lutheran School": [
+      {
+        "city": "San Francisco",
+        "coords": [
+          37.7549,
+          -122.4962
+        ]
+      }
+    ],
+    "Westlake Elementary": [
+      {
+        "city": "Daly City",
+        "coords": [
+          37.7053,
+          -122.4795
+        ]
+      },
+      {
+        "city": "Santa Cruz",
+        "coords": [
+          36.9786,
+          -122.0491
+        ]
+      }
+    ],
+    "Westmont Elementary": [
+      {
+        "city": "Westminster",
+        "coords": [
+          33.7234,
+          -117.9844
+        ]
+      },
+      {
+        "city": "Pomona",
+        "coords": [
+          34.0492,
+          -117.7813
+        ]
+      }
+    ],
+    "Westpark Elementary": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6797,
+          -117.8277
+        ]
+      }
+    ],
+    "Westside Elementary": [
+      {
+        "city": "Thermal",
+        "coords": [
+          33.6414,
+          -116.23
+        ]
+      },
+      {
+        "city": "Five Points",
+        "coords": [
+          36.4003,
+          -120.1427
+        ]
+      }
+    ],
+    "Westwood Elementary": [
+      {
+        "city": "Concord",
+        "coords": [
+          37.9756,
+          -121.9919
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          33.0302,
+          -117.0868
+        ]
+      },
+      {
+        "city": "Santa Clara",
+        "coords": [
+          37.333,
+          -121.9605
+        ]
+      }
+    ],
+    "White Oak Elementary": [
+      {
+        "city": "Simi Valley",
+        "coords": [
+          34.2746,
+          -118.6675
+        ]
+      }
+    ],
+    "Whittier Elementary": [
+      {
+        "city": "Long Beach",
+        "coords": [
+          33.789,
+          -118.1723
+        ]
+      },
+      {
+        "city": "Costa Mesa",
+        "coords": [
+          33.6405,
+          -117.9401
+        ]
+      }
+    ],
+    "Wildwood Elementary": [
+      {
+        "city": "Piedmont",
+        "coords": [
+          37.8198,
+          -122.2353
+        ]
+      },
+      {
+        "city": "Yucaipa",
+        "coords": [
+          34.0088,
+          -117.0196
+        ]
+      }
+    ],
+    "Will C. Wood Middle": [
+      {
+        "city": "Sacramento",
+        "coords": [
+          38.5172,
+          -121.4303
+        ]
+      }
+    ],
+    "Will Rogers Elementary": [
+      {
+        "city": "Santa Monica",
+        "coords": [
+          34.0122,
+          -118.4712
+        ]
+      },
+      {
+        "city": "Ventura",
+        "coords": [
+          34.2716,
+          -119.2628
+        ]
+      }
+    ],
+    "Will Rogers Middle": [
+      {
+        "city": "Fair Oaks",
+        "coords": [
+          38.6534,
+          -121.3073
+        ]
+      }
+    ],
+    "Willard Elementary": [
+      {
+        "city": "Pasadena",
+        "coords": [
+          34.1417,
+          -118.082
+        ]
+      }
+    ],
+    "William Mckinley Elementary": [
+      {
+        "city": "Colton",
+        "coords": [
+          34.0878,
+          -117.3311
+        ]
+      },
+      {
+        "city": "Corona",
+        "coords": [
+          33.9027,
+          -117.5313
+        ]
+      }
+    ],
+    "Williams Elementary": [
+      {
+        "city": "San Jose",
+        "coords": [
+          37.2076,
+          -121.8513
+        ]
+      }
+    ],
+    "Willow Elementary": [
+      {
+        "city": "Glendora",
+        "coords": [
+          34.113,
+          -117.8406
+        ]
+      },
+      {
+        "city": "Agoura",
+        "coords": [
+          34.1586,
+          -118.7578
+        ]
+      },
+      {
+        "city": "South Gate",
+        "coords": [
+          33.9552,
+          -118.222
+        ]
+      },
+      {
+        "city": "Napa",
+        "coords": [
+          38.3371,
+          -122.3128
+        ]
+      },
+      {
+        "city": "San Ysidro",
+        "coords": [
+          32.5481,
+          -117.0415
+        ]
+      }
+    ],
+    "Willow Glen Elementary": [
+      {
+        "city": "Visalia",
+        "coords": [
+          36.3317,
+          -119.3488
+        ]
+      }
+    ],
+    "Willow Grove Elementary": [
+      {
+        "city": "Paicines",
+        "coords": [
+          36.7355,
+          -121.2797
+        ]
+      }
+    ],
+    "Wilson Elementary": [
+      {
+        "city": "Dinuba",
+        "coords": [
+          36.5325,
+          -119.392
+        ]
+      },
+      {
+        "city": "Fresno",
+        "coords": [
+          36.7932,
+          -119.8367
+        ]
+      },
+      {
+        "city": "Lynwood",
+        "coords": [
+          33.9214,
+          -118.2064
+        ]
+      },
+      {
+        "city": "Modesto",
+        "coords": [
+          37.6406,
+          -120.9777
+        ]
+      },
+      {
+        "city": "Costa Mesa",
+        "coords": [
+          33.6556,
+          -117.9327
+        ]
+      },
+      {
+        "city": "San Bernardino",
+        "coords": [
+          34.1435,
+          -117.2804
+        ]
+      },
+      {
+        "city": "San Gabriel",
+        "coords": [
+          34.1179,
+          -118.0883
+        ]
+      },
+      {
+        "city": "Sanger",
+        "coords": [
+          36.7081,
+          -119.5482
+        ]
+      },
+      {
+        "city": "Santa Ana",
+        "coords": [
+          33.757,
+          -117.8823
+        ]
+      },
+      {
+        "city": "Stockton",
+        "coords": [
+          37.9787,
+          -121.2978
+        ]
+      },
+      {
+        "city": "Tulare",
+        "coords": [
+          36.2088,
+          -119.3341
+        ]
+      },
+      {
+        "city": "Petaluma",
+        "coords": [
+          38.2444,
+          -122.6857
+        ]
+      }
+    ],
+    "Wilson Middle": [
+      {
+        "city": "Chowchilla",
+        "coords": [
+          37.1162,
+          -120.2677
+        ]
+      },
+      {
+        "city": "San Diego",
+        "coords": [
+          32.7539,
+          -117.1106
+        ]
+      }
+    ],
+    "Winter Gardens Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          34.0157,
+          -118.1624
+        ]
+      }
+    ],
+    "Winton Middle": [
+      {
+        "city": "Winton",
+        "coords": [
+          37.3794,
+          -120.6216
+        ]
+      }
+    ],
+    "Woodbury Elementary": [
+      {
+        "city": "Irvine",
+        "coords": [
+          33.6962,
+          -117.7498
+        ]
+      }
+    ],
+    "Woodcrest Elementary": [
+      {
+        "city": "Los Angeles",
+        "coords": [
+          33.9376,
+          -118.2956
+        ]
+      },
+      {
+        "city": "Riverside",
+        "coords": [
+          33.8808,
+          -117.3674
+        ]
+      }
+    ],
+    "Woodland Elementary": [
+      {
+        "city": "Costa Mesa",
+        "coords": [
+          33.6415,
+          -117.9035
+        ]
+      }
+    ],
+    "Woodrow Wilson Elementary": [
+      {
+        "city": "Corona",
+        "coords": [
+          33.8124,
+          -117.5385
+        ]
+      },
+      {
+        "city": "Daly City",
+        "coords": [
+          37.704,
+          -122.4651
+        ]
+      },
+      {
+        "city": "Selma",
+        "coords": [
+          36.572,
+          -119.6031
+        ]
+      }
+    ],
+    "Woodside Elementary": [
+      {
+        "city": "Woodside",
+        "coords": [
+          37.4278,
+          -122.2592
+        ]
+      }
+    ],
+    "Young Adult Program": [
+      {
+        "city": "Oakland",
+        "coords": [
+          37.8381,
+          -122.2743
+        ]
+      }
+    ],
+    "Zion Lutheran School": [
+      {
+        "city": "Anaheim",
+        "coords": [
+          33.8404,
+          -117.9012
+        ]
+      },
+      {
+        "city": "Terra Bella",
+        "coords": [
+          35.9782,
+          -118.9997
+        ]
+      },
+      {
+        "city": "Victorville",
+        "coords": [
+          34.5294,
+          -117.3364
+        ]
+      },
+      {
+        "city": "Victorville",
+        "coords": [
+          33.3751,
+          -117.229
+        ]
+      }
+    ]
   }
 }
