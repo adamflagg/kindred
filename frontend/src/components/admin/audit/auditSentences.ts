@@ -16,8 +16,7 @@
  * `user_roles` first, ahead of the `_superusers` check.
  */
 import { formatDateLook } from '../../../kit/dateFormats'
-import { formatCampTime } from '../../../kit/dates'
-import { formatLongDate } from '../../../kit/dates'
+import { formatCampTime, formatLongDate } from '../../../kit/dates'
 import { formatExactMoney } from '../../../kit/money'
 import type { AuditEntry } from '../../../types/auditLog'
 

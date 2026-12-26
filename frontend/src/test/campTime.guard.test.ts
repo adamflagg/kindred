@@ -24,7 +24,12 @@ const UNZONED: ReadonlyArray<readonly [name: string, pattern: RegExp]> = [
   ],
   // 12-hour everywhere staff read a time (owner, 2026-12-26): kit/dates.ts formatCampDateTime, formatCampTime.
   ['a 24-hour clock', /\bhour12: false|\bhourCycle: 'h2[34]'/g],
-  ['a raw stored time', /\.slice\(\d+, 1[69]\)/g],
+  ['a raw stored time', /\.(?:slice|substring)\(\d+, 1[69]\)/g],
+  // Its words are for reading: formatCampTime is the clock alone, formatShortDate(campDay(…)) the day.
+  [
+    'a cut-up time',
+    /\b(?:formatCamp(?:Date)?Time|campDayTime)\([^)]*\)\s*\.(?:slice|substring|split)\(/g,
+  ],
   ['the browser’s clock', /\.toLocaleString\([^)]*\b(?:month|weekday|hour|dateStyle|timeStyle)\b/g],
 ]
 
@@ -67,6 +72,9 @@ describe('staff-facing time is West Coast time', () => {
     expect(hits("format({ hour: '2-digit', hourCycle: 'h23' })", 'a.ts')).toHaveLength(1)
     expect(hits("format({ hour: '2-digit', hour12: false })", 'a.ts')).toHaveLength(1)
     expect(hits('run.created.slice(5, 16)', 'a.ts')).toHaveLength(1)
+    expect(hits('run.created.substring(11, 16)', 'a.ts')).toHaveLength(1)
+    expect(hits('formatCampDateTime(h.at).slice(-5)', 'a.ts')).toHaveLength(1)
+    expect(hits("formatCampDateTime(iso ?? '').split(' ')", 'a.ts')).toHaveLength(1)
     expect(hits('n.toLocaleString(undefined, { maximumFractionDigits: 1 })', 'a.ts')).toEqual([])
     expect(hits('const today = campToday()', 'a.ts')).toEqual([])
   })
