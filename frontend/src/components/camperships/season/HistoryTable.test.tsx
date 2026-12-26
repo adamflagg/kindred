@@ -272,11 +272,12 @@ describe('HistoryTable in the box (spec §7.2 C)', () => {
       </MemoryRouter>
     )
 
-  it('fixes its columns at 124 / 190 / 132 / auto / 60 (history-8)', () => {
+  // When was 124 for a 24-hour time (history-8); "Nov 30, 12:44 PM" is cut short there (ruling of 2026-12-26).
+  it('fixes its columns at 142 / 190 / 132 / auto / 60', () => {
     inBox({})
     const cols = Array.from(document.querySelectorAll('col')).map((c) => c.className)
     expect(cols).toHaveLength(5)
-    expect(cols[0]).toContain('w-[124px]')
+    expect(cols[0]).toContain('w-[142px]')
     expect(cols[1]).toContain('w-[190px]')
     expect(cols[2]).toContain('w-[132px]')
     expect(cols[4]).toContain('w-[60px]')

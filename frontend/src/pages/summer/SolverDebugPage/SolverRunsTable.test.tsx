@@ -69,7 +69,7 @@ describe('SolverRunsTable', () => {
         onRowClick={vi.fn()}
       />
     )
-    expect(screen.getByText('May 8, 3:14 AM')).toBeInTheDocument()
+    expect(screen.getByText('3:14 AM').closest('td')).toHaveTextContent('May 8, 3:14 AM')
   })
 
   it('calls onTogglePin when pin clicked', () => {

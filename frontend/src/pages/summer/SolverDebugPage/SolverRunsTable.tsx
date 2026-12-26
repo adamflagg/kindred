@@ -4,7 +4,7 @@ import { Fragment } from 'react'
 import { REPO_URL } from '../../../constants/repo'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
-import { formatCampDateTime } from '../../../kit/dates'
+import { campDay, formatCampTime, formatShortDate } from '../../../kit/dates'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 import { formatMetric, getMetric } from './metricRegistry'
@@ -293,7 +293,13 @@ export function SolverRunsTable({
                       )}
                     </button>
                   </td>
-                  <td className={LOOK.tdText}>{formatCampDateTime(run.created)}</td>
+                  <td className={LOOK.tdText}>
+                    {/* Breaks only between the day and the time: the table is already as wide as the page. */}
+                    <span className="whitespace-nowrap">
+                      {formatShortDate(campDay(run.created))},
+                    </span>{' '}
+                    <span className="whitespace-nowrap">{formatCampTime(run.created)}</span>
+                  </td>
                   {showCol('source') && (
                     <td className={LOOK.tdNowrap}>{run.details?.source_label ?? '—'}</td>
                   )}

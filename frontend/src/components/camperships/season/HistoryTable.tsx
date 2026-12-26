@@ -54,7 +54,7 @@ export function HistoryTable({
   return (
     <table className={HIST.table}>
       <colgroup>
-        <col className="w-[124px]" />
+        <col className="w-[142px]" />
         <col className="w-[190px]" />
         <col className="w-[132px]" />
         <col />
