@@ -97,6 +97,24 @@ describe('resolveBunkingRequestRuns', () => {
       ])
     })
 
+    it('says whose answer each coming-with icon is', () => {
+      const runs = resolveBunkingRequestRuns(
+        request({
+          coming_with: ['family', 'friends'],
+          people: [
+            person('Naomi Trujillo', { coming_with: ['friends'] }),
+            person('Odette Ivanchuk', { state: 'none', coming_with: ['family', 'friends'] }),
+            person('', { coming_with: ['friends'] }),
+            bruno,
+          ],
+        })
+      )
+      expect(runs[1]?.marks.map((mark) => mark.tooltip)).toEqual([
+        'Coming with family: Odette Ivanchuk',
+        'Coming with friends: Naomi Trujillo, Odette Ivanchuk, No name on the form',
+      ])
+    })
+
     it('reads as no request when none of them asked', () => {
       const run = anchor({ state: 'none', people: [odette, odette] })
       expect(run?.hot).toBe(false)
