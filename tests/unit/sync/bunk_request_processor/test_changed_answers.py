@@ -325,3 +325,36 @@ async def test_a_campers_other_answers_are_read_again_when_one_changed_during_th
 
     assert not store.stored_answer("bunking_notes")["processed"]
     assert store.stored_answer("someone else's")["processed"]
+
+
+def _marks(store: _Store) -> dict[tuple[str, str], bool]:
+    """Per run and answer, whether the run's rows say the answer's text had changed."""
+    return {
+        (r["run_id"], r["source_field"]): r["answer_changed"] for r in store.tables["debug_pipeline_summary"].values()
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_run_says_which_answers_had_changed() -> None:
+    """The board's "changed answer" mark. Reading an answer clears `content_changed`, so the run keeps its own copy."""
+    store = _Store()
+    store.request("old", "socialize_with", age_preference_target="older")
+    store.answer("socialize_with", YOUNGER, changed=True)
+    await _nightly(store, trigger="upload", collect_traces=True)
+    first = dict(_marks(store))
+    assert [(field, changed) for (_, field), changed in first.items()] == [("socialize_with", True)]
+
+    # The next upload changed nothing: the run before it still says what it said.
+    await _nightly(store, trigger="upload", collect_traces=True)
+    assert _marks(store) == first
+
+
+@pytest.mark.asyncio
+async def test_an_answer_only_added_or_read_again_is_not_called_changed() -> None:
+    """One a failed run left unread, or one read again after a move, was on file before this upload too."""
+    store = _Store()
+    store.answer("socialize_with", YOUNGER)
+
+    await _nightly(store, trigger="upload", collect_traces=True)
+
+    assert list(_marks(store).values()) == [False]

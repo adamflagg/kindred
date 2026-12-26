@@ -77,7 +77,7 @@ const answer = (requester_cm_id = 1): UploadAnswer => ({
   requester_cm_id,
   requester_name: 'Emma Johnson',
   source_field: 'bunk_request_form',
-  first_stored: '2027-04-02 17:00:00.000Z',
+  answer_changed: true,
 })
 const request = (id: string, status = 'resolved', requester_id = 1): UploadedRequest => ({
   id,
@@ -240,12 +240,11 @@ describe('useLastUploadSummary', () => {
       vi.mocked(fetchUploadedRequests).mockResolvedValue([request('a')])
     })
 
-    it('is the time of the upload this run read, which tells a changed answer from a new one', async () => {
+    it('is the time of the upload this run read', async () => {
       newest.uploadedAt = '2027-05-18T14:01:00-07:00'
       const { result } = render(1000001)
       await waitFor(() => expect(result.current.changes).toHaveLength(1))
       expect(result.current.uploadedAt).toBe('2027-05-18T14:01:00-07:00')
-      expect(result.current.changes[0]?.changedAnswer).toBe(true)
     })
 
     it("is still this season's when another season was uploaded since", async () => {
@@ -256,12 +255,12 @@ describe('useLastUploadSummary', () => {
       expect(result.current.uploadedAt).toBe('2027-05-18T14:01:00-07:00')
     })
 
-    it('falls back to when the run finished, and marks no answer as changed', async () => {
+    it('falls back to when the run finished after a later upload that changed nothing, and keeps the marks', async () => {
       newest.uploadedAt = '2027-06-02T09:00:00-07:00'
       const { result } = render(1000001)
       await waitFor(() => expect(result.current.changes).toHaveLength(1))
       expect(result.current.uploadedAt).toBe(FINISHED)
-      expect(result.current.changes[0]?.changedAnswer).toBe(false)
+      expect(result.current.changes[0]?.changedAnswer).toBe(true)
     })
   })
 })

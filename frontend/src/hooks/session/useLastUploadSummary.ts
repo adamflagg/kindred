@@ -73,8 +73,8 @@ export function useLastUploadSummary(
       ? null
       : uploadTime(finishedAt, syncStatus?._bunk_requests_uploads?.[year]?.uploaded_at)
   const changes = useMemo(
-    () => buildUploadChanges(answers ?? [], requests ?? [], uploadedAt),
-    [answers, requests, uploadedAt]
+    () => buildUploadChanges(answers ?? [], requests ?? []),
+    [answers, requests]
   )
   const counts = useMemo(() => countUploadChanges(changes), [changes])
 
