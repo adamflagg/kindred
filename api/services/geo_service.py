@@ -42,6 +42,7 @@ from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
 from bunking.clear_guard import ClearGuard
+from bunking.geo_normalizer.known_schools import rename_listed_schools
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
@@ -72,6 +73,8 @@ def _load_json_file(category: str) -> dict[str, Any]:
 
     data_file = files("bunking.geo_normalizer.data").joinpath(filename)
     data: dict[str, Any] = json.loads(data_file.read_text())
+    if category == "school":
+        rename_listed_schools(data)
     _STATIC_CACHE[category] = data
     return data
 
