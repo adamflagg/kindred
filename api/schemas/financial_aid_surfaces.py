@@ -297,6 +297,9 @@ class WeekFeedOut(BaseModel):
 
     kind: WeekFeedKind
     at: datetime
+    # True when the item has a day and no hour (a family going overdue): `at` is then that day's camp midnight, only so
+    # the feed can be sorted, and is never read as a time. A real event at midnight stays False.
+    day_only: bool = False
     words: str
     # The words within `words` that are the link, bold (the household, the funder or the rules section, audit R23);
     # "" when nothing on the line is a link.

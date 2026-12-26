@@ -24280,6 +24280,10 @@ export type WeekFeedOut = {
    */
   at: string
   /**
+   * Day Only
+   */
+  day_only?: boolean
+  /**
    * Words
    */
   words: string

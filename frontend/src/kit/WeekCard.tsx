@@ -24,6 +24,8 @@ export interface WeekFigure {
 
 export interface WeekFeedItem {
   readonly at: string
+  /** The item has a day and no hour: `at` is that day's midnight, never a time to show. */
+  readonly day_only?: boolean | undefined
   readonly words: string
   readonly name?: string | undefined
 }
@@ -78,11 +80,11 @@ function FeedWords({ item, href }: { readonly item: WeekFeedItem; readonly href:
   )
 }
 
-/** The clock for an item from today (camp time), else its short weekday. */
-function feedTime(at: string, today: string): string {
+/** The clock for an item from today (camp time), "Today" when it has no hour, else its short weekday. */
+function feedTime({ at, day_only }: WeekFeedItem, today: string): string {
   const when = new Date(at)
   if (Number.isNaN(when.getTime())) return ''
-  if (campToday(when) === today) return formatCampTime(at)
+  if (campToday(when) === today) return day_only ? 'Today' : formatCampTime(at)
   return new Intl.DateTimeFormat('en-US', { timeZone: CAMP_TIME_ZONE, weekday: 'short' }).format(
     when
   )
@@ -153,7 +155,7 @@ export function WeekCard<T extends WeekFeedItem>({
                   <FeedWords item={item} href={hrefOf(item)} />
                 </span>
                 <span className={`${KIT_SMALL} whitespace-nowrap tabular-nums`}>
-                  {feedTime(item.at, today)}
+                  {feedTime(item, today)}
                 </span>
               </li>
             )
