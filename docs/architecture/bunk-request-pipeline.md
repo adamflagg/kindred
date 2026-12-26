@@ -639,6 +639,20 @@ Phase C brings a request back only while the requester is still in that session.
 
 ---
 
+## Who Reads a Request's Words
+
+Every signed-in user reads `bunk_requests`: who asks, for whom, the kind, the status and which form
+question it came from. The words need `bunking.manage` (owner, 2026-12-26), because some come from
+Internal Notes and Bunking Notes: `original_text`, `source_fragment`, `source_detail`, `parse_notes`,
+`keywords_found`, `ai_p1_reasoning`, `ai_p3_reasoning`, `confidence_explanation`,
+`manual_review_reason`, `resolution_notes` and all of `metadata`, which repeats them.
+
+Those fields are `hidden` on the collection (migration 1500000291), so PocketBase leaves them out of
+replies and refuses to filter or sort by them. `pocketbase/bunk_requests/private_words.go` sends them
+to admins and holders of `bunking.manage`, and saves what those staff write to them. FastAPI reads as
+a superuser and gets them all, so a route open to everyone must not pass them on. A new text or JSON
+column fails `TestBunkRequestWordsNeedBunkingManage` until it is hidden or listed there as open.
+
 ## Field Classification
 
 | Field | Source | AI Parse? | Parse Method | Output Type |
