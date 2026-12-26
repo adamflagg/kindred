@@ -283,6 +283,16 @@ describe('AlertFold', () => {
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
+  it('plain is for a list that asks for nothing: no alert colour, and room for more rows', () => {
+    const { container } = render(
+      <AlertFold tone="plain" icon={MapPin} title="Saved" count={9} open onToggle={() => {}}>
+        <i>row</i>
+      </AlertFold>
+    )
+    expect(container.innerHTML).not.toMatch(/red-|amber-/)
+    expect(container.querySelector('i')?.parentElement?.className).toContain('max-h-96')
+  })
+
   it('with action puts the action between the title button and the hidden chevron button', () => {
     const { container } = render(
       <AlertFold
