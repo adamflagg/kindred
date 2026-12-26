@@ -533,14 +533,7 @@ export default function WeekendRosterPage() {
         />
 
         {selectedSession && (
-          <Chip
-            shape="full-2x0.5-xs-sb"
-            tone={
-              selectedSession.session_type === 'adult'
-                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
-                : 'forest-100.forest-700.d-forest-900_50.forest-300'
-            }
-          >
+          <Chip shape="pill" tone={selectedSession.session_type === 'adult' ? 'amber' : 'ok'}>
             {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
           </Chip>
         )}

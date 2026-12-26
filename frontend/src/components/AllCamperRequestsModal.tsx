@@ -10,6 +10,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
+import { sentenceCase } from '../kit/words'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { LoadingBlock, StateLine } from '../kit/States'
@@ -31,13 +32,13 @@ export interface AllCamperRequestsModalProps {
 function requestStatusTone(status: string): ChipTone {
   switch (status) {
     case 'pending':
-      return 'amber-100.amber-800.d-amber-900_40.amber-200'
+      return 'amber'
     case 'resolved':
-      return 'forest-100.forest-800.d-forest-900_40.forest-200'
+      return 'ok'
     case 'declined':
-      return 'bark-100.bark-800.d-bark-900_40.bark-200'
+      return 'stone'
     default:
-      return 'muted.muted-foreground.nodark'
+      return 'stone'
   }
 }
 
@@ -65,18 +66,15 @@ function RequestCard({
           isCurrent={isCurrent}
         />
         <div className="flex items-center gap-2">
-          <Chip
-            shape="full-2.5x1-xs-sb+f+capitalize+gap-1"
-            tone={requestStatusTone(request.status)}
-          >
-            {request.status}
+          <Chip shape="pill" tone={requestStatusTone(request.status)}>
+            {sentenceCase(request.status)}
             {request.disposition_reason ? ` · ${formatReason(request.disposition_reason)}` : ''}
           </Chip>
           {request.staff_touched && (
             <Chip
               title="A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
-              shape="full-2x0.5-10-m+f+border"
-              tone="muted.muted-foreground.b-border.nodark"
+              shape="pill"
+              tone="stone"
             >
               Staff edited
             </Chip>
@@ -116,10 +114,7 @@ function RequestCard({
           <h4 className="text-muted-foreground mb-2 flex items-center gap-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
             Source
             {request.source_field && (
-              <Chip
-                shape="r-1.5x0.5-10.5+font-sans+normal-case+tracking-normal"
-                tone="muted.foreground.nodark"
-              >
+              <Chip shape="mark" tone="stone">
                 {formatSourceField(request.source_field)}
               </Chip>
             )}

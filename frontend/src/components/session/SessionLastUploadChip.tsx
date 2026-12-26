@@ -37,15 +37,15 @@ export default function SessionLastUploadChip({
     <>
       <ChipButton
         onClick={() => setOpen(true)}
-        shape="lg-2.5x1-sm+border+flex+gap-1.5"
-        tone="emerald-50.emerald-800.b-emerald-200.d-emerald-950_40.emerald-300.hov"
+        shape="pill"
+        tone="ok"
         className="ml-auto"
         aria-label="View last upload changes for this session"
       >
         <Download className="h-3.5 w-3.5" />
-        <span className="font-semibold">{session.total} new</span>
+        <span>{session.total} new</span>
         {session.needReview > 0 && (
-          <span className="font-semibold text-amber-700 dark:text-amber-400">
+          <span className="text-amber-700 dark:text-amber-400">
             · ⚠ {session.needReview} review
           </span>
         )}
