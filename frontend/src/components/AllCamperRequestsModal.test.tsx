@@ -190,6 +190,34 @@ describe('AllCamperRequestsModal cards', () => {
     expect(screen.queryByText('None.')).toBeNull()
   })
 
+  it.each([
+    ['sent', { original_text: 'Liam please', parse_notes: '' }, true],
+    ['left out', {}, false],
+  ])(
+    'the Staff edited chip names the source and notes only when they are %s',
+    async (_, words, named) => {
+      bunkRequestsFixture = [
+        {
+          id: 'req1',
+          request_type: 'bunk_with',
+          requestee_id: 1000002,
+          requested_person_name: 'Liam Garcia',
+          status: 'resolved',
+          source_field: 'internal_notes',
+          staff_touched: true,
+          year: 2026,
+          ...words,
+        },
+      ]
+      renderModal()
+      const title = (await screen.findByText('Staff edited'))
+        .closest('[title]')
+        ?.getAttribute('title')
+      expect(title).toMatch(/^A staff user has manually edited this request/)
+      expect(title?.includes('source/notes')).toBe(named)
+    }
+  )
+
   it('still says so when a request a manager reads has no source text or notes', async () => {
     bunkRequestsFixture = [
       {

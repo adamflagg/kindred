@@ -83,7 +83,11 @@ function RequestCard({
           </Chip>
           {request.staff_touched && (
             <Chip
-              title="A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
+              title={
+                wordsSent
+                  ? "A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
+                  : 'A staff user has manually edited this request.'
+              }
               shape="full-2x0.5-10-m+f+border"
               tone="muted.muted-foreground.b-border.nodark"
             >
