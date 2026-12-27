@@ -182,6 +182,7 @@ describe.each(['first', 'return'] as const)('names on the graph, %s visit', (kin
       graph().zoom(1)
       const pilar = graph().getElementById('1')
       pilar.emit('mouseover')
+      expect(pilar.hasClass('highlighted')).toBe(true)
       pilar.emit('mouseout')
     })
     expect(camperNames()).toEqual(EVERY_NAME)
