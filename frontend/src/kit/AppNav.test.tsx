@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { Eye } from 'lucide-react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   AppBar,
@@ -191,9 +191,67 @@ describe('AppNav (nav capture)', () => {
     expect(el().hasAttribute('style')).toBe(false)
     rerender(<StickyNav headerHeight={65}>x</StickyNav>)
     expect(el()).toHaveStyle({ top: '65px' })
-    // Not on paper: a page printed while scrolled would lose a line of its list under the region. z-11: above a
-    // list's own sticky z-10 head, below the z-20 band whose menus open over it.
-    expectClasses(el(), 'bg-background/95 sticky top-0 z-11 backdrop-blur-sm print:static')
+    // Not on paper: a page printed while scrolled would lose a line of its list under the region.
+    expectClasses(el(), 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:static')
+  })
+
+  describe('StickyNav held under the header', () => {
+    let observers: { rowAt: (top: number) => void; rootMargin: string | undefined; live: boolean }[]
+    beforeEach(() => {
+      observers = []
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          readonly own: (typeof observers)[number]
+          constructor(callback: (entries: unknown[]) => void, options?: IntersectionObserverInit) {
+            this.own = {
+              rowAt: (top) => act(() => callback([{ boundingClientRect: { top } }])),
+              rootMargin: options?.rootMargin,
+              live: false,
+            }
+            observers.push(this.own)
+          }
+          observe() {
+            this.own.live = true
+          }
+          disconnect() {
+            this.own.live = false
+          }
+        }
+      )
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    const live = () => observers.filter((o) => o.live)
+    // The page's own colour and the row's own line, out to both ends of the window: a shadow, so it never adds a
+    // sideways scroll. Neither is printed: on paper the row keeps its own place.
+    const STRIP =
+      'before:bg-background before:shadow-background before:absolute before:inset-0 before:-z-10 before:shadow-[0_0_0_100vmax] before:[clip-path:inset(0_-100vmax)] print:before:hidden'
+    const LINE =
+      'after:shadow-border/50 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:shadow-[0_0_0_100vmax] after:[clip-path:inset(0_-100vmax)] print:after:hidden'
+
+    it('runs the full width of the window only while it is held', () => {
+      const { container } = render(<StickyNav headerHeight={65}>x</StickyNav>)
+      const el = container.firstElementChild!
+      const atRest = el.className
+
+      live()[0]!.rowAt(65)
+      // z-11: above a list's own sticky z-10 head, below the z-20 band whose menus open over it. Only while held: a
+      // list's head is drawn a little differently under it, and the top of the page keeps its look.
+      expectClasses(el, `${atRest.replace('z-10', 'z-11')} ${STRIP} ${LINE}`)
+
+      live()[0]!.rowAt(200)
+      expect(el.className).toBe(atRest)
+    })
+
+    it('follows the header as it grows, and watches nothing where no height is given', () => {
+      const { rerender } = render(<StickyNav headerHeight={65}>x</StickyNav>)
+      expect(live().map((o) => o.rootMargin)).toEqual(['-66px 100% 100% 100%'])
+      rerender(<StickyNav headerHeight={94}>x</StickyNav>)
+      expect(live().map((o) => o.rootMargin)).toEqual(['-95px 100% 100% 100%'])
+      rerender(<StickyNav>x</StickyNav>)
+      expect(live()).toEqual([])
+    })
   })
 
   it('PreviewStrip shell: testId, dark: partners, h-7 container, truncate message, flex-1 spacer then actions', () => {

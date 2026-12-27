@@ -1,5 +1,5 @@
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 /**
@@ -190,9 +190,40 @@ export function SubBarGroup({
 }
 
 /**
+ * The held region as a band across the whole window, like the bar above it: the page's own colour, solid, and the
+ * tab row's own line carried on to both ends. Its content stays in the page's column. Each is a shadow cut to the
+ * row's height, because a box this wide would let the page scroll sideways. Not on paper.
+ */
+const HELD_BAND = [
+  'before:absolute before:inset-0 before:-z-10 before:bg-background before:shadow-[0_0_0_100vmax] before:shadow-background before:[clip-path:inset(0_-100vmax)] print:before:hidden',
+  'after:absolute after:inset-x-0 after:bottom-0 after:h-px after:shadow-[0_0_0_100vmax] after:shadow-border/50 after:[clip-path:inset(0_-100vmax)] print:after:hidden',
+].join(' ')
+
+/** Whether a sticky element is held `top` px down the window. Never, where no `top` is given. */
+function useHeld(top: number | undefined) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (top === undefined || el === null) return undefined
+    // One px past the line it sticks at, so sticking there takes it over the edge. The other edges never cut it.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const last = entries.at(-1)
+        if (last !== undefined) setHeld(last.boundingClientRect.top < top + 1)
+      },
+      { rootMargin: `-${String(top + 1)}px 100% 100% 100%`, threshold: 1 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [top])
+  return { ref, held: held && top !== undefined }
+}
+
+/**
  * Sticky region holding a page's tabs and filters. The app header is sticky too and covers the top of the window:
  * give `headerHeight` (`useAppChromeHeight`) to keep the region in view under it. Without it the region scrolls
- * away behind the header.
+ * away behind the header. While it is held there it runs the full width of the window.
  */
 export function StickyNav({
   printHidden = false,
@@ -205,16 +236,19 @@ export function StickyNav({
   readonly headerHeight?: number
   readonly children: ReactNode
 }) {
+  const { ref, held } = useHeld(headerHeight)
   return (
     <div
+      ref={ref}
       {...(appChrome ? { 'data-app-chrome': true } : {})}
       className={[
         'bg-background/95 sticky top-0 backdrop-blur-sm',
         // Held in view it goes over a list's own sticky head (z-10), and under the band's menus (z-20).
-        headerHeight === undefined ? 'z-10' : 'z-11',
+        held ? 'z-11' : 'z-10',
         printHidden ? 'print:hidden' : '',
         // On paper it keeps its own place: under the header, it would cover a line of a page printed while scrolled.
         headerHeight === undefined ? '' : 'print:static',
+        held ? HELD_BAND : '',
       ]
         .filter(Boolean)
         .join(' ')}
