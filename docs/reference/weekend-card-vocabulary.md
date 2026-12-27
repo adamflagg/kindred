@@ -308,7 +308,8 @@ resolved by an implementer without guessing.
   A write-in linked to forms from several people (first and last name, folded)
   draws one mark for all of them: solid when anyone asked, the dot only when
   one person's own forms changed. Its tooltip and its panel give each person's
-  request by name (owner, 2026-12-26).
+  request by name, and each "coming with" icon's tooltip names who ticked it
+  (owner, 2026-12-26).
 - **A last-year cabin needs enrolled attendance that year behind it**
   (kindred#2767, folding in the FC5 staff report). The cabin string survives a
   cancellation; the card now agrees with the journey (kindred#2618) on which

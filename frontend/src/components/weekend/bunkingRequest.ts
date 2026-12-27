@@ -124,6 +124,15 @@ function anchorTooltip(request: BunkingRequest): string | string[] {
   )
 }
 
+/** What a "coming with" icon says: on a write-in for several people, also who ticked it, by name. */
+function comingWithTooltip(token: ComingWith, request: BunkingRequest): string {
+  const names = (request.people ?? [])
+    .filter(({ request: own }) => own.coming_with?.includes(token))
+    .map(({ name }) => filerName(name))
+  const label = comingWithLabel([token])
+  return names.length > 0 ? `${label}: ${names.join(', ')}` : label
+}
+
 export function resolveBunkingRequestRuns(request: BunkingRequest): MarkRunSpec[] {
   const state = request.state
   const runs: MarkRunSpec[] = [
@@ -153,7 +162,7 @@ export function resolveBunkingRequestRuns(request: BunkingRequest): MarkRunSpec[
         key: token,
         Icon: COMING_WITH_ICON[token],
         className: COMING_WITH_CLASS,
-        tooltip: comingWithLabel([token]),
+        tooltip: comingWithTooltip(token, request),
         ariaLabel: comingWithLabel([token]),
       })),
     })

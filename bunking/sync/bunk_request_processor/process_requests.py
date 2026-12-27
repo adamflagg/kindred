@@ -214,6 +214,12 @@ async def process_bunk_requests(
             if warning:
                 model_warnings.append(warning)
 
+        # Reading an answer clears its "changed" mark, so the run's trace is what remembers it: the session board
+        # shows it as "changed answer" for as long as this upload is the season's newest to be read.
+        trace_collector.changed_answers = {
+            row["_original_request_ids"][field] for row in raw_requests for field in row.get("_changed_fields", [])
+        }
+
         # Process requests
         result = await orchestrator.process_requests(
             raw_requests=raw_requests,

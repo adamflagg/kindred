@@ -382,6 +382,14 @@ describe('AllCamperRequestsModal cards', () => {
       })
     )
   })
+
+  it('gives the header a dark wash in dark mode, so its small words stay readable', async () => {
+    renderModal()
+    const header = (await screen.findByText('All requests')).parentElement!
+    expect(header.style.backgroundImage).toContain('var(--header-wash)')
+    expect(header).toHaveClass('[--header-wash:var(--color-forest-50)]')
+    expect(header).toHaveClass('dark:[--header-wash:var(--color-forest-900)]')
+  })
 })
 
 describe('AllCamperRequestsModal framing (no read-only language)', () => {

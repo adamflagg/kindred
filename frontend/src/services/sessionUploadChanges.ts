@@ -2,10 +2,12 @@
  * What the last CSV upload brought one session: the "N new" button on the session board and the
  * "What's new" window behind it.
  *
- * Two reads. The upload's pipeline run says WHICH form answers it read: only answers it added or
- * changed, because an unchanged answer is not read again. The live `bunk_requests` say what those
- * answers hold NOW. The run's own summary rows are not listed: they never hold the older/younger
- * choice, mark both copies of a duplicated request as dropped, and miss every later staff decision.
+ * Two reads. The upload's pipeline run says WHICH form answers it read, and which of them it found
+ * changed. The rest were added, or read again unchanged: the camper moved session, the answer shared
+ * a request with a changed one, or an earlier run left it unread. The live `bunk_requests` say what
+ * those answers hold NOW. The run's own summary rows are not listed: they never hold the
+ * older/younger choice, mark both copies of a duplicated request as dropped, and miss every later
+ * staff decision.
  */
 import { pb } from '../lib/pocketbase'
 import { safeSourceFromField } from '../utils/sourceFromField'
@@ -16,8 +18,8 @@ export interface UploadAnswer {
   requester_cm_id: number
   requester_name: string
   source_field: string
-  /** When an answer was first stored in this field; '' once the answer is gone. */
-  first_stored: string
+  /** The answer had other words before. False for one the upload added, or only had read again. */
+  answer_changed: boolean
 }
 
 const REQUEST_FIELDS = [
@@ -54,7 +56,7 @@ export interface UploadedRequest {
 export interface UploadChange {
   camperCmId: number
   camperName: string
-  /** One of these answers was on file before the upload, so the upload changed it. */
+  /** One of these requests comes from an answer that had other words before. */
   changedAnswer: boolean
   requests: UploadedRequest[]
 }
@@ -74,26 +76,15 @@ export async function fetchUploadAnswers(
   runId: string,
   sessionCmIds: readonly number[]
 ): Promise<UploadAnswer[]> {
-  const rows = await pb.collection('debug_pipeline_summary').getFullList<{
-    requester_cm_id: number
-    requester_name: string
-    source_field: string
-    expand?: { original_request?: { created: string } }
-  }>({
+  const rows = await pb.collection('debug_pipeline_summary').getFullList<UploadAnswer>({
     filter: `run_id = "${runId}" && ${anyOf('session_cm_id', sessionCmIds)}`,
-    expand: 'original_request',
-    fields: 'requester_cm_id,requester_name,source_field,expand.original_request.created',
+    fields: 'requester_cm_id,requester_name,source_field,answer_changed',
     sort: 'id',
   })
   // The run holds a row per request, so an answer naming three friends is there three times.
-  const answers = new Map<string, UploadAnswer>()
-  for (const { expand, ...row } of rows) {
-    answers.set(`${row.requester_cm_id}:${row.source_field}`, {
-      ...row,
-      first_stored: expand?.original_request?.created ?? '',
-    })
-  }
-  return [...answers.values()]
+  return [
+    ...new Map(rows.map((row) => [`${row.requester_cm_id}:${row.source_field}`, row])).values(),
+  ]
 }
 
 export async function fetchUploadedRequests(
@@ -123,10 +114,8 @@ const isStaffRequest = (request: UploadedRequest) =>
 /** The window's rows: each camper with every request of every answer the upload read. */
 export function buildUploadChanges(
   answers: readonly UploadAnswer[],
-  requests: readonly UploadedRequest[],
-  uploadedAt: string | null
+  requests: readonly UploadedRequest[]
 ): UploadChange[] {
-  const before = uploadedAt === null ? NaN : Date.parse(uploadedAt)
   const byCamper = new Map<number, UploadAnswer[]>()
   for (const answer of answers) {
     byCamper.set(answer.requester_cm_id, [...(byCamper.get(answer.requester_cm_id) ?? []), answer])
@@ -137,10 +126,7 @@ export function buildUploadChanges(
     return {
       camperCmId,
       camperName: own[0]?.requester_name ?? '',
-      // An unreadable date is NaN, which is before nothing.
-      changedAnswer: own.some(
-        (a) => Date.parse(a.first_stored) < before && listed.some((r) => cameFrom(r, a))
-      ),
+      changedAnswer: own.some((a) => a.answer_changed && listed.some((r) => cameFrom(r, a))),
       requests: listed.toSorted((a, b) => Number(isStaffRequest(a)) - Number(isStaffRequest(b))),
     }
   })

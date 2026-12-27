@@ -521,7 +521,7 @@ class OriginalRequestsLoader:
             "session_names": self._session_names,
             # Track original request IDs for marking processed
             "_original_request_ids": {},
-            # Fields whose old requests go before the new ones are saved
+            # Fields whose old requests go before the new ones are saved, and which the trace calls changed
             "_changed_fields": [r.field for r in person_requests if r.content_changed],
         }
 
