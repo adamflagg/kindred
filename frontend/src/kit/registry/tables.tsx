@@ -129,9 +129,12 @@ export const entries: KitEntry[] = [
       'frontend/src/pages/metrics/registration/WaitlistAnalysis.tsx',
     ]
   ),
-  look('retentionGender', ['table.report-compact'], 'same header as Geo detail; plain total row', [
-    'frontend/src/components/metrics/RetentionGenderTable.tsx',
-  ]),
+  look(
+    'retentionGender',
+    ['table.report-compact'],
+    'report with shorter header and rows; plain total row',
+    ['frontend/src/components/metrics/RetentionGenderTable.tsx']
+  ),
   look(
     'sideTable',
     ['table.report-compact'],
