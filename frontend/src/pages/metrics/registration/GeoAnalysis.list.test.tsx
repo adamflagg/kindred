@@ -245,7 +245,7 @@ describe('the Geographic tour', () => {
     }
   })
 
-  it('is newer than the tour of the old page, so staff who finished that one see it again', () => {
+  it('carries a new version, because its stops changed', () => {
     expect(registrationGeoTour.version).toBeGreaterThanOrEqual(2)
   })
 
