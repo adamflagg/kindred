@@ -420,6 +420,39 @@ class TestGetGaps:
         assert result.total_gaps == 3
 
     @pytest.mark.asyncio
+    async def test_matched_counts_names_not_campers_and_adds_up_with_the_two_lists(
+        self, service: GeoService, mock_pb: MagicMock
+    ) -> None:
+        """A name is matched when nobody has to resolve it: listed (on the map or not), approved by staff, or placed."""
+        mappings = [
+            _make_mapping_record("riverside elem", "Riverside Elementary", person="p1"),
+            _make_mapping_record("Riverside Elementary", "Riverside Elementary", person="p2"),
+            _make_mapping_record("oak valley", "Oak Valley Middle", person="p3"),
+            _make_mapping_record("hillcrest", "Hillcrest High", person="p4"),
+            _make_mapping_record("lakeside a", "Lakeside Academy", person="p5"),
+            _make_mapping_record("lakeside b", "Lakeside Academy", person="p6"),
+            _make_mapping_record("somewhere", "Somewhere School", person="p7"),
+        ]
+        with (
+            patch("api.services.geo_service._load_static_lookup") as mock_lookup,
+            patch("api.services.geo_service._load_static_coords") as mock_coords,
+        ):
+            mock_lookup.return_value = {"r": "Riverside Elementary", "o": "Oak Valley Middle"}
+            mock_coords.return_value = {"Riverside Elementary": [37.8, -122.2]}
+            mock_pb.collection.side_effect = _route_collections(
+                {
+                    "normalized_mappings": mappings,
+                    "geo_overrides": [_make_override_record(canonical_name="Hillcrest High")],
+                }
+            )
+            result = await service.get_gaps("school", 2025)
+
+        assert result.matched == 3
+        assert [len(result.canonical_no_coords), result.total_gaps] == [2, 4]
+        names = result.matched + len(result.non_canonical_grouped) + len(result.non_canonical_ungrouped)
+        assert names == 5
+
+    @pytest.mark.asyncio
     async def test_prior_year_override_suppresses_gap(self, service: GeoService, mock_pb: MagicMock) -> None:
         """An override with coords from a prior year should suppress the gap in the current year."""
         mappings = [
@@ -510,6 +543,32 @@ class TestActiveOnlyFiltering:
         # Only 2 mappings (p1, p2) should be counted, not p3
         # 2 different original values → non_canonical_grouped
         assert result.non_canonical_grouped[0].count == 2
+
+    @pytest.mark.asyncio
+    async def test_active_only_counts_matched_names_of_active_campers_only(
+        self, service: GeoService, mock_pb: MagicMock
+    ) -> None:
+        mappings = [
+            _make_mapping_record("riverside elem", "Riverside Elementary", person="active1"),
+            _make_mapping_record("oak valley", "Oak Valley Middle", person="inactive1"),
+        ]
+        with (
+            patch("api.services.geo_service._load_static_lookup") as mock_lookup,
+            patch("api.services.geo_service._load_static_coords") as mock_coords,
+        ):
+            mock_lookup.return_value = {"r": "Riverside Elementary", "o": "Oak Valley Middle"}
+            mock_coords.return_value = {}
+            mock_pb.collection.side_effect = _route_collections(
+                {
+                    "normalized_mappings": mappings,
+                    "geo_overrides": [],
+                    "attendees": [_make_attendee_record("active1")],
+                }
+            )
+            active = await service.get_gaps("school", 2025, active_only=True)
+            everyone = await service.get_gaps("school", 2025)
+
+        assert [active.matched, everyone.matched] == [1, 2]
 
     @pytest.mark.asyncio
     async def test_active_only_deduplicates_by_person(self, service: GeoService, mock_pb: MagicMock) -> None:

@@ -146,6 +146,52 @@ class TestAutofillFindsAnApprovedPlaceThatIsNotListed:
 
         assert pb.overrides.create.call_args.args[0]["nominatim_status"] == "no_result"
 
+    async def test_it_names_every_place_still_without_a_spot(self, geocoder: AsyncMock) -> None:
+        """Also one it looked up before and never asks for again: staff read this to know what is left by hand."""
+        rows = [
+            override("canonical", "Oakdale Springs, CA", category="city", nominatim_status="no_result"),
+            override("canonical", "Riverton, MA", category="city"),
+        ]
+        in_use = [city_in_use("Oakdale Springs, CA"), city_in_use("Riverton, MA")]
+        answers(geocoder, IN_MASSACHUSETTS)
+
+        result = await service(FakePB(rows, in_use)).batch_resolve_coords("city", 2026)
+
+        assert (result["resolved"], result["not_placed"]) == (1, ["Oakdale Springs, CA"])
+
+    async def test_a_place_it_just_failed_to_find_is_still_without_a_spot(self, geocoder: AsyncMock) -> None:
+        pb = FakePB(
+            [override("canonical", "Oakdale Springs, CA", category="city")], [city_in_use("Oakdale Springs, CA")]
+        )
+
+        result = await service(pb).batch_resolve_coords("city", 2026)
+
+        assert (result["resolved"], result["not_placed"]) == (0, ["Oakdale Springs, CA"])
+
+    async def test_it_tells_no_answer_from_not_found(self, geocoder: AsyncMock) -> None:
+        """The next run asks again about the first; the second is for staff to add by hand."""
+        rows = [
+            override("canonical", "Oakdale Springs, CA", category="city"),
+            override("canonical", "Riverton, MA", category="city"),
+        ]
+        in_use = [city_in_use("Oakdale Springs, CA"), city_in_use("Riverton, MA")]
+        nothing_found = MagicMock()
+        nothing_found.json.return_value = []
+
+        def answer(*_args: Any, params: dict[str, Any], **_kwargs: Any) -> MagicMock:
+            if params["state"] == "CA":
+                raise TimeoutError
+            return nothing_found
+
+        geocoder.side_effect = answer
+
+        result = await service(FakePB(rows, in_use)).batch_resolve_coords("city", 2026)
+
+        assert (result["no_answer"], result["not_placed"]) == (
+            ["Oakdale Springs, CA"],
+            ["Oakdale Springs, CA", "Riverton, MA"],
+        )
+
     @pytest.mark.parametrize("decision", ["merge", "rejected"])
     async def test_a_name_staff_gave_up_since_is_not_looked_up(self, geocoder: AsyncMock, decision: str) -> None:
         rows = [

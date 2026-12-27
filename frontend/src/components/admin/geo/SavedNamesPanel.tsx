@@ -4,7 +4,7 @@
  */
 import { useState } from 'react'
 import { History, Search } from 'lucide-react'
-import { AlertFold } from '../../../kit/CardSurface'
+import { ListFold } from '../../../kit/CardSurface'
 import { RowAction } from '../../../kit/RowAction'
 import { FailedLine } from '../../../kit/QueryGuard'
 import { ErrorPanel, StateLine } from '../../../kit/States'
@@ -54,8 +54,7 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
   return (
     <>
       {isError && <FailedLine className="" onRetry={() => void refetch()} />}
-      <AlertFold
-        tone="plain"
+      <ListFold
         icon={History}
         title="Saved Name Changes"
         count={saved.length}
@@ -93,7 +92,7 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
         {shown.length === 0 && (
           <StateLine className="px-3 py-2">No saved change has that name.</StateLine>
         )}
-      </AlertFold>
+      </ListFold>
       {asked && <UndoSavedNameDialog item={asked} onClose={() => setAsked(null)} />}
     </>
   )

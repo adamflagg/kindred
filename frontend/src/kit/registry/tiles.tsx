@@ -1,26 +1,17 @@
-import { AlertCircle, MapPin, User } from 'lucide-react'
+import { History, User } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import {
-  AlertFold,
-  AlertFoldDone,
   Card,
   CardHead,
   FoldSection,
+  ListFold,
   MovePill,
   PanelBand,
   PanelFold,
 } from '../CardSurface'
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
-import {
-  BandFigure,
-  IconTile,
-  LoudCard,
-  StatDivider,
-  StatItem,
-  StatStrip,
-  StatTile,
-} from '../Tiles'
+import { BandFigure, LoudCard, StatDivider, StatItem, StatStrip, StatTile } from '../Tiles'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -30,7 +21,6 @@ const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
 const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
-const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
 const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
@@ -291,42 +281,24 @@ const HEAD_ENTRIES: KitEntry[] = [
     ),
   },
   {
-    id: 'card.alert-fold',
+    id: 'card.list-fold',
     family: 'card',
-    export: 'AlertFold',
-    variant: 'red',
+    export: 'ListFold',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
-      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
-    ],
-    nearest: ['card.fold-section', 'tile.icon-toggle'],
-    note: 'geo admin gap panels',
+    origin: ['frontend/src/components/admin/geo/SavedNamesPanel.tsx'],
+    nearest: ['card.fold-section'],
+    note: 'a list that asks for nothing, folded under the work',
     specimen: () => (
-      <AlertFold
-        tone="red"
-        icon={AlertCircle}
-        title="Resolve Non-Canonicals"
+      <ListFold
+        icon={History}
+        title="Saved Name Changes"
         count={2}
         open={false}
         onToggle={() => {}}
       >
         <div />
-      </AlertFold>
+      </ListFold>
     ),
-  },
-  {
-    id: 'card.alert-fold-done',
-    family: 'card',
-    export: 'AlertFoldDone',
-    status: 'provisional',
-    origin: [
-      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
-      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
-    ],
-    nearest: ['card.alert-fold'],
-    note: 'emerald "all done" box',
-    specimen: () => <AlertFoldDone>All resolved</AlertFoldDone>,
   },
   {
     id: 'card.move-pill-unchanged',
@@ -392,24 +364,6 @@ export const entries: KitEntry[] = [
     ['tile.metric'],
     'p-3, 12px label, 20px figure, ink from the page',
     () => <StatTile variant="compact" label="Cancelled to Date" value="14" sub="camper-sessions" />
-  ),
-  make(
-    'tile.icon-toggle',
-    'toggle',
-    [GEO_ADMIN],
-    ['tile.metric'],
-    'button; red/amber when non-zero, no card-lodge',
-    () => (
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={3}
-        alert="red"
-        onClick={() => undefined}
-      />
-    ),
-    'IconTile'
   ),
   make(
     'tile.strip',

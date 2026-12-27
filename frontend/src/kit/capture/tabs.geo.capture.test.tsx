@@ -14,9 +14,12 @@ vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: vi.fn(() => ({
     data: {
-      canonical_no_coords: [{ name: 'Nowhere City', count: 2, percentage: 5, source_count: 1 }],
+      canonical_no_coords: [
+        { name: 'Nowhere City', count: 2, percentage: 5, source_count: 1, state_distribution: {} },
+      ],
       non_canonical_grouped: [],
       non_canonical_ungrouped: [],
+      matched: 2,
       total_gaps: 1,
     },
     isLoading: false,

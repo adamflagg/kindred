@@ -83,7 +83,6 @@
   "darkUnpaired": {
     "components/admin/ConfigInputs.tsx": 4,
     "components/admin/geo/CanonicalReferenceList.tsx": 3,
-    "components/admin/geo/NonCanonicalsPanel.tsx": 3,
     "components/admin/lodging/UnitMapPositionField.tsx": 1,
     "components/admin/ScaleGuideSidebar.tsx": 21,
     "components/admin/SectionCard.tsx": 1,
@@ -140,7 +139,7 @@
     "kit/AsideDrawer.tsx": 1,
     "kit/Avatar.tsx": 10,
     "kit/buttonLooks.ts": 4,
-    "kit/CardSurface.tsx": 14,
+    "kit/CardSurface.tsx": 2,
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
     "kit/Checkbox.tsx": 5,
@@ -267,7 +266,6 @@
   },
   "handStyledBox": {
     "components/admin/geo/CanonicalReferenceList.tsx": 2,
-    "components/admin/geo/GeoManagementPage.tsx": 1,
     "components/admin/lodging/attributionEvidence.ts": 2,
     "components/admin/lodging/BedInventoryEditor.tsx": 1,
     "components/admin/lodging/JotformQueue.tsx": 1,
@@ -382,10 +380,10 @@
     "kit/registry/states.tsx#state": 3,
     "kit/registry/tables.tsx#table": 33,
     "kit/registry/tabs.tsx#switch": 6,
-    "kit/registry/tiles.tsx#card": 22,
+    "kit/registry/tiles.tsx#card": 21,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 8,
-    "kit/registry/toolbars.tsx#toolbar": 63
+    "kit/registry/tiles.tsx#tile": 7,
+    "kit/registry/toolbars.tsx#toolbar": 62
   },
   "capturedFamilies": [
     "avatar",
