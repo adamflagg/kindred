@@ -58,9 +58,8 @@ describe('checkbox capture: analytics', () => {
   it('GeoLayerToggles.default', () => {
     const { container } = render(
       <GeoLayerToggles
-        activeLayers={new Set(['city', 'school', 'synagogue', 'region'])}
+        activeLayers={new Set(['city', 'school', 'synagogue'])}
         onToggleLayer={vi.fn()}
-        counts={{ city: 42, school: 38, synagogue: 15, region: 9 }}
         showRegions
         onToggleRegions={vi.fn()}
       />

@@ -18,7 +18,7 @@ from api.services.aid_sync_inputs import AID_SYNC_INPUT_TABLES, schedule_aid_war
 from api.services.camp_calendar import get_camp_today
 from api.services.cancellation_service import CancellationService
 from api.services.day1_service import Day1Service
-from api.services.drilldown_service import DrilldownService
+from api.services.drilldown_service import PLACE_BREAKDOWNS, DrilldownService
 from api.services.financial_aid_development_repository import DEVELOPMENT_HISTORY_TABLES
 from api.services.financial_aid_form_intake_cache import sync_changes_form_intake
 from api.services.forecast_programs import ForecastProgramsService
@@ -618,6 +618,18 @@ async def get_drilldown_attendees(
         description="Retention's Returning Campers by Gender: only the campers who returned to compare_year, which it "
         "needs. False: the whole group, with is_returning saying who did",
     ),
+    as_of: date | None = Query(
+        None,
+        description="Geographic's other season (city, school and synagogue lists only): the day that season is counted "
+        "at, its as_of_date. The list then holds who had a spot on that day. Enrolled campers only",
+    ),
+    picked_in: int | None = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description="Geographic's other season (city, school and synagogue lists only): the season session_cm_id was "
+        "picked in, when it is not this year. The list then reads the sessions the pick compares with, as the number does",
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> list[DrilldownAttendee]:
     """Get attendee list for a specific breakdown value.
@@ -629,6 +641,10 @@ async def get_drilldown_attendees(
 
     session_types_list = parse_summer_session_types(session_types)
     status_list = status_filter.split(",") if status_filter else None
+    if (as_of is not None or picked_in is not None) and breakdown_type not in PLACE_BREAKDOWNS:
+        raise HTTPException(status_code=422, detail="as_of and picked_in read city, school and synagogue lists only")
+    if as_of is not None and (compare_year is not None or status_list not in (None, ["enrolled"])):
+        raise HTTPException(status_code=422, detail="as_of lists enrolled campers only")
 
     repository = _create_repository()
     service = DrilldownService(repository)
@@ -647,6 +663,8 @@ async def get_drilldown_attendees(
             include_teen_pipeline=include_teen_pipeline,
             all_parts=all_parts,
             returned_only=returned_only,
+            as_of=as_of,
+            picked_in=picked_in,
         ),
     )
 

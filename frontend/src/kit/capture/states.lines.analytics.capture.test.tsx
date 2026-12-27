@@ -80,7 +80,6 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
   }),
 }))
 
-import { GeoComparisonDetailList } from '../../components/metrics/geo/GeoComparisonDetailList'
 import { SeasonEmptyState } from '../../components/metrics/SeasonEmptyState'
 import { SessionBreakdownTable } from '../../components/velocity/SessionBreakdownTable'
 import { WeeklyDeltaTable } from '../../components/velocity/WeeklyDeltaTable'
@@ -141,22 +140,6 @@ describe('state capture: analytics panels', () => {
       'state',
       'session-breakdown-table-none',
       stateOuterHtml(screen.getByText('No session data available').parentElement as Element)
-    )
-  })
-  it('GeoComparisonDetailList none', () => {
-    render(
-      <GeoComparisonDetailList
-        category="city"
-        primaryData={[]}
-        compareData={[]}
-        primaryYear={2026}
-        compareYear={2025}
-      />
-    )
-    expectFixture(
-      'state',
-      'geo-comparison-detail-list-none',
-      stateOuterHtml(screen.getByText('No data to compare'))
     )
   })
   it('GeoAnalysis none', () => {

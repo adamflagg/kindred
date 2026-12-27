@@ -97,7 +97,7 @@ function look(
 export const entries: KitEntry[] = [
   look(
     'report',
-    ['table.report-tight', 'table.report-compact', 'table.report-sticky'],
+    ['table.report-tight', 'table.report-compact'],
     'Analytics report table with a hover row and a muted total; the ruled title bar above it in its card is the head bar',
     [
       'frontend/src/components/metrics/SessionDetailsTable.tsx',
@@ -115,14 +115,8 @@ export const entries: KitEntry[] = [
     ['frontend/src/components/metrics/YearByYearTable.tsx']
   ),
   look(
-    'reportSticky',
-    ['table.drill-down', 'table.retention-gender'],
-    'Geo detail: solid sticky head, shorter rows, top-ruled rows',
-    ['frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx']
-  ),
-  look(
     'drillDown',
-    ['table.report-sticky', 'table.analytics-report'],
+    ['table.analytics-report'],
     'drill-down: header buttons darken on hover, cells never wrap',
     ['frontend/src/components/metrics/DrillDownModal.tsx']
   ),
@@ -137,8 +131,8 @@ export const entries: KitEntry[] = [
   ),
   look(
     'retentionGender',
-    ['table.report-compact', 'table.report-sticky'],
-    'same header as Geo detail; plain total row',
+    ['table.report-compact'],
+    'report with shorter header and rows; plain total row',
     ['frontend/src/components/metrics/RetentionGenderTable.tsx']
   ),
   look(

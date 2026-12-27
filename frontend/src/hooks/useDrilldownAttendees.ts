@@ -12,6 +12,14 @@ import { queryKeys, syncDataOptions } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useMetricsSession } from './useMetricsSession'
 
+/** A list of one season read as another's comparison, so it holds the campers behind that comparison's number. */
+export interface OtherSeason {
+  /** The season on screen, which the session was picked in */
+  pickedIn: number
+  /** The day the listed season is counted at (its `as_of_date`); null at its final */
+  asOf: string | null
+}
+
 interface UseDrilldownAttendeesOptions {
   year: number
   filter: DrilldownFilter | null
@@ -21,6 +29,8 @@ interface UseDrilldownAttendeesOptions {
   duration?: string | undefined
   /** Today: a picked session that runs in parts lists every part, as its card counts them */
   allParts?: boolean | undefined
+  /** Geographic's compare year: city, school and synagogue lists only */
+  otherSeason?: OtherSeason | undefined
 }
 
 export function useDrilldownAttendees({
@@ -31,6 +41,7 @@ export function useDrilldownAttendees({
   statusFilter,
   duration,
   allParts,
+  otherSeason,
 }: UseDrilldownAttendeesOptions) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   const { includeTeenPipeline } = useMetricsSession()
@@ -40,6 +51,9 @@ export function useDrilldownAttendees({
   const statusFilterParam = effectiveStatusFilter?.join(',')
   const compareYear = filter?.retentionContext?.compareYear
   const returnedOnly = filter?.retentionContext?.returnedOnly
+  const asOf = otherSeason?.asOf ?? undefined
+  // Only a picked session's id needs its season said
+  const pickedIn = sessionCmId ? otherSeason?.pickedIn : undefined
 
   return useQuery({
     queryKey: queryKeys.drilldown(
@@ -53,7 +67,9 @@ export function useDrilldownAttendees({
       duration,
       includeTeenPipeline,
       allParts,
-      returnedOnly
+      returnedOnly,
+      asOf,
+      pickedIn
     ),
     queryFn: async (): Promise<DrilldownAttendee[]> => {
       if (!filter) {
@@ -83,6 +99,12 @@ export function useDrilldownAttendees({
       }
       if (returnedOnly) {
         params.set('returned_only', 'true')
+      }
+      if (asOf) {
+        params.set('as_of', asOf)
+      }
+      if (pickedIn) {
+        params.set('picked_in', String(pickedIn))
       }
       if (duration) {
         params.set('duration', duration)

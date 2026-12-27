@@ -369,7 +369,9 @@ export const queryKeys = {
     duration?: string,
     includeTeenPipeline?: boolean,
     allParts?: boolean,
-    returnedOnly?: boolean
+    returnedOnly?: boolean,
+    asOf?: string,
+    pickedIn?: number
   ) =>
     [
       'metrics',
@@ -384,6 +386,8 @@ export const queryKeys = {
       duration,
       allParts,
       returnedOnly,
+      asOf,
+      pickedIn,
       includeTeenPipeline,
     ] as const,
 

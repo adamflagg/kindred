@@ -68,6 +68,40 @@ describe('DrillDownModal', () => {
     mockAttendees = []
   })
 
+  it('says the day another season is listed at, as the page over it does', () => {
+    const { unmount } = renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: '2024-12-27' }} />
+    )
+    expect(screen.getByText('2025 as it stood on Dec 27, 2024')).toBeInTheDocument()
+    expect(screen.queryByText(/enrollment data/)).toBeNull()
+    unmount()
+    renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: null }} />
+    )
+    expect(screen.getByText('2025 enrollment data')).toBeInTheDocument()
+  })
+
+  it("opens a camper of another season's list in that season, where they were enrolled", () => {
+    mockAttendees = [
+      {
+        person_id: 1000001,
+        first_name: 'Emma',
+        last_name: 'Johnson',
+        session_name: 'Session 1',
+        session_type: 'main',
+        session_cm_id: 1,
+        status: 'enrolled',
+      } as DrilldownAttendee,
+    ]
+    renderWithClient(
+      <DrillDownModal {...defaultProps} otherSeason={{ pickedIn: 2026, asOf: '2024-12-27' }} />
+    )
+    expect(screen.getByRole('link', { name: /Emma/ })).toHaveAttribute(
+      'href',
+      '/camper/1000001?year=2025'
+    )
+  })
+
   it('keeps the list under one line when a later refresh fails', () => {
     mockRefresh.error = new Error('offline')
     try {

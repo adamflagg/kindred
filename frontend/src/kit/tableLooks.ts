@@ -79,20 +79,6 @@ const REPORT_TIGHT = {
   tdFigure: 'text-foreground px-1 py-3 text-right tabular-nums first:pl-4 last:pr-4',
 } as const
 
-/** Geo detail: a solid sticky head, 8px row padding, top-ruled rows. */
-const REPORT_STICKY = {
-  table: 'w-full text-sm',
-  thead: 'bg-muted sticky top-0 z-10',
-  headRow: 'border-border border-b',
-  th: 'text-muted-foreground px-4 py-2 font-medium',
-  row: REPORT.row,
-  rowRule: 'border-border border-t transition-colors',
-  td: 'text-foreground px-4 py-2',
-  tdNum: 'text-foreground px-4 py-2 text-right font-medium',
-  tdMuted: 'text-muted-foreground px-4 py-2 text-right',
-  tdDelta: 'px-4 py-2 text-right',
-} as const
-
 /** The drill-down modal: a sticky head with hover-ink header buttons (`buttonClassName`s), nowrap cells. */
 const DRILL_DOWN = {
   table: 'w-full text-sm',
@@ -545,7 +531,6 @@ const HOUSEHOLD = {
 export const TABLE_LOOK = {
   report: REPORT,
   reportTight: REPORT_TIGHT,
-  reportSticky: REPORT_STICKY,
   drillDown: DRILL_DOWN,
   reportCompact: REPORT_COMPACT,
   retentionGender: RETENTION_GENDER,

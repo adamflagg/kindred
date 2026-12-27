@@ -581,7 +581,7 @@ export const entries: KitEntry[] = [
     variant: 'accent',
     status: 'provisional',
     origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
-    nearest: ['disclosure.band'],
+    nearest: ['disclosure.section'],
     note: 'tinted pill, hover scale',
     specimen: () => (
       <DisclosureButton
@@ -593,19 +593,6 @@ export const entries: KitEntry[] = [
         note={2}
         toneClass="bg-forest-50 dark:bg-forest-900/60 text-forest-700 dark:text-forest-100"
       />
-    ),
-  },
-  {
-    id: 'disclosure.band',
-    family: 'disclosure',
-    export: 'DisclosureButton',
-    variant: 'band',
-    status: 'provisional',
-    origin: ['frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx'],
-    nearest: ['card.fold-card', 'disclosure.section'],
-    note: 'muted band, caret first',
-    specimen: () => (
-      <DisclosureButton variant="band" open={false} onToggle={() => {}} title="Cedar" note={3} />
     ),
   },
   {

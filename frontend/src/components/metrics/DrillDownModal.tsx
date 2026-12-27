@@ -24,7 +24,7 @@ import {
   SortableColumnHeader,
   type SortDirection as HeaderSortDirection,
 } from '../../kit/SortableColumnHeader'
-import { useDrilldownAttendees } from '../../hooks/useDrilldownAttendees'
+import { useDrilldownAttendees, type OtherSeason } from '../../hooks/useDrilldownAttendees'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
@@ -189,6 +189,7 @@ interface DrillDownModalProps {
   duration?: string | undefined
   allParts?: boolean | undefined
   countedTogether?: string | undefined
+  otherSeason?: OtherSeason | undefined
   onClose: () => void
 }
 
@@ -216,9 +217,12 @@ export function DrillDownModal({
   duration,
   allParts,
   countedTogether,
+  otherSeason,
   onClose,
 }: DrillDownModalProps) {
   const { search } = useLocation()
+  // Another season's camper opens in that season: this one may have no record of them
+  const camperSeason = otherSeason ? `?year=${String(year)}` : search
   // `??` never reached waitlistContext (startsWith returns a boolean), so the Waitlist page's grade
   // bars and gender rings opened the default columns (decision 43).
   const isWaitlistDrilldown =
@@ -295,6 +299,7 @@ export function DrillDownModal({
     statusFilter,
     duration,
     allParts,
+    otherSeason,
   })
 
   // Handle escape key to close modal.
@@ -602,7 +607,7 @@ export function DrillDownModal({
         title={`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
       >
         <Link
-          to={keepSeason(`/camper/${attendee.person_id}`, search)}
+          to={keepSeason(`/camper/${attendee.person_id}`, camperSeason)}
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-forest-700 dark:hover:text-forest-400 transition-colors"
@@ -699,7 +704,9 @@ export function DrillDownModal({
           <p className="text-muted-foreground text-sm">
             {isRetentionDrilldown
               ? `${filter.retentionContext?.baseYear} → ${filter.retentionContext?.compareYear} retention data`
-              : `${year} enrollment data`}
+              : otherSeason?.asOf
+                ? `${year} as it stood on ${formatDay(otherSeason.asOf)}`
+                : `${year} enrollment data`}
             {countedTogether && ` · ${countedTogether}`}
             {mode === 'enrollments' &&
               ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}

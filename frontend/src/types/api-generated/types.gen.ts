@@ -27559,6 +27559,18 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      * Retention's Returning Campers by Gender: only the campers who returned to compare_year, which it needs. False: the whole group, with is_returning saying who did
      */
     returned_only?: boolean
+    /**
+     * As Of
+     *
+     * Geographic's other season (city, school and synagogue lists only): the day that season is counted at, its as_of_date. The list then holds who had a spot on that day. Enrolled campers only
+     */
+    as_of?: string | null
+    /**
+     * Picked In
+     *
+     * Geographic's other season (city, school and synagogue lists only): the season session_cm_id was picked in, when it is not this year. The list then reads the sessions the pick compares with, as the number does
+     */
+    picked_in?: number | null
   }
   url: '/api/metrics/drilldown'
 }

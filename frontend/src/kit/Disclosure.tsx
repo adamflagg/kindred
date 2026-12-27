@@ -5,8 +5,8 @@ import { Chip } from './Chip'
 
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
- * CollapsibleSection (section), the camper details panel (accent), the geo detail lists (band),
- * the sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
+ * CollapsibleSection (section), the camper details panel (accent), the
+ * sync tab (phase, rowEnd), the sweep panel (iconOnly) and the native details of the
  * pre-validation modal and the drill-down drawer (danger, warn, plain). Tones and titles come in
  * as props; no module is imported.
  */
@@ -40,7 +40,7 @@ export function DisclosureSection({
   )
 }
 
-export type DisclosureButtonVariant = 'accent' | 'band' | 'phase' | 'rowEnd' | 'iconOnly'
+export type DisclosureButtonVariant = 'accent' | 'phase' | 'rowEnd' | 'iconOnly'
 
 export function DisclosureButton({
   variant,
@@ -58,7 +58,7 @@ export function DisclosureButton({
   readonly title?: ReactNode
   /** 'accent', 'phase', 'rowEnd'. */
   readonly icon?: LucideIcon
-  /** 'accent': the badge, drawn whenever defined (0 shows). 'band', 'phase', 'rowEnd': printed as "(note)". */
+  /** 'accent': the badge, drawn whenever defined (0 shows). 'phase', 'rowEnd': printed as "(note)". */
   readonly note?: ReactNode
   /** 'accent' only. */
   readonly toneClass?: string
@@ -81,24 +81,6 @@ export function DisclosureButton({
         <ChevronDown
           className={`h-4 w-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
         />
-      </button>
-    )
-  }
-  if (variant === 'band') {
-    return (
-      <button
-        onClick={onToggle}
-        className="bg-muted/40 hover:bg-muted/60 flex w-full items-center justify-between px-4 py-3 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          {open ? (
-            <ChevronDown className="text-muted-foreground h-4 w-4" />
-          ) : (
-            <ChevronRight className="text-muted-foreground h-4 w-4" />
-          )}
-          <span className="text-foreground font-semibold">{title}</span>
-          <span className="text-muted-foreground text-sm">({note})</span>
-        </div>
       </button>
     )
   }
