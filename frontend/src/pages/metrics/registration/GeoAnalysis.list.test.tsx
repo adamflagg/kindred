@@ -245,6 +245,10 @@ describe('the Geographic tour', () => {
     }
   })
 
+  it('is newer than the tour of the old page, so staff who finished that one see it again', () => {
+    expect(registrationGeoTour.version).toBeGreaterThanOrEqual(2)
+  })
+
   it('says what is on the page: a ranking beside the map, not lists to unfold', () => {
     const words = registrationGeoTour.steps.map((s) => String(s.popover?.description)).join(' ')
     expect(words).not.toMatch(/collapse|expand/i)

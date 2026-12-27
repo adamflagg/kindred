@@ -120,6 +120,12 @@ describe('GeoRanking', () => {
     expect(within(screen.getByRole('list')).queryByRole('button')).toBeNull()
   })
 
+  it('never rings a region for a picked city of the same name', () => {
+    const data = { ...DATA, region: [{ name: 'Marin', count: 25, percentage: 62.5 }] }
+    render(<GeoRanking {...base} data={data} category="region" selectedItem="Marin" />)
+    expect(screen.getByText('Marin').parentElement).not.toHaveClass('ring-2')
+  })
+
   it('says a category has none, with no file to take', () => {
     render(<GeoRanking {...base} category="synagogue" />)
     expect(screen.getByText('No synagogues on file for 2026.')).toBeInTheDocument()

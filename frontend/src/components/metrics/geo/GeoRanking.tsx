@@ -94,7 +94,7 @@ export function GeoRanking({
           tone={TONE[category]}
           empty={`No ${plural.toLowerCase()} on file for ${String(year)}.`}
           onPick={pick}
-          selected={selectedItem}
+          selected={category === 'region' ? null : selectedItem}
         />
       </div>
       {rows.length > 0 && (

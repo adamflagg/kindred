@@ -2,7 +2,7 @@ import type { TourDefinition } from '../types'
 
 const registrationGeoTour: TourDefinition = {
   id: 'registration-geo',
-  version: 1,
+  version: 2,
   layers: ['metrics-header', 'registration-intro'],
   steps: [
     {
