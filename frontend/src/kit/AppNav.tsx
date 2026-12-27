@@ -209,7 +209,9 @@ export function StickyNav({
     <div
       {...(appChrome ? { 'data-app-chrome': true } : {})}
       className={[
-        'bg-background/95 sticky top-0 z-10 backdrop-blur-sm',
+        'bg-background/95 sticky top-0 backdrop-blur-sm',
+        // Held in view it goes over a list's own sticky head (z-10), and under the band's menus (z-20).
+        headerHeight === undefined ? 'z-10' : 'z-11',
         printHidden ? 'print:hidden' : '',
         // On paper it keeps its own place: under the header, it would cover a line of a page printed while scrolled.
         headerHeight === undefined ? '' : 'print:static',

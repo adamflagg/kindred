@@ -714,7 +714,8 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
           'flex flex-col overflow-hidden',
           isExpanded
             ? 'bg-card border-border shadow-lodge-xl fixed inset-4 z-50 rounded-2xl border'
-            : 'card-lodge'
+            : // Its toolbar (z-30) stays inside the card, or it covers the page's tabs as the page scrolls.
+              'card-lodge isolate'
         )}
       >
         <ToolbarRow variant="graphHead">

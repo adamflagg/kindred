@@ -191,8 +191,9 @@ describe('AppNav (nav capture)', () => {
     expect(el().hasAttribute('style')).toBe(false)
     rerender(<StickyNav headerHeight={65}>x</StickyNav>)
     expect(el()).toHaveStyle({ top: '65px' })
-    // Not on paper: a page printed while scrolled would lose a line of its list under the region.
-    expectClasses(el(), 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:static')
+    // Not on paper: a page printed while scrolled would lose a line of its list under the region. z-11: above a
+    // list's own sticky z-10 head, below the z-20 band whose menus open over it.
+    expectClasses(el(), 'bg-background/95 sticky top-0 z-11 backdrop-blur-sm print:static')
   })
 
   it('PreviewStrip shell: testId, dark: partners, h-7 container, truncate message, flex-1 spacer then actions', () => {
