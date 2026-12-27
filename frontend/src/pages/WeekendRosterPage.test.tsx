@@ -1687,6 +1687,8 @@ describe('the figures beside the tabs (owner, 2026-12-26)', () => {
   })
 
   it('go to Housing first from a tab that has no such list', async () => {
+    // A viewer: the roster's export button, which managers get, reads a query this file does not provide.
+    isAdmin = false
     renderPage('1000001', 'roster')
     await userEvent.click(amber())
     expect(screen.getByRole('tab', { name: /Housing/ })).toHaveAttribute('aria-selected', 'true')
