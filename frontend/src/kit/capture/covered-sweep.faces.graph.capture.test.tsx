@@ -30,7 +30,7 @@ function controls(on: boolean) {
 }
 
 describe('button capture 12b: graph toggles and PDF export', () => {
-  it('GraphControls.tsx:62,:78,:121 help and expand toggles, off then on', () => {
+  it('GraphControls.tsx help and expand toggles, off then on', () => {
     const off = controls(false)
     expectFixture(
       'button',
