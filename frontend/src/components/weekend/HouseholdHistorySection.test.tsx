@@ -281,7 +281,7 @@ describe('the four query states', () => {
   it('keeps the years under one line when only a later refresh fails', () => {
     const refetch = vi.fn()
     journeyResult.value = {
-      data: { years: [_row()] } as HouseholdJourney,
+      data: { years: [_row()] },
       isLoading: false,
       error: new Error('boom'),
       isRefetchError: true,

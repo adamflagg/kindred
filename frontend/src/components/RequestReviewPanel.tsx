@@ -510,9 +510,8 @@ export default function RequestReviewPanel({
   // strongest source is likely another request's.
   const splitOwnSource = useMemo(() => {
     if (!requestToSplit) return undefined
-    const link =
-      ownSourceLinks?.[0]?.source_field ||
-      (ownSourceLinkFailed || absorbedRequestsFailed ? SOURCE_UNREAD : undefined)
+    const linked = ownSourceLinks?.[0]?.source_field
+    const link = !linked && (ownSourceLinkFailed || absorbedRequestsFailed) ? SOURCE_UNREAD : linked
     // An unread list explains nothing, so nothing may be read off it.
     const mergedIn = absorbedRequestsFailed ? [requestToSplit] : absorbedRequestsData
     return ownSourceField(requestToSplit, mergedIn, link) || 'Unknown'
