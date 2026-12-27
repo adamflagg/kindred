@@ -4,7 +4,10 @@
  * faded box, and white cards' grey 400s and 500s. 11px is the kit's smallest size for a word that isn't in a chip.
  */
 const WEAK_INK =
-  /^text-(?:(?:red|rose|orange|amber|yellow|green|emerald|teal|sky|blue|indigo|violet|purple|pink|forest)-(?:300|400|500|600)|(?:stone|gray|slate|zinc|neutral)-(?:300|400|500)|(?:foreground|muted-foreground|[a-z]+-\d+)\/\d+)$/
+  /^text-(?:(?:red|rose|orange|amber|yellow|green|emerald|teal|sky|blue|indigo|violet|purple|pink|forest)-(?:300|400|500|600)|(?:stone|gray|slate|zinc|neutral)-(?:300|400|500)|[a-z][a-z\d-]*\/\d+)$/
+/** Any ink a class sets, a named one (`text-primary`) too; a size, an alignment or a wrap shares the prefix and is none. */
+const INK =
+  /^text-(?!(?:xs|sm|base|lg|xl|\dxl|left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)(?:\/|$))[a-z][a-z\d-]*(?:\/\d+)?$/
 const FADED = /^opacity-(?:[1-9]|[1-8]\d)$/
 const TOO_SMALL = /^text-\[(?:\d|10)(?:\.\d+)?px\]$/
 
@@ -28,9 +31,7 @@ export function weakInk(root: Element): string[] {
         if (FADED.test(token) || (at === el && TOO_SMALL.test(token)))
           found.push(`${words.slice(0, 30)}: ${token}`)
       // The nearest box that sets an ink decides it; a dark: ink never says anything about light mode.
-      ink ??= own.find((token) =>
-        /^text-(?:[a-z-]+-\d+|(?:muted-)?foreground)(?:\/\d+)?$/.test(token)
-      )
+      ink ??= own.find((token) => INK.test(token))
     }
     if (ink && WEAK_INK.test(ink)) found.push(`${words.slice(0, 30)}: ${ink}`)
   }

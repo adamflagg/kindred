@@ -374,7 +374,7 @@ describe('ListCard', () => {
         count={2}
         testId="c"
       >
-        <p>Emma Johnson</p>
+        <p>Katya Popescu</p>
       </ListCard>
     )
     const card = screen.getByTestId('c')
@@ -384,7 +384,7 @@ describe('ListCard', () => {
     expect(screen.getByText('2 follow-up calls')).toHaveClass(...KIT_SMALL.split(' '))
     expect(screen.getByText('2')).toHaveClass('bg-red-100')
     // The words stand on the white card, never on the tint.
-    expect(card.firstElementChild).not.toContainElement(screen.getByText('Emma Johnson'))
+    expect(card.firstElementChild).not.toContainElement(screen.getByText('Katya Popescu'))
   })
 
   it.each([

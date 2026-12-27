@@ -300,7 +300,7 @@ const HEAD_ENTRIES: KitEntry[] = [
         note="1 follow-up call recommended"
         count={1}
       >
-        Emma Johnson
+        Katya Popescu
       </ListCard>
     ),
   },

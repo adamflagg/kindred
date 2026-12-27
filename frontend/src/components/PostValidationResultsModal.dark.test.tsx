@@ -50,7 +50,7 @@ const stats = {
   mp_campers_entirely_impossible: [
     {
       cm_id: 500,
-      name: 'Olivia Chen',
+      name: 'Bianca Quesada',
       grade: 6,
       gender: 'F',
       reason_codes: ['cross_session'],
@@ -60,7 +60,7 @@ const stats = {
     },
     {
       cm_id: 501,
-      name: 'Riley Sam',
+      name: 'Quiana Voss',
       grade: 5,
       gender: 'F',
       reason_codes: ['cross_session'],
@@ -73,29 +73,29 @@ const stats = {
   negative_request_violations_detail: [
     {
       requester_cm_id: '502',
-      requester_name: 'Samuel Johnson',
+      requester_name: 'Cedric Lomax',
       requester_grade: 7,
       session_cm_id: '1000001',
-      target_name: 'Noah Garcia',
+      target_name: 'Vikram Igwe',
       bunk_name: 'B-1',
     },
   ],
   priority_unsuccessfuls: [
     {
       requester_cm_id: '503',
-      requester_name: 'Liam Garcia',
+      requester_name: 'Tariq Castellanos',
       requester_grade: 8,
       session_cm_id: '1000001',
-      target_name: 'Emma Johnson',
-      raw_text: 'bunk with Emma',
+      target_name: 'Katya Popescu',
+      raw_text: 'bunk with Katya',
     },
   ],
   unsatisfied_material_parent_detail: [
     {
       requester_cm_id: '504',
-      requester_name: 'Mia Johnson',
+      requester_name: 'Thandiwe Dziedzic',
       request_type: 'bunk_with',
-      target_name: 'Olivia Chen',
+      target_name: 'Bianca Quesada',
       requester_bunk_name: 'G-3',
     },
   ],
@@ -119,12 +119,12 @@ const issues = [
       bunk_name: 'B-1',
     }
   ),
-  issue('unassigned_camper', 'error', 'Emma Johnson (100) is not assigned to any bunk'),
-  issue('unassigned_camper', 'error', 'Liam Garcia (101) is not assigned to any bunk'),
+  issue('unassigned_camper', 'error', 'Katya Popescu (100) is not assigned to any bunk'),
+  issue('unassigned_camper', 'error', 'Tariq Castellanos (101) is not assigned to any bunk'),
   issue(
     'level_regression',
     'warning',
-    'Noah Garcia was in Galil last year but is now in Eilat (regression of 1 level)'
+    'Vikram Igwe was in Level 3 last year but is now in Level 2 (regression of 1 level)'
   ),
   issue('campers_note', 'info', '3 campers have bunking requests but none were satisfied'),
   issue('no_requests_satisfied', 'info', '2 campers have bunking requests but none were satisfied'),
@@ -216,7 +216,7 @@ describe('Check Bunking, its words and counts in light mode', () => {
 
   it('keeps a name that opens the camper looking like one: the hand over it, a line under it', () => {
     show(0.9)
-    expect(screen.getByRole('button', { name: 'Samuel Johnson' })).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Cedric Lomax' })).toHaveClass(
       'cursor-pointer',
       'hover:underline'
     )

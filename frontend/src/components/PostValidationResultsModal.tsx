@@ -977,7 +977,7 @@ export function PostCheckContents({
               onClick={handlePopout}
               aria-label="Open in popout"
               title="Open this view in a separate window"
-              className={`${KIT_GLYPH_BTN} absolute top-4 right-14`}
+              className={`${KIT_GLYPH_BTN} absolute top-[21px] right-14`}
             >
               <ExternalLink className="h-5 w-5" />
             </button>

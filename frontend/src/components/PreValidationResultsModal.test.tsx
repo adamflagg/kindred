@@ -1165,13 +1165,13 @@ describe('PreValidationResultsModal, every word readable in both themes', () => 
     request_id: string,
     reason_code: string,
     detail = {},
-    requestee: unknown = person(9, 'Liam Garcia', 'M', 8)
+    requestee: unknown = person(9, 'Tariq Castellanos', 'M', 8)
   ) => ({
     request_id,
     reason_code,
     reason_message: 'x',
     request_type: 'bunk_with',
-    requester: person(8, 'Olivia Chen', 'F', 5),
+    requester: person(8, 'Bianca Quesada', 'F', 5),
     requestee,
     detail,
     bucket: 'material_parent' as const,
@@ -1186,7 +1186,7 @@ describe('PreValidationResultsModal, every word readable in both themes', () => 
           valid: false,
           errors: ['No cabins are set up.'],
           warnings: [
-            'Emma Johnson (1) has conflicting requests for Liam Garcia (2) (both bunk with and not)',
+            'Katya Popescu (1) has conflicting requests for Tariq Castellanos (2) (both bunk with and not)',
             'Too few beds.',
           ],
           statistics: {
@@ -1201,7 +1201,7 @@ describe('PreValidationResultsModal, every word readable in both themes', () => 
             total_impossible: 7,
             mp_campers_entirely_impossible: [
               {
-                ...person(7, 'Riley Sam', 'F', 4),
+                ...person(7, 'Quiana Voss', 'F', 4),
                 reason_codes: ['cross_session'],
                 session_cm_id: 1000001,
               },

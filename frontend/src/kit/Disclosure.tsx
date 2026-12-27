@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Chip } from './Chip'
-import { LIST_STRIP } from './tokens'
+import { KIT_BODY, KIT_CARD_TITLE, LIST_STRIP } from './tokens'
 
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
@@ -158,7 +158,7 @@ export function DisclosureDetails({
   return (
     <details open={open} className="border-border bg-card overflow-hidden rounded-xl border">
       <summary
-        className={`${strip} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`}
+        className={`${strip} ${KIT_BODY} ${KIT_CARD_TITLE} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden`}
       >
         <span>{summary}</span>
         <Chip shape="pill" tone={chip}>
