@@ -36,6 +36,10 @@ class GapsResponse(BaseModel):
     )
     non_canonical_ungrouped: list[GapItem] = Field(description="Single raw values that passed through unmatched")
     total_gaps: int = Field(description="Total number of distinct gap entries")
+    matched: int = Field(
+        description="Distinct names nobody has to resolve: listed, approved by staff, or placed. With the two "
+        "non-canonical lists it adds up to every name in scope"
+    )
 
 
 class CanonicalEntry(BaseModel):
@@ -219,4 +223,10 @@ class BatchResolveResponse(BaseModel):
     resolved: int
     skipped: int
     skipped_names: list[str]
+    not_placed: list[str] = Field(
+        description="Every known name still without a spot: the skipped ones, and those an earlier run could not place"
+    )
+    no_answer: list[str] = Field(
+        description="Those of not_placed whose lookup got no answer this time: the next run asks for them again"
+    )
     paused: bool = False

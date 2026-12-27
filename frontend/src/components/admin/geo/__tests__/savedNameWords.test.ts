@@ -143,10 +143,10 @@ describe('undoWords', () => {
   it('says a place the rename made goes with it', () => {
     const rename: SavedNameItem = { ...MERGE, kind: 'rename', drops_name: true, drops_spot: true }
     expect(undoWords(rename).also[0]).toBe(
-      '“Oakwood Day School” was made by this rename. It leaves the known places and the map right away, and anyone still counted as it shows under Unresolved.'
+      '“Oakwood Day School” was made by this rename. It leaves the known places and the map right away, and if anyone is still counted as it, it is among the names to match.'
     )
     expect(undoWords({ ...rename, drops_spot: false }).also[0]).toBe(
-      '“Oakwood Day School” was made by this rename. It leaves the known places right away, and anyone still counted as it shows under Unresolved.'
+      '“Oakwood Day School” was made by this rename. It leaves the known places right away, and if anyone is still counted as it, it is among the names to match.'
     )
     expect(undoWords({ ...rename, drops_name: false }).also[0]).toBe(
       '“Oakwood Day School” leaves the map right away: this rename gave it its spot.'
@@ -163,7 +163,7 @@ describe('undoing an approval', () => {
         {
           when: 'Right away:',
           lines: [
-            '“Oakwood Academy” is not a known place any more and shows under Unresolved again.',
+            '“Oakwood Academy” is not a known place any more and is back among the names to match.',
             'Campers still count as it.',
           ],
         },
@@ -177,7 +177,7 @@ describe('undoing an approval', () => {
       'its spots go with it',
       { drops_name: true, drops_spot: true },
       [
-        '“Oakwood Academy” is not a known place any more and shows under Unresolved again.',
+        '“Oakwood Academy” is not a known place any more and is back among the names to match.',
         'It leaves the map: the spot saved for it goes too.',
         'Campers still count as it.',
       ],
@@ -204,7 +204,7 @@ describe('undoing an approval', () => {
       'another choice makes it a place from a later season on',
       { kept_from: 2028, drops_name: true },
       [
-        'In 2026 and 2027 “Oakwood Academy” is not a known place any more and shows under Unresolved again.',
+        'In 2026 and 2027 “Oakwood Academy” is not a known place any more and is back among the names to match.',
         'From season 2028 on another saved choice keeps it a known place.',
         'Campers still count as it.',
       ],

@@ -84,7 +84,7 @@ function approvalLines(item: SavedNameItem): string[] {
   if (!drops_name) {
     return [`${named(name)} stays a known place: it is on the place list.`, ...offTheMap]
   }
-  const unresolved = `${named(name)} is not a known place any more and shows under Unresolved again.`
+  const unresolved = `${named(name)} is not a known place any more and is back among the names to match.`
   if (from === null) return [unresolved, ...offTheMap, 'Campers still count as it.']
   const before = Array.from({ length: from - year }, (_, i) => year + i)
   return [
@@ -145,7 +145,7 @@ function placeLine({ becomes, drops_name, drops_spot }: SavedNameItem): string[]
   if (drops_name) {
     const from = drops_spot ? 'the known places and the map' : 'the known places'
     return [
-      `${named(becomes)} was made by this rename. It leaves ${from} right away, and anyone still counted as it shows under Unresolved.`,
+      `${named(becomes)} was made by this rename. It leaves ${from} right away, and if anyone is still counted as it, it is among the names to match.`,
     ]
   }
   return drops_spot

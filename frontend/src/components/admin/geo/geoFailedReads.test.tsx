@@ -33,9 +33,10 @@ import { GeoManagementPage } from './GeoManagementPage'
 const LOADED = {
   gaps: {
     total_gaps: 1,
+    matched: 1,
     non_canonical_grouped: [],
     non_canonical_ungrouped: [],
-    canonical_no_coords: [{ name: 'Riverside', count: 1 }],
+    canonical_no_coords: [{ name: 'Riverside', count: 1, state_distribution: {} }],
   },
   canon: {
     results: [
@@ -63,7 +64,7 @@ const LOADED = {
   ],
 }
 const SHOWS = {
-  gaps: 'section-add-coords',
+  gaps: 'not-on-the-map',
   canon: 'Canonical Entries',
   saved: 'section-saved-names',
 }
@@ -118,7 +119,6 @@ it.each([
 ])('counts no gaps while the read %s, never 0', (_state, read) => {
   geo.gaps = { ...idle(), ...read }
   show()
-  expect(screen.getByTestId('stat-unresolved')).toHaveTextContent('—')
-  expect(screen.getByTestId('stat-missing-coords')).toHaveTextContent('—')
-  expect(screen.queryByText(/gaps? remaining/)).not.toBeInTheDocument()
+  expect(screen.queryByTestId('count-bar-key')).not.toBeInTheDocument()
+  expect(screen.queryByText(/is matched|names to match|on the map/)).not.toBeInTheDocument()
 })

@@ -10,7 +10,6 @@ import { beforeEach, describe, it, vi } from 'vitest'
 
 import { MemoryRouter } from 'react-router'
 import CacheStatus from '../../components/CacheStatus'
-import { AddCoordsPanel } from '../../components/admin/geo/AddCoordsPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
 import { SiblingsPanel } from '../../components/camper/SiblingsPanel'
 import CsvPipelineIndicator from '../../components/CsvPipelineIndicator'
@@ -223,21 +222,6 @@ describe('state capture: components with props', () => {
       />
     )
     expectFixture('state', 'camp-journey-timeline-loading', normalisedHtml(container))
-  })
-  it('AddCoordsPanel batch resolving', () => {
-    const { container } = render(
-      <AddCoordsPanel
-        gaps={[
-          { name: 'Rivertown', count: 3, percentage: 1.5, source_count: 1, state_distribution: {} },
-        ]}
-        onAdd={noop}
-        onBatchResolve={noop}
-        isBatchResolving
-        isOpen={false}
-        onToggle={noop}
-      />
-    )
-    expectFixture('state', 'add-coords-panel-resolving', normalisedHtml(container))
   })
   it('CsvPipelineIndicator importing', () => {
     csvStatus.data = { phase: 'importing', runId: 'run-1' }

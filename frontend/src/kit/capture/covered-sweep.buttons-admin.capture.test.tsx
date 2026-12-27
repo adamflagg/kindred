@@ -6,9 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
-import { AddCoordsPanel } from '../../components/admin/geo/AddCoordsPanel'
 import { CanonicalReferenceList } from '../../components/admin/geo/CanonicalReferenceList'
-import { NonCanonicalsPanel } from '../../components/admin/geo/NonCanonicalsPanel'
 import { LodgingAliasForm } from '../../components/admin/lodging/LodgingAliasForm'
 import { UnitAreaGroup } from '../../components/admin/lodging/UnitAreaGroup'
 import { makeProps } from '../../components/admin/users/testFixtures'
@@ -18,7 +16,7 @@ import { SummerSetupPage } from '../../components/admin/SummerSetupPage'
 import ProcessRequestOptions from '../../components/admin/ProcessRequestOptions'
 import { SyncTab } from '../../components/admin/SyncTab'
 import { useAllCanonicals, useCanonicalSources } from '../../hooks/useGeoData'
-import type { CanonicalEntry, GapItem, SourcesResponse } from '../../services/geoService'
+import type { CanonicalEntry, SourcesResponse } from '../../services/geoService'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
@@ -168,14 +166,6 @@ const wrap = (ui: React.ReactElement) => (
   </QueryClientProvider>
 )
 
-const gap = (name: string, count: number): GapItem => ({
-  name,
-  count,
-  percentage: 5,
-  source_count: 2,
-  state_distribution: { CA: 3 },
-})
-
 const entry: CanonicalEntry = {
   canonical_name: 'Riverside Elementary',
   city: 'Oakland',
@@ -251,46 +241,6 @@ describe('button faces, admin (12d3, unmigrated)', () => {
   })
 
   describe('geo', () => {
-    it('add-coords-panel:37 and :65 render as captured', () => {
-      render(
-        <AddCoordsPanel
-          gaps={[gap('Riverside Elementary', 14)]}
-          onAdd={vi.fn()}
-          onBatchResolve={vi.fn()}
-          isBatchResolving={false}
-          isOpen
-          onToggle={vi.fn()}
-        />
-      )
-      expectFixture(
-        'button',
-        'add-coords-panel-37',
-        normalisedOuterHtml(screen.getByRole('button', { name: /Auto-fill All/ }))
-      )
-      expectFixture(
-        'button',
-        'add-coords-panel-65',
-        normalisedOuterHtml(screen.getByRole('button', { name: 'Add' }))
-      )
-    })
-
-    it('non-canonicals-panel:79 renders as captured', () => {
-      render(
-        <NonCanonicalsPanel
-          grouped={[gap('Riverside Elem', 4)]}
-          ungrouped={[]}
-          onResolve={vi.fn()}
-          isOpen
-          onToggle={vi.fn()}
-        />
-      )
-      expectFixture(
-        'button',
-        'non-canonicals-panel-79',
-        normalisedOuterHtml(screen.getByRole('button', { name: /^Resolve$/ }))
-      )
-    })
-
     it('canonical-reference-list:265 and :352 render as captured', async () => {
       vi.mocked(useAllCanonicals).mockReturnValue({
         data: { results: [entry] },

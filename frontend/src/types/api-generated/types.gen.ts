@@ -1778,6 +1778,18 @@ export type BatchResolveResponse = {
    */
   skipped_names: Array<string>
   /**
+   * Not Placed
+   *
+   * Every known name still without a spot: the skipped ones, and those an earlier run could not place
+   */
+  not_placed: Array<string>
+  /**
+   * No Answer
+   *
+   * Those of not_placed whose lookup got no answer this time: the next run asks for them again
+   */
+  no_answer: Array<string>
+  /**
    * Paused
    */
   paused?: boolean
@@ -7292,6 +7304,12 @@ export type GapsResponse = {
    * Total number of distinct gap entries
    */
   total_gaps: number
+  /**
+   * Matched
+   *
+   * Distinct names nobody has to resolve: listed, approved by staff, or placed. With the two non-canonical lists it adds up to every name in scope
+   */
+  matched: number
 }
 
 /**
