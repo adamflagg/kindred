@@ -362,6 +362,14 @@ const defaultAsyncTimeout = getConfig().asyncUtilTimeout
 beforeAll(() => {
   configure({ asyncUtilTimeout: 5000 })
 })
+// The first test also paid for loading the Requests view and the board, which on a busy CI shard took longer than the
+// whole 5s wait. Load them here, on a budget of their own: how they are split is WeekendRosterPage.codeSplitting's test.
+beforeAll(async () => {
+  await Promise.all([
+    import('../components/admin/lodging/JotformQueue'),
+    import('../components/weekend/LodgingBoard'),
+  ])
+}, 60_000)
 afterAll(() => {
   configure({ asyncUtilTimeout: defaultAsyncTimeout })
 })
