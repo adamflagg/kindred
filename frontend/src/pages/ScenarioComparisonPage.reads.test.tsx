@@ -1,6 +1,6 @@
 /** Compare says it is loading, or what failed, until both sides and the enrolled list are read: never half a comparison. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, expect, it, vi } from 'vitest'
 
@@ -106,6 +106,7 @@ async function compare(before?: 'Draft B') {
   fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
   // Everything that can answer has answered.
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  return client
 }
 
 function expectNoComparison() {
@@ -193,4 +194,17 @@ it('keeps the scores beside the list, on both views, when the cabins cannot be r
   )
   fireEvent.click(screen.getByRole('button', { name: 'Split View' }))
   expect(screen.getByRole('heading', { name: 'How they compare' })).toBeInTheDocument()
+})
+
+it('keeps the comparison under one line when a later refresh of one side fails', async () => {
+  const client = await compare()
+  await expectComparison()
+  reads.failing.add(DRAFT_A)
+  act(() => void client.refetchQueries()) // not awaited: the score reads never answer here
+  expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+  await expectComparison()
+
+  reads.failing.clear()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
+  await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
 })

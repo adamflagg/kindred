@@ -11,7 +11,7 @@ This router handles:
 
 import asyncio
 import json
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -34,9 +34,8 @@ from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.satisfaction.bucket import is_counted_request
-from bunking.solver.constants import DEFAULT_BUNK_CAPACITY, OVERFLOW_SEATS
-from bunking.solver.feasibility import CabinArea, areas_over_cabin_limit, cabin_area
 from bunking.solver.impossibility import filter_immaterial_requests, validate_impossibility
+from bunking.solver.planned_cabins import beds_by_area, planned_cabins, planned_cabins_warning
 
 from ..constants.collections import (
     ATTENDEES,
@@ -433,22 +432,6 @@ async def get_solver_run(
     }
 
 
-def _beds(count: int) -> str:
-    return f"{count} {'bed' if count == 1 else 'beds'}"
-
-
-_AREA_LABEL: dict[CabinArea, str] = {"boys": "boys", "girls": "girls", "ag": "all-gender"}
-
-
-def _optimize_will_stop(areas: list[CabinArea], *, some_locked: bool) -> str:
-    """The sentence for a shortfall past the solver's own limit; ``areas`` in _AREA_LABEL's order, all-gender last."""
-    *first, last = [_AREA_LABEL[area] for area in areas]
-    who = " and ".join([", ".join(first), last] if first else [last]) + (" campers" if areas[-1] == "ag" else "")
-    most = DEFAULT_BUNK_CAPACITY + OVERFLOW_SEATS
-    cabin = "unlocked cabin" if some_locked else "cabin"
-    return f"Optimize will stop: the {who} don't fit even with {most} in every {cabin}."
-
-
 @router.post("/solver/pre-validate")
 async def pre_validate_solver(
     request: SolverRequest, user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE))
@@ -492,9 +475,8 @@ async def pre_validate_solver(
         report = filter_immaterial_requests(report)
 
         # --- Statistics ---
-        # Cabins, not plans: one planned under two of the session's all-gender sessions is here once per session.
-        cabins = list({b.campminder_id: b for b in solver_input.bunks}.values())
-        total_capacity = sum(b.capacity for b in cabins)
+        cabins = planned_cabins(solver_input)
+        total_capacity = sum(b.capacity for b in cabins.values())
         total_requests = sum(1 for r in solver_input.requests if is_counted_request(r))
         requests_by_person: dict[int, list[Any]] = {}
         for req in solver_input.requests:
@@ -516,44 +498,20 @@ async def pre_validate_solver(
             if session and getattr(session, "session_type", "") == "ag":
                 ag_session_ids.add(session.cm_id)
 
-        campers = Counter(cabin_area(p, ag_session_ids) for p in solver_input.persons)
-        beds: dict[CabinArea, int] = {
-            "boys": sum(b.capacity for b in cabins if b.gender == "M"),
-            "girls": sum(b.capacity for b in cabins if b.gender == "F"),
-            "ag": sum(b.capacity for b in cabins if b.gender in ("Mixed", "AG")),
-        }
-        capacity_breakdown = {
-            area: {"campers": campers[area], "beds": beds[area], "sufficient": campers[area] <= beds[area]}
-            for area in beds
-        }
+        capacity_breakdown = beds_by_area(solver_input, ag_session_ids)
 
         # --- Errors / warnings ---
         errors: list[str] = []
         warnings: list[str] = []
 
         # Staff adjust the cabins after a plan exists, so too few beds is a heads-up, not a blocker (#2942).
-        # With no cabins at all, the error below says it.
-        if cabins:
-            short_areas = [area for area in beds if campers[area] > beds[area]]
-            short = [
-                f"{_AREA_LABEL[area].capitalize()}: {campers[area]} enrolled, {_beds(beds[area])}."
-                for area in short_areas
-            ]
-            if short:
-                # The run also gets the board's locked cabins, and leaves them and their campers as they are.
-                planned = {b.campminder_id for b in cabins}
-                solver_input.locked_bunks = resolve_locked_bunk_occupants(
-                    [b for b in request.locked_bunk_cm_ids if b in planned],
-                    [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments],
-                )
-                over_limit = areas_over_cabin_limit(solver_input, ag_session_ids)
-                stopped = [area for area in short_areas if area in over_limit]
-                if stopped:
-                    short.append(_optimize_will_stop(stopped, some_locked=bool(solver_input.locked_bunks)))
-            elif total_campers > total_capacity:
-                short = [f"{total_campers} enrolled, {_beds(total_capacity)}."]
-            if short:
-                warnings.append(" ".join(["The planned cabins can't hold everyone enrolled.", *short]))
+        # The run also gets the board's locked cabins, and leaves them and their campers as they are.
+        solver_input.locked_bunks = resolve_locked_bunk_occupants(
+            [b for b in request.locked_bunk_cm_ids if b in cabins],
+            [(a.person_cm_id, a.bunk_cm_id) for a in solver_input.existing_assignments],
+        )
+        if cabins_warning := planned_cabins_warning(solver_input, ag_session_ids):
+            warnings.append(cabins_warning)
 
         if not cabins:
             errors.append("Session has no bunks configured.")

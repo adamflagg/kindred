@@ -91,3 +91,17 @@ it('keeps the graph it has when nothing changed', async () => {
   expect(await screen.findByText('No Campers Found')).toBeInTheDocument()
   expect(graphReads()).toBe(1)
 })
+
+it('keeps the graph under one line when a later refresh fails, until Try again works', async () => {
+  openGraph()
+  await screen.findByText('No Campers Found')
+  api.fetchWithAuth.mockImplementationOnce(() =>
+    Promise.resolve(new Response('{}', { status: 500 }))
+  )
+  await act(() => client.invalidateQueries())
+  expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+  expect(screen.getByText('No Campers Found')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).toBeNull())
+})

@@ -253,7 +253,7 @@ export function IconTile(props: IconTileProps) {
 
 /**
  * One-line figure strip (board header). `ruled` is the weekend variant: the same row under a
- * bottom rule with a 40px minimum height.
+ * bottom rule, never lower than a kit control (`KIT_CTL_H`), so it stands as tall as summer's bar with its area switch.
  */
 export function StatStrip({
   ruled,
@@ -265,7 +265,7 @@ export function StatStrip({
   if (ruled === true) {
     return (
       <div className="border-border/50 border-b py-2.5">
-        <div className="flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        <div className="flex min-h-[26px] flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           {children}
         </div>
       </div>

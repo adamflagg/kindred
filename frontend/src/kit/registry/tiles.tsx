@@ -459,7 +459,7 @@ export const entries: KitEntry[] = [
     'ruled',
     [STATS_BAR],
     ['tile.strip'],
-    'weekend: same strip under a rule, min-h-10',
+    'weekend: same strip under a rule, as tall as a kit control',
     () => (
       <StatStrip ruled>
         <StatItem>

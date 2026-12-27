@@ -406,6 +406,8 @@ A season older than the prior season N−1 of the configured season N is closed 
   - `EmptyPanel`: icon, title, detail, note, button. A long sentence is split into a title and a detail.
   - `ErrorPanel`: the same panel in red. A failed read uses `LoadError` ("Try again" when the page can refetch), and `QueryGuard` draws all three for a query.
   - `frame={false}` drops the panel's own border where a card or dialog already draws the box. Nothing else changes.
+- **A page that shows its data keeps it when a later refresh fails** (owner, 2026-12-26), under one small red line: `FailedLine`, "The last refresh failed, so this may be out of date. Try again". `QueryGuard` and `Busy` draw it: pass the read's own `error`, never `data ? null : error`. With words of its own the same line names something small that could not be read, such as a picker's list. The panel is for a first load that failed.
+- **A count shows no number until its read is in**, never 0.
 - **A one-line note inside a card, a picker, a row or a fold stays a line: `StateLine`** (muted, or `tone="error"`; `small` for 12px; `loading` puts a small mark before the words). A region on its own (a page, a tab, a dialog's body, a table) is a panel.
 - `Spinner` is the one turning mark: `inherit` inside a button, `primary` on its own.
 - Provisional still: `Busy`, `FullPageSpinner` and `PageSkeleton`.

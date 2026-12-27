@@ -15,6 +15,7 @@
  * a record and a sidebar open on one person share one cache entry, and every
  * existing invalidation of either key reaches both.
  */
+import { useRetryFailedReads } from '../useRetryFailedReads'
 import { useCamperEnrollment } from './useCamperEnrollment'
 import { useCamperHistory } from './useCamperHistory'
 import type { HistoricalRecord, JourneyCounts } from './types'
@@ -25,6 +26,9 @@ export interface UseCamperJourneyWithCurrentYearResult {
   counts: JourneyCounts
   isLoading: boolean
   error: Error | null
+  /** The last refresh failed; what was read before stays on screen. */
+  refreshFailed: boolean
+  retry: () => void
 }
 
 export function useCamperJourneyWithCurrentYear(
@@ -41,5 +45,7 @@ export function useCamperJourneyWithCurrentYear(
     counts: journey.counts,
     isLoading: enrollment.isLoading || journey.isLoading,
     error: journey.error ?? enrollment.error,
+    refreshFailed: journey.refreshFailed || enrollment.refreshFailed,
+    retry: useRetryFailedReads(),
   }
 }

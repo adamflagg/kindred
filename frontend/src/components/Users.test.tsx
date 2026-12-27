@@ -137,6 +137,8 @@ describe('Users page shell', () => {
     expect(usersRead).toHaveBeenCalledTimes(2)
     expect(screen.getByText('Emma Johnson')).toBeInTheDocument()
     expect(screen.queryByText(/^Failed to load/)).not.toBeInTheDocument()
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Users\s*3/ })).toBeInTheDocument()
   })
 
   it('opens the tab named in the URL', async () => {

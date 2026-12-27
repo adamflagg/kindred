@@ -15,6 +15,7 @@ type Stats = ValidationStatistics | null | undefined
 export interface HowTheyCompareProps {
   isLoading: boolean
   error: Error | null
+  onRetry?: () => void
   before: Stats
   after: Stats
   /** The page's comparison; undefined until both sides are read. */
@@ -126,6 +127,7 @@ function CountRow({
 export function HowTheyCompare({
   isLoading,
   error,
+  onRetry,
   before,
   after,
   moves,
@@ -137,8 +139,10 @@ export function HowTheyCompare({
       <QueryGuard
         isLoading={isLoading}
         error={error}
-        data={before ?? after ?? undefined}
+        // One side's score alone is no comparison.
+        data={error && !(before && after) ? undefined : (before ?? after ?? undefined)}
         label="validation"
+        onRetry={onRetry}
         emptyMessage="No validation data available"
         frame={false}
       >

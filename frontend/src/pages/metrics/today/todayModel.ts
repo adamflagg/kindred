@@ -544,3 +544,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
 export function noteNumber(notes: readonly TodayNote[], key: TodayNoteKey): number | undefined {
   return notes.find((n) => n.key === key)?.n
 }
+
+/** A read that failed before it ever had an answer, so what stands on it has nothing to stand on. */
+export const neverLoaded = (read: { data: unknown; error: Error | null } | null | undefined) =>
+  read != null && read.error !== null && read.data === undefined

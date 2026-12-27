@@ -55,6 +55,8 @@ let stored: Row[]
 let links: Link[]
 /** Resolves the read of the Split window's list; a test swaps it to hold that read back. */
 let listGate: Promise<void>
+/** What fails to read: a table's name, or 'merged' for the list itself. */
+const down = new Set<string>()
 
 const ok = (body: object) => ({ ok: true, json: async () => body })
 
@@ -62,6 +64,7 @@ const ok = (body: object) => ({ ok: true, json: async () => body })
 function serve() {
   collection.mockImplementation((name: string) => ({
     getFullList: async ({ filter = '' }: { filter?: string } = {}) => {
+      if (down.has(name)) throw new Error('read timed out')
       if (name === 'bunk_request_sources') {
         const requestId = /bunk_request = "(\w+)"/.exec(filter)?.[1]
         const primaryOnly = filter.includes('is_primary = true')
@@ -70,6 +73,7 @@ function serve() {
       if (name !== 'bunk_requests') return []
       const keptId = /merged_into = "(\w+)"/.exec(filter)?.[1]
       if (keptId) await listGate
+      if (keptId && down.has('merged')) throw new Error('read timed out')
       return stored.filter((r) => r.merged_into === (keptId ?? '')).map((r) => ({ ...r }))
     },
   }))
@@ -157,6 +161,7 @@ describe("the Split window's list", () => {
   beforeEach(() => {
     window.localStorage.clear()
     listGate = Promise.resolve()
+    down.clear()
     links = []
     stored = [
       { ...row('kept', 'Pilar Birdsong'), metadata: { merged_from: ['first', 'second'] } },
@@ -226,6 +231,7 @@ describe('a staff note that two other requests were merged into', () => {
   beforeEach(() => {
     window.localStorage.clear()
     listGate = Promise.resolve()
+    down.clear()
     stored = [
       {
         ...row('kept', 'Pilar Birdsong'),
@@ -242,6 +248,11 @@ describe('a staff note that two other requests were merged into', () => {
   })
 
   const remaining = () => screen.getByText(/^Remaining sources:/).textContent
+  /** The one entry that cannot be split off: the request's own. */
+  const ownEntry = () =>
+    within(screen.getByRole('dialog')).getByText('Primary (cannot split)').parentElement
+      ?.textContent
+  const UNREAD = "Pilar Birdsong(source couldn't be read)Primary (cannot split)"
 
   it('says what is left before the split: the note', async () => {
     serve()
@@ -250,6 +261,45 @@ describe('a staff note that two other requests were merged into', () => {
     await waitFor(() => expect(remaining()).toBe('Remaining sources: Bunking Notes'))
     await userEvent.click(box('form'))
     expect(remaining()).toBe('Remaining sources: Bunking Notes, Bunk Request Form')
+  })
+
+  it("never shows another request's source as its own when its own could not be read", async () => {
+    down.add('bunk_request_sources')
+    serve()
+    await openSplit()
+    expect(await screen.findByText(/Couldn't load this request's own source/)).toBeInTheDocument()
+    expect(ownEntry()).toBe(UNREAD)
+
+    down.clear()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() =>
+      expect(ownEntry()).toBe('Pilar Birdsong(Bunking Notes)Primary (cannot split)')
+    )
+    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument()
+  })
+
+  it('says nothing when the merged requests alone tell which source is its own', async () => {
+    stored = stored.filter((r) => r.id !== 'note')
+    down.add('bunk_request_sources')
+    serve()
+    await openSplit()
+    await waitFor(() => expect(ticks()).toEqual({ form: true }))
+    await waitFor(() =>
+      expect(ownEntry()).toBe('Pilar Birdsong(Bunking Notes)Primary (cannot split)')
+    )
+    expect(screen.queryByText(/Couldn't load/)).not.toBeInTheDocument()
+  })
+
+  it('goes by its own source when only the merged requests could not be read, and reads them again', async () => {
+    down.add('merged')
+    serve()
+    await openSplit()
+    expect(await screen.findByText(/Couldn't load the merged requests/)).toBeInTheDocument()
+    expect(ownEntry()).toBe('Pilar Birdsong(Bunking Notes)Primary (cannot split)')
+
+    down.clear()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(ticks()).toEqual({ form: true, note: true }))
   })
 
   it('no longer lists the answer of a request that was split off', async () => {

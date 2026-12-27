@@ -486,9 +486,10 @@ export default function ScenarioComparisonPage() {
     { what: 'enrollment', read: enrolledRead },
   ]
   const failedRead = comparedReads.find(({ read }) => read.isLoadingError)
+  const failedRefresh = comparedReads.find(({ read }) => read.isRefetchError)
   const isCompared = comparedReads.every(({ read }) => !read.isPending && !read.isLoadingError)
   const retryFailedReads = () => {
-    for (const { read } of comparedReads) if (read.isLoadingError) void read.refetch()
+    for (const { read } of comparedReads) if (read.isError) void read.refetch()
   }
 
   // PocketBase session ID (needed for locked-group queries)
@@ -507,6 +508,7 @@ export default function ScenarioComparisonPage() {
     data: leftValidation,
     isLoading: isLeftValidationLoading,
     error: leftValidationError,
+    refetch: refetchLeftValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(leftScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -527,6 +529,7 @@ export default function ScenarioComparisonPage() {
     data: rightValidation,
     isLoading: isRightValidationLoading,
     error: rightValidationError,
+    refetch: refetchRightValidation,
   } = useQuery<ValidationResult>({
     queryKey: queryKeys.scenarioValidation(rightScenarioId, sessionCmId, currentYear),
     queryFn: async (): Promise<ValidationResult> => {
@@ -1013,6 +1016,10 @@ export default function ScenarioComparisonPage() {
               <HowTheyCompare
                 isLoading={isValidationLoading}
                 error={validationError}
+                onRetry={() => {
+                  if (leftValidationError) void refetchLeftValidation()
+                  if (rightValidationError) void refetchRightValidation()
+                }}
                 before={leftValidation?.statistics}
                 after={rightValidation?.statistics}
                 moves={isCompared ? comparison.metrics : undefined}
@@ -1023,8 +1030,8 @@ export default function ScenarioComparisonPage() {
             <div className="min-w-0">
               <QueryGuard
                 isLoading={!failedRead && !isCompared}
-                error={failedRead?.read.error ?? null}
-                data={comparison}
+                error={(failedRead ?? failedRefresh)?.read.error ?? null}
+                data={failedRead ? undefined : comparison}
                 label={failedRead?.what ?? 'cabin'}
                 onRetry={retryFailedReads}
               >

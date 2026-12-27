@@ -17,7 +17,7 @@ import { usePromptsList, usePrompt, useUpdatePrompt } from '../../hooks/useParse
 import { useTheme } from '../../hooks/useTheme'
 import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
-import { LoadError } from '../../kit/QueryGuard'
+import { LoadError, FailedLine } from '../../kit/QueryGuard'
 import { LoadingBlock, Spinner } from '../../kit/States'
 import { Picker } from '../../kit/Picker'
 import { Toolbar, ToolbarLabel } from '../../kit/Toolbar'
@@ -113,11 +113,11 @@ export function PromptEditorTab() {
   } = usePrompt(selectedPrompt)
   const updatePromptMutation = useUpdatePrompt()
 
-  // Nothing to edit because a read failed. A later refresh that fails keeps the text on screen.
+  // Nothing to edit because a read failed. A later refresh that fails keeps the text on screen, under one line.
   const loadError = (listFailed ? listError : null) ?? (contentFailed ? contentError : null)
   const retryLoad = () => {
-    if (listFailed) void refetchList()
-    if (contentFailed) void refetchContent()
+    if (listError) void refetchList()
+    if (contentError) void refetchContent()
   }
 
   // Update editor content when prompt loads
@@ -330,6 +330,7 @@ export function PromptEditorTab() {
       />
 
       {/* Editor container */}
+      {!loadError && (listError ?? contentError) && <FailedLine onRetry={retryLoad} />}
       {loadError ? (
         <LoadError label="prompt" error={loadError} onRetry={retryLoad} />
       ) : (

@@ -941,6 +941,20 @@ describe('tabs', () => {
     ])
   })
 
+  it('shows no number on a tab until its count is known, never 0', () => {
+    const loading = { data: undefined, isLoading: true, error: null }
+    friendGroups = loading
+    jotformWeekendQueue.mockReturnValue(loading)
+    renderPage('1000002')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Housing (0)',
+      'Roster (0)',
+      'Groups',
+      'Map (0)',
+      'Requests',
+    ])
+  })
+
   it('shows no number on a tab whose count could not be read, never 0', () => {
     const failed = { data: undefined, isLoading: false, error: new Error('read timed out') }
     friendGroups = failed
@@ -1673,10 +1687,10 @@ describe('the Requests tab (kindred#2828 ruling 2026-09-25)', () => {
     expect(screen.queryByRole('tab', { name: /Requests/ })).not.toBeInTheDocument()
   })
 
-  it('counts nothing while the queue is loading', () => {
+  it('shows no number while the queue is loading, never 0', () => {
     jotformWeekendQueue.mockReturnValue({ data: undefined, isLoading: true, error: null })
     renderPage('1000002')
-    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent('Requests (0)')
+    expect(screen.getByRole('tab', { name: /Requests/ })).toHaveTextContent(/^Requests$/)
   })
 
   it('opens at its own URL, with the queue read in the viewed scenario', async () => {

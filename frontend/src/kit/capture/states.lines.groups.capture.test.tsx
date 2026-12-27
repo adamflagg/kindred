@@ -24,11 +24,18 @@ vi.mock('@tanstack/react-query', async () => {
           data: mockGroups,
           isLoading: mockGroupsState.isLoading ?? false,
           isError: mockGroupsError,
+          isLoadingError: mockGroupsError,
           error: null,
         }
       }
       if (key === 'locked-group-members-panel') {
-        return { data: mockMembers, isLoading: false, isError: mockMembersError, error: null }
+        return {
+          data: mockMembers,
+          isLoading: false,
+          isError: mockMembersError,
+          isLoadingError: mockMembersError,
+          error: null,
+        }
       }
       return { data: [], isLoading: false, isError: false, error: null }
     },

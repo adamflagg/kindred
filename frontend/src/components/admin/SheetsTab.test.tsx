@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
@@ -47,6 +47,10 @@ describe('SheetsTab', () => {
 
     expect(await screen.findByText(/Failed to load workbooks: offline/)).toBeInTheDocument()
     expect(screen.queryByText('No workbooks yet')).not.toBeInTheDocument()
+
+    getFullList.mockResolvedValue([globals])
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('table')).toHaveTextContent('1,234')
   })
 
   // The list refreshes every 30 seconds: one failed refresh must not take the loaded table away.
@@ -58,15 +62,15 @@ describe('SheetsTab', () => {
     getFullList.mockRejectedValue(new Error('offline'))
     await act(() => client.refetchQueries({ queryKey: queryKeys.sheetsWorkbooks() }))
 
-    const note = await screen.findByText(/Failed to refresh workbooks: offline/)
+    const note = await screen.findByText(/The last refresh failed/)
     expect(note.closest('[data-kit-state]')).toBeNull() // one line over the table, not the large failed note
     expect(screen.getByRole('table')).toHaveTextContent('1,234')
     expect(screen.getByRole('button', { name: 'Full Export' })).toBeInTheDocument()
 
     getFullList.mockResolvedValue([globals])
-    await act(() => client.refetchQueries({ queryKey: queryKeys.sheetsWorkbooks() }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => {
-      expect(screen.queryByText(/Failed to/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/last refresh failed/)).not.toBeInTheDocument()
     })
   })
 

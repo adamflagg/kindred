@@ -91,6 +91,7 @@ export function CabinConflictQueue() {
       error={query.error}
       data={query.data}
       label="cabin conflicts"
+      onRetry={() => void query.refetch()}
       emptyMessage={NOTHING_WAITING}
     >
       {(items) =>

@@ -167,7 +167,7 @@ function SeasonGatedOutlet() {
   teensLink.set('view', 'teens')
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
-  if (error) {
+  if (error && hasRows === undefined) {
     return <LoadError label="season" error={error} onRetry={refetch} />
   }
   if (hasRows === undefined) {

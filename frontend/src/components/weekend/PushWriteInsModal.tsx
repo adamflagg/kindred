@@ -542,6 +542,7 @@ export function PushWriteInsModal({
         error={query.error}
         data={query.data}
         label="push preview"
+        onRetry={() => void query.refetch()}
         frame={false}
         emptyMessage="This scenario's write-ins already match CampMinder. Nothing to push."
       >

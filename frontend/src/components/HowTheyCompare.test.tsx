@@ -1,7 +1,7 @@
 /** The column beside Compare's list: how each side scores, before and after next to each other (owner, 2026-12-26). */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ValidationStatistics } from '../services/solver'
 import { HowTheyCompare } from './HowTheyCompare'
@@ -177,6 +177,19 @@ describe('HowTheyCompare, the scores’ four states', () => {
     draw({ error: new Error('Network error'), before: undefined, after: undefined })
     expect(screen.getByText('Failed to load validation data: Network error')).toBeInTheDocument()
     expect(screen.queryByTestId('compare-all-requests')).toBeNull()
+  })
+
+  it.each([
+    ['both sides are in: keeps the scores under one line', true],
+    ['one side never loaded: says it failed, never one side alone', false],
+  ])('a failed read, %s', (_, both) => {
+    const onRetry = vi.fn()
+    draw({ error: new Error('Network error'), onRetry, ...(both ? {} : { after: undefined }) })
+    expect(screen.queryByTestId('compare-all-requests') !== null).toBe(both)
+    expect(screen.queryByText(/The last refresh failed/) !== null).toBe(both)
+    expect(screen.queryByText(/Failed to load/i) !== null).toBe(!both)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
   it('empty: says so', () => {
