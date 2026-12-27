@@ -748,7 +748,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
 
           {/* Right control cluster: gender + display + canvas controls */}
           <div className="flex flex-1 items-center justify-end gap-2">
-            {allBunksWithGender.length > 0 && (
+            {(agAvailable || genderActive || allBunksWithGender.length > 0) && (
               <GenderTabBar
                 gender={gender}
                 agAvailable={agAvailable}

@@ -14,13 +14,18 @@ const h = vi.hoisted(() => ({
   graphs: [] as unknown[],
   query: vi.fn(),
   agSessionCmId: null as number | null,
+  agBunks: undefined as Record<number, string> | undefined,
 }))
 
 vi.mock('../hooks/useScopedGraphData', () => ({
   useScopedGraphData: (...args: unknown[]) => h.query(...args) as unknown,
 }))
 const BUNKS = { 901: 'B-5', 902: 'B-6' }
-vi.mock('../hooks/useBunkNames', () => ({ useBunkNames: () => ({ data: BUNKS }) }))
+vi.mock('../hooks/useBunkNames', () => ({
+  useBunkNames: (sessionCmId: number) => ({
+    data: sessionCmId === 1000002 ? h.agBunks : BUNKS,
+  }),
+}))
 vi.mock('../hooks/useLinkedAgSession', () => ({
   useLinkedAgSession: () => ({ agSessionCmId: h.agSessionCmId }),
 }))
@@ -136,6 +141,7 @@ async function visit(kind: 'first' | 'return') {
 beforeEach(() => {
   h.graphs.length = 0
   h.agSessionCmId = null
+  h.agBunks = { 903: 'AG-8' }
   vi.stubGlobal('Worker', InstantWorker)
 })
 afterEach(() => {
@@ -193,6 +199,20 @@ describe('the switch when a choice has nothing to draw', () => {
     await waitFor(() => expect(h.graphs.length).toBeGreaterThan(before))
     expect(screen.queryByText(EMPTY_NOTE)).toBeNull()
     expect(camperNames()).toEqual(EVERY_NAME)
+  })
+
+  it.each([
+    ['has no cabins', {}],
+    ['is still loading its cabins', undefined],
+  ])('stays when AG %s', async (_why, agBunks) => {
+    h.agBunks = agBunks
+    sessions(loaded(GRAPH), loaded(EMPTY))
+    renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
+    await settled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'AG' }))
+    await screen.findByText(EMPTY_NOTE)
+    expect(screen.getByRole('button', { name: 'All' })).toBeTruthy()
   })
 
   it('stays when AG fails to load', async () => {
