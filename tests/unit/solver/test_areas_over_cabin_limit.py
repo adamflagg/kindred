@@ -1,5 +1,5 @@
-"""Pre-Check says "Optimize will stop" for exactly the areas the solver cannot place, so each case here asks both:
-the check, and the solver itself on the same campers and cabins (#2942)."""
+"""Pre-Check says "Optimize will stop" for exactly the areas the solver cannot place, so each case here asks all three:
+the rule, the sentence, and the solver itself on the same campers and cabins (#2942)."""
 
 from collections.abc import Generator
 from typing import Any
@@ -10,7 +10,8 @@ import pytest
 from bunking.config import ConfigLoader
 from bunking.direct_solver import DirectBunkingSolver
 from bunking.models_v2 import DirectBunk, DirectPerson
-from bunking.solver.feasibility import areas_over_cabin_limit
+from bunking.solver.feasibility import cabin_stops
+from bunking.solver.planned_cabins import planned_cabins_warning
 from tests.unit.bunking.solver.conftest import build_direct_solver_input, create_bunk, create_person
 
 MAIN, AG_ONE, AG_TWO = 1000001, 1000002, 1000003
@@ -40,7 +41,9 @@ def _campers(*groups: tuple[int, str, int]) -> list[DirectPerson]:
 
 
 def _cabin(cm_id: int, gender: str, session: int = MAIN) -> DirectBunk:
-    return create_bunk(cm_id=cm_id, name=f"Cabin {cm_id}", gender=gender, capacity=12, session_cm_id=session)
+    # The solver tells an all-gender cabin by its name, and asks no minimum of it.
+    name = f"{'AG' if gender == 'Mixed' else 'Cabin'} {cm_id}"
+    return create_bunk(cm_id=cm_id, name=name, gender=gender, capacity=12, session_cm_id=session)
 
 
 GIRLS, BOYS, SHARED = _cabin(1, "F"), _cabin(2, "M"), _cabin(3, "Mixed", AG_ONE)
@@ -80,6 +83,31 @@ CASES = {
         {1: list(range(1, 9))},
         {"girls"},
     ),
+    # The beds add up in the next three, and still the solver stops (owner, 2026-12-26).
+    "24 beds for 24, but the locked cabin holds 8": (
+        _campers((24, "F", MAIN)),
+        [GIRLS, _cabin(5, "F")],
+        {1: list(range(1, 9))},
+        {"girls"},
+    ),
+    "24 beds for 23, but the locked cabin holds 5": (
+        _campers((23, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 6))},
+        {"girls"},
+    ),
+    "a girl left over and only the boys' cabin open": (
+        _campers((13, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 13)), 5: []},
+        {"girls"},
+    ),
+    "the locked cabin leaves 13 for the other": (
+        _campers((24, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 12))},
+        set(),
+    ),
     # With one cabin left to fill the solver ignores which session it is in.
     "the only cabin takes every session": (_campers((5, "F", MAIN), (5, "F", AG_ONE)), [SHARED], {}, set()),
     "the only cabin has one set of seats for everyone": (
@@ -94,7 +122,229 @@ CASES = {
         {},
         {"ag"},
     ),
+    # At least 8 in each girls' or boys' cabin it uses, and a cabin may stay empty.
+    "14 girls: too many for one cabin, too few for two": (
+        _campers((14, "F", MAIN)),
+        [GIRLS, _cabin(5, "F")],
+        {},
+        {"girls"},
+    ),
+    "15 boys are too few for two as well": (
+        _campers((15, "M", MAIN), (8, "F", MAIN)),
+        [BOYS, _cabin(6, "M"), GIRLS],
+        {},
+        {"boys"},
+    ),
+    "16 girls fill two cabins": (_campers((16, "F", MAIN)), [GIRLS, _cabin(5, "F")], {}, set()),
+    "13 girls take one cabin and leave the other empty": (
+        _campers((13, "F", MAIN)),
+        [GIRLS, _cabin(5, "F")],
+        {},
+        set(),
+    ),
+    "3 girls left for the open cabin": (
+        _campers((15, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 13))},
+        {"girls"},
+    ),
+    "1 boy left for the open cabin": (
+        _campers((13, "M", MAIN), (8, "F", MAIN)),
+        [BOYS, _cabin(6, "M"), GIRLS],
+        {2: list(range(1, 13))},
+        {"boys"},
+    ),
+    "14 girls left for two open cabins": (
+        _campers((26, "F", MAIN)),
+        [GIRLS, _cabin(5, "F"), _cabin(9, "F")],
+        {1: list(range(1, 13))},
+        {"girls"},
+    ),
+    "7 girls enrolled": (_campers((7, "F", MAIN), (8, "M", MAIN)), [GIRLS, BOYS], {}, {"girls"}),
+    "8 girls enrolled": (_campers((8, "F", MAIN), (8, "M", MAIN)), [GIRLS, BOYS], {}, set()),
+    "3 left, and it is the only open cabin of all": (
+        _campers((15, "F", MAIN)),
+        [GIRLS, _cabin(5, "F")],
+        {1: list(range(1, 13))},
+        set(),
+    ),
+    # A camper with no sex recorded can go in any cabin, and a cabin with none takes anyone, so neither area has to
+    # reach 8 by itself.
+    "a camper with no sex recorded makes 8 with the girls": (
+        _campers((7, "F", MAIN), (1, "", MAIN), (8, "M", MAIN)),
+        [GIRLS, BOYS],
+        {},
+        set(),
+    ),
+    "girls and boys make 8 together in a cabin with no sex set": (
+        _campers((5, "F", MAIN), (5, "M", MAIN)),
+        [_cabin(1, ""), _cabin(5, "")],
+        {},
+        set(),
+    ),
+    "all-gender cabins have no minimum": (
+        _campers((8, "F", MAIN), (3, "F", AG_ONE)),
+        [GIRLS, SHARED],
+        {},
+        set(),
+    ),
+    "every cabin is locked and some have none": (
+        _campers((20, "F", MAIN)),
+        [GIRLS, _cabin(5, "F")],
+        {1: list(range(1, 9)), 5: list(range(9, 17))},
+        {"girls"},
+    ),
+    "no girls' cabin planned": (_campers((8, "F", MAIN), (8, "M", MAIN)), [BOYS, _cabin(6, "M")], {}, {"girls"}),
+    "one all-gender group's cabin is locked": (
+        _campers((10, "F", AG_ONE), (8, "F", AG_TWO)),
+        [SHARED, _cabin(4, "Mixed", AG_TWO), _cabin(7, "Mixed", AG_TWO)],
+        {3: list(range(1, 9))},
+        {"ag"},
+    ),
+    "every all-gender cabin is locked": (
+        _campers((10, "F", AG_ONE), (8, "F", MAIN), (8, "M", MAIN)),
+        [SHARED, GIRLS, BOYS],
+        {3: list(range(1, 9))},
+        {"ag"},
+    ),
+    "one all-gender group has 15 left for its open cabin": (
+        _campers((20, "F", AG_ONE), (8, "F", AG_TWO)),
+        [SHARED, _cabin(8, "Mixed", AG_ONE), _cabin(4, "Mixed", AG_TWO)],
+        {3: list(range(1, 6))},
+        {"ag"},
+    ),
+    "every girls' cabin locked, and only an all-gender one open": (
+        _campers((18, "F", MAIN), (10, "F", AG_ONE)),
+        [GIRLS, SHARED],
+        {1: list(range(1, 9))},
+        {"girls", "ag"},
+    ),
+    "one all-gender group has no cabin planned": (
+        _campers((8, "F", AG_ONE), (4, "M", AG_TWO)),
+        [SHARED, _cabin(8, "Mixed", AG_ONE)],
+        {},
+        {"ag"},
+    ),
+    "girls and boys share the only cabin": (
+        _campers((8, "F", MAIN), (8, "M", MAIN)),
+        [create_bunk(cm_id=1, name="Cabin 1", gender=None, capacity=12, session_cm_id=MAIN)],
+        {},
+        {"girls", "boys"},
+    ),
+    "girls and boys stop for different reasons": (
+        _campers((14, "F", MAIN), (27, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS, _cabin(6, "M")],
+        {},
+        {"girls", "boys"},
+    ),
 }
+
+STOP = "Optimize will stop: "
+SAYS = {
+    "24 beds for 24, but the locked cabin holds 8": "the girls don't fit even with 13 in every unlocked cabin.",
+    "a girl left over and only the boys' cabin open": "every girls' cabin is locked and some girls have no cabin.",
+    "every cabin is locked and some have none": "every girls' cabin is locked and some girls have no cabin.",
+    "every all-gender cabin is locked": "every all-gender cabin is locked and some all-gender campers have no cabin.",
+    "every girls' cabin locked, and only an all-gender one open": (
+        "every girls' cabin is locked and some girls have no cabin."
+    ),
+    "all-gender boys can't go in the only cabin, a girls' one": "no all-gender cabin is planned.",
+    "one all-gender group has no cabin planned": "no cabin is planned for one all-gender group.",
+    "girls and boys share the only cabin": "the boys and girls don't fit even with 13 in every cabin.",
+    "no girls' cabin planned": "no girls' cabin is planned.",
+    "each all-gender session has its own cabins": (
+        "one all-gender group has more campers than its cabins hold, even with 13 in each."
+    ),
+    "one all-gender group has 15 left for its open cabin": (
+        "one all-gender group has more campers left than its unlocked cabins hold, even with 13 in each."
+    ),
+    "one all-gender group's cabin is locked": (
+        "every cabin of one all-gender group is locked and some of its campers have no cabin."
+    ),
+    "14 girls: too many for one cabin, too few for two": (
+        "14 girls are too many for one cabin and too few for two (8 to 13 in each), "
+        "so place 6 of them yourself and lock their cabin."
+    ),
+    "15 boys are too few for two as well": (
+        "15 boys are too many for one cabin and too few for two (8 to 13 in each), "
+        "so place 7 of them yourself and lock their cabin."
+    ),
+    "3 girls left for the open cabin": (
+        "only 3 girls are left and a cabin needs at least 8, so place them yourself and lock their cabin."
+    ),
+    "1 boy left for the open cabin": (
+        "only 1 boy is left and a cabin needs at least 8, so place them yourself and lock their cabin."
+    ),
+    "14 girls left for two open cabins": (
+        "14 girls are left, too many for one cabin and too few for two (8 to 13 in each), "
+        "so place 6 of them yourself and lock their cabin."
+    ),
+    "7 girls enrolled": (
+        "there are only 7 girls and a cabin needs at least 8, so place them yourself and lock their cabin."
+    ),
+    "girls and boys stop for different reasons": (
+        "the boys don't fit even with 13 in every cabin; "
+        "14 girls are too many for one cabin and too few for two (8 to 13 in each), "
+        "so place 6 of them yourself and lock their cabin."
+    ),
+}
+
+
+@pytest.mark.parametrize("case", SAYS)
+def test_the_sentence_gives_the_reason(case: str) -> None:
+    campers, cabins, locked, _ = CASES[case]
+    solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
+    solver_input.locked_bunks = locked
+
+    said = planned_cabins_warning(solver_input, AG) or ""
+    assert said[said.find(STOP) :] == STOP + SAYS[case]
+
+
+@pytest.mark.parametrize(
+    ("case", "by_hand"),
+    [
+        ("14 girls: too many for one cabin, too few for two", {5: range(1, 7)}),
+        ("15 boys are too few for two as well", {6: range(1, 8)}),
+        ("3 girls left for the open cabin", {5: range(13, 16)}),
+        ("7 girls enrolled", {1: range(1, 8)}),
+    ],
+)
+def test_doing_what_the_sentence_says_lets_it_finish(config: Any, case: str, by_hand: dict[int, range]) -> None:
+    campers, cabins, locked, _ = CASES[case]
+    solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
+    solver_input.locked_bunks = {**locked, **{cabin: list(who) for cabin, who in by_hand.items()}}
+
+    assert STOP not in (planned_cabins_warning(solver_input, AG) or "")
+    result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
+    assert result is not None
+    assert len(result.assignments) == len(campers), result.infeasibility_diagnosis
+
+
+@pytest.mark.parametrize("open_cabins", [0, 1, 2])
+def test_nobody_left_to_place_keeps_the_locked_cabins(config: Any, open_cabins: int) -> None:
+    solver_input = build_direct_solver_input(
+        persons=_campers((9, "F", MAIN), (8, "M", MAIN)),
+        bunks=[GIRLS, BOYS, *[_cabin(10 + i, "F") for i in range(open_cabins)]],
+    )
+    solver_input.locked_bunks = {1: list(range(1, 10)), 2: list(range(10, 18))}
+
+    assert planned_cabins_warning(solver_input, AG) == (
+        "Every camper is already in a locked cabin, so Optimize has nobody to place."
+    )
+    result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
+    assert result is not None
+    assert result.infeasibility_diagnosis is None
+    assert {(a.person_cm_id, a.bunk_cm_id) for a in result.assignments} == {
+        (camper, 1 if camper < 10 else 2) for camper in range(1, 18)
+    }
+    assert result.stats["total_persons"] == 17
+
+
+def test_a_session_without_campers_says_so(config: Any) -> None:
+    result = DirectBunkingSolver(build_direct_solver_input(persons=[], bunks=[GIRLS, BOYS]), config).solve()
+    assert result is not None
+    assert result.assignments == []
+    assert result.infeasibility_diagnosis == "This session has no campers to place."
 
 
 @pytest.mark.parametrize(("campers", "cabins", "locked", "stopped"), CASES.values(), ids=CASES.keys())
@@ -104,7 +354,8 @@ def test_names_the_areas_the_solver_cannot_place(
     solver_input = build_direct_solver_input(persons=campers, bunks=cabins)
     solver_input.locked_bunks = locked
 
-    assert areas_over_cabin_limit(solver_input, AG) == stopped
+    assert set(cabin_stops(solver_input, AG)) == stopped
+    assert ("Optimize will stop" in (planned_cabins_warning(solver_input, AG) or "")) == bool(stopped)
 
     result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
     assert result is not None

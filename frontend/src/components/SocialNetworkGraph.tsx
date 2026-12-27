@@ -9,7 +9,7 @@ import cytoscapeSvg from 'cytoscape-svg'
 import { useYear } from '../hooks/useCurrentYear'
 import { useBunkNames } from '../hooks/useBunkNames'
 import { Network } from 'lucide-react'
-import { QueryGuard } from '../kit/QueryGuard'
+import { FailedLine, QueryGuard } from '../kit/QueryGuard'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import clsx from 'clsx'
 import {
@@ -222,6 +222,8 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     isLoading,
     error,
     isFetching,
+    isPlaceholderData,
+    refetch,
   } = useScopedGraphData(dataSessionCmId, fetchFilter)
 
   // Graceful degradation: an active scope that resolves to zero nodes falls back
@@ -232,27 +234,32 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
       !degraded &&
       shouldDegrade({
         scopeActive: resolved.active,
-        isLoading,
+        // The last choice's answer standing in says nothing about this one: an empty AG is not "no boys".
+        isLoading: isLoading || isPlaceholderData,
         hasError: error != null,
         nodeCount: graphData?.nodes.length ?? 0,
       })
     ) {
       setDegraded(true)
     }
-  }, [degraded, resolved.active, isLoading, error, graphData])
+  }, [degraded, resolved.active, isLoading, isPlaceholderData, error, graphData])
 
   const degradeBanner = degraded ? genderBannerText(gender) : ''
 
   // Suppress the "no data" empty state while a non-empty graph is still coming:
   // (a) an active scope resolved to zero nodes and we're about to degrade, or
-  // (b) we've degraded and the unscoped full-graph fetch is still in flight.
+  // (b) we've degraded and the unscoped full-graph fetch is still in flight, or
+  // (c) the empty answer belongs to the choice staff just left.
   // Without this, the degrade path briefly flashes the very "No social network
   // data available" message this feature exists to avoid. A genuinely empty
   // session (degraded, fetch settled, still zero nodes) correctly shows empty.
   const fallbackPending =
     error == null &&
     (graphData?.nodes.length ?? 0) === 0 &&
-    ((resolved.active && !degraded) || (degraded && isFetching))
+    ((resolved.active && !degraded) || (degraded && isFetching) || isPlaceholderData)
+  // With an error it is the last good answer: the graph stays, under a line saying the refresh failed.
+  const shownGraph =
+    isLoading || fallbackPending || !graphData?.nodes.length ? undefined : graphData
 
   // Compute the set of grades present in the current data for the legend
   const existingGrades = useMemo(() => {
@@ -312,12 +319,8 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     const targetContainer = containerRef.current
     if (!targetContainer || !graphData) return
 
-    // Note: we no longer wait for bunksData here. Parent (bunk) compound nodes
-    // are created with placeholder labels (`Bunk {id}`) and patched in a
-    // separate effect once bunksData arrives. This avoids a full graph
-    // rebuild + worker re-run when bunk names finish loading after the
-    // graph data — a major source of stale-token spinner stalls under
-    // StrictMode (where each effect already double-invokes).
+    // Don't wait for bunksData here: the cabin boxes it names draw no text of their own, and the coloured labels
+    // are drawn by the bubble effect below once it arrives. Waiting would rebuild the graph and run the layout again.
 
     // Destroy existing instance when switching views
     if (cyRef.current) {
@@ -480,10 +483,6 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
             cy.batch(() => {
               adjustLabelPositions(cy)
             })
-            // Install graph event handlers AFTER the initial fit. The zoom
-            // handler iterates every node and walks neighborhoods on each
-            // event; if installed earlier, fit()'s zoom emission triggers it
-            // mid-load and stacks on top of the post-layout work.
             setupGraphEventHandlers(cy, {
               onNodeSelect: (nodeId) => setSelectedNodeId(nodeId),
               onClearSelection: () => setSelectedNodeId(null),
@@ -557,30 +556,10 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     // The closure reads showBubbles at effect-creation time to restore bubbles
     // after graph rebuilds triggered by other deps.
     //
-    // bunksData intentionally excluded: it only supplies display names for
-    // parent (bunk) compound nodes. A separate effect patches those labels
-    // in place once bunksData arrives, avoiding a full graph rebuild +
-    // worker re-run that previously caused stale-token spinner stalls.
+    // bunksData intentionally excluded: only the coloured cabin labels need it, and the bubble effect below draws
+    // them when it arrives. Including it would rebuild the graph and run the layout again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graphData, bubbleRefs])
-
-  // Patch parent (bunk) compound node labels when bunksData arrives, without
-  // tearing down the cytoscape instance or restarting the layout. Parent nodes
-  // are initially created with `Bunk {id}` placeholders in createGraphElements;
-  // here we replace those with real bunk names.
-  useEffect(() => {
-    const cy = cyRef.current
-    if (!cy || cy.destroyed() || !bunksData) return
-    cy.batch(() => {
-      cy.nodes()
-        .filter((n) => n.data('isBunkParent'))
-        .forEach((node) => {
-          const bunkId = node.data('bunk_cm_id')
-          const name = bunksData[bunkId]
-          if (name) node.data('label', name)
-        })
-    })
-  }, [bunksData])
 
   // Resize+fit the graph whenever the user toggles fullscreen. The init
   // effect's worker handler already does the initial resize+fit on first
@@ -679,16 +658,6 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
     return () => clearTimeout(timeoutId)
   }, [showBubbles, showUnits, bunksData, bubbleRefs])
 
-  // Runs once, and only finds a graph when its data was already loaded (staff came back to the tab). It then puts every
-  // node's label back on, over the styles that blank a cabin's own label and a crowded camper's (`.hide-label`), so a
-  // return visit shows more names than a first one. Kept as it was when the names button went: without it a
-  // return visit loses those names.
-  useEffect(() => {
-    if (cyRef.current) {
-      cyRef.current.style().selector('node').style('label', 'data(label)').update()
-    }
-  }, [])
-
   const handleZoomIn = () => {
     cyRef.current?.zoom(cyRef.current.zoom() * ZOOM_SETTINGS.inMultiplier)
   }
@@ -725,156 +694,166 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
   }
 
   return (
-    <QueryGuard
-      isLoading={isLoading || fallbackPending}
-      error={error}
-      data={graphData?.nodes.length ? graphData : undefined}
-      label="social network"
-      emptyMessage={graphData?.warnings?.[0] ?? 'No social network data available'}
-    >
-      {() => (
-        <>
-          {/* Backdrop - only shown when expanded */}
-          {isExpanded && (
-            // Decorative full-viewport dismiss backdrop for the expanded view;
-            // `aria-hidden` marks it non-perceivable rather than bolting on a
-            // fake interactive role. The keyboard equivalent is the Escape
-            // listener above (handleEscape), not an onKeyDown on this element.
-            <div
-              className="fixed inset-0 z-40 bg-black/50"
-              onClick={handleExpandToggle}
-              aria-hidden="true"
-            />
-          )}
+    <>
+      {/* Backdrop - only shown when expanded */}
+      {isExpanded && (
+        // Decorative full-viewport dismiss backdrop for the expanded view;
+        // `aria-hidden` marks it non-perceivable rather than bolting on a
+        // fake interactive role. The keyboard equivalent is the Escape
+        // listener above (handleEscape), not an onKeyDown on this element.
+        <div
+          className="fixed inset-0 z-40 bg-black/50"
+          onClick={handleExpandToggle}
+          aria-hidden="true"
+        />
+      )}
 
-          {/* Main container - card style when normal, fixed fullscreen when expanded */}
-          <div
-            className={clsx(
-              'flex flex-col overflow-hidden',
-              isExpanded
-                ? 'bg-card border-border shadow-lodge-xl fixed inset-4 z-50 rounded-2xl border'
-                : 'card-lodge'
+      {/* Main container - card style when normal, fixed fullscreen when expanded */}
+      <div
+        className={clsx(
+          'flex flex-col overflow-hidden',
+          isExpanded
+            ? 'bg-card border-border shadow-lodge-xl fixed inset-4 z-50 rounded-2xl border'
+            : 'card-lodge'
+        )}
+      >
+        <ToolbarRow variant="graphHead">
+          <ToolbarText variant="graphTitle">
+            <Network className="text-primary h-5 w-5 shrink-0" />
+            <span className="truncate">
+              Social Network Graph{isExpanded ? ' - Expanded View' : ''}
+            </span>
+          </ToolbarText>
+
+          {/* Right control cluster: gender + display + canvas controls */}
+          <div className="flex flex-1 items-center justify-end gap-2">
+            {(agAvailable || genderActive || allBunksWithGender.length > 0) && (
+              <GenderTabBar
+                gender={gender}
+                agAvailable={agAvailable}
+                onSelect={(scope) => {
+                  setDropped(new Set())
+                  setGender(scope)
+                }}
+              />
             )}
-          >
-            <ToolbarRow variant="graphHead">
-              <ToolbarText variant="graphTitle">
-                <Network className="text-primary h-5 w-5 shrink-0" />
-                <span className="truncate">
-                  Social Network Graph{isExpanded ? ' - Expanded View' : ''}
-                </span>
-              </ToolbarText>
 
-              {/* Right control cluster: gender + display + canvas controls */}
-              <div className="flex flex-1 items-center justify-end gap-2">
-                {allBunksWithGender.length > 0 && (
-                  <GenderTabBar
-                    gender={gender}
-                    agAvailable={agAvailable}
-                    onSelect={(scope) => {
+            <GraphDisplayMenu
+              showBubbles={showBubbles}
+              onToggleBubbles={setShowBubbles}
+              showUnits={showUnits}
+              onToggleUnits={setShowUnits}
+              crossScope={filter.edgeMode === 'cross-scope'}
+              onToggleCrossScope={(next) => setEdgeMode(next ? 'cross-scope' : 'strict')}
+            />
+
+            <GraphControls
+              showHelp={showHelp}
+              onToggleHelp={() => setShowHelp(!showHelp)}
+              isExpanded={isExpanded}
+              onToggleExpand={handleExpandToggle}
+              onZoomIn={handleZoomIn}
+              onZoomOut={handleZoomOut}
+              onFit={handleFit}
+              onDownload={handleDownload}
+              filterButton={
+                <div className="relative">
+                  <GraphFilterButton
+                    ref={filterButtonRef}
+                    count={resolved.bunks.length + resolved.units.length}
+                    open={filterOpen}
+                    onToggle={() => setFilterOpen((v) => !v)}
+                    label="Cabins"
+                  />
+                  <GraphFilterPopover
+                    open={filterOpen}
+                    onClose={() => setFilterOpen(false)}
+                    triggerRef={filterButtonRef}
+                    selectedUnits={genderActive ? [] : filter.units}
+                    selectedBunks={resolved.bunks}
+                    allBunks={popoverBunks}
+                    disableUnitSelect={genderActive}
+                    onAddUnit={addUnit}
+                    onRemoveUnit={removeUnit}
+                    onAddBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), false)}
+                    onRemoveBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), true)}
+                    onClear={() => {
                       setDropped(new Set())
-                      setGender(scope)
+                      clearFilter()
                     }}
                   />
-                )}
-
-                <GraphDisplayMenu
-                  showBubbles={showBubbles}
-                  onToggleBubbles={setShowBubbles}
-                  showUnits={showUnits}
-                  onToggleUnits={setShowUnits}
-                  crossScope={filter.edgeMode === 'cross-scope'}
-                  onToggleCrossScope={(next) => setEdgeMode(next ? 'cross-scope' : 'strict')}
-                />
-
-                <GraphControls
-                  showHelp={showHelp}
-                  onToggleHelp={() => setShowHelp(!showHelp)}
-                  isExpanded={isExpanded}
-                  onToggleExpand={handleExpandToggle}
-                  onZoomIn={handleZoomIn}
-                  onZoomOut={handleZoomOut}
-                  onFit={handleFit}
-                  onDownload={handleDownload}
-                  filterButton={
-                    <div className="relative">
-                      <GraphFilterButton
-                        ref={filterButtonRef}
-                        count={resolved.bunks.length + resolved.units.length}
-                        open={filterOpen}
-                        onToggle={() => setFilterOpen((v) => !v)}
-                        label="Cabins"
-                      />
-                      <GraphFilterPopover
-                        open={filterOpen}
-                        onClose={() => setFilterOpen(false)}
-                        triggerRef={filterButtonRef}
-                        selectedUnits={genderActive ? [] : filter.units}
-                        selectedBunks={resolved.bunks}
-                        allBunks={popoverBunks}
-                        disableUnitSelect={genderActive}
-                        onAddUnit={addUnit}
-                        onRemoveUnit={removeUnit}
-                        onAddBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), false)}
-                        onRemoveBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), true)}
-                        onClear={() => {
-                          setDropped(new Set())
-                          clearFilter()
-                        }}
-                      />
-                    </div>
-                  }
-                />
-              </div>
-            </ToolbarRow>
-
-            {degradeBanner && (
-              <div className="border-border flex items-center gap-2 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                <span aria-hidden>⚠</span>
-                {degradeBanner}
-              </div>
-            )}
-
-            {/* Graph container - ALWAYS in same tree position */}
-            {/* Mobile-responsive: min-h-[50vh] on mobile, h-[600px] on desktop */}
-            <div
-              className={clsx(
-                'relative',
-                isExpanded
-                  ? 'flex min-h-0 flex-1 flex-col'
-                  : 'h-[50vh] min-h-[50vh] sm:h-[60vh] lg:h-[600px]'
-              )}
-            >
-              <div
-                ref={containerRef}
-                className={clsx('overflow-hidden', isExpanded ? 'w-full flex-1' : 'h-full w-full')}
-              />
-
-              {/* Layout Computing Overlay */}
-              {isComputingLayout && <LoadingBlock cover>Computing layout...</LoadingBlock>}
-
-              <GraphFilterStatus
-                unitCount={resolved.units.length}
-                bunkCount={resolved.bunks.length}
-                onClick={() => setFilterOpen(true)}
-              />
-
-              <GraphLegend {...(existingGrades ? { existingGrades } : {})} />
-            </div>
-
-            {showHelp && <GraphHelp />}
-          </div>
-
-          {/* Camper detail panel — opens when a node is tapped (#35). */}
-          {selectedNodeId != null && (
-            <CamperDetailsPanel
-              camperId={selectedNodeId.toString()}
-              onClose={() => setSelectedNodeId(null)}
-              openedFromSessionCmId={dataSessionCmId}
-              {...(bunkCampers != null && { bunkCampers })}
+                </div>
+              }
             />
+          </div>
+        </ToolbarRow>
+
+        {shownGraph && error && <FailedLine onRetry={() => void refetch()} className="px-4 py-2" />}
+        {/* Only the drawing gives way to a loading, failed or empty note. The row above holds the All / Boys / Girls /
+            AG switch, which is the way back from a choice with nothing to draw. */}
+        <QueryGuard
+          isLoading={isLoading || fallbackPending}
+          error={shownGraph ? null : error}
+          data={shownGraph}
+          label="social network"
+          onRetry={() => void refetch()}
+          emptyMessage={graphData?.warnings?.[0] ?? 'No social network data available'}
+          frame={false}
+        >
+          {() => (
+            <>
+              {degradeBanner && (
+                <div className="border-border flex items-center gap-2 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                  <span aria-hidden>⚠</span>
+                  {degradeBanner}
+                </div>
+              )}
+
+              {/* Graph container - ALWAYS in same tree position */}
+              {/* Mobile-responsive: min-h-[50vh] on mobile, h-[600px] on desktop */}
+              <div
+                className={clsx(
+                  'relative',
+                  isExpanded
+                    ? 'flex min-h-0 flex-1 flex-col'
+                    : 'h-[50vh] min-h-[50vh] sm:h-[60vh] lg:h-[600px]'
+                )}
+              >
+                <div
+                  ref={containerRef}
+                  className={clsx(
+                    'overflow-hidden',
+                    isExpanded ? 'w-full flex-1' : 'h-full w-full'
+                  )}
+                />
+
+                {/* Layout Computing Overlay */}
+                {isComputingLayout && <LoadingBlock cover>Computing layout...</LoadingBlock>}
+
+                <GraphFilterStatus
+                  unitCount={resolved.units.length}
+                  bunkCount={resolved.bunks.length}
+                  onClick={() => setFilterOpen(true)}
+                />
+
+                <GraphLegend {...(existingGrades ? { existingGrades } : {})} />
+              </div>
+            </>
           )}
-        </>
+        </QueryGuard>
+
+        {showHelp && <GraphHelp />}
+      </div>
+
+      {/* Camper detail panel — opens when a node is tapped (#35). */}
+      {shownGraph && selectedNodeId != null && (
+        <CamperDetailsPanel
+          camperId={selectedNodeId.toString()}
+          onClose={() => setSelectedNodeId(null)}
+          openedFromSessionCmId={dataSessionCmId}
+          {...(bunkCampers != null && { bunkCampers })}
+        />
       )}
-    </QueryGuard>
+    </>
   )
 }

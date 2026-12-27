@@ -3,7 +3,7 @@
  * Following TDD - tests written first, implementation follows
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
@@ -505,5 +505,22 @@ describe('SessionHeader', () => {
         expect(oldClasses).toContain('text-3xl')
       })
     })
+  })
+})
+
+describe('SessionHeader when the scenario list could not be read', () => {
+  const FAILED = /Couldn't load the scenarios/
+  it('says so beside the picker, with Try again', () => {
+    const onRetryScenarios = vi.fn()
+    renderSessionHeader({ scenarios: [], scenariosFailed: true, onRetryScenarios })
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetryScenarios).toHaveBeenCalledTimes(1)
+  })
+
+  it('says nothing when there are simply none, or to someone who has no picker', () => {
+    renderSessionHeader({ scenarios: [] })
+    renderSessionHeader({ scenarios: [], scenariosFailed: true, canManage: false })
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
   })
 })

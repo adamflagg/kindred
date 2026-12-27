@@ -227,12 +227,6 @@ export function getCytoscapeStyles(): StylesheetStyle[] {
       },
     },
     {
-      selector: '.hide-label',
-      style: {
-        label: '',
-      },
-    },
-    {
       selector: '.highlighted',
       style: {
         'z-index': 999,

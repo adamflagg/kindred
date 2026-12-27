@@ -165,9 +165,10 @@ export function YearOverYear({ view }: { view: AidView }) {
       {controls}
       <QueryGuard
         isLoading={committee.isLoading || (refusal !== null && fallback.isLoading)}
-        error={committee.data || refusal !== null ? null : committee.error}
+        error={refusal !== null ? null : committee.error}
         data={committee.data ?? (refusal !== null ? fallback.data : undefined)}
         label="year-over-year"
+        onRetry={() => void committee.refetch()}
         emptyMessage="Nothing to show for this date."
       >
         {(report) => {

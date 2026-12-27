@@ -56,7 +56,7 @@ export default function StaffCabinAnalysisPage() {
   const { currentYear } = useCurrentYear()
   const priorYear = currentYear - 1
 
-  const { staffRows, sessions, bunkStaff, isLoading, error } = useStaffRetentionData(
+  const { staffRows, sessions, bunkStaff, isLoading, error, refetch } = useStaffRetentionData(
     priorYear,
     currentYear
   )
@@ -173,6 +173,7 @@ export default function StaffCabinAnalysisPage() {
         error={error}
         data={guardData}
         label="staff retention"
+        onRetry={refetch}
         emptyMessage="No staff retention data available"
       >
         {() => (

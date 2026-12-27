@@ -228,6 +228,7 @@ export default function PipelineDebugPage() {
           error={traceQuery.error}
           data={traceQuery.data}
           label="pipeline trace"
+          onRetry={() => void traceQuery.refetch()}
           emptyMessage="Trace not found."
         >
           {(trace) => (
@@ -315,6 +316,7 @@ export default function PipelineDebugPage() {
         error={runsQuery.error}
         data={runsQuery.data}
         label="pipeline runs"
+        onRetry={() => void runsQuery.refetch()}
         emptyMessage="No pipeline runs found. Process requests with trace collection enabled to generate runs."
       >
         {(runsData) => (
@@ -340,6 +342,7 @@ export default function PipelineDebugPage() {
           error={summaryQuery.error}
           data={summaryQuery.data}
           label="pipeline summary"
+          onRetry={() => void summaryQuery.refetch()}
           emptyMessage="No summary data for this run."
         >
           {(summaryData) => (
@@ -349,7 +352,7 @@ export default function PipelineDebugPage() {
               onFiltersChange={setFilters}
               onRowClick={handleRowClick}
               isLoading={false}
-              error={summaryQuery.error}
+              error={null}
             />
           )}
         </QueryGuard>

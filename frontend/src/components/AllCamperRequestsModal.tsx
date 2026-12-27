@@ -15,6 +15,7 @@ import { formatReason } from '../utils/dispositionColors'
 import { sentenceCase } from '../kit/words'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
+import { FailedLine } from '../kit/QueryGuard'
 import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
@@ -227,7 +228,9 @@ export function AllCamperRequestsModal({
   const {
     data: requests = [],
     isLoading,
-    isError,
+    isLoadingError,
+    isRefetchError,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.camperRequestSummary(requesterCmId, year),
     queryFn: async () =>
@@ -288,7 +291,7 @@ export function AllCamperRequestsModal({
   const nonAge = requests.filter((r) => r.request_type !== 'age_preference')
   // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
   const agePrefs = requests.filter((r) => r.request_type === 'age_preference')
-  const isEmpty = !isLoading && !isError && requests.length === 0
+  const isEmpty = !isLoading && !isLoadingError && requests.length === 0
 
   const campMinderUrl = `https://system.campminder.com/ui/person/Record#${requesterCmId}:${year}`
   const totalRequests = requests.length
@@ -354,9 +357,10 @@ export function AllCamperRequestsModal({
     >
       <div className="px-7 pt-5 pb-6">
         {isLoading && <LoadingBlock>Loading requests…</LoadingBlock>}
-        {isError && <ErrorPanel frame={false} title="Failed to load requests." />}
+        {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
+        {isLoadingError && <ErrorPanel frame={false} title="Failed to load requests." />}
         {isEmpty && <EmptyPanel frame={false} title="No other requests from this camper." />}
-        {!isLoading && !isError && requests.length > 0 && (
+        {requests.length > 0 && (
           <div className="space-y-3">
             {nonAge.map((req) => (
               <RequestCard

@@ -4,7 +4,6 @@
  */
 import type { Core, NodeSingular } from 'cytoscape'
 import type { LayoutWorkerInput } from '../../workers/layoutWorker'
-import { labelDensityThreshold } from './constants'
 import type { ParentNodeElement, CamperNodeElement, EdgeElement } from './cytoscapeStyles'
 
 export interface FcoseOptionsParams {
@@ -115,14 +114,14 @@ export interface SetupEventHandlersOptions {
 }
 
 /**
- * Setup graph event handlers for node selection and interaction
- * Includes tap-to-reveal for mobile devices
+ * Setup graph event handlers for node selection and interaction.
+ * Every camper's name is always drawn; pointing at or tapping one only makes it stand out.
  */
 export function setupGraphEventHandlers(
   cy: Core,
   { onNodeSelect, onClearSelection }: SetupEventHandlersOptions
 ): void {
-  // Track last tapped node for tap-to-reveal on touch devices
+  // The last tapped node, so its highlight can be taken off
   let lastHighlightedNode: NodeSingular | null = null
   let hideTimeout: ReturnType<typeof setTimeout> | null = null
 
@@ -132,7 +131,6 @@ export function setupGraphEventHandlers(
     if (node.data('isBunkParent')) return // Skip parent nodes
     onNodeSelect(node.data('id'))
 
-    // Tap-to-reveal for touch devices: highlight node and show label
     // Clear previous timeout if any
     if (hideTimeout) {
       clearTimeout(hideTimeout)
@@ -145,19 +143,16 @@ export function setupGraphEventHandlers(
       lastHighlightedNode.id() !== node.id()
     ) {
       lastHighlightedNode.removeClass('highlighted')
-      cy.emit('zoom') // Re-evaluate label visibility
     }
 
-    // Highlight tapped node and show label
+    // Highlight tapped node
     node.addClass('highlighted')
-    node.removeClass('hide-label')
     lastHighlightedNode = node
 
     // Auto-hide highlight after 5 seconds (for touch devices)
     hideTimeout = setTimeout(() => {
       if (node && !node.removed()) {
         node.removeClass('highlighted')
-        cy.emit('zoom')
       }
       lastHighlightedNode = null
     }, 5000)
@@ -173,42 +168,17 @@ export function setupGraphEventHandlers(
       }
       if (lastHighlightedNode && !lastHighlightedNode.removed()) {
         lastHighlightedNode.removeClass('highlighted')
-        cy.emit('zoom')
       }
       lastHighlightedNode = null
     }
   })
 
-  // Dynamic label visibility based on zoom (skip parent nodes - they have fixed labels)
-  cy.on('zoom', () => {
-    const zoom = cy.zoom()
-    const threshold = labelDensityThreshold(zoom)
-
-    cy.nodes()
-      .filter((n) => !n.data('isBunkParent'))
-      .forEach((node) => {
-        const neighbors = node.neighborhood().nodes()
-        const density = neighbors.length / 15 // Normalize density
-
-        if (density > threshold && !node.hasClass('highlighted')) {
-          node.addClass('hide-label')
-        } else {
-          node.removeClass('hide-label')
-        }
-      })
-  })
-
-  // Show label on hover (for mouse/pointer devices)
+  // Bring the camper pointed at to the front
   cy.on('mouseover', 'node', (event) => {
-    const node = event.target
-    node.addClass('highlighted')
-    node.removeClass('hide-label')
+    event.target.addClass('highlighted')
   })
 
   cy.on('mouseout', 'node', (event) => {
-    const node = event.target
-    node.removeClass('highlighted')
-    // Re-check if it should be hidden based on zoom
-    cy.emit('zoom')
+    event.target.removeClass('highlighted')
   })
 }

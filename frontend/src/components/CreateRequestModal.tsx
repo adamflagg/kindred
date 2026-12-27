@@ -7,6 +7,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
+import { FailedLine } from '../kit/QueryGuard'
 import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
@@ -102,7 +103,9 @@ export default function CreateRequestModal({
   const {
     data: campers = [],
     isLoading: campersLoading,
-    isError: campersError,
+    isLoadingError: campersError,
+    isRefetchError: campersStale,
+    refetch: refetchCampers,
   } = useSessionCamperPersons(sessionId, year, { enabled: isOpen })
 
   // Filter campers based on search
@@ -226,6 +229,7 @@ export default function CreateRequestModal({
           />
         ) : (
           <div className="space-y-6">
+            {campersStale && <FailedLine onRetry={() => void refetchCampers()} />}
             {/* Request Type */}
             <div>
               <label htmlFor="create-request-type" className={`${KIT_FIELD_LABEL} mb-2`}>

@@ -9,6 +9,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import type { LodgingUnitRow, RosterCountSummary, RosterPartyRow } from '../../types/lodging'
+import { KIT_CTL_H } from '../../kit/tokens'
 import { WeekendStatsBar } from './WeekendStatsBar'
 
 function counts(overrides: Partial<RosterCountSummary> = {}): RosterCountSummary {
@@ -29,20 +30,17 @@ function counts(overrides: Partial<RosterCountSummary> = {}): RosterCountSummary
 
 describe('WeekendStatsBar', () => {
   it('stands as tall as summer’s contextual bar', () => {
-    // Both bars are `py-2.5` inside the same bottom border, but summer's holds
-    // a segmented area control — a `p-1` box around `py-1.5` buttons, so 40px
-    // — while this one holds a single line of `text-sm`, which is 20px. Same
-    // padding, 20px shorter bar: that is the tightness, and it is why matching
-    // the padding alone does not fix it.
-    //
-    // `min-h-10` buys back exactly the control's height without inventing a
-    // control to fill it. Pinned because it reads as a stray utility otherwise
-    // and is the first thing a tidy-up would drop.
+    // Both bars are `py-2.5` inside the same bottom border, but summer's holds the area switch, which is `KIT_CTL_H`
+    // tall, and this one a single 20px line of `text-sm`. The minimum height is that switch's, so a change to the
+    // kit's control height has to reach both.
     const { container } = render(
       <WeekendStatsBar counts={counts()} spotsNeeded={223} spacesUnmeasured={2} />
     )
     expect(container.firstElementChild).toHaveClass('border-border/50', 'border-b', 'py-2.5')
-    expect(container.firstElementChild?.firstElementChild).toHaveClass('min-h-10', 'text-sm')
+    expect(container.firstElementChild?.firstElementChild).toHaveClass(
+      `min-${KIT_CTL_H}`,
+      'text-sm'
+    )
   })
 
   it('reports placement as assigned over total', () => {

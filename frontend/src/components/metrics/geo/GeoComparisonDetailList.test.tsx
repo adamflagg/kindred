@@ -262,3 +262,17 @@ describe('GeoComparisonDetailList', () => {
     expect(screen.getByText(/no data/i)).toBeInTheDocument()
   })
 })
+
+it('heads its first column with the word for one place, "City" and not "Citie"', () => {
+  render(
+    <GeoComparisonDetailList
+      category="city"
+      primaryData={[{ name: 'Riverside, CA', count: 30, percentage: 25 }]}
+      compareData={[]}
+      primaryYear={2026}
+      compareYear={2025}
+      isOpen
+    />
+  )
+  expect(screen.getAllByRole('columnheader')[0]).toHaveTextContent(/^City/)
+})

@@ -597,7 +597,7 @@ export function JotformQueue({
   return (
     <QueryGuard
       isLoading={queue.isLoading || year <= 0}
-      error={queue.data ? null : queue.error}
+      error={queue.error}
       data={queue.data}
       label="Jotform queue"
       onRetry={() => void queue.refetch()}

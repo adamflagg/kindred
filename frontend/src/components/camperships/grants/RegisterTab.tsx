@@ -357,9 +357,10 @@ export function RegisterTab({ view }: { view: AidView }) {
   return (
     <QueryGuard
       isLoading={grants.isLoading}
-      error={grants.data ? null : grants.error}
+      error={grants.error}
       data={grants.data}
       label="Grants"
+      onRetry={() => void grants.refetch()}
     >
       {(data) => {
         const rows = filterRegister(data.grants, filters, needsCamper)

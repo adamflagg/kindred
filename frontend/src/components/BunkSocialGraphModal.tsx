@@ -123,7 +123,7 @@ interface BunkGraphData {
 // (e.g. bunkSwap) can import them without depending on this component.
 import { getBunkType, extractSortKey, isAGBunkName } from '../utils/bunkNaming'
 import { Checkbox } from '../kit/Checkbox'
-import { LoadError } from '../kit/QueryGuard'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 
 /**
@@ -201,6 +201,7 @@ export default function BunkSocialGraphModal({
     data: graphData,
     isLoading,
     isLoadingError,
+    isRefetchError,
     error,
     refetch,
   } = useQuery<BunkGraphData>({
@@ -525,6 +526,7 @@ export default function BunkSocialGraphModal({
 
       {/* Modal Content */}
       <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
+        {isRefetchError && <FailedLine onRetry={() => void refetch()} />}
         {isLoading ? (
           <div className="flex h-64 items-center justify-center sm:h-96">
             <LoadingBlock>Loading bunk social network...</LoadingBlock>

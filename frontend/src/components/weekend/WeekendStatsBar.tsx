@@ -120,9 +120,6 @@ export function WeekendStatsBar({
 
   return (
     <StatStrip ruled>
-      {/* `min-h-10` matches summer's bar, which is the same `py-2.5` around a
-          segmented area control 40px tall. This one holds a single line of
-          `text-sm` — 20px — so identical padding still reads 20px tighter. */}
       {adult !== null ? (
         <>
           <StatItem>

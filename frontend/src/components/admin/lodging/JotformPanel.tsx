@@ -84,6 +84,7 @@ export function JotformPanel() {
         error={forms.error}
         data={forms.data}
         label="Jotform forms"
+        onRetry={() => void forms.refetch()}
       >
         {(data) => {
           const rows = data.rows ?? []

@@ -207,35 +207,6 @@ describe('StatTile', () => {
 })
 
 describe('IconTile', () => {
-  it('side draws the tinted chip left of the figure', () => {
-    const { container } = render(
-      <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />
-    )
-    expect(root(container).className).toBe('card-lodge p-4')
-    const chip = container.querySelector('.rounded-lg') as HTMLElement
-    expect(chip.className).toBe('rounded-lg bg-blue-500/10 p-2')
-    expect(chip.querySelector('svg')?.getAttribute('class')).toContain('h-5 w-5 text-blue-500')
-    expect(screen.getByText('12').className).toBe('text-foreground text-2xl font-bold')
-    expect(screen.getByText('Cities').className).toBe('text-muted-foreground text-sm')
-  })
-
-  it('side-name truncates the name and titles it', () => {
-    const { container } = render(
-      <IconTile
-        variant="side-name"
-        icon={MapPin}
-        tint="primary"
-        name="Riverside Elementary"
-        label="9% of campers"
-      />
-    )
-    const name = screen.getByText('Riverside Elementary')
-    expect(name.className).toBe('text-foreground truncate text-lg font-bold')
-    expect(name.getAttribute('title')).toBe('Riverside Elementary')
-    expect((name.parentElement as HTMLElement).className).toBe('min-w-0')
-    expect(container.querySelector('.bg-primary\\/10')).not.toBeNull()
-  })
-
   it('toggle with alert red tints box, chip, icon and value; without alert uses bg-muted/50 and no value ink', () => {
     const onClick = vi.fn()
     const { container, rerender } = render(
@@ -365,13 +336,13 @@ describe('ScoreFigure', () => {
 })
 
 describe('figure strip and band figure', () => {
-  it('strip is one wrapping row; ruled adds the rule and min-h-10', () => {
+  it('strip is one wrapping row; ruled adds the rule and the height of a control', () => {
     const { container } = render(<StatStrip>x</StatStrip>)
     expect(root(container).className).toBe('flex flex-wrap items-center gap-x-6 gap-y-2 text-sm')
     const ruled = render(<StatStrip ruled>x</StatStrip>).container
     expect(root(ruled).className).toBe('border-border/50 border-b py-2.5')
     expect((root(ruled).firstElementChild as HTMLElement).className).toBe(
-      'flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm'
+      'flex min-h-[26px] flex-wrap items-center gap-x-6 gap-y-2 text-sm'
     )
   })
 

@@ -18,7 +18,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 let mockGroups: unknown[] = []
 let mockMembers: unknown[] = []
 let mockQueryData: unknown[] = []
-let mockGroupsState: { isLoading?: boolean; isError?: boolean } = {}
+let mockGroupsState: { isLoading?: boolean; isError?: boolean; isStale?: boolean } = {}
+const mockRefetchGroups = vi.fn()
 let mockMembersState: { isLoading?: boolean; isError?: boolean } = {}
 
 // Mock the lazy-loaded panel's React Query consumer.
@@ -33,7 +34,10 @@ vi.mock('@tanstack/react-query', async () => {
         return {
           data: mockGroups.length > 0 ? mockGroups : mockQueryData,
           isLoading: mockGroupsState.isLoading ?? false,
-          isError: mockGroupsState.isError ?? false,
+          isError: Boolean(mockGroupsState.isError) || Boolean(mockGroupsState.isStale),
+          isLoadingError: mockGroupsState.isError ?? false,
+          isRefetchError: mockGroupsState.isStale ?? false,
+          refetch: mockRefetchGroups,
           error: mockGroupsState.isError ? new Error('groups query failed') : null,
         }
       }
@@ -42,6 +46,7 @@ vi.mock('@tanstack/react-query', async () => {
           data: mockMembers.length > 0 ? mockMembers : mockQueryData,
           isLoading: mockMembersState.isLoading ?? false,
           isError: mockMembersState.isError ?? false,
+          isLoadingError: mockMembersState.isError ?? false,
           error: mockMembersState.isError ? new Error('members query failed') : null,
         }
       }
@@ -667,6 +672,17 @@ describe('LockGroupPanel — query error states (#1499 issue #3)', () => {
     const errorPanel = document.querySelector('[data-panel-error]')
     expect(errorPanel).not.toBeNull()
     expect(errorPanel?.textContent).toMatch(/failed to load friend groups/i)
+  })
+
+  it('keeps the groups under one line when a later refresh fails', () => {
+    mockGroupsState = { isStale: true }
+    render(
+      <LockGroupPanel isOpen={true} onClose={() => {}} sessionPbId="sess-1" scenarioId="scn-1" />
+    )
+    expect(document.querySelector('[data-panel-error]')).toBeNull()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(mockRefetchGroups).toHaveBeenCalledTimes(1)
   })
 
   it('shows an error branch when the members query fails', () => {
