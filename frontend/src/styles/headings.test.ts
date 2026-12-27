@@ -179,7 +179,8 @@ describe('heading styles', () => {
     }
     expect(wrong).toEqual([])
     expect(named).toBeGreaterThan(20)
-    expect(tabled).toBeGreaterThan(10)
+    // Few are left: the loading, empty and failed notes no longer keep a table of headings.
+    expect(tabled).toBeGreaterThan(0)
   })
 
   it('and every heading whose classes are worked out in place', () => {

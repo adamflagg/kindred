@@ -45,8 +45,8 @@ export function PipelineRunSelector({
   if (runs.length === 0) {
     return (
       <EmptyPanel
-        variant="debugRuns"
-        title="No pipeline runs found. Process requests with trace collection enabled to generate runs."
+        title="No pipeline runs found."
+        detail="Process requests with trace collection enabled to generate runs."
       />
     )
   }

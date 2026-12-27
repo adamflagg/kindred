@@ -1,7 +1,7 @@
 import type { ReactNode, ErrorInfo } from 'react'
 import { Component } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { ErrorPanel } from '../kit/States'
+import { EmptyPanel, ErrorPanel } from '../kit/States'
 import { isChunkLoadError } from '../utils/chunkLoadError'
 import { shouldAutoReload, autoReload } from '../utils/autoReload'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -70,8 +70,9 @@ export class ErrorBoundary extends Component<Props, State> {
       if (isChunkLoadError(this.state.error)) {
         return (
           <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
-            <ErrorPanel
-              variant="update"
+            <EmptyPanel
+              className="w-full max-w-md"
+              icon={RefreshCw}
               title="App Update Available"
               detail="A new version of the app has been deployed. Please reload the page to get the latest updates."
               action={
@@ -89,7 +90,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
           <ErrorPanel
-            variant="boundary"
+            className="w-full max-w-md"
             title="Something went wrong"
             detail={this.state.error?.message ?? 'An unexpected error occurred'}
             action={

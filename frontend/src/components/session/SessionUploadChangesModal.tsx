@@ -226,7 +226,7 @@ export default function SessionUploadChangesModal({
       scrollable
     >
       {isError && satisfaction === undefined && (
-        <StateLine tone="destructiveSm" className="pb-3">
+        <StateLine tone="error" className="pb-3">
           Couldn't load how campers stand now.
         </StateLine>
       )}

@@ -309,9 +309,7 @@ export function HouseholdYearMembersModal({
           </MemberSection>
         )}
 
-        {headcount === 0 && (
-          <StateLine tone="mutedSmItalic">No members on file for this year.</StateLine>
-        )}
+        {headcount === 0 && <StateLine>No members on file for this year.</StateLine>}
       </div>
     </Modal>
   )

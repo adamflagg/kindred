@@ -91,7 +91,7 @@ import type {
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock, StateLine } from '../../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
 /** One season's charts, two to a row; an odd one out at the end fills its row. */
@@ -282,7 +282,7 @@ export default function RegistrationOverview() {
   const pairingError = lineagesNeeded ? (lineages.error ?? sessionsRunError) : null
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
-    return <LoadingBlock variant="page">Loading registration data...</LoadingBlock>
+    return <LoadingBlock>Loading registration data...</LoadingBlock>
   }
 
   if (error) {
@@ -300,11 +300,7 @@ export default function RegistrationOverview() {
   }
 
   if (!data) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No data available
-      </StateLine>
-    )
+    return <EmptyPanel title="No data available" />
   }
 
   // Transform data for charts using utility functions

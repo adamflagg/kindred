@@ -7,7 +7,7 @@ import { journeyCountLabel } from '../../utils/journeyCountLabel'
 import { TimelineGrid } from '../../kit/Timeline'
 import { journeyDisplayState, journeyRowsFromHistory } from './journeyRowModel'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
-import { LoadingBlock, StateLine } from '../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../../kit/States'
 import { Card, PanelBand } from '../../kit/CardSurface'
 
 interface CampJourneyTimelineProps {
@@ -61,7 +61,7 @@ export function CampJourneyTimeline({
             {/* A failed prior-year read still says so (CR #1), under the
                 rows it could not complete. */}
             {error && !isLoading && (
-              <StateLine tone="red500Sm" className="mt-3 text-center">
+              <StateLine tone="error" className="mt-3 text-center">
                 Couldn't load past years
               </StateLine>
             )}
@@ -69,18 +69,12 @@ export function CampJourneyTimeline({
         ) : displayState === 'loading' ? (
           // Only with NO rows yet: an empty history mid-load means "not here
           // yet", not "first year".
-          <LoadingBlock variant="panel">Loading...</LoadingBlock>
+          <LoadingBlock>Loading...</LoadingBlock>
         ) : displayState === 'error' ? (
-          <div className="py-4 text-center">
-            <StateLine tone="red500Sm">Couldn't load past years</StateLine>
-          </div>
+          <ErrorPanel frame={false} title="Couldn't load past years" />
         ) : (
-          <div className="py-4 text-center">
-            <TreePine className="text-muted-foreground/50 mx-auto mb-2 h-8 w-8" />
-            {/* Program-agnostic (#2113): a family-camp-only or teen-only
-                first year should not read as "summer" */}
-            <StateLine tone="mutedSm">First year at camp!</StateLine>
-          </div>
+          // Program-agnostic (#2113): a family-camp-only or teen-only first year should not read as "summer"
+          <EmptyPanel frame={false} icon={TreePine} title="First year at camp!" />
         )}
       </div>
     </Card>

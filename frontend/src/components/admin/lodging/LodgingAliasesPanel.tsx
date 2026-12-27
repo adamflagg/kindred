@@ -15,7 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from '../../../kit/toast'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel, StateLine } from '../../../kit/States'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'
@@ -150,15 +150,15 @@ export function LodgingAliasesPanel() {
               list gets the same treatment: the duplicate check reads it, and
               an unloaded list would report no clash and leave Save enabled. */}
           {unitsQuery.isError ? (
-            <StateLine tone="red600SmPaired">
+            <StateLine tone="error">
               The units could not be loaded, so an alias cannot be edited right now.
             </StateLine>
           ) : aliasesQuery.isError ? (
-            <StateLine tone="red600SmPaired">
+            <StateLine tone="error">
               The cabin-name aliases could not be loaded, so an alias cannot be edited right now.
             </StateLine>
           ) : unitsQuery.isLoading || aliasesQuery.isLoading || !yearReady ? (
-            <StateLine tone="mutedSm">Loading units…</StateLine>
+            <StateLine loading>Loading units…</StateLine>
           ) : (
             /* Keyed on the record so React remounts rather than reusing the
                same instance — otherwise the form's useState initialisers
@@ -190,9 +190,7 @@ export function LodgingAliasesPanel() {
           aliases.length === 0 ? (
             // See UnresolvedAliasQueue: QueryGuard's emptyMessage never fires for
             // an empty array, only for absent data.
-            <StateLine tone="mutedSm" className="py-12 text-center">
-              No aliases yet.
-            </StateLine>
+            <EmptyPanel title="No aliases yet." />
           ) : (
             <Card pad="4" className="overflow-x-auto">
               <ToolbarRow variant="aliasesFilter">

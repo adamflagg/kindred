@@ -3,7 +3,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import PostValidationResultsModal from '../../components/PostValidationResultsModal'
 
 // Stub out AuthContext so tests don't need a real AuthProvider
@@ -110,7 +110,7 @@ describe('state capture: post-check refresh cue', () => {
     expectFixture(
       'state',
       'post-validation-results-modal-refreshing',
-      normalisedOuterHtml(screen.getByTestId('postcheck-refreshing'))
+      stateOuterHtml(screen.getByTestId('postcheck-refreshing'))
     )
   })
 })

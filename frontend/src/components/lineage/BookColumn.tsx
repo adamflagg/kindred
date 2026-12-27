@@ -1,5 +1,5 @@
 import { PairFrame } from '../../kit/PairedCards'
-import { KIT_EMPTY } from '../../kit/tokens'
+import { EmptyPanel } from '../../kit/States'
 import type { CardNode, Column, GhostNode } from './bookModel'
 import type { Side } from './bookWords'
 import { GhostRow } from './GhostRow'
@@ -34,9 +34,7 @@ export function BookColumn({ side, column, tabLabel, lit, ...card }: BookColumnP
     >
       <div data-column={side} className="flex flex-col gap-[5px]">
         {column.nodes.length === 0 && (
-          <p className={`${KIT_EMPTY} text-center`}>
-            {`No ${tabLabel} sessions in ${column.year}.`}
-          </p>
+          <EmptyPanel frame={false} title={`No ${tabLabel} sessions in ${column.year}.`} />
         )}
         {column.nodes.map((node) => (
           <div key={node.key} data-row="">

@@ -73,10 +73,9 @@ export function SeasonSetupCard() {
 
   if (loaded === null)
     return error === null ? (
-      <LoadingBlock variant="admin">Loading the season...</LoadingBlock>
+      <LoadingBlock>Loading the season...</LoadingBlock>
     ) : (
       <ErrorPanel
-        variant="centerIcon"
         title={<>Failed to load the season: {error.message}</>}
         action={
           <button type="button" className={KIT_BTN2} onClick={retry}>
@@ -191,7 +190,7 @@ export function SeasonSetupCard() {
       </div>
 
       {lastYear.available && lastYear.noSessions && (
-        <StateLine tone="mutedSm" className="mb-1.5">
+        <StateLine className="mb-1.5">
           No sessions found for {year}. Run a sync to import session data first.
         </StateLine>
       )}

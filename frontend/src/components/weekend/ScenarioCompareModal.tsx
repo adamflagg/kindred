@@ -725,6 +725,7 @@ export function ScenarioCompareModal({
         error={query.error}
         data={query.data}
         label="comparison"
+        frame={false}
       >
         {(compare) => (
           <CompareScreen

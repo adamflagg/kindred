@@ -636,7 +636,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
             )}
             {/* Bunks Grid - 4 columns, full width */}
             {displayedBunks.length === 0 ? (
-              <EmptyPanel variant="bunks" icon={Home} title="No bunks in this area" />
+              <EmptyPanel icon={Home} title="No bunks in this area" />
             ) : (
               <div
                 data-bunk-grid

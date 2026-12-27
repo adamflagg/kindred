@@ -74,7 +74,7 @@ import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
-import { LoadingBlock, StateLine } from '../kit/States'
+import { EmptyPanel, LoadingBlock, StateLine } from '../kit/States'
 import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
@@ -1291,13 +1291,9 @@ export default function RequestReviewPanel({
             }}
           >
             {isLoading ? (
-              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
-                Loading requests...
-              </StateLine>
+              <LoadingBlock>Loading requests...</LoadingBlock>
             ) : sortedRequests.length === 0 ? (
-              <StateLine tone="muted" as="div" className="flex items-center justify-center py-8">
-                No requests match the current filters
-              </StateLine>
+              <EmptyPanel frame={false} title="No requests match the current filters" />
             ) : (
               <>
                 {/* Desktop Table Layout */}
@@ -1357,9 +1353,9 @@ export default function RequestReviewPanel({
                                         Contributing Sources
                                       </h4>
                                       {isLoadingExpandedSourceLinks ? (
-                                        <LoadingBlock variant="inline">
+                                        <StateLine loading as="div">
                                           Loading source details...
-                                        </LoadingBlock>
+                                        </StateLine>
                                       ) : contributingSources.length > 0 ? (
                                         <div className="space-y-3">
                                           {contributingSources.map((source, idx) => {

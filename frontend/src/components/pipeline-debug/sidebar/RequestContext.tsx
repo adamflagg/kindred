@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { History, AlertTriangle } from 'lucide-react'
+import { History, AlertTriangle, RotateCcw } from 'lucide-react'
 import type { TraceData } from '../types'
 import { parsedIntentForTab } from '../parsedIntents'
 import { Chip } from '../../../kit/Chip'
@@ -157,7 +157,7 @@ export function RequestContext({
               disabled={isReprocessing}
               className={BUTTON_LOOK.amberTextXsRequestContext}
             >
-              <Spinner icon="rotate" size="3" spinning={Boolean(isReprocessing)} />
+              {isReprocessing ? <Spinner size="3" /> : <RotateCcw className="h-3 w-3" />}
               {isReprocessing ? 'Reprocessing...' : 'Reprocess from source'}
             </button>
           )}

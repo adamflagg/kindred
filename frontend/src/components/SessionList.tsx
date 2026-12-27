@@ -47,7 +47,7 @@ import type {
   BunkAssignmentsResponse,
   CampSessionsResponse,
 } from '../types/pocketbase-types'
-import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing } from '../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
 import { Chip, ChipButton } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
@@ -326,7 +326,7 @@ function SessionRow({
             </>
           ) : isLoading ? (
             <LanderFigure column="pending">
-              <SpinnerRing variant="lodge" size="4" />
+              <Spinner size="4" tone="primary" />
             </LanderFigure>
           ) : (
             <LanderFigure column="blank" />
@@ -633,17 +633,16 @@ export default function SessionList() {
     .reduce((sum, s) => sum + (s.statistics?.unassignedCampers ?? 0), 0)
 
   if (isLoading) {
-    return <LoadingBlock variant="sessions">Loading sessions...</LoadingBlock>
+    return <LoadingBlock>Loading sessions...</LoadingBlock>
   }
 
   if (error) {
-    return <ErrorPanel variant="lodge" title="Failed to load sessions. Please try again." />
+    return <ErrorPanel title="Failed to load sessions." detail="Please try again." />
   }
 
   if (sessions.length === 0) {
     return (
       <EmptyPanel
-        variant="sessions"
         icon={Tent}
         title="No sessions found"
         detail="Import sessions from CampMinder to get started with bunking assignments."

@@ -13,7 +13,8 @@ import { usePermissions } from '../../../../hooks/usePermissions'
 import { hasStatus } from '../../../../services/camperships/aidApi'
 import type { ApiAidScenarioResults, ApiAidScenarioWorkspace } from '../../../../types/api-types'
 import { QueryGuard } from '../../../../kit/QueryGuard'
-import { KIT_AMBER_NOTE, KIT_CARD } from '../../../../kit/tokens'
+import { EmptyPanel } from '../../../../kit/States'
+import { KIT_AMBER_NOTE } from '../../../../kit/tokens'
 import { campToday, formatLongDate } from '../../../../kit/dates'
 import { AidDefinitionNotes } from '../../shell/AidDefinitionNotes'
 import { InSeasonTabRow } from '../SeasonTabRow'
@@ -392,9 +393,9 @@ export function ScenariosTab() {
   const workspace = useAidScenarios()
   if (!workspace.data && (hasStatus(workspace.error, 404) || hasStatus(workspace.error, 422))) {
     return (
-      <div className={`${KIT_CARD} text-muted-foreground`}>
-        {workspace.error?.message ?? `Scenarios can't open for ${String(year)} yet.`}
-      </div>
+      <EmptyPanel
+        title={workspace.error?.message ?? `Scenarios can't open for ${String(year)} yet.`}
+      />
     )
   }
   return (

@@ -364,11 +364,11 @@ describe('YearOverYear: the one controls row', () => {
     expect(screen.queryByRole('table', { name: CUTOFF })).toBeNull()
     const row = headingRow(CUTOFF)
     expect(within(row).getByText('Received through Dec 1, 2026')).toBeInTheDocument()
-    // the mock bolds the lead in foreground ink, and the heading row is bare: nothing to Copy or download
-    const lead = screen.getByText('Nothing to count at Dec 1, 2026:')
-    expect(lead.tagName).toBe('B')
-    expect(lead.parentElement?.textContent).toBe(
-      'Nothing to count at Dec 1, 2026: The reporting controls work from 2027: every 2026 request was recorded on one day. Pick a later date, or check Through the R1 deadline.'
+    // the lead is the empty panel's title, and the heading row is bare: nothing to Copy or download
+    const lead = screen.getByText('Nothing to count at Dec 1, 2026')
+    expect(lead.parentElement).toHaveAttribute('data-kit-state', 'empty')
+    expect(lead.nextElementSibling?.textContent).toBe(
+      'The reporting controls work from 2027: every 2026 request was recorded on one day. Pick a later date, or check Through the R1 deadline.'
     )
     expect(within(row).queryByRole('button', { name: /copy/i })).toBeNull()
     expect(within(row).queryByRole('button', { name: /download csv/i })).toBeNull()
@@ -463,7 +463,7 @@ describe('YearOverYear: the one controls row', () => {
       await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through=2027-03-15'))
       fireEvent.click(button)
       answer(json({ detail: 'That date is before the season.' }, 422))
-      await screen.findByText('Nothing to count at Mar 15, 2027:')
+      await screen.findByText('Nothing to count at Mar 15, 2027')
       expect(downloadCsv).not.toHaveBeenCalled()
     })
 
@@ -485,7 +485,7 @@ describe('YearOverYear: the one controls row', () => {
         await waitFor(() => expect(committeeCalls().at(-1)).toContain('received_through='))
         fireEvent.click(within(headingRow(table)).getByRole('button', { name: /download csv/i }))
         answer(json({ detail: 'That date is before the season.' }, 422))
-        await screen.findByText('Nothing to count at Feb 1, 2027:')
+        await screen.findByText('Nothing to count at Feb 1, 2027')
         expect(downloadCsv).not.toHaveBeenCalled()
       }
     )

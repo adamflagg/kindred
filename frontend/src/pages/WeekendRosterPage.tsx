@@ -33,7 +33,7 @@ import { WeekendLegendButton } from '../components/BunkingLegend'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
 import { QueryGuard } from '../kit/QueryGuard'
-import { SpinnerRing } from '../kit/States'
+import { LoadingBlock } from '../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { StickyNav } from '../kit/AppNav'
 import { SessionHead } from '../kit/SessionHead'
@@ -116,14 +116,7 @@ const JotformQueue = lazy(() =>
  * without something in it. Same treatment as `FriendGroupsView`'s graph load.
  */
 function TabLoadingFallback() {
-  return (
-    <div
-      className="flex min-h-[400px] items-center justify-center"
-      data-testid="lodging-view-loading"
-    >
-      <SpinnerRing variant="lodge" />
-    </div>
-  )
+  return <LoadingBlock className="min-h-[400px]" testId="lodging-view-loading" />
 }
 
 /**

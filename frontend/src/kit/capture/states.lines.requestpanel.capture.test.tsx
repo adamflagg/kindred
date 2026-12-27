@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const pbState = vi.hoisted(() => ({ requests: 'never' }))
@@ -46,7 +46,7 @@ describe('state capture: request review panel and audit log lines', () => {
   it('RequestReviewPanel loading', async () => {
     renderCapture(<RequestReviewPanel sessionId={1} year={2026} />)
     const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
-    expectFixture('state', 'request-review-panel-loading', normalisedOuterHtml(el))
+    expectFixture('state', 'request-review-panel-loading', stateOuterHtml(el))
   })
   it('RequestReviewPanel empty', async () => {
     pbState.requests = 'empty'
@@ -56,7 +56,7 @@ describe('state capture: request review panel and audit log lines', () => {
       undefined,
       CAPTURE_WAIT
     )
-    expectFixture('state', 'request-review-panel-empty', normalisedOuterHtml(el))
+    expectFixture('state', 'request-review-panel-empty', stateOuterHtml(el))
   })
   it('AuditLogTab empty', () => {
     render(
@@ -67,7 +67,7 @@ describe('state capture: request review panel and audit log lines', () => {
     expectFixture(
       'state',
       'audit-log-tab-empty',
-      normalisedOuterHtml(screen.getByText('No events match.'))
+      stateOuterHtml(screen.getByText('No events match.'))
     )
   })
 })

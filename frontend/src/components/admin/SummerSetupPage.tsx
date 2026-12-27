@@ -4,7 +4,7 @@ import { useLocation, useParams } from 'react-router'
 import { PageBand } from '../../kit/PageBand'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Save, RotateCcw, Search, TreePine, X } from 'lucide-react'
-import { EmptyPanel, ErrorPanel, Spinner, SpinnerRing } from '../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from '../../kit/States'
 import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
@@ -152,22 +152,14 @@ export function SummerSetupPage() {
             className={`${BUTTON_LOOK.redTextSm} ml-auto`}
             title="Reset all settings to factory defaults"
           >
-            {resetConfig.isPending ? (
-              <Spinner icon="refresh" size="4" />
-            ) : (
-              <RotateCcw className="h-4 w-4" />
-            )}
+            {resetConfig.isPending ? <Spinner size="4" /> : <RotateCcw className="h-4 w-4" />}
             Reset to Defaults
           </button>
         )}
       </nav>
 
-      {isLoading && (
-        <div className="flex items-center justify-center py-20">
-          <SpinnerRing variant="lodge" />
-        </div>
-      )}
-      {error && <ErrorPanel variant="config" title="Failed to load configuration" />}
+      {isLoading && <LoadingBlock />}
+      {error && <ErrorPanel title="Failed to load configuration" />}
 
       {ready && (
         <div>
@@ -199,7 +191,7 @@ export function SummerSetupPage() {
             ))}
 
             {filteredSections.length === 0 && (
-              <EmptyPanel variant="config" icon={Search} title="No settings found" />
+              <EmptyPanel icon={Search} title="No settings found" />
             )}
           </div>
 
