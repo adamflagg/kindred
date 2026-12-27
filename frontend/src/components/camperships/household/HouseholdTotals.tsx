@@ -30,15 +30,18 @@ const readDollars = (value: number) => Math.round(toCents(value) / 100)
  * Who pays the family's cost, as one bar along the foot of the band (owner 2026-12-26, "Draw it"): camp aid, grants, the
  * family's share. Aid is filled as far as it is posted, and its confirmation is in Posted's words. Every figure stands
  * under the bar with its note number from the `household` definitions (§4.8), a "$0" and a "—" too. While the share is
- * not there yet, what aid and grants leave of the cost is a dashed piece: it is not the family's until every request is
- * decided. A line each names aid past a request's cost (OD-36 = B) and grants past what was owed. The parts add up to the
+ * not there yet, what aid and grants leave of the cost is a dashed piece: the server gives a share once every request has
+ * a decided amount, so a later round still open ("decided so far") keeps its share. A line each names aid past a request's cost (OD-36 = B) and grants past what was owed. The parts add up to the
  * cost as they read: when their whole dollars don't, every figure keeps its cents (owner 2026-12-26).
  */
 export function HouseholdTotals({
   totals,
+  uncovered,
   numberOf,
 }: {
   totals: ApiAidHouseholdTotals
+  /** What aid and grants leave of the cost (`uncoveredCost`), for the dashed piece while there is no share. */
+  uncovered: number
   numberOf: (key: string) => number | null
 }) {
   const noted = (text: string, key: string): ReactNode => {
@@ -72,11 +75,7 @@ export function HouseholdTotals({
           { key: 'decided', size: decided ?? 0, done: posted ?? 0, tone: 'aid' },
           { key: 'grants', size: grants ?? 0, tone: 'grants' },
           share === null
-            ? {
-                key: 'family_share',
-                size: Math.max(cost - (decided ?? 0) - (grants ?? 0), 0),
-                tone: 'open',
-              }
+            ? { key: 'family_share', size: uncovered, tone: 'open' }
             : { key: 'family_share', size: share, tone: 'family' },
         ]
 

@@ -898,3 +898,18 @@ export function cardDecided(row: ApiAidHouseholdRequest['row']): number | null {
   )
   return Math.round((row.total_decided + owed) * 100) / 100
 }
+
+/**
+ * What aid and grants leave of the cost while the family's share is not there yet: the bar's dashed piece. Each request
+ * is floored at $0 before the sum, as the server floors the share, so what one is given past its cost never hides what
+ * a sibling's still waits for. Only the requests the band counts (live, not cancelled).
+ */
+export function uncoveredCost(page: ApiAidHouseholdPage): number {
+  return page.requests
+    .filter(({ row }) => isLiveRequest(row) && row.cancellation === null)
+    .reduce(
+      (sum, { row, grants = 0 }) =>
+        sum + Math.max((row.cost ?? 0) - (cardDecided(row) ?? 0) - grants, 0),
+      0
+    )
+}

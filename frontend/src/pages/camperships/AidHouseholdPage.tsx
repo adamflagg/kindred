@@ -23,6 +23,7 @@ import {
   bandPeople,
   bandSubtitle,
   bandTitle,
+  uncoveredCost,
 } from '../../components/camperships/household/householdModel'
 import { HouseholdTotals } from '../../components/camperships/household/HouseholdTotals'
 import { HouseholdTabs, type KeptTab } from '../../components/camperships/household/HouseholdTabs'
@@ -260,7 +261,11 @@ export default function AidHouseholdPage() {
         }
         foot={
           data ? (
-            <HouseholdTotals totals={data.totals} numberOf={definitions.numberOf} />
+            <HouseholdTotals
+              totals={data.totals}
+              uncovered={uncoveredCost(data)}
+              numberOf={definitions.numberOf}
+            />
           ) : undefined
         }
       />

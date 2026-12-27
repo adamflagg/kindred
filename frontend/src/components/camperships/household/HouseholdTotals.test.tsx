@@ -28,8 +28,16 @@ const FULL: ApiAidHouseholdTotals = {
   states: [{ status: 'short', count: 1, gap: -210 }],
 }
 
-const draw = (totals: Partial<ApiAidHouseholdTotals>, notes: typeof numberOf = () => null) =>
-  render(<HouseholdTotals totals={{ ...NONE, ...totals }} numberOf={notes} />)
+/** What one request leaves uncovered; a family with several gives its own (householdModel's `uncoveredCost`). */
+const leftOf = (t: Partial<ApiAidHouseholdTotals>) =>
+  Math.max((t.cost ?? 0) - (t.decided ?? 0) - (t.grants ?? 0), 0)
+
+const draw = (
+  totals: Partial<ApiAidHouseholdTotals>,
+  notes: typeof numberOf = () => null,
+  uncovered = leftOf(totals)
+) =>
+  render(<HouseholdTotals totals={{ ...NONE, ...totals }} uncovered={uncovered} numberOf={notes} />)
 
 /** The words under the bar, in reading order, one string a figure. */
 const words = () => screen.getAllByTestId('band-bar-figure').map((el) => el.textContent)
@@ -130,6 +138,15 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
     expect(bar()).toEqual([
       ['grants', 5000],
       ['family_share', 0],
+    ])
+  })
+
+  it('sizes the open piece by what each request leaves, not by the family’s sums', () => {
+    // One request's grants pass its cost by 2,000; the other's 2,000 still waits.
+    draw({ cost: 3000, grants: 3000 }, numberOf, 2000)
+    expect(bar()).toEqual([
+      ['grants', 3000],
+      ['family_share', 2000],
     ])
   })
 
@@ -287,6 +304,7 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
       rerender(
         <HouseholdTotals
           totals={{ ...FULL, grants_beyond_owed: null, aid_over_cost: null }}
+          uncovered={0}
           numberOf={numberOf}
         />
       )

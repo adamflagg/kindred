@@ -16,6 +16,7 @@ import {
   bandPeople,
   bandSubtitle,
   bandTitle,
+  uncoveredCost,
   camperOf,
   campMinderPersonUrl,
   cancellationWords,
@@ -884,5 +885,44 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
       const solo: Hold = { code: 'rules_error', severity: 'hold', message: 'solo' }
       expect(groupHolds([req('r1', 'Ada Reyes', [solo])])[0]?.forms).toBeNull()
     })
+  })
+})
+
+describe('uncoveredCost: what aid and grants leave of the cost (the bar’s dashed piece)', () => {
+  const page = (...requests: ReturnType<typeof householdRequest>[]) => householdPage({ requests })
+  const waiting = (cost: number, over: Partial<ApiAidGridRow> = {}) =>
+    gridRow({ cost, total_decided: null, rounds: [], cancellation: null, ...over })
+
+  it('never lets grants past one request’s cost hide what a sibling’s request still waits for', () => {
+    expect(
+      uncoveredCost(
+        page(
+          householdRequest(waiting(1000, { request_id: 'a' }), { grants: 3000 }),
+          householdRequest(waiting(2000, { request_id: 'b' }))
+        )
+      )
+    ).toBe(2000)
+  })
+
+  it('never lets aid past one request’s cost hide it either', () => {
+    expect(
+      uncoveredCost(
+        page(
+          householdRequest(waiting(1000, { request_id: 'a', total_decided: 1800 })),
+          householdRequest(waiting(2000, { request_id: 'b' }), { grants: 500 })
+        )
+      )
+    ).toBe(1500)
+  })
+
+  it('leaves out a request the band does not count', () => {
+    expect(
+      uncoveredCost(
+        page(
+          householdRequest(waiting(1000, { request_id: 'a' })),
+          householdRequest(waiting(2000, { request_id: 'b', request_status: 'withdrawn' }))
+        )
+      )
+    ).toBe(1000)
   })
 })
