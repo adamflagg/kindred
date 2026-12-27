@@ -114,9 +114,20 @@ const camperNames = () =>
     .map((n) => String(n.style('label')))
 const EVERY_NAME = NAMES.map((name) => `${name} (6th)`)
 
+/**
+ * Laid out, and answering the mouse. The layout starts a frame after the graph is made, so "Computing layout..." is
+ * missing before it as well as after it. Until it ends every camper sits in one spot; the page moves them apart and
+ * starts listening for taps in the same step.
+ */
 async function settled() {
-  await waitFor(() => expect(h.graphs.length).toBeGreaterThan(0))
-  await waitFor(() => expect(screen.queryByText('Computing layout...')).toBeNull())
+  await waitFor(() => {
+    expect(h.graphs.length).toBeGreaterThan(0)
+    const spots = graph()
+      .nodes('[!isBunkParent]')
+      .map((n) => `${n.position('x')},${n.position('y')}`)
+    expect(new Set(spots).size).toBeGreaterThan(1)
+  })
+  expect(screen.queryByText('Computing layout...')).toBeNull()
   expect(graph().nodes('[?isBunkParent]')).toHaveLength(2)
 }
 
@@ -171,6 +182,7 @@ describe.each(['first', 'return'] as const)('names on the graph, %s visit', (kin
       graph().zoom(1)
       const pilar = graph().getElementById('1')
       pilar.emit('mouseover')
+      expect(pilar.hasClass('highlighted')).toBe(true)
       pilar.emit('mouseout')
     })
     expect(camperNames()).toEqual(EVERY_NAME)
@@ -216,6 +228,7 @@ describe('the switch when a choice has nothing to draw', () => {
     const before = h.graphs.length
     await userEvent.click(all)
     await waitFor(() => expect(h.graphs.length).toBeGreaterThan(before))
+    await settled()
     expect(screen.queryByText(EMPTY_NOTE)).toBeNull()
     expect(camperNames()).toEqual(EVERY_NAME)
   })
