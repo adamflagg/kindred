@@ -155,7 +155,7 @@ function SameLine({
             <button
               type="button"
               className={`hover:text-foreground cursor-pointer text-left underline decoration-dotted underline-offset-4 ${
-                selected === row.name ? 'ring-primary rounded-sm ring-2' : ''
+                selected === row.name ? 'ring-primary rounded-sm ring-1' : ''
               }`}
               onClick={() => onPick(row)}
             >
