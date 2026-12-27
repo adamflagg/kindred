@@ -384,6 +384,12 @@ describe('tokens.ts carries the final design language (design-language.md)', () 
     expect(classes(cs.KIT_LINK_SM_DANGER)).not.toContain('text-primary')
   })
 
+  it('has a cell-size link in amber, for a count that waits on staff', () => {
+    expect(classes(cs.KIT_LINK_CELL_AMBER)).toEqual(
+      classes('text-amber-700 dark:text-amber-300 font-medium hover:underline text-sm')
+    )
+  })
+
   it('a grey link that opens something in place has a dotted line under it at rest, and one line only', () => {
     const dotted = classes(cs.KIT_QUIET_LINK_SM_DOTTED)
     expect(dotted).toEqual(

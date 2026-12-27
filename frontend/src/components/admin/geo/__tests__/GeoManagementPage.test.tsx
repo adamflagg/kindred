@@ -4,25 +4,31 @@ import { describe, it, expect, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { GeoManagementPage } from '../GeoManagementPage'
-import { useGeoPagePrefetch } from '../../../../hooks/useGeoData'
+import { useGeoGaps, useGeoPagePrefetch } from '../../../../hooks/useGeoData'
 
 // Mock hooks
 const mockApproveMutate = vi.fn()
 const mockRejectMutate = vi.fn()
+const mockFillMutate = vi.fn()
+const gapsRead = vi.hoisted(() => ({
+  data: {
+    matched: 7,
+    canonical_no_coords: [
+      { name: 'Nowhere City', count: 2, percentage: 5, source_count: 1, state_distribution: {} },
+    ],
+    non_canonical_grouped: [
+      { name: 'Test', count: 5, percentage: 10, source_count: 1, state_distribution: {} },
+    ],
+    non_canonical_ungrouped: [
+      { name: 'Other', count: 3, percentage: 6, source_count: 1, state_distribution: {} },
+    ],
+    total_gaps: 3,
+  },
+  isLoading: false,
+  isError: false,
+}))
 vi.mock('../../../../hooks/useGeoData', () => ({
-  useGeoGaps: vi.fn(() => ({
-    data: {
-      canonical_no_coords: [{ name: 'Nowhere City', count: 2, percentage: 5, source_count: 1 }],
-      non_canonical_grouped: [
-        { name: 'Test', count: 5, percentage: 10, source_count: 1, state_distribution: {} },
-      ],
-      non_canonical_ungrouped: [
-        { name: 'Other', count: 3, percentage: 6, source_count: 1, state_distribution: {} },
-      ],
-      total_gaps: 4,
-    },
-    isLoading: false,
-  })),
+  useGeoGaps: vi.fn(() => gapsRead),
   useAllCanonicals: vi.fn(() => ({
     data: {
       results: [
@@ -50,7 +56,7 @@ vi.mock('../../../../hooks/useGeoData', () => ({
   useCreateOverride: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useCanonicalSearch: vi.fn(() => ({ data: null, isLoading: false })),
   useCanonicalSources: vi.fn(() => ({ data: null, isLoading: false })),
-  useBatchResolveCoords: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
+  useBatchResolveCoords: vi.fn(() => ({ mutate: mockFillMutate, isPending: false })),
   useMergeCanonical: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useApproveSuggested: vi.fn(() => ({ mutate: mockApproveMutate, isPending: false })),
   useRejectSuggested: vi.fn(() => ({ mutate: mockRejectMutate, isPending: false })),
@@ -90,29 +96,54 @@ describe('GeoManagementPage', () => {
     expect(screen.getByTestId('right-panel')).toBeInTheDocument()
   })
 
-  it('renders stat summary cards showing gap counts', () => {
+  it('says how far the names are over the two lists, each count once', () => {
     renderPage()
-    const unresolvedCard = screen.getByTestId('stat-unresolved')
-    const missingCoordsCard = screen.getByTestId('stat-missing-coords')
-    expect(unresolvedCard).toHaveTextContent('2')
-    expect(missingCoordsCard).toHaveTextContent('1')
+    expect(screen.getAllByTestId('count-bar-key').map((key) => key.textContent)).toEqual([
+      '7 matched',
+      '1 spelled several ways',
+      '1 spelled one way',
+    ])
+    expect(screen.getByRole('button', { name: '1 not on the map yet' })).toBeInTheDocument()
+    expect(screen.queryByText(/remaining/)).not.toBeInTheDocument()
   })
 
-  it('renders collapsible sections collapsed by default', () => {
+  it('lists the names that need work open, with nothing to unfold', () => {
     renderPage()
-    expect(screen.getByTestId('section-non-canonicals')).toBeInTheDocument()
-    expect(screen.getByTestId('section-add-coords')).toBeInTheDocument()
-    // Gap items should NOT be visible when sections are collapsed
-    expect(screen.queryAllByTestId('gap-name')).toHaveLength(0)
+    expect(screen.getAllByTestId('gap-name').map((name) => name.textContent)).toEqual([
+      'Test',
+      'Other',
+      'Nowhere City',
+    ])
   })
 
-  it('expands a collapsible section on click', async () => {
+  it('goes to the names that are not on the map when their count is pressed', async () => {
+    const into = vi.fn()
+    Element.prototype.scrollIntoView = into
+    renderPage()
+    await userEvent.setup().click(screen.getByRole('button', { name: '1 not on the map yet' }))
+    expect(into.mock.contexts).toEqual([screen.getByTestId('not-on-the-map')])
+  })
+
+  it('fills in every known name, and passes on which ones the list shows while it leaves some out', async () => {
     renderPage()
     const user = userEvent.setup()
-    const section = screen.getByTestId('section-non-canonicals')
-    await user.click(within(section).getByRole('button', { name: /resolve non-canonicals/i }))
-    // After expanding, gap items should be visible
-    expect(screen.queryAllByTestId('gap-name').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Fill them all in' }))
+    expect(mockFillMutate).toHaveBeenLastCalledWith(['Nowhere City'])
+    await user.click(screen.getByLabelText(/active enrollees/i))
+    await user.click(screen.getByRole('button', { name: 'Fill them all in' }))
+    expect(mockFillMutate).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('keeps the bar and the lists when a later refresh fails, and says so', () => {
+    vi.mocked(useGeoGaps).mockReturnValueOnce({
+      ...gapsRead,
+      isError: true,
+    } as unknown as ReturnType<typeof useGeoGaps>)
+    renderPage()
+    expect(screen.getAllByTestId('count-bar-key')).toHaveLength(3)
+    expect(screen.getAllByTestId('gap-name')).toHaveLength(3)
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
+    expect(screen.queryByText('Failed to load gap data')).not.toBeInTheDocument()
   })
 
   it('renders active enrollees toggle', () => {
@@ -120,9 +151,11 @@ describe('GeoManagementPage', () => {
     expect(screen.getByLabelText(/active enrollees/i)).toBeInTheDocument()
   })
 
-  it('shows total gaps count', () => {
+  it('counts campers while only active enrollees are in, and sign-ups when everyone is', async () => {
     renderPage()
-    expect(screen.getByText(/4 gap/i)).toBeInTheDocument()
+    expect(screen.getByText('5 campers')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByLabelText(/active enrollees/i))
+    expect(screen.getByText('5 sign-ups')).toBeInTheDocument()
   })
 
   it('calls useGeoPagePrefetch with current category, year, and activeOnly', () => {

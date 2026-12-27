@@ -359,16 +359,12 @@ beforeEach(() => {
 // with a 5s wait and vitest's 5s default test budget, one slow render under
 // load used up the whole test.
 const defaultAsyncTimeout = getConfig().asyncUtilTimeout
-beforeAll(() => {
-  configure({ asyncUtilTimeout: 5000 })
-})
-// The first test also paid for loading the Requests view and the board, which on a busy CI shard took longer than the
-// whole 5s wait. Load them here, on a budget of their own: how they are split is WeekendRosterPage.codeSplitting's test.
 beforeAll(async () => {
-  await Promise.all([
-    import('../components/admin/lodging/JotformQueue'),
-    import('../components/weekend/LodgingBoard'),
-  ])
+  configure({ asyncUtilTimeout: 5000 })
+  // The two views the page loads lazily. Which file of a CI shard compiles them first depends on the shard; when it is
+  // this one, that takes seconds, and they belong here, not in the first test's wait for a row.
+  await import('../components/admin/lodging/JotformQueue')
+  await import('../components/weekend/LodgingBoard')
 }, 60_000)
 afterAll(() => {
   configure({ asyncUtilTimeout: defaultAsyncTimeout })

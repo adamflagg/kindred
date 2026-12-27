@@ -29,7 +29,6 @@ export type ToolbarRowVariant =
   | 'introActions'
   | 'aliasesFilter'
   | 'floatingBulk'
-  | 'geoFooter'
   | 'kitBare'
 
 /** Class strings per nesting level, outermost first; the children go in the innermost level. */
@@ -76,7 +75,6 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
   floatingBulk: [
     'animate-in slide-in-from-bottom-4 border-forest-300 bg-forest-50 dark:border-forest-600 dark:bg-forest-800 fixed right-4 bottom-4 z-50 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-lg duration-200 sm:right-6 sm:bottom-6',
   ],
-  geoFooter: ['border-border bg-muted/30 flex items-center justify-between border-t px-4 py-2'],
   kitBare: [KIT_TOOLBAR],
 }
 

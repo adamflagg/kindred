@@ -627,6 +627,7 @@ class GeoService:
             non_canonical_grouped=non_canonical_grouped,
             non_canonical_ungrouped=non_canonical_ungrouped,
             total_gaps=total_gaps,
+            matched=len(groups) - len(non_canonical_grouped) - len(non_canonical_ungrouped),
         )
 
     async def search_canonicals(
@@ -1126,11 +1127,13 @@ class GeoService:
 
         checked_names = {o.canonical_name for o in overrides if o.nominatim_status}
         coord_override_names = {o.canonical_name for o in overrides if _saved_coords(o)}
-        candidates = [name for name in missing_coords if name not in checked_names and name not in coord_override_names]
+        not_placed = {name for name in missing_coords if name not in coord_override_names}
+        candidates = [name for name in missing_coords if name in not_placed - checked_names]
 
         resolved = 0
         skipped = 0
         skipped_names: list[str] = []
+        no_answer: list[str] = []
 
         for name in candidates:
             if self._check_name_ambiguity(category, name):
@@ -1166,6 +1169,7 @@ class GeoService:
             except Exception:  # logged there; no row is saved, so the next run asks again
                 skipped += 1
                 skipped_names.append(name)
+                no_answer.append(name)
                 await asyncio.sleep(1.0)
                 continue
 
@@ -1186,6 +1190,7 @@ class GeoService:
                     },
                 )
                 resolved += 1
+                not_placed.discard(name)
             else:
                 skipped += 1
                 skipped_names.append(name)
@@ -1208,5 +1213,7 @@ class GeoService:
             "resolved": resolved,
             "skipped": skipped,
             "skipped_names": skipped_names,
+            "not_placed": sorted(not_placed),
+            "no_answer": sorted(no_answer),
             "paused": False,
         }

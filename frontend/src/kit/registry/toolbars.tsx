@@ -185,12 +185,6 @@ const ROWS: ReadonlyArray<
     'Lodging units floating bulk bar: forest card, fixed bottom-right',
   ],
   [
-    'geoFooter',
-    ['frontend/src/components/admin/geo/GeoManagementPage.tsx'],
-    [],
-    'Geo management footer bar: muted band, border-t',
-  ],
-  [
     'kitBare',
     ['frontend/src/components/camperships/reports/ZipCodes.tsx'],
     ['toolbar.toolbar'],
@@ -253,7 +247,6 @@ const TEXTS: ReadonlyArray<
       'frontend/src/components/LockGroupActionBar.tsx',
       'frontend/src/components/weekend/FriendGroupActionBar.tsx',
       'frontend/src/components/admin/users/RolesMatrix.tsx',
-      'frontend/src/components/admin/geo/GeoManagementPage.tsx',
     ],
     ['toolbar.text-count-sm', 'toolbar.text-muted-xs'],
     'muted small words',

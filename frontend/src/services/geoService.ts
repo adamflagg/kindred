@@ -27,6 +27,8 @@ export interface GapsResponse {
   non_canonical_grouped: GapItem[]
   non_canonical_ungrouped: GapItem[]
   total_gaps: number
+  /** Distinct names nobody has to resolve. With the two non-canonical lists: every name in scope. */
+  matched: number
 }
 
 export interface CanonicalEntry {
@@ -78,6 +80,10 @@ export interface BatchResolveResponse {
   resolved: number
   skipped: number
   skipped_names: string[]
+  /** Every known name still without a spot, the ones an earlier run could not place too. */
+  not_placed: string[]
+  /** Those of `not_placed` whose lookup got no answer this time. The next press asks for them again. */
+  no_answer: string[]
   paused: boolean
 }
 
