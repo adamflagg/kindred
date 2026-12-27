@@ -43,6 +43,8 @@ const journeyResult = {
     data: HouseholdJourney | undefined
     isLoading: boolean
     error: Error | null
+    isRefetchError?: boolean
+    refetch?: () => void
   },
 }
 
@@ -274,6 +276,23 @@ describe('the four query states', () => {
     expect(screen.getByText("Couldn't load past years")).toBeInTheDocument()
     expect(screen.queryByText('No family camp history on file')).toBeNull()
     expect(header()).toHaveTextContent(/^Family Camp history$/)
+  })
+
+  it('keeps the years under one line when only a later refresh fails', () => {
+    const refetch = vi.fn()
+    journeyResult.value = {
+      data: { years: [_row()] } as HouseholdJourney,
+      isLoading: false,
+      error: new Error('boom'),
+      isRefetchError: true,
+      refetch,
+    }
+    renderSection({ householdCmId: 2000001, currentYear: 2026 })
+    expect(screen.getByText('Cedar Lodge - Room 2')).toBeInTheDocument()
+    expect(screen.queryByText("Couldn't load past years")).toBeNull()
+    expect(screen.getByText(/The last refresh failed/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('counts the seasons, not the lines, once the record is in hand', () => {

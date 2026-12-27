@@ -181,7 +181,7 @@ describe('CamperDetail when a read fails', () => {
     expect(await screen.findByText('No siblings found')).toBeInTheDocument()
   })
 
-  it.each(['attendees', 'persons', 'bunk_requests', 'original_bunk_requests'])(
+  it.each(['attendees', 'persons', 'bunk_requests', 'original_bunk_requests', 'journey'])(
     'keeps the page under one line when a later refresh of %s fails, until Try again works',
     async (table) => {
       const { rows } = (await import('../lib/pocketbase')) as unknown as {
@@ -196,6 +196,7 @@ describe('CamperDetail when a read fails', () => {
       await act(() => client.refetchQueries({ type: 'active' }))
       expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument()
       expect(screen.getByText('Siblings')).toBeInTheDocument()
+      expect(screen.queryByText(/^Couldn't load/)).not.toBeInTheDocument()
 
       reads.down.clear()
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

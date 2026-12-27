@@ -388,6 +388,7 @@ export default function CamperDetail() {
     counts: journeyCounts,
     isLoading: journeyLoading,
     error: journeyError,
+    refreshFailed: journeyStale,
   } = useCamperHistory(personCmId, currentYear, camper, allAttendees)
 
   // Fetch original CSV data using extracted hook
@@ -414,7 +415,12 @@ export default function CamperDetail() {
   } = useSiblings(person?.household_id, personCmId, currentYear, isAdultProgram ? 'adult' : 'child')
 
   const refreshFailed =
-    camperStale || personStale || originalBunkDataStale || requestsStale || siblingsStale
+    camperStale ||
+    personStale ||
+    originalBunkDataStale ||
+    requestsStale ||
+    siblingsStale ||
+    journeyStale
   const retryFailedReads = useRetryFailedReads()
 
   const retrySiblings = () => void (personFailed ? refetchPerson() : refetchSiblings())

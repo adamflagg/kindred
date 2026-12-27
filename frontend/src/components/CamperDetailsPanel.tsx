@@ -460,6 +460,7 @@ export default function CamperDetailsPanel({
     history: journeyHistory,
     isLoading: journeyLoading,
     error: journeyError,
+    refreshFailed: journeyStale,
   } = useCamperJourneyWithCurrentYear(journeyPersonCmId, currentYear)
 
   // Q9 for CURRENT-year rows (owner ruling 2026-09-22, late): a TLI/SCIT
@@ -642,7 +643,7 @@ export default function CamperDetailsPanel({
   } = useOriginalBunkData(camper?.person_cm_id, currentYear)
 
   const refreshFailed =
-    camperStale || personStale || requestsStale || siblingsStale || originalStale
+    camperStale || personStale || requestsStale || siblingsStale || originalStale || journeyStale
   const retryFailedReads = useRetryFailedReads()
 
   // Trigger close - for embedded mode, call directly; for slide panel, start exit animation
