@@ -69,42 +69,12 @@ export type IconTileProps =
       readonly name: string
       readonly label: ReactNode
     }
-  | {
-      readonly variant: 'toggle'
-      readonly icon: TileIcon
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly alert: 'red' | 'amber' | null
-      readonly onClick: () => void
-      readonly testId?: string
-    }
 
 const ICON_TINT = {
   blue: { chip: 'rounded-lg bg-blue-500/10 p-2', icon: 'h-5 w-5 text-blue-500' },
   emerald: { chip: 'rounded-lg bg-emerald-500/10 p-2', icon: 'h-5 w-5 text-emerald-500' },
   amber: { chip: 'rounded-lg bg-amber-500/10 p-2', icon: 'h-5 w-5 text-amber-500' },
   primary: { chip: 'bg-primary/10 rounded-lg p-2', icon: 'text-primary h-5 w-5' },
-} as const
-
-const TOGGLE_ALERT = {
-  red: {
-    box: 'bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800',
-    chip: 'bg-red-100 dark:bg-red-900/50',
-    icon: 'text-red-600 dark:text-red-400',
-    value: 'text-red-700 dark:text-red-300',
-  },
-  amber: {
-    box: 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800',
-    chip: 'bg-amber-100 dark:bg-amber-900/50',
-    icon: 'text-amber-600 dark:text-amber-400',
-    value: 'text-amber-700 dark:text-amber-300',
-  },
-} as const
-const TOGGLE_CALM = {
-  box: 'bg-muted/50',
-  chip: 'bg-background',
-  icon: 'text-muted-foreground',
-  value: '',
 } as const
 
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
@@ -260,33 +230,6 @@ export function IconTile(props: IconTileProps) {
             </div>
           </div>
         </div>
-      )
-    }
-    case 'toggle': {
-      const { icon: Icon, label, value, alert, onClick, testId } = props
-      const tone = alert ? TOGGLE_ALERT[alert] : TOGGLE_CALM
-      return (
-        <button
-          data-testid={testId}
-          onClick={onClick}
-          className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${tone.box}`}
-        >
-          <div
-            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${tone.chip}`}
-          >
-            <Icon className={`h-5 w-5 ${tone.icon}`} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-muted-foreground text-xs tracking-wide uppercase">{label}</p>
-            <p
-              className={
-                tone.value ? `text-lg font-semibold ${tone.value}` : 'text-lg font-semibold'
-              }
-            >
-              {value}
-            </p>
-          </div>
-        </button>
       )
     }
   }

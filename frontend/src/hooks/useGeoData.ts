@@ -176,7 +176,7 @@ export function useBatchResolveCoords(category: string, year: number) {
   return useGeoSave({
     save: (_nothing: undefined, fetchWithAuth) =>
       geoService.batchResolveCoords(category, year, fetchWithAuth),
-    failed: "Auto-fill didn't finish. Try again in a minute.",
+    failed: "They aren't all filled in yet. Try again in a minute.",
   })
 }
 

@@ -627,6 +627,7 @@ class GeoService:
             non_canonical_grouped=non_canonical_grouped,
             non_canonical_ungrouped=non_canonical_ungrouped,
             total_gaps=total_gaps,
+            matched=len(groups) - len(non_canonical_grouped) - len(non_canonical_ungrouped),
         )
 
     async def search_canonicals(

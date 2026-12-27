@@ -235,56 +235,6 @@ describe('IconTile', () => {
     expect((name.parentElement as HTMLElement).className).toBe('min-w-0')
     expect(container.querySelector('.bg-primary\\/10')).not.toBeNull()
   })
-
-  it('toggle with alert red tints box, chip, icon and value; without alert uses bg-muted/50 and no value ink', () => {
-    const onClick = vi.fn()
-    const { container, rerender } = render(
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={3}
-        alert="red"
-        onClick={onClick}
-        testId="stat-x"
-      />
-    )
-    const button = screen.getByTestId('stat-x')
-    expect(button.className).toBe(
-      'flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800'
-    )
-    expect(container.querySelector('.bg-red-100')).not.toBeNull()
-    expect(container.querySelector('svg')?.getAttribute('class')).toBe(
-      'lucide lucide-map-pin h-5 w-5 text-red-600 dark:text-red-400'
-    )
-    expect(screen.getByText('3').className).toBe(
-      'text-lg font-semibold text-red-700 dark:text-red-300'
-    )
-    fireEvent.click(button)
-    expect(onClick).toHaveBeenCalledTimes(1)
-    rerender(
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={0}
-        alert={null}
-        onClick={onClick}
-        testId="stat-x"
-      />
-    )
-    expect(screen.getByTestId('stat-x').className).toBe(
-      'flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all bg-muted/50'
-    )
-    expect(screen.getByText('0').className).toBe('text-lg font-semibold')
-  })
-
-  it('toggle has no type attribute', () => {
-    render(
-      <IconTile variant="toggle" icon={MapPin} label="L" value={1} alert={null} onClick={vi.fn()} />
-    )
-    expect(screen.getByRole('button').hasAttribute('type')).toBe(false)
-  })
 })
 
 describe('ScorePanel', () => {

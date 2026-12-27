@@ -4,11 +4,10 @@ import { createRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  AlertFold,
-  AlertFoldDone,
   Card,
   CardHead,
   FoldSection,
+  ListFold,
   MovePill,
   PanelBand,
   PanelFold,
@@ -249,85 +248,37 @@ describe('PanelFold', () => {
   })
 })
 
-describe('AlertFold', () => {
-  it('without action is one aria-expanded button', () => {
+describe('ListFold', () => {
+  it('is one aria-expanded button over its list', () => {
     const onToggle = vi.fn()
-    const { container } = render(
-      <AlertFold
-        tone="red"
-        icon={MapPin}
-        title="Resolve"
-        count={2}
-        open
-        onToggle={onToggle}
-        testId="s"
-      >
+    render(
+      <ListFold icon={MapPin} title="Saved" count={9} open onToggle={onToggle} testId="s">
         <i>row</i>
-      </AlertFold>
+      </ListFold>
     )
-    expect(root(container).getAttribute('data-testid')).toBe('s')
-    expect(root(container).getAttribute('class')).toBe(
-      'overflow-hidden rounded-xl border border-red-500/20'
-    )
-    const buttons = container.querySelectorAll('button')
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0]?.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('i')?.parentElement?.getAttribute('class')).toBe(
-      'divide-border/30 max-h-64 divide-y overflow-y-auto border-t border-red-500/20 bg-red-500/8'
-    )
-    fireEvent.click(buttons[0] as HTMLElement)
+    expect(screen.getByTestId('s')).toHaveTextContent('Saved9row')
+    const button = screen.getByRole('button', { expanded: true })
+    fireEvent.click(button)
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
-  it('plain is for a list that asks for nothing: no alert colour, and room for more rows', () => {
+  it('asks for nothing: no alert colour, and room for more rows', () => {
     const { container } = render(
-      <AlertFold tone="plain" icon={MapPin} title="Saved" count={9} open onToggle={() => {}}>
+      <ListFold icon={MapPin} title="Saved" count={9} open onToggle={() => {}}>
         <i>row</i>
-      </AlertFold>
+      </ListFold>
     )
     expect(container.innerHTML).not.toMatch(/red-|amber-/)
     expect(container.querySelector('i')?.parentElement?.className).toContain('max-h-96')
   })
 
-  it('with action puts the action between the title button and the hidden chevron button', () => {
-    const { container } = render(
-      <AlertFold
-        tone="amber"
-        icon={MapPin}
-        title="Add"
-        count={1}
-        open={false}
-        onToggle={() => {}}
-        action={<button>fill</button>}
-      >
+  it('draws no rows while it is shut', () => {
+    render(
+      <ListFold icon={MapPin} title="Saved" count={9} open={false} onToggle={() => {}}>
         <i>row</i>
-      </AlertFold>
+      </ListFold>
     )
-    const head = root(container).firstElementChild as HTMLElement
-    expect(head.tagName).toBe('DIV')
-    expect(head.getAttribute('class')).toBe(
-      'flex w-full items-center gap-2 bg-amber-500/8 px-3 py-2.5 text-left transition-colors'
-    )
-    const buttons = head.querySelectorAll(':scope > button')
-    expect(buttons).toHaveLength(3)
-    expect(buttons[0]?.getAttribute('aria-expanded')).toBe('false')
-    expect(buttons[1]?.textContent).toBe('fill')
-    expect(buttons[2]?.getAttribute('aria-hidden')).toBe('true')
-    expect(buttons[2]?.getAttribute('tabindex')).toBe('-1')
-    expect(container.querySelector('i')).toBeNull()
-  })
-})
-
-describe('AlertFoldDone', () => {
-  it('draws the emerald box', () => {
-    render(<AlertFoldDone testId="done">All resolved</AlertFoldDone>)
-    const box = screen.getByTestId('done')
-    expect(box.getAttribute('class')).toBe(
-      'flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/30'
-    )
-    expect(screen.getByText('All resolved').getAttribute('class')).toBe(
-      'text-sm font-medium text-emerald-700 dark:text-emerald-300'
-    )
+    expect(screen.queryByText('row')).not.toBeInTheDocument()
   })
 })
 

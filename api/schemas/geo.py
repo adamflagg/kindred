@@ -36,6 +36,10 @@ class GapsResponse(BaseModel):
     )
     non_canonical_ungrouped: list[GapItem] = Field(description="Single raw values that passed through unmatched")
     total_gaps: int = Field(description="Total number of distinct gap entries")
+    matched: int = Field(
+        description="Distinct names nobody has to resolve: listed, approved by staff, or placed. With the two "
+        "non-canonical lists it adds up to every name in scope"
+    )
 
 
 class CanonicalEntry(BaseModel):

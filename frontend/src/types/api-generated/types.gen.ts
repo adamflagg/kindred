@@ -7292,6 +7292,12 @@ export type GapsResponse = {
    * Total number of distinct gap entries
    */
   total_gaps: number
+  /**
+   * Matched
+   *
+   * Distinct names nobody has to resolve: listed, approved by staff, or placed. With the two non-canonical lists it adds up to every name in scope
+   */
+  matched: number
 }
 
 /**

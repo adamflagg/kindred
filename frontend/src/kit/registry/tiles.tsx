@@ -1,12 +1,11 @@
-import { AlertCircle, MapPin, User } from 'lucide-react'
+import { History, MapPin, User } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import {
-  AlertFold,
-  AlertFoldDone,
   Card,
   CardHead,
   FoldSection,
+  ListFold,
   MovePill,
   PanelBand,
   PanelFold,
@@ -35,7 +34,6 @@ const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx
 const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
 const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
 const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
-const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
 const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
@@ -297,42 +295,24 @@ const HEAD_ENTRIES: KitEntry[] = [
     ),
   },
   {
-    id: 'card.alert-fold',
+    id: 'card.list-fold',
     family: 'card',
-    export: 'AlertFold',
-    variant: 'red',
+    export: 'ListFold',
     status: 'provisional',
-    origin: [
-      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
-      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
-    ],
-    nearest: ['card.fold-section', 'tile.icon-toggle'],
-    note: 'geo admin gap panels',
+    origin: ['frontend/src/components/admin/geo/SavedNamesPanel.tsx'],
+    nearest: ['card.fold-section'],
+    note: 'a list that asks for nothing, folded under the work',
     specimen: () => (
-      <AlertFold
-        tone="red"
-        icon={AlertCircle}
-        title="Resolve Non-Canonicals"
+      <ListFold
+        icon={History}
+        title="Saved Name Changes"
         count={2}
         open={false}
         onToggle={() => {}}
       >
         <div />
-      </AlertFold>
+      </ListFold>
     ),
-  },
-  {
-    id: 'card.alert-fold-done',
-    family: 'card',
-    export: 'AlertFoldDone',
-    status: 'provisional',
-    origin: [
-      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
-      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
-    ],
-    nearest: ['card.alert-fold'],
-    note: 'emerald "all done" box',
-    specimen: () => <AlertFoldDone>All resolved</AlertFoldDone>,
   },
   {
     id: 'card.move-pill-unchanged',
@@ -437,24 +417,6 @@ export const entries: KitEntry[] = [
         tint="primary"
         name="Riverside Elementary"
         label="9% of campers"
-      />
-    ),
-    'IconTile'
-  ),
-  make(
-    'tile.icon-toggle',
-    'toggle',
-    [GEO_ADMIN],
-    ['tile.icon-side'],
-    'button; red/amber when non-zero, no card-lodge',
-    () => (
-      <IconTile
-        variant="toggle"
-        icon={MapPin}
-        label="Unresolved"
-        value={3}
-        alert="red"
-        onClick={() => undefined}
       />
     ),
     'IconTile'

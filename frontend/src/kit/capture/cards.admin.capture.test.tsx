@@ -5,8 +5,6 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
-import { AddCoordsPanel } from '../../components/admin/geo/AddCoordsPanel'
-import { NonCanonicalsPanel } from '../../components/admin/geo/NonCanonicalsPanel'
 import { SectionCard } from '../../components/admin/SectionCard'
 import { makeProps } from '../../components/admin/users/testFixtures'
 import type { ConfigSection, ConfigWithMetadata } from '../../hooks/useSolverConfig'
@@ -65,14 +63,6 @@ const section: ConfigSection = {
   configs: [item],
 }
 
-const gap = (name: string) => ({
-  name,
-  count: 3,
-  percentage: 5,
-  source_count: 1,
-  state_distribution: { CA: 2 },
-})
-
 describe('card surfaces: admin', () => {
   it('card-roles-matrix', () => {
     const { container } = render(
@@ -129,84 +119,6 @@ describe('card surfaces: admin', () => {
       'card',
       'section-card-144-closed',
       normalisedOuterHtml(closed.container.firstElementChild as Element)
-    )
-  })
-
-  it('card-non-canonicals-panel', () => {
-    const states = [
-      ['closed', false],
-      ['open', true],
-    ] as const
-    for (const [name, isOpen] of states) {
-      const view = render(
-        <NonCanonicalsPanel
-          grouped={[gap('Rivertwon')]}
-          ungrouped={[gap('Lakesid')]}
-          onResolve={noop}
-          isOpen={isOpen}
-          onToggle={noop}
-        />
-      )
-      expectFixture(
-        'card',
-        `non-canonicals-panel-50-${name}`,
-        normalisedOuterHtml(view.container.firstElementChild as Element)
-      )
-      view.unmount()
-    }
-    const done = render(
-      <NonCanonicalsPanel
-        grouped={[]}
-        ungrouped={[]}
-        onResolve={noop}
-        isOpen={false}
-        onToggle={noop}
-      />
-    )
-    expectFixture(
-      'card',
-      'non-canonicals-panel-50-done',
-      normalisedOuterHtml(done.container.firstElementChild as Element)
-    )
-  })
-
-  it('card-add-coords-panel', () => {
-    const states = [
-      ['closed', false],
-      ['open', true],
-    ] as const
-    for (const [name, isOpen] of states) {
-      const view = render(
-        <AddCoordsPanel
-          gaps={[gap('Nowhere City')]}
-          onAdd={noop}
-          onBatchResolve={noop}
-          isBatchResolving={false}
-          isOpen={isOpen}
-          onToggle={noop}
-        />
-      )
-      expectFixture(
-        'card',
-        `add-coords-panel-35-${name}`,
-        normalisedOuterHtml(view.container.firstElementChild as Element)
-      )
-      view.unmount()
-    }
-    const done = render(
-      <AddCoordsPanel
-        gaps={[]}
-        onAdd={noop}
-        onBatchResolve={noop}
-        isBatchResolving={false}
-        isOpen={false}
-        onToggle={noop}
-      />
-    )
-    expectFixture(
-      'card',
-      'add-coords-panel-35-done',
-      normalisedOuterHtml(done.container.firstElementChild as Element)
     )
   })
 })

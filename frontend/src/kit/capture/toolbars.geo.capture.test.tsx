@@ -1,12 +1,9 @@
-// Commit A for plan 06 (toolbars): the geo admin footer bar and the canonical list search (empty, then typed so the
+// Commit A for plan 06 (toolbars): the canonical list search (empty, then typed so the
 // glyph swaps), pinned on the unmigrated code. Mocks follow tabs.geo.capture.test.tsx.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
 
 import { CanonicalReferenceList } from '../../components/admin/geo/CanonicalReferenceList'
-import { GeoManagementPage } from '../../components/admin/geo/GeoManagementPage'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
 
@@ -14,9 +11,12 @@ vi.mock('../../hooks/useGeoSavedNames', () => ({ useSavedNames: () => ({ data: [
 vi.mock('../../hooks/useGeoData', () => ({
   useGeoGaps: vi.fn(() => ({
     data: {
-      canonical_no_coords: [{ name: 'Nowhere City', count: 2, percentage: 5, source_count: 1 }],
+      canonical_no_coords: [
+        { name: 'Nowhere City', count: 2, percentage: 5, source_count: 1, state_distribution: {} },
+      ],
       non_canonical_grouped: [],
       non_canonical_ungrouped: [],
+      matched: 2,
       total_gaps: 1,
     },
     isLoading: false,
@@ -57,23 +57,6 @@ vi.mock('../../hooks/useGeoData', () => ({
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: vi.fn(() => 2025) }))
 
 describe('plan 06 capture: geo admin toolbars', () => {
-  it('geo-footer', () => {
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={['/manage/geo/cities']}>
-          <GeoManagementPage />
-        </MemoryRouter>
-      </QueryClientProvider>
-    )
-    const box = screen.getByLabelText('Active enrollees only')
-    expectFixture(
-      'toolbar',
-      'geo-footer',
-      outer(need(box.closest('[class~="border-t"]'), 'geo footer'))
-    )
-  })
-
   it('canonical-search and canonical-search-typed', () => {
     render(<CanonicalReferenceList category="school" year={2025} onReassignSource={vi.fn()} />)
     const search = screen.getByPlaceholderText('Search entries...')

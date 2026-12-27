@@ -5,6 +5,7 @@ import { BandTable } from '../BandTable'
 import { ChoiceRow } from '../ChoiceRow'
 import { ConfirmPopover } from '../ConfirmPopover'
 import { FigureCards, FoldCard, Meter, SwatchLegend } from '../Cards'
+import { CountBar } from '../CountBar'
 import { CopyButton, CsvButton } from '../CsvButton'
 import { Cut } from '../Cut'
 import { DataTable, type DataColumn } from '../DataTable'
@@ -1051,6 +1052,23 @@ export const entries: KitEntry[] = [
           <FoldPanel span={3}>Fictional detail</FoldPanel>
         </tbody>
       </table>
+    )
+  ),
+  make(
+    'chart.count-bar',
+    'chart',
+    'CountBar',
+    'how far along a pile is: one bar, its counts in words under it, one more beside them',
+    ['chart.share-bar', 'hero.hero-bar'],
+    () => (
+      <CountBar
+        parts={[
+          { key: 'done', count: 116, label: 'matched', tone: 'done' },
+          { key: 'ask', count: 9, label: 'have a suggestion to confirm', tone: 'ask' },
+          { key: 'open', count: 2, label: 'have no suggestion', tone: 'open' },
+        ]}
+        aside={<span>3 not on the map yet</span>}
+      />
     )
   ),
   make('hero.hero-bar', 'hero', 'HeroBar', 'segmented hero bar', ['hero.hero-card'], () => (

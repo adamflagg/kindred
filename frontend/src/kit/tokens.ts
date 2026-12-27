@@ -128,6 +128,9 @@ export const KIT_LINK_CELL = `${LINK_INK} text-sm`
 /** KIT_LINK_SM in red, for words that delete or stop something: Weekend Setup's Delete and Deactivate, a role's Delete. */
 export const KIT_LINK_SM_DANGER =
   'text-red-700 dark:text-red-300 font-medium hover:underline text-xs'
+/** KIT_LINK_CELL in amber, for a count that waits on staff and goes to its list: Geo Data's "3 not on the map yet". */
+export const KIT_LINK_CELL_AMBER =
+  'text-amber-700 dark:text-amber-300 font-medium hover:underline text-sm'
 /** The one link with no size: a few words inside a sentence, drawn at the sentence's (the household card's 12.5px lines). */
 export const KIT_LINK_INLINE = LINK_INK
 /** The same in grey, for a small action that isn't the point of its line (Add member, Back to batch view). */

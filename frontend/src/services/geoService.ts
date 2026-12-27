@@ -27,6 +27,8 @@ export interface GapsResponse {
   non_canonical_grouped: GapItem[]
   non_canonical_ungrouped: GapItem[]
   total_gaps: number
+  /** Distinct names nobody has to resolve. With the two non-canonical lists: every name in scope. */
+  matched: number
 }
 
 export interface CanonicalEntry {

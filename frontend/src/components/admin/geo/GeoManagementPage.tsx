@@ -1,12 +1,9 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { Checkbox } from '../../../kit/Checkbox'
 import { ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
-import { IconTile } from '../../../kit/Tiles'
-import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { useLocation, useNavigate } from 'react-router'
-import { AlertCircle, MapPin } from 'lucide-react'
 import { SUB_TABS, SUB_TAB_TO_CATEGORY, getActiveSubTab, geoBasePath } from '../geoConstants'
 import {
   useGeoGaps,
@@ -16,8 +13,8 @@ import {
   useRejectSuggested,
 } from '../../../hooks/useGeoData'
 import type { CanonicalEntry } from '../../../services/geoService'
-import { NonCanonicalsPanel } from './NonCanonicalsPanel'
-import { AddCoordsPanel } from './AddCoordsPanel'
+import { GeoGapLists } from './GeoGapLists'
+import { GeoProgress } from './GeoProgress'
 import { CanonicalReferenceList } from './CanonicalReferenceList'
 import { ResolveDialog } from './ResolveDialog'
 import { MergeDialog } from './MergeDialog'
@@ -38,14 +35,10 @@ export function GeoManagementPage() {
   const activeSubTab = getActiveSubTab(location.pathname)
   const category = SUB_TAB_TO_CATEGORY[activeSubTab] ?? 'city'
   const [activeOnly, setActiveOnly] = useState(true)
-  const [nonCanonicalsOpen, setNonCanonicalsOpen] = useState(false)
-  const [coordsOpen, setCoordsOpen] = useState(false)
   const [savedOpen, setSavedOpen] = useState(false)
   const [prevCategory, setPrevCategory] = useState(category)
   if (prevCategory !== category) {
     setPrevCategory(category)
-    setNonCanonicalsOpen(false)
-    setCoordsOpen(false)
     setSavedOpen(false)
   }
   const [resolveDialog, setResolveDialog] = useState<ResolveDialogState>({
@@ -60,14 +53,14 @@ export function GeoManagementPage() {
 
   const { data: gaps, isLoading, isError } = useGeoGaps(category, year, activeOnly)
   useGeoPagePrefetch(category, year, activeOnly)
-  const totalGaps = gaps?.total_gaps ?? 0
   const batchResolve = useBatchResolveCoords(category, year)
   const approveMutation = useApproveSuggested(category, year)
   const rejectMutation = useRejectSuggested(category, year)
 
-  const nonCanonicalsCount =
-    (gaps?.non_canonical_grouped.length ?? 0) + (gaps?.non_canonical_ungrouped.length ?? 0)
-  const coordsCount = gaps?.canonical_no_coords.length ?? 0
+  const unmappedRef = useRef<HTMLElement>(null)
+  const showUnmapped = useCallback(() => {
+    unmappedRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
 
   const handleOpenResolve = useCallback((gapName: string, gapType: string) => {
     setResolveDialog({ open: true, gapName, gapType })
@@ -107,24 +100,10 @@ export function GeoManagementPage() {
 
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3">
-        <div className="bg-forest-100 dark:bg-forest-800 rounded-lg p-2">
-          <MapPin className="text-forest-700 dark:text-forest-300 h-5 w-5" />
-        </div>
-        <div>
-          <h2 className="font-display text-foreground text-lg font-bold">Geographic Data</h2>
-          <p className="text-muted-foreground text-xs">
-            Manage canonical names, coordinates, and normalization overrides
-          </p>
-        </div>
-      </div>
-
-      {/* Horizontal tab bar */}
-      <div data-testid="category-tabs" className={`${PAGE_TAB_BAR['sub-rule']} px-4`}>
-        <div className={PAGE_TAB_BAR['sub-well']}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+        <h2 className="font-display text-foreground text-xl font-bold">Geographic data</h2>
+        <div data-testid="category-tabs" className={PAGE_TAB_BAR['sub-well']}>
           {SUB_TABS.map((tab) => {
-            const Icon = tab.icon
             const isActive = activeSubTab === tab.id
             return (
               <PageTab
@@ -133,14 +112,30 @@ export function GeoManagementPage() {
                 to={`${basePath}/${tab.slug}`}
                 active={isActive}
                 data-active={isActive}
-                icon={Icon}
+                icon={tab.icon}
               >
                 {tab.label}
               </PageTab>
             )
           })}
         </div>
+        <label className="text-muted-foreground ml-auto flex items-center gap-2 text-sm">
+          <Checkbox
+            look="lodge"
+            checked={activeOnly}
+            onChange={(e) => setActiveOnly(e.target.checked)}
+            aria-label="Active enrollees only"
+          />
+          Active enrollees only
+        </label>
       </div>
+
+      {/* Only counts that are read: no bar before the first answer, or after a failed one */}
+      {gaps && !isError && (
+        <div className="px-4 pt-1 pb-3">
+          <GeoProgress gaps={gaps} category={category} onShowUnmapped={showUnmapped} />
+        </div>
+      )}
 
       {/* Split panels */}
       <SplitPane
@@ -148,51 +143,19 @@ export function GeoManagementPage() {
         rightTestId="right-panel"
         left={
           <>
-            {/* Stat summary cards */}
-            <div className="grid grid-cols-2 gap-3">
-              <IconTile
-                variant="toggle"
-                icon={AlertCircle}
-                label="Unresolved"
-                value={nonCanonicalsCount}
-                alert={nonCanonicalsCount > 0 ? 'red' : null}
-                onClick={() => setNonCanonicalsOpen((prev) => !prev)}
-                testId="stat-unresolved"
-              />
-              <IconTile
-                variant="toggle"
-                icon={MapPin}
-                label="Missing Coords"
-                value={coordsCount}
-                alert={coordsCount > 0 ? 'amber' : null}
-                onClick={() => setCoordsOpen((prev) => !prev)}
-                testId="stat-missing-coords"
-              />
-            </div>
-
-            {/* Collapsible sections */}
             {isLoading ? (
               <LoadingBlock>Loading gaps...</LoadingBlock>
             ) : isError ? (
               <ErrorPanel title="Failed to load gap data" />
             ) : gaps ? (
-              <>
-                <NonCanonicalsPanel
-                  grouped={gaps.non_canonical_grouped}
-                  ungrouped={gaps.non_canonical_ungrouped}
-                  onResolve={handleOpenResolve}
-                  isOpen={nonCanonicalsOpen}
-                  onToggle={() => setNonCanonicalsOpen((prev) => !prev)}
-                />
-                <AddCoordsPanel
-                  gaps={gaps.canonical_no_coords}
-                  onAdd={(name) => handleOpenResolve(name, 'canonical_no_coords')}
-                  onBatchResolve={handleBatchResolve}
-                  isBatchResolving={batchResolve.isPending}
-                  isOpen={coordsOpen}
-                  onToggle={() => setCoordsOpen((prev) => !prev)}
-                />
-              </>
+              <GeoGapLists
+                gaps={gaps}
+                category={category}
+                filling={batchResolve.isPending}
+                onResolve={handleOpenResolve}
+                onFillAll={handleBatchResolve}
+                unmappedRef={unmappedRef}
+              />
             ) : null}
             <SavedNamesPanel
               key={category}
@@ -218,22 +181,6 @@ export function GeoManagementPage() {
           />
         }
       />
-
-      {/* Global bottom bar */}
-      <ToolbarRow variant="geoFooter">
-        <label className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Checkbox
-            look="lodge"
-            checked={activeOnly}
-            onChange={(e) => setActiveOnly(e.target.checked)}
-            aria-label="Active enrollees only"
-          />
-          Active enrollees only
-        </label>
-        <ToolbarText variant="mutedSm">
-          {totalGaps} {totalGaps === 1 ? 'gap' : 'gaps'} remaining
-        </ToolbarText>
-      </ToolbarRow>
 
       {/* Resolve dialog */}
       <ResolveDialog
