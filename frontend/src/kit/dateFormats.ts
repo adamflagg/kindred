@@ -11,8 +11,7 @@ export type DateLook =
   | 'usMonthDay'
   | 'usWeekdayMonthDay'
   | 'usWeekdayYearMonthDay'
-  | 'usClock24'
-  | 'usClock24Seconds'
+  | 'usClockSeconds'
   | 'usWeekdayLongMonthDay'
   | 'usMonthDayYear'
   | 'usLongMonthDayYear'
@@ -55,12 +54,10 @@ const DATE_LOOK: Record<DateLook, Spec> = {
     month: 'short',
     day: 'numeric',
   }),
-  usClock24: intl('time', 'en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
-  usClock24Seconds: intl('time', 'en-US', {
-    hour: '2-digit',
+  usClockSeconds: intl('time', 'en-US', {
+    hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
-    hour12: false,
   }),
   usWeekdayLongMonthDay: intl('date', 'en-US', {
     weekday: 'long',
@@ -142,20 +139,4 @@ export function formatPrintStamp(at: Date): string {
   }).formatToParts(at)
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
   return `${get('weekday')} ${get('month')} ${get('day')}, ${get('year')}, ${get('hour')}:${get('minute')} ${get('dayPeriod')}`
-}
-
-/** "Feb 3, 2:10 pm": a stored moment on camp time (the held pile's). Anything unreadable comes back unchanged. */
-export function formatCampMoment(iso: string): string {
-  const at = new Date(iso)
-  if (Number.isNaN(at.getTime())) return iso
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: CAMP_TIME_ZONE,
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).formatToParts(at)
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${part('month')} ${part('day')}, ${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase()}`
 }

@@ -22,6 +22,14 @@ const UNZONED: ReadonlyArray<readonly [name: string, pattern: RegExp]> = [
     'the browser’s day',
     /\b(?:startOfDay|endOfDay|isToday|isYesterday|isSameDay)\b[^;]*from 'date-fns'/g,
   ],
+  // 12-hour everywhere staff read a time (owner, 2026-12-26): kit/dates.ts formatCampDateTime, formatCampTime.
+  ['a 24-hour clock', /\bhour12: false|\bhourCycle: 'h2[34]'/g],
+  ['a raw stored time', /\.(?:slice|substring)\(\d+, 1[69]\)/g],
+  // Its words are for reading: formatCampTime is the clock alone, formatShortDate(campDay(…)) the day.
+  [
+    'a cut-up time',
+    /\b(?:formatCamp(?:Date)?Time|campDayTime)\([^)]*\)\s*\.(?:slice|substring|split)\(/g,
+  ],
   ['the browser’s clock', /\.toLocaleString\([^)]*\b(?:month|weekday|hour|dateStyle|timeStyle)\b/g],
 ]
 
@@ -29,6 +37,9 @@ const UNZONED: ReadonlyArray<readonly [name: string, pattern: RegExp]> = [
 const ALLOWED: ReadonlySet<string> = new Set([
   // Day arithmetic on a plain YYYY-MM-DD, in UTC from end to end.
   'components/camperships/reports/developmentModel.ts: a UTC day',
+  // The CSV cell's sortable clock, and arithmetic on a stamp that names no zone.
+  'kit/dates.ts: a 24-hour clock',
+  'kit/dates.ts: a raw stored time',
   // A season-year fallback for a modal opened with no year.
   'components/PostValidationResultsModal.tsx: the browser’s today',
 ])
@@ -53,16 +64,22 @@ function hits(source: string, path: string): string[] {
 }
 
 describe('staff-facing time is West Coast time', () => {
-  it('finds each unzoned form', () => {
+  it('finds each unzoned or 24-hour form', () => {
     expect(hits('const d = new Date().toISOString().slice(0, 10)', 'a.ts')).toHaveLength(1)
     expect(hits('const y = new Date().getFullYear()', 'a.ts')).toHaveLength(1)
     expect(hits("import { startOfDay } from 'date-fns'", 'a.ts')).toHaveLength(1)
     expect(hits("at.toLocaleString('en-US', { month: 'short' })", 'a.ts')).toHaveLength(1)
+    expect(hits("format({ hour: '2-digit', hourCycle: 'h23' })", 'a.ts')).toHaveLength(1)
+    expect(hits("format({ hour: '2-digit', hour12: false })", 'a.ts')).toHaveLength(1)
+    expect(hits('run.created.slice(5, 16)', 'a.ts')).toHaveLength(1)
+    expect(hits('run.created.substring(11, 16)', 'a.ts')).toHaveLength(1)
+    expect(hits('formatCampDateTime(h.at).slice(-5)', 'a.ts')).toHaveLength(1)
+    expect(hits("formatCampDateTime(iso ?? '').split(' ')", 'a.ts')).toHaveLength(1)
     expect(hits('n.toLocaleString(undefined, { maximumFractionDigits: 1 })', 'a.ts')).toEqual([])
     expect(hits('const today = campToday()', 'a.ts')).toEqual([])
   })
 
-  it('has no new unzoned "today", day or clock', () => {
+  it('has no new unzoned "today", day or clock, and no 24-hour clock', () => {
     const found = sources(SRC).flatMap((path) =>
       hits(readFileSync(path, 'utf8'), relative(SRC, path))
     )

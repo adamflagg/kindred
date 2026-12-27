@@ -90,8 +90,8 @@ describe('the control line (§S5 A; scenarios-2): one kit toolbar row', () => {
   })
 
   it('puts "Nothing new since" in the status slot, and an error as one amber status', () => {
-    setup({ nothingNew: 'Nothing new since Feb 3, 2:10 pm' })
-    expect(screen.getByText('Nothing new since Feb 3, 2:10 pm')).toBeInTheDocument()
+    setup({ nothingNew: 'Nothing new since Feb 3, 2:10 PM' })
+    expect(screen.getByText('Nothing new since Feb 3, 2:10 PM')).toBeInTheDocument()
     again({ nothingNew: null, error: 'Round 1 award table is locked.' })
     expect(screen.getByText('Round 1 award table is locked.')).toHaveClass('text-amber-700')
   })
@@ -427,16 +427,16 @@ describe("the pile (ScenarioPile): the tab row's lead and Update Applications", 
     const onUpdate = vi.fn()
     render(
       <ScenarioPile
-        pill="180 applications · as of Feb 3, 2:10 pm"
-        lead={{ held: '180 held', when: 'Feb 3, 2:10 pm' }}
+        pill="180 applications · as of Feb 3, 2:10 PM"
+        lead={{ held: '180 held', when: 'Feb 3, 2:10 PM' }}
         onUpdate={onUpdate}
       />
     )
     expect(screen.getByText('180 held').closest('[title]')).toHaveAttribute(
       'title',
-      '180 applications · as of Feb 3, 2:10 pm'
+      '180 applications · as of Feb 3, 2:10 PM'
     )
-    expect(screen.getByText('· Feb 3, 2:10 pm')).toBeInTheDocument()
+    expect(screen.getByText('· Feb 3, 2:10 PM')).toBeInTheDocument()
     const update = screen.getByRole('button', { name: 'Update Applications' })
     expect(update).toBeEnabled()
     await userEvent.click(update)
@@ -458,13 +458,13 @@ describe("the pile (ScenarioPile): the tab row's lead and Update Applications", 
   it("keeps the pile on one line at the toolbar's type size, the moment muted", () => {
     render(
       <ScenarioPile
-        pill="180 applications · as of Feb 3, 2:10 pm"
-        lead={{ held: '180 held', when: 'Feb 3, 2:10 pm' }}
+        pill="180 applications · as of Feb 3, 2:10 PM"
+        lead={{ held: '180 held', when: 'Feb 3, 2:10 PM' }}
         onUpdate={vi.fn()}
       />
     )
     const lead = screen.getByText('180 held').closest('[title]')
     expect(lead).toHaveClass('font-semibold', 'whitespace-nowrap', 'text-[12.5px]')
-    expect(screen.getByText('· Feb 3, 2:10 pm')).toHaveClass('text-muted-foreground', 'font-normal')
+    expect(screen.getByText('· Feb 3, 2:10 PM')).toHaveClass('text-muted-foreground', 'font-normal')
   })
 })

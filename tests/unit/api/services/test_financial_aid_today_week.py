@@ -248,6 +248,23 @@ async def test_an_overdue_item_is_stamped_the_day_the_line_goes_overdue() -> Non
 
 
 @pytest.mark.asyncio
+async def test_an_overdue_item_says_it_has_a_day_and_no_hour() -> None:
+    """Going overdue has a day but no hour, so the card must not read its camp midnight as a time. Something that
+    really happened at camp midnight that same day keeps its time: the item says which it is, never the clock."""
+    store = _Store()
+    seed_request(store, "reqjohnson00001", household=1000001)
+    seed_request(store, "reqgarcia000001", household=1000002, person=1000012)
+    _posted_on(store, "reqjohnson00001", _at(4, 1), date(2031, 4, 1))  # overdue from Wed 4/16, today
+    _event(store, "reqgarcia000001", "accept", datetime(2031, 4, 16, 7, tzinfo=UTC))  # 00:00 camp time (PDT)
+    week = await _service(store, _Grants([])).read(2031, casework=True, finance=False, development=False)
+    at_midnight = datetime(2031, 4, 16, 7, tzinfo=UTC)
+    assert {f.kind: (f.at, f.day_only) for f in week.feed} == {
+        "overdue": (at_midnight, True),
+        "accepted": (at_midnight, False),
+    }
+
+
+@pytest.mark.asyncio
 async def test_an_overdue_item_later_than_now_is_not_shown() -> None:
     """CampMinder posted it Apr 2: the line counts it overdue from Apr 17, tomorrow."""
     store = _Store()
