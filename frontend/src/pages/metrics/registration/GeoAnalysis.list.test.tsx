@@ -1,0 +1,257 @@
+/**
+ * Registration › Geographic, "The list says it" (owner, 2026-12-26, look review 4 question 5a): the ranking stands
+ * beside the map with the counts on the switch over it, and no boxes on top. A comparison keeps its tables.
+ */
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { GeoMapProps } from '../../../components/metrics/geo'
+import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
+import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import registrationGeoTour from '../../../tours/definitions/registrationGeoTour'
+import GeoAnalysis from './GeoAnalysis'
+
+const { setFilter, maps } = vi.hoisted(() => ({
+  setFilter: vi.fn(),
+  maps: [] as GeoMapProps[],
+}))
+
+vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
+  useComparisonRegistrationData: vi.fn(),
+}))
+vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
+vi.mock('../../../hooks/useGeoOverrideCoords', () => ({
+  useGeoOverrideCoords: () => ({ data: undefined }),
+}))
+vi.mock('../../../hooks/usePickedParts', () => ({ usePickedParts: () => null }))
+vi.mock('../../../hooks/useAddedIn', () => ({ useAddedIn: () => [] }))
+vi.mock('../../../hooks/useDrilldown', () => ({
+  useDrilldown: () => ({ setFilter, drilldownModal: null }),
+}))
+vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
+vi.mock('../../../components/metrics/geo/GeoMap', () => ({
+  GeoMap: (props: GeoMapProps) => {
+    maps.push(props)
+    return <div data-testid="geo-map" />
+  },
+}))
+
+const DATA = {
+  year: 2026,
+  by_city: [
+    { city: 'Hillcrest, OR', count: 15, percentage: 37.5 },
+    { city: 'Riverside, CA', count: 25, percentage: 62.5 },
+  ],
+  by_school: [{ school: 'Oak Valley Elementary', count: 7, percentage: 17.5 }],
+  by_synagogue: [],
+}
+type Geo = typeof DATA & Record<string, unknown>
+
+const query = (data: Geo | undefined, over: Record<string, unknown> = {}) => ({
+  data,
+  isLoading: false,
+  error: null,
+  isPlaceholderData: false,
+  refetch: vi.fn(),
+  ...over,
+})
+
+function show(
+  primary: ReturnType<typeof query>,
+  comparison: ReturnType<typeof query> | null = null
+) {
+  vi.mocked(useMetricsSession).mockReturnValue({
+    selectedSessionCmId: null,
+    activeSessionTypes: ['main', 'embedded', 'ag'],
+    compareYear: comparison ? 2025 : null,
+    isComparing: comparison !== null,
+    durationParam: undefined,
+    filterOptions: {},
+  } as unknown as ReturnType<typeof useMetricsSession>)
+  vi.mocked(useComparisonRegistrationData).mockReturnValue({
+    primary,
+    comparison,
+    isComparing: comparison !== null,
+  } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+  return render(<GeoAnalysis />)
+}
+
+const COMPARED: Geo = { ...DATA, year: 2025, prior_basis: 'final' }
+const ranking = () => screen.getByRole('group', { name: 'Ranking' })
+const rows = () => screen.getAllByRole('listitem').map((li) => li.textContent)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  maps.length = 0
+})
+
+describe('GeoAnalysis, one season', () => {
+  it('opens on the ranking beside the map, largest first, with nothing to unfold', () => {
+    show(query(DATA))
+    expect(screen.getByRole('heading', { name: 'Where campers come from' })).toBeInTheDocument()
+    expect(screen.getByTestId('geo-map')).toBeInTheDocument()
+    expect(rows()).toEqual(['Riverside, CA2562.5%', 'Hillcrest, OR1537.5%'])
+  })
+
+  it('gives the ranking the height of the map beside it', () => {
+    show(query(DATA))
+    const height = maps.at(-1)?.height
+    expect(height).toBe(600)
+    const column = document.querySelector<HTMLElement>('[data-tour="reg-geo-details"] > *')
+    expect(column?.style.getPropertyValue('--map-height')).toBe(`${String(height)}px`)
+  })
+
+  it('says each count once, on the switch', () => {
+    show(query(DATA))
+    expect(
+      within(ranking())
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(['Cities 2', 'Schools 1', 'Synagogues 0', expect.stringMatching(/^Regions \d$/)])
+    expect(screen.queryByText(/of campers$/)).toBeNull()
+    expect(screen.getAllByRole('checkbox').map((b) => b.closest('label')?.textContent)).toEqual([
+      'Cities',
+      'Schools',
+      'Synagogues',
+      'Region zones',
+    ])
+  })
+
+  it('unticking a layer clears it from the map and leaves the ranking', async () => {
+    show(query(DATA))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Cities' }))
+    expect(maps.at(-1)?.layers.map((l) => l.category)).toEqual(['school'])
+    expect(rows()).toHaveLength(2)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Region zones' }))
+    expect(maps.at(-1)?.showRegions).toBe(false)
+  })
+
+  it('a row marks its place on the map and opens its campers', async () => {
+    show(query(DATA))
+    await userEvent.click(screen.getByRole('button', { name: /Riverside, CA/ }))
+    expect(maps.at(-1)?.selectedItem).toBe('Riverside, CA')
+    expect(setFilter).toHaveBeenCalledExactlyOnceWith({
+      type: 'city',
+      value: 'Riverside, CA',
+      label: 'Riverside, CA',
+    })
+  })
+
+  it('starts on the first category that has any place', () => {
+    show(query({ ...DATA, by_city: [] }))
+    expect(rows()).toEqual(['Oak Valley Elementary717.5%'])
+    expect(screen.getByRole('button', { name: 'Schools 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+  })
+
+  it('draws no controls while it loads, when it failed, or with nothing on file', () => {
+    for (const primary of [
+      query(undefined, { isLoading: true }),
+      query(undefined, { error: new Error('down') }),
+      query({ ...DATA, by_city: [], by_school: [] }),
+    ]) {
+      const view = show(primary)
+      expect(screen.getByRole('heading', { name: 'Where campers come from' })).toBeInTheDocument()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      expect(screen.queryByRole('group', { name: 'Ranking' })).toBeNull()
+      view.unmount()
+    }
+  })
+})
+
+describe('GeoAnalysis, two seasons', () => {
+  it('shows the comparison tables under tick boxes that count, and no boxes or ranking', () => {
+    show(query(DATA), query(COMPARED))
+    expect(screen.getByRole('heading', { name: 'Where campers come from' })).toBeInTheDocument()
+    expect(screen.queryByTestId('geo-map')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Ranking' })).toBeNull()
+    expect(screen.queryByText(/of campers$/)).toBeNull()
+    expect(screen.getAllByRole('checkbox')[0]?.closest('label')).toHaveTextContent('Cities(2)')
+    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+  })
+
+  it('dims the season on screen while the other year is first read, and never says tables that are not there', () => {
+    show(query(DATA), query(undefined, { isLoading: true }))
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    expect(ranking().closest('[inert]')).not.toBeNull()
+    expect(screen.queryByText(/Showing comparison tables below/)).toBeNull()
+  })
+
+  it('says the other year failed, and Try again reads both', async () => {
+    const primary = query(DATA)
+    const comparison = query(undefined, { error: new Error('down') })
+    show(primary, comparison)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(primary.refetch).toHaveBeenCalledOnce()
+    expect(comparison.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('names the year that failed', () => {
+    show(query(DATA), query(undefined, { error: new Error('down') }))
+    expect(screen.getByText('Failed to load 2025 geographic data: down')).toBeInTheDocument()
+  })
+
+  it('keeps both years on screen when only a later refresh of the other year fails', () => {
+    show(query(DATA), query(COMPARED, { error: new Error('down') }))
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+  })
+})
+
+describe('GeoAnalysis, a later refresh that fails', () => {
+  const down = { error: new Error('down') }
+  const LINE = /The last refresh failed/
+
+  it('of the season on screen keeps the map, the ranking and the tick boxes under one line', async () => {
+    const primary = query(DATA, down)
+    show(primary)
+    expect(screen.getAllByText(LINE)).toHaveLength(1)
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(rows()).toHaveLength(2)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(primary.refetch).toHaveBeenCalledOnce()
+  })
+
+  it('of the other year says so in one line over both, and Try again asks for that year alone', async () => {
+    const primary = query(DATA)
+    const comparison = query(COMPARED, down)
+    show(primary, comparison)
+    expect(screen.getAllByText(LINE)).toHaveLength(1)
+    expect(screen.getByText(/Showing comparison tables below/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(comparison.refetch).toHaveBeenCalledOnce()
+    expect(primary.refetch).not.toHaveBeenCalled()
+  })
+
+  it('beside another year never read: the page names that year, and shows no tick boxes', () => {
+    show(query(DATA, down), query(undefined, { error: new Error('gone') }))
+    expect(screen.getByText('Failed to load 2025 geographic data: gone')).toBeInTheDocument()
+    expect(screen.queryByText(LINE)).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+})
+
+describe('the Geographic tour', () => {
+  it('finds every one of its stops, with one season and with two', () => {
+    for (const comparison of [null, query(COMPARED)]) {
+      const view = show(query(DATA), comparison)
+      for (const step of registrationGeoTour.steps)
+        expect(document.querySelectorAll(String(step.element))).toHaveLength(1)
+      view.unmount()
+    }
+  })
+
+  it('carries a new version, because its stops changed', () => {
+    expect(registrationGeoTour.version).toBeGreaterThanOrEqual(2)
+  })
+
+  it('says what is on the page: a ranking beside the map, not lists to unfold', () => {
+    const words = registrationGeoTour.steps.map((s) => String(s.popover?.description)).join(' ')
+    expect(words).not.toMatch(/collapse|expand/i)
+    expect(words).toMatch(/click a place/i)
+  })
+})
