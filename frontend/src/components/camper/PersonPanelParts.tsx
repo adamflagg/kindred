@@ -13,6 +13,7 @@ import { Chip } from '../../kit/Chip'
 import { DisclosureButton } from '../../kit/Disclosure'
 import { DISCLOSURE_TONE } from '../../kit/kitStyles'
 import { PanelFoot, PanelHeadSubject } from '../../kit/PanelHead'
+import { FailedLine } from '../../kit/QueryGuard'
 import { StateLine } from '../../kit/States'
 import { TimelineGrid, type TimelineRow } from '../../kit/Timeline'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
@@ -108,6 +109,8 @@ export function CampJourneySection({
   rows,
   isLoading,
   error,
+  refreshFailed = false,
+  onRetry,
   note,
   open,
   onToggle,
@@ -122,13 +125,16 @@ export function CampJourneySection({
   rows: readonly TimelineRow[]
   isLoading: boolean
   error: Error | null
+  /** What was read stands, rows or none, but its last refresh failed. */
+  refreshFailed?: boolean
+  onRetry?: (() => void) | undefined
   /** The count in the header's badge; no badge without one. */
   note: number | undefined
   open: boolean
   onToggle: () => void
 }) {
   const state = journeyDisplayState(rows.length, isLoading, error)
-  if (state === 'empty' && emptyText === undefined) return null
+  if (state === 'empty' && emptyText === undefined && !refreshFailed) return null
   return (
     <section data-testid={testId}>
       <DisclosureButton
@@ -148,6 +154,7 @@ export function CampJourneySection({
                 {countLine}
               </StateLine>
             )}
+            {refreshFailed && <FailedLine onRetry={onRetry} />}
             <TimelineGrid rows={rows} variant="compact" />
             {/* A failed prior-year read still says so (CR #1), under the rows it could not complete. */}
             {error !== null && !isLoading && (
@@ -161,7 +168,10 @@ export function CampJourneySection({
             Loading...
           </StateLine>
         ) : state === 'empty' ? (
-          <StateLine className="mt-2">{emptyText}</StateLine>
+          <>
+            {refreshFailed && <FailedLine onRetry={onRetry} className="mt-2" />}
+            {emptyText !== undefined && <StateLine className="mt-2">{emptyText}</StateLine>}
+          </>
         ) : (
           <StateLine tone="error" className="mt-2">
             Couldn't load past years

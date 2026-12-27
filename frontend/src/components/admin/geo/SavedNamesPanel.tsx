@@ -6,8 +6,9 @@ import { useState } from 'react'
 import { History, Search } from 'lucide-react'
 import { ListFold } from '../../../kit/CardSurface'
 import { RowAction } from '../../../kit/RowAction'
+import { FailedLine } from '../../../kit/QueryGuard'
 import { ErrorPanel, StateLine } from '../../../kit/States'
-import { KIT_SMALL } from '../../../kit/tokens'
+import { KIT_BTN, KIT_SMALL } from '../../../kit/tokens'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useSavedNames } from '../../../hooks/useGeoSavedNames'
 import type { SavedNameItem } from '../../../types/api-generated'
@@ -26,12 +27,21 @@ interface SavedNamesPanelProps {
 }
 
 export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNamesPanelProps) {
-  const { data: saved, isError } = useSavedNames(category, year)
+  const { data: saved, isError, refetch } = useSavedNames(category, year)
   const [search, setSearch] = useState('')
   const [asked, setAsked] = useState<SavedNameItem | null>(null)
 
   if (!saved) {
-    return isError ? <ErrorPanel title="Saved name changes didn’t load" /> : null
+    return isError ? (
+      <ErrorPanel
+        title="Saved name changes didn’t load"
+        action={
+          <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+            Try again
+          </button>
+        }
+      />
+    ) : null
   }
   if (saved.length === 0) return null
 
@@ -43,6 +53,7 @@ export function SavedNamesPanel({ category, year, isOpen, onToggle }: SavedNames
 
   return (
     <>
+      {isError && <FailedLine className="" onRetry={() => void refetch()} />}
       <ListFold
         icon={History}
         title="Saved Name Changes"

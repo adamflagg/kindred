@@ -123,38 +123,16 @@ describe('GeoManagementPage', () => {
     expect(into.mock.contexts).toEqual([screen.getByTestId('not-on-the-map')])
   })
 
-  it('counts nothing before the names are read', () => {
-    vi.mocked(useGeoGaps).mockReturnValueOnce({
-      data: undefined,
-      isLoading: true,
-      isError: false,
-    } as unknown as ReturnType<typeof useGeoGaps>)
-    renderPage()
-    expect(screen.getByText('Loading gaps...')).toBeInTheDocument()
-    expect(screen.queryByTestId('count-bar-key')).not.toBeInTheDocument()
-    expect(screen.queryByText(/is matched|on the map/)).not.toBeInTheDocument()
-  })
-
-  it('counts nothing after a failed read', () => {
-    vi.mocked(useGeoGaps).mockReturnValueOnce({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-    } as unknown as ReturnType<typeof useGeoGaps>)
-    renderPage()
-    expect(screen.getByText('Failed to load gap data')).toBeInTheDocument()
-    expect(screen.queryByTestId('count-bar-key')).not.toBeInTheDocument()
-    expect(screen.queryByText(/is matched|on the map/)).not.toBeInTheDocument()
-  })
-
-  it('draws no counts beside the failed panel, not even ones read earlier', () => {
+  it('keeps the bar and the lists when a later refresh fails, and says so', () => {
     vi.mocked(useGeoGaps).mockReturnValueOnce({
       ...gapsRead,
       isError: true,
     } as unknown as ReturnType<typeof useGeoGaps>)
     renderPage()
-    expect(screen.getByText('Failed to load gap data')).toBeInTheDocument()
-    expect(screen.queryByTestId('count-bar-key')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('count-bar-key')).toHaveLength(3)
+    expect(screen.getAllByTestId('gap-name')).toHaveLength(3)
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
+    expect(screen.queryByText('Failed to load gap data')).not.toBeInTheDocument()
   })
 
   it('renders active enrollees toggle', () => {

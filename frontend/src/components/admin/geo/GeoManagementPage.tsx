@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { Checkbox } from '../../../kit/Checkbox'
+import { FailedLine } from '../../../kit/QueryGuard'
+import { KIT_BTN } from '../../../kit/tokens'
 import { ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { useLocation, useNavigate } from 'react-router'
@@ -51,7 +53,7 @@ export function GeoManagementPage() {
     sourceCanonical: string
   }>({ open: false, sourceCanonical: '' })
 
-  const { data: gaps, isLoading, isError } = useGeoGaps(category, year, activeOnly)
+  const { data: gaps, isLoading, isError, refetch } = useGeoGaps(category, year, activeOnly)
   useGeoPagePrefetch(category, year, activeOnly)
   const batchResolve = useBatchResolveCoords(category, year)
   const approveMutation = useApproveSuggested(category, year)
@@ -130,8 +132,8 @@ export function GeoManagementPage() {
         </label>
       </div>
 
-      {/* Only counts that are read: no bar before the first answer, or after a failed one */}
-      {gaps && !isError && (
+      {/* Only counts that are read: no bar before the first answer, or when that one failed */}
+      {gaps && (
         <div className="px-4 pt-1 pb-3">
           <GeoProgress gaps={gaps} category={category} onShowUnmapped={showUnmapped} />
         </div>
@@ -145,18 +147,28 @@ export function GeoManagementPage() {
           <>
             {isLoading ? (
               <LoadingBlock>Loading gaps...</LoadingBlock>
-            ) : isError ? (
-              <ErrorPanel title="Failed to load gap data" />
-            ) : gaps ? (
-              <GeoGapLists
-                gaps={gaps}
-                category={category}
-                activeOnly={activeOnly}
-                filling={batchResolve.isPending}
-                onResolve={handleOpenResolve}
-                onFillAll={handleBatchResolve}
-                unmappedRef={unmappedRef}
+            ) : isError && !gaps ? (
+              <ErrorPanel
+                title="Failed to load gap data"
+                action={
+                  <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+                    Try again
+                  </button>
+                }
               />
+            ) : gaps ? (
+              <>
+                {isError && <FailedLine className="" onRetry={() => void refetch()} />}
+                <GeoGapLists
+                  gaps={gaps}
+                  category={category}
+                  activeOnly={activeOnly}
+                  filling={batchResolve.isPending}
+                  onResolve={handleOpenResolve}
+                  onFillAll={handleBatchResolve}
+                  unmappedRef={unmappedRef}
+                />
+              </>
             ) : null}
             <SavedNamesPanel
               key={category}

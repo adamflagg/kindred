@@ -130,9 +130,10 @@ export function DevelopmentReport({ view }: { view: AidView }) {
       />
       <QueryGuard
         isLoading={development.isLoading}
-        error={data ? null : development.error}
+        error={development.error}
         data={data}
         label="the Development report"
+        onRetry={() => void development.refetch()}
       >
         {(read) => {
           const capped = cappedWords(read)

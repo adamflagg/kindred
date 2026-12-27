@@ -46,6 +46,7 @@ export function PermissionsTab(props: UsersPageProps) {
       error={registry.error}
       data={registry.data}
       label="permissions"
+      onRetry={() => void registry.refetch()}
     >
       {(reg) => <PermissionsBody {...props} reg={reg} />}
     </QueryGuard>

@@ -280,10 +280,11 @@ export function LedgerTab({ view }: { view: AidView }) {
         {open && (
           <QueryGuard
             isLoading={summary.isLoading}
-            // Owner ruling Group 5: a failed background refetch keeps what loaded.
-            error={summary.data ? null : summary.error}
+            // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+            error={summary.error}
             data={summary.data}
             label="posted totals"
+            onRetry={() => void summary.refetch()}
           >
             {(loaded) => {
               const split = splitWords(loaded)

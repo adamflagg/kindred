@@ -725,6 +725,7 @@ export function ScenarioCompareModal({
         error={query.error}
         data={query.data}
         label="comparison"
+        onRetry={() => void query.refetch()}
         frame={false}
       >
         {(compare) => (

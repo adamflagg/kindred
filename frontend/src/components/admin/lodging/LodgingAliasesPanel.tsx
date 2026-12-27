@@ -184,6 +184,7 @@ export function LodgingAliasesPanel() {
         error={aliasesQuery.error}
         data={aliasesQuery.data}
         label="cabin name aliases"
+        onRetry={() => void aliasesQuery.refetch()}
         emptyMessage="No aliases yet."
       >
         {(aliases) =>

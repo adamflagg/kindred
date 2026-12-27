@@ -272,9 +272,10 @@ export function StatisticsTab({ view }: { view: AidView }) {
       {controls}
       <QueryGuard
         isLoading={stats.isLoading}
-        error={stats.data || refusal !== null ? null : stats.error}
+        error={refusal !== null ? null : stats.error}
         data={stats.data}
         label="Statistics"
+        onRetry={() => void stats.refetch()}
         emptyMessage="Nothing to show for these choices."
       >
         {(stat) => (
@@ -285,9 +286,10 @@ export function StatisticsTab({ view }: { view: AidView }) {
             {bySession ? (
               <QueryGuard
                 isLoading={programs.isLoading}
-                error={programs.data || refusal !== null ? null : programs.error}
+                error={refusal !== null ? null : programs.error}
                 data={programs.data}
                 label="the session table"
+                onRetry={() => void programs.refetch()}
                 emptyMessage="Nothing to show for these choices."
               >
                 {() =>

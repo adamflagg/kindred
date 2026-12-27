@@ -5,7 +5,7 @@ import { formatCount } from '../utils/numberFormat'
 /**
  * How far along a pile is, as one bar with its counts in words under it (owner, 2026-12-26, look review 4: "Draw it").
  * Each part is as wide as its count; one with only a few in it keeps a smallest width, so it never vanishes. Pass counts
- * that are read: a 0 here is a real zero, and before the read (or after a failed one) the page draws no bar.
+ * that are read: a 0 here is a real zero, and before the first answer (or when it failed) the page draws no bar.
  */
 
 /** `done`: nothing to do. `ask`: waits on a yes or no. `open`: the work itself. */

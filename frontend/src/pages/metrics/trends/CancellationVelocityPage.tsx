@@ -196,7 +196,7 @@ export default function CancellationVelocityPage() {
     return <LoadingBlock>Loading cancellation data...</LoadingBlock>
   }
 
-  if (error) {
+  if (error && !data) {
     return <LoadError label="cancellation" error={error} onRetry={() => void refetch()} />
   }
 
@@ -463,7 +463,12 @@ export default function CancellationVelocityPage() {
   const useDailyChart = chartData.dailyChartData.length > 0
 
   return (
-    <Busy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy
+      busy={isPlaceholderData}
+      what={String(currentYear)}
+      refreshFailed={error !== null}
+      onRetry={() => void refetch()}
+    >
       <div className="space-y-6">
         {/* Controls — no extraControls (no viewMode toggle for cancellation) */}
         <div data-tour="cancel-velocity-controls" data-app-chrome>
