@@ -89,9 +89,7 @@ export function CamperRequestSummary({
   const isLoading = isAuthLoading || isLoadingRequests || isLoadingPersons
   const nonAgeRequests = requests.filter((r) => r.request_type !== 'age_preference')
   // Usually one, but two are kept when a family's answers disagree ("older" and "younger").
-  const agePreferenceRequests = requests.filter(
-    (r) => r.request_type === 'age_preference' && r.age_preference_target
-  )
+  const agePreferenceRequests = requests.filter((r) => r.request_type === 'age_preference')
   const isEmpty = !isLoading && !isErrorRequests && requests.length === 0
 
   // Modal is rendered outside the branched body so that a transient loading

@@ -28,9 +28,11 @@ import pytest
 from bunking.sync.bunk_request_processor.core.models import (
     AgePreference,
     ParsedRequest,
+    ParseRequest,
     RequestStatus,
     RequestType,
 )
+from bunking.sync.bunk_request_processor.integration.ai_types import ParsedResponse
 from bunking.sync.bunk_request_processor.orchestrator.orchestrator import (
     RequestOrchestrator,
 )
@@ -182,3 +184,44 @@ class TestDirectionalAgePreferenceE2E:
         )
         assert req.requested_name is None, "requested_name must be cleared for age_preference"
         assert req.requested_cm_id is None, "directional age_preference has no target person"
+
+
+class TestOwnGradeMakesNoRequest:
+    """An answer that only says "own grade" gives no request: the model returns an empty list for it.
+
+    That answer was read, so the run neither calls it a failed parse nor holds it back for the next run
+    (a held-back answer would be sent to the model again on every run).
+    """
+
+    @pytest.mark.asyncio
+    @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.ProviderFactory")
+    @patch("bunking.sync.bunk_request_processor.orchestrator.orchestrator.SocialGraph")
+    async def test_own_grade_ends_as_read_with_no_request(self, mock_social_graph, mock_factory):
+        provider = Mock()
+        provider.batch_parse_requests = AsyncMock(
+            return_value=[ParsedResponse(requests=[], confidence=0.0, metadata={"provider": "mock"})]
+        )
+        mock_factory.return_value.create.return_value = provider
+        mock_social_graph.return_value = Mock(initialize=AsyncMock())
+        orchestrator = RequestOrchestrator(pb=_create_mock_pocketbase(), year=2026)
+        orchestrator._source_request_ids = {(1000001, "bunk_request_form"): "orig_a"}
+        orchestrator._failed_source_request_ids = set()
+        answer = ParseRequest(
+            request_text="Own grade please",
+            field_name="bunk_request_form",
+            requester_name="Emma Johnson",
+            requester_cm_id=1000001,
+            requester_grade="5",
+            session_cm_id=1000002,
+            session_name="Session 2",
+            year=2026,
+            row_data={},
+        )
+
+        result = await orchestrator._execute_pipeline(parse_requests=[answer], pre_parsed_results=[])
+
+        assert result["success"] is True
+        assert result["statistics"]["phase1_failed"] == 0
+        assert result["statistics"]["phase1_first_error"] is None
+        assert result["statistics"]["requests_created"] == 0
+        assert orchestrator._failed_source_request_ids == set()

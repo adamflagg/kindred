@@ -195,6 +195,22 @@ describe('SessionUploadChangesModal', () => {
     expect(row('Emma Johnson').getAllByText('Needs review')).toHaveLength(1)
   })
 
+  it.each([
+    ['picked older', { request_type: 'age_preference', age_preference_target: 'older' }],
+    ['made it a friend request', { request_type: 'bunk_with' }],
+  ])('drops "Unclear age preference" once staff have %s', (_, edited) => {
+    const unclear = { status: 'pending', disposition_reason: 'undirected_preference' }
+    show([
+      change({
+        requests: [
+          request({ ...unclear, request_type: 'age_preference' }),
+          request({ ...unclear, ...edited, id: 'r2' }),
+        ],
+      }),
+    ])
+    expect(row('Emma Johnson').getAllByText('Unclear age preference')).toHaveLength(1)
+  })
+
   it('names the matched camper, and otherwise the name as it was written', () => {
     show([
       change({

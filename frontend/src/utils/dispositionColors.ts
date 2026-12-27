@@ -152,3 +152,27 @@ export function shouldShowReasonInStatus(
   if (normalized === 'pending') return PENDING_REASONS.has(reason)
   return false
 }
+
+/**
+ * The words that say why a request is waiting or declined, or null when there is nothing to say.
+ *
+ * Staff edits leave the stored reason as it was, so "Unclear age preference" is dropped once it is
+ * no longer true: they picked older or younger, or the request is not an age preference any more.
+ * The all-camper window keeps the stored reason, as `shouldShowReasonInStatus` explains.
+ */
+export function reasonInStatus(request: {
+  status: string
+  disposition_reason: string
+  request_type: string
+  age_preference_target?: string
+}): string | null {
+  const { status, disposition_reason: reason } = request
+  if (!shouldShowReasonInStatus(status, reason)) return null
+  if (
+    reason === 'undirected_preference' &&
+    (request.request_type !== 'age_preference' || request.age_preference_target)
+  ) {
+    return null
+  }
+  return formatReason(reason)
+}

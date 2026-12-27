@@ -123,7 +123,7 @@
     "components/pipeline-debug/sidebar/RequestContext.tsx": 1,
     "components/pipeline-debug/sidebar/StageNav.tsx": 1,
     "components/PostValidationResultsModal.tsx": 70,
-    "components/PreValidationResultsModal.tsx": 37,
+    "components/PreValidationResultsModal.tsx": 34,
     "components/RequestReviewPanel.tsx": 1,
     "components/SocialNetworkGraph.tsx": 1,
     "components/SolverDiagnosticsModal.tsx": 11,

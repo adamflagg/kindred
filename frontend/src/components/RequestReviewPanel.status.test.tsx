@@ -61,8 +61,32 @@ const requests = [
     confidence_score: 0.9,
     disposition_reason: '',
   },
+  // Three rows the reader marked "Unclear age preference": as it was, with a direction picked
+  // since, and with its type changed since. Neither edit touches the stored reason.
+  ...[
+    { id: 'r-age-open', requester_id: 45, request_type: 'age_preference' },
+    {
+      id: 'r-age-picked',
+      requester_id: 46,
+      request_type: 'age_preference',
+      age_preference_target: 'older',
+    },
+    { id: 'r-age-retyped', requester_id: 47, request_type: 'bunk_with' },
+  ].map((row) => ({
+    requestee_id: 0,
+    age_preference_target: '',
+    year: 2026,
+    session_id: 1,
+    status: 'pending',
+    is_reciprocal: false,
+    merged_into: '',
+    priority: 1,
+    confidence_score: 0.5,
+    disposition_reason: 'undirected_preference',
+    ...row,
+  })),
 ]
-const persons = [42, 43, 44, 100, 101, 102, 103].map((cm_id) => ({
+const persons = [42, 43, 44, 45, 46, 47, 100, 101, 102, 103].map((cm_id) => ({
   cm_id,
   first_name: `P${cm_id}`,
   last_name: 'Test',
@@ -129,6 +153,16 @@ describe('RequestReviewPanel Status cell reason line', () => {
       reasonLines.filter((el) => /waitlisted/i.test(el.textContent ?? '')).length
     ).toBeGreaterThan(0)
     expect(reasonLines.filter((el) => /needs review/i.test(el.textContent ?? '')).length).toBe(0)
+  })
+
+  it('says "Unclear age preference" only while it is one with no direction picked', async () => {
+    renderPanel()
+    await waitFor(() => expect(screen.getByText('P47 Test')).toBeInTheDocument())
+    const unclear = screen
+      .queryAllByTestId('status-reason-line')
+      .filter((el) => el.textContent === 'Unclear age preference')
+    expect(unclear).toHaveLength(1)
+    expect(unclear[0]?.parentElement?.parentElement).toHaveTextContent('P45 Test')
   })
 
   it('no row renders a standalone Disposition column cell', async () => {

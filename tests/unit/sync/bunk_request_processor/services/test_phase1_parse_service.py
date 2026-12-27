@@ -654,6 +654,20 @@ class TestPhase1FailureLogsCarryNoNames:
         assert "Emma" not in caplog.text
         assert "Johnson" not in caplog.text
 
+    def test_reconciliation_names_the_answers_with_no_request_in_them(self, caplog: pytest.LogCaptureFixture) -> None:
+        """Finding no request is a good parse, but a missed friend's name looks the same: the run says which
+        answers those were, by field and camper, never by their text."""
+        service = Phase1ParseService(ai_service=Mock(), context_builder=Mock())
+        request = _create_parse_request(request_text="Liam Garcia", requester_cm_id=1000001)
+        empty = ParseResult(is_valid=True, parsed_requests=[], parse_request=request)
+
+        with caplog.at_level("INFO"):
+            service._log_reconciliation([request], [empty], [])
+
+        assert "1 of 1 answers had no request in them" in caplog.text
+        assert f"field={request.field_name} cm_id=1000001" in caplog.text
+        assert "Garcia" not in caplog.text
+
     def test_reconciliation_log_omits_request_text(self, caplog: pytest.LogCaptureFixture) -> None:
         service = Phase1ParseService(ai_service=Mock(), context_builder=Mock())
         failed = self._failed()

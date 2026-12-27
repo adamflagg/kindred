@@ -13,6 +13,7 @@ import {
   getDispositionSortRank,
   formatDispositionReason,
   formatReason,
+  reasonInStatus,
   shouldShowReasonInStatus,
   RESOLVED_REASONS,
   PENDING_REASONS,
@@ -359,6 +360,51 @@ describe('self_referential disposition reason (issue #941)', () => {
 
   it('has pending sort rank', () => {
     expect(getDispositionSortRank('self_referential')).toBe(1)
+  })
+})
+
+describe('reasonInStatus', () => {
+  const request = (over = {}) => ({
+    status: 'pending',
+    disposition_reason: 'undirected_preference',
+    request_type: 'age_preference',
+    age_preference_target: '',
+    ...over,
+  })
+
+  it('gives the words for a reason that still holds', () => {
+    expect(reasonInStatus(request())).toBe('Unclear age preference')
+    expect(
+      reasonInStatus(request({ status: 'declined', disposition_reason: 'session_mismatch' }))
+    ).toBe('Different sessions')
+  })
+
+  it.each(['older', 'younger'])(
+    'drops "Unclear age preference" once staff have picked %s',
+    (age_preference_target) => {
+      expect(reasonInStatus(request({ age_preference_target }))).toBeNull()
+    }
+  )
+
+  it.each(['bunk_with', 'not_bunk_with'])(
+    'drops "Unclear age preference" once the request is a %s',
+    (request_type) => {
+      expect(reasonInStatus(request({ request_type }))).toBeNull()
+    }
+  )
+
+  it('keeps every other reason when a direction is picked or the type is another one', () => {
+    const waitlisted = { disposition_reason: 'target_waitlisted' }
+    expect(reasonInStatus(request({ ...waitlisted, request_type: 'bunk_with' }))).toBe('Waitlisted')
+    expect(reasonInStatus(request({ ...waitlisted, age_preference_target: 'older' }))).toBe(
+      'Waitlisted'
+    )
+  })
+
+  it('gives nothing where the Status column shows no reason', () => {
+    expect(reasonInStatus(request({ status: 'resolved' }))).toBeNull()
+    expect(reasonInStatus(request({ status: 'declined' }))).toBeNull()
+    expect(reasonInStatus(request({ disposition_reason: '' }))).toBeNull()
   })
 })
 
