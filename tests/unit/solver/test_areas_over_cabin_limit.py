@@ -11,6 +11,7 @@ from bunking.config import ConfigLoader
 from bunking.direct_solver import DirectBunkingSolver
 from bunking.models_v2 import DirectBunk, DirectPerson
 from bunking.solver.feasibility import areas_over_cabin_limit
+from bunking.solver.planned_cabins import planned_cabins_warning
 from tests.unit.bunking.solver.conftest import build_direct_solver_input, create_bunk, create_person
 
 MAIN, AG_ONE, AG_TWO = 1000001, 1000002, 1000003
@@ -80,6 +81,31 @@ CASES = {
         {1: list(range(1, 9))},
         {"girls"},
     ),
+    # The beds add up in the next three, and still the solver stops (owner, 2026-12-26).
+    "24 beds for 24, but the locked cabin holds 8": (
+        _campers((24, "F", MAIN)),
+        [GIRLS, _cabin(5, "F")],
+        {1: list(range(1, 9))},
+        {"girls"},
+    ),
+    "24 beds for 23, but the locked cabin holds 5": (
+        _campers((23, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 6))},
+        {"girls"},
+    ),
+    "a girl left over and only the boys' cabin open": (
+        _campers((13, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 13)), 5: []},
+        {"girls"},
+    ),
+    "the locked cabin leaves 13 for the other": (
+        _campers((24, "F", MAIN), (8, "M", MAIN)),
+        [GIRLS, _cabin(5, "F"), BOYS],
+        {1: list(range(1, 12))},
+        set(),
+    ),
     # With one cabin left to fill the solver ignores which session it is in.
     "the only cabin takes every session": (_campers((5, "F", MAIN), (5, "F", AG_ONE)), [SHARED], {}, set()),
     "the only cabin has one set of seats for everyone": (
@@ -105,6 +131,7 @@ def test_names_the_areas_the_solver_cannot_place(
     solver_input.locked_bunks = locked
 
     assert areas_over_cabin_limit(solver_input, AG) == stopped
+    assert ("Optimize will stop" in (planned_cabins_warning(solver_input, AG) or "")) == bool(stopped)
 
     result = DirectBunkingSolver(solver_input, config).solve(time_limit_seconds=30)
     assert result is not None

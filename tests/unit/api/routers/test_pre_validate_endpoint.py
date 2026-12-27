@@ -252,7 +252,7 @@ def _pre_validate(
     client: TestClient,
     campers: list[tuple[str, int]],
     bunks: list[DirectBunk],
-    ag_session: int = 1000002,
+    ag_session: tuple[int, ...] = (1000002,),
     *,
     locked: Iterable[int] = (),
     placed: dict[int, int] | None = None,
@@ -274,7 +274,7 @@ def _pre_validate(
     ]
     attendees = [
         SimpleNamespace(
-            expand={"session": SimpleNamespace(cm_id=s, session_type="ag" if s == ag_session else "main")},
+            expand={"session": SimpleNamespace(cm_id=s, session_type="ag" if s in ag_session else "main")},
         )
         for _, s in campers
     ]
@@ -404,6 +404,59 @@ def test_a_locked_cabin_with_room_is_named_as_the_reason(client: TestClient) -> 
     )
     assert body["warnings"] == [
         "The planned cabins can't hold everyone enrolled. Girls: 25 enrolled, 24 beds. "
+        "Optimize will stop: the girls don't fit even with 13 in every unlocked cabin."
+    ]
+
+
+@pytest.mark.parametrize(("enrolled", "locked_in"), [(24, 8), (23, 5)])
+def test_a_lock_that_stops_optimize_is_said_when_the_beds_add_up(
+    client: TestClient, enrolled: int, locked_in: int
+) -> None:
+    """Two cabins hold everyone on paper, but the ones outside the locked cabin don't fit in the other (owner,
+    2026-12-26). There is no shortfall to state, so the sentence stands alone."""
+    girls = [("F", 1000001)] * enrolled
+    cabins = [_cabin(1, "F", 12), _cabin(2, "F", 12)]
+    placed = dict.fromkeys(range(1, locked_in + 1), 1)
+
+    assert _pre_validate(client, girls, cabins, placed=placed, locked=[1])["warnings"] == [
+        "Optimize will stop: the girls don't fit even with 13 in every unlocked cabin."
+    ]
+    assert _pre_validate(client, girls, cabins, placed=placed)["warnings"] == []
+
+
+def test_a_locked_cabin_whose_rest_still_fit_says_nothing(client: TestClient) -> None:
+    body = _pre_validate(
+        client,
+        [("F", 1000001)] * 24,
+        [_cabin(1, "F", 12), _cabin(2, "F", 12)],
+        placed=dict.fromkeys(range(1, 12), 1),
+        locked=[1],
+    )
+    assert body["warnings"] == []
+
+
+def test_uneven_all_gender_sessions_are_said_when_the_beds_add_up(client: TestClient) -> None:
+    """22 campers, 24 beds, but each all-gender session has its own cabin and one has 14 campers."""
+    body = _pre_validate(
+        client,
+        [("F", 1000002)] * 14 + [("M", 1000003)] * 8,
+        [_cabin(1, "Mixed", 12, session=1000002), _cabin(2, "Mixed", 12, session=1000003)],
+        ag_session=(1000002, 1000003),
+    )
+    assert body["warnings"] == ["Optimize will stop: the all-gender campers don't fit even with 13 in every cabin."]
+
+
+def test_an_area_only_a_lock_stops_is_named_beside_a_shortfall(client: TestClient) -> None:
+    """The boys are one bed short and still fit at 13; the girls have the beds and are what stops the run."""
+    body = _pre_validate(
+        client,
+        [("F", 1000001)] * 24 + [("M", 1000001)] * 13,
+        [_cabin(1, "F", 12), _cabin(2, "F", 12), _cabin(3, "M", 12)],
+        placed=dict.fromkeys(range(1, 9), 1),
+        locked=[1],
+    )
+    assert body["warnings"] == [
+        "The planned cabins can't hold everyone enrolled. Boys: 13 enrolled, 12 beds. "
         "Optimize will stop: the girls don't fit even with 13 in every unlocked cabin."
     ]
 
