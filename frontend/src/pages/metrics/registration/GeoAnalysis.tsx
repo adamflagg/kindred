@@ -29,7 +29,7 @@ import {
 } from '../../../components/metrics/geo'
 import { GEO_CATEGORIES } from '../../../components/metrics/geo/geoCategory'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
-import { failedRefresh } from '../../../utils/failedRefresh'
+import { failedReads } from '../../../utils/failedReads'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
@@ -83,8 +83,8 @@ export default function GeoAnalysis() {
     { ...filterOptions, ...allParts, statuses: 'enrolled' },
     { samePoint: true }
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
-  const beside = failedRefresh(comparison)
+  const { data, isLoading, isPlaceholderData } = primary
+  const failed = failedReads({ main: primary, compare: comparison, compareName: compareYear })
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
@@ -168,14 +168,10 @@ export default function GeoAnalysis() {
     }
   }, [compData])
 
-  // With no comparison to show (MG-8) the page reads as one year: the map stays
+  // With no comparison to show (MG-8, or a compare year never read) the page reads as one year: the map stays
   const comparing = compareYear !== null && compGeoData !== null
   const anyData =
     geoData.city.length > 0 || geoData.school.length > 0 || geoData.synagogue.length > 0
-  // Another year never read fails the page and is named: this season alone would pass for the comparison. A later
-  // refresh of either season that fails keeps the page under QueryGuard's one line.
-  const unreadYear =
-    !isLoading && (data || !error) && !comparison?.data ? (comparison?.error ?? null) : null
   const category = pickedCategory ?? GEO_CATEGORIES.find((c) => geoData[c].length > 0) ?? 'city'
 
   // Compute visible categories for row-pair expand sync
@@ -268,21 +264,18 @@ export default function GeoAnalysis() {
         variant="geo"
         icon={Globe}
         title="Where campers come from"
-        action={anyData && !comparing && !isLoading && !unreadYear && layerToggles}
+        action={anyData && !comparing && !isLoading && layerToggles}
       />
 
       <QueryGuard
-        onRetry={() => {
-          if (error || unreadYear) void refetch()
-          if (unreadYear) void comparison?.refetch()
-          beside.retry()
-        }}
+        onRetry={failed.retry}
         isPlaceholderData={busy}
         loadingLabel={String(busyYear)}
         isLoading={isLoading}
-        error={unreadYear ?? error ?? beside.error}
-        data={unreadYear ? undefined : data}
-        label={unreadYear ? `${String(compareYear)} geographic` : 'geographic'}
+        error={failed.error}
+        failedWords={failed.words}
+        data={data}
+        label="geographic"
       >
         {(_queryData) => {
           if (!anyData) {

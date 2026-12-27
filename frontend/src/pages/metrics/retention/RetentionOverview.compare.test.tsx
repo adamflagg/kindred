@@ -491,6 +491,38 @@ describe('a refresh that fails after the page is up', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([false, true])(
+    "keeps this season's retention when last year's was never read (lineage map failed too: %s)",
+    (mapFailed) => {
+      const mapRefetch = vi.fn()
+      prior = undefined
+      priorRefresh.error = new Error('down')
+      if (mapFailed) {
+        lineagesState.value = {
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        }
+      }
+      try {
+        render(<RetentionOverview />)
+        expect(screen.queryByText(/Failed to load/)).toBeNull()
+        expect(
+          screen.getAllByText("Couldn't load 2025's retention, so nothing is compared.")
+        ).toHaveLength(1)
+        expect(charts.size).toBeGreaterThan(0)
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(priorRefresh.refetch).toHaveBeenCalledTimes(1)
+        expect(refresh.refetch).not.toHaveBeenCalled()
+        expect(mapRefetch).toHaveBeenCalledTimes(mapFailed ? 1 : 0)
+      } finally {
+        prior = priorLive
+        priorRefresh.error = null
+      }
+    }
+  )
+
   it("says so when only last year's figures failed to refresh", () => {
     priorRefresh.error = new Error('boom')
     try {

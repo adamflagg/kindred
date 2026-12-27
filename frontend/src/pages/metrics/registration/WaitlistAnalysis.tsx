@@ -44,7 +44,7 @@ import {
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
-import { failedRefresh } from '../../../utils/failedRefresh'
+import { failedReads } from '../../../utils/failedReads'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
@@ -173,7 +173,7 @@ export default function WaitlistAnalysis() {
     pickedCompareYear,
     filterOptions
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const { data, isLoading, error, isPlaceholderData } = primary
   // PM-8 A: a past waitlist can't be rebuilt for a day, so while registration is live the tab has no
   // comparison at all (one plain line says why); after the season it compares with the final. The
   // compare picker stays as it is: it is shared by every Registration tab, which do compare.
@@ -181,7 +181,19 @@ export default function WaitlistAnalysis() {
     duration: durationParam,
     primary: data,
   })
-  const compareYear = compareView.comparable ? pickedCompareYear : null
+  // The session lineage map pairs this season's sessions with the compare year's, never by name;
+  // a comparison waits for it (`docs/reference/session-lineages.md`).
+  const lineages = useSessionLineages()
+  const failed = failedReads({
+    main: primary,
+    compare: comparison,
+    compareName: pickedCompareYear,
+    pairing: compareView.comparable
+      ? [lineages, { data: sessionsRun, error: sessionsRunError, refetch: retrySessionsRun }]
+      : [],
+  })
+  // A compare year never read leaves one season on the page, as no comparison does
+  const compareYear = compareView.comparable && !failed.compareUnread ? pickedCompareYear : null
   const isComparing = compareYear !== null
   const { offersComparable } = compareView
   const compData = compareView.comparable ? comparison?.data : undefined
@@ -231,14 +243,10 @@ export default function WaitlistAnalysis() {
     [compData, sessionDateLookup, sessionTypeLookup]
   )
 
-  // The session lineage map pairs this season's sessions with the compare year's, never by name;
-  // a comparison waits for it (`docs/reference/session-lineages.md`).
-  const lineages = useSessionLineages()
   const lineagesNeeded = compareYear !== null
   const pairingError = lineagesNeeded
     ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
     : null
-  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
   const seasons = useMemo(
     () =>
       lineages.data && compareYear !== null
@@ -288,14 +296,12 @@ export default function WaitlistAnalysis() {
 
   return (
     <QueryGuard
-      onRetry={() => {
-        if (error) void refetch()
-        beside.retry()
-      }}
+      onRetry={failed.retry}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
       isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
-      error={error ?? beside.error}
+      error={failed.error}
+      failedWords={failed.words}
       data={data}
       label="waitlist"
     >

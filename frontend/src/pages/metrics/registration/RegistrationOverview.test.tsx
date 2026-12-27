@@ -242,6 +242,46 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
     }
   )
 
+  it.each([false, true])(
+    'keeps this season when the compare year was never read (pairing failed too: %s), and asks only for what failed',
+    (pairingFailed) => {
+      comparing()
+      const [refetch, primaryRefetch, retrySessionsRun, mapRefetch] = [
+        vi.fn(),
+        vi.fn(),
+        vi.fn(),
+        vi.fn(),
+      ]
+      vi.mocked(useComparisonRegistrationData).mockReturnValue({
+        primary: { data: mockData, isLoading: false, error: null, refetch: primaryRefetch },
+        comparison: { data: undefined, isLoading: false, error: new Error('down'), refetch },
+      } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+      if (pairingFailed) {
+        const session = vi.mocked(useMetricsSession).getMockImplementation()?.()
+        vi.mocked(useMetricsSession).mockReturnValue({
+          ...session,
+          sessionsRunError: new Error('down'),
+          retrySessionsRun,
+        } as unknown as ReturnType<typeof useMetricsSession>)
+        vi.mocked(useSessionLineages).mockReturnValue({
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        } as unknown as ReturnType<typeof useSessionLineages>)
+      }
+      render(<RegistrationOverview />)
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
+      expect(screen.getByText('1,134')).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(primaryRefetch).not.toHaveBeenCalled()
+      expect(retrySessionsRun).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+      expect(mapRefetch).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+    }
+  )
+
   it('asks for the session lists that failed, not only for a map that is already here', () => {
     comparing()
     const retrySessionsRun = vi.fn()
