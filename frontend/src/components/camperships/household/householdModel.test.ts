@@ -889,7 +889,8 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
 })
 
 describe('uncoveredCost: what aid and grants leave of the cost (the bar’s dashed piece)', () => {
-  const page = (...requests: Array<ReturnType<typeof householdRequest>>) => householdPage({ requests })
+  const page = (...requests: Array<ReturnType<typeof householdRequest>>) =>
+    householdPage({ requests })
   const waiting = (cost: number, over: Partial<ApiAidGridRow> = {}) =>
     gridRow({ cost, total_decided: null, rounds: [], cancellation: null, ...over })
 
