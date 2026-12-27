@@ -22,9 +22,10 @@ import {
   X,
   Minimize2,
 } from 'lucide-react'
+import { Card } from '../kit/CardSurface'
 import { Chip } from '../kit/Chip'
 import { FigureStrip, StripFigure } from '../kit/FigureStrip'
-import { ErrorPanel } from '../kit/States'
+import { StateLine } from '../kit/States'
 import {
   KIT_BODY,
   KIT_BTN,
@@ -317,14 +318,19 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
       {keepAparts.length > 0 && (
         <Notice
           title={`${plural(keepAparts.length, 'staff keep-apart')} not kept`}
-          why="No plan could meet every staff and family request, so the solver set some aside to give everyone a cabin."
+          why="No plan could meet every staff and family request, so the solver put these pairs in one cabin."
           next={stats.saved && 'To fix one, move a camper on the board.'}
         >
           <ul className="mt-1 space-y-0.5">
             {keepAparts.map(({ names: [one, other], cabin, gaveWayFor }) => (
               <li key={`${one}|${other}|${cabin}`}>
-                <b>{one}</b> and <b>{other}</b>, both in <CabinChip name={cabin} />
-                {gaveWayFor !== undefined && `, so ${gaveWayFor} gets a family request`}
+                <b>{one}</b> and{' '}
+                <span className="whitespace-nowrap">
+                  <b>{other}</b> <CabinChip name={cabin} />
+                </span>
+                {gaveWayFor !== undefined && (
+                  <p className={KIT_SMALL}>Together so that {gaveWayFor} gets a family request.</p>
+                )}
               </li>
             ))}
           </ul>
@@ -346,9 +352,9 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
       )}
       {leftOut.length > 0 && (
         <Notice title={`${plural(leftOut.length, 'camper')} got none of their family requests`}>
-          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+          <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5">
             {leftOut.map(({ name, cabin }) => (
-              <li key={`${name}|${cabin}`} className="whitespace-nowrap">
+              <li key={`${name}|${cabin}`}>
                 <b>{name}</b> <CabinChip name={cabin} />
               </li>
             ))}
@@ -395,7 +401,7 @@ export default function SolverProgressModal({
   const isFailed = phase === 'failed'
   const brokenKeepAparts = isComplete ? (stats?.staff_keep_aparts_broken?.length ?? 0) : 0
 
-  const Mark = brokenKeepAparts > 0 ? AlertTriangle : CheckCircle2
+  const Mark = brokenKeepAparts > 0 ? AlertTriangle : config.icon
 
   let sublabel = config.sublabel
   if (isFailed && saveFailed) sublabel = 'Problem saving the results'
@@ -435,10 +441,10 @@ export default function SolverProgressModal({
         {/* Header */}
         <div
           data-testid="solver-head"
-          className={`flex items-start justify-between px-5 pt-4 ${isComplete ? 'pb-3' : 'pb-4'}`}
+          className={`flex items-start justify-between px-5 pt-4 ${isInProgress ? 'pb-4' : 'pb-3'}`}
         >
           <div className="flex items-start gap-2.5">
-            {isComplete && (
+            {!isInProgress && (
               <Mark
                 className={`mt-1 h-5 w-5 flex-shrink-0 ${brokenKeepAparts > 0 ? KIT_WARN_INK : config.color}`}
               />
@@ -536,25 +542,22 @@ export default function SolverProgressModal({
               />
             </FigureStrip>
 
-            <div className="min-h-0 space-y-2 overflow-y-auto px-5 pt-3 empty:hidden">
+            <div className="border-border min-h-0 space-y-2 overflow-y-auto border-b px-5 py-3 empty:hidden">
               <RunNotices stats={stats} />
             </div>
           </>
         )}
 
         {isFailed && (
-          <div className="min-h-0 overflow-y-auto px-6 pb-5">
-            <ErrorPanel
-              frame={false}
-              title={errorMessage}
-              action={
-                !saveFailed && (
-                  <p className={`${KIT_SMALL} mt-2`}>
-                    Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
-                  </p>
-                )
-              }
-            />
+          <div className="min-h-0 overflow-y-auto px-5">
+            <Card surface="flat" pad="3" tint="rose" testId="solver-failure">
+              <StateLine tone="error">{errorMessage}</StateLine>
+              {!saveFailed && (
+                <p className={`${KIT_SMALL} mt-1`}>
+                  Try using &quot;Pre-Check&quot; to identify unsatisfiable constraints.
+                </p>
+              )}
+            </Card>
           </div>
         )}
 

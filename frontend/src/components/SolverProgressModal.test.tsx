@@ -91,9 +91,35 @@ describe('SolverProgressModal staff keep-aparts that were not kept', () => {
     show({})
     expect(screen.getByText('2 staff keep-aparts not kept')).toBeInTheDocument()
     expect(lines()).toEqual([
-      'Pilar Birdsong and Odette Fairweather, both in G-2',
-      'Tariq Castellanos and Bruno Rook, both in B-5, so Bruno gets a family request',
+      'Pilar Birdsong and Odette Fairweather G-2',
+      'Tariq Castellanos and Bruno Rook B-5Together so that Bruno gets a family request.',
     ])
+  })
+
+  it('says what the cabin beside a pair is', () => {
+    show({})
+    expect(
+      screen.getByText(
+        'No plan could meet every staff and family request, so the solver put these pairs in one cabin.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('never leaves a cabin on a line of its own under a pair with long names', () => {
+    show({})
+    for (const [last, cabin] of [
+      ['Odette Fairweather', 'G-2'],
+      ['Bruno Rook', 'B-5'],
+    ] as const) {
+      const together = screen.getByText(cabin).parentElement
+      expect(together).toHaveClass('whitespace-nowrap')
+      expect(together).toHaveTextContent(`${last} ${cabin}`)
+    }
+  })
+
+  it('lines the campers up in two columns', () => {
+    show({ campers_without_family_request: [{ name: 'Bruno Rook', cabin: 'B-5' }] })
+    expect(screen.getAllByRole('list').at(-1)).toHaveClass('grid', 'grid-cols-2')
   })
 
   it('shows a cabin as a chip', () => {
@@ -257,6 +283,15 @@ describe('SolverProgressModal failures', () => {
     expect(screen.getByText('What went wrong')).toBeInTheDocument()
     expect(screen.getByText('Unable to find a solution')).toBeInTheDocument()
     expect(screen.getByText(/Pre-Check/)).toBeInTheDocument()
+  })
+
+  it('a failure has its mark beside the title and one red note, not a panel of its own', () => {
+    render(<Failed />)
+    fireEvent.click(screen.getByText('go'))
+    expect(screen.getByTestId('solver-head').querySelector('svg.lucide-circle-x')).not.toBeNull()
+    const note = screen.getByTestId('solver-failure')
+    expect(note).toHaveTextContent('What went wrong')
+    expect(note.querySelector('svg')).toBeNull()
   })
 
   it('a failed save does not say there was no solution, or send staff to Pre-Check', () => {

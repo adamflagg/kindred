@@ -154,7 +154,7 @@ it('names the staff keep-aparts a run did not keep, and the campers it left out'
 
   expect(await screen.findByText('Saved, but 1 staff keep-apart was not kept.')).toBeInTheDocument()
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-    'Pilar Birdsong and Odette Fairweather, both in G-2',
+    'Pilar Birdsong and Odette Fairweather G-2',
     'Odette Fairweather G-2',
   ])
 })
