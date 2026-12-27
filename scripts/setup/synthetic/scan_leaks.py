@@ -34,8 +34,8 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
    (``session_<id>`` / ``<id>``). ``real_session_fee`` — a budget row (any key) whose fee is
    not on ``FICTIONAL_SESSION_FEES``; ``real_session_goal`` — one whose enrolment goal is not
    on ``FICTIONAL_PARTICIPANT_GOALS``. Structural, so they run in every mode and need no
-   list of the real ids or prices: the builder (``debrand.remap_session_ids`` and
-   ``debrand.fictionalize_session_budgets``) moves them all into the fictional range.
+   list of the real ids or prices: the builder (``column_policy.remap_structure`` and
+   ``debrand.fictionalize_session_budgets``) replaces them all.
 14. ``source_id_overlap`` — a person, household or bunk-assignment id in the artifact equals a
    person or household id in the source DB (``read_people_ids``). Build time only. The artifact
    ids are read from every column ``column_policy`` classifies as a people id, every column
@@ -49,10 +49,13 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
 ``policy_violations`` holds the artifact to ``column_policy`` and runs in every mode:
 ``unclassified_table`` (rows in a data table the policy does not list), ``unclassified_column``
 (a value in a column the policy does not classify), ``unblanked_column`` (a value in a column it
-classifies ``BLANK``), ``real_people_id`` (a people id outside its fictional band), and
-``real_record_id`` / ``real_record_time`` (a people row whose PocketBase record id lacks
-``column_policy.RECORD_ID_PREFIX`` or whose creation time is not ``FIXED_RECORD_TIME``, or a
-relation to a people table holding an id without that prefix). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
+classifies ``BLANK``), ``real_people_id`` (a people id outside its fictional band),
+``real_structure_id`` (a CampMinder id of a session, cabin, cabin area, bunk plan, division, session
+group, staff position, program area or org category outside that kind's fictional band, in a column, a
+session-keyed ``config`` row or a JSON cell, or a kind whose ids do not run 1, 2, 3... from the start of
+its band), and ``real_record_id`` / ``real_record_time`` (a people or structure row whose PocketBase
+record id is not a made-up one or whose creation time is not ``FIXED_RECORD_TIME``, or a relation to
+such a table holding an id that is not made up). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
 itself does not, so its cell checks stay usable on tables outside the policy.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
@@ -171,11 +174,9 @@ MUST_BE_EMPTY_SYSTEM: tuple[str, ...] = (
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\(\d{3}\)\s*|\d{3}[-.\s])?\d{3}[-.\s]\d{4}(?!\d)")
 
-# Fictional CampMinder session ids start here. Real session ids are seven-digit numbers far below
-# it, so any session id under it in the artifact came from real data (check 13).
-FICTIONAL_SESSION_ID_MIN = 9_000_000
-# A session-keyed config row: ``session_<cm_id>`` (budget) or a bare ``<cm_id>`` (availability).
-_SESSION_CONFIG_KEY_RE = re.compile(r"^(?:session_)?(\d+)$")
+# Fictional CampMinder session ids start here. Real session ids are far below it, so any session id
+# under it in the artifact came from real data (check 13).
+FICTIONAL_SESSION_ID_MIN = column_policy.STRUCTURE_BANDS[column_policy.SESSION_ID]
 # The only fees and goals a session budget row may carry in the artifact: round, invented figures,
 # never a real session's price or enrolment goal.
 FICTIONAL_SESSION_FEES: tuple[int, ...] = (4000, 4500, 5000, 5500, 6000)
@@ -477,8 +478,8 @@ def session_figure_violations(conn: sqlite3.Connection, present: Set[str]) -> li
         cols = {r[1] for r in conn.execute("PRAGMA table_info([config])")}
         if {"config_key", "category", "value"} <= cols:
             for category, key, value in conn.execute("SELECT category, config_key, value FROM config"):
-                m = _SESSION_CONFIG_KEY_RE.match(str(key or ""))
-                if m is not None and int(m.group(1)) < FICTIONAL_SESSION_ID_MIN:
+                m = column_policy.SESSION_CONFIG_KEY_RE.match(str(key or ""))
+                if m is not None and int(m.group(2)) < FICTIONAL_SESSION_ID_MIN:
                     violations.append(
                         Violation("real_session_id", "config", f"{category}: a session-keyed row below the range")
                     )
@@ -648,7 +649,7 @@ def leftover_violations(conn: sqlite3.Connection) -> list[Violation]:
 
 def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
     """The artifact follows ``column_policy``: no rows in an unlisted data table, no value in an
-    unclassified or ``BLANK`` column, and every people id inside its fictional band. Structural, so it needs
+    unclassified or ``BLANK`` column, and every people and structure id a made-up one. Structural, so it needs
     no source DB. A detail names the table and column, never a value."""
     violations: list[Violation] = []
     for table in column_policy.data_tables(conn):
@@ -683,17 +684,15 @@ def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
         ).fetchone()
         if n:
             violations.append(Violation("real_people_id", table, f"{col}: {n} id(s) outside the fictional band"))
+    violations.extend(_structure_id_violations(conn))
     present = set(column_policy.data_tables(conn))
-    prefix = column_policy.RECORD_ID_PREFIX
-    for table in column_policy.PEOPLE_TABLES:
+    for table in (*column_policy.PEOPLE_TABLES, *column_policy.STRUCTURE_TABLES):
         if table not in present:
             continue
-        (n,) = conn.execute(
-            f"SELECT count(*) FROM [{table}] WHERE substr(id, 1, ?) != ?", (len(prefix), prefix)
-        ).fetchone()
+        n = sum(1 for (i,) in conn.execute(f"SELECT id FROM [{table}]") if not _is_made_up_record_id(table, str(i)))
         if n:
             violations.append(Violation("real_record_id", table, f"id: {n} record id(s) not re-keyed"))
-        # Only ``created``: a migration that saves a people row bumps ``updated`` to the day it ran,
+        # Only ``created``: a migration that saves a row bumps ``updated`` to the day it ran,
         # which is no key back to the source.
         if "created" in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
             (n,) = conn.execute(
@@ -705,23 +704,86 @@ def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
     return violations
 
 
+# The JSON keys that name a CampMinder structure id, each with its kind. The artifact keeps no JSON cell
+# holding one today; one a later column brings must be made up before it ships.
+_STRUCTURE_JSON_KEYS: dict[str, str] = {
+    **{kind: kind for kind in column_policy.STRUCTURE_BANDS},
+    **{f"{kind.removesuffix('_id')}_cm_id": kind for kind in column_policy.STRUCTURE_BANDS},
+}
+
+
+def _json_structure_ids(node: object) -> Iterator[tuple[str, int]]:
+    """(kind, id) for each number under a structure-id key, at any depth."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            kind = _STRUCTURE_JSON_KEYS.get(str(key))
+            number = _as_int(value) if kind is not None else None
+            if kind is not None and number:
+                yield kind, number
+            else:
+                yield from _json_structure_ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _json_structure_ids(value)
+
+
+def _structure_id_violations(conn: sqlite3.Connection) -> list[Violation]:
+    """``real_structure_id``. A detail names the place, the kind and a count, never an id."""
+
+    def outside(kind: str, value: int) -> bool:
+        low = column_policy.STRUCTURE_BANDS[kind]
+        return value != 0 and not low < value < low + column_policy.STRUCTURE_BAND_SIZE
+
+    found: Counter[tuple[str, str, str]] = Counter()
+    for table, col, kind in column_policy.structure_id_columns(conn):
+        for (value,) in conn.execute(f"SELECT [{col}] FROM [{table}]"):
+            found[table, col, kind] += outside(kind, _as_int(value) or 0)
+    for _, _, cm_id in column_policy.session_config_rows(conn):
+        found["config", "config_key", column_policy.SESSION_ID] += outside(column_policy.SESSION_ID, cm_id)
+    for table in column_policy.data_tables(conn):
+        for col, cell in _iter_cells(conn, table):
+            if cell[0] not in "[{":
+                continue
+            try:
+                parsed = json.loads(cell)
+            except ValueError:
+                continue
+            for kind, number in _json_structure_ids(parsed):
+                found[table, f"{col} (JSON)", kind] += outside(kind, number)
+    violations = [
+        Violation("real_structure_id", table, f"{col}: {n} {kind}(s) outside the fictional band")
+        for (table, col, kind), n in sorted(found.items())
+        if n
+    ]
+    for kind, ids in column_policy.structure_ids(conn).items():
+        made_up = {i for i in ids if not outside(kind, i)}
+        low = column_policy.STRUCTURE_BANDS[kind]
+        if made_up != set(range(low + 1, low + 1 + len(made_up))):
+            violations.append(Violation("real_structure_id", "(ids)", f"{kind}s do not run 1, 2, 3... in their band"))
+    return violations
+
+
+def _is_made_up_record_id(table: str, record_id: str) -> bool:
+    if table in column_policy.STRUCTURE_TABLES:
+        return column_policy.is_structure_record_id(table, record_id)
+    return record_id.startswith(column_policy.RECORD_ID_PREFIX)
+
+
 def _relation_record_violations(conn: sqlite3.Connection, present: set[str]) -> list[Violation]:
-    """Every relation to a people table holds re-keyed ids only, including one naming a row the
+    """Every relation to a people or structure table holds made-up ids only, including one naming a row the
     artifact does not hold. Needs ``_collections`` to know the relations; a DB without it has none."""
     if "_collections" not in {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
         return []
-    people = set(column_policy.PEOPLE_TABLES)
-    prefix = column_policy.RECORD_ID_PREFIX
+    rekeyed = {*column_policy.PEOPLE_TABLES, *column_policy.STRUCTURE_TABLES}
     violations: list[Violation] = []
     for table, col, target in column_policy.relation_columns(conn):
-        if target not in people or table not in present:
+        if target not in rekeyed or table not in present:
             continue
         if col not in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
             continue
         n = 0
         for (value,) in conn.execute(f"SELECT [{col}] FROM [{table}] WHERE [{col}] != ''"):
-            ids = json.loads(value) if isinstance(value, str) and value.startswith("[") else [value]
-            n += sum(1 for i in ids if i and not str(i).startswith(prefix))
+            n += sum(1 for i in column_policy.relation_record_ids(value) if not _is_made_up_record_id(target, i))
         if n:
             violations.append(Violation("real_record_id", table, f"{col}: {n} relation value(s) not re-keyed"))
     return violations
