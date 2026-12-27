@@ -194,7 +194,7 @@ export function RulesSectionEditor({
 
   if (opened === null) {
     return openError === null ? (
-      <StateLine tone="mutedSm">Loading the rules draft as it is now…</StateLine>
+      <StateLine loading>Loading the rules draft as it is now…</StateLine>
     ) : (
       <div className="space-y-1" data-testid="rules-open-failed">
         <p className={TEXT_LOOK.amberNote}>{`Couldn't load the rules draft: ${openError}`}</p>
@@ -288,9 +288,11 @@ export function RulesSectionEditor({
             Someone else changed the rules draft since you opened this section. Nothing was saved;
             your typing is kept.
           </p>
-          {refusal.server !== null && <StateLine tone="mutedXs">{refusal.server}</StateLine>}
+          {refusal.server !== null && <StateLine small>{refusal.server}</StateLine>}
           {refusal.kind === 'loading' && (
-            <StateLine tone="mutedXs">Loading what changed…</StateLine>
+            <StateLine small loading>
+              Loading what changed…
+            </StateLine>
           )}
           {refusal.kind === 'failed' && (
             <div className="flex items-center gap-2 text-xs">

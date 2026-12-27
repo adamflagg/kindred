@@ -24,7 +24,7 @@ from api.schemas.session_availability import (
 )
 from api.services.season_pairing import ag_children, as_int
 from api.services.session_goals import never_ran
-from api.services.session_max import SessionConfigs, max_status, own_max, session_configs, session_max
+from api.services.session_max import SessionConfigs, cabin_max, max_status, own_max, session_configs, session_max
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
     get_person_from_expand,
@@ -115,9 +115,9 @@ class SessionAvailabilityService:
             cfg = configs.get(cm_id, {})
             wl = waitlist_data.get(cm_id, {})
             if session_type == "ag":
-                ag_max = own_max(configs, cm_id)
-                # An empty cabin CampMinder dropped, with no Max: its session's Max leaves it out too
-                if never_ran(session, ag_max, held(cm_id)):
+                ag_max = cabin_max(configs, cm_id)
+                # An empty cabin CampMinder dropped, with no Max or a 0: it adds nothing to its session's Max
+                if never_ran(session, ag_max or None, held(cm_id)):
                     continue
                 parent = sessions.get(as_int(getattr(session, "parent_id", None)) or 0)
                 ag_enrolled = count(cm_id, "enrolled_total")

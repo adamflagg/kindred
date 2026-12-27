@@ -522,6 +522,44 @@ describe('a Max below the goal', () => {
     expect(written()).toEqual(['session_1002'])
   })
 
+  it("last year's goal over a cabin's Max of 0 is left out, and a session's 0 is a blank", async () => {
+    const ag = (year: number) => session(year, 2001, 'AG Session 2', 'ag', { parent_id: 1002 })
+    backend.sessions = [...SESSIONS, ag(2025), ag(2026)]
+    backend.config = [
+      max(2026, 0, 'now'),
+      goal(2025, 150),
+      configRow('session_availability', 2026, '2001', range(null, null, 0), 'cabin'),
+      configRow('budget', 2025, 'session_2001', { participant_goal: 8 }),
+    ]
+    const { user } = await open()
+    await copyButton()
+    expect(screen.getByText(/goal 8 is above this year's Max, 0/)).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 1 value from 2025'))
+    expect(written()).toEqual(['session_1001'])
+  })
+
+  it("a session's Max of 0 is a blank: this year's takes last year's, and last year's is not copied", async () => {
+    const own = (year: number, key: string, n: number, id?: string) =>
+      configRow('session_availability', year, key, range(null, null, n), id)
+    backend.config = [
+      own(2026, '1001', 0, 'now'),
+      own(2025, '1001', 90),
+      own(2025, '1002', 0),
+      configRow('budget', 2026, 'session_1002', { participant_goal: 40 }),
+    ]
+    const { user } = await open()
+    await waitFor(() => expect(tick(/^Max/)).toBeEnabled())
+    expect(tick(/^Max/).closest('label')).toHaveTextContent('Max1 session')
+    expect(screen.queryByText(/below this year's goal/)).toBeNull()
+    await user.click(tick(/^Max/))
+    await user.click(await copyButton())
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('now', { value: range(null, null, 90) })
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+
   it('a pair last year held that way copies its goal and leaves the Max', async () => {
     backend.config = [max(2025, 90), goal(2025, 100)]
     const { user } = await open()
@@ -745,7 +783,9 @@ describe('matching sessions with last year', () => {
       refetch,
     } as unknown as Lineages)
     const { user } = await open()
-    expect(screen.getByText(/Failed to load session pairing data: timeout/)).toBeInTheDocument()
+    const failed = screen.getByText(/Failed to load session pairing data: timeout/)
+    // The panel's own card draws the box, so the failed panel inside it has none of its own.
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
     expect(screen.queryByRole('checkbox')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)

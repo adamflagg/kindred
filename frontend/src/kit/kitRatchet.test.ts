@@ -400,7 +400,6 @@ describe('countHits rawSpinner', () => {
 
   it("does not count the kit's own spinner pieces", () => {
     expect(exemptHits('rawSpinner', 'kit/States.tsx', 1)).toBe(0)
-    expect(exemptHits('rawSpinner', 'kit/stateStyles.ts', 7)).toBe(0)
   })
 })
 
@@ -658,7 +657,6 @@ describe('countHits rawCard (plan 02b: card surfaces)', () => {
     expect(exemptHits('rawCard', 'kit/Tiles.tsx', 4)).toBe(0)
     expect(exemptHits('rawCard', 'kit/ChartFrame.tsx', 2)).toBe(0)
     expect(exemptHits('rawCard', 'kit/States.tsx', 2)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/stateStyles.ts', 4)).toBe(0)
     expect(exemptHits('rawCard', 'kit/FloatingQueueBadge.tsx', 1)).toBe(1)
     expect(exemptHits('rawCard', 'kit/SessionHead.tsx', 1)).toBe(1)
   })

@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 
 const graph = vi.hoisted(() => ({ mode: 'never' }))
@@ -92,9 +92,7 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunk-social-graph-modal-loading',
-      normalisedOuterHtml(
-        screen.getByText('Loading bunk social network...').parentElement as Element
-      )
+      stateOuterHtml(screen.getByText('Loading bunk social network...').parentElement as Element)
     )
   })
   it('BunkSocialGraphModal empty', async () => {
@@ -104,7 +102,7 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunk-social-graph-modal-empty',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
+      stateOuterHtml((el.parentElement as Element).parentElement as Element)
     )
   })
   // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
@@ -115,7 +113,7 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunk-social-graph-modal-no-data',
-      normalisedOuterHtml(el.parentElement as Element)
+      stateOuterHtml(el.parentElement as Element)
     )
   })
   it('BunkingBoardByArea no bunks', () => {
@@ -134,7 +132,7 @@ describe('state capture: graph modal and board', () => {
     expectFixture(
       'state',
       'bunking-board-by-area-no-bunks',
-      normalisedOuterHtml(screen.getByText('No bunks in this area').parentElement as Element)
+      stateOuterHtml(screen.getByText('No bunks in this area').parentElement as Element)
     )
   })
 })

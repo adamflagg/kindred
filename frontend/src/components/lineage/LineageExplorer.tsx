@@ -65,6 +65,7 @@ export function LineageExplorer({ initialSeason, onEdit, saving = false }: Linea
       </div>
       <QueryGuard
         label="session lineage"
+        frame={false}
         // A failed refetch leaves the page that is already up.
         error={data ? null : error}
         // Loading comes first in the guard, so a failure must not count as it.

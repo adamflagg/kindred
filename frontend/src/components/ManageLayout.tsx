@@ -59,11 +59,10 @@ export function ManageLayout() {
       fallback={(error, reset) => (
         <div className="mx-auto max-w-7xl p-4 sm:p-6">
           <ErrorPanel
-            variant="manage"
             title="Failed to load Management"
             detail={error.message}
             action={
-              <button onClick={reset} className={`${BUTTON_LOOK.redMd} mt-4`}>
+              <button onClick={reset} className={BUTTON_LOOK.redMd}>
                 Try Again
               </button>
             }

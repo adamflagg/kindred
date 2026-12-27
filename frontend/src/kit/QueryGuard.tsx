@@ -12,34 +12,34 @@
  */
 
 import type { ReactNode } from 'react'
-import { AlertCircle } from 'lucide-react'
-import { LoadingBlock, Spinner, StateLine } from './States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner } from './States'
 import { KIT_BTN } from './tokens'
 
-/** The red error line, with "Try again" when the page can refetch. */
+/** The failed panel, with "Try again" when the page can refetch. */
 export function LoadError({
   label,
   error,
   onRetry,
+  frame = true,
 }: {
   label: string
   error: Error
   onRetry?: (() => void) | undefined
+  /** False inside a card that already draws the box. */
+  frame?: boolean
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-12">
-      <div className="flex items-center text-red-600 dark:text-red-400">
-        <AlertCircle className="mr-2 h-6 w-6" />
-        <span>
-          Failed to load {label} data: {error.message}
-        </span>
-      </div>
-      {onRetry && (
-        <button type="button" data-app-chrome className={KIT_BTN} onClick={onRetry}>
-          Try again
-        </button>
-      )}
-    </div>
+    <ErrorPanel
+      frame={frame}
+      title={`Failed to load ${label} data: ${error.message}`}
+      action={
+        onRetry && (
+          <button type="button" data-app-chrome className={KIT_BTN} onClick={onRetry}>
+            Try again
+          </button>
+        )
+      }
+    />
   )
 }
 
@@ -92,6 +92,8 @@ interface QueryGuardProps<T> {
   isPlaceholderData?: boolean | undefined
   /** What is loading, for "Loading 2025…": the season (or scope) being fetched. */
   loadingLabel?: string | undefined
+  /** False inside a card that already draws the box: the failed and empty panels drop their border. */
+  frame?: boolean
   children: (data: T) => ReactNode
 }
 
@@ -104,22 +106,19 @@ export function QueryGuard<T>({
   onRetry,
   isPlaceholderData,
   loadingLabel,
+  frame = true,
   children,
 }: QueryGuardProps<T>) {
   if (isLoading) {
-    return <LoadingBlock variant="page">Loading {label} data...</LoadingBlock>
+    return <LoadingBlock>Loading {label} data...</LoadingBlock>
   }
 
   if (error) {
-    return <LoadError label={label} error={error} onRetry={onRetry} />
+    return <LoadError label={label} error={error} onRetry={onRetry} frame={frame} />
   }
 
   if (!data) {
-    return (
-      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        {emptyMessage ?? 'No data available'}
-      </StateLine>
-    )
+    return <EmptyPanel frame={frame} title={emptyMessage ?? 'No data available'} />
   }
 
   return (

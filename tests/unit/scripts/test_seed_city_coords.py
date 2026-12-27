@@ -67,6 +67,22 @@ def test_a_town_of_the_same_name_in_another_state_is_its_own_place(seed: ModuleT
     assert coords["Riverside, OH"] == [39.8, -84.1]
 
 
+def test_a_city_goes_by_the_name_families_use_and_answers_to_both(seed: ModuleType, tmp_path: Path) -> None:
+    coords, map_file = run(
+        seed,
+        tmp_path,
+        ("San Buenaventura", "CA", "34.2", "-119.2", "110000"),
+        ("Ventura", "IA", "43.1", "-93.4", "600"),
+    )
+
+    data = json.loads(seed.JSON_OUTPUT_PATH.read_text())
+    assert data["lookup"] == {"san buenaventura": ["Ventura, CA"], "ventura": ["Ventura, CA", "Ventura, IA"]}
+    assert data["location"] == {"Ventura, CA": {"state": "CA"}, "Ventura, IA": {"state": "IA"}}
+    assert coords == {"Ventura, CA": [34.2, -119.2], "Ventura, IA": [43.1, -93.4]}
+    assert spots_on_the_map(map_file) == coords
+    assert "'Ventura, CA': 'CA'" in map_file
+
+
 def test_running_it_again_changes_nothing_but_the_towns(seed: ModuleType, tmp_path: Path) -> None:
     """The map file ends in lookup helpers the app imports. A run used to drop them."""
     _, map_file = run(seed, tmp_path, LARGE)

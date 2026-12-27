@@ -9,7 +9,7 @@ import CampersView from '../../components/CampersView'
 import SessionList from '../../components/SessionList'
 import { Route, Routes } from 'react-router'
 import { expectFixture } from './fixture'
-import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { normalisedHtml, stateOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
 import { CAPTURE_WAIT } from './wait'
 
@@ -102,23 +102,19 @@ describe('state capture: lists', () => {
     pbState.sessions = 'one'
     const { container } = renderCapture(<SessionList />)
     await waitFor(() => {
-      if (!container.querySelector('.spinner-lodge.h-4')) throw new Error('stats not loading yet')
+      if (!container.querySelector('svg.animate-spin.h-4')) throw new Error('stats not loading yet')
     }, CAPTURE_WAIT)
-    const ring = container.querySelector('.spinner-lodge.h-4') as Element
+    const ring = container.querySelector('svg.animate-spin.h-4') as Element
     expectFixture(
       'state',
       'session-list-row-stats-loading',
-      normalisedOuterHtml(ring.parentElement as Element)
+      stateOuterHtml(ring.parentElement as Element)
     )
   })
   it('AllCampersView campers loading', () => {
     const { container } = renderCapture(<AllCampersView />)
     const el = screen.getByText('Loading campers...')
-    expectFixture(
-      'state',
-      'all-campers-view-loading',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
-    )
+    expectFixture('state', 'all-campers-view-loading', stateOuterHtml(el))
     void container
   })
   it('AllCampersView table not yet visible', async () => {
@@ -126,25 +122,18 @@ describe('state capture: lists', () => {
     holdTableDelay()
     const { container } = renderCapture(<AllCampersView />)
     await waitFor(() => {
-      if (!container.querySelector('.border-3')) throw new Error('table not pending yet')
+      if (!container.querySelector('[data-kit-state="loading"]'))
+        throw new Error('table not pending yet')
     }, CAPTURE_WAIT)
-    const ring = container.querySelector('.border-3') as Element
-    expectFixture(
-      'state',
-      'all-campers-view-table-pending',
-      normalisedOuterHtml(ring.parentElement as Element)
-    )
+    const ring = container.querySelector('[data-kit-state="loading"]') as Element
+    expectFixture('state', 'all-campers-view-table-pending', stateOuterHtml(ring))
   })
   it('CampersView table not yet visible', () => {
     const { container } = renderCapture(
       <CampersView sessionId="s1" session={undefined as never} campers={[]} bunks={[]} />
     )
     const el = screen.getByText('Loading campers...')
-    expectFixture(
-      'state',
-      'campers-view-table-pending',
-      normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
-    )
+    expectFixture('state', 'campers-view-table-pending', stateOuterHtml(el))
     void container
   })
   it('CamperDetail loading', () => {

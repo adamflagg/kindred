@@ -9,7 +9,7 @@ import {
 } from '../../components/camperships/reports/developmentModel'
 import { aidHref, type AidView } from '../../components/camperships/view/asOf'
 import { BurnUp } from '../../kit/BurnUp'
-import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../kit/tokens'
+import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../kit/tokens'
 import {
   countValue,
   moneyValue,
@@ -66,6 +66,7 @@ import type {
 } from '../../types/api-types'
 import PermissionDeniedPage from '../PermissionDeniedPage'
 import { Card, CardHead } from '../../kit/CardSurface'
+import { EmptyPanel } from '../../kit/States'
 
 const LIVE = { kind: 'live' } as const
 
@@ -204,18 +205,18 @@ function ClosedBody({ today, view }: { today: ApiAidToday; view: AidView }) {
     <>
       {today.stages ? <RegistrarHero stages={today.stages} view={view} /> : null}
       <Heading title="Waiting on you" meta="nothing waiting" />
-      <div className={KIT_EMPTY}>
-        <b>{`Nothing waits on you in ${String(view.year)}.`}</b> The season is closed, so its
-        requests show as history.
-        {open !== undefined && open !== view.year && (
-          <>
-            {' '}
+      <EmptyPanel
+        title={`Nothing waits on you in ${String(view.year)}.`}
+        detail="The season is closed, so its requests show as history."
+        action={
+          open !== undefined &&
+          open !== view.year && (
             <Link className={KIT_LINK_SM} to={aidHref('/aid/today', { year: open, asOf: LIVE })}>
               {`Go to ${String(open)} ›`}
             </Link>
-          </>
-        )}
-      </div>
+          )
+        }
+      />
     </>
   )
 }
@@ -398,9 +399,7 @@ function FinanceBody({
             extra={
               today.posts_undated ? (
                 // Owner ruling 20: a season whose posts carry no post date has no week to put them in.
-                <p className={KIT_EMPTY}>
-                  Committed by week needs post dates; this season's posts have none.
-                </p>
+                <EmptyPanel title="Committed by week needs post dates; this season's posts have none." />
               ) : (
                 <CommittedByWeek points={today.posted_by_week ?? []} budget={budget} />
               )
@@ -551,10 +550,10 @@ function ViewOnlyBody({ today, view }: { today: ApiAidToday; view: AidView }) {
   return (
     <>
       {today.stages ? <RegistrarHero stages={today.stages} view={view} /> : null}
-      <div className={KIT_EMPTY}>
-        <b>Nothing is assigned to you.</b> Your role can read Camperships but has no queue of its
-        own.
-      </div>
+      <EmptyPanel
+        title="Nothing is assigned to you."
+        detail="Your role can read Camperships but has no queue of its own."
+      />
     </>
   )
 }

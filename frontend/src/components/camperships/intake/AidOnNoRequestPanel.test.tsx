@@ -70,6 +70,13 @@ function renderPanel(pool: string | null = null) {
 const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
 
 describe("Season's CampMinder aid on no request, opened in place", () => {
+  it('says a failed read inside the fold, with no second box', async () => {
+    fetchSpy.mockImplementation(() => Promise.resolve(json({ detail: 'busy' }, 500)))
+    renderPanel()
+    const failed = await screen.findByText(/Failed to load CampMinder aid on no request/)
+    expect(failed.closest('[data-kit-state="error"]')).not.toHaveClass('border')
+  })
+
   it('lists one line per family × session, the money amber, with its own footer', async () => {
     renderPanel()
     await screen.findByText('Lucas Garcia')

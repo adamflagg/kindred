@@ -53,11 +53,13 @@ describe('SessionMissing', () => {
 
   it('says loading, never "not found", while it does not know', () => {
     show({ status: 'loading' })
-    expect(screen.getByText('Loading sessions...')).toBeInTheDocument()
+    expect(
+      screen.getByText('Loading sessions...').closest('[data-kit-state="loading"]')
+    ).not.toBeNull()
   })
 
   it('says "Session not found" for a name no season used', () => {
     show({ status: 'unknown' })
-    expect(screen.getByText('Session not found')).toBeInTheDocument()
+    expect(screen.getByText('Session not found').closest('[data-kit-state="empty"]')).not.toBeNull()
   })
 })

@@ -95,6 +95,13 @@ describe('getCityCoords (regression)', () => {
 })
 
 describe('getCityCoords keeps the state in the name', () => {
+  it('has Ventura where the city is, under the name families use', () => {
+    const [lat, lng] = getCityCoords('Ventura, CA') ?? []
+    expect(lat).toBeCloseTo(34.27, 1)
+    expect(lng).toBeCloseTo(-119.23, 1)
+    expect(getCityCoords('Ventura, IA')).not.toEqual([lat, lng])
+  })
+
   it('has no spot for a town listed only in other states', () => {
     // Woodland Hills is listed in Kentucky, Nebraska and Utah
     expect(getCityCoords('Woodland Hills, CA')).toBeUndefined()

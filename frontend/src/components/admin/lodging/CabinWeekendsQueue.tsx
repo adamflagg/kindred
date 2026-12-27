@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { useSessionAttributionQueue } from '../../../hooks/useSessionAttributionQueue'
 import type { SessionAttributionQueueItem } from '../../../hooks/useSessionAttributionQueue'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { StateLine } from '../../../kit/States'
+import { EmptyPanel } from '../../../kit/States'
 import { SessionAttributionRow } from './SessionAttributionRow'
 
 const NOTHING_WAITING = 'No cabins are waiting on a weekend.'
@@ -68,11 +68,7 @@ export function CabinWeekendsQueue() {
           // QueryGuard's emptyMessage only fires on `!data`, and an empty
           // array is truthy — without this the settled-empty case renders a
           // blank page, matching UnresolvedAliasQueue's own guard.
-          return (
-            <StateLine tone="mutedSm" className="py-12 text-center">
-              {NOTHING_WAITING}
-            </StateLine>
-          )
+          return <EmptyPanel title={NOTHING_WAITING} />
         }
 
         return (
@@ -92,9 +88,7 @@ export function CabinWeekendsQueue() {
             )}
 
             {visible.length === 0 ? (
-              <StateLine tone="mutedSm" className="py-12 text-center">
-                No cabins are waiting on a weekend.
-              </StateLine>
+              <EmptyPanel title="No cabins are waiting on a weekend." />
             ) : (
               visible.map((item) => (
                 <AttributionRow

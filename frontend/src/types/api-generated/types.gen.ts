@@ -19674,24 +19674,6 @@ export type ScenarioCompareResponse = {
 }
 
 /**
- * SchoolAnswer
- */
-export type SchoolAnswer = {
-  /**
-   * Value
-   */
-  value: string
-  /**
-   * Name
-   */
-  name: string
-  /**
-   * Town
-   */
-  town: string
-}
-
-/**
  * SchoolBreakdown
  *
  * Breakdown of metrics by school (raw value from CampMinder).
@@ -19735,44 +19717,6 @@ export type SchoolEnrollment = {
    * Number of campers
    */
   count: number
-}
-
-/**
- * SchoolJoin
- */
-export type SchoolJoin = {
-  /**
-   * Value
-   */
-  value: string
-  /**
-   * Town
-   */
-  town: string
-  /**
-   * Name
-   */
-  name: string
-}
-
-/**
- * SchoolLevelsRequest
- */
-export type SchoolLevelsRequest = {
-  /**
-   * Answers
-   */
-  answers: Array<SchoolAnswer>
-}
-
-/**
- * SchoolLevelsResponse
- */
-export type SchoolLevelsResponse = {
-  /**
-   * Joins
-   */
-  joins: Array<SchoolJoin>
 }
 
 /**
@@ -23322,6 +23266,64 @@ export type TotalPercentOutput = {
    * Total Pct
    */
   total_pct: string
+}
+
+/**
+ * TownAnswer
+ *
+ * A school or a synagogue, and where the family that wrote it lives.
+ */
+export type TownAnswer = {
+  /**
+   * Value
+   */
+  value: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Town
+   */
+  town: string
+}
+
+/**
+ * TownAnswersRequest
+ */
+export type TownAnswersRequest = {
+  /**
+   * Answers
+   */
+  answers: Array<TownAnswer>
+}
+
+/**
+ * TownJoin
+ */
+export type TownJoin = {
+  /**
+   * Value
+   */
+  value: string
+  /**
+   * Town
+   */
+  town: string
+  /**
+   * Name
+   */
+  name: string
+}
+
+/**
+ * TownJoinsResponse
+ */
+export type TownJoinsResponse = {
+  /**
+   * Joins
+   */
+  joins: Array<TownJoin>
 }
 
 /**
@@ -34485,7 +34487,7 @@ export type GeoNormalizeApiInternalGeoNormalizePostResponse =
   GeoNormalizeApiInternalGeoNormalizePostResponses[keyof GeoNormalizeApiInternalGeoNormalizePostResponses]
 
 export type SchoolLevelsApiInternalSchoolLevelsPostData = {
-  body: SchoolLevelsRequest
+  body: TownAnswersRequest
   path?: never
   query?: never
   url: '/api/internal/school-levels'
@@ -34505,11 +34507,38 @@ export type SchoolLevelsApiInternalSchoolLevelsPostResponses = {
   /**
    * Successful Response
    */
-  200: SchoolLevelsResponse
+  200: TownJoinsResponse
 }
 
 export type SchoolLevelsApiInternalSchoolLevelsPostResponse =
   SchoolLevelsApiInternalSchoolLevelsPostResponses[keyof SchoolLevelsApiInternalSchoolLevelsPostResponses]
+
+export type CongregationsNearApiInternalCongregationsNearPostData = {
+  body: TownAnswersRequest
+  path?: never
+  query?: never
+  url: '/api/internal/congregations-near'
+}
+
+export type CongregationsNearApiInternalCongregationsNearPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type CongregationsNearApiInternalCongregationsNearPostError =
+  CongregationsNearApiInternalCongregationsNearPostErrors[keyof CongregationsNearApiInternalCongregationsNearPostErrors]
+
+export type CongregationsNearApiInternalCongregationsNearPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: TownJoinsResponse
+}
+
+export type CongregationsNearApiInternalCongregationsNearPostResponse =
+  CongregationsNearApiInternalCongregationsNearPostResponses[keyof CongregationsNearApiInternalCongregationsNearPostResponses]
 
 export type ProcessRequestsApiInternalProcessRequestsPostData = {
   body: ProcessRequestsRequest

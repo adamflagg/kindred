@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
-import { normalisedOuterHtml } from './renderSnapshot'
+import { stateOuterHtml } from './renderSnapshot'
 
 interface GeoQuery {
   data: unknown
@@ -83,7 +83,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'geo-management-page-gaps-loading',
-      normalisedOuterHtml(screen.getByText('Loading gaps...'))
+      stateOuterHtml(screen.getByText('Loading gaps...'))
     )
   })
   it('GeoManagementPage gaps failed', () => {
@@ -92,7 +92,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'geo-management-page-gaps-failed',
-      normalisedOuterHtml(screen.getByText('Failed to load gap data'))
+      stateOuterHtml(screen.getByText('Failed to load gap data'))
     )
   })
   it('CanonicalReferenceList loading', () => {
@@ -101,7 +101,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'canonical-reference-list-loading',
-      normalisedOuterHtml(screen.getByText('Loading entries...'))
+      stateOuterHtml(screen.getByText('Loading entries...'))
     )
   })
   it('CanonicalReferenceList failed', () => {
@@ -110,7 +110,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'canonical-reference-list-failed',
-      normalisedOuterHtml(screen.getByText('Failed to load entries').parentElement as Element)
+      stateOuterHtml(screen.getByText('Failed to load entries').parentElement as Element)
     )
   })
   it('CanonicalReferenceList none', () => {
@@ -119,7 +119,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'canonical-reference-list-none',
-      normalisedOuterHtml(screen.getByText('No entries for this category').parentElement as Element)
+      stateOuterHtml(screen.getByText('No entries for this category').parentElement as Element)
     )
   })
   it('CanonicalReferenceList no results', () => {
@@ -131,7 +131,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'canonical-reference-list-no-results',
-      normalisedOuterHtml(screen.getByText('No results found').parentElement as Element)
+      stateOuterHtml(screen.getByText('No results found').parentElement as Element)
     )
   })
   it('MergeDialog no match', () => {
@@ -151,7 +151,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'merge-dialog-no-match',
-      normalisedOuterHtml(screen.getByText('No matching entries found.'))
+      stateOuterHtml(screen.getByText('No matching entries found.'))
     )
   })
   it('ResolveDialog no match', () => {
@@ -170,7 +170,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'resolve-dialog-no-match',
-      normalisedOuterHtml(screen.getByText('No matching entries found.'))
+      stateOuterHtml(screen.getByText('No matching entries found.'))
     )
   })
   // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
@@ -192,7 +192,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'merge-dialog-search-all-too-short',
-      normalisedOuterHtml(screen.getByText('Type 3+ characters to search all entries.'))
+      stateOuterHtml(screen.getByText('Type 3+ characters to search all entries.'))
     )
   })
   it('ResolveDialog search all, too short', () => {
@@ -212,7 +212,7 @@ describe('state capture: geo lines', () => {
     expectFixture(
       'state',
       'resolve-dialog-search-all-too-short',
-      normalisedOuterHtml(screen.getByText('Type 3+ characters to search all entries.'))
+      stateOuterHtml(screen.getByText('Type 3+ characters to search all entries.'))
     )
   })
 })

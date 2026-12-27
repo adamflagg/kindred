@@ -12,7 +12,7 @@ import { sourceFieldTone } from '../../utils/sourceFieldColors'
 import FirstPickBadge from './FirstPickBadge'
 import { KeyValueRow } from '../../kit/KeyValue'
 import { Card, PanelFold } from '../../kit/CardSurface'
-import { StateLine } from '../../kit/States'
+import { EmptyPanel } from '../../kit/States'
 
 interface ParsedRequestsPanelProps {
   requests: EnhancedBunkRequest[]
@@ -63,10 +63,7 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center">
-              <Users className="text-muted-foreground/40 mx-auto mb-3 h-10 w-10" />
-              <StateLine tone="mutedSm">No parsed bunk requests found</StateLine>
-            </div>
+            <EmptyPanel frame={false} icon={Users} title="No parsed bunk requests found" />
           )}
         </div>
       )}

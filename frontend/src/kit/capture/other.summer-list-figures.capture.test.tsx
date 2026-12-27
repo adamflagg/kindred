@@ -128,7 +128,7 @@ describe('plan 13 capture: summer lander figure columns', () => {
     if (!box) throw new Error('lander box not found')
     const html = normalisedOuterHtml(box)
     // The fixture must hold every figure look the slot captures.
-    for (const needle of ['w-[200px]', 'w-[160px]', 'sm:hidden', 'spinner-lodge h-4']) {
+    for (const needle of ['w-[200px]', 'w-[160px]', 'sm:hidden', 'animate-spin']) {
       expect(html.includes(needle) || html.includes(needle.split(' ').reverse().join(' '))).toBe(
         true
       )

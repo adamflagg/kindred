@@ -145,6 +145,19 @@ class TestOneMaxAndOneStatusPerSession:
         assert result.ag_sessions[0].status == "not_set"
 
     @pytest.mark.asyncio
+    async def test_a_cabins_typed_0_is_no_places_and_its_session_keeps_its_max(
+        self, service, mock_repository, sample_sessions
+    ):
+        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001], 2001: sample_sessions[2001]}
+        mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10, s2001=0)
+
+        result = await service.calculate_availability(year=2026)
+
+        session, cabin = result.sessions[0], result.ag_sessions[0]
+        assert (session.max, session.max_missing, session.status) == (10, None, "open")
+        assert (cabin.max, cabin.status) == (0, "full")
+
+    @pytest.mark.asyncio
     async def test_a_picked_session_still_counts_its_cabins(self, service, mock_repository, sample_sessions):
         mock_repository.fetch_sessions.return_value = sample_sessions
         mock_repository.fetch_availability_config.return_value = typed_maxes(s1001=10, s2001=5)
@@ -464,8 +477,10 @@ class TestDefunctAGHiding:
     """An all-gender cabin CampMinder dropped with nobody in it and no Max is not listed; every other one is."""
 
     @pytest.mark.asyncio
-    async def test_a_dropped_empty_cabin_is_hidden_and_a_live_empty_one_is_not(self, service, mock_repository):
+    @pytest.mark.parametrize("maxes", [{}, {"s2002": 0}], ids=["no Max", "a Max of 0"])
+    async def test_a_dropped_empty_cabin_is_hidden_and_a_live_empty_one_is_not(self, service, mock_repository, maxes):
         """A live cabin with no Max yet leaves its session's Max not set, so staff must be able to see it."""
+        mock_repository.fetch_availability_config.return_value = typed_maxes(**maxes)
         dropped = create_mock_session(2002, "Defunct AG", session_type="ag", parent_id=1001)
         dropped.retired_at = "2026-01-05 00:00:00.000Z"
         mock_repository.fetch_sessions.return_value = {

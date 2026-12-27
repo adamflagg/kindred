@@ -47,7 +47,6 @@ export function SeasonEmptyState({
   const second = priorityLine(priorityDate, today)
   return (
     <EmptyPanel
-      variant="season"
       title={
         <>
           {lead} —{' '}

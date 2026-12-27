@@ -13,6 +13,8 @@ import (
 const (
 	budgetCategory       = "budget"
 	availabilityCategory = "session_availability"
+
+	maxField = "capacity_override"
 )
 
 // registerSessionMaxGuard refuses a session's Max below its budget goal, and a
@@ -26,7 +28,7 @@ func registerSessionMaxGuard(app core.App) {
 }
 
 func guardSessionMax(e *core.RecordRequestEvent) error {
-	field, otherCategory, otherField := "participant_goal", availabilityCategory, "capacity_override"
+	field, otherCategory, otherField := "participant_goal", availabilityCategory, maxField
 	key := e.Record.GetString("config_key")
 	otherKey := strings.TrimPrefix(key, "session_")
 	switch e.Record.GetString("category") {
@@ -40,15 +42,11 @@ func guardSessionMax(e *core.RecordRequestEvent) error {
 		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	}
 
-	// Only a write that can make the pair wrong is checked: a goal that is new or
-	// goes up, a Max that is new or comes down. The rest passes, so a pair already
-	// wrong can be put right, though its two rows are saved one at a time.
-	typed, held := configFigure(e.Record, field), configFigure(e.Record.Original(), field)
-	eases := typed < held
-	if otherCategory == budgetCategory {
-		eases = held != 0 && typed > held
+	typed, risky, err := typedFigure(e, field)
+	if err != nil {
+		return err
 	}
-	if typed == 0 || typed == held || eases {
+	if !risky {
 		return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	}
 	other, err := e.App.FindFirstRecordByFilter("config",
@@ -61,23 +59,59 @@ func guardSessionMax(e *core.RecordRequestEvent) error {
 		return fmt.Errorf("reading the session's %s: %w", otherField, err)
 	}
 
-	goal, limit := typed, configFigure(other, otherField)
-	if otherCategory == budgetCategory {
-		goal, limit = limit, goal
+	against, otherSet, err := configFigure(e.App, other, otherField)
+	if err != nil {
+		return err
 	}
-	if limit != 0 && limit < goal {
+	goal, limit := typed, against
+	if otherCategory == budgetCategory {
+		goal, limit = against, typed
+	}
+	if otherSet && limit < goal {
 		return apis.NewBadRequestError(fmt.Sprintf("Max can't be below the goal (goal %v, Max %v)", goal, limit), nil)
 	}
 	return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 }
 
-// configFigure is one number in a config row's value; 0 when it holds none, which
-// is how a blank Max or goal reads.
-func configFigure(row *core.Record, field string) float64 {
-	var value map[string]any
-	if err := row.UnmarshalJSONField("value", &value); err != nil {
-		return 0 // a date, or the Limited number: no figures in it
+// typedFigure is the number a write saves, and whether it can make the pair wrong:
+// a goal that is new or goes up, a Max that is new or comes down. The rest passes,
+// so a pair already wrong can be put right, though its two rows are saved one at a
+// time.
+func typedFigure(e *core.RecordRequestEvent, field string) (typed float64, risky bool, err error) {
+	typed, isSet, err := configFigure(e.App, e.Record, field)
+	if err != nil || !isSet {
+		return typed, false, err
 	}
-	figure, _ := value[field].(float64)
-	return figure
+	held, wasSet, err := configFigure(e.App, e.Record.Original(), field)
+	if err != nil {
+		return typed, false, err
+	}
+	if field == maxField {
+		return typed, !wasSet || typed < held, nil
+	}
+	return typed, typed > held, nil
+}
+
+// configFigure is one number in a config row's value, and whether it is set. A 0
+// reads as a blank, except an all-gender cabin's Max, where it is no places
+// (owner, 2026-12-26; api/services/session_max.py reads it the same way).
+func configFigure(app core.App, row *core.Record, field string) (figure float64, set bool, err error) {
+	var value map[string]any
+	if row.UnmarshalJSONField("value", &value) != nil {
+		return 0, false, nil //nolint:nilerr // a date, or the Limited number: no figures in it
+	}
+	figure, typed := value[field].(float64)
+	if figure != 0 || !typed || field != maxField {
+		return figure, figure != 0, nil
+	}
+	_, err = app.FindFirstRecordByFilter("camp_sessions",
+		"cm_id = {:cm} && year = {:year} && session_type = 'ag'",
+		map[string]any{"cm": row.GetInt("config_key"), "year": row.GetInt("subcategory")})
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("reading whether %s is an all-gender cabin: %w", row.GetString("config_key"), err)
+	}
+	return 0, true, nil
 }
