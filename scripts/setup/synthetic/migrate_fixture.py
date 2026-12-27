@@ -152,15 +152,7 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
 def _compact_gate_and_write(
     db: Path, artifact: Path, camp_tokens: list[str], source_people_ids: frozenset[int] = frozenset()
 ) -> int:
-    conn = sqlite3.connect(db)
-    conn.execute("VACUUM")
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    conn.close()
-    for suffix in ("-wal", "-shm"):
-        sib = db.with_name(db.name + suffix)
-        if sib.exists():
-            sib.unlink()
+    build_synthetic_db.compact(db)
 
     problems = _leak_problems(db, camp_tokens, source_people_ids)
     if problems:
