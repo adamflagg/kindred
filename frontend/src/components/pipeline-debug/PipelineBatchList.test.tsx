@@ -421,6 +421,12 @@ describe('PipelineBatchList', () => {
       expect(defaultProps.onRowClick).toHaveBeenCalledWith(expect.any(String))
     })
 
+    it('Enter in the name search never reloads the page', () => {
+      render(<PipelineBatchList {...defaultProps} />)
+      // A box inside a form is sent by the browser on Enter, which reloads the page and drops the picked run.
+      expect(screen.getByPlaceholderText('Search names...').closest('form')).toBeNull()
+    })
+
     it('toggles sort indicator on Enter key on sortable header', async () => {
       render(<PipelineBatchList {...defaultProps} />)
       const sortableButton = screen.getByRole('button', { name: 'Camper' })
@@ -484,6 +490,12 @@ describe('PipelineBatchList', () => {
       render(<PipelineBatchList {...defaultProps} items={[cut]} />)
       for (const words of ['Do NOT Share Bunk With', 'requester_not_attending'])
         expect(screen.getByText(words, { selector: 'span' })).toHaveAttribute('title', words)
+    })
+
+    it('names the whole reason, and that it is reciprocal, on the cell', () => {
+      render(<PipelineBatchList {...defaultProps} />)
+      expect(screen.getByTitle('exact_match, reciprocal')).toHaveTextContent('exact_matchRecip')
+      expect(screen.getByTitle('needs_review')).toBeInTheDocument()
     })
 
     it('renders is_reciprocal indicator when true', () => {

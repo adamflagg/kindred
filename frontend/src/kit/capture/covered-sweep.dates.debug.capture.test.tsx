@@ -6,9 +6,10 @@ import { describe, it, vi } from 'vitest'
 import { PromptEditorTab } from '../../components/debug/PromptEditorTab'
 import { PipelineRunSelector } from '../../components/pipeline-debug/PipelineRunSelector'
 import type { PipelineRun } from '../../components/pipeline-debug/types'
+import { aidOptions } from '../../test/aidPicker'
 import { useZone, ZONES } from './dateZones'
 import { expectFixture } from './fixture'
-import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { normalisedOuterHtml } from './renderSnapshot'
 
 vi.mock('../../hooks/useParseAnalysis', () => ({
   usePromptsList: () => ({
@@ -59,8 +60,8 @@ describe.each(ZONES)('debug tool dates in %s', (zone, tag) => {
     expectFixture('date', `prompt-editor-tab-357-${tag}`, normalisedOuterHtml(stamp))
   })
 
-  it('PipelineRunSelector option labels', () => {
-    const { container } = render(
+  it('PipelineRunSelector option labels', async () => {
+    render(
       <PipelineRunSelector
         runs={[
           run('run-a', '2026-07-04T07:00:00Z'),
@@ -76,7 +77,7 @@ describe.each(ZONES)('debug tool dates in %s', (zone, tag) => {
     expectFixture(
       'date',
       `pipeline-run-selector-72-${tag}`,
-      normalisedHtml(container.querySelector('select')!)
+      (await aidOptions('Pipeline run')).join('\n')
     )
   })
 })

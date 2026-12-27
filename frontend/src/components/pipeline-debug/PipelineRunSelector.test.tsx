@@ -13,8 +13,10 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { KIT_FIELD_LABEL } from '../../kit/tokens'
 import { PipelineRunSelector } from './PipelineRunSelector'
 import type { PipelineRun } from './types'
+import { aidOptions, aidPicked, aidPicker, chooseAid } from '../../test/aidPicker'
 
 const mockRuns: PipelineRun[] = [
   {
@@ -65,27 +67,33 @@ describe('PipelineRunSelector', () => {
     expect(screen.getByText(/select a run/i)).toBeInTheDocument()
   })
 
-  it('displays run metadata in dropdown options', () => {
+  it('names the picker with the dark field label', () => {
+    render(<PipelineRunSelector {...defaultProps} />)
+    expect(screen.getByText('Run')).toHaveClass(...KIT_FIELD_LABEL.split(' '))
+  })
+
+  it('displays run metadata in dropdown options', async () => {
     render(<PipelineRunSelector {...defaultProps} selectedRunId={null} />)
 
     // Both runs should be listed
-    const options = screen.getAllByRole('option')
-    // +1 for placeholder option
-    expect(options).toHaveLength(3)
+    // +1 for the "Select a run..." choice, which clears the pick
+    expect(await aidOptions('Pipeline run')).toHaveLength(3)
   })
 
-  it('shows trace count for each run option', () => {
+  it('shows trace count for each run option', async () => {
     render(<PipelineRunSelector {...defaultProps} />)
 
-    expect(screen.getByText(/42 traces/i)).toBeInTheDocument()
-    expect(screen.getByText(/10 traces/i)).toBeInTheDocument()
+    const words = (await aidOptions('Pipeline run')).join(' | ')
+    expect(words).toMatch(/42 traces/i)
+    expect(words).toMatch(/10 traces/i)
   })
 
-  it('shows session info for each run', () => {
+  it('shows session info for each run', async () => {
     render(<PipelineRunSelector {...defaultProps} />)
 
-    expect(screen.getByText(/session: all/i)).toBeInTheDocument()
-    expect(screen.getByText(/session: 1/i)).toBeInTheDocument()
+    const words = (await aidOptions('Pipeline run')).join(' | ')
+    expect(words).toMatch(/session: all/i)
+    expect(words).toMatch(/session: 1/i)
   })
 
   it('shows status breakdown counts for selected run', () => {
@@ -100,20 +108,45 @@ describe('PipelineRunSelector', () => {
   })
 
   it('calls onSelectRun when a run is chosen', async () => {
-    const user = userEvent.setup()
     render(<PipelineRunSelector {...defaultProps} />)
 
-    const select = screen.getByRole('combobox')
-    await user.selectOptions(select, 'run-abc-123')
+    const first = (await aidOptions('Pipeline run')).find((o) => o.includes('42 traces')) ?? ''
+    await chooseAid('Pipeline run', first)
 
     expect(defaultProps.onSelectRun).toHaveBeenCalledWith('run-abc-123')
+  })
+
+  it('says nothing when the run already picked is picked again, so the filters under it stay', async () => {
+    const onSelectRun = vi.fn()
+    render(
+      <PipelineRunSelector
+        {...defaultProps}
+        selectedRunId="run-abc-123"
+        onSelectRun={onSelectRun}
+      />
+    )
+
+    await chooseAid('Pipeline run', /42 traces/)
+    expect(onSelectRun).not.toHaveBeenCalled()
+
+    await chooseAid('Pipeline run', /10 traces/)
+    expect(onSelectRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a long run whole in the open list, and cuts the picked one at the row, never past the page', async () => {
+    render(<PipelineRunSelector {...defaultProps} />)
+
+    await userEvent.click(aidPicker('Pipeline run'))
+    // A run over many sessions names every one of their ids. The kit's own list stops at 320px.
+    const box = screen.getByRole('listbox').parentElement
+    expect(box).toHaveClass('[&_[role=listbox]]:max-w-[80vw]')
+    expect(box).toHaveClass('min-w-0', '[&>button]:min-w-0')
   })
 
   it('highlights the selected run', () => {
     render(<PipelineRunSelector {...defaultProps} selectedRunId="run-abc-123" />)
 
-    const select = screen.getByRole<HTMLSelectElement>('combobox')
-    expect(select.value).toBe('run-abc-123')
+    expect(aidPicked('Pipeline run')).toMatch(/42 traces/)
   })
 
   it('renders pin button for selected run', () => {
