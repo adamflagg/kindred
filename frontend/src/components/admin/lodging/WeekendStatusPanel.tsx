@@ -104,6 +104,7 @@ export function WeekendStatusPanel() {
         error={sessionsQuery.error}
         data={sessionsQuery.data}
         label="weekend sessions"
+        onRetry={() => void sessionsQuery.refetch()}
       >
         {(data) => {
           const sessions = sortWeekendsByDate(data.sessions ?? [])

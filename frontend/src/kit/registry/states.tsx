@@ -2,7 +2,7 @@ import { Tent } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
-import { Busy, LoadError, QueryGuard } from '../QueryGuard'
+import { Busy, LoadError, QueryGuard, FailedLine } from '../QueryGuard'
 import {
   EmptyPanel,
   ErrorPanel,
@@ -104,6 +104,15 @@ export const entries: KitEntry[] = [
     () => (
       <LoadError label="retention" error={new Error('read timed out')} onRetry={() => undefined} />
     )
+  ),
+  entry(
+    'failed-line',
+    'FailedLine',
+    'final',
+    ['kit/QueryGuard.tsx', 'components/SessionList.tsx'],
+    ['load-error', 'line-error'],
+    'One small line with Try again: over a page that keeps its data when a later refresh failed, or, in words of its own, beside something small that could not be read.',
+    () => <FailedLine onRetry={() => undefined} />
   ),
   entry(
     'query-guard',

@@ -60,7 +60,7 @@ import { Chip, ChipLink } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
-import { LoadError } from '../kit/QueryGuard'
+import { LoadError, FailedLine } from '../kit/QueryGuard'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
@@ -254,11 +254,11 @@ export default function AllCampersView() {
   })
 
   // Nothing to list because a read failed: without the sessions every camper is filtered out. A later refresh that
-  // fails keeps the list it had.
+  // fails keeps the list it had, under one line.
   const listError = (campersFailed ? campersError : null) ?? (sessionsFailed ? sessionsError : null)
   const retryList = () => {
-    if (campersFailed) void refetchCampers()
-    if (sessionsFailed) void refetchSessions()
+    if (campersError) void refetchCampers()
+    if (sessionsError) void refetchSessions()
   }
 
   // Fetch bunks for filtering
@@ -605,6 +605,8 @@ export default function AllCampersView() {
           </div>
         </ToolbarRow>
       </PageBandFrame>
+
+      {!listError && (campersError ?? sessionsError) && <FailedLine onRetry={retryList} />}
 
       {/* Results Section */}
       {listError ? (

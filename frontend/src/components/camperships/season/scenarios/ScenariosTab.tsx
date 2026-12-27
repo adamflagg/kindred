@@ -401,9 +401,10 @@ export function ScenariosTab() {
   return (
     <QueryGuard
       isLoading={workspace.isLoading}
-      error={workspace.data ? null : workspace.error}
+      error={workspace.error}
       data={workspace.data}
       label="Scenarios"
+      onRetry={() => void workspace.refetch()}
     >
       {(data) => <Workspace workspace={data} />}
     </QueryGuard>

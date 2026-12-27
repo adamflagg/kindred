@@ -365,13 +365,13 @@ describe('ScoreFigure', () => {
 })
 
 describe('figure strip and band figure', () => {
-  it('strip is one wrapping row; ruled adds the rule and min-h-10', () => {
+  it('strip is one wrapping row; ruled adds the rule and the height of a control', () => {
     const { container } = render(<StatStrip>x</StatStrip>)
     expect(root(container).className).toBe('flex flex-wrap items-center gap-x-6 gap-y-2 text-sm')
     const ruled = render(<StatStrip ruled>x</StatStrip>).container
     expect(root(ruled).className).toBe('border-border/50 border-b py-2.5')
     expect((root(ruled).firstElementChild as HTMLElement).className).toBe(
-      'flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2 text-sm'
+      'flex min-h-[26px] flex-wrap items-center gap-x-6 gap-y-2 text-sm'
     )
   })
 

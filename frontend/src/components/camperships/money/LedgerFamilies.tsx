@@ -185,10 +185,11 @@ export function LedgerFamilies({
       {ledger.data === undefined && <Toolbar left={pickers} />}
       <QueryGuard
         isLoading={ledger.isLoading}
-        // Owner ruling Group 5: a failed background refetch keeps what loaded.
-        error={ledger.data ? null : ledger.error}
+        // Owner ruling Group 5: a failed background refetch keeps what loaded, and the guard says so.
+        error={ledger.error}
         data={ledger.data}
         label="Ledger"
+        onRetry={() => void ledger.refetch()}
       >
         {(data) => (
           <div className="space-y-2">

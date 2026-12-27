@@ -34,7 +34,8 @@ export function AdultJourneySection({
   householdYears?: HouseholdJourneyRow[] | undefined
   onSeeMembers?: (row: HouseholdJourneyRow) => void
 }) {
-  const { history, counts, isLoading, error } = useCamperJourneyWithCurrentYear(personCmId, year)
+  const { history, counts, isLoading, error, refreshFailed, retry } =
+    useCamperJourneyWithCurrentYear(personCmId, year)
   const [open, setOpen] = useState(true)
   const links = householdYearLinks(history, householdYears, year)
   const rows = journeyRowsFromHistory(history, year).map((row, index) => {
@@ -70,6 +71,8 @@ export function AdultJourneySection({
       rows={rows}
       isLoading={isLoading}
       error={error}
+      refreshFailed={refreshFailed}
+      onRetry={retry}
       note={rows.length > 0 ? rows.length : undefined}
       open={open}
       onToggle={() => {

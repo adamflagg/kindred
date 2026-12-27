@@ -988,9 +988,10 @@ export function RulesTab() {
     return (
       <QueryGuard
         isLoading={draft.isLoading}
-        error={draft.data ? null : draft.error}
+        error={draft.error}
         data={draft.data}
         label="the rules draft"
+        onRetry={() => void draft.refetch()}
       >
         {(data) => (
           <ChaptersBody
@@ -1031,9 +1032,10 @@ export function RulesTab() {
   return (
     <QueryGuard
       isLoading={approved.isLoading}
-      error={approved.data ? null : approved.error}
+      error={approved.error}
       data={approved.data}
       label="the rules"
+      onRetry={() => void approved.refetch()}
     >
       {(data) => (
         <ChaptersBody

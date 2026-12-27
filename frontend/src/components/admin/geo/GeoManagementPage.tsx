@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { Checkbox } from '../../../kit/Checkbox'
+import { FailedLine } from '../../../kit/QueryGuard'
+import { KIT_BTN } from '../../../kit/tokens'
 import { ErrorPanel, LoadingBlock } from '../../../kit/States'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { IconTile } from '../../../kit/Tiles'
@@ -58,9 +60,8 @@ export function GeoManagementPage() {
     sourceCanonical: string
   }>({ open: false, sourceCanonical: '' })
 
-  const { data: gaps, isLoading, isError } = useGeoGaps(category, year, activeOnly)
+  const { data: gaps, isLoading, isError, refetch } = useGeoGaps(category, year, activeOnly)
   useGeoPagePrefetch(category, year, activeOnly)
-  const totalGaps = gaps?.total_gaps ?? 0
   const batchResolve = useBatchResolveCoords(category, year)
   const approveMutation = useApproveSuggested(category, year)
   const rejectMutation = useRejectSuggested(category, year)
@@ -154,7 +155,7 @@ export function GeoManagementPage() {
                 variant="toggle"
                 icon={AlertCircle}
                 label="Unresolved"
-                value={nonCanonicalsCount}
+                value={gaps ? nonCanonicalsCount : '—'}
                 alert={nonCanonicalsCount > 0 ? 'red' : null}
                 onClick={() => setNonCanonicalsOpen((prev) => !prev)}
                 testId="stat-unresolved"
@@ -163,7 +164,7 @@ export function GeoManagementPage() {
                 variant="toggle"
                 icon={MapPin}
                 label="Missing Coords"
-                value={coordsCount}
+                value={gaps ? coordsCount : '—'}
                 alert={coordsCount > 0 ? 'amber' : null}
                 onClick={() => setCoordsOpen((prev) => !prev)}
                 testId="stat-missing-coords"
@@ -173,10 +174,18 @@ export function GeoManagementPage() {
             {/* Collapsible sections */}
             {isLoading ? (
               <LoadingBlock>Loading gaps...</LoadingBlock>
-            ) : isError ? (
-              <ErrorPanel title="Failed to load gap data" />
+            ) : isError && !gaps ? (
+              <ErrorPanel
+                title="Failed to load gap data"
+                action={
+                  <button type="button" className={KIT_BTN} onClick={() => void refetch()}>
+                    Try again
+                  </button>
+                }
+              />
             ) : gaps ? (
               <>
+                {isError && <FailedLine className="" onRetry={() => void refetch()} />}
                 <NonCanonicalsPanel
                   grouped={gaps.non_canonical_grouped}
                   ungrouped={gaps.non_canonical_ungrouped}
@@ -230,9 +239,11 @@ export function GeoManagementPage() {
           />
           Active enrollees only
         </label>
-        <ToolbarText variant="mutedSm">
-          {totalGaps} {totalGaps === 1 ? 'gap' : 'gaps'} remaining
-        </ToolbarText>
+        {gaps && (
+          <ToolbarText variant="mutedSm">
+            {gaps.total_gaps} {gaps.total_gaps === 1 ? 'gap' : 'gaps'} remaining
+          </ToolbarText>
+        )}
       </ToolbarRow>
 
       {/* Resolve dialog */}
