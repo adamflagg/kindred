@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import type { SkippedCamper } from '../types/api-generated'
 import SolverProgressModal, {
@@ -96,6 +96,12 @@ describe('SolverProgressModal staff keep-aparts that were not kept', () => {
     ])
   })
 
+  it('shows a cabin as a chip', () => {
+    show({ campers_without_family_request: [{ name: 'Pilar Birdsong', cabin: 'G-7' }] })
+    for (const cabin of ['G-2', 'B-5', 'G-7'])
+      expect(screen.getByText(cabin)).toHaveClass('rounded-full')
+  })
+
   it('says so in the header, and asks nothing before saving', () => {
     show({})
     expect(screen.getByText('Saved, but 2 staff keep-aparts were not kept.')).toBeInTheDocument()
@@ -133,12 +139,52 @@ describe('SolverProgressModal staff keep-aparts that were not kept', () => {
       ],
     })
     expect(screen.getByText('2 campers got none of their family requests')).toBeInTheDocument()
-    expect(lines()).toContain('Pilar Birdsong (G-2), Bruno Rook (B-5)')
+    expect(lines().slice(-2)).toEqual(['Pilar Birdsong G-2', 'Bruno Rook B-5'])
   })
 
   it('says one camper, not one campers', () => {
     show({ campers_without_family_request: [{ name: 'Bruno Rook', cabin: 'B-5' }] })
     expect(screen.getByText('1 camper got none of their family requests')).toBeInTheDocument()
+  })
+})
+
+describe('SolverProgressModal figures', () => {
+  const show = (stats: SolverProgressState['stats']) =>
+    render(
+      <SolverProgressModal state={{ ...completedWithBrokenKeepAparts, stats }} onClose={() => {}} />
+    )
+  const figures = () =>
+    [...screen.getByTestId('solver-figures').children].map((figure) => figure.textContent)
+
+  it('puts every figure of the run in one row', () => {
+    show({
+      satisfied_request_count: 200,
+      total_requests: 220,
+      duration_seconds: 75,
+      assignments_changed: 3,
+      new_assignments: 100,
+    })
+    expect(figures()).toEqual([
+      '200/220 91%Requests satisfied',
+      '3Campers moved',
+      '100New assignments',
+      '1m 15sDuration',
+    ])
+  })
+
+  it('leaves out a figure the run did not report', () => {
+    show({ satisfied_request_count: 0, total_requests: 0, duration_seconds: 5 })
+    expect(figures()).toEqual(['0/0 0%Requests satisfied', '5sDuration'])
+  })
+
+  it('keeps the mark for how it went beside the title, not in a space of its own', () => {
+    show({ satisfied_request_count: 1, total_requests: 1 })
+    const head = screen.getByTestId('solver-head')
+    expect(within(head).getByText('Complete')).toBeInTheDocument()
+    expect(
+      document.querySelectorAll('svg.lucide-circle-check, svg.lucide-check-circle-2')
+    ).toHaveLength(1)
+    expect(head.querySelector('svg.lucide-circle-check, svg.lucide-check-circle-2')).not.toBeNull()
   })
 })
 

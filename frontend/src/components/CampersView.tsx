@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router'
+import { bunkAreaTone } from '../utils/bunkAreaTone'
 import { keepSeason } from '../utils/programUrls'
 import { Home, X, Users } from 'lucide-react'
 import {
@@ -26,22 +27,12 @@ import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
-import type { ChipTone } from '../kit/chipLooks'
 import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON_GREEN, KIT_LINK_CELL } from '../kit/tokens'
-
-// Bunk area color based on bunk prefix with dark mode support
-function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
-  if (!bunkName) return undefined
-  if (bunkName.startsWith('B-')) return 'sky'
-  if (bunkName.startsWith('G-')) return 'pink'
-  if (bunkName.startsWith('AG-')) return 'purple'
-  return 'stone'
-}
 
 interface CampersViewProps {
   sessionId: string // Currently unused but kept for API compatibility

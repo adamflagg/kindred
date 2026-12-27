@@ -155,7 +155,7 @@ it('names the staff keep-aparts a run did not keep, and the campers it left out'
   expect(await screen.findByText('Saved, but 1 staff keep-apart was not kept.')).toBeInTheDocument()
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     'Pilar Birdsong and Odette Fairweather, both in G-2',
-    'Odette Fairweather (G-2)',
+    'Odette Fairweather G-2',
   ])
 })
 
@@ -183,6 +183,6 @@ it('does not say a camper the save skipped is in the cabin the solver picked', a
   expect(await screen.findByText('Optimization finished!')).toBeInTheDocument()
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     'Odette Fairweather: cabin G-2 was not found',
-    'Pilar Birdsong (G-2)',
+    'Pilar Birdsong G-2',
   ])
 })

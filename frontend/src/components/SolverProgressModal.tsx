@@ -5,7 +5,7 @@
  * that shows meaningful feedback during the optimization process.
  */
 
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { DialogFrame } from '../kit/DialogFrame'
 import {
@@ -22,10 +22,9 @@ import {
   X,
   Minimize2,
 } from 'lucide-react'
-import { Card } from '../kit/CardSurface'
+import { Chip } from '../kit/Chip'
+import { FigureStrip, StripFigure } from '../kit/FigureStrip'
 import { ErrorPanel } from '../kit/States'
-import { TEXT_LOOK } from '../kit/textLooks'
-import { StatTile } from '../kit/Tiles'
 import {
   KIT_BODY,
   KIT_BTN,
@@ -36,6 +35,7 @@ import {
 } from '../kit/tokens'
 import { skippedHeading } from '../services/solver'
 import type { SkippedCamper } from '../types/api-generated'
+import { bunkAreaTone } from '../utils/bunkAreaTone'
 
 // Solver progress phases
 export type SolverPhase =
@@ -266,44 +266,35 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** One thing staff should know about the run: a heading, why it happened, a line each, and what to do. */
 function Notice({
-  tone,
   title,
   why,
-  lines = [],
   next,
+  children,
 }: {
-  tone: 'rose' | 'amber'
   title: string
   why?: string
-  lines?: ReactNode[]
   next?: string | false | undefined
+  /** The lines, as list items. */
+  children?: ReactNode
 }) {
-  const ink = tone === 'rose' ? TEXT_LOOK.warnText : KIT_WARN_INK
-  const body = (
-    <div className={`${KIT_BODY} flex items-start gap-2.5`}>
-      <AlertTriangle className={`${ink} mt-0.5 h-4 w-4 flex-shrink-0`} />
+  return (
+    <div className={`${KIT_WARN_LINE} ${KIT_BODY} flex items-start gap-2 px-3 py-2`}>
+      <AlertTriangle className={`${KIT_WARN_INK} mt-0.5 h-4 w-4 flex-shrink-0`} />
       <div className="min-w-0 flex-1">
-        <b className={ink}>{title}</b>
+        <b className={KIT_WARN_INK}>{title}</b>
         {why && <p className={KIT_SMALL}>{why}</p>}
-        {lines.length > 0 && (
-          <ul className="mt-1 space-y-1">
-            {lines.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ul>
-        )}
+        {children}
         {next && <p className={`${KIT_SMALL} mt-1`}>{next}</p>}
       </div>
     </div>
   )
-  return tone === 'rose' ? (
-    <Card surface="flat" pad="3" tint="rose">
-      {body}
-    </Card>
-  ) : (
-    <div className={`${KIT_WARN_LINE} p-3`}>{body}</div>
-  )
 }
+
+const CabinChip = ({ name }: { name: string }) => (
+  <Chip shape="pill" tone={bunkAreaTone(name)}>
+    {name}
+  </Chip>
+)
 
 /** Everything the finished run could not do, worst first. */
 function RunNotices({ stats }: { stats: SolverResultStats }) {
@@ -315,56 +306,57 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
   return (
     <>
       {skipped.length > 0 && (
-        <Notice
-          tone="amber"
-          title={skippedHeading(skipped.length)}
-          lines={skipped.map(({ name, reason }) => `${name}: ${reason}`)}
-        />
+        <Notice title={skippedHeading(skipped.length)}>
+          <ul className="mt-1 space-y-0.5">
+            {skipped.map(({ person_cm_id, name, reason }) => (
+              <li key={person_cm_id}>{`${name}: ${reason}`}</li>
+            ))}
+          </ul>
+        </Notice>
       )}
       {keepAparts.length > 0 && (
         <Notice
-          tone="rose"
           title={`${plural(keepAparts.length, 'staff keep-apart')} not kept`}
           why="No plan could meet every staff and family request, so the solver set some aside to give everyone a cabin."
-          lines={keepAparts.map(({ names: [one, other], cabin, gaveWayFor }) => (
-            <>
-              <b>{one}</b> and <b>{other}</b>, both in {cabin}
-              {gaveWayFor !== undefined && `, so ${gaveWayFor} gets a family request`}
-            </>
-          ))}
           next={stats.saved && 'To fix one, move a camper on the board.'}
-        />
+        >
+          <ul className="mt-1 space-y-0.5">
+            {keepAparts.map(({ names: [one, other], cabin, gaveWayFor }) => (
+              <li key={`${one}|${other}|${cabin}`}>
+                <b>{one}</b> and <b>{other}</b>, both in <CabinChip name={cabin} />
+                {gaveWayFor !== undefined && `, so ${gaveWayFor} gets a family request`}
+              </li>
+            ))}
+          </ul>
+        </Notice>
       )}
       {/* #1638 Stream C — parent "keep-apart" overridden by a parent "bunk-with". */}
       {parentYields.length > 0 && (
         <Notice
-          tone="rose"
           title={`${parentYields.length} parent “do-not-bunk”${parentYields.length === 1 ? '' : 's'} overridden`}
-          lines={parentYields.map(
-            (y) =>
-              `${y.subjectName} ↔ ${y.targetName} — placed together to honor ${y.protectedCamperName}'s only parent request; ${y.subjectName}'s parent asked to keep them apart`
-          )}
-        />
+        >
+          <ul className="mt-1 space-y-0.5">
+            {parentYields.map((y) => (
+              <li key={`${y.subjectName}|${y.targetName}`}>
+                {`${y.subjectName} ↔ ${y.targetName} — placed together to honor ${y.protectedCamperName}'s only parent request; ${y.subjectName}'s parent asked to keep them apart`}
+              </li>
+            ))}
+          </ul>
+        </Notice>
       )}
       {leftOut.length > 0 && (
-        <Notice
-          tone="amber"
-          title={`${plural(leftOut.length, 'camper')} got none of their family requests`}
-          lines={[
-            leftOut.map(({ name, cabin }, i) => (
-              <Fragment key={i}>
-                {i > 0 && ', '}
-                <span className="whitespace-nowrap">
-                  <b>{name}</b> ({cabin})
-                </span>
-              </Fragment>
-            )),
-          ]}
-        />
+        <Notice title={`${plural(leftOut.length, 'camper')} got none of their family requests`}>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+            {leftOut.map(({ name, cabin }) => (
+              <li key={`${name}|${cabin}`} className="whitespace-nowrap">
+                <b>{name}</b> <CabinChip name={cabin} />
+              </li>
+            ))}
+          </ul>
+        </Notice>
       )}
       {impossible > 0 && (
         <Notice
-          tone="amber"
           title={`${plural(impossible, 'request')} skipped`}
           why="Open Pre-Check for the breakdown by reason"
         />
@@ -403,6 +395,8 @@ export default function SolverProgressModal({
   const isFailed = phase === 'failed'
   const brokenKeepAparts = isComplete ? (stats?.staff_keep_aparts_broken?.length ?? 0) : 0
 
+  const Mark = brokenKeepAparts > 0 ? AlertTriangle : CheckCircle2
+
   let sublabel = config.sublabel
   if (isFailed && saveFailed) sublabel = 'Problem saving the results'
   if (brokenKeepAparts > 0)
@@ -439,12 +433,15 @@ export default function SolverProgressModal({
       {/* The card never outgrows the screen: only the notices scroll, so the figures and Done stay in view. */}
       <div className="relative flex max-h-[calc(100dvh-2rem)] flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between px-6 pt-5 pb-4">
-          <div className="flex items-start gap-3">
-            {brokenKeepAparts > 0 && (
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 ring-2 ring-amber-200 dark:from-amber-900/50 dark:to-orange-900/50 dark:ring-amber-800">
-                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-              </div>
+        <div
+          data-testid="solver-head"
+          className={`flex items-start justify-between px-5 pt-4 ${isComplete ? 'pb-3' : 'pb-4'}`}
+        >
+          <div className="flex items-start gap-2.5">
+            {isComplete && (
+              <Mark
+                className={`mt-1 h-5 w-5 flex-shrink-0 ${brokenKeepAparts > 0 ? KIT_WARN_INK : config.color}`}
+              />
             )}
             <div>
               <h2 className="font-display text-foreground text-xl font-bold">{config.label}</h2>
@@ -521,48 +518,25 @@ export default function SolverProgressModal({
         {/* Results display for completed state */}
         {isComplete && stats && (
           <>
-            {brokenKeepAparts === 0 && (
-              <div className="flex justify-center pt-4 pb-6">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-green-100 to-emerald-100 ring-4 ring-green-200 dark:from-green-900/50 dark:to-emerald-900/50 dark:ring-green-800">
-                  <CheckCircle2 className="h-8 w-8 text-green-600 dark:text-green-400" />
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3 px-6 pb-3">
-              <StatTile
-                variant="metric"
-                icon={Target}
-                label="Requests Satisfied"
+            <FigureStrip testId="solver-figures">
+              <StripFigure
                 value={`${satisfied}/${total}`}
-                subtitle={formatPercentage(satisfied, total)}
-              />
-              <StatTile
-                variant="metric"
-                icon={Clock}
-                label="Duration"
-                value={formatTime(stats.duration_seconds ?? elapsedSeconds)}
+                note={formatPercentage(satisfied, total)}
+                label="Requests satisfied"
               />
               {stats.assignments_changed !== undefined && (
-                <StatTile
-                  variant="metric"
-                  icon={ArrowRight}
-                  label="Campers Moved"
-                  value={stats.assignments_changed}
-                  subtitle={stats.assignments_changed === 0 ? 'No changes needed' : undefined}
-                />
+                <StripFigure value={stats.assignments_changed} label="Campers moved" />
               )}
               {stats.new_assignments !== undefined && (
-                <StatTile
-                  variant="metric"
-                  icon={Users}
-                  label="New Assignments"
-                  value={stats.new_assignments}
-                />
+                <StripFigure value={stats.new_assignments} label="New assignments" />
               )}
-            </div>
+              <StripFigure
+                value={formatTime(stats.duration_seconds ?? elapsedSeconds)}
+                label="Duration"
+              />
+            </FigureStrip>
 
-            <div className="min-h-0 space-y-3 overflow-y-auto px-6 pb-4">
+            <div className="min-h-0 space-y-2 overflow-y-auto px-5 pt-3 empty:hidden">
               <RunNotices stats={stats} />
             </div>
           </>
@@ -586,8 +560,8 @@ export default function SolverProgressModal({
 
         {/* Action button */}
         {!isInProgress && (
-          <div className="border-border border-t px-6 pb-5">
-            <button onClick={onClose} className={`${KIT_BTN} mt-4 w-full`}>
+          <div className="px-5 py-3">
+            <button onClick={onClose} className={`${KIT_BTN} w-full`}>
               {isComplete ? 'Done' : 'Close'}
             </button>
           </div>
