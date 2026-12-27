@@ -503,19 +503,11 @@ export default function BunkSocialGraphModal({
           {/* Navigation - responsive layout */}
           {!hideNavigation && sessionBunks.length > 1 && (
             <div className="flex items-center gap-1 sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:transform sm:gap-2">
-              <button
-                onClick={handlePreviousBunk}
-                className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
-                title="Previous bunk"
-              >
-                <ChevronLeft className="h-6 w-6 sm:h-5 sm:w-5" />
+              <button onClick={handlePreviousBunk} className={KIT_GLYPH_BTN} title="Previous bunk">
+                <ChevronLeft className="h-4 w-4" />
               </button>
-              <button
-                onClick={handleNextBunk}
-                className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
-                title="Next bunk"
-              >
-                <ChevronRight className="h-6 w-6 sm:h-5 sm:w-5" />
+              <button onClick={handleNextBunk} className={KIT_GLYPH_BTN} title="Next bunk">
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           )}

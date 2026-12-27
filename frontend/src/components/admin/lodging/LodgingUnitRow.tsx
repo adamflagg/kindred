@@ -22,7 +22,7 @@
  * spacing primitive already used everywhere else on this surface.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { KIT_LINK_SM } from '../../../kit/tokens'
+import { KIT_LINK_SM, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { Bath } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
@@ -155,7 +155,7 @@ export function LodgingUnitRow({
             type="button"
             onClick={onDeactivate}
             aria-label={`Deactivate ${unit.name}`}
-            className={KIT_LINK_SM}
+            className={KIT_LINK_SM_DANGER}
           >
             Deactivate
           </button>

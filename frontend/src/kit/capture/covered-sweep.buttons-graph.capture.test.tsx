@@ -8,8 +8,6 @@ import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
 const props = {
-  showLabels: true,
-  onToggleLabels: vi.fn(),
   showHelp: false,
   onToggleHelp: vi.fn(),
   isExpanded: false,

@@ -9,7 +9,6 @@ export { GRADE_COLORS, EDGE_COLORS, STATUS_COLORS, EDGE_LABELS, ZOOM_SETTINGS } 
 export {
   getCytoscapeStyles,
   createGraphElements,
-  type CytoscapeStyleOptions,
   type GraphNodeData,
   type GraphEdgeData,
   type ShowEdgesSettings,

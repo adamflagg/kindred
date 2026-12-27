@@ -35,7 +35,7 @@ export function PrePhase1Detail({
       {/* INPUT */}
       <KeyValueGroup label="Input">
         <div className="bg-muted rounded-lg p-3">
-          <p className="text-muted-foreground mb-1 text-xs font-medium">Original Text</p>
+          <p className="text-muted-foreground mb-1 text-xs font-semibold">Original Text</p>
           <p className="text-foreground text-sm break-words">
             {data.original_text || <em className="text-muted-foreground">empty</em>}
           </p>
@@ -73,7 +73,7 @@ export function PrePhase1Detail({
       <KeyValueGroup label="Output">
         {data.cleaned_text && data.cleaned_text !== data.original_text ? (
           <div className="bg-muted rounded-lg p-3">
-            <p className="text-muted-foreground mb-1 text-xs font-medium">Cleaned Text</p>
+            <p className="text-muted-foreground mb-1 text-xs font-semibold">Cleaned Text</p>
             <p className="text-foreground text-sm break-words">{data.cleaned_text}</p>
           </div>
         ) : (

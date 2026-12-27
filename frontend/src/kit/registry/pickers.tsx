@@ -221,20 +221,11 @@ export const entries: KitEntry[] = [
       'components/admin/lodging/JotformFormCard.tsx',
       'components/admin/lodging/UnitAmenityFieldset.tsx',
       'components/admin/lodging/UnitIdentityFields.tsx',
-      'components/pipeline-debug/NewTraceModal.tsx',
       'components/weekend/AssignFamilyModal.tsx',
       'components/weekend/WriteInCard.tsx',
-      'pages/summer/SolverDebugPage/SweepPanel.tsx',
     ],
     ['picker.picker-field'],
     'Every native select beside a field, in the field dress until it is a Picker.'
-  ),
-  native(
-    'picker.native-solver-filter',
-    'solverFilter',
-    ['pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
-    ['picker.native-field'],
-    'Captured native select look solverFilter.'
   ),
   native(
     'picker.native-chart-zoom',
@@ -256,20 +247,6 @@ export const entries: KitEntry[] = [
     ['components/metrics/CompareYearSelector.tsx'],
     ['picker.native-forecast-week', 'picker.native-field'],
     'Captured native select look compareYear.'
-  ),
-  native(
-    'picker.native-parse-filter',
-    'parseFilter',
-    ['components/debug/ParseAnalysisFilters.tsx'],
-    ['picker.native-field'],
-    'Captured native select look parseFilter.'
-  ),
-  native(
-    'picker.native-run-select',
-    'runSelect',
-    ['components/pipeline-debug/PipelineRunSelector.tsx'],
-    ['picker.native-field'],
-    'Captured native select look runSelect.'
   ),
   native(
     'picker.native-audit-person',

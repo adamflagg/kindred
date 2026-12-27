@@ -1,3 +1,4 @@
+import { KIT_CARD_HEADING } from '../../../kit/tokens'
 import type { ConflictDetectionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
 import { Badge } from './DataRow'
@@ -19,10 +20,10 @@ export function ConflictDetail({
 }: ConflictDetailProps) {
   return (
     <div className="space-y-5">
-      <div className="border-border border-b pb-4">
+      <div className="border-border border-b pb-3">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="text-foreground text-base font-semibold">Conflict Detection</h3>
+            <h3 className={KIT_CARD_HEADING}>Conflict Detection</h3>
             <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
               Checks enrollment status, session assignment, and attendance conflicts
             </p>

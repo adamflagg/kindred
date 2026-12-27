@@ -4,27 +4,13 @@
  */
 
 import type { ReactNode } from 'react'
-import {
-  Download,
-  Eye,
-  EyeOff,
-  ZoomIn,
-  ZoomOut,
-  Maximize,
-  Maximize2,
-  Minimize2,
-  HelpCircle,
-} from 'lucide-react'
+import { Download, ZoomIn, ZoomOut, Maximize, Maximize2, Minimize2, HelpCircle } from 'lucide-react'
 import { MenuPanel } from '../../kit/MenuPanel'
 import { menuItemClass } from '../../kit/menuStyles'
 import { useEffect, useRef, useState } from 'react'
 import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON } from '../../kit/tokens'
 
 export interface GraphControlsProps {
-  /** Whether labels are visible */
-  showLabels: boolean
-  /** Toggle label visibility */
-  onToggleLabels: () => void
   /** Whether help panel is visible */
   showHelp: boolean
   /** Toggle help panel visibility */
@@ -46,8 +32,6 @@ export interface GraphControlsProps {
 }
 
 export default function GraphControls({
-  showLabels,
-  onToggleLabels,
   showHelp,
   onToggleHelp,
   isExpanded,
@@ -60,16 +44,6 @@ export default function GraphControls({
 }: GraphControlsProps) {
   return (
     <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-      {/* Label toggle: hidden at every width. Its old `flex hidden` never showed it, so the button set (#3803)
-          keeps it hidden; showing it is a new control, for its own change. */}
-      <button
-        onClick={onToggleLabels}
-        className={showLabels ? `${KIT_GLYPH_BTN_ON} hidden!` : `${KIT_GLYPH_BTN} hidden!`}
-        title={showLabels ? 'Hide labels' : 'Show labels'}
-      >
-        {showLabels ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-      </button>
-
       {/* Help Toggle - Hidden on mobile */}
       <button
         onClick={onToggleHelp}

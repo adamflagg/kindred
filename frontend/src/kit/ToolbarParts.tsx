@@ -16,7 +16,6 @@ export type ToolbarRowVariant =
   | 'scenarioFilter'
   | 'scenarioFilterWrap'
   | 'bulkLock'
-  | 'solverFilters'
   | 'roster'
   | 'bulkFriend'
   | 'velocityControls'
@@ -55,7 +54,6 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
     'container mx-auto px-4 py-3',
     'flex items-center justify-between gap-4',
   ],
-  solverFilters: ['relative mb-4 flex items-center gap-3 text-sm'],
   // the inner row only: the card around it is kit Card's (here and for velocity below)
   roster: ['mb-3 flex flex-wrap items-center justify-between gap-3'],
   bulkFriend: [
@@ -118,8 +116,6 @@ export type ToolbarTextVariant =
   | 'dangerSm'
   | 'dangerLine'
   | 'controlLabelXs'
-  | 'filtersHead'
-  | 'semiboldSm'
   | 'countSm'
   | 'groupHeading'
   | 'hintXs'
@@ -158,11 +154,6 @@ const TOOLBAR_TEXTS: Record<ToolbarTextVariant, { tag: TextTag; className: strin
   dangerSm: { tag: 'span', className: 'text-destructive text-sm' },
   dangerLine: { tag: 'div', className: 'text-destructive flex items-center gap-2 text-sm' },
   controlLabelXs: { tag: 'label', className: 'text-muted-foreground text-xs font-medium' },
-  filtersHead: {
-    tag: 'div',
-    className: 'text-forest-600 dark:text-forest-400 flex items-center gap-2',
-  },
-  semiboldSm: { tag: 'span', className: 'text-sm font-semibold' },
   countSm: { tag: 'span', className: 'text-muted-foreground text-sm tabular-nums' },
   groupHeading: { tag: 'h3', className: 'text-foreground mb-2 text-sm font-medium' },
   hintXs: { tag: 'p', className: 'text-muted-foreground mt-1 text-xs' },

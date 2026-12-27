@@ -58,6 +58,7 @@ vi.mock('../../../services/lodgingCrud', () => ({
 
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
+import { KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 
 // One client per TEST, built outside the render path. Constructing it inside
@@ -181,6 +182,13 @@ describe('LodgingAreasDrawer', () => {
 
     expect(moveDown.parentElement).toBe(name.parentElement)
     expect(deleteButton.parentElement).toBe(name.parentElement)
+  })
+
+  it('draws Delete as a red link', async () => {
+    render(<LodgingAreasDrawer open onClose={vi.fn()} />, { wrapper })
+
+    const remove = await screen.findByRole('button', { name: 'Delete North Zone' })
+    expect(remove.className).toBe(KIT_LINK_SM_DANGER)
   })
 
   it('renders no Map centre inputs — there is no map to place them against (#2397)', async () => {
