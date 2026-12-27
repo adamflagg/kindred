@@ -224,8 +224,8 @@
     "kit/DefinitionNotes.tsx": 1
   },
   "rawDateFormat": {
-    "kit/dateFormats.ts": 5,
-    "kit/WeekCard.tsx": 2
+    "kit/dateFormats.ts": 4,
+    "kit/WeekCard.tsx": 1
   },
   "handStyledButton": {
     "components/admin/lodging/AliasUnitPicker.tsx": 1,
@@ -385,7 +385,7 @@
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/covered-sweep.tsx#button": 50,
     "kit/registry/covered-sweep.tsx#cut": 2,
-    "kit/registry/covered-sweep.tsx#date": 14,
+    "kit/registry/covered-sweep.tsx#date": 12,
     "kit/registry/covered-sweep.tsx#note": 3,
     "kit/registry/covered-sweep.tsx#type": 14,
     "kit/registry/forms.tsx#checkbox": 24,

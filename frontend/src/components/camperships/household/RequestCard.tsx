@@ -6,7 +6,7 @@ import { ExternalLink } from 'lucide-react'
 
 import { CampMinderIcon } from '../../icons'
 import { costReasonLower } from './costReasons'
-import { formatCampDateTime } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import type { AidView } from '../view/asOf'
 import { Money } from '../../../kit/MoneyText'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -209,7 +209,7 @@ interface RequestCardProps {
 
 /** "Oct 7": the day a stored time falls on, at camp. */
 function costDay(iso: string): string {
-  return formatCampDateTime(iso).split(' ').slice(0, 2).join(' ')
+  return formatShortDate(campDay(iso))
 }
 
 /**

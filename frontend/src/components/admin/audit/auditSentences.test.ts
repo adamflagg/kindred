@@ -17,6 +17,7 @@ import {
   fieldChanges,
   formatValue,
   sentenceText,
+  whenLabel,
   whenTitle,
   type SentencePart,
 } from './auditSentences'
@@ -615,7 +616,7 @@ describe('describeEntry', () => {
         ended: null,
       })
     )
-    expect(got).toMatch(/^previewed as \[Registrar\], from \d\d:\d\d \(no end recorded\)$/)
+    expect(got).toMatch(/^previewed as \[Registrar\], from \d{1,2}:\d\d [AP]M \(no end recorded\)$/)
   })
 })
 
@@ -788,7 +789,13 @@ describe('fieldChanges', () => {
 
 describe('whenTitle', () => {
   it('carries the seconds and the IP', () => {
-    const title = whenTitle(entry({ ip: '10.0.20.5' }))
-    expect(title).toMatch(/\d\d:\d\d:07 · IP 10\.0\.20\.5$/)
+    const at = entry({ created: '2026-09-25T23:20:07Z', ip: '10.0.20.5' })
+    expect(whenTitle(at)).toBe('Fri, Sep 25, 2026, 4:20:07 PM · IP 10.0.20.5')
+  })
+})
+
+describe('whenLabel', () => {
+  it('is the West Coast day and 12-hour clock', () => {
+    expect(whenLabel('2026-09-25T23:20:07Z')).toBe('Fri, Sep 25, 4:20 PM')
   })
 })

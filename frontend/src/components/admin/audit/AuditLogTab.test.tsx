@@ -102,7 +102,7 @@ describe('AuditLogTab', () => {
     expect(within(roleRow).getByText('Roles')).toBeTruthy()
     expect(roleRow.textContent).toContain('edited the Finance role')
     expect(within(roleRow).getByText('Alex Rivera')).toBeTruthy()
-    expect(roleRow.querySelector('td')?.getAttribute('title')).toMatch(/:07 · IP 10\.0\.20\.5$/)
+    expect(roleRow.querySelector('td')?.getAttribute('title')).toMatch(/:07 AM · IP 10\.0\.20\.5$/)
     // PB Admin rows name the collection and record id under the sentence.
     expect(pbRow.textContent).toContain('config k3j9x2m1q8r4t7w')
     // A role grant is an Access row, not Roles.

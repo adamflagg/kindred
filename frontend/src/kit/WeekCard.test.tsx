@@ -97,13 +97,27 @@ describe('WeekCard', () => {
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('✓')
-    expect(rows[0]).toHaveTextContent('10:14')
+    expect(rows[0]).toHaveTextContent('10:14 AM')
     expect(rows[1]).toHaveTextContent('!')
     expect(rows[1]).toHaveTextContent('Tue')
     expect(screen.getByText('An approval is overdue')).toHaveAttribute(
       'title',
       'An approval is overdue'
     )
+  })
+
+  it('reads "Today" for an item with a day and no hour, and still the time for one at midnight', () => {
+    const midnight = '2031-04-17T07:00:00Z' // 00:00 camp time, today
+    renderCard(
+      [
+        { kind: 'overdue', at: midnight, day_only: true, words: 'Rivera waiting 14+ days' },
+        { kind: 'accepted', at: midnight, day_only: false, words: 'Johnson accepted' },
+        { kind: 'overdue', at: '2031-04-15T07:00:00Z', day_only: true, words: 'Garcia waiting' },
+      ],
+      () => null
+    )
+    const times = screen.getAllByRole('listitem').map((row) => row.lastElementChild?.textContent)
+    expect(times).toEqual(['Today', '12:00 AM', 'Tue'])
   })
 
   it('links only the name an item marks, in bold, and leaves the rest of its words plain (audit R23)', () => {

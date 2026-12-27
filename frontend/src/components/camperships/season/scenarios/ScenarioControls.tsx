@@ -72,7 +72,7 @@ export function RenameBox({
 
 /**
  * The pile, in the Season tab row's right-hand slot before Approve… (owner, 2026-10-10, toolbar fit E): "56 held ·
- * Oct 8, 4:18 am", with the full pile sentence as its title, then Update Applications (the pile changes only there,
+ * Oct 8, 4:18 AM", with the full pile sentence as its title, then Update Applications (the pile changes only there,
  * owner line 683). The lead keeps the toolbar's type size, so it reads as it did on the toolbar.
  */
 export function ScenarioPile(props: {

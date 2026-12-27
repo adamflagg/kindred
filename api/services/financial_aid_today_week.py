@@ -329,6 +329,7 @@ class _Item:
     href_kind: HrefKind = "none"
     name: str = ""  # the link's words when they do not come from a household (a funder, a rules section)
     person: int = 0  # the camper a camper request's item names (ruling 18); 0 = a household-level item
+    day_only: bool = False  # `at` is a day's camp midnight, not a moment something happened (WeekFeedOut.day_only)
 
 
 def _fmt(template: str, **fixed: str | int) -> Callable[[str], str]:
@@ -557,6 +558,7 @@ class TodayWeekService:
                         late.household_cm_id,
                         "household",
                         person=late.person_cm_id,
+                        day_only=True,
                     )
                 )
         if families or development:  # a caller with no section sees no funder or grant item
@@ -606,6 +608,7 @@ def _out(item: _Item, names: _Names) -> WeekFeedOut:
     return WeekFeedOut(
         kind=item.kind,
         at=item.at,
+        day_only=item.day_only,
         words=words,
         name=linked,
         household_cm_id=item.household,

@@ -2,13 +2,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { describe, expect, it } from 'vitest'
 
 import { ZONES, useZone } from './capture/dateZones'
-import {
-  formatCampMoment,
-  formatDateLook,
-  formatDayRange,
-  formatPrintStamp,
-  type DateLook,
-} from './dateFormats'
+import { formatDateLook, formatDayRange, formatPrintStamp, type DateLook } from './dateFormats'
 
 type Oracle = (at: Date, timeZone?: string) => string
 
@@ -47,20 +41,14 @@ const LOOKS: Record<DateLook, Oracle> = {
         timeZone
       )
     ),
-  usClock24: (at, timeZone) =>
-    at.toLocaleTimeString(
-      'en-US',
-      withZone({ hour: '2-digit', minute: '2-digit', hour12: false }, timeZone)
-    ),
-  usClock24Seconds: (at, timeZone) =>
+  usClockSeconds: (at, timeZone) =>
     at.toLocaleTimeString(
       'en-US',
       withZone(
         {
-          hour: '2-digit',
+          hour: 'numeric',
           minute: '2-digit',
           second: '2-digit',
-          hour12: false,
         },
         timeZone
       )
@@ -186,15 +174,5 @@ describe('formatDayRange', () => {
 describe('formatPrintStamp (#68)', () => {
   it('reads as "Thu Oct 15, 2026, 4:12 PM" in camp time', () => {
     expect(formatPrintStamp(new Date('2026-10-15T23:12:00Z'))).toBe('Thu Oct 15, 2026, 4:12 PM')
-  })
-})
-
-describe('formatCampMoment', () => {
-  it('says as of when, on camp time', () => {
-    expect(formatCampMoment('2027-02-03T22:10:00Z')).toBe('Feb 3, 2:10 pm')
-  })
-
-  it('hands back what it cannot read', () => {
-    expect(formatCampMoment('not a moment')).toBe('not a moment')
   })
 })

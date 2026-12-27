@@ -15,10 +15,10 @@ import {
   describeCompareBasis,
 } from '../../pages/metrics/registration/overviewCompareBasis'
 import { shortDate } from '../../components/weekend/bunkingRequest'
-import { clockTime, whenLabel, whenTitle } from '../../components/admin/audit/auditSentences'
+import { whenLabel, whenTitle } from '../../components/admin/audit/auditSentences'
 import { editedLine } from '../../components/notes/subjectNoteModel'
 import { formatPriorityDate } from '../../hooks/useRegistrationDates'
-import { formatCampMoment, formatDayRange, formatPrintStamp } from '../dateFormats'
+import { formatDayRange, formatPrintStamp } from '../dateFormats'
 
 const DAYS = ['2026-01-05', '2026-07-04', '2026-12-31']
 const STAMPS = ['2026-07-04 07:00:00.000Z', '2026-07-04T23:30:00Z', '2026-12-31 08:15:00.000Z']
@@ -91,7 +91,6 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
 
   it('auditSentences', () => {
     golden('audit-sentences', tag, {
-      clockTime: STAMPS.map((s) => clockTime(s)),
       whenLabel: STAMPS.map((s) => whenLabel(s)),
       whenTitle: STAMPS.flatMap((s) => [
         whenTitle({ created: s, ip: '203.0.113.7' } as never),
@@ -115,14 +114,6 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
       formatPriorityDate('2026-11-11 00:00:00.000Z'),
       formatPriorityDate('nope'),
     ])
-  })
-
-  it('controlsModel formatCampMoment', () => {
-    golden(
-      'controls-model',
-      tag,
-      [...STAMPS, 'bad'].map((s) => formatCampMoment(s))
-    )
   })
 
   it('printStamp', () => {

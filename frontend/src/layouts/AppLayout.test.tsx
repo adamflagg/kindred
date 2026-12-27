@@ -722,7 +722,7 @@ describe('AppLayout requests upload label', () => {
       renderAppLayout()
       const line = screen.getByText(/^Assignments synced 6h ago$/)
       const hover = line.closest('[title]')?.getAttribute('title') ?? ''
-      expect(hover).toContain('Apr 22 05:00')
+      expect(hover).toContain('Apr 22, 5:00 AM')
       expect(hover).toContain('created 1')
     } finally {
       vi.useRealTimers()

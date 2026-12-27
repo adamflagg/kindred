@@ -83,18 +83,37 @@ export function formatLongDate(iso: string): string {
   return `${formatShortDate(iso)}, ${String(day.year)}`
 }
 
-/** "Apr 9 16:05": a stored time on camp time, 24-hour (history.html B). Anything unreadable comes back unchanged. */
-export function formatCampDateTime(iso: string): string {
+/** The pieces of a stored moment on camp time; null when it cannot be read. */
+function campParts(
+  iso: string,
+  options: Intl.DateTimeFormatOptions
+): ((type: Intl.DateTimeFormatPartTypes) => string) | null {
   const at = new Date(iso)
-  if (Number.isNaN(at.getTime())) return iso
+  if (Number.isNaN(at.getTime())) return null
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: CAMP_TIME_ZONE,
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
+    ...options,
   }).formatToParts(at)
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${part('month')} ${part('day')} ${part('hour')}:${part('minute')}`
+  return (type) => parts.find((p) => p.type === type)?.value ?? ''
+}
+
+/**
+ * "4:05 PM": a stored moment's clock on camp time. The app writes every time this way, 12-hour (owner, 2026-12-26);
+ * `test/campTime.guard.test.ts` holds it. Anything unreadable comes back unchanged.
+ */
+export function formatCampTime(iso: string): string {
+  const part = campParts(iso, { hour: 'numeric', minute: '2-digit', hour12: true })
+  return part === null ? iso : `${part('hour')}:${part('minute')} ${part('dayPeriod')}`
+}
+
+/** "Apr 9, 4:05 PM": a stored moment on camp time. Anything unreadable comes back unchanged. */
+export function formatCampDateTime(iso: string): string {
+  const part = campParts(iso, { month: 'short', day: 'numeric' })
+  return part === null ? iso : `${part('month')} ${part('day')}, ${formatCampTime(iso)}`
+}
+
+/** "2027-04-09 16:05": a stored moment in a CSV cell, on camp time. Sortable, so 24-hour; never for a page. */
+export function campDayTime(iso: string): string {
+  const part = campParts(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return part === null ? iso : `${campDay(iso)} ${part('hour')}:${part('minute')}`
 }
