@@ -42,6 +42,7 @@ import type {
 import { useYear } from '../hooks/useCurrentYear'
 import { useAuth } from '../contexts/AuthContext'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
+import { useAppChromeHeight } from '../hooks/useAppChromeHeight'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { needsBed } from '../utils/friendGroupRules'
@@ -295,6 +296,7 @@ export default function ScenarioComparisonPage() {
   const currentYear = useYear()
   const { user, isLoading: authLoading } = useAuth()
   const { fetchWithAuth } = useApiWithAuth()
+  const chromeHeight = useAppChromeHeight()
 
   // State for scenario selection
   const [leftScenarioId, setLeftScenarioId] = useState<string>('production')
@@ -874,7 +876,11 @@ export default function ScenarioComparisonPage() {
   }
 
   return (
-    <div className="bg-background min-h-screen">
+    <div
+      className="bg-background min-h-screen"
+      // The pickers stick under the app header, and the figures under the pickers.
+      style={{ '--app-chrome-h': `${String(chromeHeight)}px` } as React.CSSProperties}
+    >
       {/* Header - matches card-lodge style with rounded corners, dark mode aware */}
       <BackBand
         backTo={keepSeason(`/summer/session/${sessionUrlSegment}/bunks`, search)}
@@ -903,7 +909,10 @@ export default function ScenarioComparisonPage() {
       />
 
       {/* Scenario Selectors */}
-      <div className="bg-background border-border sticky top-0 z-10 mt-4 border-b">
+      <div
+        data-testid="compare-pickers"
+        className="bg-background border-border z-10 mt-4 border-b lg:sticky lg:top-[var(--app-chrome-h)]"
+      >
         <div className="container mx-auto px-4 py-3">
           <div className="flex flex-col items-center gap-4 lg:flex-row lg:gap-8">
             {/* Left Scenario */}
@@ -1000,7 +1009,7 @@ export default function ScenarioComparisonPage() {
           />
         ) : (
           <div className="grid gap-9 lg:grid-cols-[312px_minmax(0,1fr)]">
-            <aside className="self-start lg:sticky lg:top-24">
+            <aside className="self-start lg:sticky lg:top-[calc(var(--app-chrome-h)+7.75rem)]">
               <HowTheyCompare
                 isLoading={isValidationLoading}
                 error={validationError}

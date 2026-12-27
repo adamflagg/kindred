@@ -184,7 +184,13 @@ it('keeps the scores beside the list, on both views, when the cabins cannot be r
   reads.failing.add(FROM_CAMPMINDER)
   await compare()
   const heading = screen.getByRole('heading', { name: 'How they compare' })
-  expect(heading.closest('aside')).toHaveClass('lg:sticky')
+  // The pickers stay under the app header and the figures under the pickers, so neither hides the other.
+  const pickers = screen.getByTestId('compare-pickers')
+  expect(pickers).toHaveClass('lg:sticky', 'lg:top-[var(--app-chrome-h)]')
+  expect(heading.closest('aside')).toHaveClass(
+    'lg:sticky',
+    'lg:top-[calc(var(--app-chrome-h)+7.75rem)]'
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Split View' }))
   expect(screen.getByRole('heading', { name: 'How they compare' })).toBeInTheDocument()
 })
