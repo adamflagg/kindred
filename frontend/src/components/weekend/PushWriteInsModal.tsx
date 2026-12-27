@@ -121,18 +121,19 @@ interface PushedNames {
  *
  * `add` buildings always write their draft rows unconditionally; `remove`
  * buildings only write a removal when staff decided 'remove' (their
- * actionable default, but staff may have flipped it to 'keep').
- * `conflict`-class replacements are deliberately NOT named — the ruling
- * scopes naming to unconditional creates and deletes, not to a resolved
- * conflict, which the deck has already shown both sides of.
+ * actionable default, but staff may have flipped it to 'keep'). A conflict
+ * settled for the scenario is both, as the push counts it: its live rows go
+ * and its draft rows come, so each heading counts the lines under it.
  */
 function pushedNamesFor(preview: PushPreview, decisions: Record<string, Decision>): PushedNames {
+  const isReplaced = (b: PushBuildingReport) =>
+    b.cls === 'conflict' && decisions[b.key] === 'scenario'
   return {
     added: preview.buildings
-      .filter((b) => b.cls === 'add')
+      .filter((b) => b.cls === 'add' || isReplaced(b))
       .flatMap((b) => b.draft.map((row) => row.occupant_name)),
     removed: preview.buildings
-      .filter((b) => b.cls === 'remove' && decisions[b.key] === 'remove')
+      .filter((b) => (b.cls === 'remove' && decisions[b.key] === 'remove') || isReplaced(b))
       .flatMap((b) => b.live.map((row) => row.occupant_name)),
   }
 }

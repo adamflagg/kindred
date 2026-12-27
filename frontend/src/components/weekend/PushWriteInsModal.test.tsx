@@ -541,6 +541,43 @@ describe('PushWriteInsModal — push execution (Task 10)', () => {
     expect(screen.queryByTestId('push-result-kept')).toBeNull()
   })
 
+  // A replaced cabin is one removal and one add in the push's own counts, so without its names a heading said 2 over one
+  // line. A cabin where CampMinder's write-in was kept is neither.
+  it.each([
+    [
+      'scenario',
+      '2Added',
+      [['Kitchen crew'], ['H. Osei']],
+      '2Removed',
+      [['G. Whitfield'], ['F. Moreau']],
+    ],
+    ['keep', '1Added', [['Kitchen crew']], '1Removed', [['F. Moreau']]],
+  ])('a conflict settled as %s: every heading counts the lines under it', async (side, ...said) => {
+    const user = userEvent.setup()
+    const replaced = side === 'scenario' ? 1 : 0
+    mockExecuteWriteInPush.mockResolvedValue({
+      push_id: 'push_457',
+      added: 1 + replaced,
+      removed: 1 + replaced,
+      replaced,
+      kept: 1 - replaced,
+      matched: 1,
+      no_op: false,
+    })
+    renderModal(PREVIEW)
+    await user.click(await screen.findByRole('button', { name: /review 2 decisions/i }))
+    if (side === 'keep') {
+      await user.click(screen.getByRole('button', { name: 'On CampMinder now' }))
+    }
+    await user.click(screen.getByRole('button', { name: 'Push' }))
+    expect([
+      await heading('push-result-added'),
+      lines('push-result-added'),
+      await heading('push-result-removed'),
+      lines('push-result-removed'),
+    ]).toEqual(said)
+  })
+
   it('success screen counts what was replaced, kept and matched', async () => {
     mockExecuteWriteInPush.mockResolvedValue({ ...PUSH_RESULT, replaced: 2, kept: 3, matched: 4 })
     renderModal(ADD_ONLY_PREVIEW)
