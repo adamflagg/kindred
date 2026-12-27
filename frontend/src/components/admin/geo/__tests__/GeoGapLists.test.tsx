@@ -27,9 +27,11 @@ const NONE: GapsResponse = {
   total_gaps: 0,
 }
 
-function draw(gaps: GapsResponse, filling = false) {
+function draw(gaps: GapsResponse, { filling = false, activeOnly = true } = {}) {
   const on = { onResolve: vi.fn(), onFillAll: vi.fn() }
-  render(<GeoGapLists gaps={gaps} category="school" filling={filling} {...on} />)
+  render(
+    <GeoGapLists gaps={gaps} category="school" activeOnly={activeOnly} filling={filling} {...on} />
+  )
   return on
 }
 const rowOf = (name: string) => screen.getByText(name).closest('li') as HTMLElement
@@ -59,6 +61,13 @@ describe('GeoGapLists', () => {
     expect(rowOf('Oak Valley Middle')).toHaveTextContent('CA 3, NV 1')
   })
 
+  // Without the tick box the server counts a camper once per session, whatever became of it.
+  it('counts sign-ups, not campers, when everyone is in', () => {
+    draw(GAPS, { activeOnly: false })
+    expect(rowOf('Hillcrest High')).toHaveTextContent('9 sign-ups')
+    expect(rowOf('Lakeside Academy')).toHaveTextContent(/1 sign-up(?!s)/)
+  })
+
   it('opens a name to match with its kind', async () => {
     const { onResolve } = draw(GAPS)
     await userEvent.click(within(rowOf('Oak Valley Middle')).getByRole('button'))
@@ -78,7 +87,7 @@ describe('GeoGapLists', () => {
   })
 
   it('cannot start filling them in twice', () => {
-    draw(GAPS, true)
+    draw(GAPS, { filling: true })
     expect(screen.getByRole('button', { name: 'Filling...' })).toBeDisabled()
   })
 

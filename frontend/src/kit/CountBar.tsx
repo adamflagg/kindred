@@ -21,8 +21,8 @@ export interface CountBarPart {
 
 const FILL: Readonly<Record<CountBarTone, string>> = {
   done: 'bg-forest-500 dark:bg-forest-400',
-  ask: 'bg-amber-400 dark:bg-amber-500',
-  open: 'bg-red-400 dark:bg-red-500',
+  ask: 'bg-amber-400 dark:bg-amber-400/90',
+  open: 'bg-red-400 dark:bg-red-400/90',
 }
 
 export function CountBar({

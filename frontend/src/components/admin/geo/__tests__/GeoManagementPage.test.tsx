@@ -147,9 +147,26 @@ describe('GeoManagementPage', () => {
     expect(screen.queryByText(/is matched|on the map/)).not.toBeInTheDocument()
   })
 
+  it('draws no counts beside the failed panel, not even ones read earlier', () => {
+    vi.mocked(useGeoGaps).mockReturnValueOnce({
+      ...gapsRead,
+      isError: true,
+    } as unknown as ReturnType<typeof useGeoGaps>)
+    renderPage()
+    expect(screen.getByText('Failed to load gap data')).toBeInTheDocument()
+    expect(screen.queryByTestId('count-bar-key')).not.toBeInTheDocument()
+  })
+
   it('renders active enrollees toggle', () => {
     renderPage()
     expect(screen.getByLabelText(/active enrollees/i)).toBeInTheDocument()
+  })
+
+  it('counts campers while only active enrollees are in, and sign-ups when everyone is', async () => {
+    renderPage()
+    expect(screen.getByText('5 campers')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByLabelText(/active enrollees/i))
+    expect(screen.getByText('5 sign-ups')).toBeInTheDocument()
   })
 
   it('calls useGeoPagePrefetch with current category, year, and activeOnly', () => {
