@@ -173,6 +173,16 @@ describe('AidHouseholdPage (§6.3)', () => {
     expect(asked).toContain(1000001)
   })
 
+  it('puts the adults on one line of the band and how to reach them on the next, with no household number (owner 2026-12-26)', () => {
+    renderAt('/aid/households/1000001')
+    const band = screen
+      .getByRole('heading', { level: 1 })
+      .closest<HTMLElement>('.rounded-xl') as HTMLElement
+    expect(within(band).getByText('Samuel Johnson')).toHaveClass('block')
+    expect(within(band).getByText(/^555-0100 · Riverside, CA · as of /)).toBeInTheDocument()
+    expect(band).not.toHaveTextContent('1000001')
+  })
+
   it('keeps the cards plain, and the holds without actions, for view only', () => {
     result = {
       data: householdPage({
