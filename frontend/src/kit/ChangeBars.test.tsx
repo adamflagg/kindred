@@ -139,6 +139,29 @@ describe('ChangeBars', () => {
     )
   })
 
+  it('rings the picked place in the line of those that did not change too', () => {
+    show([...ROWS, row('Boston, MA', 2, 2)], { onPick: vi.fn(), selected: 'Fremont, NE' })
+    const ring = (name: string) => screen.getByRole('button', { name }).className
+    expect(ring('Fremont, NE')).toContain('ring-primary')
+    expect(ring('Boston, MA')).not.toContain('ring-primary')
+  })
+
+  it('says on paper that it is the first 14, in place of the button nobody can press there', async () => {
+    show([...many(20, 3, 1, 'Down'), ...many(15, 1, 3, 'Up'), ...many(30, 1, 1, 'Same')])
+    expect(screen.getByText('The first 14 on each side')).toHaveClass('hidden', 'print:block')
+    const all = screen.getByRole('button', { name: /^Show all/ })
+    expect(all.closest('[data-app-chrome]')).not.toBeNull()
+    await userEvent.click(all)
+    expect(screen.queryByText('The first 14 on each side')).toBeNull()
+    // "and 10 more" is true on paper too; the way back is not
+    const more = screen.getByRole('button', { name: 'and 10 more' })
+    expect(more.closest('[data-app-chrome]')).toBeNull()
+    await userEvent.click(more)
+    expect(
+      screen.getByRole('button', { name: 'Show the first 20' }).closest('[data-app-chrome]')
+    ).not.toBeNull()
+  })
+
   it('has no buttons without onPick', () => {
     show(ROWS)
     expect(screen.queryByRole('button')).toBeNull()

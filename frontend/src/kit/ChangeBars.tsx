@@ -136,10 +136,12 @@ function SameLine({
   rows,
   words,
   onPick,
+  selected,
 }: {
   readonly rows: readonly ChangeRow[]
   readonly words: string
   readonly onPick: Pick
+  readonly selected: string | null
 }) {
   const [all, setAll] = useState(false)
   const more = rows.length - SAME_SHOWN
@@ -152,7 +154,9 @@ function SameLine({
           {onPick ? (
             <button
               type="button"
-              className="hover:text-foreground cursor-pointer text-left underline decoration-dotted underline-offset-4"
+              className={`hover:text-foreground cursor-pointer text-left underline decoration-dotted underline-offset-4 ${
+                selected === row.name ? 'ring-primary rounded-sm ring-2' : ''
+              }`}
               onClick={() => onPick(row)}
             >
               {row.name}
@@ -167,7 +171,13 @@ function SameLine({
       {more > 0 && (
         <>
           {all ? ' ' : ', '}
-          <button type="button" className={KIT_LINK_INLINE} onClick={() => setAll(!all)}>
+          {/* "and N more" is true on paper too; the way back is a control only */}
+          <button
+            type="button"
+            data-app-chrome={all || undefined}
+            className={KIT_LINK_INLINE}
+            onClick={() => setAll(!all)}
+          >
             {all ? `Show the first ${String(SAME_SHOWN)}` : `and ${formatCount(more)} more`}
           </button>
         </>
@@ -256,7 +266,18 @@ export function ChangeBars({
       )}
       {longest > SIDE_SHOWN && (
         <div className="text-center">
-          <button type="button" className={KIT_LINK_CELL} onClick={() => setAll(!all)}>
+          {!all && (
+            <p className="text-muted-foreground hidden text-sm print:block">
+              The first {SIDE_SHOWN}
+              {both && ' on each side'}
+            </p>
+          )}
+          <button
+            type="button"
+            data-app-chrome
+            className={KIT_LINK_CELL}
+            onClick={() => setAll(!all)}
+          >
             {all
               ? `Show the first ${String(SIDE_SHOWN)}${both ? ' on each side' : ''}`
               : both
@@ -274,6 +295,7 @@ export function ChangeBars({
               : `No change in ${formatCount(same.length)}:`
           }
           onPick={onPick}
+          selected={selected}
         />
       )}
     </div>

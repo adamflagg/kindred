@@ -205,10 +205,11 @@ export default function GeoAnalysis() {
     setSelectedItem((prev) => (prev === name ? null : name))
   }
 
-  // A place this season has nobody from opens the other season's campers
+  // A place this season has nobody from opens the other season's campers. Every press opens a list, so none takes the
+  // ring off
   const openPlace = ({ name, now }: { name: string; now: number }) => {
     if (category === 'region') return
-    handleItemClick(name)
+    setSelectedItem(name)
     const filter = { type: category, value: name, label: name }
     if (now > 0) setFilter(filter)
     else otherSeason.setFilter(filter)

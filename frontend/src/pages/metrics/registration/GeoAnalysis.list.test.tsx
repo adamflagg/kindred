@@ -209,6 +209,15 @@ describe('GeoAnalysis, two seasons', () => {
     expect(setFilter).toHaveBeenCalledOnce()
   })
 
+  it('keeps the ring on a place whose campers are opened twice', async () => {
+    show(query(DATA), query(COMPARED))
+    const place = () => screen.getByRole('button', { name: /Riverside, CA/ })
+    await userEvent.click(place())
+    await userEvent.click(place())
+    expect(setFilter).toHaveBeenCalledTimes(2)
+    expect(place().className).toContain('ring-primary')
+  })
+
   it("reads last season's list on the day its numbers are counted at, and at the final with none", () => {
     show(
       query(DATA),
