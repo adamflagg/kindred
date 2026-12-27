@@ -105,14 +105,23 @@ export function WeekendStatsBar({
     notes.push(
       unconfirmed >= unitsTotal && unitsTotal > 0
         ? 'No cabin amenities confirmed yet'
-        : `${String(unconfirmed)} of ${String(unitsTotal)} cabins have unconfirmed amenities`
+        : `${String(unconfirmed)} of ${String(unitsTotal)} cabins ${unconfirmed === 1 ? 'has' : 'have'} unconfirmed amenities`
     )
   }
   const unresolvedAliases = counts.unresolved_aliases ?? 0
-  if (unresolvedAliases > 0) notes.push(`${String(unresolvedAliases)} cabin names need mapping`)
+  if (unresolvedAliases > 0)
+    notes.push(
+      unresolvedAliases === 1
+        ? '1 cabin name needs mapping'
+        : `${String(unresolvedAliases)} cabin names need mapping`
+    )
   const missingAllocation = counts.units_missing_allocation ?? 0
   if (missingAllocation > 0)
-    notes.push(`${String(missingAllocation)} cabins have no allocation default`)
+    notes.push(
+      missingAllocation === 1
+        ? '1 cabin has no allocation default'
+        : `${String(missingAllocation)} cabins have no allocation default`
+    )
 
   return (
     <TabRowFigures>

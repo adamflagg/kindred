@@ -164,6 +164,18 @@ describe('the figures over the summer board (owner, 2026-12-26: up beside the ta
     expect(screen.getByRole('button', { name: left })).toBeInTheDocument()
   })
 
+  // The list the amber words open counts them too (kindred#1416): the count and the list must agree.
+  it('counts a camper whose bunk is not in this session as needing one', () => {
+    const stranded = { id: '8', gender: 'M', session_cm_id: 1, assigned_bunk: 'gone' }
+    const inMixed = { id: '9', gender: 'M', session_cm_id: 1, assigned_bunk: 'n' }
+    const { container } = show({
+      selectedArea: 'boys',
+      campers: [stranded, inMixed] as unknown as Camper[],
+    })
+    expect(container.textContent).toContain('0 of 2 placed, 1 bunk')
+    expect(screen.getByRole('button', { name: '1 needs a bunk' })).toBeInTheDocument()
+  })
+
   it('says nothing in amber when everyone in the area is placed', () => {
     show({ selectedArea: 'girls' })
     expect(

@@ -186,6 +186,23 @@ describe('WeekendStatsBar', () => {
     expect(screen.getByText(/2 cabins have no allocation default/)).toBeInTheDocument()
   })
 
+  it('says one cabin name, one cabin', () => {
+    const { container } = render(
+      <WeekendStatsBar
+        counts={counts({
+          unresolved_aliases: 1,
+          units_missing_allocation: 1,
+          units_unconfirmed: 1,
+        })}
+        spotsNeeded={223}
+        spacesUnmeasured={0}
+      />
+    )
+    expect(figures(container).at(-1)).toBe(
+      '1 of 82 cabins has unconfirmed amenities, 1 cabin name needs mapping, 1 cabin has no allocation default'
+    )
+  })
+
   it('treats absent count fields as zero rather than rendering undefined', () => {
     const { container } = render(
       <WeekendStatsBar counts={{}} spotsNeeded={0} spacesUnmeasured={0} />

@@ -6,6 +6,7 @@
 import { Segmented } from '../../kit/Segmented'
 import { TabRowFigure, TabRowFigures, TabRowTodo } from '../../kit/TabRowFigures'
 import type { Bunk, Camper } from '../../types/app-types'
+import { getEffectivelyUnassignedCampers } from '../bunkingBoardHelpers'
 
 export type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -77,7 +78,8 @@ export default function AreaFilterBar({
   const cabinIds = new Set(cabins.map((bunk) => bunk.id))
   const people = campers.filter((camper) => camperIn(camper, selectedArea, agSessions))
   const placed = people.filter((c) => c.assigned_bunk && cabinIds.has(c.assigned_bunk)).length
-  const left = people.filter((c) => !c.assigned_bunk).length
+  // Every bunk, not the area's: the same rule as the list it opens, so a bunk outside this session counts as none.
+  const left = getEffectivelyUnassignedCampers(people, bunks).length
 
   return (
     <>
