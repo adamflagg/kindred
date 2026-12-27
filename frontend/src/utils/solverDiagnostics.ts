@@ -35,7 +35,11 @@ export function nameBrokenKeepAparts(
     .map((pair): BrokenKeepApart => ({
       names: [full(pair.subject_cm), full(pair.target_cm)],
       cabin: pair.bunk_name,
-      ...(pair.protected_camper_cm !== null && { gaveWayFor: first(pair.protected_camper_cm) }),
+      ...(pair.protected_camper_cm !== null && {
+        gaveWayFor: (first(pair.subject_cm) === first(pair.target_cm) ? full : first)(
+          pair.protected_camper_cm
+        ),
+      }),
     }))
     .sort((a, b) => byName(a.cabin, b.cabin) || byName(a.names[0], b.names[0]))
 }

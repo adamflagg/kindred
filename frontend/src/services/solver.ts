@@ -134,7 +134,7 @@ export interface SolverDiagnostics {
   impossibilityReport: ImpossibilityReport | null
 }
 
-/** Raw parent do-not-bunk yield as it rides in stats.request_validation (#1638 Stream C). cm_ids only. */
+/** A parent do-not-bunk that yielded, its pair in one cabin, in stats.request_validation (#1638 Stream C). cm_ids only. */
 export interface ParentNbwYieldRaw {
   nbw_request_id: string
   subject_cm: number

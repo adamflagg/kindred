@@ -186,3 +186,46 @@ it('does not say a camper the save skipped is in the cabin the solver picked', a
     'Pilar Birdsong G-2',
   ])
 })
+
+const RUN_WITH_PARENT_YIELD = {
+  success: true,
+  saved: true,
+  stats: {
+    request_validation: {
+      impossible_requests: 0,
+      affected_campers: 0,
+      parent_nbw_yielded: [
+        {
+          nbw_request_id: 'n1',
+          subject_cm: 1,
+          target_cm: 2,
+          protected_parent_request_id: 'p1',
+          protected_camper_cm: 2,
+        },
+      ],
+    },
+  },
+}
+
+it('names a family do-not-bunk that gave way', async () => {
+  outcome.current = RUN_WITH_PARENT_YIELD
+  runSolver()
+
+  expect(await screen.findByText(/do-not-bunk.* overridden/)).toBeInTheDocument()
+  expect(screen.getByRole('listitem')).toHaveTextContent('Pilar Birdsong ↔ Odette Fairweather')
+})
+
+it.each([1, 2])(
+  'does not say a pair was placed together when the save skipped camper %i',
+  async (person_cm_id) => {
+    outcome.current = {
+      ...RUN_WITH_PARENT_YIELD,
+      skipped: [{ person_cm_id, name: 'The skipped one', reason: 'cabin G-2 was not found' }],
+    }
+    runSolver()
+
+    expect(await screen.findByText('Optimization finished!')).toBeInTheDocument()
+    expect(screen.queryByText(/placed together/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/overridden/)).not.toBeInTheDocument()
+  }
+)

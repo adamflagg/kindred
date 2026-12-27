@@ -56,6 +56,11 @@ def _left_out(output: DirectSolverOutput) -> list[dict[str, Any]]:
     return left_out
 
 
+def _parent_yields(output: DirectSolverOutput) -> tuple[int, list[tuple[int, int]]]:
+    rv = output.stats["request_validation"]
+    return rv["parent_nbw_yielded_count"], [(y["subject_cm"], y["target_cm"]) for y in rv["parent_nbw_yielded"]]
+
+
 class TestStaffSeparationsBroken:
     def test_the_fallback_lists_only_the_pair_it_put_together(self, config: Any) -> None:
         """Three campers kept apart from each other and two cabins: one pair has to share."""
@@ -131,6 +136,36 @@ class TestStaffSeparationsBroken:
 
         assert _cabins(output)[A] == _cabins(output)[B]
         assert _broken(output) == []
+
+
+class TestParentSeparationsThatGaveWay:
+    """A family's do-not-bunk, set aside for the other family's only wish."""
+
+    def test_a_pair_that_shares_a_cabin_is_listed(self, config: Any) -> None:
+        persons, bunks = _two_cabins()
+        requests = [_staff_apart("ab", A, B, "bunk_request_form"), make_request("wish", requester=B, requestee=A)]
+
+        output = _solve(make_input(persons, bunks, requests), config)
+
+        assert _cabins(output)[A] == _cabins(output)[B]
+        assert _parent_yields(output) == (1, [(A, B)])
+
+    def test_a_pair_the_finished_cabins_keep_apart_is_not(self, config: Any) -> None:
+        """Everyone asks for A and they can't all fit, so B's wish, which a staff rule is against, is the one missed."""
+        persons, bunks = _two_cabins()
+        others = [p.campminder_person_id for p in persons if p.campminder_person_id not in (A, B)]
+        requests = [
+            _staff_apart("ab", A, B, "bunk_request_form"),
+            make_request("wish", requester=B, requestee=A),
+            _staff_apart("staff", A, B),
+            *(make_request(f"wish{cm}", requester=cm, requestee=A) for cm in others),
+        ]
+
+        output = _solve(make_input(persons, bunks, requests), config)
+
+        assert output.break_glass_used is True
+        assert _cabins(output)[A] != _cabins(output)[B]
+        assert _parent_yields(output) == (0, [])
 
 
 class TestCampersWithoutFamilyRequest:

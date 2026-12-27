@@ -68,8 +68,8 @@ class RequestValidationSummary(_RequestValidationSummaryBase, total=False):
     staff_nbw_yielded_count: int
     staff_nbw_yielded: list[dict[str, Any]]
     # Parent not_bunk_with separations that yielded to a sole-MP parent bunk_with
-    # (#1638 Stream C). Same entry shape as staff_nbw_yielded. Consumed by the
-    # notice in the solver results window.
+    # (#1638 Stream C), where the finished cabins put the pair together. Same entry
+    # shape as staff_nbw_yielded. Consumed by the notice in the solver results window.
     parent_nbw_yielded_count: int
     parent_nbw_yielded: list[dict[str, Any]]
     # What the finished cabins did not honour; the results window lists both. staff_nbw_yielded is a plan

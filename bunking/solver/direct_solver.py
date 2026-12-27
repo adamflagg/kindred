@@ -1757,9 +1757,16 @@ class DirectBunkingSolver:
         )
 
         # Parent NBW yields (#1638 Stream C) — sole-MP parent separations that
-        # yielded to a sole-MP parent bunk_with. Populated at add_constraints time.
-        self.request_validation_summary["parent_nbw_yielded_count"] = len(self.parent_nbw_yields)
-        self.request_validation_summary["parent_nbw_yielded"] = list(self.parent_nbw_yields)
+        # yielded to a sole-MP parent bunk_with. Planned at add_constraints time; only the pairs
+        # the final cabins put together are reported, since break-glass can still keep one apart.
+        parent_nbw_yielded = [
+            y
+            for y in self.parent_nbw_yields
+            if y["subject_cm"] in person_to_bunk
+            and person_to_bunk[y["subject_cm"]] == person_to_bunk.get(y["target_cm"])
+        ]
+        self.request_validation_summary["parent_nbw_yielded_count"] = len(parent_nbw_yielded)
+        self.request_validation_summary["parent_nbw_yielded"] = parent_nbw_yielded
 
         # PR1 symmetric met/total counts -- mirror the bucket-aware unmet keys
         # above with positive-side counts. Consumers (debug page) derive unmet

@@ -303,7 +303,9 @@ export default function SessionView() {
           ),
           // #1638 Stream C — resolve parent-NBW yields to names for its notice.
           parent_separation_yields: resolveYields(
-            result.stats?.request_validation?.parent_nbw_yielded,
+            validation?.parent_nbw_yielded?.filter(
+              (y) => !skipped.has(y.subject_cm) && !skipped.has(y.target_cm)
+            ),
             camperNameById
           ),
         })

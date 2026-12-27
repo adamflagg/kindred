@@ -100,7 +100,7 @@ describe('SolverProgressModal staff keep-aparts that were not kept', () => {
     show({})
     expect(
       screen.getByText(
-        'No plan could meet every staff and family request, so the solver put these pairs in one cabin.'
+        'The solver found no plan that meets every staff and family request, so it put these pairs in one cabin.'
       )
     ).toBeInTheDocument()
   })
@@ -332,8 +332,19 @@ describe('SolverProgressModal skipped campers', () => {
     expect(screen.getByText("The solver's cabin was not saved for 1 camper")).toBeInTheDocument()
   })
 
+  it('says they keep the cabin they had', () => {
+    show([PILAR, TARIQ])
+    expect(screen.getByText('They stay where they were.')).toBeInTheDocument()
+  })
+
+  it('says it of one camper, not of several', () => {
+    show([PILAR])
+    expect(screen.getByText('This camper stays where they were.')).toBeInTheDocument()
+  })
+
   it('says nothing when everyone was saved', () => {
     show([])
     expect(screen.queryByText(/was not saved/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/where they were/)).not.toBeInTheDocument()
   })
 })

@@ -60,7 +60,7 @@ export interface ResolvedParentSeparationYield {
 export interface BrokenKeepApart {
   names: [string, string]
   cabin: string
-  /** First name of the camper who gets a family request because the keep-apart gave way. */
+  /** Who gets a family request because the keep-apart gave way: a first name, or the full one if the pair share it. */
   gaveWayFor?: string
 }
 
@@ -307,7 +307,14 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
   return (
     <>
       {skipped.length > 0 && (
-        <Notice title={skippedHeading(skipped.length)}>
+        <Notice
+          title={skippedHeading(skipped.length)}
+          next={
+            skipped.length === 1
+              ? 'This camper stays where they were.'
+              : 'They stay where they were.'
+          }
+        >
           <ul className="mt-1 space-y-0.5">
             {skipped.map(({ person_cm_id, name, reason }) => (
               <li key={person_cm_id}>{`${name}: ${reason}`}</li>
@@ -318,7 +325,7 @@ function RunNotices({ stats }: { stats: SolverResultStats }) {
       {keepAparts.length > 0 && (
         <Notice
           title={`${plural(keepAparts.length, 'staff keep-apart')} not kept`}
-          why="No plan could meet every staff and family request, so the solver put these pairs in one cabin."
+          why="The solver found no plan that meets every staff and family request, so it put these pairs in one cabin."
           next={stats.saved && 'To fix one, move a camper on the board.'}
         >
           <ul className="mt-1 space-y-0.5">

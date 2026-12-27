@@ -70,6 +70,14 @@ describe('naming what a run set aside', () => {
     ])
   })
 
+  it('gives the full name of who it gave way for when both have the same first name', () => {
+    const raw = [{ subject_cm: 1, target_cm: 5, bunk_name: 'G-2', protected_camper_cm: 5 }]
+    const board = [...CAMPERS, { person_cm_id: 5, first_name: 'Pilar', last_name: 'Rook' }]
+    expect(nameBrokenKeepAparts(raw, board)).toEqual([
+      { names: ['Pilar Birdsong', 'Pilar Rook'], cabin: 'G-2', gaveWayFor: 'Pilar Rook' },
+    ])
+  })
+
   it('names each camper in cabin order, then by name', () => {
     const raw = [
       { person_cm: 1, bunk_name: 'G-10' },
