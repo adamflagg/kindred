@@ -57,7 +57,7 @@ import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
 import { NO_HEADCOUNT_TITLE, NoSizeMark } from './NoSizeMark'
 import type { Decision } from './PushWriteInsModal'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 
 export interface PushDecisionDeckProps {
   /** Pre-filtered by the caller to `cls === 'conflict' || cls === 'remove'`. */
@@ -732,12 +732,7 @@ export function PushDecisionDeck({
         <p className="text-muted-foreground text-sm">
           {`${String(decidedCount)} / ${String(buildings.length)} decided`}
         </p>
-        <button
-          type="button"
-          className={BUTTON_LOOK.lodgePrimary}
-          disabled={pushDisabled}
-          onClick={onPush}
-        >
+        <button type="button" className={KIT_BTN} disabled={pushDisabled} onClick={onPush}>
           Push
         </button>
       </div>

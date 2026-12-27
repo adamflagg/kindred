@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { makeProps } from './testFixtures'
+import { KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { queryKeys } from '../../../utils/queryKeys'
 
 let mockIsAdmin = true
@@ -213,6 +214,14 @@ describe('RoleDrawer', () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.roles() })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.userRoles() })
+  })
+
+  it('writes "Delete this role" in red', async () => {
+    renderRoleDrawer('r-fin')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit role' }))
+    expect(screen.getByRole('button', { name: /Delete this role/ })).toHaveClass(
+      ...KIT_LINK_SM_DANGER.split(' ')
+    )
   })
 
   it('"Keep it" backs out of a delete', async () => {

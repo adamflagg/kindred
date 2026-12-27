@@ -11,8 +11,7 @@
 import { useState } from 'react'
 
 import { useUnitAvailability } from '../../../hooks/useUnitAvailability'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
-import { KIT_FIELD } from '../../../kit/tokens'
+import { KIT_BTN2, KIT_FIELD, KIT_LINK_SM } from '../../../kit/tokens'
 import { FilterListPicker } from '../../../kit/ListPicker'
 import type {
   JotformActionOutcome,
@@ -118,17 +117,14 @@ export function NewWriteInLine({
       />
       <button
         type="submit"
-        className={BUTTON_LOOK.outlineMd}
+        className={`${KIT_BTN2} max-w-full`}
         disabled={busy || room === undefined || occupantName === ''}
       >
-        {existing === undefined ? 'Create and link' : `Link to ${existing.occupant_name}`}
+        <span className="truncate">
+          {existing === undefined ? 'Create and link' : `Link to ${existing.occupant_name}`}
+        </span>
       </button>
-      <button
-        type="button"
-        className={BUTTON_LOOK.actionLinkPrimary}
-        disabled={busy}
-        onClick={onCancel}
-      >
+      <button type="button" className={KIT_LINK_SM} disabled={busy} onClick={onCancel}>
         Cancel
       </button>
       {existing !== undefined && (

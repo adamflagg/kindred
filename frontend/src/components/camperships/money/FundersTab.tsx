@@ -14,7 +14,14 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
-import { KIT_BTN, KIT_FLABEL, KIT_CAPTION, KIT_PMETA, KIT_POPEN_TEXT } from '../../../kit/tokens'
+import {
+  KIT_BTN,
+  KIT_CAPTION,
+  KIT_FLABEL,
+  KIT_LINK_CELL,
+  KIT_PMETA,
+  KIT_POPEN_TEXT,
+} from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
 import { ToolbarStatus } from '../../../kit/Toolbar'
 import { moneyCsv } from '../../../kit/money'
@@ -617,7 +624,7 @@ function renderName(
       return (
         <button
           type="button"
-          className={`${BUTTON_LOOK.linkCellFold} w-full min-w-0`}
+          className={`${KIT_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
           onClick={(event) => {
             event.stopPropagation()
             expand(r.fundKey)

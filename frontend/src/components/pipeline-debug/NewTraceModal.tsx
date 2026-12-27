@@ -28,13 +28,16 @@ import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
 import {
+  KIT_BTN,
+  KIT_BTN2,
   KIT_FIELD,
   KIT_FIELD_AREA,
   KIT_FIELD_GLYPH,
   KIT_FIELD_LABEL,
   KIT_FIELD_SEARCH,
+  KIT_GLYPH_BTN,
+  KIT_QUIET_LINK_SM,
 } from '../../kit/tokens'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.trace
 
@@ -212,7 +215,7 @@ export function NewTraceModal({
       {/* Header */}
       <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-b px-6 py-4">
         <h2 className="text-lg font-semibold">New Trace</h2>
-        <button onClick={onClose} aria-label="Close" className={BUTTON_LOOK.barkIconXs}>
+        <button onClick={onClose} aria-label="Close" className={KIT_GLYPH_BTN}>
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -285,7 +288,7 @@ export function NewTraceModal({
                       setSelectedRequestIds(new Set())
                       setSearchQuery('')
                     }}
-                    className={BUTTON_LOOK.amberTextXs}
+                    className={KIT_QUIET_LINK_SM}
                   >
                     Change
                   </button>
@@ -307,10 +310,7 @@ export function NewTraceModal({
                 rows={2}
                 className={`${KIT_FIELD_AREA} flex-1`}
               />
-              <button
-                onClick={handleLoadPastedIds}
-                className={`${BUTTON_LOOK.amber600Md} self-start`}
-              >
+              <button onClick={handleLoadPastedIds} className={`${KIT_BTN} self-start`}>
                 Load
               </button>
             </div>
@@ -435,8 +435,8 @@ export function NewTraceModal({
       </div>
 
       {/* Run Controls */}
-      <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-t px-6 py-4">
-        <div className="flex items-center gap-4">
+      <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between gap-3 border-t px-6 py-4">
+        <div className="flex items-center gap-2">
           <div className="flex items-center gap-2">
             <label htmlFor="session-select" className={KIT_FIELD_LABEL}>
               Session
@@ -477,13 +477,13 @@ export function NewTraceModal({
 
         <div className="flex items-center gap-2">
           {error && <StateLine tone="error">{error}</StateLine>}
-          <button onClick={onClose} className={BUTTON_LOOK.barkTextSm}>
+          <button onClick={onClose} className={KIT_BTN2}>
             Cancel
           </button>
           <button
             onClick={handleRunTrace}
             disabled={selectedRequestIds.size === 0 || isRunning}
-            className={BUTTON_LOOK.amber600MdIconDim}
+            className={KIT_BTN}
           >
             {isRunning && <Spinner size="4" />}
             Run Trace

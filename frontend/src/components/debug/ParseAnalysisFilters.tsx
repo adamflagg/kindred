@@ -13,7 +13,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
 import { ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN_DANGER2 } from '../../kit/tokens'
 
 interface Session {
   id: string
@@ -110,7 +110,7 @@ export function ParseAnalysisFilters({
         <button
           onClick={onReparseSelected}
           disabled={isReparsing || selectedCount === 0}
-          className={BUTTON_LOOK.lodgePrimaryRoundedLg}
+          className={KIT_BTN}
         >
           {isReparsing ? (
             <>
@@ -129,7 +129,7 @@ export function ParseAnalysisFilters({
         <button
           onClick={onClearAll}
           disabled={isClearing}
-          className={BUTTON_LOOK.roseOutlineSm}
+          className={KIT_BTN_DANGER2}
           title="Clear all parse analysis results"
         >
           {isClearing ? (

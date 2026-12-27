@@ -8,7 +8,7 @@ import type {
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
-import { KIT_CARD, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_CARD, KIT_QUIET_LINK_SM, KIT_SMALL } from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { GRID_PARTS, GRID_TITLES } from './rulesLayout'
 import {
@@ -95,7 +95,7 @@ function GridCellView({
           type="button"
           title={note}
           aria-label="Show where the minimum decides"
-          className={`${BUTTON_LOOK.smallPointer} ml-1`}
+          className={`${KIT_QUIET_LINK_SM} ml-1`}
           onClick={onNote}
         >
           ⚠

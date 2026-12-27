@@ -10,7 +10,7 @@ import { COMPARABLE_METRICS, formatMetric, getMetric, type MetricGroup } from '.
 import { pickStat } from './pickStat'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN2 } from '../../../kit/tokens'
 
 const LOOK = TABLE_LOOK.solverPinned
 
@@ -105,12 +105,7 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
         ) : null}
         <div className="ml-auto flex items-center gap-2">
           <CopyComparisonJsonButton runA={runA} runB={runB} />
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label="Clear pins"
-            className={BUTTON_LOOK.grayOutlineXsPinnedComparison}
-          >
+          <button type="button" onClick={onClear} aria-label="Clear pins" className={KIT_BTN2}>
             <X className="h-3.5 w-3.5" />
             Clear pins
           </button>
@@ -201,7 +196,7 @@ function CopyComparisonJsonButton({ runA, runB }: { runA: SolverRun; runB: Solve
       type="button"
       onClick={onClick}
       aria-label={copied ? 'Copied!' : 'Copy JSON'}
-      className={BUTTON_LOOK.grayOutlineXsPinnedComparison}
+      className={KIT_BTN2}
     >
       {copied ? (
         <>

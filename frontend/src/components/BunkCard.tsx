@@ -17,7 +17,7 @@ import { BunkWarnings } from './BunkWarnings'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN } from '../kit/tokens'
 import { CsvButton } from '../kit/CsvButton'
 
 interface BunkCardProps {
@@ -354,7 +354,7 @@ function BunkCard({
           {onSwapClick && (
             <button
               onClick={onSwapClick}
-              className={BUTTON_LOOK.lodgeGhostIcon}
+              className={KIT_GLYPH_BTN}
               title="Swap this bunk's roster with another bunk"
               aria-label="Swap bunk"
             >
@@ -364,7 +364,7 @@ function BunkCard({
           {onShowSocialGraph && bunk.campers.length > 0 && (
             <button
               onClick={onShowSocialGraph}
-              className={BUTTON_LOOK.lodgeGhostIcon}
+              className={KIT_GLYPH_BTN}
               title="View social network"
             >
               <Network className="h-5 w-5" />
@@ -373,7 +373,7 @@ function BunkCard({
           {onToggleLock && (
             <button
               onClick={onToggleLock}
-              className={BUTTON_LOOK.lodgeGhostIcon}
+              className={KIT_GLYPH_BTN}
               title={isLocked ? 'Unlock cabin' : 'Lock cabin'}
               aria-label={isLocked ? 'Unlock cabin' : 'Lock cabin'}
               aria-pressed={!!isLocked}

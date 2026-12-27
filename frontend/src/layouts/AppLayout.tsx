@@ -731,7 +731,7 @@ export const AppLayout = () => {
             {activeProgram === 'summer' && hasPermission(Permission.BUNKING_MANAGE) && (
               <>
                 <CsvPipelineIndicator />
-                <BunkRequestsUpload />
+                <BunkRequestsUpload look="seasonBar" />
                 <button
                   onClick={() => {
                     toast(`Refreshing bunks & assignments for ${currentYear}...`, {
@@ -776,7 +776,7 @@ export const AppLayout = () => {
             {activeProgram === 'weekend' && hasPermission(Permission.BUNKING_MANAGE) && (
               <>
                 <CsvPipelineIndicator />
-                <BunkRequestsUpload label="Upload Bunk Notes" />
+                <BunkRequestsUpload label="Upload Bunk Notes" look="seasonBar" />
                 {/*
                     REFRESH HOUSING — kindred#2478 §4. Upload first, refresh
                     second, mirroring summer's row above; each freshness line

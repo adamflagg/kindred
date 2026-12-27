@@ -26,7 +26,7 @@
  */
 
 import { Modal } from '../../kit/Modal'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 interface FriendGroupConflictDialogProps {
   isOpen: boolean
@@ -53,10 +53,10 @@ export function FriendGroupConflictDialog({
       size="sm"
       footer={
         <div className="flex justify-end gap-3 pt-4">
-          <button onClick={onCancel} className={BUTTON_LOOK.plainOutlineSmGroupConflict}>
+          <button onClick={onCancel} className={KIT_BTN2}>
             Cancel
           </button>
-          <button onClick={onConfirm} className={BUTTON_LOOK.solidMdPlain}>
+          <button onClick={onConfirm} className={KIT_BTN}>
             Continue
           </button>
         </div>

@@ -10,7 +10,7 @@ import {
   pointerWithin,
   rectIntersection,
 } from '@dnd-kit/core'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
 import { toast } from '../kit/toast'
 import type { Bunk, Camper, BunkWithCampers, DragItem } from '../types/app-types'
 import BunkCard from './BunkCard'
@@ -620,16 +620,12 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
               <div className="mb-3 flex items-center gap-2">
                 <button
                   type="button"
-                  className={BUTTON_LOOK.mutedOutlineSm}
+                  className={KIT_BTN2}
                   onClick={() => onLockAll(displayedBunks.map((b) => b.cm_id))}
                 >
                   Lock all
                 </button>
-                <button
-                  type="button"
-                  className={BUTTON_LOOK.mutedOutlineSm}
-                  onClick={() => onUnlockAll()}
-                >
+                <button type="button" className={KIT_BTN2} onClick={() => onUnlockAll()}>
                   Unlock all
                 </button>
               </div>

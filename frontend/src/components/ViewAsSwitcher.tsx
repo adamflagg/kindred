@@ -32,7 +32,7 @@ import { Chip } from '../kit/Chip'
 import { StateLine } from '../kit/States'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 function switchTo(persona: ViewAsPersona | null) {
   // Every start, persona change and exit goes through here: tell the admin
@@ -225,7 +225,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                       onClick={() =>
                         switchTo({ label: 'Custom', source: 'custom', permissions: customPerms })
                       }
-                      className={`${BUTTON_LOOK.solidXsBold} mt-2`}
+                      className={`${KIT_BTN} mt-2`}
                     >
                       Apply
                     </button>

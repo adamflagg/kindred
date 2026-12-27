@@ -26,6 +26,7 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DisclosureDetails } from '../kit/Disclosure'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel } from '../kit/States'
 
 interface CapacityBreakdownItem {
@@ -370,10 +371,7 @@ export default function PreValidationResultsModal({
 
   const footerContent = (
     <div className="bg-muted/30 border-border/50 flex justify-end gap-2 border-t px-5 py-4">
-      <button
-        onClick={onClose}
-        className={showSuccess ? BUTTON_LOOK.outcomeGoodMd : BUTTON_LOOK.outcomeNeutralMd}
-      >
+      <button onClick={onClose} className={showSuccess ? KIT_BTN : KIT_BTN2}>
         {showSuccess ? 'Got it!' : 'Close'}
       </button>
     </div>
@@ -667,7 +665,7 @@ export default function PreValidationResultsModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={BUTTON_LOOK.retryRed}
+                    className={KIT_BTN2}
                   >
                     Close
                   </button>

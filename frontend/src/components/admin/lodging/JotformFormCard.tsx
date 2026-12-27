@@ -16,7 +16,7 @@
  * mapping and never show it.
  */
 import { Checkbox } from '../../../kit/Checkbox'
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN } from '../../../kit/tokens'
 import { useState } from 'react'
 
 import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdmin'
@@ -241,7 +241,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
         </span>
         <button
           type="button"
-          className={BUTTON_LOOK.solidMd}
+          className={KIT_BTN}
           disabled={busy || formRef.trim() === ''}
           onClick={() => {
             void saveAndPull()

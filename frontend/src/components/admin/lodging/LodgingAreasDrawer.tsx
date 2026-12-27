@@ -15,7 +15,7 @@
  * centroid be dragged onto it the way `UnitMapPositionField` does for units —
  * that is what "is this family next to a bathhouse" (spec §7.2b) still needs.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_GLYPH_BTN, KIT_LINK_SM } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
 import { useState } from 'react'
@@ -156,7 +156,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 type="button"
                 aria-label={`Move ${area.name} up`}
                 onClick={() => void move(index, -1)}
-                className={BUTTON_LOOK.mutedText}
+                className={KIT_GLYPH_BTN}
               >
                 <ChevronUp className="h-4 w-4" />
               </button>
@@ -166,7 +166,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 type="button"
                 aria-label={`Move ${area.name} down`}
                 onClick={() => void move(index, 1)}
-                className={BUTTON_LOOK.mutedText}
+                className={KIT_GLYPH_BTN}
               >
                 <ChevronDown className="h-4 w-4" />
               </button>
@@ -187,7 +187,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 )
               }}
               aria-label={`Delete ${area.name}`}
-              className={BUTTON_LOOK.actionLinkMuted}
+              className={KIT_LINK_SM}
             >
               Delete
             </button>
@@ -239,7 +239,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
               setDraftName('')
             }, 'Failed to create the area')
           }
-          className={BUTTON_LOOK.solidMd}
+          className={KIT_BTN}
         >
           <Plus className="h-4 w-4" />
           Add

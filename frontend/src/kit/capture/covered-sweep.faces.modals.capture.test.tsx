@@ -326,7 +326,11 @@ describe('button capture 12b: modal faces', () => {
       />
     )
     fireEvent.click(screen.getByText('Olivia Chen'))
-    expectFixture('button', 'pre-validation-results-modal-774', snip(q('button.bg-red-600')))
+    expectFixture(
+      'button',
+      'pre-validation-results-modal-774',
+      snip(q('button.bg-card').filter((b) => b.textContent === 'Close'))
+    )
   })
 
   it('PostValidationResultsModal.tsx:1395 footer, both outcomes (outcomeGoodMd / outcomeNeutralMd)', () => {
@@ -380,7 +384,11 @@ describe('button capture 12b: modal faces', () => {
       </MemoryRouter>
     )
     fireEvent.click(screen.getByText('Olivia Chen'))
-    expectFixture('button', 'post-validation-results-modal-1422', snip(q('button.bg-red-600')))
+    expectFixture(
+      'button',
+      'post-validation-results-modal-1422',
+      snip(q('button.bg-card').filter((b) => b.textContent === 'Close'))
+    )
   })
 
   it('SolverDiagnosticsModal.tsx:180 camper details retry (retryRed)', () => {
@@ -394,7 +402,11 @@ describe('button capture 12b: modal faces', () => {
       />
     )
     fireEvent.click(screen.getByText('Emma Johnson'))
-    expectFixture('button', 'solver-diagnostics-modal-180', snip(q('button.bg-red-600')))
+    expectFixture(
+      'button',
+      'solver-diagnostics-modal-180',
+      snip(q('button.bg-card').filter((b) => b.textContent === 'Close'))
+    )
   })
 
   it('SolverDebugImpossibilityModal.tsx:491 camper details retry (retryRed)', () => {
@@ -408,7 +420,11 @@ describe('button capture 12b: modal faces', () => {
       />
     )
     fireEvent.click(screen.getAllByText('Emma Johnson')[0]!)
-    expectFixture('button', 'solver-debug-impossibility-modal-491', snip(q('button.bg-red-600')))
+    expectFixture(
+      'button',
+      'solver-debug-impossibility-modal-491',
+      snip(q('button.bg-card').filter((b) => b.textContent === 'Close'))
+    )
   })
 
   it('NewTraceModal.tsx:311 load and :503 run trace (amber600Md / amber600MdIconDim)', async () => {

@@ -170,7 +170,7 @@ describe('button capture 12a: admin', () => {
     expectFixture(
       'button',
       'merge-dialog-178',
-      snip(q('button').filter((b) => /btn-(ghost|primary)/.test(b.className)))
+      snip(q('button').filter((b) => /bg-(card|forest-700)( |$)/.test(b.className)))
     )
   })
 
@@ -188,7 +188,7 @@ describe('button capture 12a: admin', () => {
         year={2025}
       />
     )
-    const coords = snip(q('button.btn-primary'))
+    const coords = snip(q('button.bg-forest-700'))
     modeB.unmount()
     render(
       <ResolveDialog
@@ -200,9 +200,9 @@ describe('button capture 12a: admin', () => {
         year={2025}
       />
     )
-    const mapping = snip(q('button.btn-primary'))
+    const mapping = snip(q('button.bg-forest-700'))
     await user.click(screen.getByRole('button', { name: /create new/i }))
-    const create = snip(q('button.btn-ghost, button.btn-primary'))
+    const create = snip(q('button.bg-card, button.bg-forest-700'))
     expectFixture('button', 'resolve-dialog-205', `${coords}\n${mapping}\n${create}`)
   })
 

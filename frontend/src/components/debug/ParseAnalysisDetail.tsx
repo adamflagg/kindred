@@ -29,7 +29,7 @@ import type {
 } from './types'
 import { EmptyPanel, LoadingBlock, Spinner, StateLine } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 
 interface ParseAnalysisDetailProps {
   camperName: string | null
@@ -281,11 +281,7 @@ export function ParseAnalysisDetail({
         </div>
 
         {onReparse && (
-          <button
-            onClick={onReparse}
-            disabled={isReparsing}
-            className={BUTTON_LOOK.lodgePrimaryRounded}
-          >
+          <button onClick={onReparse} disabled={isReparsing} className={KIT_BTN}>
             {isReparsing ? (
               <>
                 <Spinner size="4" />

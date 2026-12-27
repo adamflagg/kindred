@@ -207,7 +207,11 @@ describe('New write-in… on a filing', () => {
         'Kitchen crew is already written in to Fern 1. The form will be linked to them.'
       )
     ).toBeInTheDocument()
-    await user.click(within(row).getByRole('button', { name: 'Link to Kitchen crew' }))
+    const link = within(row).getByRole('button', { name: 'Link to Kitchen crew' })
+    // A long name is cut inside the button: the kit's button never wraps, and would run off the page.
+    expect(link).toHaveClass('max-w-full')
+    expect(within(link).getByText('Link to Kitchen crew')).toHaveClass('truncate')
+    await user.click(link)
     expect(action.mutate).toHaveBeenCalledExactlyOnceWith({
       kind: 'write_in',
       submissionId: ROW,

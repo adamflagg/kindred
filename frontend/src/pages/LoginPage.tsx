@@ -9,6 +9,7 @@ import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
 import { Card } from '../kit/CardSurface'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 interface OAuth2Provider {
   name: string
@@ -168,7 +169,7 @@ const LoginPage = () => {
                       setError(null)
                       autoLoginAttemptedRef.current = false
                     }}
-                    className={BUTTON_LOOK.lodgePrimarySm}
+                    className={KIT_BTN}
                   >
                     Try Again
                   </button>

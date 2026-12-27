@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { KIT_QUIET_LINK_SM_DOTTED } from '../../../kit/tokens'
 import { gridRow, roundOut, ROW_EMMA, ROW_OLIVIA, ROW_SAMUEL } from '../requests/gridFixtures'
 import {
   householdPage,
@@ -734,6 +735,25 @@ describe('a C1 round on the decision panel', () => {
     renderCard(householdRequest(row), householdPage())
     await userEvent.click(screen.getByRole('button', { name: /^set by staff/ }))
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent('without it: no price')
+  })
+
+  it('draws a dotted line under "set by staff", so it shows it can be clicked', () => {
+    const row = {
+      ...ROW_EMMA,
+      cost: 900,
+      rules_cost: null,
+      cost_override: {
+        amount: 900,
+        reason_code: 'missing_catalog',
+        note: 'Agreed',
+        actor: 'registrar@example.com',
+        at: null,
+      },
+    }
+    renderCard(householdRequest(row), householdPage())
+    expect(screen.getByRole('button', { name: /^set by staff/ })).toHaveClass(
+      ...KIT_QUIET_LINK_SM_DOTTED.split(' ')
+    )
   })
 
   it('hides the calculator note once a cost is set', () => {

@@ -6,7 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { PageBand } from '../kit/PageBand'
 import { usePermissions } from '../hooks/usePermissions'
 import { MANAGE_TABS, canSeeTab, type ManageTabConfig } from '../config/manageTabs'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN } from '../kit/tokens'
 
 function ManageLayoutInner() {
   const location = useLocation()
@@ -62,7 +62,7 @@ export function ManageLayout() {
             title="Failed to load Management"
             detail={error.message}
             action={
-              <button onClick={reset} className={BUTTON_LOOK.redMd}>
+              <button onClick={reset} className={KIT_BTN}>
                 Try Again
               </button>
             }

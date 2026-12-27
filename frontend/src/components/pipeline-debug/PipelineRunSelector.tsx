@@ -13,7 +13,7 @@ import { Chip } from '../../kit/Chip'
 import { EmptyPanel, Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_ON } from '../../kit/tokens'
 
 interface PipelineRunSelectorProps {
   runs: PipelineRun[]
@@ -76,7 +76,7 @@ export function PipelineRunSelector({
             onClick={() => onTogglePin(selectedRun.run_id)}
             disabled={isPinning}
             aria-label={selectedRun.pinned ? 'Unpin this run' : 'Pin this run'}
-            className={`${selectedRun.pinned ? BUTTON_LOOK.pinOn : BUTTON_LOOK.pinOff} flex-shrink-0`}
+            className={selectedRun.pinned ? KIT_GLYPH_BTN_ON : KIT_GLYPH_BTN}
           >
             {isPinning ? (
               <Spinner size="4" />

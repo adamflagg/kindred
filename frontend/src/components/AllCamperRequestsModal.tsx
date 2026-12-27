@@ -19,7 +19,7 @@ import { EmptyPanel, ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_GLYPH_BTN, KIT_GLYPH_BTN_DANGER } from '../kit/tokens'
 import { NOT_MERGED_AWAY } from '../utils/bunkRequestFilters'
 
 export interface AllCamperRequestsModalProps {
@@ -105,7 +105,7 @@ function RequestCard({
                   e.stopPropagation()
                   onAction('approve', request.id, e.currentTarget.getBoundingClientRect())
                 }}
-                className={BUTTON_LOOK.forestIconSm}
+                className={KIT_GLYPH_BTN}
               >
                 <CheckCircle className="h-4 w-4" />
               </button>
@@ -117,7 +117,7 @@ function RequestCard({
                   e.stopPropagation()
                   onAction('decline', request.id, e.currentTarget.getBoundingClientRect())
                 }}
-                className={BUTTON_LOOK.dangerIconSm}
+                className={KIT_GLYPH_BTN_DANGER}
               >
                 <XCircle className="h-4 w-4" />
               </button>

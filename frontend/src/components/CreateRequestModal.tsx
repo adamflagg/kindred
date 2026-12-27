@@ -10,8 +10,14 @@ import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { ErrorPanel, LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
-import { KIT_FIELD_AREA, KIT_FIELD_GLYPH, KIT_FIELD_LABEL, KIT_FIELD_SEARCH } from '../kit/tokens'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import {
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_FIELD_AREA,
+  KIT_FIELD_GLYPH,
+  KIT_FIELD_LABEL,
+  KIT_FIELD_SEARCH,
+} from '../kit/tokens'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -180,7 +186,7 @@ export default function CreateRequestModal({
 
   const footerContent = (
     <div className="border-border flex items-center justify-end gap-3 border-t p-6">
-      <button onClick={onClose} className={BUTTON_LOOK.lodgeGhost}>
+      <button onClick={onClose} className={KIT_BTN2}>
         Cancel
       </button>
       <button
@@ -191,7 +197,7 @@ export default function CreateRequestModal({
           !selectedRequester ||
           (requestType !== 'age_preference' && !selectedTarget)
         }
-        className={BUTTON_LOOK.lodgePrimaryDim}
+        className={KIT_BTN}
       >
         {isSubmitting && <Spinner size="4" />}
         Create Request

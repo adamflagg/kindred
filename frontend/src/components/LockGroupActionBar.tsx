@@ -21,6 +21,7 @@ import { queryKeys } from '../utils/queryKeys'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 import { KIT_FIELD } from '../kit/tokens'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 
 interface LockGroupActionBarProps {
   pendingCampers: Camper[]
@@ -332,7 +333,7 @@ function LockGroupActionBar({
             </>
           )}
 
-          <button onClick={onClearPending} className={BUTTON_LOOK.plainOutlineSmLockGroupAction}>
+          <button onClick={onClearPending} className={KIT_BTN2}>
             Clear
           </button>
           {isAddMode && selectedGroup ? (
@@ -346,11 +347,7 @@ function LockGroupActionBar({
               Add to group
             </button>
           ) : (
-            <button
-              onClick={handleCreateGroup}
-              disabled={!canCreate}
-              className={BUTTON_LOOK.solidBar}
-            >
+            <button onClick={handleCreateGroup} disabled={!canCreate} className={KIT_BTN}>
               <Heart className="h-4 w-4" />
               {createGroupMutation.isPending ? 'Creating...' : 'Create Group'}
             </button>

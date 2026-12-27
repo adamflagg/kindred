@@ -1,4 +1,4 @@
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2, KIT_BTN_DANGER, KIT_LINK_SM_DANGER } from '../../../kit/tokens'
 import { useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { StateLine } from '../../../kit/States'
@@ -213,7 +213,7 @@ function DrawerBody({
               </ul>
               <button
                 type="button"
-                className={`${BUTTON_LOOK.quietSm13} mt-1.5 -ml-2.5`}
+                className={`${KIT_BTN2} mt-1.5`}
                 onClick={() => url.setRole(role.id)}
               >
                 <UsersIcon className="h-4 w-4" />
@@ -244,11 +244,7 @@ function DrawerBody({
           )}
         </section>
         {isAdmin && (
-          <button
-            type="button"
-            className={`${BUTTON_LOOK.lodgePrimary13} self-start`}
-            onClick={startEdit}
-          >
+          <button type="button" className={`${KIT_BTN} self-start`} onClick={startEdit}>
             <Pencil className="h-3.5 w-3.5" />
             Edit role
           </button>
@@ -478,23 +474,19 @@ function DrawerBody({
               <button
                 type="button"
                 disabled={busy}
-                className={BUTTON_LOOK.dangerSm}
+                className={KIT_BTN_DANGER}
                 onClick={() => deleteMutation.mutate(role.id)}
               >
                 Delete role
               </button>
-              <button
-                type="button"
-                className={BUTTON_LOOK.quietSm}
-                onClick={() => setConfirmDelete(false)}
-              >
+              <button type="button" className={KIT_BTN2} onClick={() => setConfirmDelete(false)}>
                 Keep it
               </button>
             </div>
           ) : (
             <button
               type="button"
-              className={`${BUTTON_LOOK.warnLinkXs} self-start`}
+              className={`${KIT_LINK_SM_DANGER} inline-flex items-center gap-1 self-start`}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -535,15 +527,10 @@ function DrawerBody({
             </div>
           )}
           <div className="flex justify-end gap-1.5">
-            <button type="button" onClick={cancel} className={BUTTON_LOOK.quietSm}>
+            <button type="button" onClick={cancel} className={KIT_BTN2}>
               {isNew ? 'Cancel' : 'Discard'}
             </button>
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={!ok || busy}
-              className={BUTTON_LOOK.solidSm}
-            >
+            <button type="button" onClick={onSave} disabled={!ok || busy} className={KIT_BTN}>
               <Check className="h-3.5 w-3.5" />
               {isNew ? 'Create role' : 'Save changes'}
             </button>

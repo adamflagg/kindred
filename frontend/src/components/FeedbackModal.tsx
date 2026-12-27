@@ -11,8 +11,7 @@ import { useDeployedVersions } from '../hooks/useDeployedVersions'
 import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
+import { KIT_BTN, KIT_FIELD_AREA, KIT_FIELD_LABEL } from '../kit/tokens'
 
 const MAX_SCREENSHOT_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -201,7 +200,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
         type="button"
         onClick={() => submitMutation.mutate()}
         disabled={!canSubmit}
-        className={`${BUTTON_LOOK.lodgePrimaryDim} w-full`}
+        className={`${KIT_BTN} w-full`}
       >
         {submitMutation.isPending ? (
           <>

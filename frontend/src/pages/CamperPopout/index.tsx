@@ -4,7 +4,7 @@ import { LazyCamperDetailsPanel } from '../../components/impossibility/LazyCampe
 import { BunkRequestProvider } from '../../providers/BunkRequestProvider'
 import { Suspense } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 import { EmptyPanel, ErrorPanel } from '../../kit/States'
 
 /**
@@ -89,7 +89,7 @@ function CamperPopoutContents({
               className="m-4"
               title={<>Couldn&apos;t load camper details: {error.message}</>}
               action={
-                <button type="button" onClick={() => reset()} className={BUTTON_LOOK.retryRed}>
+                <button type="button" onClick={() => reset()} className={KIT_BTN}>
                   Retry
                 </button>
               }

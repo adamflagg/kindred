@@ -471,6 +471,8 @@ export function Modal({
           leaveFrom="opacity-100 scale-100"
           leaveTo="opacity-0 scale-[0.96]"
           data-testid="modal-content"
+          // The kit's buttons read this to grow to 32px (design-language section 4).
+          data-kit-dialog=""
           // -1: not a natural Tab stop, only a JS-focus fallback for the rare
           // dialog with no focusable content of its own.
           tabIndex={-1}

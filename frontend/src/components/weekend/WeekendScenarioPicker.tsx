@@ -115,6 +115,7 @@ export function WeekendScenarioPicker({
           onClick={() => {
             setShowManageModal(true)
           }}
+          // The Summer board header's button until the owner picks that header's look (#3596).
           className={BUTTON_LOOK.lodgeGhostIconMuted}
           title="Manage Scenarios"
           aria-label="Manage Scenarios"

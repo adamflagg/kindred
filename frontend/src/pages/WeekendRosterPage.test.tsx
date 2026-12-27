@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WeekendRosterPage from './WeekendRosterPage'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { lineageMap } from '../test/lineageFixtures'
 import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
@@ -409,6 +410,12 @@ beforeEach(() => {
 })
 
 describe('header', () => {
+  it("draws the gear beside the plan picker as the Summer board's header does", () => {
+    // Owner question 120: the Weekend header keeps its buttons until the Summer board header's look is picked.
+    renderPage()
+    expect(screen.getByTitle('Manage Scenarios').className).toBe(BUTTON_LOOK.lodgeGhostIconMuted)
+  })
+
   it('makes the weekend name the title and the switcher', () => {
     renderPage()
     expect(screen.getByRole('button', { name: /Family Camp 1/ })).toBeInTheDocument()

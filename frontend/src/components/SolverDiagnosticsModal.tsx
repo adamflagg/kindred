@@ -7,7 +7,7 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
-import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_BTN2 } from '../kit/tokens'
 import { ErrorPanel } from '../kit/States'
 
 const LOOK = TABLE_LOOK.diagnostics
@@ -181,7 +181,7 @@ export default function SolverDiagnosticsModal({
                       reset()
                       setSelectedCamperId(null)
                     }}
-                    className={BUTTON_LOOK.retryRed}
+                    className={KIT_BTN2}
                   >
                     Close
                   </button>

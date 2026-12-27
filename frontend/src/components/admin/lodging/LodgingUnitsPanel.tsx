@@ -27,7 +27,7 @@
  * Deactivate, never delete (spec §3.8). The Go guard in pocketbase/lodging
  * blocks deleting a referenced unit anyway, but the UI should not offer it.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { useQueryClient } from '@tanstack/react-query'
 import { Home, Map, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -207,7 +207,7 @@ export function LodgingUnitsPanel() {
             onClick={() => {
               setAreasOpen(true)
             }}
-            className={BUTTON_LOOK.outlineMd}
+            className={KIT_BTN2}
           >
             <Map className="h-4 w-4" />
             Areas
@@ -217,7 +217,7 @@ export function LodgingUnitsPanel() {
             onClick={() => {
               editor.open('new')
             }}
-            className={BUTTON_LOOK.solidMd}
+            className={KIT_BTN}
           >
             <Plus className="h-4 w-4" />
             New unit

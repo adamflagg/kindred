@@ -188,3 +188,27 @@ describe('DialogFrame', () => {
     }
   })
 })
+
+describe('DialogFrame marks itself for the buttons inside it (design-language §4)', () => {
+  it.each([...ONE_LAYER.map(([v]) => v), 'swap', 'bulk', 'progress'] as DialogFrameVariant[])(
+    '%s: its buttons grow to 32px',
+    (variant) => {
+      const { getByText } = render(
+        <DialogFrame variant={variant}>
+          <button>Save</button>
+        </DialogFrame>
+      )
+      expect(getByText('Save').closest('[data-kit-dialog]')).not.toBeNull()
+    }
+  )
+
+  it("social-graph: the card's do, and the camper panel beside it stays a page's 26px", () => {
+    const { getByText } = render(
+      <DialogFrame variant="social-graph" open after={<button>Close panel</button>}>
+        <button>Fit</button>
+      </DialogFrame>
+    )
+    expect(getByText('Fit').closest('[data-kit-dialog]')).not.toBeNull()
+    expect(getByText('Close panel').closest('[data-kit-dialog]')).toBeNull()
+  })
+})

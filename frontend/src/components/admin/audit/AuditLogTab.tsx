@@ -7,7 +7,7 @@
  * the structured entry (auditSentences.ts). No expandable rows: hovering the
  * time shows the full date, seconds and IP.
  */
-import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../../kit/tokens'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -113,7 +113,7 @@ function Value({
       <Chip shape="value" tone={tone} className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}>
         {value}
       </Chip>
-      <button type="button" onClick={onShowFull} className={BUTTON_LOOK.linkXs}>
+      <button type="button" onClick={onShowFull} className={KIT_LINK_SM}>
         full value
       </button>
     </div>
@@ -163,7 +163,7 @@ function BeforeAfterCells({
       <td className={`${LOOK.td} text-sm`}>
         {side('before')}
         {!expanded && changes.length > INLINE_FIELDS && (
-          <button type="button" onClick={onExpand} className={BUTTON_LOOK.linkXs}>
+          <button type="button" onClick={onExpand} className={KIT_LINK_SM}>
             show all {changes.length}
           </button>
         )}

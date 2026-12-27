@@ -128,7 +128,7 @@ import { childrenRunLabel } from './householdIdentity'
 import { partyKey } from './partyKey'
 import { partyNoun } from './partyNoun'
 import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_LINK_SM } from '../../kit/tokens'
 
 /**
  * The five overview buckets. `both_unassigned` is not a fifth VERDICT — it is
@@ -507,7 +507,7 @@ function WriteInSection({
         <>
           <button
             type="button"
-            className={`${BUTTON_LOOK.mutedLinkXsScenarioCompare} self-start`}
+            className={`${KIT_LINK_SM} self-start`}
             onClick={() => {
               setShowMatches((open) => !open)
             }}
@@ -620,7 +620,7 @@ function CompareScreen({
           <section className="flex flex-col gap-2">
             <button
               type="button"
-              className={`${BUTTON_LOOK.mutedLinkXsScenarioCompare} self-start`}
+              className={`${KIT_LINK_SM} self-start`}
               onClick={() => {
                 setShowMatches((open) => !open)
               }}
