@@ -8,7 +8,7 @@ import { KIT_FIELD_SELECT } from './tokens'
  * sits beside a field, drawn to match it (#3799).
  */
 export type NativeSelectLook =
-  'field' | 'chartZoom' | 'forecastWeek' | 'compareYear' | 'syncControl' | 'auditPerson'
+  'field' | 'chartZoom' | 'forecastWeek' | 'compareYear' | 'auditPerson'
 
 const LOOKS: Record<NativeSelectLook, { readonly select: string }> = {
   field: { select: KIT_FIELD_SELECT },
@@ -22,10 +22,6 @@ const LOOKS: Record<NativeSelectLook, { readonly select: string }> = {
   compareYear: {
     select:
       'border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none',
-  },
-  syncControl: {
-    select:
-      'bg-background focus:ring-primary/20 cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none',
   },
   auditPerson: {
     select:

@@ -7,7 +7,6 @@
     "components/admin/lodging/UnitAmenityFieldset.tsx": 3,
     "components/admin/lodging/UnitIdentityFields.tsx": 3,
     "components/admin/ProcessRequestOptions.tsx": 1,
-    "components/admin/SyncTab.tsx": 3,
     "components/CreateRequestModal.tsx": 2,
     "components/MergeRequestsModal.tsx": 1,
     "components/metrics/CompareYearSelector.tsx": 2,
@@ -201,7 +200,7 @@
   "toastImport": {},
   "nativeCheck": {},
   "globalButtonClass": {
-    "kit/buttonLooks.ts": 13,
+    "kit/buttonLooks.ts": 10,
     "kit/PageBand.tsx": 1
   },
   "rawSup": {
@@ -363,7 +362,7 @@
     "kit/registry/chips.tsx#chip": 5,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
-    "kit/registry/covered-sweep.tsx#button": 50,
+    "kit/registry/covered-sweep.tsx#button": 46,
     "kit/registry/covered-sweep.tsx#cut": 2,
     "kit/registry/covered-sweep.tsx#date": 12,
     "kit/registry/covered-sweep.tsx#note": 3,
@@ -383,14 +382,14 @@
     "kit/registry/overlays.tsx#drawer": 8,
     "kit/registry/overlays.tsx#popover": 42,
     "kit/registry/overlays.tsx#toast": 2,
-    "kit/registry/pickers.tsx#picker": 50,
+    "kit/registry/pickers.tsx#picker": 49,
     "kit/registry/states.tsx#state": 3,
     "kit/registry/tables.tsx#table": 34,
     "kit/registry/tabs.tsx#switch": 6,
     "kit/registry/tiles.tsx#card": 22,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 15,
-    "kit/registry/toolbars.tsx#toolbar": 70
+    "kit/registry/tiles.tsx#tile": 14,
+    "kit/registry/toolbars.tsx#toolbar": 64
   },
   "capturedFamilies": [
     "avatar",
