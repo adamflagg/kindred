@@ -835,7 +835,7 @@ class DirectBunkingSolver:
                 f"({bunk.gender} bunk) due to gender restrictions. "
                 f"Move them to a gender-compatible bunk."
             )
-            return self._single_bunk_infeasible_output(diagnosis)
+            return self._infeasible_output(diagnosis)
 
         # Must-place invariant: more campers than the effective cap → INFEASIBLE.
         if over_capacity:
@@ -850,7 +850,7 @@ class DirectBunkingSolver:
                 f"{effective_cap} (12 + 1 overflow seat). Remove {len(assignable) - effective_cap} "
                 f"camper(s) or add another bunk to this session."
             )
-            return self._single_bunk_infeasible_output(diagnosis)
+            return self._infeasible_output(diagnosis)
 
         year = self.input.year
 
@@ -864,9 +864,14 @@ class DirectBunkingSolver:
                 )
             )
 
+        logger.info(f"Assigned {len(assignments)} campers to {bunk.name}")
+        return self._output_without_cp_sat(assignments)
+
+    def _output_without_cp_sat(self, assignments: list[DirectBunkAssignment]) -> DirectSolverOutput:
+        """The finished board when no model had to be solved: these campers plus the locked cabins as they were."""
         # Merge frozen locked rosters back in (#1609): the working set may be a
         # single bunk even after reduction; frozen occupants must still appear.
-        assignments.extend(self._frozen_assignments)
+        assignments = [*assignments, *self._frozen_assignments]
 
         # Use the shared helper so single-bunk satisfied_requests carry real
         # PocketBase request IDs (matching the multi-bunk path) rather than
@@ -880,7 +885,6 @@ class DirectBunkingSolver:
         )
 
         # Log results
-        logger.info(f"Assigned {len(assignments)} campers to {bunk.name}")
         logger.info(f"Satisfied {len(satisfied_requests)} campers' requests")
 
         # Single-bunk runs bypass CP-SAT, but the frontend impact-analysis
@@ -950,7 +954,7 @@ class DirectBunkingSolver:
             "objective_plateau_time": None,
             "bound_gain_after_plateau": None,
             "time_to_first_solution": None,
-            "single_bunk_session": True,
+            "single_bunk_session": len(self.bunks) == 1,
         }
 
         # Populate `request_validation` so the debug page's bucket-aware
@@ -969,8 +973,8 @@ class DirectBunkingSolver:
             overflow_used=self._count_overflowed_bunks(assignments),
         )
 
-    def _single_bunk_infeasible_output(self, diagnosis: str) -> DirectSolverOutput:
-        """Build the empty-assignments output carrying a single-bunk diagnosis.
+    def _infeasible_output(self, diagnosis: str) -> DirectSolverOutput:
+        """Build the empty-assignments output carrying the diagnosis of a run that needed no model.
 
         Mirrors the multi-bunk tier-3 shape so solver_runner converts it to the
         infeasible path (result→None) while surfacing the actionable message.
@@ -978,7 +982,7 @@ class DirectBunkingSolver:
         return DirectSolverOutput(
             assignments=[],
             satisfied_requests={},
-            stats={"status": "INFEASIBLE", "single_bunk_session": True},
+            stats={"status": "INFEASIBLE", "single_bunk_session": len(self.bunks) == 1},
             infeasibility_diagnosis=diagnosis,
         )
 
@@ -1050,6 +1054,16 @@ class DirectBunkingSolver:
                 empty-assignments DirectSolverOutput with infeasibility_diagnosis
                 set.
         """
+        if not self._full_input.persons:
+            return self._infeasible_output("This session has no campers to place.")
+        if not self.person_ids:
+            logger.info("Every camper is in a locked cabin - nobody to place, the locked cabins stay as they are")
+            return self._output_without_cp_sat([])
+        if not self.bunks:
+            return self._infeasible_output(
+                f"{len(self.person_ids)} camper(s) have no cabin: every cabin is locked, or none is planned."
+            )
+
         # Single-bunk session path is unchanged in shape — it checks capacity
         # arithmetically. Stream C makes it always treat overflow as available
         # (the explicit allow_overflow flag is going away).

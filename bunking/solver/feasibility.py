@@ -7,12 +7,13 @@ Pre-solve checks to identify potential issues before running the solver.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 from ortools.sat.python import cp_model
 
 from bunking.logging_config import get_logger
-from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK
+from bunking.solver.constants import MAX_AGE_SPREAD_MONTHS, MAX_UNIQUE_GRADES_PER_BUNK, MIN_BUNK_OCCUPANCY
 from bunking.solver.constraint_classification import diagnostic_probe_constraints
 from bunking.solver.constraints.cabin_capacity import cabin_limit
 from bunking.solver.constraints.helpers import age_to_months
@@ -77,42 +78,96 @@ def cabin_area(person: DirectPerson, ag_session_ids: set[int]) -> CabinArea | No
     return {"M": "boys", "F": "girls"}.get(person.gender or "")  # type: ignore[return-value]
 
 
-def _areas_the_only_cabin_stops(
-    persons: list[DirectPerson], bunk: DirectBunk, ag_session_ids: set[int]
-) -> set[CabinArea]:
-    """With one cabin left to fill the solver ignores sessions and puts everyone in it. It fails on a camper the cabin
-    can't take, or on more campers than it has seats for."""
+StopReason = Literal[
+    "too_many",  # more campers than seats, at 13 in each
+    "none_open",  # every cabin of their own is locked
+    "none_planned",
+    "too_few",  # not enough to fill one cabin to the minimum
+    "between_sizes",  # too many for the cabins one count allows, too few for one cabin more
+    "crowded_out",  # they fit, but campers with no cabin of their own share the only one
+]
+
+
+@dataclass(frozen=True)
+class CabinStop:
+    """Why the solver can't place an area's campers. ``left`` counts those outside locked cabins."""
+
+    why: StopReason
+    left: int
+    one_group: bool = False
+    """All-gender only: the area fits when added up, and one of its groups doesn't fit in its own cabins."""
+
+
+def _own_cabin(bunk: DirectBunk, area: CabinArea) -> bool:
+    """All-gender cabins are planned only for all-gender sessions, so they are no girls' or boys' cabin."""
+    if area == "ag":
+        return bunk.gender in ("Mixed", "AG")
+    return not bunk.gender or bunk.gender == {"boys": "M", "girls": "F"}[area]
+
+
+def _why_they_stop(left: int, open_cabins: list[DirectBunk], *, planned: bool, minimum: int) -> StopReason | None:
+    """The hard limits on one group and its cabins: at most ``cabin_limit`` in each, and at least ``minimum`` in each
+    that is used. A cabin may stay empty, so any number of them may be the used ones."""
+    if not left:
+        return None
+    if not open_cabins:
+        return "none_open" if planned else "none_planned"
+    limits = sorted((cabin_limit(bunk, overflow=True) for bunk in open_cabins), reverse=True)
+    if left > sum(limits):
+        return "too_many"
+    if any(minimum * n <= left <= sum(limits[:n]) for n in range(1, len(limits) + 1)):
+        return None
+    return "too_few" if left < minimum else "between_sizes"
+
+
+def _the_only_cabin_stops(
+    inp: DirectSolverInput, persons: list[DirectPerson], bunk: DirectBunk, ag_session_ids: set[int]
+) -> dict[CabinArea, CabinStop]:
+    """With one cabin left to fill the solver ignores sessions and the minimum, and puts everyone in it. It fails on a
+    camper the cabin can't take, or on more campers than it has seats for."""
     shut_out = [p for p in persons if p.gender and bunk.gender not in ("Mixed", "AG", p.gender)]
     too_many = len(persons) - len(shut_out) > cabin_limit(bunk, overflow=True)
-    stopped = persons if too_many else shut_out
-    return {area for p in stopped if (area := cabin_area(p, ag_session_ids))}
+    stopped = {cabin_area(p, ag_session_ids) for p in (persons if too_many else shut_out)}
+    left = Counter(cabin_area(p, ag_session_ids) for p in persons)
+    stops: dict[CabinArea, CabinStop] = {}
+    for area in stopped:
+        if area:
+            planned = any(_own_cabin(b, area) for b in inp.bunks)
+            why = _why_they_stop(left[area], [bunk] if _own_cabin(bunk, area) else [], planned=planned, minimum=0)
+            stops[area] = CabinStop(why or "crowded_out", left[area])
+    return stops
 
 
-def areas_over_cabin_limit(inp: DirectSolverInput, ag_session_ids: set[int]) -> set[CabinArea]:
-    """The areas with more campers than the solver can seat, each of which makes its run fail.
+def cabin_stops(inp: DirectSolverInput, ag_session_ids: set[int]) -> dict[CabinArea, CabinStop]:
+    """The areas whose campers the solver can't seat, each of which makes its run fail, and why.
 
-    Capacity is never relaxed past ``cabin_limit(..., overflow=True)``, break-glass included, and every camper must
-    get a cabin. So this counts what the solver counts: only unlocked cabins and the campers outside locked ones, each
-    session in its own cabins, and a cabin planned under two sessions once for each.
+    Neither limit is ever relaxed, break-glass included, and every camper must get a cabin. So this counts what the
+    solver counts: only unlocked cabins and the campers outside locked ones, each session in its own cabins, and a
+    cabin planned under two sessions once for each.
     """
     working = reduce_to_working_set(inp).reduced_input
     if len(working.bunks) == 1:
-        return _areas_the_only_cabin_stops(working.persons, working.bunks[0], ag_session_ids)
-    groups: Counter[tuple[int, CabinArea, str | None]] = Counter()
+        return _the_only_cabin_stops(inp, working.persons, working.bunks[0], ag_session_ids)
+    groups: Counter[tuple[CabinArea, int]] = Counter()
     for person in working.persons:
-        area = cabin_area(person, ag_session_ids)
-        if area:
-            groups[person.session_cm_id, area, None if area == "ag" else person.gender] += 1
-    return {
-        area
-        for (session, area, sex), campers in groups.items()
-        if campers
-        > sum(
-            cabin_limit(bunk, overflow=True)
-            for bunk in working.bunks
-            if bunk.session_cm_id == session and (sex is None or not bunk.gender or bunk.gender in ("Mixed", "AG", sex))
-        )
-    }
+        if area := cabin_area(person, ag_session_ids):
+            groups[area, person.session_cm_id] += 1
+
+    stops: dict[CabinArea, CabinStop] = {}
+    for (area, session), left in groups.items():
+        planned = any(b.session_cm_id == session and _own_cabin(b, area) for b in inp.bunks)
+        open_cabins = [b for b in working.bunks if b.session_cm_id == session and _own_cabin(b, area)]
+        why = _why_they_stop(left, open_cabins, planned=planned, minimum=0 if area == "ag" else MIN_BUNK_OCCUPANCY)
+        if why and area not in stops:
+            stops[area] = CabinStop(why, left, one_group=area == "ag")
+    if "ag" in stops:
+        every_open = {b.campminder_id: b for b in working.bunks if _own_cabin(b, "ag")}
+        every_left = sum(left for (area, _), left in groups.items() if area == "ag")
+        planned = any(_own_cabin(b, "ag") for b in inp.bunks)
+        together = _why_they_stop(every_left, list(every_open.values()), planned=planned, minimum=0)
+        if together:
+            stops["ag"] = CabinStop(together, every_left)
+    return stops
 
 
 def check_feasibility(

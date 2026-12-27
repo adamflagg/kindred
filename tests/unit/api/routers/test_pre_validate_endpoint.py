@@ -321,13 +321,13 @@ def test_too_few_beds_is_one_warning_not_an_error(client: TestClient) -> None:
     """Staff adjust the cabins after a plan exists, so a shortfall is a heads-up (owner, 2026-12-23, #2942)."""
     body = _pre_validate(
         client,
-        [("M", 1000001)] * 3 + [("F", 1000001)] * 2 + [("F", 1000002)] * 2,
-        [_cabin(1, "M", 2), _cabin(2, "F", 2), _cabin(3, "Mixed", 1, session=1000002)],
+        [("M", 1000001)] * 13 + [("F", 1000001)] * 8 + [("F", 1000002)] * 2,
+        [_cabin(1, "M", 12), _cabin(2, "F", 12), _cabin(3, "Mixed", 1, session=1000002)],
     )
     assert body["errors"] == []
     assert body["valid"] is True
     assert body["warnings"] == [
-        "The planned cabins can't hold everyone enrolled. Boys: 3 enrolled, 2 beds. All-gender: 2 enrolled, 1 bed."
+        "The planned cabins can't hold everyone enrolled. Boys: 13 enrolled, 12 beds. All-gender: 2 enrolled, 1 bed."
     ]
 
 
@@ -443,7 +443,9 @@ def test_uneven_all_gender_sessions_are_said_when_the_beds_add_up(client: TestCl
         [_cabin(1, "Mixed", 12, session=1000002), _cabin(2, "Mixed", 12, session=1000003)],
         ag_session=(1000002, 1000003),
     )
-    assert body["warnings"] == ["Optimize will stop: the all-gender campers don't fit even with 13 in every cabin."]
+    assert body["warnings"] == [
+        "Optimize will stop: one all-gender group has more campers than its cabins hold, even with 13 in each."
+    ]
 
 
 def test_an_area_only_a_lock_stops_is_named_beside_a_shortfall(client: TestClient) -> None:
