@@ -40,7 +40,8 @@ re-run deletes exactly its own rows and touches nothing else -- it is safely
 re-runnable, and `--remove` undoes it completely.
 
   uv run python scripts/dev/seed_container_consent_demo.py \
-      --db pocketbase/pb_data/data.db --unit-code <a container code from your own registry>
+      --db pocketbase/pb_data/data.db --session-cm-id <a Family Camp session's cm_id> \
+      --unit-code <a container code from your own registry>
   uv run python scripts/dev/seed_container_consent_demo.py \
       --db pocketbase/pb_data/data.db --remove
 
@@ -71,9 +72,9 @@ ID_PREFIX = "demo2371"
 ID_WIDTH = 15
 
 DEFAULT_YEAR = 2026
-# Family Camp 1: Memorial Day Weekend -- the weekend with placements already on
-# it, so the seeded card sits among real ones rather than on an empty board.
-DEFAULT_SESSION_CM_ID = 1309514
+# --session-cm-id has no default: it names a session in the caller's own
+# database. Pick a weekend with placements already on it, so the seeded card
+# sits among other cards rather than on an empty board.
 # kindred#2551: --unit-code used to default to a REAL container's code -- one
 # with exactly two leaf rooms, unoccupied on the default weekend and already
 # resolved COMBINED there (a weekend-level `lodging_slot_merges` row), so the
@@ -458,7 +459,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--db", required=True, help="path to a DEV pocketbase data.db (never data-prod)")
     parser.add_argument("--year", type=int, default=DEFAULT_YEAR)
-    parser.add_argument("--session-cm-id", type=int, default=DEFAULT_SESSION_CM_ID)
+    parser.add_argument(
+        "--session-cm-id",
+        type=int,
+        help="the Family Camp session to seed, by its cm_id in your own database. "
+        "Required for a seed run; not needed with --remove.",
+    )
     parser.add_argument(
         "--unit-code",
         help="a CONTAINER code with 2+ leaf rooms from your own local registry. "
@@ -483,6 +489,9 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(
             "--unit-code is required (except with --remove): pass a container code from your own local registry"
         )
+
+    if not args.remove and args.session_cm_id is None:
+        parser.error("--session-cm-id is required (except with --remove): pass a session cm_id from your own database")
 
     try:
         db_path = guard_path(args.db)

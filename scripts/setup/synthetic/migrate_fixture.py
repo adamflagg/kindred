@@ -136,15 +136,17 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
     build_synthetic_db._scrub_auth_collection_options(conn)
     build_synthetic_db._strip_brand_schema_columns(conn)
     unclassified = column_policy.apply_policy(conn)
+    if not unclassified:
+        # A migration may seed a structure row or a session-keyed one. Ids already made up stay
+        # as they are, unless a row went away (see remap_structure).
+        column_policy.remap_structure(conn)
     conn.commit()
     conn.close()
     if unclassified:
         message = build_synthetic_db.unclassified_message([f"{t}.{c}" for t, c in unclassified])
         print(f"ERROR: {message}", file=sys.stderr)
         return 1
-    # Session ids and budget figures: a migration may seed a session-keyed row, and the fixture was first
-    # built before the builder made these fictional. Both passes are idempotent.
-    debrand.remap_session_ids(str(db))
+    # A migration may seed a budget row. Idempotent.
     debrand.fictionalize_session_budgets(str(db))
     return _compact_gate_and_write(db, artifact, camp_tokens)
 

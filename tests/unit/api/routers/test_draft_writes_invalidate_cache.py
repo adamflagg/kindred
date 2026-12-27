@@ -239,7 +239,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
             expand={"session": camp_session},
         )
         person_pb = SimpleNamespace(id="person_pb", cm_id=12345)
-        bunk_pb = SimpleNamespace(id="bunk_pb", cm_id=4276)
+        bunk_pb = SimpleNamespace(id="bunk_pb", cm_id=941000001)
         bunk_plan_pb = SimpleNamespace(id="bp_pb")
 
         mock_cache = MagicMock()
@@ -274,7 +274,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
 
         body = {
             "person_id": 12345,
-            "bunk_id": 4276,
+            "bunk_id": 941000001,
             "session_cm_id": 9235404,
             "year": 2026,
         }
