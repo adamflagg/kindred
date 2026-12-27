@@ -161,7 +161,7 @@ export function DisclosureDetails({
         className={`${strip} ${KIT_BODY} ${KIT_CARD_TITLE} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden`}
       >
         <span>{summary}</span>
-        <Chip shape="pill" tone={chip}>
+        <Chip shape="pill" tone={chip} className="flex-none">
           {count}
         </Chip>
       </summary>

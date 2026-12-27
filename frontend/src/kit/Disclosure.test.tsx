@@ -144,13 +144,13 @@ describe('Disclosure', () => {
       'danger',
       'border-border bg-card overflow-hidden rounded-xl border',
       `${KIT_BAND_STOP} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`,
-      `${CHIP_SHAPES.pill} ${CHIP_TONES.red}`,
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.red} flex-none`,
     ],
     [
       'warn',
       'border-border bg-card overflow-hidden rounded-xl border',
       `${KIT_BAND_WARN} text-foreground flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[13.5px] leading-normal font-bold [&::-webkit-details-marker]:hidden`,
-      `${CHIP_SHAPES.pill} ${CHIP_TONES.amber}`,
+      `${CHIP_SHAPES.pill} ${CHIP_TONES.amber} flex-none`,
     ],
   ] as const)(
     '%s details: open, bare span summary, count pill',

@@ -2,9 +2,9 @@
 const LIGHT =
   /^(?:[a-z-]+:)*(?:(?:bg|border(?:-[trblxyse])?|divide)-(?:white|[a-z]+-(?:50|100|200|300))|text-(?:stone|gray)-500|(?:text|decoration)-[a-z]+-(?:600|700|800|900|950))(?:\/\d+)?$/
 
-/** A size, a side or a line style: it shares a colour's prefix and is no colour. */
+/** A size (`[13px]`), a side or a line style: it shares a colour's prefix and is no colour. */
 const NOT_A_COLOUR =
-  /-(?:xs|sm|base|lg|xl|\dxl|\[.*\]|left|right|center|[trblxy]|[xy]-\d|\d|dotted|dashed|solid)$/
+  /-(?:xs|sm|base|lg|xl|\dxl|\[[\d.]+[a-z%]*\]|left|right|center|[trblxy]|[xy]-\d|\d|dotted|dashed|solid)$/
 
 /** The one side a border's colour is for, if it names one. */
 const sideOf = (token: string) => /(?:^|:)border-([trblxyse])-/.exec(token)?.[1]

@@ -169,7 +169,7 @@ export function ListCard({
           {note !== undefined && <p className={KIT_SMALL}>{note}</p>}
         </div>
         {count !== undefined && (
-          <Chip shape="pill" tone={chip}>
+          <Chip shape="pill" tone={chip} className="flex-none">
             {count}
           </Chip>
         )}

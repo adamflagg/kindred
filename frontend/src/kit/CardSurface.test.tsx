@@ -383,6 +383,8 @@ describe('ListCard', () => {
     expect(heading).toHaveClass(...KIT_CARD_HEADING.split(' '))
     expect(screen.getByText('2 follow-up calls')).toHaveClass(...KIT_SMALL.split(' '))
     expect(screen.getByText('2')).toHaveClass('bg-red-100')
+    // A long note in a narrow window wraps: it never squeezes the count into dots.
+    expect(screen.getByText('2')).toHaveClass('flex-none')
     // The words stand on the white card, never on the tint.
     expect(card.firstElementChild).not.toContainElement(screen.getByText('Katya Popescu'))
   })
