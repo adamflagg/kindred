@@ -39,6 +39,7 @@ const STATS_COMPACT = 'frontend/src/components/SessionStatsCompact.tsx'
 const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
+const HOUSEHOLD_TOTALS = 'frontend/src/components/camperships/household/HouseholdTotals.tsx'
 const DAY1 = 'frontend/src/pages/metrics/registration/Day1Page.tsx'
 const CHART_CARD = 'frontend/src/components/metrics/ChartCard.tsx'
 const CSS_BARS = 'frontend/src/kit/charts/VerticalBarChart.tsx'
@@ -513,9 +514,18 @@ export const entries: KitEntry[] = [
     'tile.band',
     '',
     [SESSION_LIST, WEEKEND_LIST],
-    ['page-head.page-head', 'chart.band-bar'],
+    ['tile.band-money', 'page-head.page-head'],
     'the Sessions and Weekends lists: a 20px figure, white or amber',
     () => <BandFigure value={12} label="parties" />,
+    'BandFigure'
+  ),
+  make(
+    'tile.band-money',
+    'money',
+    [HOUSEHOLD_TOTALS],
+    ['tile.band'],
+    'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
+    () => <BandFigure variant="money" amount={1800} label="posted" />,
     'BandFigure'
   ),
   {

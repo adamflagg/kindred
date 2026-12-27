@@ -74,7 +74,6 @@ export function PageBand({
   subtitle,
   note,
   stats,
-  foot,
 }: {
   readonly variant: PageBandVariant
   readonly icon: LucideIcon
@@ -87,8 +86,6 @@ export function PageBand({
   readonly note?: ReactNode
   /** lander/aid: the right column, rendered only when given. bar: the right-hand node, bare. */
   readonly stats?: ReactNode
-  /** aid only: under the row, the band's whole width (the household page's `BandBar`). */
-  readonly foot?: ReactNode
 }) {
   if (variant === 'bar') {
     return (
@@ -127,7 +124,6 @@ export function PageBand({
         {left}
         {column}
       </div>
-      {foot !== undefined && <div className="mt-2.5">{foot}</div>}
     </div>
   )
 }

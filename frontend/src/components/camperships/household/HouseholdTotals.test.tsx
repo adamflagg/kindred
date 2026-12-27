@@ -1,264 +1,162 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import type { ApiAidHouseholdTotals } from '../../../types/api-types'
 import { HouseholdTotals } from './HouseholdTotals'
 
 const NOTES: Record<string, number> = { cost: 1, decided: 2, grants: 3, family_share: 4, posted: 5 }
 const numberOf = (key: string) => NOTES[key] ?? null
 
-const NONE: ApiAidHouseholdTotals = {
-  cost: null,
-  decided: null,
-  grants: null,
-  family_share: null,
-  posted: null,
-  states: [],
-}
-/** 13,520 = 3,220 aid + 1,000 grants + 9,300 the family's; 1,800 of the aid is posted. */
-const FULL: ApiAidHouseholdTotals = {
-  cost: 13520,
-  decided: 3220,
-  grants: 1000,
-  grants_applied: 1000,
-  grants_beyond_owed: 0,
-  aid_over_cost: 0,
-  family_share: 9300,
-  posted: 1800,
-  states: [{ status: 'short', count: 1, gap: -210 }],
-}
-
-/** What one request leaves uncovered; a family with several gives its own (householdModel's `uncoveredCost`). */
-const leftOf = (t: Partial<ApiAidHouseholdTotals>) =>
-  Math.max((t.cost ?? 0) - (t.decided ?? 0) - (t.grants ?? 0), 0)
-
-const draw = (
-  totals: Partial<ApiAidHouseholdTotals>,
-  notes: typeof numberOf = () => null,
-  uncovered = leftOf(totals)
-) =>
-  render(<HouseholdTotals totals={{ ...NONE, ...totals }} uncovered={uncovered} numberOf={notes} />)
-
-/** The words under the bar, in reading order, one string a figure. */
-const words = () => screen.getAllByTestId('band-bar-figure').map((el) => el.textContent)
-/** The bar's pieces and their sizes. */
-const bar = () =>
-  screen
-    .queryAllByTestId('band-bar-part')
-    .map((el) => [el.dataset['key'], Number(el.style.flexGrow)])
-const posted = () => screen.queryByTestId('band-bar-done')?.style.width ?? null
-
-describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', () => {
-  it('splits the cost into aid, grants and the family, true to size, and says every figure under it', () => {
-    draw(FULL)
-    expect(bar()).toEqual([
-      ['decided', 3220],
-      ['grants', 1000],
-      ['family_share', 9300],
-    ])
-    expect(words()).toEqual([
-      '$3,220 aid, decided',
-      '$1,800 posted · 1 short $210',
-      '$1,000 grants applied',
-      "$9,300 family's share",
-      '$13,520 cost',
-    ])
-  })
-
-  it('keeps each figure’s note number', () => {
-    draw(FULL, numberOf)
-    expect(words()).toEqual([
-      '$3,220 aid, decided2',
-      '$1,800 posted · 1 short $2105',
-      '$1,000 grants applied3',
-      "$9,300 family's share4",
-      '$13,520 cost1',
-    ])
-  })
-
-  it('fills the aid piece as far as it is posted', () => {
-    draw({ ...FULL, decided: 4000, posted: 1000, family_share: 8520 })
-    expect(posted()).toBe('25%')
-  })
-
-  it('says the aid once when all of it is posted, with its confirmation', () => {
-    draw({ ...FULL, posted: 3220, states: [{ status: 'confirmed', count: 1, gap: 0 }] }, numberOf)
-    expect(posted()).toBe('100%')
-    expect(words()[0]).toBe('$3,220 aid, decided2, posted · ✓ confirmed5')
-    expect(words()).toHaveLength(4)
-  })
-
-  it('says nothing is posted yet beside the aid, and fills nothing', () => {
-    draw({ ...FULL, posted: null, states: [] }, numberOf)
-    expect(posted()).toBeNull()
-    expect(words()[0]).toBe('$3,220 aid, decided2, nothing posted5')
-  })
-
-  it('keeps a real $0 posted and its confirmation in sight', () => {
-    draw({ ...FULL, posted: 0, states: [{ status: 'reversed', count: 1, gap: 0 }] })
-    expect(words().slice(0, 2)).toEqual(['$3,220 aid, decided', '$0 posted · 1 reversed'])
-    expect(posted()).toBeNull()
-  })
-
-  it('shows more posted than decided as it is, with the aid piece full', () => {
-    draw({ ...FULL, posted: 5000, states: [] })
-    expect(posted()).toBe('100%')
-    expect(words()[1]).toBe('$5,000 posted')
-  })
-
-  it('nothing decided yet: the whole cost is an open piece, and each figure still has its place', () => {
-    draw({ cost: 4800, grants: 0 }, numberOf)
-    expect(bar()).toEqual([['family_share', 4800]])
-    expect(screen.getByTestId('band-bar-part')).toHaveClass('border-dashed')
-    expect(words()).toEqual([
-      '— aid, decided2, nothing posted5',
-      '$0 grants3',
-      "— family's share4, not decided",
-      '$4,800 cost1',
-    ])
-  })
-
-  it('one request decided and one not: what is left is open, never called the family’s', () => {
-    draw({ cost: 9600, decided: 2000, decided_partial: true, grants: 600, posted: null })
-    expect(bar()).toEqual([
-      ['decided', 2000],
-      ['grants', 600],
-      ['family_share', 7000],
-    ])
-    expect(words()).toEqual([
-      '$2,000 aid, decided so far, nothing posted',
-      '$600 grants',
-      "— family's share, not decided",
-      '$9,600 cost',
-    ])
-  })
-
-  it('keeps the open piece in sight when grants already cover an undecided request', () => {
-    draw({ cost: 4800, grants: 5000 })
-    expect(bar()).toEqual([
-      ['grants', 5000],
-      ['family_share', 0],
-    ])
-  })
-
-  it('sizes the open piece by what each request leaves, not by the family’s sums', () => {
-    // One request's grants pass its cost by 2,000; the other's 2,000 still waits.
-    draw({ cost: 3000, grants: 3000 }, numberOf, 2000)
-    expect(bar()).toEqual([
-      ['grants', 3000],
-      ['family_share', 2000],
-    ])
-  })
-
-  it('cost not known, as in a season with no prices: no bar, since nothing says how much of the cost each part is', () => {
-    draw({ decided: 1420, grants: 0, posted: 1420 })
-    expect(bar()).toEqual([])
-    expect(screen.queryByTestId('band-bar')).toBeNull()
-    expect(words()).toEqual([
-      '$1,420 aid, decided, posted',
-      '$0 grants',
-      "— family's share",
-      '— cost, not known',
-    ])
-  })
-
-  it('no request that counts: every figure reads "—", never "$0" (D74)', () => {
-    draw({})
-    expect(bar()).toEqual([])
-    expect(words()).toEqual([
-      '— aid, decided, nothing posted',
-      '— grants',
-      "— family's share",
-      '— cost',
-    ])
-  })
-
-  it('a share of $0: no piece for it, and its words stay', () => {
-    draw({ ...FULL, cost: 4220, family_share: 0 })
-    expect(bar()).toEqual([
-      ['decided', 3220],
-      ['grants', 1000],
-    ])
-    expect(words()).toContain("$0 family's share")
-  })
-
-  it('aid only', () => {
-    draw({ ...FULL, cost: 3220, grants: 0, grants_applied: 0, family_share: 0 })
-    expect(bar()).toEqual([['decided', 3220]])
-    expect(words()).toContain('$0 grants applied')
-  })
-
-  it('grants only', () => {
-    draw({
-      ...FULL,
-      cost: 1000,
-      decided: 0,
-      posted: null,
-      states: [],
-      grants: 1000,
-      family_share: 0,
-    })
-    expect(bar()).toEqual([['grants', 1000]])
-    expect(words()[0]).toBe('$0 aid, decided, nothing posted')
-  })
-
-  it('very uneven parts: a thin one keeps its true amount and a smallest width', () => {
-    draw({ ...FULL, cost: 9000, decided: 8970, grants: 20, grants_applied: 20, family_share: 10 })
-    expect(bar()).toEqual([
-      ['decided', 8970],
-      ['grants', 20],
-      ['family_share', 10],
-    ])
-    for (const piece of screen.getAllByTestId('band-bar-part')) {
-      expect(piece).toHaveClass('min-w-1.5')
+describe('HouseholdTotals (D77; household-totals.html B2)', () => {
+  it("shows cost − aid, decided − grants = family's share, then Posted with its states", () => {
+    render(
+      <HouseholdTotals
+        totals={{
+          cost: 13520,
+          decided: 3220,
+          grants: 1000,
+          family_share: 9300,
+          posted: 1800,
+          states: [{ status: 'short', count: 1, gap: -210 }],
+        }}
+        numberOf={numberOf}
+      />
+    )
+    for (const figure of ['$13,520', '$3,220', '$1,000', '$9,300', '$1,800']) {
+      expect(screen.getByText(figure)).toBeInTheDocument()
     }
+    expect(screen.getByText("family's share").nextSibling).toHaveTextContent('4')
+    expect(screen.getByText('posted · 1 short $210')).toBeInTheDocument()
+    // The equation is drawn, to the cent: 13,520 - 3,220 - 1,000 = 9,300.
+    expect(screen.getAllByText('−')).toHaveLength(2)
+    expect(screen.getByText('=')).toBeInTheDocument()
+    expect(screen.queryByText('·')).toBeNull()
   })
 
-  it('an older server without grants applied: the figure is the counted grants, under that name', () => {
-    draw({ cost: 10000, decided: 8000, grants: 3000, family_share: 500 })
-    expect(words()).toContain('$3,000 grants')
+  it('reads "—" for a figure not there yet, never "$0" (D74; Review Focus 5)', () => {
+    render(
+      <HouseholdTotals
+        totals={{
+          cost: null,
+          decided: 1420,
+          grants: null,
+          family_share: null,
+          posted: null,
+          states: [],
+        }}
+        numberOf={() => null}
+      />
+    )
+    expect(screen.getAllByText('—')).toHaveLength(4)
+    expect(screen.queryByText('$0')).toBeNull()
   })
 
-  it('no longer writes a sum: no minus, no equals', () => {
-    const { container } = draw(FULL)
-    expect(container).not.toHaveTextContent(/[−=]/)
+  it("draws no equation the figures don't satisfy: the share is floored per request (⚠ Decision 38's interim)", () => {
+    // $10,000 − $8,000 − $3,000 is not $500: one request's grants and aid passed its cost.
+    render(
+      <HouseholdTotals
+        totals={{
+          cost: 10000,
+          decided: 8000,
+          grants: 3000,
+          family_share: 500,
+          posted: null,
+          states: [],
+        }}
+        numberOf={() => null}
+      />
+    )
+    expect(screen.queryByText('−')).toBeNull()
+    expect(screen.queryByText('=')).toBeNull()
+    expect(screen.getAllByText('·')).toHaveLength(3)
   })
 
-  describe('the figures add up as they read (owner 2026-12-26)', () => {
-    const base = { posted: null, grants: 0, grants_applied: 0, grants_beyond_owed: 0 }
+  it('draws "·" and no equation while the share is not there yet (regression guard)', () => {
+    render(
+      <HouseholdTotals
+        totals={{
+          cost: 10000,
+          decided: 8000,
+          grants: 1000,
+          family_share: null,
+          posted: null,
+          states: [],
+        }}
+        numberOf={() => null}
+      />
+    )
+    expect(screen.queryByText('−')).toBeNull()
+    expect(screen.queryByText('=')).toBeNull()
+    expect(screen.getAllByText('·')).toHaveLength(3)
+  })
 
-    it('keeps the cents in every figure when the whole dollars do not add up to the cost', () => {
-      // 3,490 + 0 + 1,311 would read 4,801: 3,489.50 and 1,310.50 both round up.
-      draw({ ...base, cost: 4800, decided: 3489.5, family_share: 1310.5, posted: 1200.25 })
-      expect(words()).toEqual([
-        '$3,489.50 aid, decided',
-        '$1,200.25 posted',
-        '$0 grants applied',
-        "$1,310.50 family's share",
-        '$4,800 cost',
+  describe('a drawn sum always adds up as it reads (owner 2026-12-26)', () => {
+    const base = { posted: null, states: [], grants_beyond_owed: 0 }
+    /** Every figure of the band and the operators between them, in reading order. */
+    const line = (container: HTMLElement) =>
+      [...container.querySelectorAll('.font-display, .text-lg')].map((el) => el.textContent)
+
+    it('keeps the cents in every figure when the whole dollars do not add up to the whole-dollar share', () => {
+      // 4,800 - 3,490 - 0 would read "= $1,311": 3,489.50 and 1,310.50 both round up.
+      const { container } = render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 4800,
+            decided: 3489.5,
+            grants: 0,
+            family_share: 1310.5,
+            posted: 1200.25,
+          }}
+          numberOf={() => null}
+        />
+      )
+      expect(line(container)).toEqual([
+        '$4,800',
+        '−',
+        '$3,489.50',
+        '−',
+        '$0',
+        '=',
+        '$1,310.50',
+        '$1,200.25',
       ])
     })
 
     it('stays in whole dollars when they add up, whatever cents are underneath', () => {
-      draw({ ...base, cost: 4800, decided: 864.72, family_share: 3935.28 })
-      expect(words()).toEqual([
-        '$865 aid, decided, nothing posted',
-        '$0 grants applied',
-        "$3,935 family's share",
-        '$4,800 cost',
-      ])
+      // 4,800 - 864.72 - 0 = 3,935.28 reads 4,800 - 865 - 0 = 3,935.
+      const { container } = render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 4800,
+            decided: 864.72,
+            grants: 0,
+            family_share: 3935.28,
+            posted: 864.72,
+          }}
+          numberOf={() => null}
+        />
+      )
+      expect(line(container)).toEqual(['$4,800', '−', '$865', '−', '$0', '=', '$3,935', '$865'])
     })
 
     it('counts the excess its note names, and gives that note its cents too', () => {
-      draw({
-        ...base,
-        cost: 100.2,
-        decided: 100.6,
-        aid_over_cost: 0.4,
-        grants_beyond_owed: 0.3,
-        family_share: 0,
-      })
-      expect(words()[0]).toBe('$100.60 aid, decided, nothing posted')
+      // 100 - 101 + "less than $1" would not read as $0; 100.20 - 100.60 + 0.40 does.
+      const { container } = render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 100.2,
+            decided: 100.6,
+            grants: 0,
+            aid_over_cost: 0.4,
+            grants_beyond_owed: 0.3,
+            family_share: 0,
+          }}
+          numberOf={() => null}
+        />
+      )
+      expect(line(container)).toEqual(['$100.20', '−', '$100.60', '−', '$0', '=', '$0', '—'])
       expect(
         screen.getByText('aid is $0.40 over cost, so the share is shown as $0')
       ).toBeInTheDocument()
@@ -266,95 +164,253 @@ describe('HouseholdTotals: one bar shows who pays the cost (kit round 4, 5g)', (
     })
 
     it('stays in whole dollars when the excess in its note makes them add up', () => {
-      draw({ ...base, cost: 800, decided: 900.6, aid_over_cost: 100.6, family_share: 0 })
-      expect(words()[0]).toBe('$901 aid, decided, nothing posted')
+      // 800 - 901 + 101 = 0.
+      const { container } = render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 800,
+            decided: 900.6,
+            grants: 0,
+            aid_over_cost: 100.6,
+            family_share: 0,
+          }}
+          numberOf={() => null}
+        />
+      )
+      expect(line(container)).toEqual(['$800', '−', '$901', '−', '$0', '=', '$0', '—'])
       expect(
         screen.getByText('aid is $101 over cost, so the share is shown as $0')
       ).toBeInTheDocument()
     })
 
-    it('stays in whole dollars while the share is not there yet', () => {
-      draw({ cost: 4800, decided: 3489.5, grants: 0 })
-      expect(words()[0]).toBe('$3,490 aid, decided, nothing posted')
+    it('stays in whole dollars side by side, where no sum is drawn', () => {
+      const { container } = render(
+        <HouseholdTotals
+          totals={{ ...base, cost: 4800, decided: 3489.5, grants: 0, family_share: null }}
+          numberOf={() => null}
+        />
+      )
+      expect(line(container)).toEqual(['$4,800', '·', '$3,490', '·', '$0', '·', '—', '—'])
     })
   })
 
-  describe('grants applied, and what went past the cost (Decision 38(b), OD-36 = B)', () => {
-    it('grants beyond what is owed: the bar holds only the part the family owed, and a line names the rest', () => {
-      draw({
-        cost: 10000,
-        decided: 8000,
-        grants: 3000,
-        grants_applied: 2000,
-        grants_beyond_owed: 1000,
-        family_share: 0,
-      })
-      expect(bar()).toEqual([
-        ['decided', 8000],
-        ['grants', 2000],
-      ])
-      expect(words()).toContain('$2,000 grants applied')
-      expect(screen.queryByText('$3,000')).toBeNull()
-      expect(screen.getByText('+$1,000 in grants beyond what was owed')).toBeInTheDocument()
-    })
+  describe('grants applied (Decision 38(b), #2941)', () => {
+    const base = { posted: null, states: [] }
 
-    it('says no such line at zero or null', () => {
-      const { rerender } = draw(FULL)
-      expect(screen.queryByText(/beyond what was owed|over cost/)).toBeNull()
-      rerender(
+    it('labels the third figure "grants applied" and draws the equation when it adds up to the cent (a floored share)', () => {
+      // 10,000 - 8,000 - 2,000 = 0: grants beyond what was owed are not in grants_applied.
+      render(
         <HouseholdTotals
-          totals={{ ...FULL, grants_beyond_owed: null, aid_over_cost: null }}
-          uncovered={0}
+          totals={{
+            ...base,
+            cost: 10000,
+            decided: 8000,
+            grants: 3000,
+            grants_applied: 2000,
+            grants_beyond_owed: 1000,
+            family_share: 0,
+          }}
           numberOf={numberOf}
         />
       )
-      expect(screen.queryByText(/beyond what was owed|over cost/)).toBeNull()
+      expect(screen.getByText('grants applied')).toBeInTheDocument()
+      expect(screen.queryByText('grants')).toBeNull()
+      expect(screen.getByText('$2,000')).toBeInTheDocument()
+      expect(screen.queryByText('$3,000')).toBeNull()
+      expect(screen.getAllByText('−')).toHaveLength(2)
+      expect(screen.getByText('=')).toBeInTheDocument()
+      expect(screen.queryByText('·')).toBeNull()
+      expect(screen.getByText('grants applied').nextSibling).toHaveTextContent('3')
     })
 
-    it('names the aid over cost, and says whose share it hides when the family still owes some', () => {
-      draw({
-        cost: 4000,
-        decided: 3100,
-        grants: 0,
-        grants_applied: 0,
-        aid_over_cost: 300,
-        family_share: 1200,
-      })
+    it('keeps "·" when grants_applied is present but the figures do not add up (one request aid alone passes its cost)', () => {
+      // A shape the server makes: request A costs 5,000 with 6,000 aid (its share floors at 0);
+      // request B costs 5,000 with 2,000 aid and 2,000 grants. 10,000 − 8,000 − 2,000 is 0, not 1,000.
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 10000,
+            decided: 8000,
+            grants: 2000,
+            grants_applied: 2000,
+            grants_beyond_owed: 0,
+            family_share: 1000,
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(screen.getByText('grants applied')).toBeInTheDocument()
+      expect(screen.queryByText('−')).toBeNull()
+      expect(screen.queryByText('=')).toBeNull()
+      expect(screen.getAllByText('·')).toHaveLength(3)
+    })
+
+    it('OD-36 = B: names the excess and keeps the equation when aid alone passes cost, and the share stays $0', () => {
+      // cost 800 - aid 900 - grants applied 0 = -100, floored to 0: the note carries the 100.
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 800,
+            decided: 900,
+            grants: 0,
+            grants_applied: 0,
+            grants_beyond_owed: 0,
+            aid_over_cost: 100,
+            family_share: 0,
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(
+        screen.getByText('aid is $100 over cost, so the share is shown as $0')
+      ).toBeInTheDocument()
+      expect(screen.getAllByText('−')).toHaveLength(2)
+      expect(screen.getByText('=')).toBeInTheDocument()
+      expect(screen.queryByText('·')).toBeNull()
+    })
+
+    it('says "on a request" when the household still owes a share from its other requests', () => {
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 4000,
+            decided: 3100,
+            grants: 0,
+            grants_applied: 0,
+            aid_over_cost: 300,
+            family_share: 1200,
+          }}
+          numberOf={numberOf}
+        />
+      )
       expect(
         screen.getByText(
           "aid is $300 over cost where it passes a request's cost, so those shares are shown as $0"
         )
       ).toBeInTheDocument()
+      expect(screen.getAllByText('−')).toHaveLength(2)
+    })
+
+    it('shows no over-cost note at zero or null', () => {
+      const t = {
+        ...base,
+        cost: 800,
+        decided: 300,
+        grants: 0,
+        grants_applied: 0,
+        family_share: 500,
+      }
+      const { rerender } = render(
+        <HouseholdTotals totals={{ ...t, aid_over_cost: 0 }} numberOf={numberOf} />
+      )
+      expect(screen.queryByText(/over cost/)).toBeNull()
+      rerender(<HouseholdTotals totals={{ ...t, aid_over_cost: null }} numberOf={numberOf} />)
+      expect(screen.queryByText(/over cost/)).toBeNull()
+    })
+
+    it('adds no line to the band for a full-cost type’s extra, and keeps the side-by-side figures (CS-5)', () => {
+      // The extra shows in the request card's own breakdown; the band stays main's height and separators.
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 6800,
+            decided: 1575,
+            grants: 5300,
+            grants_applied: 5300,
+            grants_beyond_owed: 0,
+            family_share: 0,
+            award_extra: 75,
+            award_extra_label: 'Full-cost type',
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(screen.queryByText(/extra in the/)).toBeNull()
+      expect(screen.queryByText(/beyond what was owed/)).toBeNull()
+      expect(screen.queryByText('=')).toBeNull()
+      expect(screen.getAllByText('·')).toHaveLength(3)
     })
 
     it('never says a gap of "$0": one under 50 cents reads "less than $1"', () => {
-      draw({
-        cost: 864.72,
-        decided: 865,
-        grants: 0,
-        grants_applied: 0,
-        family_share: 0,
-        aid_over_cost: 0.28,
-        grants_beyond_owed: 0.28,
-      })
+      const totals = { ...base, cost: 864.72, decided: 865, grants: 0, grants_applied: 0 }
+      render(
+        <HouseholdTotals
+          totals={{ ...totals, family_share: 0, aid_over_cost: 0.28, grants_beyond_owed: 0.28 }}
+          numberOf={numberOf}
+        />
+      )
       expect(
         screen.getByText('aid is less than $1 over cost, so the share is shown as $0')
       ).toBeInTheDocument()
       expect(screen.getByText('less than $1 in grants beyond what was owed')).toBeInTheDocument()
     })
 
-    it('adds no line for a full-cost type’s extra (CS-5)', () => {
-      draw({
-        cost: 6800,
-        decided: 1575,
-        grants: 5300,
-        grants_applied: 5300,
-        grants_beyond_owed: 0,
+    it('says "+$X in grants beyond what was owed" only when it is above zero', () => {
+      const totals = {
+        ...base,
+        cost: 10000,
+        decided: 8000,
+        grants: 3000,
+        grants_applied: 2000,
         family_share: 0,
-        award_extra: 75,
-        award_extra_label: 'Full-cost type',
-      })
-      expect(screen.queryByText(/extra in the|beyond what was owed|over cost/)).toBeNull()
+      }
+      const { rerender } = render(
+        <HouseholdTotals totals={{ ...totals, grants_beyond_owed: 1000 }} numberOf={numberOf} />
+      )
+      expect(screen.getByText('+$1,000 in grants beyond what was owed')).toBeInTheDocument()
+      rerender(
+        <HouseholdTotals totals={{ ...totals, grants_beyond_owed: 0 }} numberOf={numberOf} />
+      )
+      expect(screen.queryByText(/beyond what was owed/)).toBeNull()
+      rerender(
+        <HouseholdTotals totals={{ ...totals, grants_beyond_owed: null }} numberOf={numberOf} />
+      )
+      expect(screen.queryByText(/beyond what was owed/)).toBeNull()
+    })
+
+    it('reads "aid, decided so far" while some request is undecided, else "aid, decided"', () => {
+      const totals = {
+        ...base,
+        cost: 10000,
+        decided: 4000,
+        grants: 1000,
+        grants_applied: 1000,
+        family_share: 5000,
+      }
+      const { rerender } = render(
+        <HouseholdTotals totals={{ ...totals, decided_partial: true }} numberOf={numberOf} />
+      )
+      expect(screen.getByText('aid, decided so far')).toBeInTheDocument()
+      rerender(
+        <HouseholdTotals totals={{ ...totals, decided_partial: false }} numberOf={numberOf} />
+      )
+      expect(screen.getByText('aid, decided')).toBeInTheDocument()
+      expect(screen.queryByText('aid, decided so far')).toBeNull()
+    })
+
+    it('leaves the interim untouched when the fields are absent or null (older server)', () => {
+      render(
+        <HouseholdTotals
+          totals={{
+            ...base,
+            cost: 10000,
+            decided: 8000,
+            grants: 3000,
+            grants_applied: null,
+            family_share: 500,
+          }}
+          numberOf={numberOf}
+        />
+      )
+      expect(screen.getByText('grants')).toBeInTheDocument()
+      expect(screen.queryByText('grants applied')).toBeNull()
+      expect(screen.getByText('$3,000')).toBeInTheDocument()
+      expect(screen.getAllByText('·')).toHaveLength(3)
     })
   })
 })

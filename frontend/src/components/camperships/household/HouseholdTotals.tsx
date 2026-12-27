@@ -1,15 +1,19 @@
-import type { ReactNode } from 'react'
 import type { ApiAidHouseholdTotals } from '../../../types/api-types'
-import { BandBar, type BandBarFigure, type BandBarPart } from '../../../kit/BandBar'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { formatExactMoney, formatMoney, formatMoneyGap, toCents } from '../../../kit/money'
+import { formatExactMoney, formatMoneyGap, toCents } from '../../../kit/money'
+import { BandFigure } from '../../../kit/Tiles'
 import { postedLabel } from './householdModel'
+import { FAMILY_SHARE_INK } from './householdStyles'
+
+function Op({ sign }: { sign: string }) {
+  return <span className="text-forest-200 pb-[25px] text-lg">{sign}</span>
+}
 
 /**
  * ⚠ Decision 38(b): the server floors each request's share at $0 before summing, so the figures don't
  * always satisfy cost − aid − grants applied = share (one request's aid alone can pass its cost). OD-36 = B:
- * the excess (`aid_over_cost`) is named in a note under the band, so the parts are checked against the
- * cost with it.
+ * the excess (`aid_over_cost`) is named in a note under the band, so the operators are drawn when the
+ * figures add up to the cent with it; otherwise the figures sit side by side.
  */
 function addsUp(
   t: ApiAidHouseholdTotals,
@@ -27,127 +31,96 @@ function addsUp(
 const readDollars = (value: number) => Math.round(toCents(value) / 100)
 
 /**
- * Who pays the family's cost, as one bar along the foot of the band (owner 2026-12-26, "Draw it"): camp aid, grants, the
- * family's share. Aid is filled as far as it is posted, and its confirmation is in Posted's words. Every figure stands
- * under the bar with its note number from the `household` definitions (§4.8), a "$0" and a "—" too. While the share is
- * not there yet, what aid and grants leave of the cost is a dashed piece: the server gives a share once every request has
- * a decided amount, so a later round still open ("decided so far") keeps its share. A line each names aid past a request's cost (OD-36 = B) and grants past what was owed. The parts add up to the
- * cost as they read: when their whole dollars don't, every figure keeps its cents (owner 2026-12-26).
+ * The household totals in the band, option B2 (§6.3 item 1; D77; household-totals.html): cost − aid
+ * (decided) − grants = the family's share, then Posted with its confirmation folded into its label.
+ * One row at the band's own height, and a note line each when aid passed a request's cost (OD-36 = B) or grants passed what was owed. "—" where a
+ * figure isn't there yet. A drawn sum adds up as it reads: when its whole dollars don't, every figure in the
+ * band keeps its cents (owner 2026-12-26). Each label carries its note number from the `household` definitions (§4.8).
  */
 export function HouseholdTotals({
   totals,
-  uncovered,
   numberOf,
 }: {
   totals: ApiAidHouseholdTotals
-  /** What aid and grants leave of the cost (`uncoveredCost`), for the dashed piece while there is no share. */
-  uncovered: number
   numberOf: (key: string) => number | null
 }) {
-  const noted = (text: string, key: string): ReactNode => {
+  const label = (text: string, key: string) => {
     const n = numberOf(key)
     return (
       <>
-        {text}
+        <span>{text}</span>
+        {/* D18 + N2: the kit's DefRef is muted for a light page; on the forest band its number is
+            the mock's ~9px bold forest-200, the same note number DefRef would draw. */}
         {n !== null && <DefRef n={n} look="onForestBand" />}
       </>
     )
   }
-  const { cost, decided, family_share: share, posted, states } = totals
   const applied = totals.grants_applied ?? null
   const grants = applied ?? totals.grants
   const beyond = totals.grants_beyond_owed ?? 0
   const overCost = totals.aid_over_cost ?? 0
-  const exact = addsUp(totals, grants, toCents) && !addsUp(totals, grants, readDollars)
-  const money = exact ? formatExactMoney : formatMoney
+  const equation = addsUp(totals, grants, toCents)
+  const exact = equation && !addsUp(totals, grants, readDollars)
   const gap = exact ? formatExactMoney : formatMoneyGap
-
-  const nothingPosted = posted === null && states.length === 0
-  // Posted needs no figure of its own when it is nothing, or the very amount decided.
-  const allPosted = posted !== null && decided !== null && toCents(posted) === toCents(decided)
-  const aidWord = totals.decided_partial === true ? 'aid, decided so far' : 'aid, decided'
-
-  // Without a cost (a past season with no prices) nothing says how much of it each part is, so no bar is drawn.
-  const parts: BandBarPart[] =
-    cost === null
-      ? []
-      : [
-          { key: 'decided', size: decided ?? 0, done: posted ?? 0, tone: 'aid' },
-          { key: 'grants', size: grants ?? 0, tone: 'grants' },
-          share === null
-            ? { key: 'family_share', size: uncovered, tone: 'open' }
-            : { key: 'family_share', size: share, tone: 'family' },
-        ]
-
-  const figures: BandBarFigure[] = [
-    {
-      key: 'decided',
-      tone: allPosted && posted > 0 ? 'aidDone' : 'aid',
-      value: money(decided),
-      label: (
-        <>
-          {noted(aidWord, 'decided')}
-          {(nothingPosted || allPosted) && (
-            <>, {noted(nothingPosted ? 'nothing posted' : postedLabel(states), 'posted')}</>
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-0.5">
+      {/* D16: one row, never wrapping (two households included). Every band figure is zero or more
+          (the share is floored per request), so the red minus never meets its ink. D17: each label is
+          the mock's band label, forest-300 at 11px (N2: between the mock's and the old size). */}
+      <div className="flex flex-nowrap items-end justify-end gap-x-[22px]">
+        <BandFigure
+          variant="money"
+          exact={exact}
+          amount={totals.cost}
+          label={label('cost', 'cost')}
+        />
+        <Op sign={equation ? '−' : '·'} />
+        <BandFigure
+          variant="money"
+          exact={exact}
+          amount={totals.decided}
+          label={label(
+            totals.decided_partial === true ? 'aid, decided so far' : 'aid, decided',
+            'decided'
           )}
-        </>
-      ),
-    },
-    ...(nothingPosted || allPosted
-      ? []
-      : [
-          {
-            key: 'posted',
-            tone: 'aidDone' as const,
-            value: money(posted),
-            label: noted(postedLabel(states), 'posted'),
-          },
-        ]),
-    {
-      key: 'grants',
-      tone: 'grants',
-      value: money(grants),
-      label: noted(applied === null ? 'grants' : 'grants applied', 'grants'),
-    },
-    {
-      key: 'family_share',
-      tone: share === null ? 'open' : 'family',
-      answer: true,
-      value: money(share),
-      label: (
-        <>
-          {noted("family's share", 'family_share')}
-          {share === null && cost !== null && ', not decided'}
-        </>
-      ),
-    },
-    {
-      key: 'cost',
-      end: true,
-      value: money(cost),
-      label: (
-        <>
-          {noted('cost', 'cost')}
-          {/* No grants figure at all means no request counts here, so there is no cost to know. */}
-          {cost === null && grants !== null && ', not known'}
-        </>
-      ),
-    },
-  ]
-
-  const notes = [
-    ...(overCost > 0
-      ? [
-          share === 0
+        />
+        <Op sign={equation ? '−' : '·'} />
+        <BandFigure
+          variant="money"
+          exact={exact}
+          amount={grants}
+          label={label(applied === null ? 'grants' : 'grants applied', 'grants')}
+        />
+        <Op sign={equation ? '=' : '·'} />
+        <BandFigure
+          variant="money"
+          exact={exact}
+          amount={totals.family_share}
+          label={label("family's share", 'family_share')}
+          ink={FAMILY_SHARE_INK}
+        />
+        <div className="ml-3.5 border-l border-white/20 pl-[18px]">
+          <BandFigure
+            variant="money"
+            exact={exact}
+            amount={totals.posted}
+            label={label(postedLabel(totals.states), 'posted')}
+          />
+        </div>
+      </div>
+      {overCost > 0 && (
+        <p className="text-forest-200 text-[11px]">
+          {totals.family_share === 0
             ? `aid is ${gap(overCost)} over cost, so the share is shown as $0`
-            : `aid is ${gap(overCost)} over cost where it passes a request's cost, so those shares are shown as $0`,
-        ]
-      : []),
-    ...(beyond > 0
-      ? [
-          `${!exact && toCents(beyond) < 50 ? '' : '+'}${gap(beyond)} in grants beyond what was owed`,
-        ]
-      : []),
-  ]
-  return <BandBar parts={parts} figures={figures} notes={notes} />
+            : `aid is ${gap(overCost)} over cost where it passes a request's cost, so those shares are shown as $0`}
+        </p>
+      )}
+      {beyond > 0 && (
+        <p className="text-forest-200 text-[11px]">
+          {!exact && toCents(beyond) < 50 ? '' : '+'}
+          {gap(beyond)} in grants beyond what was owed
+        </p>
+      )}
+    </div>
+  )
 }

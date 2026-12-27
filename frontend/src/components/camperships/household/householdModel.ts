@@ -39,31 +39,23 @@ export function bandTitle(page: ApiAidHouseholdPage): string {
   return names.length > 0 ? names.join(' / ') : `Household ${String(page.household_cm_id)}`
 }
 
-/** The household whose details fold into the band: the page's only one. Several have a card each, below (D32). */
-function bandCard(page: ApiAidHouseholdPage): ApiAidHouseholdCard | undefined {
-  return page.households.length === 1 ? page.households[0] : undefined
-}
-
-const joined = (parts: readonly string[]): string | undefined => {
-  const words = parts.filter(nonEmpty).join(' · ')
-  return words === '' ? undefined : words
-}
-
-/** The band's first line, one household: its adults. */
-export function bandPeople(page: ApiAidHouseholdPage): string | undefined {
-  return joined(bandCard(page)?.adults ?? [])
-}
-
-/**
- * The band's next line. One household: how to reach it, with no household number (owner 2026-12-26; the address bar and
- * the request editor have it). Several: how many, and which one it was opened from.
- */
-export function bandSubtitle(page: ApiAidHouseholdPage): string | undefined {
+/** One household: its details fold in (D32). Several: how many, and which one it was opened from. */
+export function bandSubtitle(page: ApiAidHouseholdPage): string {
+  const opened = page.households.find((h) => h.household_cm_id === page.household_cm_id)
   if (page.households.length > 1) {
     return `${String(page.households.length)} households with a financial stake · opened from ${householdName(page, page.household_cm_id)}`
   }
-  const card = bandCard(page)
-  return card && joined([card.phone, card.city, card.county ?? ''])
+  const card = opened ?? page.households[0]
+  if (card === undefined) return `household ${String(page.household_cm_id)}`
+  return [
+    card.adults.join(' · '),
+    `household ${String(card.household_cm_id)}`,
+    card.phone,
+    card.city,
+    card.county ?? '',
+  ]
+    .filter(nonEmpty)
+    .join(' · ')
 }
 
 /** CampMinder holds another figure than Posted, so Posted keeps its cents beside it: the gap then adds up on screen. */
@@ -897,19 +889,4 @@ export function cardDecided(row: ApiAidHouseholdRequest['row']): number | null {
     0
   )
   return Math.round((row.total_decided + owed) * 100) / 100
-}
-
-/**
- * What aid and grants leave of the cost while the family's share is not there yet: the bar's dashed piece. Each request
- * is floored at $0 before the sum, as the server floors the share, so what one is given past its cost never hides what
- * a sibling's still waits for. Only the requests the band counts (live, not cancelled).
- */
-export function uncoveredCost(page: ApiAidHouseholdPage): number {
-  return page.requests
-    .filter(({ row }) => isLiveRequest(row) && row.cancellation === null)
-    .reduce(
-      (sum, { row, grants = 0 }) =>
-        sum + Math.max((row.cost ?? 0) - (cardDecided(row) ?? 0) - grants, 0),
-      0
-    )
 }

@@ -9,16 +9,12 @@ import { Chip } from '../../../kit/Chip'
 interface AidPageBandProps {
   icon: LucideIcon
   title: string
-  /** A line of its own above the subtitle (the household page's adults). */
-  lead?: ReactNode | undefined
   subtitle?: ReactNode | undefined
   /** Money pages pass it (D20: the as-of shows once, here). Pages of counts (Today) leave it out. */
   asOf?: AidAsOf | undefined
   /** The pill's native title: what this page says about the date (which tabs show today), not a sentence row. */
   asOfTitle?: string | undefined
   stats?: ReactNode | undefined
-  /** Under it all, the band's whole width. */
-  foot?: ReactNode | undefined
   /** CLOSED-SEASONS-DONE (CSD-2): the season is closed (the read's `season_done`), so the subtitle says it is history
    *  in place of the live as-of: "Season 2025 · closed, shown as history". */
   closed?: boolean | undefined
@@ -50,12 +46,10 @@ function AsOfPill({ asOf, title }: { asOf: AidAsOf; title?: string | undefined }
 export function AidPageBand({
   icon,
   title,
-  lead,
   subtitle,
   asOf,
   asOfTitle,
   stats,
-  foot,
   closed = false,
   note,
 }: AidPageBandProps) {
@@ -65,9 +59,8 @@ export function AidPageBand({
       ? `as of ${formatShortDate(campToday())} (live)`
       : null
   const subtitleNode =
-    lead !== undefined || subtitle !== undefined || live !== null ? (
+    subtitle !== undefined || live !== null ? (
       <>
-        {lead !== undefined && <span className="block">{lead}</span>}
         {subtitle}
         {subtitle !== undefined && live !== null ? ' · ' : null}
         {live}
@@ -82,7 +75,6 @@ export function AidPageBand({
       subtitle={subtitleNode}
       note={note}
       stats={stats}
-      foot={foot}
     />
   )
 }

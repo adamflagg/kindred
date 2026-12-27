@@ -13,10 +13,8 @@ import {
   answerValue,
   answerWords,
   appliedBy,
-  bandPeople,
   bandSubtitle,
   bandTitle,
-  uncoveredCost,
   camperOf,
   campMinderPersonUrl,
   cancellationWords,
@@ -52,27 +50,8 @@ describe('the band (§6.3 item 1; D32, D77; Decision 18)', () => {
     expect(bandTitle(SPLIT_PAGE)).toBe('The Johnson Family / The Garcia Family')
   })
 
-  it('gives one household its people on a line and how to reach them on the next, with no household number (owner 2026-12-26)', () => {
-    expect(bandPeople(PAGE)).toBe('Samuel Johnson')
-    expect(bandSubtitle(PAGE)).toBe('555-0100 · Riverside, CA')
-    const two = householdPage({
-      households: [householdCard({ adults: ['Samuel Johnson', 'Emma Johnson'] })],
-    })
-    expect(bandPeople(two)).toBe('Samuel Johnson · Emma Johnson')
-  })
-
-  it('leaves out a line with nothing to say', () => {
-    const bare = householdPage({
-      households: [householdCard({ adults: [], phone: '', city: '', county: null })],
-    })
-    expect(bandPeople(bare)).toBeUndefined()
-    expect(bandSubtitle(bare)).toBeUndefined()
-    expect(bandPeople(householdPage({ households: [] }))).toBeUndefined()
-    expect(bandSubtitle(householdPage({ households: [] }))).toBeUndefined()
-  })
-
-  it('counts several households on one line: each has its own card below', () => {
-    expect(bandPeople(SPLIT_PAGE)).toBeUndefined()
+  it("folds one household's details into the subtitle, and counts several", () => {
+    expect(bandSubtitle(PAGE)).toBe('Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA')
     expect(bandSubtitle(SPLIT_PAGE)).toBe(
       '2 households with a financial stake · opened from The Johnson Family'
     )
@@ -552,7 +531,9 @@ describe('a household card, trued to the mock (D14, D15)', () => {
 
   it('shows the county in the band when one household has no card of its own', () => {
     const page = { ...PAGE, households: [householdCard({ county: 'Riverside County' })] }
-    expect(bandSubtitle(page)).toBe('555-0100 · Riverside, CA · Riverside County')
+    expect(bandSubtitle(page)).toBe(
+      'Samuel Johnson · household 1000001 · 555-0100 · Riverside, CA · Riverside County'
+    )
   })
 
   it('drops a missing field with its separator', () => {
@@ -885,45 +866,5 @@ describe('groupHolds (one banner for a problem several campers share)', () => {
       const solo: Hold = { code: 'rules_error', severity: 'hold', message: 'solo' }
       expect(groupHolds([req('r1', 'Ada Reyes', [solo])])[0]?.forms).toBeNull()
     })
-  })
-})
-
-describe('uncoveredCost: what aid and grants leave of the cost (the bar’s dashed piece)', () => {
-  const page = (...requests: Array<ReturnType<typeof householdRequest>>) =>
-    householdPage({ requests })
-  const waiting = (cost: number, over: Partial<ApiAidGridRow> = {}) =>
-    gridRow({ cost, total_decided: null, rounds: [], cancellation: null, ...over })
-
-  it('never lets grants past one request’s cost hide what a sibling’s request still waits for', () => {
-    expect(
-      uncoveredCost(
-        page(
-          householdRequest(waiting(1000, { request_id: 'a' }), { grants: 3000 }),
-          householdRequest(waiting(2000, { request_id: 'b' }))
-        )
-      )
-    ).toBe(2000)
-  })
-
-  it('never lets aid past one request’s cost hide it either', () => {
-    expect(
-      uncoveredCost(
-        page(
-          householdRequest(waiting(1000, { request_id: 'a', total_decided: 1800 })),
-          householdRequest(waiting(2000, { request_id: 'b' }), { grants: 500 })
-        )
-      )
-    ).toBe(1500)
-  })
-
-  it('leaves out a request the band does not count', () => {
-    expect(
-      uncoveredCost(
-        page(
-          householdRequest(waiting(1000, { request_id: 'a' })),
-          householdRequest(waiting(2000, { request_id: 'b', request_status: 'withdrawn' }))
-        )
-      )
-    ).toBe(1000)
   })
 })

@@ -1,13 +1,4 @@
-import {
-  AlertTriangle,
-  ChevronLeft,
-  DollarSign,
-  Copy,
-  History,
-  ListTodo,
-  Pencil,
-  Tent,
-} from 'lucide-react'
+import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Pencil, Tent } from 'lucide-react'
 import { createElement, useState } from 'react'
 
 import { BandTable } from '../BandTable'
@@ -24,7 +15,6 @@ import { Does, Effects } from '../Effects'
 import { EditorActions, EditorCheck, EditorField, EditorForm, EditorGrid } from '../EditorLayout'
 import { FloatingQueueBadge } from '../FloatingQueueBadge'
 import { FoldPanel, FoldToggle } from '../FoldRow'
-import { BandBar } from '../BandBar'
 import { Card } from '../CardSurface'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../HeroBar'
 import { MatchHead, MatchRow, MatchSearch } from '../MatchList'
@@ -32,7 +22,6 @@ import { MenuRow } from '../MenuRow'
 import { Modal } from '../Modal'
 import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
-import { PageBand } from '../PageBand'
 import { PageHead } from '../PageHead'
 import { PairCard, PairFrame, PairGhost, PairTag } from '../PairedCards'
 import { NumberBox } from '../NumberBox'
@@ -321,42 +310,6 @@ export const entries: KitEntry[] = [
           { tone: 'r1', left: 0, width: 40 },
           { tone: 'grants', left: 40, width: 10 },
         ]}
-      />
-    )
-  ),
-  make(
-    'chart.band-bar',
-    'chart',
-    'BandBar',
-    'who pays a whole, along the foot of the green band: every figure in words under it, aid filled as far as it is posted',
-    ['chart.share-bar', 'hero.hero-bar', 'tile.band'],
-    () => (
-      <PageBand
-        variant="aid"
-        icon={DollarSign}
-        title="The Johnson Family"
-        foot={
-          <BandBar
-            parts={[
-              { key: 'aid', size: 3200, done: 1800, tone: 'aid' },
-              { key: 'grants', size: 600, tone: 'grants' },
-              { key: 'family', size: 1000, tone: 'family' },
-            ]}
-            figures={[
-              { key: 'aid', tone: 'aid', value: '$3,200', label: 'aid, decided' },
-              { key: 'posted', tone: 'aidDone', value: '$1,800', label: 'posted' },
-              { key: 'grants', tone: 'grants', value: '$600', label: 'grants applied' },
-              {
-                key: 'family',
-                tone: 'family',
-                value: '$1,000',
-                label: "family's share",
-                answer: true,
-              },
-              { key: 'cost', value: '$4,800', label: 'cost', end: true },
-            ]}
-          />
-        }
       />
     )
   ),

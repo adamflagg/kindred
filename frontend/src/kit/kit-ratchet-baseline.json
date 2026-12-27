@@ -102,6 +102,7 @@
     "components/camper/ParsedRequestsPanel.tsx": 1,
     "components/camper/PersonPanelParts.tsx": 1,
     "components/CamperDetailsPanel.tsx": 1,
+    "components/camperships/household/HouseholdTotals.tsx": 1,
     "components/camperships/intake/IntakeBandLink.tsx": 1,
     "components/camperships/today/TodayHeroes.tsx": 1,
     "components/CampersView.tsx": 10,
@@ -139,7 +140,6 @@
     "kit/AppNav.tsx": 12,
     "kit/AsideDrawer.tsx": 1,
     "kit/Avatar.tsx": 10,
-    "kit/BandBar.tsx": 2,
     "kit/buttonLooks.ts": 4,
     "kit/CardSurface.tsx": 14,
     "kit/charts/Bars.tsx": 1,
@@ -162,7 +162,7 @@
     "kit/SlideInPanel.tsx": 2,
     "kit/tableLooks.ts": 5,
     "kit/Tick.tsx": 2,
-    "kit/Tiles.tsx": 9,
+    "kit/Tiles.tsx": 10,
     "kit/Toggle.tsx": 1,
     "kit/ToolbarSearch.tsx": 3,
     "layouts/AppLayout.tsx": 1,
@@ -386,7 +386,7 @@
     "kit/registry/tabs.tsx#switch": 6,
     "kit/registry/tiles.tsx#card": 22,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 11,
+    "kit/registry/tiles.tsx#tile": 12,
     "kit/registry/toolbars.tsx#toolbar": 63
   },
   "capturedFamilies": [

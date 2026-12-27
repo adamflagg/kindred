@@ -109,7 +109,6 @@ describe('csv/note capture 12a: Analytics and household', () => {
           posted: 1800,
           states: [],
         }}
-        uncovered={0}
         numberOf={(key) => (key === 'cost' ? 1 : key === 'decided' ? 2 : null)}
       />
     )

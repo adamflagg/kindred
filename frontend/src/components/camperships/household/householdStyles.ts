@@ -27,6 +27,9 @@ export function stripeOf(chip: number): string {
   )
 }
 
+/** The family's share is the band's answer (D77): amber on the forest band. */
+export const FAMILY_SHARE_INK = 'text-amber-300 dark:text-amber-300'
+
 // ── Cards (D1, D2) ────────────────────────────────────────────────────────────
 
 // ── Words: notes and links (D1, D22, D29) ─────────────────────────────────────
