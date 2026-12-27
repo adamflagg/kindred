@@ -178,32 +178,38 @@ export function useUpdateOverride() {
 }
 
 /**
- * What came of filling in the known names. It works through the whole season, so with "Active enrollees only" ticked
- * some of what is left may not be in the list: `listed` is what the list shows then.
+ * What came of filling in the known names. One the lookup did not find is for staff to add; one it gave no answer for
+ * is asked for again at the next press. It works through the whole season, so with "Active enrollees only" ticked some
+ * of what is left may not be in the list: `listed` is what the list shows then.
  */
-function sayWhatWasPlaced({ resolved, not_placed }: BatchResolveResponse, listed?: string[]) {
-  const left = not_placed.length
-  const placed = formatCount(resolved)
-  if (left === 0) {
-    if (resolved === 0) toast.success('They are all on the map already.')
-    else
-      toast.success(resolved === 1 ? 'It is on the map now.' : `All ${placed} are on the map now.`)
-    return
+function sayWhatWasPlaced(
+  { resolved, not_placed, no_answer }: BatchResolveResponse,
+  listed?: string[]
+) {
+  const byHand = not_placed.filter((name) => !no_answer.includes(name))
+  const words: string[] = []
+  if (not_placed.length === 0) {
+    if (resolved === 0) words.push('They are all on the map already.')
+    else if (resolved === 1) words.push('It is on the map now.')
+    else words.push(`All ${formatCount(resolved)} are on the map now.`)
+  } else if (resolved > 0) {
+    words.push(`${formatCount(resolved)} ${resolved === 1 ? 'is' : 'are'} on the map now.`)
   }
-  const one = left === 1
-  const hidden = listed && not_placed.some((name) => !listed.includes(name))
-  const next =
-    `Add ${one ? 'it' : 'them'} by hand.` +
-    (hidden ? ` Untick "Active enrollees only" to see ${one ? 'it' : 'them all'}.` : '')
-  if (resolved === 0) {
-    toast.error(
-      `${one ? 'It could not' : `None of the ${formatCount(left)} could`} be placed. ${next}`
-    )
-    return
+  /** Who could not, said as "It" or "None of the 2" when that is everyone. */
+  const couldNot = (count: number) => {
+    if (resolved > 0 || count < not_placed.length) return `${formatCount(count)} could not`
+    return count === 1 ? 'It could not' : `None of the ${formatCount(count)} could`
   }
-  toast.success(
-    `${placed} ${resolved === 1 ? 'is' : 'are'} on the map now. ${formatCount(left)} could not be placed. ${next}`
-  )
+  if (byHand.length > 0) {
+    const one = byHand.length === 1
+    words.push(`${couldNot(byHand.length)} be placed. Add ${one ? 'it' : 'them'} by hand.`)
+    if (listed && byHand.some((name) => !listed.includes(name)))
+      words.push(`Untick "Active enrollees only" to see ${one ? 'it' : 'them all'}.`)
+  }
+  if (no_answer.length > 0)
+    words.push(`${couldNot(no_answer.length)} be looked up. Try again in a minute.`)
+  const say = resolved === 0 && not_placed.length > 0 ? toast.error : toast.success
+  say(words.join(' '))
 }
 
 export function useBatchResolveCoords(category: string, year: number) {

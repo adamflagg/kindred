@@ -168,6 +168,30 @@ class TestAutofillFindsAnApprovedPlaceThatIsNotListed:
 
         assert (result["resolved"], result["not_placed"]) == (0, ["Oakdale Springs, CA"])
 
+    async def test_it_tells_no_answer_from_not_found(self, geocoder: AsyncMock) -> None:
+        """The next run asks again about the first; the second is for staff to add by hand."""
+        rows = [
+            override("canonical", "Oakdale Springs, CA", category="city"),
+            override("canonical", "Riverton, MA", category="city"),
+        ]
+        in_use = [city_in_use("Oakdale Springs, CA"), city_in_use("Riverton, MA")]
+        nothing_found = MagicMock()
+        nothing_found.json.return_value = []
+
+        def answer(*_args: Any, params: dict[str, Any], **_kwargs: Any) -> MagicMock:
+            if params["state"] == "CA":
+                raise TimeoutError
+            return nothing_found
+
+        geocoder.side_effect = answer
+
+        result = await service(FakePB(rows, in_use)).batch_resolve_coords("city", 2026)
+
+        assert (result["no_answer"], result["not_placed"]) == (
+            ["Oakdale Springs, CA"],
+            ["Oakdale Springs, CA", "Riverton, MA"],
+        )
+
     @pytest.mark.parametrize("decision", ["merge", "rejected"])
     async def test_a_name_staff_gave_up_since_is_not_looked_up(self, geocoder: AsyncMock, decision: str) -> None:
         rows = [

@@ -1133,6 +1133,7 @@ class GeoService:
         resolved = 0
         skipped = 0
         skipped_names: list[str] = []
+        no_answer: list[str] = []
 
         for name in candidates:
             if self._check_name_ambiguity(category, name):
@@ -1168,6 +1169,7 @@ class GeoService:
             except Exception:  # logged there; no row is saved, so the next run asks again
                 skipped += 1
                 skipped_names.append(name)
+                no_answer.append(name)
                 await asyncio.sleep(1.0)
                 continue
 
@@ -1212,5 +1214,6 @@ class GeoService:
             "skipped": skipped,
             "skipped_names": skipped_names,
             "not_placed": sorted(not_placed),
+            "no_answer": sorted(no_answer),
             "paused": False,
         }

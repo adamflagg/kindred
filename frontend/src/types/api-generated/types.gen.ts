@@ -1784,6 +1784,12 @@ export type BatchResolveResponse = {
    */
   not_placed: Array<string>
   /**
+   * No Answer
+   *
+   * Those of not_placed whose lookup got no answer this time: the next run asks for them again
+   */
+  no_answer: Array<string>
+  /**
    * Paused
    */
   paused?: boolean

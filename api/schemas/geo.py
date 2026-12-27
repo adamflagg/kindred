@@ -226,4 +226,7 @@ class BatchResolveResponse(BaseModel):
     not_placed: list[str] = Field(
         description="Every known name still without a spot: the skipped ones, and those an earlier run could not place"
     )
+    no_answer: list[str] = Field(
+        description="Those of not_placed whose lookup got no answer this time: the next run asks for them again"
+    )
     paused: bool = False

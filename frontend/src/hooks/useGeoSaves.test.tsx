@@ -143,8 +143,13 @@ describe('what "Fill them all in" says when it is done', () => {
   const useFill = () => useBatchResolveCoords('city', 2026)
   const [bramblewick, thistlecombe, violet] = ['Bramblewick', 'Thistlecombe', 'Violet Springs']
 
-  async function fill(resolved: number, not_placed: string[], listed?: string[]) {
-    fetchWithAuth.mockResolvedValue(Response.json({ resolved, not_placed }))
+  async function fill(
+    resolved: number,
+    not_placed: string[],
+    listed?: string[],
+    no_answer: string[] = []
+  ) {
+    fetchWithAuth.mockResolvedValue(Response.json({ resolved, not_placed, no_answer }))
     await setUp(saving(useFill, listed)).save()
     return {
       good: vi.mocked(toast.success).mock.calls.map(([words]) => words),
@@ -182,6 +187,47 @@ describe('what "Fill them all in" says when it is done', () => {
       ],
       bad: [],
     })
+  })
+
+  // The next press asks about these again, so nobody has to type them in.
+  it.each([
+    [
+      'some, the rest not found and not asked',
+      2,
+      [bramblewick, thistlecombe, violet],
+      [violet],
+      '2 are on the map now. 2 could not be placed. Add them by hand. ' +
+        '1 could not be looked up. Try again in a minute.',
+    ],
+    [
+      'some, the rest not asked',
+      1,
+      [bramblewick, violet],
+      [bramblewick, violet],
+      '1 is on the map now. 2 could not be looked up. Try again in a minute.',
+    ],
+  ])('placed %s', async (_case, resolved, left, unasked, words) => {
+    expect(await fill(resolved, left, undefined, unasked)).toEqual({ good: [words], bad: [] })
+  })
+
+  it.each([
+    [
+      'several, none of them asked',
+      [bramblewick, violet],
+      [bramblewick, violet],
+      'None of the 2 could be looked up. Try again in a minute.',
+    ],
+    ['one, not asked', [violet], [violet], 'It could not be looked up. Try again in a minute.'],
+    [
+      'two, one of them not asked',
+      [bramblewick, violet],
+      [violet],
+      '1 could not be placed. Add it by hand. 1 could not be looked up. Try again in a minute.',
+    ],
+  ])('placed none of %s', async (_case, left, unasked, words) => {
+    // The list leaves the unasked ones out: nobody has to find them there.
+    const listed = left.filter((name) => !unasked.includes(name))
+    expect(await fill(0, left, listed, unasked)).toEqual({ good: [], bad: [words] })
   })
 
   it('leaves that out when the list has them all', async () => {
