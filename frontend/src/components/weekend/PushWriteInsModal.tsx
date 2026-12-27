@@ -72,6 +72,7 @@ import { NoSizeMark } from './NoSizeMark'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows, writtenRows } from './pushCounts'
 import { PLAN_AND_CAMPMINDER, VERDICT_ORDER, VERDICT_TONE } from './verdictTone'
+import { WriteInDifference } from './WriteInDifference'
 import { KIT_BTN, KIT_BTN2 } from '../../kit/tokens'
 
 /** Which screen the modal is showing. */
@@ -166,9 +167,18 @@ const counted = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? '' :
 /**
  * Who one side has in the cabin, a line each (owner ruling 2026-08-24: staff
  * approving an add or a removal need to see WHO, not just WHERE). `sized` marks
- * a write-in with no headcount, on the rows a push writes.
+ * a write-in with no headcount, on the rows a push writes. A name both sides
+ * have says what differs.
  */
-function Occupants({ rows, sized }: { rows: readonly PushRowPayload[]; sized: boolean }) {
+function Occupants({
+  rows,
+  otherSide,
+  sized,
+}: {
+  rows: readonly PushRowPayload[]
+  otherSide: readonly PushRowPayload[]
+  sized: boolean
+}) {
   if (rows.length === 0) return <span className="text-muted-foreground">nobody</span>
   return (
     <>
@@ -177,6 +187,7 @@ function Occupants({ rows, sized }: { rows: readonly PushRowPayload[]; sized: bo
           {row.occupant_name}
           {sized && row.party_size === null && ' '}
           {sized && <NoSizeMark row={row} />}
+          <WriteInDifference row={row} otherSide={otherSide} />
         </span>
       ))}
     </>
@@ -221,8 +232,18 @@ function ReportGroup({
           testId="push-row"
           lead={building.label}
           sides={[
-            <Occupants key="plan" rows={building.draft} sized={byWriteIn} />,
-            <Occupants key="campminder" rows={building.live} sized={byWriteIn} />,
+            <Occupants
+              key="plan"
+              rows={building.draft}
+              otherSide={building.live}
+              sized={byWriteIn}
+            />,
+            <Occupants
+              key="campminder"
+              rows={building.live}
+              otherSide={building.draft}
+              sized={byWriteIn}
+            />,
           ]}
         />
       ))}

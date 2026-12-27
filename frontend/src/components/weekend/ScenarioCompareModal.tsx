@@ -119,7 +119,7 @@
  */
 import { formatDateLook } from '../../kit/dateFormats'
 import { useQuery } from '@tanstack/react-query'
-import { Fragment, useMemo, type ReactNode } from 'react'
+import { Fragment, useMemo } from 'react'
 
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { useWeekendRoster } from '../../hooks/useWeekendRoster'
@@ -138,6 +138,7 @@ import { childrenRunLabel } from './householdIdentity'
 import { partyKey } from './partyKey'
 import { partyNoun } from './partyNoun'
 import { PLAN_AND_CAMPMINDER, VERDICT_ORDER, VERDICT_TONE, type Verdict } from './verdictTone'
+import { WriteInDifference } from './WriteInDifference'
 
 /**
  * One classified write-in building, taken off the compare payload rather than
@@ -320,60 +321,45 @@ function PartyRow({
 }
 
 /**
- * One write-in building's occupants, as text.
- *
- * `party_size` is OMITTED when null rather than printed as 0: null means
- * "occupies wholesale, never zero" (kindred#2540), and a 0 on screen would be a
- * fact the board declined to state.
+ * Who one side has in the cabin. `party_size` is OMITTED when null rather than
+ * printed as 0: null means "occupies wholesale, never zero" (kindred#2540), and
+ * a 0 on screen would be a fact the board declined to state. An adult weekend
+ * marks its Jotform-linked write-ins (kindred#2759 follow-up). A name both
+ * sides have says what differs.
  */
-function occupantsOf(rows: NonNullable<CompareWriteIn['draft']>): string {
-  return rows
-    .map((row) =>
-      row.party_size == null
-        ? row.occupant_name
-        : `${row.occupant_name} (${String(row.party_size)})`
-    )
-    .filter((text) => text !== '')
-    .join(' · ')
-}
-
-/**
- * `occupantsOf`, with the bunking-request mark after each Jotform-linked
- * write-in's name (kindred#2759 follow-up). Adult weekends only; the text reads
- * the same as `occupantsOf`'s.
- */
-function markedOccupantsOf(rows: NonNullable<CompareWriteIn['draft']>): ReactNode {
-  const named = rows.filter((row) => row.occupant_name !== '')
-  return named.map((row, index) => {
-    const request = linkedRequest(row, true)
-    return (
-      <Fragment key={`${row.unit_id}/${row.occupant_name}/${String(index)}`}>
-        {index > 0 && ' · '}
-        {row.party_size == null
-          ? row.occupant_name
-          : `${row.occupant_name} (${String(row.party_size)})`}
-        {request !== null && (
-          <span className="ml-1 inline-flex align-middle">
-            <BunkingRequestMark request={request} />
-          </span>
-        )}
-      </Fragment>
-    )
-  })
-}
-
-/** Who one side has in the cabin. Family Camp gets plain text; an adult weekend marks its Jotform-linked write-ins. */
 function Occupants({
   rows,
+  otherSide,
   isAdult,
 }: {
   rows: NonNullable<CompareWriteIn['draft']>
+  otherSide: NonNullable<CompareWriteIn['draft']>
   isAdult: boolean
 }) {
   if (rows.length === 0) return <span className="text-muted-foreground">nobody</span>
-  const text = occupantsOf(rows)
-  if (text === '') return <span className="text-muted-foreground">&mdash;</span>
-  return <span className="font-semibold">{isAdult ? markedOccupantsOf(rows) : text}</span>
+  const named = rows.filter((row) => row.occupant_name !== '')
+  if (named.length === 0) return <span className="text-muted-foreground">&mdash;</span>
+  return (
+    <span className="font-semibold">
+      {named.map((row, index) => {
+        const request = linkedRequest(row, isAdult)
+        return (
+          <Fragment key={`${row.unit_id}/${row.occupant_name}/${String(index)}`}>
+            {index > 0 && ' · '}
+            {row.party_size == null
+              ? row.occupant_name
+              : `${row.occupant_name} (${String(row.party_size)})`}
+            {request !== null && (
+              <span className="ml-1 inline-flex align-middle">
+                <BunkingRequestMark request={request} />
+              </span>
+            )}
+            <WriteInDifference row={row} otherSide={otherSide} sizeShown />
+          </Fragment>
+        )
+      })}
+    </span>
+  )
 }
 
 /**
@@ -419,8 +405,18 @@ function WriteInSection({
                   testId="compare-write-in-row"
                   lead={building.label}
                   sides={[
-                    <Occupants key="plan" rows={building.draft ?? []} isAdult={isAdult} />,
-                    <Occupants key="campminder" rows={building.live ?? []} isAdult={isAdult} />,
+                    <Occupants
+                      key="plan"
+                      rows={building.draft ?? []}
+                      otherSide={building.live ?? []}
+                      isAdult={isAdult}
+                    />,
+                    <Occupants
+                      key="campminder"
+                      rows={building.live ?? []}
+                      otherSide={building.draft ?? []}
+                      isAdult={isAdult}
+                    />,
                   ]}
                 />
               ))}

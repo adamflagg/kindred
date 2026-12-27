@@ -232,6 +232,40 @@ describe('PushWriteInsModal — report screen', () => {
     expect(lines('push-group-conflict')).toEqual([['Cedar 9', 'H. Osei', 'G. Whitfield']])
   })
 
+  // The server calls it a conflict when only the headcount, note, room or Jotform differs: two equal names
+  // under "Conflicts" would read as a mistake.
+  it('says what differs in a conflict whose two sides have the same names', async () => {
+    const conflict = (draft: PushRowPayload[], live: PushRowPayload[]): PushPreview => ({
+      ...PREVIEW,
+      buildings: [{ key: 'cedar-9', label: 'Cedar 9', cls: 'conflict', live, draft }],
+    })
+    const osei = (overrides: Partial<PushRowPayload>) => row('cedar-9', 'H. Osei', overrides)
+
+    const { unmount } = renderModal(
+      conflict([osei({ party_size: 3 })], [osei({ party_size: null })])
+    )
+    await screen.findByTestId('push-group-conflict')
+    expect(lines('push-group-conflict')).toEqual([
+      ['Cedar 9', 'H. Osei 3 people', 'H. Osei no headcount'],
+    ])
+    unmount()
+
+    renderModal(
+      conflict(
+        [osei({ note: 'Arrives Saturday', unit_name: 'Cedar 9A' }), row('cedar-9', 'F. Moreau')],
+        [osei({ unit_name: 'Cedar 9B' }), row('cedar-9', 'F. Moreau')]
+      )
+    )
+    await screen.findByTestId('push-group-conflict')
+    expect(lines('push-group-conflict')).toEqual([
+      [
+        'Cedar 9',
+        'H. Osei note: Arrives Saturday, Cedar 9AF. Moreau',
+        'H. Osei no note, Cedar 9BF. Moreau',
+      ],
+    ])
+  })
+
   it('folds what already matches, its cabins named in the heading', async () => {
     renderModal(PREVIEW)
     const match = await screen.findByTestId('push-group-match')

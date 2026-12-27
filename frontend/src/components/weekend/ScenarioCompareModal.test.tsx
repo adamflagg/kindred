@@ -589,6 +589,39 @@ describe('ScenarioCompareModal — the write-in half mirrors the family half', (
     expect(await heading('compare-write-in-group-remove')).toBe('1Only in CampMinder')
   })
 
+  it('says what differs when both sides have the same name in the cabin', async () => {
+    const [abara] = COMPARE.write_ins ?? []
+    const guest = abara!.draft![0]!
+    renderModal({
+      ...COMPARE,
+      write_ins: [
+        {
+          ...abara!,
+          cls: 'conflict',
+          draft: [{ ...guest, note: 'Arrives Saturday' }],
+          live: [{ ...guest, write_in_key: 'jot-1' }],
+        },
+        // The size is always in the line, so it is not said twice.
+        {
+          ...abara!,
+          key: 'gamma-3',
+          label: 'Gamma 3',
+          cls: 'conflict',
+          draft: [guest],
+          live: [{ ...guest, party_size: 2 }],
+        },
+      ],
+    })
+    expect(await writeInRows()).toEqual([
+      [
+        'Gamma 1',
+        'Abara (4) note: Arrives Saturday, no Jotform',
+        'Abara (4) no note, Jotform linked',
+      ],
+      ['Gamma 3', 'Abara (4)', 'Abara (2)'],
+    ])
+  })
+
   it('folds MATCHING write-ins away, and stays quiet about a size nobody typed', async () => {
     // Gamma 2 matches; Gamma 1 does not. `party_size: null` is "occupies
     // wholesale, never zero" (kindred#2540), so the name renders BARE.
