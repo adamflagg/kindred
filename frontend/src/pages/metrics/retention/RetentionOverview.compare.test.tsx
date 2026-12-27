@@ -121,7 +121,7 @@ let prior: RetentionMetrics | undefined = priorLive
 let priorPlaceholder = false
 const useRetentionMetricsMock = vi.fn()
 const refresh = { error: null as Error | null, refetch: vi.fn() }
-const priorRefresh = { error: null as Error | null, refetch: vi.fn() }
+const priorRefresh = { error: null as Error | null, refetch: vi.fn(), isFetched: true }
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: (...args: unknown[]) => {
     useRetentionMetricsMock(...args)
@@ -132,6 +132,7 @@ vi.mock('../../../hooks/useMetrics', () => ({
         isLoading: prior === undefined,
         error: priorRefresh.error,
         refetch: priorRefresh.refetch,
+        isFetched: priorRefresh.isFetched,
         isPlaceholderData: priorPlaceholder,
       }
     return { data: current, isLoading: false, error: refresh.error, refetch: refresh.refetch }
@@ -490,6 +491,51 @@ describe('a refresh that fails after the page is up', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })
+
+  it("keeps this season's retention, waiting, while Try again asks for last year's and the lineage map", () => {
+    prior = undefined
+    lineagesState.value = { data: undefined, isLoading: true, error: null, refetch: vi.fn() }
+    try {
+      render(<RetentionOverview />)
+      expect(screen.queryByText('Loading retention data...')).toBeNull()
+      expect(charts.size).toBeGreaterThan(0)
+      expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+    } finally {
+      prior = priorLive
+    }
+  })
+
+  it.each([false, true])(
+    "keeps this season's retention when last year's was never read (lineage map failed too: %s)",
+    (mapFailed) => {
+      const mapRefetch = vi.fn()
+      prior = undefined
+      priorRefresh.error = new Error('down')
+      if (mapFailed) {
+        lineagesState.value = {
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        }
+      }
+      try {
+        render(<RetentionOverview />)
+        expect(screen.queryByText(/Failed to load/)).toBeNull()
+        expect(
+          screen.getAllByText("Couldn't load 2025's retention, so nothing is compared.")
+        ).toHaveLength(1)
+        expect(charts.size).toBeGreaterThan(0)
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        expect(priorRefresh.refetch).toHaveBeenCalledTimes(1)
+        expect(refresh.refetch).not.toHaveBeenCalled()
+        expect(mapRefetch).toHaveBeenCalledTimes(mapFailed ? 1 : 0)
+      } finally {
+        prior = priorLive
+        priorRefresh.error = null
+      }
+    }
+  )
 
   it("says so when only last year's figures failed to refresh", () => {
     priorRefresh.error = new Error('boom')

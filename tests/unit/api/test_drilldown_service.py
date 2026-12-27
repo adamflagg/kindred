@@ -431,7 +431,7 @@ class TestCityBreakdown:
 
     City drilldown uses the normalized_city field on the person record (set by
     the normalize_geographic sync), NOT raw person.address_city values. This
-    ensures that when a user clicks "Oakland" in the GeoDetailList (which shows
+    ensures that when a user clicks "Oakland" in Geographic's ranking (which shows
     normalized values), they get all campers whose city was normalized to
     "Oakland", regardless of how the raw address was spelled.
     """
@@ -721,7 +721,7 @@ class TestSchoolBreakdownNormalized:
     School drilldown should match on the normalized_school column (set by
     normalize_geographic sync), and on the raw person.school value only when
     there is no normalized one, as the school charts count. This ensures
-    that clicking "Park Day School" in the GeoDetailList returns all campers
+    that clicking "Park Day School" in Geographic's ranking returns all campers
     whose schools normalized to "Park Day School", even if the raw value
     differs (e.g. "park day school", "Park Day").
     """

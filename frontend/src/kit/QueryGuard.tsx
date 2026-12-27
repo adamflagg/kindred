@@ -84,6 +84,7 @@ export function Busy({
   what,
   steady = false,
   refreshFailed = false,
+  failedWords,
   onRetry,
   children,
 }: {
@@ -92,11 +93,13 @@ export function Busy({
   steady?: boolean
   /** The page is up and its last refresh failed: `FailedLine` stands above it. */
   refreshFailed?: boolean
+  /** What that line says when it is not about a refresh: a compare year never read (`utils/failedReads.ts`). */
+  failedWords?: string | undefined
   onRetry?: (() => void) | undefined
   children: ReactNode
 }) {
   // The note keeps its own place in the tree, so the page under it is never drawn afresh when it comes or goes.
-  const note = refreshFailed && <FailedLine onRetry={onRetry} />
+  const note = refreshFailed && <FailedLine onRetry={onRetry}>{failedWords}</FailedLine>
   if (!busy && !steady) {
     return (
       <>
@@ -137,6 +140,8 @@ interface QueryGuardProps<T> {
   error: Error | null
   /** Undefined until the read has loaded. A page made of several reads gives it only once all of them have. */
   data: T | undefined
+  /** With `data`: what the one line says in place of "The last refresh failed" (`Busy`). */
+  failedWords?: string | undefined
   label: string
   emptyMessage?: string
   /** Refetch, offered as "Try again" on an error. */
@@ -154,6 +159,7 @@ export function QueryGuard<T>({
   isLoading,
   error,
   data,
+  failedWords,
   label,
   emptyMessage,
   onRetry,
@@ -179,6 +185,7 @@ export function QueryGuard<T>({
       busy={isPlaceholderData}
       what={loadingLabel}
       refreshFailed={error !== null}
+      failedWords={failedWords}
       onRetry={onRetry}
     >
       {children(data)}

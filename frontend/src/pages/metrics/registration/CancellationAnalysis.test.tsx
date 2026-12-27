@@ -414,6 +414,69 @@ describe('CancellationAnalysis — sessions paired through the lineage map', () 
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([false, true])(
+    'keeps this season as one season when the compare year was never read (pairing failed too: %s)',
+    (pairingFailed) => {
+      comparingWith([sessionRow({})], [sessionRow({})], [])
+      const [refetch, primaryRefetch] = [vi.fn(), vi.fn()]
+      vi.mocked(useComparisonCancellationData).mockReturnValue({
+        primary: {
+          data: { ...mockData, by_session: [sessionRow({})] },
+          isLoading: false,
+          error: null,
+          refetch: primaryRefetch,
+        },
+        comparison: { data: undefined, isLoading: false, error: new Error('down'), refetch },
+      } as unknown as ReturnType<typeof useComparisonCancellationData>)
+      const mapRefetch = vi.fn()
+      if (pairingFailed) {
+        vi.mocked(useSessionLineages).mockReturnValue({
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        } as unknown as ReturnType<typeof useSessionLineages>)
+      }
+      render(<CancellationAnalysis />)
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
+      expect(screen.getByText('Cancellations by Session')).toBeInTheDocument()
+      expect(screen.getByText('Session Details')).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(primaryRefetch).not.toHaveBeenCalled()
+      expect(mapRefetch).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+    }
+  )
+
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: {
+        data: { ...mockData, by_session: [sessionRow({})] },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      },
+      comparison: {
+        data: undefined,
+        isLoading: true,
+        isFetched: true,
+        error: null,
+        refetch: vi.fn(),
+      },
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText('Cancellations by Session')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
   it('asks for the session lists that failed, not only for a lineage map that is already here', () => {
     comparingWith([sessionRow({})], [sessionRow({})], [])
     const retrySessionsRun = vi.fn()

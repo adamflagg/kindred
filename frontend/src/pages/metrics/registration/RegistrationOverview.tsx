@@ -90,7 +90,7 @@ import type {
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
-import { failedRefresh } from '../../../utils/failedRefresh'
+import { failedReads } from '../../../utils/failedReads'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { EmptyPanel, LoadingBlock } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
@@ -253,7 +253,7 @@ export default function RegistrationOverview() {
     },
     { samePoint: true }
   )
-  const { data, isLoading, error, refetch, isPlaceholderData } = primary
+  const { data, isLoading, error, isPlaceholderData } = primary
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   // A length a season did not run is no program there (Today's words), never 120 against 0
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
@@ -279,18 +279,26 @@ export default function RegistrationOverview() {
   // The session lineage map pairs this season's sessions with the compare year's; a comparison
   // waits for it rather than pairing by name.
   const lineages = useSessionLineages()
-  const lineagesNeeded = compareYear !== null
+  const failed = failedReads({
+    main: primary,
+    compare: comparison,
+    compareName: compareYear,
+    pairing:
+      compareYear !== null
+        ? [lineages, { data: sessionsRun, error: sessionsRunError, refetch: retrySessionsRun }]
+        : [],
+  })
+  const lineagesNeeded = compareYear !== null && !failed.compareUnread
   const pairingError = lineagesNeeded
     ? ((lineages.data ? null : lineages.error) ?? sessionsRunError)
     : null
-  const beside = failedRefresh(comparison, lineagesNeeded ? lineages : null)
 
   if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock>Loading registration data...</LoadingBlock>
   }
 
   if (error && !data) {
-    return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="registration" error={error} onRetry={failed.retry} />
   }
 
   if (pairingError) {
@@ -468,13 +476,11 @@ export default function RegistrationOverview() {
 
   return (
     <Busy
-      busy={busy}
+      busy={busy || failed.askingAgain}
       what={String(busyYear)}
-      refreshFailed={(error ?? beside.error) !== null}
-      onRetry={() => {
-        if (error) void refetch()
-        beside.retry()
-      }}
+      refreshFailed={failed.error !== null}
+      failedWords={failed.words}
+      onRetry={failed.retry}
     >
       <WaitingScope on={waiting !== null} className="space-y-6">
         <CompareBasisLine

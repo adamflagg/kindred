@@ -810,6 +810,59 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([false, true])(
+    'keeps this season as one season when the compare year was never read (pairing failed too: %s)',
+    (pairingFailed) => {
+      comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+      const [refetch, primaryRefetch] = [vi.fn(), vi.fn()]
+      const answer = mockUseWaitlistMetrics.getMockImplementation() as (year: number) => object
+      mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+        ...answer(year),
+        ...(year === 2025
+          ? { data: undefined, error: new Error('down'), refetch }
+          : { refetch: primaryRefetch }),
+      }))
+      const mapRefetch = vi.fn()
+      if (pairingFailed) {
+        vi.mocked(useSessionLineages).mockReturnValue({
+          data: undefined,
+          isLoading: false,
+          error: new Error('down'),
+          refetch: mapRefetch,
+        } as unknown as ReturnType<typeof useSessionLineages>)
+      }
+      renderWithClient()
+      expect(screen.queryByText(/Failed to load/)).toBeNull()
+      expect(screen.getAllByText("Couldn't load 2025, so nothing is compared.")).toHaveLength(1)
+      expect(screen.getByText('Waitlist by Session')).toBeInTheDocument()
+      expect(screen.getByText('Session Details')).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Try again' }).click()
+      expect(refetch).toHaveBeenCalledTimes(1)
+      expect(primaryRefetch).not.toHaveBeenCalled()
+      expect(mapRefetch).toHaveBeenCalledTimes(pairingFailed ? 1 : 0)
+    }
+  )
+
+  it('keeps this season, waiting, while Try again asks for the compare year and the lineage map', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const answer = mockUseWaitlistMetrics.getMockImplementation() as (year: number) => object
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      ...answer(year),
+      ...(year === 2025
+        ? { data: undefined, isLoading: true, isFetched: true, error: null, refetch: vi.fn() }
+        : {}),
+    }))
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText('Waitlist by Session')).toBeInTheDocument()
+    expect(screen.getByText('Loading 2025…')).toBeInTheDocument()
+  })
+
   it('asks for the session lists that failed, not only for a lineage map that is already here', () => {
     comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
     const retrySessionsRun = vi.fn()
