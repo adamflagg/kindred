@@ -25,7 +25,6 @@ import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DisclosureDetails } from '../kit/Disclosure'
-import { Chip } from '../kit/Chip'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 import { EmptyPanel, ErrorPanel } from '../kit/States'
@@ -70,52 +69,6 @@ interface PreValidationResultsModalProps {
   sessionLookup: (cm_id: number) => string | undefined
 }
 
-// Parse capacity issues from error messages
-interface ParsedCapacityIssue {
-  area: string
-  campers: number
-  beds: number
-  over: number
-}
-
-function parseCapacityIssues(errors: string[]): ParsedCapacityIssue[] {
-  const issues: ParsedCapacityIssue[] = []
-
-  for (const error of errors) {
-    // Match "Gender capacity issues: Boys: 97 campers, 96 beds (1 OVER); Girls: ..."
-    if (error.includes('capacity issues:')) {
-      // Remove prefix, then split by semicolon only (keep colons intact for regex)
-      const content = error.replace(/^.*?capacity issues:\s*/i, '')
-      const parts = content.split(/;\s*/)
-      for (const part of parts) {
-        const match = part.match(/(\w+):\s*(\d+)\s*campers?,\s*(\d+)\s*beds?\s*\((\d+)\s*OVER\)/i)
-        if (match?.[1] && match[2] && match[3] && match[4]) {
-          issues.push({
-            area: match[1].trim(),
-            campers: parseInt(match[2], 10),
-            beds: parseInt(match[3], 10),
-            over: parseInt(match[4], 10),
-          })
-        }
-      }
-    }
-    // Match simple capacity error
-    const simpleMatch = error.match(
-      /Insufficient capacity:\s*(\d+)\s*campers?\s*but only\s*(\d+)\s*beds/i
-    )
-    if (simpleMatch?.[1] && simpleMatch[2]) {
-      issues.push({
-        area: 'Total',
-        campers: parseInt(simpleMatch[1], 10),
-        beds: parseInt(simpleMatch[2], 10),
-        over: parseInt(simpleMatch[1], 10) - parseInt(simpleMatch[2], 10),
-      })
-    }
-  }
-
-  return issues
-}
-
 // Parse warnings into structured data
 interface ParsedWarning {
   type: 'conflict' | 'other'
@@ -143,13 +96,6 @@ function parseWarnings(warnings: string[]): ParsedWarning[] {
       message: warning.replace(/\s*\(\d+\)/g, '').replace(/camper \d+/g, 'a camper'),
     }
   })
-}
-
-// Get non-capacity errors (for display in "other" section)
-function getNonCapacityErrors(errors: string[]): string[] {
-  return errors
-    .filter((e) => !e.includes('capacity issues:') && !e.match(/Insufficient capacity/i))
-    .map((e) => e.replace(/\s*\(\d+\)/g, '').replace(/camper \d+/g, 'a camper'))
 }
 
 function EntirelyImpossibleMpSection({
@@ -345,28 +291,6 @@ function ImpossibilityItems({
   )
 }
 
-// Capacity issue card component
-function CapacityCard({ issue }: { issue: ParsedCapacityIssue }) {
-  return (
-    <div className="bg-destructive/8 border-destructive/20 flex items-center justify-between rounded-xl border p-3">
-      <div className="flex items-center gap-3">
-        <div className="bg-destructive/15 flex h-8 w-8 items-center justify-center rounded-lg">
-          <Users className="text-destructive h-4 w-4" />
-        </div>
-        <div>
-          <span className="text-foreground font-medium">{issue.area}</span>
-          <div className="text-muted-foreground text-xs">
-            {issue.campers} campers · {issue.beds} beds
-          </div>
-        </div>
-      </div>
-      <Chip shape="pill" tone="red">
-        +{issue.over} over
-      </Chip>
-    </div>
-  )
-}
-
 // Conflict warning card
 function ConflictCard({ names }: { names: { requester: string; requested: string } }) {
   return (
@@ -396,10 +320,7 @@ export default function PreValidationResultsModal({
 
   const { valid, errors, warnings, statistics, impossibility_report } = results
 
-  // Parse structured data from error messages
-  const capacityIssues = useMemo(() => parseCapacityIssues(errors), [errors])
   const parsedWarnings = useMemo(() => parseWarnings(warnings), [warnings])
-  const otherErrors = useMemo(() => getNonCapacityErrors(errors), [errors])
 
   const hasIssues =
     errors.length > 0 || warnings.length > 0 || impossibility_report.total_impossible > 0
@@ -490,23 +411,9 @@ export default function PreValidationResultsModal({
       {/* Issues Display - Visual cards instead of text */}
       {hasIssues && (
         <div className="max-h-72 space-y-3 overflow-y-auto px-5 py-4">
-          {/* Capacity Issues - Visual cards */}
-          {capacityIssues.length > 0 && (
+          {errors.length > 0 && (
             <div className="space-y-2">
-              <p className="text-destructive flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase">
-                <Zap className="h-3 w-3" />
-                Capacity Issues
-              </p>
-              {capacityIssues.map((issue, i) => (
-                <CapacityCard key={i} issue={issue} />
-              ))}
-            </div>
-          )}
-
-          {/* Other errors (non-capacity) */}
-          {otherErrors.length > 0 && (
-            <div className="space-y-2">
-              {otherErrors.map((err, i) => (
+              {errors.map((err, i) => (
                 <div
                   key={i}
                   className="bg-destructive/8 border-destructive/20 flex items-center gap-2.5 rounded-xl border p-3"
@@ -625,7 +532,7 @@ export default function PreValidationResultsModal({
                       className={`rounded-lg p-2 ${
                         statistics.capacity_breakdown.boys.sufficient
                           ? 'bg-forest-500/10 border-forest-500/20 border'
-                          : 'border border-red-500/20 bg-red-500/10'
+                          : 'border border-amber-500/20 bg-amber-500/10'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -634,7 +541,7 @@ export default function PreValidationResultsModal({
                           className={
                             statistics.capacity_breakdown.boys.sufficient
                               ? 'text-forest-600'
-                              : 'text-red-600'
+                              : 'text-amber-600'
                           }
                         >
                           {statistics.capacity_breakdown.boys.sufficient
@@ -651,7 +558,7 @@ export default function PreValidationResultsModal({
                       className={`rounded-lg p-2 ${
                         statistics.capacity_breakdown.girls.sufficient
                           ? 'bg-forest-500/10 border-forest-500/20 border'
-                          : 'border border-red-500/20 bg-red-500/10'
+                          : 'border border-amber-500/20 bg-amber-500/10'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -660,7 +567,7 @@ export default function PreValidationResultsModal({
                           className={
                             statistics.capacity_breakdown.girls.sufficient
                               ? 'text-forest-600'
-                              : 'text-red-600'
+                              : 'text-amber-600'
                           }
                         >
                           {statistics.capacity_breakdown.girls.sufficient
@@ -680,7 +587,7 @@ export default function PreValidationResultsModal({
                           className={`rounded-lg p-2 ${
                             statistics.capacity_breakdown.ag.sufficient
                               ? 'bg-forest-500/10 border-forest-500/20 border'
-                              : 'border border-red-500/20 bg-red-500/10'
+                              : 'border border-amber-500/20 bg-amber-500/10'
                           }`}
                         >
                           <div className="flex items-center justify-between">
@@ -689,7 +596,7 @@ export default function PreValidationResultsModal({
                               className={
                                 statistics.capacity_breakdown.ag.sufficient
                                   ? 'text-forest-600'
-                                  : 'text-red-600'
+                                  : 'text-amber-600'
                               }
                             >
                               {statistics.capacity_breakdown.ag.sufficient
@@ -730,14 +637,6 @@ export default function PreValidationResultsModal({
                   <div className="text-muted-foreground text-[10px]">no reqs</div>
                 </div>
               </div>
-
-              {/* Tip for capacity issues */}
-              {capacityIssues.length > 0 && (
-                <div className="text-muted-foreground bg-primary/5 border-primary/10 rounded-lg border p-2 text-xs">
-                  <span className="text-primary font-medium">Tip:</span> Capacity issues must be
-                  resolved before running. Check bunk counts or camper enrollment.
-                </div>
-              )}
             </div>
           )}
         </div>

@@ -52,7 +52,6 @@ describe('plan 06 capture: summer filter toolbars', () => {
         onAreaChange={vi.fn()}
         bunks={[]}
         campers={[]}
-        defaultCapacity={12}
         agSessionCmIds={[]}
         showAgArea
       />
