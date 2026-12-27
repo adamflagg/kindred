@@ -1,4 +1,14 @@
-import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Pencil, Tent } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  Copy,
+  History,
+  Info,
+  ListTodo,
+  Pencil,
+  Tent,
+} from 'lucide-react'
 import { createElement, useState } from 'react'
 
 import { BandTable } from '../BandTable'
@@ -700,7 +710,7 @@ export const entries: KitEntry[] = [
     'dialog.dialog-head',
     'dialog',
     'DialogHead',
-    "a Modal's header: a sans title, a sentence, and a tinted icon (warn amber, note sky, stop red, ok green)",
+    "a Modal's header: a sans title, a sentence, and a tinted icon (warn amber, note sky)",
     ['dialog.modal'],
     () => (
       <DialogHead
@@ -711,6 +721,53 @@ export const entries: KitEntry[] = [
       >
         Staff have already read these numbers.
       </DialogHead>
+    )
+  ),
+  make(
+    'dialog.dialog-head-fade',
+    'dialog',
+    'DialogHead',
+    "look=fade, how a check or a run came out: a serif title on its tone's colour, which fades across the head (stop, warn, ok, note)",
+    ['dialog.modal'],
+    () => (
+      <>
+        <DialogHead
+          look="fade"
+          titleId="dialog-head-stop"
+          title="Needs attention"
+          icon={AlertTriangle}
+          tone="stop"
+        >
+          3 families to contact
+        </DialogHead>
+        <DialogHead
+          look="fade"
+          titleId="dialog-head-warn"
+          title="Heads Up"
+          icon={AlertTriangle}
+          tone="warn"
+        >
+          2 things to review
+        </DialogHead>
+        <DialogHead
+          look="fade"
+          titleId="dialog-head-ok"
+          title="Ready to Run!"
+          icon={CheckCircle2}
+          tone="ok"
+        >
+          All requests look good
+        </DialogHead>
+        <DialogHead
+          look="fade"
+          titleId="dialog-head-note"
+          title="Searching"
+          icon={Info}
+          tone="note"
+        >
+          Finding valid bunk arrangements
+        </DialogHead>
+      </>
     )
   ),
   make(

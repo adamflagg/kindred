@@ -1,5 +1,5 @@
 // frontend/src/components/PreValidationResultsModal.test.tsx
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import PreValidationResultsModal from './PreValidationResultsModal'
 import { KIT_OK_BG, KIT_OK_INK } from '../kit/tokens'
@@ -1246,5 +1246,27 @@ describe('PreValidationResultsModal, every word readable in both themes', () => 
     open()
     for (const figure of ['97 / 96', '10 / 12', '4 / 6'])
       expect(screen.getByText(figure)).toHaveClass('font-semibold', 'text-foreground')
+  })
+})
+
+// The owner, Dec 27: "why did we make the headers less cool or w/e with the serif font and color bg?"
+describe('PreValidationResultsModal, the top of the window', () => {
+  it.each([
+    ['Heads Up', 'amber', resultsWithImpossibility],
+    ['Ready to Run!', 'forest', baseResults],
+  ])('"%s" is a serif title on %s', (title, colour, results) => {
+    render(
+      <PreValidationResultsModal
+        sessionCmId={1000001}
+        isOpen
+        onClose={() => {}}
+        results={results}
+        sessionLookup={noopSessionLookup}
+      />
+    )
+    const top = screen.getByTestId('dialog-head')
+    expect(within(top).getByRole('heading', { name: title })).toHaveClass('font-display')
+    expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+    expect(within(top).getByTestId('dialog-head-icon')).toHaveClass(`bg-${colour}-500`)
   })
 })

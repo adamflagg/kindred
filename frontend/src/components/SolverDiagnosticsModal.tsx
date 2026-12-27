@@ -54,16 +54,15 @@ export default function SolverDiagnosticsModal({
     (impossibilityReport?.flat.length ?? 0) > 0
 
   const header = (
-    <div className="border-border border-b pb-3">
-      <DialogHead
-        titleId={titleId}
-        title="Solver could not find a solution"
-        icon={AlertTriangle}
-        tone="stop"
-      >
-        session={sessionCmId ?? '—'} · year={year}
-      </DialogHead>
-    </div>
+    <DialogHead
+      look="fade"
+      titleId={titleId}
+      title="Solver could not find a solution"
+      icon={AlertTriangle}
+      tone="stop"
+    >
+      session={sessionCmId ?? '—'} · year={year}
+    </DialogHead>
   )
 
   return (

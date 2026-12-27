@@ -354,20 +354,17 @@ export default function PreValidationResultsModal({
 
   const toReview = errors.length + warnings.length + impossibility_report.total_impossible
   const headerContent = (
-    <div className="pb-3.5">
-      <DialogHead
-        titleId={titleId}
-        title={showSuccess ? 'Ready to Run!' : 'Heads Up'}
-        icon={showSuccess ? CheckCircle2 : AlertTriangle}
-        tone={showSuccess ? 'ok' : 'warn'}
-      >
-        <span className="text-foreground text-sm">
-          {showSuccess
-            ? 'All requests look good'
-            : `${String(toReview)} thing${toReview !== 1 ? 's' : ''} to review`}
-        </span>
-      </DialogHead>
-    </div>
+    <DialogHead
+      look="fade"
+      titleId={titleId}
+      title={showSuccess ? 'Ready to Run!' : 'Heads Up'}
+      icon={showSuccess ? CheckCircle2 : AlertTriangle}
+      tone={showSuccess ? 'ok' : 'warn'}
+    >
+      {showSuccess
+        ? 'All requests look good'
+        : `${String(toReview)} thing${toReview !== 1 ? 's' : ''} to review`}
+    </DialogHead>
   )
 
   const breakdown = statistics.capacity_breakdown

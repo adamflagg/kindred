@@ -289,4 +289,13 @@ describe('SolverDiagnosticsModal, built from the kit', () => {
     expect(within(dialog).getByTestId('dialog-head-icon')).toBeInTheDocument()
     expect(within(dialog).getByText('session=1000001 · year=2026')).toBeInTheDocument()
   })
+
+  it('has the same top as the two checks: a serif title on red', () => {
+    const top = within(open(diagnostics)).getByTestId('dialog-head')
+    expect(
+      within(top).getByRole('heading', { name: 'Solver could not find a solution' })
+    ).toHaveClass('font-display')
+    expect(top.className).toMatch(/(^|\s)from-red-/)
+    expect(within(top).getByTestId('dialog-head-icon')).toHaveClass('bg-red-500')
+  })
 })

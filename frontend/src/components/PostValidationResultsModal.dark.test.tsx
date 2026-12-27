@@ -7,12 +7,14 @@ import { unpairedLight } from '../test/unpairedLight'
 import { weakInk } from '../test/weakInk'
 import { PostCheckContents } from './PostValidationResultsModal'
 
+/** Its own window by default; the board's address puts the window over the board. */
+const at = vi.hoisted(() => ({ pathname: '/session/2/post-check' }))
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { name: 'Test User' } }),
 }))
 vi.mock('react-router', () => ({
   useNavigate: () => vi.fn(),
-  useLocation: () => ({ pathname: '/session/2/post-check' }),
+  useLocation: () => at,
 }))
 vi.mock('../providers/BunkRequestProvider', () => ({
   BunkRequestProvider: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -228,5 +230,67 @@ describe('Check Bunking, its words and counts in light mode', () => {
     expect(strip).toHaveTextContent('2 cabins with warnings2')
     for (const row of screen.getAllByTestId('cabin-review-row'))
       expect(strip).not.toContainElement(row)
+  })
+})
+
+// The owner, Dec 27: "why did we make the headers less cool or w/e with the serif font and color bg?"
+describe('Check Bunking, the top of the window', () => {
+  const quiet = {
+    ...stats,
+    mp_campers_entirely_impossible: [],
+    negative_request_violations_detail: [],
+    priority_unsuccessfuls: [],
+    unsatisfied_material_parent_detail: [],
+  }
+  const head = (
+    rate: number,
+    found: unknown[],
+    statistics: object = quiet,
+    isRefreshing = false
+  ) => {
+    render(
+      <PostCheckContents
+        sessionCmId={1000001}
+        sessionName="Session 2"
+        year={2026}
+        scenarioId="plan-a"
+        isRefreshing={isRefreshing}
+        results={
+          {
+            statistics: { ...statistics, material_parent_request_satisfaction_rate: rate },
+            validated_at: '2025-06-01T12:00:00Z',
+            issues: found,
+          } as never
+        }
+        impossibilityReport={{ ...impossible, total_impossible: 0, by_reason: {} } as never}
+      />
+    )
+    return screen.getByTestId('dialog-head')
+  }
+  const amber = [issues[1]]
+  const elsewhere = [issues[3]]
+
+  it.each([
+    ['Needs attention', 'red', 0.9, issues, stats],
+    ['Looks good', 'amber', 0.9, amber, quiet],
+    ['Excellent!', 'forest', 1, [], quiet],
+    ['Looking Good', 'forest', 0.75, [], quiet],
+    ['Needs Attention', 'amber', 0.6, elsewhere, quiet],
+    ['Needs Work', 'red', 0.3, elsewhere, quiet],
+  ])('"%s" is a serif title on %s', (title, colour, rate, found, statistics) => {
+    const top = head(rate, found, statistics)
+    expect(within(top).getByRole('heading', { name: title })).toHaveClass('font-display')
+    expect(top.className).toMatch(new RegExp(`(^|\\s)from-${colour}-`))
+    expect(within(top).getByTestId('dialog-head-icon')).toHaveClass(`bg-${colour}-500`)
+  })
+
+  it('keeps every word in it, and the button that opens its own window', () => {
+    at.pathname = '/summer/session/2/bunks'
+    const top = head(0.9, issues, stats, true)
+    at.pathname = '/session/2/post-check'
+    expect(top).toHaveTextContent('(Draft)')
+    expect(top).toHaveTextContent('Updating…')
+    expect(within(top).getByRole('button', { name: 'Open in popout' })).toBeInTheDocument()
+    expect(top.querySelector('.text-muted-foreground:not(button)')).toBeNull()
   })
 })

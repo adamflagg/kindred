@@ -959,30 +959,34 @@ export function PostCheckContents({
         className={`postcheck-surface flex flex-col ${isPopoutRoute ? 'h-screen' : 'max-h-[calc(90vh-2rem)]'}`}
       >
         {/* Header — status icon + label (shrink-0 so it never scrolls away) */}
-        <div className="border-border relative shrink-0 border-b pr-10 pb-3.5">
-          <DialogHead titleId={titleId} title={status.label} icon={status.icon} tone={status.tone}>
-            <span className="text-foreground text-sm">
-              {status.sublabel}
-              {scenarioId && <span className="text-muted-foreground ml-1">(Draft)</span>}
-            </span>
-            {isRefreshing && (
-              <StateLine loading small as="div" testId="postcheck-refreshing">
-                Updating…
-              </StateLine>
-            )}
-          </DialogHead>
-          {!isPopoutRoute && (
-            <button
-              type="button"
-              onClick={handlePopout}
-              aria-label="Open in popout"
-              title="Open this view in a separate window"
-              className={`${KIT_GLYPH_BTN} absolute top-[21px] right-14`}
-            >
-              <ExternalLink className="h-5 w-5" />
-            </button>
+        <DialogHead
+          look="fade"
+          titleId={titleId}
+          title={status.label}
+          icon={status.icon}
+          tone={status.tone}
+          {...(!isPopoutRoute && {
+            action: (
+              <button
+                type="button"
+                onClick={handlePopout}
+                aria-label="Open in popout"
+                title="Open this view in a separate window"
+                className={KIT_GLYPH_BTN}
+              >
+                <ExternalLink />
+              </button>
+            ),
+          })}
+        >
+          {status.sublabel}
+          {scenarioId && <span className="ml-1">(Draft)</span>}
+          {isRefreshing && (
+            <StateLine loading small tone="inherit" as="div" testId="postcheck-refreshing">
+              Updating…
+            </StateLine>
           )}
-        </div>
+        </DialogHead>
 
         {/* Scrollable body — everything between header and footer */}
         <div className="flex-1 overflow-y-auto">
